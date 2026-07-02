@@ -1,16 +1,8 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
-import { Search, ListFilter } from "lucide-react"
-import { Input } from "@/components/ui/input"
-import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover"
+import { Search, X } from "lucide-react"
 
 interface BlogToolbarProps {
   categories: { id: string; name: string; slug: string }[]
@@ -23,31 +15,27 @@ export function BlogToolbar({ categories }: BlogToolbarProps) {
   const currentCategory = searchParams.get("category") || null
 
   const [search, setSearch] = useState(currentSearch)
-  const [open, setOpen] = useState(false)
+  const [focused, setFocused] = useState(false)
+  const inputRef = useRef<HTMLInputElement>(null)
 
   // Sync state with URL if it changes externally
   useEffect(() => {
     setSearch(currentSearch)
   }, [currentSearch])
 
-  // Debounce search update
+  // Debounced search → URL
   useEffect(() => {
     const timer = setTimeout(() => {
-      // Avoid pushing if the value hasn't changed relative to the URL
       if (search === currentSearch) return
-
       const params = new URLSearchParams(searchParams.toString())
       if (search) {
         params.set("search", search)
       } else {
         params.delete("search")
       }
-      // Reset page when searching
       params.delete("page")
-
       router.push(`/blog?${params.toString()}`)
     }, 300)
-
     return () => clearTimeout(timer)
   }, [search, router, searchParams, currentSearch])
 
@@ -58,85 +46,131 @@ export function BlogToolbar({ categories }: BlogToolbarProps) {
     } else {
       params.set("category", slug)
     }
-    params.delete("page") // Reset page
+    params.delete("page")
     router.push(`/blog?${params.toString()}`)
-    setOpen(false)
   }
 
-  const clearFilters = () => {
+  const clearSearch = () => {
+    setSearch("")
+    inputRef.current?.focus()
+  }
+
+  const clearAll = () => {
     const params = new URLSearchParams(searchParams.toString())
     params.delete("category")
     params.delete("search")
     params.delete("page")
     router.push(`/blog?${params.toString()}`)
     setSearch("")
-    setOpen(false)
   }
 
-  const activeFiltersCount = (currentCategory ? 1 : 0)
+  const hasActiveFilters = !!(currentCategory || currentSearch)
 
   return (
-    <div className="flex flex-col sm:flex-row gap-4 items-center justify-between bg-card p-4 rounded-lg border shadow-sm">
-      <div className="relative w-full sm:max-w-sm">
-        <Search className="absolute start-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-        <Input
+    <div className="space-y-4" dir="rtl">
+      {/* ── Search bar ─────────────────────────────────────────────── */}
+      <div
+        className={`
+          group relative flex items-center gap-3 px-4 py-3
+          rounded-2xl border bg-background transition-all duration-200
+          ${focused
+            ? "border-primary shadow-[0_0_0_3px_oklch(0.63_0.14_225_/_15%)] dark:shadow-[0_0_0_3px_oklch(0.70_0.12_225_/_20%)]"
+            : "border-border hover:border-primary/40 shadow-sm"
+          }
+        `}
+      >
+        {/* Search icon */}
+        <Search
+          className={`h-4 w-4 shrink-0 transition-colors duration-200 ${
+            focused ? "text-primary" : "text-muted-foreground"
+          }`}
+        />
+
+        <input
+          ref={inputRef}
           type="search"
-          placeholder="جستجوی مقالات..."
-          className="ps-8 pe-2.5 w-full"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          placeholder="جستجو در مقالات..."
+          className="
+            flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground/60
+            outline-none border-none ring-0 min-w-0
+          "
         />
+
+        {/* Clear search */}
+        {search && (
+          <button
+            onClick={clearSearch}
+            aria-label="پاک کردن جستجو"
+            className="shrink-0 p-1 rounded-full text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        )}
       </div>
 
-      <div className="flex items-center gap-2 w-full sm:w-auto">
-        <Popover open={open} onOpenChange={setOpen}>
-          <PopoverTrigger asChild>
-            <Button variant="outline" className="gap-2 w-full sm:w-auto">
-              <ListFilter className="h-4 w-4" />
-              فیلتر
-              {activeFiltersCount > 0 && (
-                <Badge variant="secondary" className="ms-1 h-5 w-5 rounded-full p-0 flex items-center justify-center">
-                  {activeFiltersCount}
-                </Badge>
-              )}
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent className="w-[240px] p-0" align="end">
-            <div className="p-4 border-b">
-              <h4 className="font-medium leading-none">فیلتر بر اساس دسته‌بندی</h4>
-            </div>
-            <div className="p-2 grid gap-1">
-              {categories.map((category) => (
-                <Button
-                  key={category.id}
-                  variant={currentCategory === category.slug ? "secondary" : "ghost"}
-                  className="justify-start font-normal gap-2"
-                  onClick={() => handleCategorySelect(category.slug)}
-                >
-                  {category.name}
-                  {currentCategory === category.slug && (
-                    <span className="ms-auto flex h-2 w-2 rounded-full bg-primary" />
-                  )}
-                </Button>
-              ))}
-              {categories.length === 0 && (
-                <p className="text-sm text-muted-foreground p-2">دسته‌بندی یافت نشد.</p>
-              )}
-            </div>
-            {(currentCategory) && (
-              <div className="p-2 border-t mt-2">
-                <Button
-                  variant="ghost"
-                  className="w-full justify-center text-muted-foreground hover:text-foreground"
-                  onClick={clearFilters}
-                >
-                  پاک کردن فیلترها
-                </Button>
-              </div>
-            )}
-          </PopoverContent>
-        </Popover>
-      </div>
+      {/* ── Category chips + clear-all ──────────────────────────────── */}
+      {categories.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          {/* "All" chip */}
+          <button
+            onClick={() => {
+              const params = new URLSearchParams(searchParams.toString())
+              params.delete("category")
+              params.delete("page")
+              router.push(`/blog?${params.toString()}`)
+            }}
+            className={`
+              inline-flex items-center px-3.5 py-1.5 rounded-full text-xs font-medium
+              border transition-all duration-150 select-none
+              ${!currentCategory
+                ? "bg-primary text-primary-foreground border-primary shadow-sm shadow-primary/20"
+                : "border-border text-muted-foreground hover:border-primary/50 hover:text-foreground bg-background"
+              }
+            `}
+          >
+            همه
+          </button>
+
+          {categories.map((cat) => {
+            const isActive = currentCategory === cat.slug
+            return (
+              <button
+                key={cat.id}
+                onClick={() => handleCategorySelect(cat.slug)}
+                className={`
+                  inline-flex items-center px-3.5 py-1.5 rounded-full text-xs font-medium
+                  border transition-all duration-150 select-none
+                  ${isActive
+                    ? "bg-primary text-primary-foreground border-primary shadow-sm shadow-primary/20"
+                    : "border-border text-muted-foreground hover:border-primary/50 hover:text-foreground bg-background"
+                  }
+                `}
+              >
+                {cat.name}
+              </button>
+            )
+          })}
+
+          {/* Clear-all — only when filters are active */}
+          {hasActiveFilters && (
+            <button
+              onClick={clearAll}
+              className="
+                inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-medium
+                text-destructive border border-destructive/30 hover:bg-destructive/10
+                bg-background transition-colors duration-150 ms-auto
+              "
+            >
+              <X className="h-3 w-3" />
+              پاک کردن
+            </button>
+          )}
+        </div>
+      )}
     </div>
   )
 }

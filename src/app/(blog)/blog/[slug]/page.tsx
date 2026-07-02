@@ -3,10 +3,10 @@ import { notFound } from "next/navigation";
 import { Metadata } from "next";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
-import { format } from "date-fns";
-import { Button } from "@/components/ui/button";
-import { ArrowLeft } from "lucide-react";
+import { format } from "date-fns-jalali";
+import { Clock } from "lucide-react";
 import { BlogBreadcrumb } from "@/components/blog-breadcrumb";
+import { calcReadTime } from "@/lib/utils";
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -79,7 +79,7 @@ export default async function BlogPostPage({ params }: PageProps) {
   };
 
   return (
-    <article className="container pt-32 pb-10 lg:pt-40 lg:pb-16 max-w-3xl mx-auto space-y-8">
+    <article className="container pt-20 pb-10 lg:pt-24 lg:pb-16 max-w-3xl mx-auto space-y-8">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
@@ -87,12 +87,6 @@ export default async function BlogPostPage({ params }: PageProps) {
 
       <BlogBreadcrumb items={[{ label: "وبلاگ", href: "/blog" }, { label: post.title }]} />
 
-      <Button variant="ghost" size="sm" asChild className="-me-4 text-muted-foreground">
-        <Link href="/blog">
-          <ArrowLeft className="me-2 h-4 w-4 rtl:rotate-180" />
-          بازگشت به وبلاگ
-        </Link>
-      </Button>
 
       <header className="space-y-4">
         <div className="flex gap-2">
@@ -109,8 +103,13 @@ export default async function BlogPostPage({ params }: PageProps) {
            <span>{post.author.name}</span>
            <span>•</span>
            <time dateTime={post.publishedAt?.toISOString()}>
-             {post.publishedAt ? format(post.publishedAt, "MMM d, yyyy") : ""}
+             {post.publishedAt ? format(post.publishedAt, "d MMMM yyyy") : ""}
            </time>
+           <span>•</span>
+           <span className="flex items-center gap-1">
+             <Clock className="h-4 w-4" />
+             {calcReadTime(post.content)}
+           </span>
         </div>
       </header>
 

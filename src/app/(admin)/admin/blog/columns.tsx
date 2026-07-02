@@ -2,7 +2,7 @@
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { format } from "date-fns";
+import { format } from "date-fns-jalali";
 import { Edit, Eye, Trash2 } from "lucide-react";
 import Link from "next/link";
 
@@ -75,6 +75,6 @@ export const getBlogColumns = (
     title: "Date",
     className: "w-[15%]",
     render: (post: BlogPost) =>
-      post.publishedAt ? format(new Date(post.publishedAt), "MMM d, yyyy") : "-",
+      post.publishedAt ? format(new Date(post.publishedAt), "d MMMM yyyy") : "-",
   },
 ];

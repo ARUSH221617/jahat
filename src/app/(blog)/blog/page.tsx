@@ -3,10 +3,11 @@ import { Card, CardContent, CardFooter, CardHeader, CardTitle, CardDescription }
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { format } from "date-fns";
+import { format } from "date-fns-jalali";
 import { BlogBreadcrumb } from "@/components/blog-breadcrumb";
 import { BlogToolbar } from "@/components/blog/blog-toolbar";
-import { cn } from "@/lib/utils";
+import { cn, calcReadTime } from "@/lib/utils";
+import { Clock } from "lucide-react";
 
 export const metadata = {
   title: "وبلاگ - انتقال دانش | جهت",
@@ -42,9 +43,9 @@ export default async function BlogPage({
 
   if (search) {
     where.OR = [
-      { title: { contains: search, mode: 'insensitive' } },
-      { excerpt: { contains: search, mode: 'insensitive' } },
-      { content: { contains: search, mode: 'insensitive' } },
+      { title: { contains: search } },
+      { excerpt: { contains: search } },
+      { content: { contains: search } },
     ];
   }
 
@@ -72,7 +73,7 @@ export default async function BlogPage({
   const totalPages = Math.ceil(total / limit);
 
   return (
-    <div className="container mx-auto px-4 sm:px-6 lg:px-8 pt-32 pb-10 lg:pt-40 lg:pb-16 space-y-8">
+    <div className="container mx-auto px-4 sm:px-6 lg:px-8 pt-20 pb-10 lg:pt-24 lg:pb-16 space-y-8">
       <BlogBreadcrumb items={[{ label: "وبلاگ" }]} />
       <div className="flex flex-col gap-2">
         <h1 className="text-4xl font-bold tracking-tight">وبلاگ</h1>
@@ -119,9 +120,15 @@ export default async function BlogPage({
               </CardContent>
               <CardFooter className="text-sm text-muted-foreground justify-between border-t pt-4 mx-6 px-0 mb-0 pb-0">
                 <span>{post.author.name}</span>
-                <time dateTime={post.publishedAt?.toISOString()}>
-                  {post.publishedAt ? format(post.publishedAt, "MMM d, yyyy") : ""}
-                </time>
+                <div className="flex items-center gap-3">
+                  <span className="flex items-center gap-1">
+                    <Clock className="h-3.5 w-3.5" />
+                    {calcReadTime(post.content)}
+                  </span>
+                  <time dateTime={post.publishedAt?.toISOString()}>
+                    {post.publishedAt ? format(post.publishedAt, "d MMMM yyyy") : ""}
+                  </time>
+                </div>
               </CardFooter>
             </Card>
           ))}

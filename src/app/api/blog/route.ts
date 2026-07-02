@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import { NextRequest, NextResponse } from "next/server";
+import { calcReadTime } from "@/lib/utils";
 
 export async function GET(request: NextRequest) {
   try {
@@ -25,7 +26,13 @@ export async function GET(request: NextRequest) {
       },
     });
 
-    return NextResponse.json(posts);
+    // Append computed readTime to each post (virtual field — not stored in DB)
+    const postsWithReadTime = posts.map((post) => ({
+      ...post,
+      readTime: calcReadTime(post.content),
+    }));
+
+    return NextResponse.json(postsWithReadTime);
   } catch (error) {
     console.error("[BLOG_PUBLIC_GET]", error);
     return new NextResponse("Internal Error", { status: 500 });

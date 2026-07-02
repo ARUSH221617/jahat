@@ -15,6 +15,22 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
+/**
+ * Calculates estimated reading time for a piece of content.
+ * Strips HTML tags, counts words, and divides by 200 wpm
+ * (average Persian/Farsi reading speed).
+ *
+ * @param content - Raw HTML or plain text content of the post.
+ * @returns A Persian-numeral string like "مطالعه ۵ دقیقه‌ای".
+ */
+export function calcReadTime(content: string): string {
+  const plainText = content.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+  const wordCount = plainText ? plainText.split(" ").length : 0;
+  const minutes = Math.max(1, Math.round(wordCount / 200));
+  const fa = minutes.toLocaleString("fa-IR");
+  return `مطالعه ${fa} دقیقه‌ای`;
+}
+
 export const fetcher = async (url: string) => {
   const response = await fetch(url);
   if (!response.ok) {
