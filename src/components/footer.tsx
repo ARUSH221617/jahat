@@ -175,7 +175,7 @@ const Footer = () => {
       </div>
 
       {/* Main Footer Container */}
-      <div className="px-4 sm:px-6 lg:px-8 pb-12 pt-24 md:pt-36 bg-primary text-white">
+      <div className="px-4 sm:px-6 lg:px-8 pb-12 pt-24 md:pt-36 bg-linear-to-r from-blue-700 to-indigo-800 text-white">
         <div className="container mx-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
           {/* Logo and Description */}
           <div className="flex flex-col gap-4">
@@ -235,7 +235,7 @@ const Footer = () => {
               </li>
               <li>
                 <Link
-                  href="/contact"
+                  href="/about#contact"
                   className="text-gray-300 hover:text-yellow-400 transition-colors text-sm"
                 >
                   تماس با ما

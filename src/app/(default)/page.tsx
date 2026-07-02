@@ -29,128 +29,186 @@ import {
   Sparkles,
   FileText,
   Clock,
-  ArrowUpRight
+  ArrowUpRight,
 } from "lucide-react";
 
 // Local static data matching the exact required math tutoring details
 const grades = [
-  { id: "grade-7", title: "پایه هفتم", icon: BookOpen, color: "from-blue-500/10 to-indigo-500/10", border: "hover:border-blue-500", text: "text-blue-600", accentBg: "bg-blue-50" },
-  { id: "grade-8", title: "پایه هشتم", icon: Compass, color: "from-cyan-500/10 to-blue-500/10", border: "hover:border-cyan-500", text: "text-cyan-600", accentBg: "bg-cyan-50" },
-  { id: "grade-9", title: "پایه نهم", icon: Ruler, color: "from-indigo-500/10 to-purple-500/10", border: "hover:border-indigo-500", text: "text-indigo-600", accentBg: "bg-indigo-50" },
-  { id: "grade-10", title: "پایه دهم", icon: Calculator, color: "from-purple-500/10 to-pink-500/10", border: "hover:border-purple-500", text: "text-purple-600", accentBg: "bg-purple-50" },
-  { id: "grade-11", title: "پایه یازدهم", icon: Brain, color: "from-rose-500/10 to-orange-500/10", border: "hover:border-rose-500", text: "text-rose-600", accentBg: "bg-rose-50" },
-  { id: "grade-12", title: "پایه دوازدهم", icon: GraduationCap, color: "from-amber-500/10 to-yellow-500/10", border: "hover:border-amber-500", text: "text-amber-600", accentBg: "bg-amber-50" },
+  {
+    id: "grade-7",
+    title: "پایه هفتم",
+    icon: BookOpen,
+    color: "from-blue-500/10 to-indigo-500/10",
+    border: "hover:border-blue-500",
+    text: "text-blue-600",
+    accentBg: "bg-blue-50",
+  },
+  {
+    id: "grade-8",
+    title: "پایه هشتم",
+    icon: Compass,
+    color: "from-cyan-500/10 to-blue-500/10",
+    border: "hover:border-cyan-500",
+    text: "text-cyan-700",
+    accentBg: "bg-cyan-50",
+  },
+  {
+    id: "grade-9",
+    title: "پایه نهم",
+    icon: Ruler,
+    color: "from-indigo-500/10 to-purple-500/10",
+    border: "hover:border-indigo-500",
+    text: "text-indigo-600",
+    accentBg: "bg-indigo-50",
+  },
+  {
+    id: "grade-10",
+    title: "پایه دهم",
+    icon: Calculator,
+    color: "from-purple-500/10 to-pink-500/10",
+    border: "hover:border-purple-500",
+    text: "text-purple-600",
+    accentBg: "bg-purple-50",
+  },
+  {
+    id: "grade-11",
+    title: "پایه یازدهم",
+    icon: Brain,
+    color: "from-rose-500/10 to-orange-500/10",
+    border: "hover:border-rose-500",
+    text: "text-rose-600",
+    accentBg: "bg-rose-50",
+  },
+  {
+    id: "grade-12",
+    title: "پایه دوازدهم",
+    icon: GraduationCap,
+    color: "from-amber-500/10 to-yellow-500/10",
+    border: "hover:border-amber-500",
+    text: "text-amber-700",
+    accentBg: "bg-amber-50",
+  },
 ];
 
 const mathCourses = [
   {
-    id: "math-9",
-    title: "دوره جامع ریاضی نهم",
-    instructor: "استاد احمدی",
-    price: "۱,۹۰۰,۰۰۰ تومان",
-    originalPrice: "۲,۵۰۰,۰۰۰ تومان",
-    duration: "۳۶ ساعت آموزش",
-    level: "متوسطه اول",
-    badge: "ویژه امتحانات نهایی",
-    thumbnail: "/images/math_course_card.jpg"
+    id: "office-skills",
+    title: "آموزش جامع مهارت‌های اداری (آفیس)",
+    instructor: "استاد مرتضی احمدی",
+    price: "۱,۵۰۰,۰۰۰ ریال",
+    originalPrice: "۲,۰۰۰,۰۰۰ ریال",
+    duration: "۶ هفته آموزش",
+    level: "Beginner",
+    badge: "ویژه بازار کار",
+    thumbnail: "/api/placeholder/300/200",
   },
   {
-    id: "math-10",
-    title: "دوره جامع ریاضی دهم (تجربی و ریاضی)",
-    instructor: "استاد علوی",
-    price: "۲,۲۰۰,۰۰۰ تومان",
-    originalPrice: "۲,۸۰۰,۰۰۰ تومان",
-    duration: "۴۲ ساعت آموزش",
-    level: "متوسطه دوم",
+    id: "practical-skills",
+    title: "دوره تخصصی تایپ ده‌انگشتی سریع",
+    instructor: "استاد امین علوی",
+    price: "۸۰۰,۰۰۰ ریال",
+    originalPrice: "۱,۲۰۰,۰۰۰ ریال",
+    duration: "۴ هفته آموزش",
+    level: "Beginner",
     badge: "پرفروش‌ترین",
-    thumbnail: "/images/math_course_card.jpg"
+    thumbnail: "/api/placeholder/300/200",
   },
   {
-    id: "math-11",
-    title: "حسابان یازدهم تخصصی رشته ریاضی",
-    instructor: "استاد حسینی",
-    price: "۲,۵۰۰,۰۰۰ تومان",
-    originalPrice: "۳,۱۰۰,۰۰۰ تومان",
-    duration: "۴۸ ساعت آموزش",
-    level: "متوسطه دوم",
-    badge: "کنکور و تشریحی",
-    thumbnail: "/images/math_course_card.jpg"
-  }
+    id: "media-art",
+    title: "ویرایش عکس و ویدیو با فتوشاپ و ابزارهای مرتبط",
+    instructor: "استاد سمیرا حسینی",
+    price: "۲,۸۰۰,۰۰۰ ریال",
+    originalPrice: "۳,۵۰۰,۰۰۰ ریال",
+    duration: "۸ هفته آموزش",
+    level: "Intermediate",
+    badge: "تولید محتوا",
+    thumbnail: "/api/placeholder/300/200",
+  },
 ];
 
 const whyChooseUs = [
   {
-    title: "Qualified Teachers (دبیران با‌تجربه)",
-    description: "تدریس توسط اساتید مطرح و گزینش‌شدۀ کشور با سال‌ها تجربۀ درخشان آموزشی در مدارس برتر.",
+    title: "Elite Mentors (اساتید برگزیده)",
+    description:
+      "تدریس توسط اساتید با‌تجربه و فعال در بازار کار واقعی جهت هدایت صحیح استعدادها.",
     icon: GraduationCap,
-    bgColor: "bg-blue-50 text-blue-600"
+    bgColor: "bg-blue-50 text-blue-700",
   },
   {
-    title: "Organized Plan (برنامه‌ریزی منظم)",
-    description: "برنامه درسی زمان‌بندی شده و گام‌به‌گام برای پوشش کامل مطالب، از اولین جلسه تا شب امتحان.",
+    title: "Practical Projects (پروژه‌های واقعی)",
+    description:
+      "مشارکت در فعالیت‌های تیمی و انجام پروژه‌های عملی واقعی برای کسب تجربه کاری.",
     icon: CalendarRange,
-    bgColor: "bg-cyan-50 text-cyan-600"
+    bgColor: "bg-cyan-50 text-cyan-700",
   },
   {
-    title: "Step-by-Step Training (آموزش گام‌به‌گام)",
-    description: "تدریس مفاهیم از سطح پایه تا پیشرفته، به همراه حل تمرین‌ها و نمونه سوالات امتحانی فراوان.",
+    title: "Step-by-Step Growth (رشد گام‌به‌گام)",
+    description:
+      "آموزش از سطح مقدماتی مهارتی تا رسیدن به مراحل نخبه‌گزینی تخصصی و تجربه‌افزایی.",
     icon: Activity,
-    bgColor: "bg-indigo-50 text-indigo-600"
+    bgColor: "bg-indigo-50 text-indigo-700",
   },
   {
-    title: "Support (پشتیبانی و رفع اشکال)",
-    description: "پشتیبانی مستمر آنلاین توسط رتبه‌های برتر کنکور جهت پاسخگویی به سوالات و رفع اشکال در طول دوره.",
+    title: "Direct Support (پشتیبانی و مربیگری)",
+    description:
+      "پشتیبانی مستمر آنلاین توسط مربیان باسابقه جهت رفع اشکال و هدایت تحصیلی و شغلی.",
     icon: Headphones,
-    bgColor: "bg-purple-50 text-purple-600"
-  }
+    bgColor: "bg-purple-50 text-purple-700",
+  },
 ];
 
 const mathTestimonials = [
   {
     id: "test-1",
-    name: "زهرا محمدی",
-    role: "دانش‌آموز پایه نهم - معدل ۲۰",
-    content: "آموزش‌های استاد احمدی در دوره ریاضی نهم به قدری ساده و مفهومی بود که ترس همیشگی من از ریاضی کاملاً برطرف شد و توانستم نمره ۲۰ بگیرم. بسیار سپاسگزارم.",
+    name: "محمد مهدی علیزاده",
+    role: "دانش‌آموز دوره طراحی وب",
+    content:
+      "مؤسسه جهت فرآیند یادگیری رو برای من کاملاً دگرگون کرد. بعد از دوره طراحی وب، وارد تیم فنی شدم و الان دارم روی پروژه‌های واقعی کار می‌کنم.",
     rating: 5,
   },
   {
     id: "test-2",
-    name: "امیرحسین رضایی",
-    role: "دانش‌آموز پایه دوازدهم تجربی",
-    content: "نکته‌های تستی و روش‌های حل سریع مسائل هندسه و حسابان در دوره‌ها فوق‌العاده کاربردی هستند. در آزمون‌های آزمایشی پیشرفت چشمگیری داشتم.",
+    name: "سارا حسینی",
+    role: "کارآموز بخش تولید محتوا",
+    content:
+      "توی دوره فتوشاپ و تدوین ویدیو شرکت کردم و بعدش با گزینش به عنوان نخبه وارد کارآموزی جهت شدم. رزومه کاری من رو همینجا شکل دادم.",
     rating: 5,
   },
   {
     id: "test-3",
-    name: "دکتر علی علوی",
-    role: "ولی دانش‌آموز پایه هشتم",
-    content: "برنامه‌ریزی منظم، پیگیری پشتیبان‌ها و تدریس گام‌به‌گام اساتید جهت واقعاً بی‌نظیر است. فرزندم انگیزه و علاقه زیادی به حل مسائل ریاضی پیدا کرده است.",
+    name: "امیرحسین عباسی",
+    role: "دانش‌آموز دوره تایپ ده‌انگشتی",
+    content:
+      "همیشه دوست داشتم سریع تایپ کنم. با دوره تایپ ده‌انگشتی جهت، سرعت تایپم خیلی بالا رفت و توی کارهای اداری مدرسه کمک زیادی بهم کرد.",
     rating: 5,
-  }
+  },
 ];
 
 const mathArticles = [
   {
     id: "art-1",
-    title: "۵ گام طلایی برای بیست گرفتن در ریاضی نهم امتحانات نهایی",
-    description: "بررسی بارم‌بندی، مباحث پرسوال و روش‌های اصولی مطالعه ریاضی نهم برای کسب نمره بیست در امتحان نهایی.",
+    title: "چرا یادگیری مهارت‌های اداری (آفیس) برای هر دانش‌آموزی ضروری است؟",
+    description:
+      "بررسی اهمیت تسلط بر ورد، اکسل و پاورپوینت در دوران تحصیل و آمادگی برای ورود به بازار کار.",
     date: "۱۰ خرداد ۱۴۰۵",
     readTime: "مطالعه ۵ دقیقه‌ای",
   },
   {
     id: "art-2",
-    title: "چگونه ترس و اضطراب ناشی از درس ریاضی را کنترل کنیم؟",
-    description: "راهکارهای علمی و روانشناختی برای غلبه بر اضطراب ریاضی و افزایش تمرکز و یادگیری سر کلاس درس.",
+    title: "راهنمای کامل شروع یادگیری طراحی وب‌سایت از صفر",
+    description:
+      "چگونه بدون نیاز به پیش‌زمینه قبلی، یادگیری طراحی سایت را با HTML و CSS شروع کنیم.",
     date: "۵ خرداد ۱۴۰۵",
     readTime: "مطالعه ۷ دقیقه‌ای",
   },
   {
     id: "art-3",
-    title: "اهمیت و کاربرد هندسه و ریاضیات در زندگی روزمره",
-    description: "نگاهی جذاب به کاربردهای واقعی فرمول‌های ریاضی و اشکال هندسی در معماری مدرن، مهندسی و هنر.",
+    title: "مراحل و اصول اساسی ویرایش تصاویر با فتوشاپ",
+    description:
+      "نگاهی جامع به ترفندها و روش‌های ویرایش سریع و اصولی تصاویر در فتوشاپ برای تولید محتوا.",
     date: "۲ خرداد ۱۴۰۵",
     readTime: "مطالعه ۴ دقیقه‌ای",
-  }
+  },
 ];
 
 export default function HomePage() {
@@ -172,9 +230,15 @@ export default function HomePage() {
           const mappedArticles = data.map((post: any) => ({
             id: post.id || post.slug,
             title: post.title,
-            description: post.excerpt || (post.content ? post.content.replace(/<[^>]*>/g, '').slice(0, 120) + "..." : ""),
-            date: post.publishedAt ? new Date(post.publishedAt).toLocaleDateString("fa-IR") : "۱۰ خرداد ۱۴۰۵",
-            readTime: "مطالعه ۵ دقیقه‌ای",
+            description:
+              post.excerpt ||
+              (post.content
+                ? post.content.replace(/<[^>]*>/g, "").slice(0, 120) + "..."
+                : ""),
+            date: post.publishedAt
+              ? new Date(post.publishedAt).toLocaleDateString("fa-IR")
+              : "۱۰ خرداد ۱۴۰۵",
+            readTime: post.readTime || "مطالعه ۱ دقیقه‌ای",
             slug: post.slug,
             image: post.featuredImage || "/images/math_course_card.jpg",
           }));
@@ -193,27 +257,37 @@ export default function HomePage() {
       })
       .then((data) => {
         if (data && data.length > 0) {
-          const mappedCourses = data.slice(0, 3).map((c: any, index: number) => {
-            const isIrt = c.currency === "IRT";
-            const priceVal = isIrt ? Math.floor(c.price / 10) : c.price;
-            const unit = isIrt ? "تومان" : "ریال";
-            const priceStr = c.price === 0 ? "رایگان" : `${priceVal.toLocaleString("fa-IR")} ${unit}`;
-            const originalPriceStr = c.price === 0 
-              ? "" 
-              : `${Math.floor(priceVal * 1.3).toLocaleString("fa-IR")} ${unit}`;
-            const badges = ["ویژه امتحانات نهایی", "پرفروش‌ترین", "دوره جدید"];
-            return {
-              id: c.id,
-              title: c.title,
-              instructor: c.instructor?.name || "مدرس جهت",
-              price: priceStr,
-              originalPrice: originalPriceStr,
-              duration: c.duration || "آموزش جامع",
-              level: c.level || "متوسطه",
-              badge: badges[index % badges.length],
-              thumbnail: c.thumbnail || "/images/math_course_card.jpg"
-            };
-          });
+          const mappedCourses = data
+            .slice(0, 3)
+            .map((c: any, index: number) => {
+              const isIrt = c.currency === "IRT";
+              const priceVal = isIrt ? Math.floor(c.price / 10) : c.price;
+              const unit = isIrt ? "تومان" : "ریال";
+              const priceStr =
+                c.price === 0
+                  ? "رایگان"
+                  : `${priceVal.toLocaleString("fa-IR")} ${unit}`;
+              const originalPriceStr =
+                c.price === 0
+                  ? ""
+                  : `${Math.floor(priceVal * 1.3).toLocaleString("fa-IR")} ${unit}`;
+              const badges = [
+                "ویژه امتحانات نهایی",
+                "پرفروش‌ترین",
+                "دوره جدید",
+              ];
+              return {
+                id: c.id,
+                title: c.title,
+                instructor: c.instructor?.name || "مدرس جهت",
+                price: priceStr,
+                originalPrice: originalPriceStr,
+                duration: c.duration || "آموزش جامع",
+                level: c.level || "متوسطه",
+                badge: badges[index % badges.length],
+                thumbnail: c.thumbnail || "/images/math_course_card.jpg",
+              };
+            });
           setCourses(mappedCourses);
         }
       })
@@ -224,22 +298,22 @@ export default function HomePage() {
 
   const schemaData = {
     "@context": "https://schema.org",
-    "@graph": mathTestimonials.map(testimonial => ({
+    "@graph": mathTestimonials.map((testimonial) => ({
       "@type": "Review",
-      "itemReviewed": {
+      itemReviewed: {
         "@type": "Organization",
-        "name": "مؤسسه آموزشی جهت"
+        name: "مؤسسه آموزشی جهت",
       },
-      "reviewRating": {
+      reviewRating: {
         "@type": "Rating",
-        "ratingValue": "5"
+        ratingValue: "5",
       },
-      "author": {
+      author: {
         "@type": "Person",
-        "name": testimonial.name
+        name: testimonial.name,
       },
-      "reviewBody": testimonial.content
-    }))
+      reviewBody: testimonial.content,
+    })),
   };
 
   return (
@@ -250,7 +324,7 @@ export default function HomePage() {
       />
 
       {/* Hero Section */}
-      <section className="relative bg-gradient-to-br from-blue-50 via-white to-indigo-50 pt-32 pb-16 lg:pt-40 lg:pb-24 overflow-hidden">
+      <section className="relative bg-linear-to-br from-blue-50 via-white to-indigo-50 pt-32 pb-16 lg:pt-40 lg:pb-24 overflow-hidden">
         {/* Abstract decorative elements */}
         <div className="absolute top-0 right-1/4 w-96 h-96 bg-blue-400/5 rounded-full blur-3xl" />
         <div className="absolute bottom-10 left-10 w-72 h-72 bg-indigo-500/5 rounded-full blur-3xl" />
@@ -260,23 +334,28 @@ export default function HomePage() {
             {/* Right-to-Left Layout: Text on the right/first, Image on the left (but in RTL, flow order starts right) */}
             <div
               className={`space-y-8 order-last lg:order-first transition-all duration-1000 ${
-                isLoaded ? "opacity-100 translate-y-0" : "opacity-0 translate-y-10"
+                isLoaded
+                  ? "opacity-100 translate-y-0"
+                  : "opacity-0 translate-y-10"
               }`}
             >
               <div className="space-y-4">
                 <Badge className="bg-blue-600 text-white hover:bg-blue-700 px-3 py-1 rounded-full text-xs font-semibold tracking-wide">
                   <Sparkles className="h-3.5 w-3.5 me-1.5 inline-block text-yellow-300" />
-                  برترین آکادمی تخصصی ریاضیات کشور
+                  آکادمی رشد و پرورش استعدادهای جهت
                 </Badge>
                 <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold text-[#004e75] leading-tight font-sans">
-                  یادگیری عمیق و مفهومی
-                  <span className="text-[#219ebc] block mt-2">ریاضیات با جهت</span>
+                  یادگیری مهارت‌های کاربردی
+                  <span className="text-[#219ebc] block mt-2">
+                    و ورود به بازار کار با جهت
+                  </span>
                 </h1>
                 <p className="text-lg text-slate-600 leading-relaxed max-w-xl">
-                  آموزش تخصصی ریاضی متوسطه اول و دوم (پایه‌های هفتم تا دوازدهم) با استفاده از به‌روزترین ابزارها و متدهای تدریس. مفاهیم را به‌صورت ریشه‌ای بیاموزید و نمرات خود را متحول کنید.
+                  آموزش تخصصی مهارت‌های اداری (آفیس)، تایپ ده‌انگشتی، ویرایش عکس و ویدیو،
+                  طراحی وب‌سایت و برنامه‌نویسی با رویکرد نخبگان‌پرور و تجربه‌افزایی در پروژه‌های واقعی.
                 </p>
               </div>
-              
+
               <div className="flex flex-wrap gap-4">
                 <Link href="/courses">
                   <Button
@@ -287,11 +366,11 @@ export default function HomePage() {
                     مشاهده دوره‌های آموزشی
                   </Button>
                 </Link>
-                <Link href="/contact">
+                <Link href="/about#contact">
                   <Button
                     size="lg"
                     variant="outline"
-                    className="border-2 border-[#004e75] text-[#004e75] hover:bg-blue-50 font-bold px-8 py-6 rounded-2xl transition-all hover:scale-105"
+                    className="border-2 border-[#004e75] text-[#004e75] hover:bg-blue-50 hover:text-[#004e75] font-bold px-8 py-6 rounded-2xl transition-all hover:scale-105"
                   >
                     درخواست مشاوره رایگان
                     <ArrowLeft className="ms-2 h-5 w-5 animate-pulse" />
@@ -303,7 +382,10 @@ export default function HomePage() {
               <div className="pt-4 flex items-center gap-6 border-t border-slate-100">
                 <div className="flex -space-x-3 rtl:space-x-reverse">
                   {[1, 2, 3, 4].map((i) => (
-                    <div key={i} className="w-10 h-10 rounded-full border-2 border-white bg-slate-200 overflow-hidden shadow-sm">
+                    <div
+                      key={i}
+                      className="w-10 h-10 rounded-full border-2 border-white bg-slate-200 overflow-hidden shadow-sm"
+                    >
                       <Image
                         src={`/images/kttc-45.png`}
                         width={45}
@@ -315,8 +397,12 @@ export default function HomePage() {
                   ))}
                 </div>
                 <div>
-                  <p className="text-sm font-bold text-slate-800">بیش از ۱۰,۰۰۰ دانش‌آموز راضی</p>
-                  <p className="text-xs text-slate-500">کسب نمرات عالی در امتحانات نهایی و قبولی در کنکور سراسری</p>
+                  <p className="text-sm font-bold text-slate-800">
+                    بیش از ۱۰,۰۰۰ دانش‌آموز راضی
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    کسب مهارت‌های کاربردی و آمادگی برای ورود به بازار کار واقعی
+                  </p>
                 </div>
               </div>
             </div>
@@ -327,25 +413,29 @@ export default function HomePage() {
                 isLoaded ? "opacity-100 scale-100" : "opacity-0 scale-95"
               }`}
             >
-              <div className="relative w-full max-w-[480px] aspect-[4/3] rounded-3xl overflow-hidden shadow-2xl bg-white border border-slate-100 p-4">
+              <div className="relative w-full max-w-120 aspect-4/3 rounded-3xl overflow-hidden shadow-2xl bg-white border border-slate-100 p-4">
                 <Image
                   src="/images/hero_geometry.jpg"
                   fill
                   priority
                   sizes="(max-width: 768px) 100vw, 480px"
-                  alt="دانش‌آموز در حال کار با ابزارهای هندسه و ریاضی"
+                  alt="دانش‌آموز در حال یادگیری مهارت‌های کامپیوتری و برنامه‌نویسی"
                   className="object-cover rounded-2xl"
                 />
-                
+
                 {/* Floating badge inside image container */}
-                <div className="absolute -bottom-2 -start-2 bg-yellow-400 text-blue-900 p-4 rounded-2xl shadow-xl border-2 border-white max-w-[170px] hidden sm:block">
+                <div className="absolute -bottom-2 -inset-s-2 bg-yellow-400 text-blue-900 p-4 rounded-2xl shadow-xl border-2 border-white max-w-42.5 hidden sm:block">
                   <div className="flex items-center gap-3">
                     <div className="p-2 bg-white/55 rounded-xl">
-                      <Calculator className="h-6 w-6 text-blue-900" />
+                      <Sparkles className="h-6 w-6 text-blue-900" />
                     </div>
                     <div>
-                      <p className="font-extrabold text-sm leading-tight">تدریس تخصصی هندسه</p>
-                      <p className="text-[10px] text-blue-900/80 mt-0.5">با رویکرد کاملاً تشریحی</p>
+                      <p className="font-extrabold text-sm leading-tight">
+                        پرورش استعدادهای برتر
+                      </p>
+                      <p className="text-[10px] text-blue-900/80 mt-0.5">
+                        و ورود به پروژه‌های واقعی جهت
+                      </p>
                     </div>
                   </div>
                 </div>
@@ -364,15 +454,19 @@ export default function HomePage() {
                 <Users className="h-6 w-6" />
               </div>
               <p className="text-2xl md:text-3xl font-extrabold">۱۰,۰۰۰+</p>
-              <p className="text-xs md:text-sm text-cyan-100">دانش‌آموزان موفق</p>
+              <p className="text-xs md:text-sm text-cyan-100">
+                دانش‌آموزان موفق
+              </p>
             </div>
-            
+
             <div className="space-y-1">
               <div className="flex justify-center mb-1 text-cyan-400">
                 <BookOpen className="h-6 w-6" />
               </div>
-              <p className="text-2xl md:text-3xl font-extrabold">۱۵+</p>
-              <p className="text-xs md:text-sm text-cyan-100">دوره‌های تخصصی ریاضی</p>
+              <p className="text-2xl md:text-3xl font-extrabold">۵+</p>
+              <p className="text-xs md:text-sm text-cyan-100">
+                دوره‌های مهارتی و کاربردی
+              </p>
             </div>
 
             <div className="space-y-1">
@@ -380,7 +474,9 @@ export default function HomePage() {
                 <Clock className="h-6 w-6" />
               </div>
               <p className="text-2xl md:text-3xl font-extrabold">۲۰۰+</p>
-              <p className="text-xs md:text-sm text-cyan-100">ساعت آموزش ویدیویی</p>
+              <p className="text-xs md:text-sm text-cyan-100">
+                ساعت آموزش ویدیویی
+              </p>
             </div>
 
             <div className="space-y-1">
@@ -388,7 +484,9 @@ export default function HomePage() {
                 <Star className="h-6 w-6 fill-cyan-400" />
               </div>
               <p className="text-2xl md:text-3xl font-extrabold">۹۹٪</p>
-              <p className="text-xs md:text-sm text-cyan-100">رضایت دانش‌آموزان</p>
+              <p className="text-xs md:text-sm text-cyan-100">
+                رضایت دانش‌آموزان
+              </p>
             </div>
           </div>
         </div>
@@ -403,7 +501,8 @@ export default function HomePage() {
             </h2>
             <div className="h-1.5 w-24 bg-[#219ebc] mx-auto rounded-full" />
             <p className="text-slate-500 font-medium">
-              پایه تحصیلی خود را انتخاب کنید تا به دوره‌های تخصصی و نمونه سوالات مرتبط دسترسی پیدا کنید
+              پایه تحصیلی خود را انتخاب کنید تا به دوره‌های مهارتی و هدایت تحصیلی
+              مرتبط دسترسی پیدا کنید
             </p>
           </div>
 
@@ -411,16 +510,24 @@ export default function HomePage() {
             {grades.map((grade) => {
               const IconComponent = grade.icon;
               return (
-                <Link key={grade.id} href={`/courses?grade=${grade.id}`} className="group">
-                  <div className={`h-full p-6 rounded-3xl border border-slate-100 bg-white text-center flex flex-col items-center justify-center gap-4 transition-all duration-300 hover:shadow-xl hover:-translate-y-1.5 ${grade.border}`}>
-                    <div className={`p-4 rounded-2xl bg-gradient-to-br ${grade.color} ${grade.text} transition-transform duration-300 group-hover:scale-110`}>
+                <Link
+                  key={grade.id}
+                  href={`/courses?grade=${grade.id}`}
+                  className="group"
+                >
+                  <div
+                    className={`h-full p-6 rounded-3xl border border-slate-100 bg-white text-center flex flex-col items-center justify-center gap-4 transition-all duration-300 hover:shadow-xl hover:-translate-y-1.5 ${grade.border}`}
+                  >
+                    <div
+                      className={`p-4 rounded-2xl bg-linear-to-br ${grade.color} ${grade.text} transition-transform duration-300 group-hover:scale-110`}
+                    >
                       <IconComponent className="h-7 w-7" />
                     </div>
                     <span className="font-extrabold text-[#004e75] text-base group-hover:text-[#219ebc] transition-colors duration-200">
                       {grade.title}
                     </span>
-                    <span className="text-[11px] text-slate-400 font-medium">
-                      آموزش جامع + تست
+                    <span className="text-[11px] text-slate-500 font-medium">
+                      آموزش جامع + هدایت
                     </span>
                   </div>
                 </Link>
@@ -436,16 +543,20 @@ export default function HomePage() {
           <div className="flex flex-col md:flex-row md:items-end justify-between mb-12">
             <div className="space-y-4 text-center md:text-start">
               <h2 className="text-3xl font-extrabold text-[#004e75]">
-                پرفروش‌ترین دوره‌های ریاضی
+                پرفروش‌ترین دوره‌های مهارتی
               </h2>
               <div className="h-1.5 w-24 bg-[#219ebc] mx-auto md:mx-0 rounded-full" />
               <p className="text-slate-500 font-medium max-w-xl">
-                محبوب‌ترین و موثرترین دوره‌های آموزشی ما با تدریس مفهومی اساتید مطرح ریاضی کشور
+                محبوب‌ترین و موثرترین دوره‌های آموزشی ما با تدریس کاربردی اساتید
+                مطرح کشور
               </p>
             </div>
-            
+
             <Link href="/courses" className="mt-6 md:mt-0 self-center">
-              <Button variant="outline" className="border-2 border-[#219ebc] text-[#219ebc] hover:bg-cyan-50 font-bold px-6 py-5 rounded-xl">
+              <Button
+                variant="outline"
+                className="border-2 border-[#219ebc] text-[#219ebc] hover:bg-cyan-50 hover:text-[#219ebc] font-bold px-6 py-5 rounded-xl"
+              >
                 مشاهده همه دوره‌ها
                 <ArrowLeft className="ms-2 h-4 w-4 rtl:rotate-180" />
               </Button>
@@ -456,7 +567,7 @@ export default function HomePage() {
             {courses.map((course) => (
               <Card
                 key={course.id}
-                className="overflow-hidden hover:shadow-2xl transition-all duration-300 border-slate-100 bg-white group flex flex-col h-full"
+                className="overflow-hidden hover:shadow-2xl transition-all duration-300 border-slate-100 bg-white group flex flex-col h-full py-0"
               >
                 <div className="relative aspect-video w-full overflow-hidden bg-slate-100">
                   <img
@@ -473,29 +584,37 @@ export default function HomePage() {
                   )}
                 </div>
 
-                <CardContent className="p-6 flex flex-col flex-grow justify-between">
+                <CardContent className="p-6 flex flex-col grow justify-between">
                   <div className="space-y-3">
                     <div className="flex items-center justify-between text-xs text-slate-400 font-semibold">
-                      <span className="bg-slate-100 text-slate-600 px-2.5 py-1 rounded-md">{course.level}</span>
+                      <span className="bg-slate-100 text-slate-600 px-2.5 py-1 rounded-md">
+                        {course.level}
+                      </span>
                       <span>{course.duration}</span>
                     </div>
-                    
+
                     <CardTitle className="text-lg font-extrabold text-[#004e75] leading-snug group-hover:text-[#219ebc] transition-colors">
                       {course.title}
                     </CardTitle>
 
                     <div className="flex items-center gap-2 text-sm text-slate-500 pt-1">
                       <GraduationCap className="h-4.5 w-4.5 text-[#219ebc]" />
-                      <span className="font-bold">مدرس: {course.instructor}</span>
+                      <span className="font-bold">
+                        مدرس: {course.instructor}
+                      </span>
                     </div>
                   </div>
 
                   <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between">
                     <div className="text-right">
                       {course.originalPrice && (
-                        <p className="text-xs text-slate-400 line-through font-medium">{course.originalPrice}</p>
+                        <p className="text-xs text-slate-400 line-through font-medium">
+                          {course.originalPrice}
+                        </p>
                       )}
-                      <p className="text-base font-extrabold text-[#004e75]">{course.price}</p>
+                      <p className="text-base font-extrabold text-[#004e75]">
+                        {course.price}
+                      </p>
                     </div>
 
                     <Link href={`/courses/${course.id}`}>
@@ -520,7 +639,8 @@ export default function HomePage() {
             </h2>
             <div className="h-1.5 w-24 bg-[#219ebc] mx-auto rounded-full" />
             <p className="text-slate-500 font-medium">
-              ما بهترین بستر را برای یادگیری اصولی و عمیق ریاضیات و کسب موفقیت تحصیلی شما آماده کرده‌ایم
+              ما بهترین بستر را برای یادگیری اصولی و عمیق ریاضیات و کسب موفقیت
+              تحصیلی شما آماده کرده‌ایم
             </p>
           </div>
 
@@ -528,8 +648,13 @@ export default function HomePage() {
             {whyChooseUs.map((item, index) => {
               const IconComponent = item.icon;
               return (
-                <div key={index} className="p-6 rounded-3xl border border-slate-100 bg-white flex flex-col gap-4 transition-all duration-300 hover:shadow-lg">
-                  <div className={`w-12 h-12 rounded-2xl flex items-center justify-center ${item.bgColor}`}>
+                <div
+                  key={index}
+                  className="p-6 rounded-3xl border border-slate-100 bg-white flex flex-col gap-4 transition-all duration-300 hover:shadow-lg"
+                >
+                  <div
+                    className={`w-12 h-12 rounded-2xl flex items-center justify-center ${item.bgColor}`}
+                  >
                     <IconComponent className="h-6 w-6" />
                   </div>
                   <h3 className="font-extrabold text-base text-[#004e75] pt-2">
@@ -553,14 +678,19 @@ export default function HomePage() {
             <div className="lg:col-span-6 order-last lg:order-first">
               <div className="relative aspect-video rounded-3xl overflow-hidden bg-slate-900 border border-slate-800 shadow-2xl flex items-center justify-center group cursor-pointer">
                 {/* Overlay pattern/image to simulate a video */}
-                <div className="absolute inset-0 bg-cover bg-center bg-no-repeat opacity-40 mix-blend-luminosity brightness-50" style={{ backgroundImage: `url('/images/math_course_card.jpg')` }} />
-                
+                <div
+                  className="absolute inset-0 bg-cover bg-center bg-no-repeat opacity-40 mix-blend-luminosity brightness-50"
+                  style={{
+                    backgroundImage: `url('/images/math_course_card.jpg')`,
+                  }}
+                />
+
                 {/* Mathematical floating graphics */}
-                <div className="absolute inset-0 bg-gradient-to-tr from-blue-900/60 to-transparent z-0" />
-                
+                <div className="absolute inset-0 bg-linear-to-tr from-blue-900/60 to-transparent z-0" />
+
                 {/* Glassmorphic Play Button */}
                 <div className="relative z-10 w-20 h-20 rounded-full bg-white/10 backdrop-blur-md border border-white/20 flex items-center justify-center shadow-2xl transition-all duration-300 group-hover:scale-110 group-hover:bg-white/20">
-                  <Play className="h-8 w-8 text-white fill-white translate-x-[-1px] rtl:translate-x-[1px]" />
+                  <Play className="h-8 w-8 text-white fill-white -translate-x-px rtl:translate-x-px" />
                 </div>
 
                 {/* Simulated video interface */}
@@ -569,7 +699,9 @@ export default function HomePage() {
                     <span className="w-2 h-2 rounded-full bg-red-500 animate-ping" />
                     <span>پخش نمونه تدریس</span>
                   </div>
-                  <span className="bg-black/40 backdrop-blur-sm px-2.5 py-1.5 rounded-lg">۰۴:۱۲</span>
+                  <span className="bg-black/40 backdrop-blur-sm px-2.5 py-1.5 rounded-lg">
+                    ۰۴:۱۲
+                  </span>
                 </div>
               </div>
             </div>
@@ -585,7 +717,9 @@ export default function HomePage() {
                 </h2>
                 <div className="h-1.5 w-24 bg-[#219ebc] rounded-full" />
                 <p className="text-slate-500 font-medium leading-relaxed">
-                  ما به کیفیت آموزش خود ایمان داریم. پیش از تهیه هر دوره، می‌توانید ویدیوها و نمونه تدریس مباحث دشوار ریاضی را به صورت رایگان تماشا کنید تا با لحن و شیوه تدریس اساتید ما آشنا شوید:
+                  ما به کیفیت آموزش خود ایمان داریم. پیش از تهیه هر دوره،
+                  می‌توانید ویدیوها و نمونه تدریس مباحث مهارتی را به صورت
+                  رایگان تماشا کنید تا با لحن و شیوه تدریس اساتید ما آشنا شوید:
                 </p>
               </div>
 
@@ -595,8 +729,12 @@ export default function HomePage() {
                     ۱
                   </div>
                   <div>
-                    <h4 className="font-extrabold text-[#004e75] text-base mb-1">تدریس مفهومی مبحث هم‌نهشتی مثلث‌ها</h4>
-                    <p className="text-xs text-slate-400">حل مساله‌ها به زبان ساده به همراه رسم اشکال هندسی تعاملی</p>
+                    <h4 className="font-extrabold text-[#004e75] text-base mb-1">
+                      معرفی ابزارها و محیط کار فتوشاپ
+                    </h4>
+                    <p className="text-xs text-slate-500">
+                      آشنایی با لایه‌ها، ابزارهای سلکشن و اصول اولیه روتوش و ویرایش تصاویر.
+                    </p>
                   </div>
                 </div>
 
@@ -605,8 +743,12 @@ export default function HomePage() {
                     ۲
                   </div>
                   <div>
-                    <h4 className="font-extrabold text-[#004e75] text-base mb-1">تکنیک‌های تست‌زنی هندسه و اتحادها</h4>
-                    <p className="text-xs text-slate-400">آموزش ترفندهای محاسباتی بدون فرمول‌های سخت و تکراری</p>
+                    <h4 className="font-extrabold text-[#004e75] text-base mb-1">
+                      فرمول‌نویسی و توابع کاربردی در اکسل
+                    </h4>
+                    <p className="text-xs text-slate-500">
+                      آموزش ترفندها و توابع پرکاربرد اکسل برای مدیریت و گزارش‌گیری داده‌ها.
+                    </p>
                   </div>
                 </div>
 
@@ -615,8 +757,12 @@ export default function HomePage() {
                     ۳
                   </div>
                   <div>
-                    <h4 className="font-extrabold text-[#004e75] text-base mb-1">حل تشریحی نمونه سوالات امتحان نهایی خرداد</h4>
-                    <p className="text-xs text-slate-400">تحلیل کامل روش تصحیح اوراق و پاسخ به شیوۀ طراحان امتحانات</p>
+                    <h4 className="font-extrabold text-[#004e75] text-base mb-1">
+                      اصول طراحی صفحات وب با HTML و CSS
+                    </h4>
+                    <p className="text-xs text-slate-500">
+                      ساخت اولین صفحه وب استاتیک و یادگیری اصول استایل‌دهی و راست‌چین کردن متون.
+                    </p>
                   </div>
                 </div>
               </div>
@@ -664,8 +810,12 @@ export default function HomePage() {
                       {testimonial.name[0]}
                     </div>
                     <div>
-                      <p className="font-extrabold text-[#004e75] text-sm">{testimonial.name}</p>
-                      <p className="text-xs text-slate-400 mt-0.5">{testimonial.role}</p>
+                      <p className="font-extrabold text-[#004e75] text-sm">
+                        {testimonial.name}
+                      </p>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        {testimonial.role}
+                      </p>
                     </div>
                   </div>
                 </CardContent>
@@ -685,12 +835,16 @@ export default function HomePage() {
               </h2>
               <div className="h-1.5 w-24 bg-[#219ebc] mx-auto md:mx-0 rounded-full" />
               <p className="text-slate-500 font-medium max-w-xl">
-                راهنماهای آموزشی، مقالات انگیزشی و ترفندهای مطالعه ریاضی برای دانش‌آموزان و والدین
+                راهنماهای آموزشی، مقالات مهارتی و ترفندهای یادگیری برای
+                دانش‌آموزان و والدین
               </p>
             </div>
-            
+
             <Link href="/blog" className="mt-6 md:mt-0 self-center">
-              <Button variant="outline" className="border-2 border-[#219ebc] text-[#219ebc] hover:bg-cyan-50 font-bold px-6 py-5 rounded-xl">
+              <Button
+                variant="outline"
+                className="border-2 border-[#219ebc] text-[#219ebc] hover:bg-cyan-50 hover:text-[#219ebc] font-bold px-6 py-5 rounded-xl"
+              >
                 مشاهده همه مقالات
                 <ArrowLeft className="ms-2 h-4 w-4 rtl:rotate-180" />
               </Button>
@@ -701,7 +855,7 @@ export default function HomePage() {
             {articles.map((article) => (
               <Card
                 key={article.id}
-                className="overflow-hidden hover:shadow-xl transition-all duration-300 border-slate-100 bg-white group flex flex-col h-full"
+                className="overflow-hidden hover:shadow-xl transition-all duration-300 border-slate-100 bg-white group flex flex-col h-full py-0"
               >
                 <div className="relative aspect-video w-full overflow-hidden bg-slate-100">
                   <img
@@ -714,7 +868,7 @@ export default function HomePage() {
                   </div>
                 </div>
 
-                <CardContent className="p-6 flex flex-col flex-grow justify-between">
+                <CardContent className="p-6 flex flex-col grow justify-between">
                   <div className="space-y-3">
                     <CardTitle className="text-base font-extrabold text-[#004e75] leading-snug group-hover:text-[#219ebc] transition-colors line-clamp-2">
                       {article.title}
@@ -726,7 +880,10 @@ export default function HomePage() {
 
                   <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between text-xs text-[#219ebc] font-bold">
                     <span>{article.readTime}</span>
-                    <Link href={`/blog/${article.slug || article.id}`} className="flex items-center gap-1 hover:underline">
+                    <Link
+                      href={`/blog/${article.slug || article.id}`}
+                      className="flex items-center gap-1 hover:underline"
+                    >
                       <span>مطالعه مقاله</span>
                       <ArrowUpRight className="h-3.5 w-3.5" />
                     </Link>
@@ -739,16 +896,17 @@ export default function HomePage() {
       </section>
 
       {/* Action / CTA Section */}
-      <section className="py-20 bg-gradient-to-r from-blue-700 to-indigo-800 text-white relative overflow-hidden">
+      <section className="py-20 bg-linear-to-r from-blue-700 to-indigo-800 text-white relative overflow-hidden">
         {/* Background glow overlay */}
         <div className="absolute inset-0 bg-radial-gradient from-white/10 to-transparent opacity-50" />
-        
+
         <div className="container mx-auto px-4 sm:px-6 lg:px-8 text-center relative z-10 space-y-8">
           <h2 className="text-3xl sm:text-4xl font-extrabold max-w-2xl mx-auto leading-tight">
-            آماده‌اید نمره ریاضی خود را به اوج برسانید؟
+            آماده‌اید مهارت‌های کاربردی خود را تقویت کنید؟
           </h2>
           <p className="text-lg text-blue-100 max-w-xl mx-auto">
-            به جمع هزاران دانش‌آموز موفقی بپیوندید که درس ریاضی را با متدهای نوین آکادمی جهت آموخته‌اند.
+            به جمع هزاران دانش‌آموز موفقی بپیوندید که مهارت‌های لازم برای بازار کار را با متدهای
+            نوین آکادمی جهت آموخته‌اند.
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <Link href="/courses">
@@ -759,11 +917,10 @@ export default function HomePage() {
                 همین حالا ثبت‌نام کنید
               </Button>
             </Link>
-            <Link href="/contact">
+            <Link href="/about#contact">
               <Button
                 size="lg"
-                variant="outline"
-                className="border-2 border-white text-white hover:bg-white hover:text-blue-900 font-extrabold px-8 py-6 rounded-2xl transition-transform hover:scale-105"
+                className="bg-transparent border-2 border-white text-white hover:bg-white hover:text-blue-900 font-extrabold px-8 py-6 rounded-2xl transition-transform hover:scale-105"
               >
                 مشاوره و ارزیابی رایگان
               </Button>

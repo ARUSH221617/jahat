@@ -39,7 +39,7 @@ export default async function CoursesPage() {
       thumbnail: c.product.thumbnail,
       duration: c.duration,
       instructor: c.instructor?.name || "مدرس جهت",
-      category: c.product.categories[0]?.name || "ریاضی",
+      category: c.product.categories[0]?.name || "مهارتی",
       level: c.level.name,
       rating,
       students,

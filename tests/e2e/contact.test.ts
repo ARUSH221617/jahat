@@ -1,13 +1,14 @@
 import { expect, test } from "@playwright/test";
 
-test.describe("Contact Page E2E", () => {
-  test("should load the contact page, submit the form, and show success toast", async ({ page }) => {
-    // Go to contact page
-    await page.goto("/contact");
+test.describe("Contact Form on About Page E2E", () => {
+  test("should load the about page, find the contact form, submit the form, and show success toast", async ({ page }) => {
+    // Go to about page (with anchor)
+    await page.goto("/about#contact");
 
-    // Verify contact page content
-    await expect(page.locator("h1")).toContainText("ارتباط با ما");
+    // Verify page content and contact section presence
+    await expect(page.locator("h1")).toContainText("درباره مؤسسه آموزشی جهت");
     await expect(page.locator("text=ارسال پیام به ما")).toBeVisible();
+    await expect(page.locator("text=با ما در تماس باشید")).toBeVisible();
 
     // Fill form
     await page.fill("#name", "کاربر تستی ای تو ای");

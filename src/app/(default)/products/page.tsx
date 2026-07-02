@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata = {
   title: "فروشگاه محصولات | جهت",
-  description: "کتاب‌های تخصصی ریاضی، پادکست‌های آموزشی و پکیج‌های ویژه موسسه جهت را مشاهده و تهیه فرمایید.",
+  description: "کتاب‌های مهارتی و کاربردی، پادکست‌های آموزشی و پکیج‌های ویژه موسسه جهت را مشاهده و تهیه فرمایید.",
 };
 
 const TYPE_CONFIG: Record<string, { label: string; icon: any; color: string; bg: string; border: string; glow: string }> = {

@@ -352,7 +352,7 @@ export default function PodcastsPage() {
                           className="w-full p-1 text-sm border rounded bg-background"
                           value={newCatName}
                           onChange={(e) => setNewCatName(e.target.value)}
-                          placeholder="e.g., پادکست ریاضی"
+                          placeholder="e.g., پادکست مهارتی"
                         />
                         <Button
                           type="button"

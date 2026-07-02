@@ -5,6 +5,20 @@ import bcrypt from "bcryptjs";
 async function main() {
   console.log("Start seeding...");
 
+  console.log("Cleaning up database...");
+  await db.post.deleteMany({});
+  await db.category.deleteMany({});
+  await db.tag.deleteMany({});
+  await db.testimonial.deleteMany({});
+  await db.contact.deleteMany({});
+  await db.course.deleteMany({});
+  await db.book.deleteMany({});
+  await db.podcast.deleteMany({});
+  await db.product.deleteMany({});
+  await db.productCategory.deleteMany({});
+  await db.courseLevel.deleteMany({});
+  await db.user.deleteMany({});
+
   const hashedPassword = await bcrypt.hash("amir1386", 10);
 
   // Helper to upsert user
@@ -25,18 +39,18 @@ async function main() {
   const user = await upsertUser("arush221617@gmail.com", "Arush Admin", "admin");
   console.log("Upserted user:", user.email);
 
-  // Create instructors
-  const instructor1 = await upsertUser("sarah.johnson@example.com", "Dr. Sarah Johnson", "instructor");
-  const instructor2 = await upsertUser("michael.chen@example.com", "Prof. Michael Chen", "instructor");
-  const instructor3 = await upsertUser("emily.rodriguez@example.com", "Ms. Emily Rodriguez", "instructor");
-  const instructor4 = await upsertUser("james.wilson@example.com", "Dr. James Wilson", "instructor");
-  const instructor5 = await upsertUser("maria.garcia@example.com", "Prof. Maria Garcia", "instructor");
+  // Create instructors matching Jahat portal
+  const instructor1 = await upsertUser("m.ahmadi@jahat.ir", "استاد مرتضی احمدی", "instructor");
+  const instructor2 = await upsertUser("a.alavi@jahat.ir", "استاد امین علوی", "instructor");
+  const instructor3 = await upsertUser("s.hoseini@jahat.ir", "استاد سمیرا حسینی", "instructor");
+  const instructor4 = await upsertUser("z.kamali@jahat.ir", "استاد زهرا کمالی", "instructor");
+  const instructor5 = await upsertUser("a.rezaei@jahat.ir", "استاد علیرضا رضایی", "instructor");
 
   // Create sample courses
   // Helper to upsert course (checking by title and instructor)
   const upsertCourse = async (data: any) => {
     // 1. Get or create ProductCategory
-    const categorySlug = data.category.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    const categorySlug = data.categorySlug || data.category.toLowerCase().replace(/[^a-z0-9]+/g, '-');
     const category = await db.productCategory.upsert({
       where: { slug: categorySlug },
       update: {},
@@ -44,7 +58,7 @@ async function main() {
     });
 
     // 2. Get or create CourseLevel
-    const levelSlug = data.level.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    const levelSlug = data.levelSlug || data.level.toLowerCase().replace(/[^a-z0-9]+/g, '-');
     const level = await db.courseLevel.upsert({
       where: { slug: levelSlug },
       update: {},
@@ -86,59 +100,59 @@ async function main() {
 
   const courses = await Promise.all([
     upsertCourse({
-      title: "Modern Teaching Methodologies",
-      description:
-        "Learn innovative teaching strategies for the 21st century classroom including project-based learning, flipped classroom, and differentiated instruction.",
-      category: "Teaching Skills",
-      level: "Intermediate",
-      duration: "6 weeks",
+      title: "آموزش جامع مهارت‌های اداری (آفیس)",
+      description: "یادگیری کاربردی نرم‌افزارهای Word، Excel و PowerPoint جهت آمادگی کامل برای ورود به بازار کار و انجام امور اداری.",
+      category: "مهارت‌های اداری",
+      categorySlug: "office-skills",
+      level: "Beginner",
+      duration: "۶ هفته",
       instructorId: instructor1.id,
       thumbnail: "/api/placeholder/300/200",
-      price: 2500000, // 2,500,000 Rials (250,000 Tomans)
+      price: 1500000, // 1,500,000 Rials (150,000 Tomans)
     }),
     upsertCourse({
-      title: "Educational Psychology",
-      description:
-        "Understanding student behavior, cognitive development, and learning processes. Essential for creating effective learning environments.",
-      category: "Psychology",
-      level: "Advanced",
-      duration: "8 weeks",
+      title: "دوره تخصصی تایپ ده‌انگشتی سریع",
+      description: "آموزش علمی و عملی تایپ سریع و ده‌انگشتی بدون نگاه کردن به کیبورد جهت افزایش چشمگیر سرعت و بهره‌وری کارهای روزمره.",
+      category: "مهارت‌های کاربردی",
+      categorySlug: "practical-skills",
+      level: "Beginner",
+      duration: "۴ هفته",
       instructorId: instructor2.id,
       thumbnail: "/api/placeholder/300/200",
-      price: 3200000,
+      price: 800000, // 800,000 Rials
     }),
     upsertCourse({
-      title: "Classroom Management",
-      description:
-        "Effective strategies for creating positive learning environments, managing student behavior, and fostering engagement.",
-      category: "Management",
-      level: "Beginner",
-      duration: "4 weeks",
+      title: "ویرایش عکس و ویدیو با فتوشاپ و ابزارهای مرتبط",
+      description: "تسلط بر نرم‌افزار محبوب فتوشاپ و اصول تدوین ویدیو جهت تولید محتوای بصری جذاب و خلاقانه برای وب و شبکه‌های اجتماعی.",
+      category: "هنر و رسانه",
+      categorySlug: "media-art",
+      level: "Intermediate",
+      duration: "۸ هفته",
       instructorId: instructor3.id,
       thumbnail: "/api/placeholder/300/200",
-      price: 1800000,
+      price: 2800000, // 2,800,000 Rials
     }),
     upsertCourse({
-      title: "Digital Literacy in Education",
-      description:
-        "Integrating technology into teaching, using educational software, and developing digital literacy skills for modern classrooms.",
-      category: "Technology",
-      level: "Intermediate",
-      duration: "5 weeks",
+      title: "طراحی وب‌سایت و اصول برنامه‌نویسی مقدماتی",
+      description: "آشنایی با مبانی وب، طراحی صفحات وب با HTML و CSS و یادگیری مفاهیم و منطق پایه‌ای برنامه‌نویسی به صورت گام‌به‌گام.",
+      category: "برنامه‌نویسی و وب",
+      categorySlug: "programming-web",
+      level: "Beginner",
+      duration: "۱۰ هفته",
       instructorId: instructor4.id,
       thumbnail: "/api/placeholder/300/200",
-      price: 2200000,
+      price: 3500000, // 3,500,000 Rials
     }),
     upsertCourse({
-      title: "Curriculum Development",
-      description:
-        "Designing effective curricula, learning objectives, and assessment strategies that align with educational standards.",
-      category: "Curriculum",
+      title: "دوره کارآموزی و تجربه‌افزایی در اکوسیستم جهت",
+      description: "فرصت همکاری در پروژه‌های واقعی مؤسسه جهت، کسب تجربه عملی در بازار کار واقعی و ساخت رزومه کاری حرفه‌ای برای نخبگان برگزیده.",
+      category: "توسعه شغلی",
+      categorySlug: "career-development",
       level: "Advanced",
-      duration: "10 weeks",
+      duration: "۱۲ هفته",
       instructorId: instructor5.id,
       thumbnail: "/api/placeholder/300/200",
-      price: 3500000,
+      price: 0, // Free (selection based)
     }),
   ]);
 
@@ -150,21 +164,21 @@ async function main() {
     const bookCategory = await db.productCategory.upsert({
       where: { slug: "educational-books" },
       update: {},
-      create: { name: "Educational Books", slug: "educational-books" }
+      create: { name: "کتاب‌های آموزشی", slug: "educational-books" }
     });
 
     const book1 = await db.product.create({
       data: {
-        title: "The Art of Teaching",
-        description: "A comprehensive guide on modern teaching techniques and classroom methodologies.",
-        price: 1500000, // 1,500,000 Rials (150,000 Tomans)
+        title: "راهنمای جامع نرم‌افزارهای اداری و آفیس",
+        description: "یک راهنمای کاملاً تصویری و کاربردی برای یادگیری نرم‌افزارهای ورد، اکسل و پاورپوینت برای دانش‌آموزان و دانشجویان.",
+        price: 1200000, // 1,200,000 Rials
         thumbnail: "/api/placeholder/300/200",
         type: "BOOK",
         categories: { connect: { id: bookCategory.id } },
         books: {
           create: {
-            author: "Dr. Sarah Johnson",
-            pages: 280,
+            author: "استاد مرتضی احمدی",
+            pages: 220,
           }
         }
       }
@@ -177,20 +191,20 @@ async function main() {
     const podcastCategory = await db.productCategory.upsert({
       where: { slug: "education-podcasts" },
       update: {},
-      create: { name: "Education Podcasts", slug: "education-podcasts" }
+      create: { name: "پادکست‌های آموزشی", slug: "education-podcasts" }
     });
 
     const podcast1 = await db.product.create({
       data: {
-        title: "Jahat Education Talk #1",
-        description: "In this episode, we talk about the role of technology and AI in future schools.",
+        title: "پادکست مسیر جهت - شماره ۱: مهارت‌های کلیدی برای نسل جدید",
+        description: "در این اپیزود، به بررسی چرخه آموزشی جهت، اهمیت کار تیمی و نحوه انتخاب مهارت‌های کاربردی متناسب با استعدادها می‌پردازیم.",
         price: 0, // Free
         thumbnail: "/api/placeholder/300/200",
         type: "PODCAST",
         categories: { connect: { id: podcastCategory.id } },
         podcasts: {
           create: {
-            host: "Prof. Michael Chen",
+            host: "استاد امین علوی",
             episodes: 1,
           }
         }
@@ -199,7 +213,6 @@ async function main() {
     console.log("Created sample podcast:", podcast1.title);
   }
 
-
   // Create sample testimonials
   // Check if testimonials exist, if not create
   const testimonialCount = await db.testimonial.count();
@@ -207,28 +220,25 @@ async function main() {
     const testimonials = await Promise.all([
       db.testimonial.create({
         data: {
-          name: "Fatemeh Alavi",
-          role: "Primary School Teacher",
-          content:
-            "Jahat transformed my teaching career. The modern methodologies I learned have made my classes more engaging and effective.",
+          name: "محمد مهدی علیزاده",
+          role: "دانش‌آموز دوره طراحی وب",
+          content: "مؤسسه جهت فرآیند یادگیری رو برای من کاملاً دگرگون کرد. بعد از دوره طراحی وب، وارد تیم فنی شدم و الان دارم روی پروژه‌های واقعی کار می‌کنم.",
           avatar: "/api/placeholder/150/150",
         },
       }),
       db.testimonial.create({
         data: {
-          name: "Reza Mohammadi",
-          role: "High School Principal",
-          content:
-            "The management courses at Jahat provided me with the skills needed to lead our school successfully. Highly recommended!",
+          name: "سارا حسینی",
+          role: "کارآموز بخش تولید محتوا",
+          content: "توی دوره فتوشاپ و تدوین ویدیو شرکت کردم و بعدش با گزینش به عنوان نخبه وارد کارآموزی جهت شدم. رزومه کاری من رو همینجا شکل دادم.",
           avatar: "/api/placeholder/150/150",
         },
       }),
       db.testimonial.create({
         data: {
-          name: "Maryam Kazemi",
-          role: "Educational Consultant",
-          content:
-            "The psychology course helped me understand student behavior better. It's been invaluable in my consulting work.",
+          name: "امیرحسین عباسی",
+          role: "دانش‌آموز دوره تایپ ده‌انگشتی",
+          content: "همیشه دوست داشتم سریع تایپ کنم. با دوره تایپ ده‌انگشتی جهت، سرعت تایپم خیلی بالا رفت و توی کارهای اداری مدرسه کمک زیادی بهم کرد.",
           avatar: "/api/placeholder/150/150",
         },
       }),
@@ -245,18 +255,18 @@ async function main() {
     const contacts = await Promise.all([
       db.contact.create({
         data: {
-          name: "Ali Rezaei",
+          name: "علی رضایی",
           email: "ali.rezaei@example.com",
-          subject: "Course Inquiry",
-          message: "I would like to know if you offer any advanced courses in physics.",
+          subject: "ثبت‌نام در دوره طراحی وب",
+          message: "سلام، می‌خواستم بدونم پیش‌نیازهای دوره طراحی وب‌سایت چیه و از چه زمانی شروع میشه؟",
         },
       }),
       db.contact.create({
         data: {
-          name: "Zahra Kamali",
+          name: "زهرا کمالی",
           email: "zahra.kamali@example.com",
-          subject: "Technical Support",
-          message: "I am having trouble accessing my certificate for the Psychology course.",
+          subject: "سؤال درباره نخبه‌گزینی",
+          message: "سلام، شرایط ورود به مرحله کارآموزی و پروژه‌های واقعی پس از پایان دوره‌ها به چه صورتی هست؟",
         },
       }),
     ]);
@@ -267,52 +277,52 @@ async function main() {
 
   // Create sample categories
   const categories = await Promise.all([
-    db.category.upsert({ where: { slug: "technology" }, update: {}, create: { name: "Technology", slug: "technology" } }),
-    db.category.upsert({ where: { slug: "education" }, update: {}, create: { name: "Education", slug: "education" } }),
-    db.category.upsert({ where: { slug: "teaching-tips" }, update: {}, create: { name: "Teaching Tips", slug: "teaching-tips" } }),
+    db.category.upsert({ where: { slug: "practical-skills" }, update: {}, create: { name: "مهارت‌های کاربردی", slug: "practical-skills" } }),
+    db.category.upsert({ where: { slug: "programming-web" }, update: {}, create: { name: "برنامه‌نویسی و وب", slug: "programming-web" } }),
+    db.category.upsert({ where: { slug: "media-art" }, update: {}, create: { name: "هنر و رسانه", slug: "media-art" } }),
   ]);
 
   // Create sample tags
   const tags = await Promise.all([
-    db.tag.upsert({ where: { slug: "nextjs" }, update: {}, create: { name: "Next.js", slug: "nextjs" } }),
-    db.tag.upsert({ where: { slug: "seo" }, update: {}, create: { name: "SEO", slug: "seo" } }),
-    db.tag.upsert({ where: { slug: "prisma" }, update: {}, create: { name: "Prisma", slug: "prisma" } }),
+    db.tag.upsert({ where: { slug: "office" }, update: {}, create: { name: "آفیس", slug: "office" } }),
+    db.tag.upsert({ where: { slug: "photoshop" }, update: {}, create: { name: "فتوشاپ", slug: "photoshop" } }),
+    db.tag.upsert({ where: { slug: "web" }, update: {}, create: { name: "وب", slug: "web" } }),
   ]);
 
   // Create sample posts
   const post1 = await db.post.upsert({
-    where: { slug: "how-to-use-ai-in-education" },
+    where: { slug: "why-office-skills-are-essential" },
     update: {},
     create: {
-      title: "How to use AI in Education",
-      slug: "how-to-use-ai-in-education",
-      excerpt: "AI is transforming education. Here is how you can use it.",
-      content: "<h2>Introduction</h2><p>Artificial Intelligence is changing the way we teach and learn...</p>",
+      title: "چرا یادگیری مهارت‌های اداری (آفیس) برای هر دانش‌آموزی ضروری است؟",
+      slug: "why-office-skills-are-essential",
+      excerpt: "بررسی اهمیت تسلط بر ورد، اکسل و پاورپوینت در دوران تحصیل و آمادگی برای ورود به بازار کار.",
+      content: "<h2>مقدمه‌ای بر مهارت‌های اداری</h2><p>امروزه تسلط بر ابزارهای اداری نظیر ورد و اکسل دیگر یک مزیت نیست، بلکه یک ضرورت است...</p>",
       authorId: instructor1.id,
       published: true,
       publishedAt: new Date(),
-      categories: { connect: [{ id: categories[1].id }] },
+      categories: { connect: [{ id: categories[0].id }] },
       tags: { connect: [{ id: tags[0].id }] },
     },
   });
 
   const post2 = await db.post.upsert({
-    where: { slug: "future-of-online-learning" },
+    where: { slug: "guide-to-start-web-design-from-scratch" },
     update: {},
     create: {
-      title: "The Future of Online Learning",
-      slug: "future-of-online-learning",
-      excerpt: "Online learning is here to stay. What does the future hold?",
-      content: "<h2>The Shift to Digital</h2><p>More and more students are learning online...</p>",
+      title: "راهنمای کامل شروع یادگیری طراحی وب‌سایت از صفر",
+      slug: "guide-to-start-web-design-from-scratch",
+      excerpt: "چگونه بدون نیاز به پیش‌زمینه قبلی، یادگیری طراحی سایت را با HTML و CSS شروع کنیم.",
+      content: "<h2>شروع با HTML و CSS</h2><p>اولین گام در طراحی وب‌سایت، یادگیری زبان‌های نشانه‌گذاری HTML و CSS است...</p>",
       authorId: instructor2.id,
       published: true,
       publishedAt: new Date(),
-      categories: { connect: [{ id: categories[0].id }, { id: categories[1].id }] },
+      categories: { connect: [{ id: categories[1].id }] },
+      tags: { connect: [{ id: tags[2].id }] },
     },
   });
 
   console.log("Upserted posts");
-
   console.log("Seeding finished.");
 }
 

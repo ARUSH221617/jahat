@@ -29,22 +29,27 @@ const Navigation = () => {
 
   const navItems = [
     { href: "/", label: "صفحه اصلی" },
-    { href: "/courses", label: "آموزش ریاضی" },
+    { href: "/courses", label: "دوره‌های آموزشی" },
     { href: "/products", label: "محصولات" },
     { href: "/blog", label: "آموزش رایگان" },
     { href: "/about", label: "ما کی هستیم؟!" },
-    { href: "/contact", label: "ارتباط با ما" },
   ];
 
   return (
     <nav
       className={`fixed top-0 z-50 w-full transition-all duration-300 ${
         isScrolled
-          ? "bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/60 border-b shadow-sm py-2"
-          : "bg-transparent border-none py-6"
+          ? "bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/60 border-b border-slate-200 shadow-sm py-2"
+          : "border-none py-6"
       }`}
     >
-      <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+      {/* Gradient veil — only visible when NOT scrolled. Gives the nav a soft
+          white anchor on the light hero without obscuring the image below. */}
+      {!isScrolled && (
+        <div className="absolute inset-0 bg-gradient-to-b from-white/70 via-white/30 to-transparent pointer-events-none" />
+      )}
+
+      <div className="container mx-auto px-4 sm:px-6 lg:px-8 relative">
         <div className="flex items-center justify-between">
           {/* Logo */}
           <Link href="/" className="flex items-center">
@@ -53,7 +58,8 @@ const Navigation = () => {
               alt="لوگوی جهت"
               width={261}
               height={59}
-              className="w-54"
+              className="w-40 sm:w-48 md:w-54"
+              priority
             />
           </Link>
 
@@ -65,9 +71,9 @@ const Navigation = () => {
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`transition-colors font-medium ${
+                  className={`relative transition-colors font-semibold text-sm pb-0.5 ${
                     isActive
-                      ? "text-[#219ebc] font-semibold"
+                      ? "text-[#219ebc] after:absolute after:bottom-0 after:inset-x-0 after:h-0.5 after:bg-[#219ebc] after:rounded-full"
                       : "text-[#004e75] hover:text-[#219ebc]"
                   }`}
                 >
@@ -101,10 +107,14 @@ const Navigation = () => {
             </Button>
           </div>
 
-          {/* Mobile Navigation */}
+          {/* Mobile Hamburger — explicit dark color so it's always visible */}
           <Sheet open={isOpen} onOpenChange={setIsOpen}>
             <SheetTrigger asChild className="md:hidden">
-              <Button variant="ghost" size="icon">
+              <Button
+                variant="ghost"
+                size="icon"
+                className="text-[#004e75] hover:bg-white/40 hover:text-[#219ebc]"
+              >
                 <Menu className="h-6 w-6" />
                 <span className="sr-only">تغییر وضعیت منو</span>
               </Button>
@@ -120,10 +130,10 @@ const Navigation = () => {
                     <Link
                       key={item.href}
                       href={item.href}
-                      className={`text-lg font-medium transition-colors py-2 ${
+                      className={`text-lg font-medium transition-colors py-2 border-b border-slate-100 last:border-0 ${
                         isActive
-                          ? "text-primary font-semibold"
-                          : "text-gray-700 hover:text-primary"
+                          ? "text-[#219ebc] font-semibold"
+                          : "text-slate-700 hover:text-[#219ebc]"
                       }`}
                       onClick={() => setIsOpen(false)}
                     >
@@ -131,6 +141,21 @@ const Navigation = () => {
                     </Link>
                   );
                 })}
+                {/* Mobile CTAs */}
+                <div className="pt-4 flex flex-col gap-3">
+                  <Button asChild variant="default" className="w-full">
+                    <Link href="/login" className="flex items-center justify-center gap-2">
+                      ورود و عضویت
+                      <ArrowRightToLine className="h-4 w-4 rtl:rotate-180" />
+                    </Link>
+                  </Button>
+                  <Button asChild variant="outline" className="w-full border-[#004e75] text-[#004e75]">
+                    <Link href="/cart" className="flex items-center justify-center gap-2">
+                      <ShoppingCart className="h-4 w-4" />
+                      سبد خرید
+                    </Link>
+                  </Button>
+                </div>
               </div>
             </SheetContent>
           </Sheet>

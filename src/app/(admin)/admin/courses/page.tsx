@@ -476,7 +476,7 @@ export default function CoursesPage() {
                           className="w-full p-1 text-sm border rounded bg-background"
                           value={newCatName}
                           onChange={(e) => setNewCatName(e.target.value)}
-                          placeholder="e.g., ریاضی متوسطه"
+                          placeholder="e.g., طراحی وب"
                         />
                         <Button
                           type="button"
