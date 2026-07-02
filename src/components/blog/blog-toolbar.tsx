@@ -94,6 +94,7 @@ export function BlogToolbar({ categories }: BlogToolbarProps) {
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
           placeholder="جستجو در مقالات..."
+          suppressHydrationWarning
           className="
             flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground/60
             outline-none border-none ring-0 min-w-0

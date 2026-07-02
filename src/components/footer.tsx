@@ -152,6 +152,7 @@ const Footer = () => {
                 placeholder="من مى خواستم در مورد شيوه مطالعه ومسير..."
                 required
                 dir="rtl"
+                suppressHydrationWarning
                 className="w-full overflow-hidden bg-cyan-50 placeholder:text-cyan-600/50 placeholder:text-center placeholder:text-sm text-shadow-primary-foreground border-0 focus:bg-cyan-100 focus:border-cyan-100 focus:ring-2 focus:ring-cyan-500/50 focus:outline-none transition-colors rounded-4xl py-3 ps-12 pe-28 resize-none min-h-12 h-12"
               />
               <Button

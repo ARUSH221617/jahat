@@ -89,6 +89,7 @@ export default async function ProductsPage({
               name="search"
               defaultValue={search || ""}
               placeholder="جستجو در محصولات..."
+              suppressHydrationWarning
               className="w-full pr-5 pl-12 py-3.5 text-sm rounded-2xl bg-white/10 border border-white/20 text-white placeholder-blue-200 backdrop-blur-sm focus:outline-none focus:ring-2 focus:ring-white/30 focus:bg-white/20 transition-all"
             />
             <button type="submit" className="absolute left-4 top-1/2 -translate-y-1/2 text-blue-200 hover:text-white transition-colors">

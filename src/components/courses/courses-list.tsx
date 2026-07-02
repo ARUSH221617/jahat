@@ -118,6 +118,7 @@ export default function CoursesList({ initialCourses, totalCourses }: CoursesLis
               value={search}
               onChange={(e) => { setSearch(e.target.value); setVisibleCount(COURSES_PER_PAGE); }}
               placeholder="جستجو در دوره‌ها..."
+              suppressHydrationWarning
               className="w-full pr-5 pl-12 py-3.5 text-sm rounded-2xl bg-white/10 border border-white/20 text-white placeholder-blue-200 backdrop-blur-sm focus:outline-none focus:ring-2 focus:ring-white/30 focus:bg-white/20 transition-all"
             />
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-blue-200" />
