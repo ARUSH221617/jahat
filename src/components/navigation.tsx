@@ -46,7 +46,7 @@ const Navigation = () => {
       {/* Gradient veil — only visible when NOT scrolled. Gives the nav a soft
           white anchor on the light hero without obscuring the image below. */}
       {!isScrolled && (
-        <div className="absolute inset-0 bg-gradient-to-b from-white/70 via-white/30 to-transparent pointer-events-none" />
+        <div className="absolute inset-0 bg-linear-to-b from-white/70 via-white/30 to-transparent pointer-events-none" />
       )}
 
       <div className="container mx-auto px-4 sm:px-6 lg:px-8 relative">
@@ -144,13 +144,23 @@ const Navigation = () => {
                 {/* Mobile CTAs */}
                 <div className="pt-4 flex flex-col gap-3">
                   <Button asChild variant="default" className="w-full">
-                    <Link href="/login" className="flex items-center justify-center gap-2">
+                    <Link
+                      href="/login"
+                      className="flex items-center justify-center gap-2"
+                    >
                       ورود و عضویت
                       <ArrowRightToLine className="h-4 w-4 rtl:rotate-180" />
                     </Link>
                   </Button>
-                  <Button asChild variant="outline" className="w-full border-[#004e75] text-[#004e75]">
-                    <Link href="/cart" className="flex items-center justify-center gap-2">
+                  <Button
+                    asChild
+                    variant="outline"
+                    className="w-full border-[#004e75] text-[#004e75]"
+                  >
+                    <Link
+                      href="/cart"
+                      className="flex items-center justify-center gap-2"
+                    >
                       <ShoppingCart className="h-4 w-4" />
                       سبد خرید
                     </Link>

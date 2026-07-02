@@ -1,7 +1,9 @@
 "use client";
 
-import { useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useState, useEffect } from "react";
+import Link from "next/link";
+import Image from "next/image";
+import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,45 +26,41 @@ import {
   Facebook,
   Twitter,
   Instagram,
-  MessageCircle
+  MessageCircle,
+  Sparkles
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 const timelineEvents = [
   {
-    year: "۲۰۰۱",
+    year: "۱۳۸۰",
     title: "تاسیس جهت",
     description: "مؤسسه آموزشی جهت با چشم‌انداز ساخت یک سیستم آموزشی جامع، خودکفا و نخبه‌پرور تاسیس شد.",
     icon: Calendar,
-    color: "bg-blue-600"
   },
   {
-    year: "۲۰۰۶",
+    year: "۱۳۸۵",
     title: "اولین برنامه آموزش مدرسان",
     description: "راه‌اندازی برنامه شاخص آموزش مدرسان با ۵۰ معلم پیشگام.",
     icon: Users,
-    color: "bg-green-600"
   },
   {
-    year: "۲۰۱۵",
+    year: "۱۳۹۴",
     title: "توسعه برنامه درسی",
     description: "معرفی دوره‌های پیشرفته در روانشناسی تربیتی و مدیریت کلاس درس.",
     icon: BookOpen,
-    color: "bg-purple-600"
   },
   {
-    year: "۲۰۲۱",
+    year: "۱۴۰۰",
     title: "تحول دیجیتال",
     description: "انتقال به مدل‌های یادگیری ترکیبی، با ادغام آموزش آنلاین و حضوری.",
     icon: Globe,
-    color: "bg-orange-600"
   },
   {
-    year: "۲۰۲۴",
+    year: "۱۴۰۳",
     title: "سامانه مدیریت یادگیری جدید",
     description: "راه‌اندازی سامانه مدیریت یادگیری (LMS) پیشرفته با مسیرهای یادگیری شخصی‌سازی‌شده مبتنی بر هوش مصنوعی.",
     icon: Lightbulb,
-    color: "bg-yellow-600"
   }
 ];
 
@@ -71,29 +69,26 @@ const teamMembers = [
     name: "دکتر محمدرضا علوی",
     role: "مؤسس و مدیر عامل",
     description: "صاحب‌نظر آموزشی با بیش از ۲۵ سال تجربه در آموزش مدرسان.",
-    avatar: "/api/placeholder/150/150"
   },
   {
     name: "پروفسور فاطمه محمدی",
     role: "مدیر آموزش",
     description: "متخصص روانشناسی تربیتی و توسعه برنامه درسی.",
-    avatar: "/api/placeholder/150/150"
   },
   {
     name: "دکتر علی کاظمی",
     role: "رئیس برنامه‌های آموزشی",
     description: "متخصص روش‌های نوین تدریس و فناوری‌های آموزشی.",
-    avatar: "/api/placeholder/150/150"
   },
   {
     name: "سرکار خانم مریم حسینی",
     role: "مدیر امور دانشجویان",
     description: "متعهد به موفقیت دانشجویان و پشتیبانی از توسعه مسیر شغلی.",
-    avatar: "/api/placeholder/150/150"
   }
 ];
 
 export default function AboutPage() {
+  const [isLoaded, setIsLoaded] = useState(false);
   const [formData, setFormData] = useState({
     name: "",
     email: "",
@@ -103,6 +98,10 @@ export default function AboutPage() {
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
+
+  useEffect(() => {
+    setIsLoaded(true);
+  }, []);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target;
@@ -162,475 +161,546 @@ export default function AboutPage() {
   };
 
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen font-sans">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
 
       {/* Hero Section */}
-      <section className="relative bg-gradient-to-br from-blue-50 to-indigo-100 pt-32 pb-20 lg:pt-40 lg:pb-32">
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center space-y-8">
-            <div className="space-y-4 animate-fade-in">
-              <Badge className="bg-yellow-400 text-blue-900 hover:bg-yellow-300">
-                درباره موسسه ما
-              </Badge>
-              <h1 className="text-4xl lg:text-6xl font-bold text-gray-900 leading-tight">
-                درباره مؤسسه آموزشی جهت
-              </h1>
-              <p className="text-xl text-gray-600 max-w-3xl mx-auto leading-relaxed">
-                جهت نمادی از سرآمدی آموزشی است که به توانمندسازی دانش‌آموزان و متحول کردن زندگی آن‌ها از طریق آموزش‌های باکیفیت اختصاص یافته است.
-              </p>
+      <section className="relative bg-linear-to-br from-blue-50 via-white to-indigo-50 pt-32 pb-16 lg:pt-40 lg:pb-24 overflow-hidden">
+        {/* Abstract decorative elements */}
+        <div className="absolute top-0 right-1/4 w-96 h-96 bg-blue-400/5 rounded-full blur-3xl" />
+        <div className="absolute bottom-10 left-10 w-72 h-72 bg-indigo-500/5 rounded-full blur-3xl" />
+
+        <div className="container mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
+            {/* Right Column: Text & Badges (First in RTL flow) */}
+            <div
+              className={`space-y-8 order-last lg:order-first transition-all duration-1000 ${
+                isLoaded
+                  ? "opacity-100 translate-y-0"
+                  : "opacity-0 translate-y-10"
+              }`}
+            >
+              <div className="space-y-4">
+                <Badge className="bg-blue-600 text-white hover:bg-blue-700 px-3 py-1 rounded-full text-xs font-semibold tracking-wide">
+                  <Sparkles className="h-3.5 w-3.5 me-1.5 inline-block text-yellow-300" />
+                  شناخت بیشتر آکادمی جهت
+                </Badge>
+                <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold text-[#004e75] leading-tight">
+                  درباره مؤسسه آموزشی
+                  <span className="text-[#219ebc] block mt-2">
+                    و پژوهشی جهت
+                  </span>
+                </h1>
+                <p className="text-lg text-slate-600 leading-relaxed max-w-xl">
+                  جهت نمادی از سرآمدی آموزشی است که به توانمندسازی دانش‌آموزان و متحول کردن زندگی آن‌ها از طریق آموزش‌های باکیفیت اختصاص یافته است.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap gap-4">
+                <Link href="#contact">
+                  <Button
+                    size="lg"
+                    className="bg-[#219ebc] hover:bg-[#1a8da9] text-white font-bold px-8 py-6 rounded-2xl shadow-lg shadow-cyan-500/20 transition-all hover:scale-105 cursor-pointer"
+                  >
+                    ارتباط با ما و مشاوره
+                  </Button>
+                </Link>
+                <Link href="/courses">
+                  <Button
+                    size="lg"
+                    variant="outline"
+                    className="border-2 border-[#004e75] text-[#004e75] hover:bg-blue-50 hover:text-[#004e75] font-bold px-8 py-6 rounded-2xl transition-all hover:scale-105 cursor-pointer"
+                  >
+                    مشاهده دوره‌های آموزشی
+                  </Button>
+                </Link>
+              </div>
+            </div>
+
+            {/* Left Column: Image wrapper */}
+            <div
+              className={`relative flex justify-center order-first lg:order-last transition-all duration-1000 delay-200 ${
+                isLoaded ? "opacity-100 scale-100" : "opacity-0 scale-95"
+              }`}
+            >
+              <div className="relative w-full max-w-120 aspect-4/3 rounded-3xl overflow-hidden shadow-2xl bg-white border border-slate-100 p-4">
+                <Image
+                  src="/images/hero.png"
+                  fill
+                  priority
+                  sizes="(max-width: 768px) 100vw, 480px"
+                  alt="دانش‌آموزان در حال یادگیری در موسسه جهت"
+                  className="object-cover rounded-2xl"
+                />
+
+                {/* Floating badge inside image container */}
+                <div className="absolute -bottom-2 -inset-s-2 bg-yellow-400 text-blue-900 p-4 rounded-2xl shadow-xl border-2 border-white max-w-42.5 hidden sm:block">
+                  <div className="flex items-center gap-3">
+                    <div className="p-2 bg-white/55 rounded-xl">
+                      <Award className="h-6 w-6 text-blue-900" />
+                    </div>
+                    <div>
+                      <p className="font-extrabold text-sm leading-tight">
+                        ۲۰+ سال سابقه
+                      </p>
+                      <p className="text-[10px] text-blue-900/80 mt-0.5">
+                        درخشش در آموزش و مهارت
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* Introduction */}
+      {/* Introduction / Story Section */}
       <section className="py-20 bg-white">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
+            {/* Story Text (Right Column in RTL) */}
             <div className="space-y-6">
-              <div className="space-y-2">
-                <h2 className="text-3xl lg:text-4xl font-bold text-gray-900">
+              <div className="space-y-4">
+                <Badge className="bg-[#219ebc]/10 text-[#219ebc] hover:bg-[#219ebc]/20 px-3 py-1 rounded-full text-xs font-semibold tracking-wide">
+                  پیشینه ما
+                </Badge>
+                <h2 className="text-3xl font-extrabold text-[#004e75]">
                   داستان ما
                 </h2>
-                <div className="h-1 w-20 bg-yellow-400 rounded"></div>
+                <div className="h-1.5 w-24 bg-[#219ebc] rounded-full" />
               </div>
-              <p className="text-lg text-gray-600 leading-relaxed">
+              <p className="text-base text-slate-600 leading-relaxed">
                 مؤسسه آموزشی جهت با چشم‌اندازی روشن برای ساخت یک محیط یادگیری نخبه‌پرور شکل گرفت: ایجاد مؤسسه‌ای در سطح جهانی که دانشجویان را توانمند ساخته و آینده جوانان بااستعداد را رقم می‌زند. آنچه با گروه کوچکی از دانش‌آموزان آغاز شد، اکنون به یک مرکز آموزشی پیشرو تبدیل شده است که سالانه به بیش از ۱,۲۰۰ شرکت‌کننده خدمت‌رسانی می‌کند.
               </p>
-              <p className="text-lg text-gray-600 leading-relaxed">
+              <p className="text-base text-slate-600 leading-relaxed">
                 در طول دو دهه گذشته، ما متعهد به اصول بنیادی خود یعنی سرآمدی، نوآوری و همه‌گیری باقی مانده‌ایم. برنامه‌های ما برای پاسخگویی به نیازهای در حال تغییر آموزش قرن بیست و یکم تکامل یافته و روش‌های نوین تدریس و فناوری‌های آموزشی روز را در بر گرفته‌اند.
               </p>
+              
               <div className="grid grid-cols-2 gap-6 pt-6">
-                <div className="flex items-center gap-3">
-                  <Award className="h-8 w-8 text-yellow-500" />
+                <div className="flex items-center gap-4">
+                  <div className="p-4 rounded-2xl bg-amber-50 text-amber-700 shrink-0">
+                    <Award className="h-8 w-8" />
+                  </div>
                   <div>
-                    <p className="font-bold text-2xl text-gray-900">۲۰+</p>
-                    <p className="text-gray-600">سال سابقه درخشان</p>
+                    <p className="font-extrabold text-2xl text-[#004e75]">۲۰+</p>
+                    <p className="text-xs text-slate-500 font-bold">سال سابقه درخشان</p>
                   </div>
                 </div>
-                <div className="flex items-center gap-3">
-                  <Users className="h-8 w-8 text-blue-600" />
+                <div className="flex items-center gap-4">
+                  <div className="p-4 rounded-2xl bg-blue-50 text-blue-700 shrink-0">
+                    <Users className="h-8 w-8" />
+                  </div>
                   <div>
-                    <p className="font-bold text-2xl text-gray-900">۱,۲۰۰+</p>
-                    <p className="text-gray-600">دانش‌آموخته</p>
+                    <p className="font-extrabold text-2xl text-[#004e75]">۱,۲۰۰+</p>
+                    <p className="text-xs text-slate-500 font-bold">دانش‌آموخته موفق</p>
                   </div>
                 </div>
               </div>
             </div>
-            <div>
-              <img
-                src="/api/placeholder/600/400"
-                alt="Jahat Campus Building"
-                className="rounded-xl shadow-lg w-full"
+            
+            {/* Story Image (Left Column in RTL) */}
+            <div className="relative w-full aspect-video rounded-3xl overflow-hidden shadow-2xl bg-white border border-slate-100 p-2.5">
+              <Image
+                src="/images/about.png"
+                fill
+                sizes="(max-width: 1024px) 100vw, 600px"
+                alt="پردیس موسسه آموزشی جهت"
+                className="object-cover rounded-2xl"
               />
             </div>
           </div>
         </div>
       </section>
 
-      {/* Mission & Vision */}
-      <section className="py-20 bg-gray-50">
+      {/* Mission & Vision Section */}
+      <section className="py-20 bg-slate-50">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-12">
-            {/* Mission */}
-            <div className="space-y-6">
-              <div className="flex items-center gap-3">
-                <Target className="h-10 w-10 text-blue-600" />
-                <h2 className="text-3xl font-bold text-gray-900">ماموریت ما</h2>
+            {/* Mission Card */}
+            <Card className="p-8 rounded-3xl border-slate-100 bg-white hover:shadow-xl transition-all duration-300 flex flex-col gap-6">
+              <div className="flex items-center gap-4">
+                <div className="p-4 rounded-2xl bg-blue-50 text-blue-700 shrink-0">
+                  <Target className="h-8 w-8" />
+                </div>
+                <div>
+                  <h3 className="text-2xl font-extrabold text-[#004e75]">ماموریت ما</h3>
+                  <div className="h-1 w-12 bg-blue-600 rounded-full mt-1" />
+                </div>
               </div>
-              <p className="text-lg text-gray-600 leading-relaxed">
+              <p className="text-base text-slate-600 leading-relaxed">
                 توانمندسازی فراگیران با استفاده از روش‌های نوین تدریس، روانشناسی تربیتی و مهارت‌های رهبری برای خلق تجربه‌های یادگیری متحول‌کننده. ما متعهد به ارتقای سرآمدی در آموزش از طریق برنامه‌های جامع توسعه حرفه‌ای هستیم که تئوری را با کاربردهای عملی ترکیب می‌کند.
               </p>
-              <div className="space-y-3">
-                <div className="flex items-center gap-2">
-                  <div className="w-2 h-2 bg-yellow-400 rounded-full"></div>
-                  <span className="text-gray-700">آموزش و تربیت باکیفیت فراگیران و مدرسان</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <div className="w-2 h-2 bg-yellow-400 rounded-full"></div>
-                  <span className="text-gray-700">روش‌های تدریس مبتنی بر پژوهش و تجربه</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <div className="w-2 h-2 bg-yellow-400 rounded-full"></div>
-                  <span className="text-gray-700">توسعه مداوم مهارت‌های حرفه‌ای فراگیران</span>
-                </div>
+              <div className="space-y-3 pt-2 mt-auto">
+                {[
+                  "آموزش و تربیت باکیفیت فراگیران و مدرسان",
+                  "روش‌های تدریس مبتنی بر پژوهش و تجربه",
+                  "توسعه مداوم مهارت‌های حرفه‌ای فراگیران"
+                ].map((item, idx) => (
+                  <div key={idx} className="flex items-center gap-3">
+                    <div className="w-2.5 h-2.5 bg-[#219ebc] rounded-full shrink-0" />
+                    <span className="text-sm text-slate-750 font-bold">{item}</span>
+                  </div>
+                ))}
               </div>
-            </div>
+            </Card>
 
-            {/* Vision */}
-            <div className="space-y-6">
-              <div className="flex items-center gap-3">
-                <Eye className="h-10 w-10 text-blue-600" />
-                <h2 className="text-3xl font-bold text-gray-900">چشم‌انداز ما</h2>
+            {/* Vision Card */}
+            <Card className="p-8 rounded-3xl border-slate-100 bg-white hover:shadow-xl transition-all duration-300 flex flex-col gap-6">
+              <div className="flex items-center gap-4">
+                <div className="p-4 rounded-2xl bg-cyan-50 text-cyan-700 shrink-0">
+                  <Eye className="h-8 w-8" />
+                </div>
+                <div>
+                  <h3 className="text-2xl font-extrabold text-[#004e75]">چشم‌انداز ما</h3>
+                  <div className="h-1 w-12 bg-cyan-600 rounded-full mt-1" />
+                </div>
               </div>
-              <p className="text-lg text-gray-600 leading-relaxed">
+              <p className="text-base text-slate-600 leading-relaxed">
                 تبدیل شدن به موسسه آموزشی پیشرو در منطقه، شناخته‌شده برای سرآمدی در آموزش، نوآوری در تدریس و سهم موثر ما در پیشرفت علمی جامعه. ما در تلاشیم تا جامعه‌ای از متخصصان خلاق و اثرگذار ایجاد کنیم.
               </p>
-              <div className="space-y-3">
-                <div className="flex items-center gap-2">
-                  <div className="w-2 h-2 bg-blue-600 rounded-full"></div>
-                  <span className="text-gray-700">رهبری منطقه‌ای در آموزش مهارت‌های تخصصی</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <div className="w-2 h-2 bg-blue-600 rounded-full"></div>
-                  <span className="text-gray-700">نوآوری در به‌کارگیری فناوری‌های آموزشی نوین</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <div className="w-2 h-2 bg-blue-600 rounded-full"></div>
-                  <span className="text-gray-700">شناخت و اعتبار ملی و منطقه‌ای برای کیفیت آموزش</span>
-                </div>
+              <div className="space-y-3 pt-2 mt-auto">
+                {[
+                  "رهبری منطقه‌ای در آموزش مهارت‌های تخصصی",
+                  "نوآوری در به‌کارگیری فناوری‌های آموزشی نوین",
+                  "شناخت و اعتبار ملی و منطقه‌ای برای کیفیت آموزش"
+                ].map((item, idx) => (
+                  <div key={idx} className="flex items-center gap-3">
+                    <div className="w-2.5 h-2.5 bg-[#004e75] rounded-full shrink-0" />
+                    <span className="text-sm text-slate-750 font-bold">{item}</span>
+                  </div>
+                ))}
               </div>
-            </div>
+            </Card>
           </div>
         </div>
       </section>
 
-      {/* Timeline */}
+      {/* Timeline Section */}
       <section className="py-20 bg-white">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center space-y-4 mb-16">
-            <h2 className="text-3xl lg:text-4xl font-bold text-gray-900">
+          <div className="text-center max-w-3xl mx-auto space-y-4 mb-16">
+            <h2 className="text-3xl font-extrabold text-[#004e75]">
               مسیر توسعه ما در گذر زمان
             </h2>
-            <p className="text-xl text-gray-600 max-w-2xl mx-auto">
+            <div className="h-1.5 w-24 bg-[#219ebc] mx-auto rounded-full" />
+            <p className="text-slate-500 font-medium">
               نقاط عطف کلیدی که موسسه ما را شکل داده و دستاوردهای ما را تعریف کرده‌اند
             </p>
           </div>
           
-          <div className="relative">
-            {/* Timeline line */}
-            <div className="absolute left-1/2 transform -translate-x-1/2 w-1 h-full bg-blue-200 hidden lg:block"></div>
+          <div className="relative max-w-5xl mx-auto">
+            {/* Vertical line */}
+            <div className="absolute left-1/2 transform -translate-x-1/2 w-1 h-full bg-slate-100 hidden lg:block" />
             
-            <div className="space-y-12">
-              {timelineEvents.map((event, index) => (
-                <div key={index} className={`relative flex items-center ${index % 2 === 0 ? 'lg:flex-row' : 'lg:flex-row-reverse'}`}>
-                  {/* Timeline dot */}
-                  <div className="absolute left-1/2 transform -translate-x-1/2 w-6 h-6 bg-white border-4 border-blue-600 rounded-full z-10 hidden lg:block"></div>
-                  
-                  {/* Content */}
-                  <div className={`w-full lg:w-5/12 ${index % 2 === 0 ? 'lg:pe-12 lg:text-end' : 'lg:ps-12 lg:text-start lg:ms-auto'}`}>
-                    <Card className="hover:shadow-lg transition-shadow duration-300">
-                      <CardContent className="p-6">
-                        <div className={`flex items-center gap-3 mb-4 ${index % 2 === 0 ? 'lg:flex-row-reverse' : ''}`}>
-                          <div className={`${event.color} text-white p-3 rounded-full`}>
-                            <event.icon className="h-6 w-6" />
+            <div className="space-y-12 relative z-10">
+              {timelineEvents.map((event, index) => {
+                const IconComponent = event.icon;
+                return (
+                  <div key={index} className={`relative flex flex-col lg:flex-row items-center ${index % 2 === 0 ? 'lg:flex-row' : 'lg:flex-row-reverse'}`}>
+                    {/* Timeline dot */}
+                    <div className="absolute left-1/2 transform -translate-x-1/2 w-8 h-8 rounded-full bg-white border-4 border-[#219ebc] z-20 hidden lg:block shadow-sm" />
+                    
+                    {/* Content card */}
+                    <div className={`w-full lg:w-5/12 ${index % 2 === 0 ? 'lg:pe-12 lg:text-start' : 'lg:ps-12 lg:text-start'}`}>
+                      <Card className="hover:shadow-xl transition-all duration-300 border-slate-100 bg-white rounded-3xl p-6 hover:-translate-y-1">
+                        <div className="flex items-center gap-4 mb-4">
+                          <div className="p-3 rounded-2xl bg-[#004e75]/5 text-[#004e75] shrink-0">
+                            <IconComponent className="h-6 w-6" />
                           </div>
                           <div>
-                            <Badge variant="outline" className="text-blue-600 border-blue-600">
-                              {event.year}
-                            </Badge>
-                            <h3 className="text-xl font-bold text-gray-900 mt-1">{event.title}</h3>
+                            <span className="text-xs font-extrabold text-[#219ebc] tracking-wider bg-cyan-50 px-2.5 py-1 rounded-md">
+                              سال {event.year}
+                            </span>
+                            <h3 className="text-lg font-extrabold text-[#004e75] mt-1">{event.title}</h3>
                           </div>
                         </div>
-                        <p className="text-gray-600 leading-relaxed">{event.description}</p>
-                      </CardContent>
-                    </Card>
+                        <p className="text-sm text-slate-500 leading-relaxed font-medium">{event.description}</p>
+                      </Card>
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         </div>
       </section>
 
-      {/* Team */}
-      <section className="py-20 bg-gray-50 animate-fade-in">
+      {/* Team Section */}
+      <section className="py-20 bg-slate-50">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center space-y-4 mb-16">
-            <h2 className="text-3xl lg:text-4xl font-bold text-gray-900">
+          <div className="text-center max-w-3xl mx-auto space-y-4 mb-16">
+            <h2 className="text-3xl font-extrabold text-[#004e75]">
               با تیم رهبری ما آشنا شوید
             </h2>
-            <p className="text-xl text-gray-600 max-w-2xl mx-auto">
+            <div className="h-1.5 w-24 bg-[#219ebc] mx-auto rounded-full" />
+            <p className="text-slate-500 font-medium">
               متخصصان متعهدی که به سرآمدی و نوآوری آموزشی پایبند هستند
             </p>
           </div>
           
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
             {teamMembers.map((member, index) => (
-              <Card key={index} className="text-center hover:shadow-lg transition-shadow duration-300 bg-white">
-                <CardContent className="p-6 space-y-4">
-                  <img
-                    src={member.avatar}
-                    alt={member.name}
-                    className="w-24 h-24 rounded-full mx-auto object-cover border-4 border-blue-100"
-                  />
-                  <div>
-                    <h3 className="text-xl font-bold text-gray-900">{member.name}</h3>
-                    <Badge variant="secondary" className="mt-2">{member.role}</Badge>
+              <Card key={index} className="text-center hover:shadow-xl transition-all duration-300 bg-white border-slate-100 rounded-3xl p-6 hover:-translate-y-1.5 flex flex-col justify-between h-full">
+                <div className="space-y-4">
+                  <div className="w-24 h-24 rounded-full mx-auto bg-linear-to-br from-blue-500/10 to-indigo-500/10 text-[#004e75] font-extrabold flex items-center justify-center border-4 border-white text-3xl shadow-md">
+                    {member.name[0]}
                   </div>
-                  <p className="text-gray-600 text-sm leading-relaxed">{member.description}</p>
-                </CardContent>
+                  <div>
+                    <h3 className="text-lg font-extrabold text-[#004e75]">{member.name}</h3>
+                    <Badge className="mt-2 bg-slate-100 hover:bg-slate-150 text-slate-600 font-bold border-0">
+                      {member.role}
+                    </Badge>
+                  </div>
+                  <p className="text-xs text-slate-500 font-medium leading-relaxed">{member.description}</p>
+                </div>
               </Card>
             ))}
           </div>
         </div>
       </section>
 
-      {/* FAQ Section (Merged & Consolidate) */}
-      <section className="py-20 bg-white border-t">
+      {/* FAQ Section */}
+      <section className="py-20 bg-white border-t border-slate-100">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center space-y-4 mb-16">
-            <h2 className="text-3xl lg:text-4xl font-bold text-gray-900">
+          <div className="text-center max-w-3xl mx-auto space-y-4 mb-16">
+            <h2 className="text-3xl font-extrabold text-[#004e75]">
               پرسش‌های متداول
             </h2>
-            <p className="text-xl text-gray-600 max-w-2xl mx-auto">
+            <div className="h-1.5 w-24 bg-[#219ebc] mx-auto rounded-full" />
+            <p className="text-slate-500 font-medium">
               پاسخ‌های سریع به سوالات متداول درباره دوره‌ها، گواهینامه‌ها و موسسه جهت
             </p>
           </div>
           
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-5xl mx-auto">
-            <div className="border rounded-lg p-6 hover:shadow-md transition-shadow">
-              <h3 className="text-xl font-bold text-gray-900 mb-2">چگونه در یک دوره ثبت‌نام کنم؟</h3>
-              <p className="text-gray-600">شما می‌توانید به صورت آنلاین با مراجعه به صفحه دوره‌ها، دوره مورد نظر خود را انتخاب کرده و ثبت‌نام کنید. همچنین می‌توانید برای ثبت‌نام حضوری به پردیس ما مراجعه کنید.</p>
-            </div>
-            
-            <div className="border rounded-lg p-6 hover:shadow-md transition-shadow">
-              <h3 className="text-xl font-bold text-gray-900 mb-2">شرایط پذیرش چیست؟</h3>
-              <p className="text-gray-600">شرایط ثبت‌نام بسته به هر دوره متفاوت است. به طور کلی، علاقه به یادگیری و پیش‌نیازهای مهارتی مربوط به هر کلاس الزامی است.</p>
-            </div>
-            
-            <div className="border rounded-lg p-6 hover:shadow-md transition-shadow">
-              <h3 className="text-xl font-bold text-gray-900 mb-2">آیا دوره‌های آنلاین هم ارائه می‌دهید؟</h3>
-              <p className="text-gray-600">بله، ما هم گزینه‌های یادگیری آنلاین و هم ترکیبی (حضوری و آنلاین) را ارائه می‌دهیم. بسیاری از دوره‌ها از طریق سامانه مدیریت یادگیری پیشرفته در دسترس هستند.</p>
-            </div>
-
-            <div className="border rounded-lg p-6 hover:shadow-md transition-shadow">
-              <h3 className="text-xl font-bold text-gray-900 mb-2">آیا مدارک جهت معتبر هستند؟</h3>
-              <p className="text-gray-600">بله، جهت یک موسسه آموزشی کاملاً معتبر است و مدارک آن مورد تایید سازمان‌های مربوطه می‌باشد.</p>
-            </div>
-            
-            <div className="border rounded-lg p-6 hover:shadow-md transition-shadow">
-               <h3 className="text-xl font-bold text-gray-900 mb-2">مدت زمان دوره‌ها چقدر است؟</h3>
-               <p className="text-gray-600">مدت زمان برنامه‌ها از کارگاه‌های کوتاه مهارتی (۱ تا ۴ هفته) تا دوره‌های جامع پیشرفته (بیش از ۹ هفته) متغیر است. جزئیات دقیق در صفحه هر دوره مشخص شده است.</p>
-            </div>
-            
-             <div className="border rounded-lg p-6 hover:shadow-md transition-shadow">
-               <h3 className="text-xl font-bold text-gray-900 mb-2">چگونه گواهینامه دوره را دریافت کنم؟</h3>
-               <p className="text-gray-600">پس از تکمیل موفقیت‌آمیز تمام مباحث دوره و قبولی در ارزیابی نهایی، گواهینامه معتبر دیجیتال و فیزیکی شما صادر خواهد شد.</p>
-            </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-5xl mx-auto">
+            {[
+              { q: "چگونه در یک دوره ثبت‌نام کنم؟", a: "شما می‌توانید به صورت آنلاین با مراجعه به صفحه دوره‌ها، دوره مورد نظر خود را انتخاب کرده و ثبت‌نام کنید. همچنین می‌توانید برای ثبت‌نام حضوری به پردیس ما مراجعه کنید." },
+              { q: "شرایط پذیرش چیست؟", a: "شرایط ثبت‌نام بسته به هر دوره متفاوت است. به طور کلی، علاقه به یادگیری و پیش‌نیازهای مهارتی مربوط به هر کلاس الزامی است." },
+              { q: "آیا دوره‌های آنلاین هم ارائه می‌دهید؟", a: "بله، ما هم گزینه‌های یادگیری آنلاین و هم ترکیبی (حضوری و آنلاین) را ارائه می‌دهیم. بسیاری از دوره‌ها از طریق سامانه مدیریت یادگیری پیشرفته در دسترس هستند." },
+              { q: "آیا مدارک جهت معتبر هستند؟", a: "بله، جهت یک موسسه آموزشی کاملاً معتبر است و مدارک آن مورد تایید سازمان‌های مربوطه می‌باشد." },
+              { q: "مدت زمان دوره‌ها چقدر است؟", a: "مدت زمان برنامه‌ها از کارگاه‌های کوتاه مهارتی (۱ تا ۴ هفته) تا دوره‌های جامع پیشرفته (بیش از ۹ هفته) متغیر است. جزئیات دقیق در صفحه هر دوره مشخص شده است." },
+              { q: "چگونه گواهینامه دوره را دریافت کنم؟", a: "پس از تکمیل موفقیت‌آمیز تمام مباحث دوره و قبولی در ارزیابی نهایی، گواهینامه معتبر دیجیتال و فیزیکی شما صادر خواهد شد." }
+            ].map((faq, index) => (
+              <div key={index} className="border border-slate-100 bg-white hover:border-[#219ebc] hover:shadow-md transition-all duration-300 rounded-3xl p-6">
+                <h3 className="text-base font-extrabold text-[#004e75] mb-2 flex items-center gap-2">
+                  <span className="w-1.5 h-1.5 bg-[#219ebc] rounded-full shrink-0" />
+                  {faq.q}
+                </h3>
+                <p className="text-sm text-slate-500 leading-relaxed font-medium ps-3.5">{faq.a}</p>
+              </div>
+            ))}
           </div>
         </div>
       </section>
 
       {/* Contact Content Section */}
-      <section id="contact" className="py-20 bg-gray-50 border-t scroll-mt-24">
+      <section id="contact" className="py-20 bg-slate-50 border-t border-slate-100 scroll-mt-24">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center space-y-4 mb-16">
-            <Badge className="bg-yellow-400 text-blue-900 hover:bg-yellow-300">
+          <div className="text-center max-w-3xl mx-auto space-y-4 mb-16">
+            <Badge className="bg-blue-600 text-white hover:bg-blue-700 px-3 py-1 rounded-full text-xs font-semibold tracking-wide">
               ارتباط با ما
             </Badge>
-            <h2 className="text-3xl lg:text-4xl font-bold text-gray-900">
+            <h2 className="text-3xl font-extrabold text-[#004e75]">
               با ما در تماس باشید
             </h2>
-            <p className="text-xl text-gray-600 max-w-2xl mx-auto">
+            <div className="h-1.5 w-24 bg-[#219ebc] mx-auto rounded-full" />
+            <p className="text-slate-500 font-medium">
               ما اینجا هستیم تا به شما در طول مسیر آموزشی‌تان کمک کنیم. برای هرگونه سوال، پشتیبانی یا اطلاعات با ما تماس بگیرید.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-12 max-w-6xl mx-auto">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 max-w-6xl mx-auto">
             {/* Contact Form */}
             <div className="lg:col-span-2">
-              <Card className="shadow-lg border-gray-100 bg-white">
-                <CardHeader>
-                  <CardTitle className="text-2xl text-gray-900 font-bold">ارسال پیام به ما</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <form onSubmit={handleSubmit} className="space-y-6">
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                      <div className="space-y-2">
-                        <Label htmlFor="name" className="text-gray-700 font-medium">
-                          نام و نام خانوادگی *
-                        </Label>
-                        <Input
-                          id="name"
-                          name="name"
-                          type="text"
-                          value={formData.name}
-                          onChange={handleInputChange}
-                          required
-                          placeholder="مثال: علی رضایی"
-                          className="border-gray-200 bg-white focus:border-blue-500 focus:ring-blue-500"
-                        />
-                      </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="email" className="text-gray-700 font-medium">
-                          آدرس ایمیل *
-                        </Label>
-                        <Input
-                          id="email"
-                          name="email"
-                          type="email"
-                          value={formData.email}
-                          onChange={handleInputChange}
-                          required
-                          placeholder="example@gmail.com"
-                          className="border-gray-200 bg-white focus:border-blue-500 focus:ring-blue-500"
-                        />
-                      </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="phone" className="text-gray-700 font-medium">
-                          شماره تلفن
-                        </Label>
-                        <Input
-                          id="phone"
-                          name="phone"
-                          type="tel"
-                          value={formData.phone}
-                          onChange={handleInputChange}
-                          placeholder="مثال: ۰۹۱۲۳۴۵۶۷۸۹"
-                          className="border-gray-200 bg-white focus:border-blue-500 focus:ring-blue-500"
-                        />
-                      </div>
-                    </div>
-                    
+              <Card className="shadow-xl border-slate-100 bg-white rounded-3xl overflow-hidden p-8">
+                <h3 className="text-xl font-extrabold text-[#004e75] mb-6">ارسال پیام به ما</h3>
+                <form onSubmit={handleSubmit} className="space-y-6">
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                     <div className="space-y-2">
-                      <Label htmlFor="subject" className="text-gray-700 font-medium">
-                        موضوع پیام *
+                      <Label htmlFor="name" className="text-slate-700 font-bold text-xs">
+                        نام و نام خانوادگی *
                       </Label>
                       <Input
-                        id="subject"
-                        name="subject"
+                        id="name"
+                        name="name"
                         type="text"
-                        value={formData.subject}
+                        value={formData.name}
                         onChange={handleInputChange}
                         required
-                        placeholder="چگونه می‌توانیم به شما کمک کنیم؟"
-                        className="border-gray-200 bg-white focus:border-blue-500 focus:ring-blue-500"
+                        placeholder="مثال: علی رضایی"
+                        className="border-slate-200 bg-white focus:border-[#219ebc] focus:ring-[#219ebc] rounded-xl text-sm"
                       />
                     </div>
-                    
                     <div className="space-y-2">
-                      <Label htmlFor="message" className="text-gray-700 font-medium">
-                        متن پیام *
+                      <Label htmlFor="email" className="text-slate-700 font-bold text-xs">
+                        آدرس ایمیل *
                       </Label>
-                      <Textarea
-                        id="message"
-                        name="message"
-                        value={formData.message}
+                      <Input
+                        id="email"
+                        name="email"
+                        type="email"
+                        value={formData.email}
                         onChange={handleInputChange}
                         required
-                        placeholder="جزئیات پیام خود را اینجا بنویسید..."
-                        rows={6}
-                        className="border-gray-200 bg-white focus:border-blue-500 focus:ring-blue-500 resize-none"
+                        placeholder="example@gmail.com"
+                        className="border-slate-200 bg-white focus:border-[#219ebc] focus:ring-[#219ebc] rounded-xl text-sm"
                       />
                     </div>
-                    
-                    <Button
-                      type="submit"
-                      disabled={isSubmitting}
-                      className="w-full bg-blue-600 hover:bg-blue-700 text-white py-3 text-lg font-medium cursor-pointer"
-                    >
-                      {isSubmitting ? (
-                        <div className="flex items-center gap-2 justify-center">
-                          <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white"></div>
-                          <span>در حال ارسال...</span>
-                        </div>
-                      ) : (
-                        <div className="flex items-center justify-center gap-2">
-                          <Send className="h-5 w-5 rtl:-scale-x-100" />
-                          <span>ارسال پیام</span>
-                        </div>
-                      )}
-                    </Button>
-                  </form>
-                </CardContent>
+                    <div className="space-y-2">
+                      <Label htmlFor="phone" className="text-slate-700 font-bold text-xs">
+                        شماره تلفن
+                      </Label>
+                      <Input
+                        id="phone"
+                        name="phone"
+                        type="tel"
+                        value={formData.phone}
+                        onChange={handleInputChange}
+                        placeholder="مثال: ۰۹۱۲۳۴۵۶۷۸۹"
+                        className="border-slate-200 bg-white focus:border-[#219ebc] focus:ring-[#219ebc] rounded-xl text-sm"
+                      />
+                    </div>
+                  </div>
+                  
+                  <div className="space-y-2">
+                    <Label htmlFor="subject" className="text-slate-700 font-bold text-xs">
+                      موضوع پیام *
+                    </Label>
+                    <Input
+                      id="subject"
+                      name="subject"
+                      type="text"
+                      value={formData.subject}
+                      onChange={handleInputChange}
+                      required
+                      placeholder="چگونه می‌توانیم به شما کمک کنیم؟"
+                      className="border-slate-200 bg-white focus:border-[#219ebc] focus:ring-[#219ebc] rounded-xl text-sm"
+                    />
+                  </div>
+                  
+                  <div className="space-y-2">
+                    <Label htmlFor="message" className="text-slate-700 font-bold text-xs">
+                      متن پیام *
+                    </Label>
+                    <Textarea
+                      id="message"
+                      name="message"
+                      value={formData.message}
+                      onChange={handleInputChange}
+                      required
+                      placeholder="جزئیات پیام خود را اینجا بنویسید..."
+                      rows={6}
+                      className="border-slate-200 bg-white focus:border-[#219ebc] focus:ring-[#219ebc] rounded-xl text-sm resize-none"
+                    />
+                  </div>
+                  
+                  <Button
+                    type="submit"
+                    disabled={isSubmitting}
+                    className="w-full bg-[#219ebc] hover:bg-[#1a8da9] text-white py-6 rounded-2xl text-base font-extrabold shadow-lg shadow-cyan-500/20 transition-all hover:scale-[1.02] cursor-pointer"
+                  >
+                    {isSubmitting ? (
+                      <div className="flex items-center gap-2 justify-center">
+                        <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white"></div>
+                        <span>در حال ارسال...</span>
+                      </div>
+                    ) : (
+                      <div className="flex items-center justify-center gap-2">
+                        <Send className="h-5 w-5 rtl:-scale-x-100" />
+                        <span>ارسال پیام</span>
+                      </div>
+                    )}
+                  </Button>
+                </form>
               </Card>
             </div>
 
             {/* Contact Information */}
             <div className="space-y-6">
               {/* Contact Details */}
-              <Card className="shadow-lg border-gray-100 bg-white">
-                <CardHeader>
-                  <CardTitle className="text-xl text-gray-900 font-bold">اطلاعات تماس</CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-6">
-                  <div className="flex items-start gap-3">
-                    <MapPin className="h-5 w-5 text-blue-600 mt-1 flex-shrink-0" />
+              <Card className="shadow-xl border-slate-100 bg-white rounded-3xl overflow-hidden p-6 space-y-6">
+                <h3 className="text-lg font-extrabold text-[#004e75] border-b border-slate-100 pb-3">اطلاعات تماس</h3>
+                <div className="space-y-5">
+                  <div className="flex items-start gap-4">
+                    <div className="p-2.5 rounded-xl bg-[#219ebc]/10 text-[#219ebc] shrink-0">
+                      <MapPin className="h-5 w-5" />
+                    </div>
                     <div>
-                      <p className="font-medium text-gray-900">آدرس</p>
-                      <p className="text-gray-600 text-sm">
+                      <p className="font-extrabold text-sm text-[#004e75]">آدرس</p>
+                      <p className="text-slate-500 text-xs mt-1 leading-relaxed font-medium">
                         خرمشهر، خوزستان، خیابان امام خمینی، مؤسسه آموزشی جهت
                       </p>
                     </div>
                   </div>
                   
-                  <div className="flex items-start gap-3">
-                    <Phone className="h-5 w-5 text-blue-600 mt-1 flex-shrink-0" />
+                  <div className="flex items-start gap-4">
+                    <div className="p-2.5 rounded-xl bg-[#219ebc]/10 text-[#219ebc] shrink-0">
+                      <Phone className="h-5 w-5" />
+                    </div>
                     <div>
-                      <p className="font-medium text-gray-900">تلفن تماس</p>
-                      <p className="text-gray-600 text-sm" dir="ltr">+۹۸ ۶۱ ۲۳۴۵ ۶۷۸۹</p>
-                      <p className="text-gray-600 text-sm" dir="ltr">+۹۸ ۶۱ ۲۳۴۵ ۶۷۹۰</p>
+                      <p className="font-extrabold text-sm text-[#004e75]">تلفن تماس</p>
+                      <p className="text-slate-500 text-xs mt-1 font-medium" dir="ltr">+۹۸ ۶۱ ۲۳۴۵ ۶۷۸۹</p>
+                      <p className="text-slate-500 text-xs mt-0.5 font-medium" dir="ltr">+۹۸ ۶۱ ۲۳۴۵ ۶۷۹۰</p>
                     </div>
                   </div>
                   
-                  <div className="flex items-start gap-3">
-                    <Mail className="h-5 w-5 text-blue-600 mt-1 flex-shrink-0" />
+                  <div className="flex items-start gap-4">
+                    <div className="p-2.5 rounded-xl bg-[#219ebc]/10 text-[#219ebc] shrink-0">
+                      <Mail className="h-5 w-5" />
+                    </div>
                     <div>
-                      <p className="font-medium text-gray-900">ایمیل</p>
-                      <p className="text-gray-600 text-sm">info@jahatintl.com</p>
-                      <p className="text-gray-600 text-sm">support@jahatintl.com</p>
+                      <p className="font-extrabold text-sm text-[#004e75]">ایمیل</p>
+                      <p className="text-slate-500 text-xs mt-1 font-medium">info@jahatintl.com</p>
+                      <p className="text-slate-500 text-xs mt-0.5 font-medium">support@jahatintl.com</p>
                     </div>
                   </div>
                   
-                  <div className="flex items-start gap-3">
-                    <Clock className="h-5 w-5 text-blue-600 mt-1 flex-shrink-0" />
+                  <div className="flex items-start gap-4">
+                    <div className="p-2.5 rounded-xl bg-[#219ebc]/10 text-[#219ebc] shrink-0">
+                      <Clock className="h-5 w-5" />
+                    </div>
                     <div>
-                      <p className="font-medium text-gray-900">ساعات کاری</p>
-                      <p className="text-gray-600 text-sm">
+                      <p className="font-extrabold text-sm text-[#004e75]">ساعات کاری</p>
+                      <p className="text-slate-500 text-xs mt-1 leading-relaxed font-medium">
                         شنبه تا چهارشنبه: ۸:۰۰ صبح تا ۴:۰۰ بعد از ظهر<br />
                         پنج‌شنبه: ۸:۰۰ صبح تا ۲:۰۰ بعد از ظهر<br />
                         جمعه: تعطیل
                       </p>
                     </div>
                   </div>
-                </CardContent>
+                </div>
               </Card>
 
               {/* Social Media */}
-              <Card className="shadow-lg border-gray-100 bg-white">
-                <CardHeader>
-                  <CardTitle className="text-xl text-gray-900 font-bold">ما را دنبال کنید</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <p className="text-gray-600 mb-4">
-                    برای مطلع شدن از آخرین اخبار و به‌روزرسانی‌ها، ما را در شبکه‌های اجتماعی دنبال کنید.
-                  </p>
-                  <div className="flex gap-3">
-                    <a 
-                      href="#" 
-                      className="bg-blue-600 hover:bg-blue-700 text-white p-3 rounded-full transition-colors animate-pulse"
-                      aria-label="Facebook"
-                    >
-                      <Facebook className="h-5 w-5" />
-                    </a>
-                    <a 
-                      href="#" 
-                      className="bg-sky-500 hover:bg-sky-600 text-white p-3 rounded-full transition-colors"
-                      aria-label="Twitter"
-                    >
-                      <Twitter className="h-5 w-5" />
-                    </a>
-                    <a 
-                      href="#" 
-                      className="bg-pink-600 hover:bg-pink-700 text-white p-3 rounded-full transition-colors"
-                      aria-label="Instagram"
-                    >
-                      <Instagram className="h-5 w-5" />
-                    </a>
-                    <a 
-                      href="#" 
-                      className="bg-emerald-600 hover:bg-emerald-700 text-white p-3 rounded-full transition-colors"
-                      aria-label="Message"
-                    >
-                      <MessageCircle className="h-5 w-5" />
-                    </a>
-                  </div>
-                </CardContent>
+              <Card className="shadow-xl border-slate-100 bg-white rounded-3xl overflow-hidden p-6 space-y-4">
+                <h3 className="text-lg font-extrabold text-[#004e75] border-b border-slate-100 pb-3">ما را دنبال کنید</h3>
+                <p className="text-xs text-slate-500 leading-relaxed font-medium">
+                  برای مطلع شدن از آخرین اخبار و به‌روزرسانی‌ها، ما را در شبکه‌های اجتماعی دنبال کنید.
+                </p>
+                <div className="flex gap-3 pt-2">
+                  {[
+                    { icon: Facebook, label: "Facebook", bg: "bg-blue-600" },
+                    { icon: Twitter, label: "Twitter", bg: "bg-sky-500" },
+                    { icon: Instagram, label: "Instagram", bg: "bg-pink-600" },
+                    { icon: MessageCircle, label: "Telegram/WhatsApp", bg: "bg-emerald-600" }
+                  ].map((soc, idx) => {
+                    const SocIcon = soc.icon;
+                    return (
+                      <a 
+                        key={idx}
+                        href="#" 
+                        className={`${soc.bg} text-white p-3 rounded-2xl hover:scale-110 transition-transform shadow-md`}
+                        aria-label={soc.label}
+                      >
+                        <SocIcon className="h-5 w-5" />
+                      </a>
+                    );
+                  })}
+                </div>
               </Card>
             </div>
           </div>
@@ -638,18 +708,19 @@ export default function AboutPage() {
       </section>
 
       {/* Map Section */}
-      <section className="py-20 bg-white border-t">
+      <section className="py-20 bg-white border-t border-slate-100">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center space-y-4 mb-12">
-            <h2 className="text-3xl lg:text-4xl font-bold text-gray-900">
+          <div className="text-center max-w-3xl mx-auto space-y-4 mb-12">
+            <h2 className="text-3xl font-extrabold text-[#004e75]">
               موقعیت ما روی نقشه
             </h2>
-            <p className="text-xl text-gray-600 max-w-2xl mx-auto">
+            <div className="h-1.5 w-24 bg-[#219ebc] mx-auto rounded-full" />
+            <p className="text-slate-500 font-medium">
               از پردیس ما در خرمشهر، خوزستان بازدید کنید
             </p>
           </div>
           
-          <div className="rounded-xl overflow-hidden shadow-xl max-w-5xl mx-auto border border-gray-100">
+          <div className="rounded-3xl overflow-hidden shadow-2xl max-w-5xl mx-auto border border-slate-100 p-2.5 bg-white">
             <iframe
               src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3477.5!2d48.1!3d30.4!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x0%3A0x0!2zMzDCsDI0JzAwLjAiTiA0OMKwMDYnMDAuMCJF!5e0!3m2!1sen!2sir!4v1600000000000!5m2!1sen!2sir"
               width="100%"
@@ -658,30 +729,41 @@ export default function AboutPage() {
               allowFullScreen
               loading="lazy"
               referrerPolicy="no-referrer-when-downgrade"
-              className="w-full"
+              className="w-full rounded-2xl"
             />
           </div>
         </div>
       </section>
 
       {/* Call to Action */}
-      <section className="py-20 bg-gradient-to-r from-blue-600 to-indigo-700 text-white">
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <div className="max-w-3xl mx-auto space-y-8">
-            <h2 className="text-3xl lg:text-4xl font-bold">
-              به میراث سرآمدی ما بپیوندید
-            </h2>
-            <p className="text-xl text-blue-100">
-              عضوی از جامعه‌ای شوید که آینده آموزش را شکل می‌دهد و مسیرهای شغلی واقعی می‌سازد.
-            </p>
-            <div className="flex flex-col sm:flex-row gap-4 justify-center">
-              <button className="bg-yellow-400 hover:bg-yellow-300 text-blue-900 px-8 py-3 rounded-lg font-semibold transition-colors">
-                مشاهده برنامه‌های ما
-              </button>
-              <button className="border-2 border-white text-white hover:bg-white hover:text-blue-600 px-8 py-3 rounded-lg font-semibold transition-colors">
+      <section className="py-20 bg-linear-to-r from-blue-700 to-indigo-800 text-white relative overflow-hidden">
+        {/* Background glow overlay */}
+        <div className="absolute inset-0 bg-radial-gradient from-white/10 to-transparent opacity-50" />
+
+        <div className="container mx-auto px-4 sm:px-6 lg:px-8 text-center relative z-10 space-y-8">
+          <h2 className="text-3xl sm:text-4xl font-extrabold max-w-2xl mx-auto leading-tight">
+            به میراث سرآمدی ما بپیوندید
+          </h2>
+          <p className="text-lg text-blue-100 max-w-xl mx-auto">
+            عضوی از جامعه‌ای شوید که آینده آموزش را شکل می‌دهد و مسیرهای شغلی واقعی می‌سازد.
+          </p>
+          <div className="flex flex-col sm:flex-row gap-4 justify-center">
+            <Link href="/courses">
+              <Button
+                size="lg"
+                className="bg-yellow-400 hover:bg-yellow-300 text-blue-900 font-extrabold px-8 py-6 rounded-2xl transition-transform hover:scale-105 shadow-xl cursor-pointer"
+              >
+                مشاهده دوره‌های ما
+              </Button>
+            </Link>
+            <Link href="#contact">
+              <Button
+                size="lg"
+                className="bg-transparent border-2 border-white text-white hover:bg-white hover:text-blue-900 font-extrabold px-8 py-6 rounded-2xl transition-transform hover:scale-105 cursor-pointer"
+              >
                 تنظیم زمان بازدید
-              </button>
-            </div>
+              </Button>
+            </Link>
           </div>
         </div>
       </section>
