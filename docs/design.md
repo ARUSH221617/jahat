@@ -35,8 +35,8 @@ CSS custom variables are defined inside [globals.css](file:///D:/arush/jahat/src
 
 ## 2. Typography
 
-The layout relies on **Geist Mono** and **Geist Sans** font families via Next.js Font Optimization:
-*   **Sans font**: `var(--font-geist-sans)` used for titles, paragraphs, navigation, and regular interface controls.
+The layout relies on **IRANSans** (for regular texts and Persian typography) and **Geist Mono** (for monospace elements) font families:
+*   **Sans font**: `'IRANSans'` used for titles, paragraphs, navigation, and regular interface controls.
 *   **Mono font**: `var(--font-geist-mono)` used for syntax-highlighted code blocks, spreadsheets, logs, and technical variables.
 
 ---
