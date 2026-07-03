@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { auth } from "@/lib/auth";
 import { bookSchema, bookUpdateSchema } from "@/lib/validations";
+import { generateSlug } from "@/lib/utils";
 
 export async function GET(request: NextRequest) {
   try {
@@ -55,6 +56,7 @@ export async function GET(request: NextRequest) {
       id: b.id,
       productId: b.productId,
       title: b.product.title,
+      slug: b.product.slug,
       description: b.product.description,
       price: b.product.price,
       thumbnail: b.product.thumbnail,
@@ -96,12 +98,18 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Validation failed", details: result.error.format() }, { status: 400 });
     }
 
-    const { title, description, price, categoryId, author, pages, pdfUrl, thumbnail } = result.data;
+    const { title, description, slug: rawSlug, price, categoryId, author, pages, pdfUrl, thumbnail } = result.data;
+
+    // Generate slug from title if not provided
+    const slug = rawSlug?.trim()
+      ? rawSlug.trim()
+      : generateSlug(title);
 
     // 1. Create parent Product
     const product = await db.product.create({
       data: {
         title,
+        slug,
         description,
         price,
         thumbnail: thumbnail || "",
@@ -134,6 +142,7 @@ export async function POST(request: NextRequest) {
       id: book.id,
       productId: book.productId,
       title: book.product.title,
+      slug: book.product.slug,
       description: book.product.description,
       price: book.product.price,
       thumbnail: book.product.thumbnail,
@@ -167,18 +176,27 @@ export async function PUT(request: NextRequest) {
       return NextResponse.json({ error: "Validation failed", details: result.error.format() }, { status: 400 });
     }
 
-    const { id, title, description, price, categoryId, author, pages, pdfUrl, thumbnail } = result.data;
+    const { id, title, description, slug: rawSlug, price, categoryId, author, pages, pdfUrl, thumbnail } = result.data;
 
-    const existingBook = await db.book.findUnique({ where: { id } });
+    const existingBook = await db.book.findUnique({
+      where: { id },
+      include: { product: true }
+    });
     if (!existingBook) {
       return NextResponse.json({ error: "Book not found" }, { status: 404 });
     }
+
+    // Generate slug if empty or missing, using new title or existing title
+    const slug = rawSlug?.trim()
+      ? rawSlug.trim()
+      : generateSlug(title || existingBook.product.title);
 
     // 1. Update Product
     await db.product.update({
       where: { id: existingBook.productId },
       data: {
         title: title || undefined,
+        slug: slug || undefined,
         description: description || undefined,
         price: price !== undefined ? price : undefined,
         thumbnail: thumbnail || undefined,
@@ -213,6 +231,7 @@ export async function PUT(request: NextRequest) {
       id: updatedBook.id,
       productId: updatedBook.productId,
       title: updatedBook.product.title,
+      slug: updatedBook.product.slug,
       description: updatedBook.product.description,
       price: updatedBook.product.price,
       thumbnail: updatedBook.product.thumbnail,

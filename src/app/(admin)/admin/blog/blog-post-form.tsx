@@ -15,6 +15,8 @@ import { BlogPost } from "./columns";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { X } from "lucide-react";
+import { generateSlug } from "@/lib/utils";
+
 
 // Dynamically import Editor to avoid SSR issues
 const Editor = dynamic(() => import("@/components/ui/editor"), { ssr: false });
@@ -118,10 +120,7 @@ export function BlogPostForm({ initialData, onSuccess, onCancel }: BlogPostFormP
     const title = e.target.value;
     form.setValue("title", title);
     if (!initialData) { // Only auto-generate slug for new posts
-        const slug = title.toLowerCase()
-            .replace(/[^a-z0-9]+/g, '-')
-            .replace(/^-+|-+$/g, '');
-        form.setValue("slug", slug);
+        form.setValue("slug", generateSlug(title));
     }
   };
 

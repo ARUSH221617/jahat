@@ -2,6 +2,7 @@ import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { NextRequest, NextResponse } from "next/server";
 import { productUpdateSchema } from "@/lib/validations";
+import { generateSlug } from "@/lib/utils";
 
 export async function GET(
   request: NextRequest,
@@ -76,11 +77,26 @@ export async function PUT(
       ...(body.podcastIds || []),
     ];
 
+    const existingProduct = await db.product.findUnique({
+      where: { id: params.id },
+      select: { title: true }
+    });
+
+    if (!existingProduct) {
+      return new NextResponse("Not Found", { status: 404 });
+    }
+
+    // Generate slug from title if not provided/empty, falling back to existing title
+    const productSlug = body.slug?.trim()
+      ? body.slug.trim()
+      : generateSlug(body.title || existingProduct.title);
+
     // Update base product
     const product = await db.product.update({
       where: { id: params.id },
       data: {
         title: body.title,
+        slug: productSlug,
         description: body.description,
         price: body.price,
         thumbnail: body.thumbnail,

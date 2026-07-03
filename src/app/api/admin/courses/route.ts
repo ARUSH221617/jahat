@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { auth } from "@/lib/auth";
 import { courseSchema, courseUpdateSchema } from "@/lib/validations";
+import { generateSlug } from "@/lib/utils";
 
 export async function GET(request: NextRequest) {
   try {
@@ -64,6 +65,7 @@ export async function GET(request: NextRequest) {
       id: c.id,
       productId: c.productId,
       title: c.product.title,
+      slug: c.product.slug,
       description: c.product.description,
       price: c.product.price,
       thumbnail: c.product.thumbnail,
@@ -122,12 +124,18 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { title, description, instructorId, price, categoryId, levelId, duration, thumbnail } = result.data;
+    const { title, description, slug: rawSlug, instructorId, price, categoryId, levelId, duration, thumbnail } = result.data;
+
+    // Generate slug from title if not provided
+    const slug = rawSlug?.trim()
+      ? rawSlug.trim()
+      : generateSlug(title);
 
     // 1. Create parent Product
     const product = await db.product.create({
       data: {
         title,
+        slug,
         description,
         price,
         thumbnail: thumbnail || "",
@@ -161,6 +169,7 @@ export async function POST(request: NextRequest) {
     const mappedCourse = {
       id: course.id,
       title: course.product.title,
+      slug: course.product.slug,
       description: course.product.description,
       price: course.product.price,
       thumbnail: course.product.thumbnail,
@@ -211,11 +220,12 @@ export async function PUT(request: NextRequest) {
       );
     }
 
-    const { id, title, description, instructorId, price, categoryId, levelId, duration, thumbnail } = result.data;
+    const { id, title, description, slug: rawSlug, instructorId, price, categoryId, levelId, duration, thumbnail } = result.data;
 
-    // Fetch existing course to get productId
+    // Fetch existing course to get productId and current product details
     const existingCourse = await db.course.findUnique({
-      where: { id }
+      where: { id },
+      include: { product: true }
     });
 
     if (!existingCourse) {
@@ -225,11 +235,17 @@ export async function PUT(request: NextRequest) {
       });
     }
 
+    // Generate slug if empty or missing, using new title or existing title
+    const slug = rawSlug?.trim()
+      ? rawSlug.trim()
+      : generateSlug(title || existingCourse.product.title);
+
     // 1. Update parent Product
     await db.product.update({
       where: { id: existingCourse.productId },
       data: {
         title: title || undefined,
+        slug: slug || undefined,
         description: description || undefined,
         price: price !== undefined ? price : undefined,
         thumbnail: thumbnail || undefined,
@@ -265,6 +281,7 @@ export async function PUT(request: NextRequest) {
     const mappedCourse = {
       id: updatedCourse.id,
       title: updatedCourse.product.title,
+      slug: updatedCourse.product.slug,
       description: updatedCourse.product.description,
       price: updatedCourse.product.price,
       thumbnail: updatedCourse.product.thumbnail,

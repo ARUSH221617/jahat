@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { auth } from "@/lib/auth";
 import { podcastSchema, podcastUpdateSchema } from "@/lib/validations";
+import { generateSlug } from "@/lib/utils";
 
 export async function GET(request: NextRequest) {
   try {
@@ -55,6 +56,7 @@ export async function GET(request: NextRequest) {
       id: p.id,
       productId: p.productId,
       title: p.product.title,
+      slug: p.product.slug,
       description: p.product.description,
       price: p.product.price,
       thumbnail: p.product.thumbnail,
@@ -96,12 +98,18 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Validation failed", details: result.error.format() }, { status: 400 });
     }
 
-    const { title, description, price, categoryId, host, episodes, audioUrl, thumbnail } = result.data;
+    const { title, description, slug: rawSlug, price, categoryId, host, episodes, audioUrl, thumbnail } = result.data;
+
+    // Generate slug from title if not provided
+    const slug = rawSlug?.trim()
+      ? rawSlug.trim()
+      : generateSlug(title);
 
     // 1. Create parent Product
     const product = await db.product.create({
       data: {
         title,
+        slug,
         description,
         price,
         thumbnail: thumbnail || "",
@@ -134,6 +142,7 @@ export async function POST(request: NextRequest) {
       id: podcast.id,
       productId: podcast.productId,
       title: podcast.product.title,
+      slug: podcast.product.slug,
       description: podcast.product.description,
       price: podcast.product.price,
       thumbnail: podcast.product.thumbnail,
@@ -167,18 +176,27 @@ export async function PUT(request: NextRequest) {
       return NextResponse.json({ error: "Validation failed", details: result.error.format() }, { status: 400 });
     }
 
-    const { id, title, description, price, categoryId, host, episodes, audioUrl, thumbnail } = result.data;
+    const { id, title, description, slug: rawSlug, price, categoryId, host, episodes, audioUrl, thumbnail } = result.data;
 
-    const existingPodcast = await db.podcast.findUnique({ where: { id } });
+    const existingPodcast = await db.podcast.findUnique({
+      where: { id },
+      include: { product: true }
+    });
     if (!existingPodcast) {
       return NextResponse.json({ error: "Podcast not found" }, { status: 404 });
     }
+
+    // Generate slug if empty or missing, using new title or existing title
+    const slug = rawSlug?.trim()
+      ? rawSlug.trim()
+      : generateSlug(title || existingPodcast.product.title);
 
     // 1. Update Product
     await db.product.update({
       where: { id: existingPodcast.productId },
       data: {
         title: title || undefined,
+        slug: slug || undefined,
         description: description || undefined,
         price: price !== undefined ? price : undefined,
         thumbnail: thumbnail || undefined,
@@ -213,6 +231,7 @@ export async function PUT(request: NextRequest) {
       id: updatedPodcast.id,
       productId: updatedPodcast.productId,
       title: updatedPodcast.product.title,
+      slug: updatedPodcast.product.slug,
       description: updatedPodcast.product.description,
       price: updatedPodcast.product.price,
       thumbnail: updatedPodcast.product.thumbnail,

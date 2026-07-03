@@ -11,6 +11,7 @@ import Editor from "@/components/ui/editor";
 import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { generateSlug } from "@/lib/utils";
 import {
   Sheet,
   SheetContent,
@@ -27,6 +28,7 @@ export default function PodcastsPage() {
 
   const [formData, setFormData] = useState({
     title: "",
+    slug: "",
     description: "",
     price: "",
     thumbnail: "",
@@ -35,6 +37,7 @@ export default function PodcastsPage() {
     episodes: "",
     audioUrl: "",
   });
+  const [slugManuallyEdited, setSlugManuallyEdited] = useState(false);
 
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
   const [globalCurrency, setGlobalCurrency] = useState("IRR");
@@ -186,8 +189,10 @@ export default function PodcastsPage() {
 
   const handleAddPodcast = () => {
     setEditingPodcast(null);
+    setSlugManuallyEdited(false);
     setFormData({
       title: "",
+      slug: "",
       description: "",
       price: "",
       thumbnail: "",
@@ -202,8 +207,10 @@ export default function PodcastsPage() {
 
   const handleEditPodcast = (podcast: PodcastAdminData) => {
     setEditingPodcast(podcast);
+    setSlugManuallyEdited(!!podcast.slug); // Only disable auto-generation if a slug already exists
     setFormData({
       title: podcast.title,
+      slug: podcast.slug || "",
       description: podcast.description,
       price: podcast.price.toString(),
       thumbnail: podcast.thumbnail || "",
@@ -241,8 +248,10 @@ export default function PodcastsPage() {
     setShowAddModal(open);
     if (!open) {
       setEditingPodcast(null);
+      setSlugManuallyEdited(false);
       setFormData({
         title: "",
+        slug: "",
         description: "",
         price: "",
         thumbnail: "",
@@ -285,18 +294,46 @@ export default function PodcastsPage() {
 
           <div className="flex-1 overflow-y-auto py-4 px-1">
             <form id="podcast-form" onSubmit={handleSubmit} className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium mb-1">Title</label>
-                <input
-                  type="text"
-                  value={formData.title}
-                  onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                  className={`w-full p-2 border rounded ${
-                    formErrors.title ? "border-red-500" : "border-gray-300"
-                  }`}
-                  placeholder="Enter podcast title"
-                />
-                {formErrors.title && <p className="text-red-500 text-sm mt-1">{formErrors.title}</p>}
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium mb-1">Title</label>
+                  <input
+                    type="text"
+                    value={formData.title}
+                    onChange={(e) => {
+                      const title = e.target.value;
+                      setFormData(prev => ({
+                        ...prev,
+                        title,
+                        slug: slugManuallyEdited ? prev.slug : generateSlug(title),
+                      }));
+                    }}
+                    className={`w-full p-2 border rounded ${
+                      formErrors.title ? "border-red-500" : "border-gray-300"
+                    }`}
+                    placeholder="Enter podcast title"
+                  />
+                  {formErrors.title && <p className="text-red-500 text-sm mt-1">{formErrors.title}</p>}
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium mb-1">Slug (URL)</label>
+                  <input
+                    type="text"
+                    value={formData.slug}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setSlugManuallyEdited(!!val);
+                      setFormData({ ...formData, slug: val });
+                    }}
+                    className="w-full p-2 border border-gray-300 rounded font-mono text-sm"
+                    placeholder="podcast-url-slug"
+                    dir="ltr"
+                  />
+                  {formData.slug && (
+                    <p className="text-xs text-slate-400 mt-1 truncate" dir="ltr">/podcasts/{formData.slug}</p>
+                  )}
+                </div>
               </div>
 
               <div>

@@ -78,6 +78,12 @@ export function Sidebar({ className, isCollapsed = false, toggleCollapse }: Side
       href: "/admin/blog",
       active: pathname.startsWith("/admin/blog"),
     },
+    {
+      label: "Coupons",
+      icon: Award,
+      href: "/admin/coupons",
+      active: pathname.startsWith("/admin/coupons"),
+    },
 
     {
       label: "Contacts",

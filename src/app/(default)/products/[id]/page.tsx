@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { AddToCartButton } from "@/components/add-to-cart-button";
 
 export const dynamic = "force-dynamic";
 
@@ -45,7 +46,7 @@ export default async function ProductDetailsPage({
 }) {
   const { id } = await params;
 
-  const product = await db.product.findUnique({
+  let product = await db.product.findUnique({
     where: { id },
     include: {
       categories: true,
@@ -72,6 +73,36 @@ export default async function ProductDetailsPage({
       },
     }
   });
+
+  if (!product) {
+    product = await db.product.findUnique({
+      where: { slug: id },
+      include: {
+        categories: true,
+        tags: true,
+        books: true,
+        podcasts: true,
+        courses: {
+          include: {
+            instructor: { select: { name: true } },
+            level: true,
+          }
+        },
+        bundleItems: {
+          include: {
+            books: true,
+            podcasts: true,
+            courses: {
+              include: {
+                instructor: { select: { name: true } },
+                level: true,
+              }
+            }
+          }
+        },
+      }
+    });
+  }
 
   if (!product) {
     notFound();
@@ -103,7 +134,7 @@ export default async function ProductDetailsPage({
     <div className="min-h-screen bg-slate-50/50 pt-32 pb-16" dir="rtl">
       <div className="container mx-auto px-4">
         {/* Back navigation */}
-        <Button variant="ghost" asChild className="mb-6 hover:bg-slate-100 gap-2 pr-0">
+        <Button variant="ghost" asChild className="mb-6 text-slate-700 hover:text-slate-900 hover:bg-slate-100 gap-2 pr-0">
           <Link href="/products">
             <ArrowRight className="h-4 w-4" />
             <span>بازگشت به محصولات</span>
@@ -219,7 +250,7 @@ export default async function ProductDetailsPage({
                       </p>
                       <ItemCard
                         item={{ ...product, type: "BOOK" }}
-                        href={`/products/${product.id}`}
+                        href={`/products/${product.slug || product.id}`}
                         meta={<span>{linkedBook.author || "نویسنده نامشخص"} · {linkedBook.pages || 0} صفحه</span>}
                       />
                     </div>
@@ -233,7 +264,7 @@ export default async function ProductDetailsPage({
                       </p>
                       <ItemCard
                         item={{ ...product, type: "PODCAST" }}
-                        href={`/products/${product.id}`}
+                        href={`/products/${product.slug || product.id}`}
                         meta={<span>{linkedPodcast.host || "گوینده نامشخص"} · {linkedPodcast.episodes || 0} اپیزود</span>}
                       />
                     </div>
@@ -253,7 +284,7 @@ export default async function ProductDetailsPage({
                             <ItemCard
                               key={item.id}
                               item={{ ...item, type: "COURSE" }}
-                              href={course ? `/courses/${course.id}` : `/products/${item.id}`}
+                              href={course ? `/courses/${item.slug || course.id}` : `/products/${item.slug || item.id}`}
                               meta={
                                 <span className="flex items-center gap-3">
                                   {course?.duration && <span className="flex items-center gap-1"><Clock className="h-3 w-3" />{course.duration}</span>}
@@ -281,7 +312,7 @@ export default async function ProductDetailsPage({
                             <ItemCard
                               key={item.id}
                               item={{ ...item, type: "BOOK" }}
-                              href={`/products/${item.id}`}
+                              href={`/products/${item.slug || item.id}`}
                               meta={<span>{book?.author || "نویسنده نامشخص"} · {book?.pages || 0} صفحه</span>}
                             />
                           );
@@ -304,7 +335,7 @@ export default async function ProductDetailsPage({
                             <ItemCard
                               key={item.id}
                               item={{ ...item, type: "PODCAST" }}
-                              href={`/products/${item.id}`}
+                              href={`/products/${item.slug || item.id}`}
                               meta={<span>{podcast?.host || "گوینده نامشخص"} · {podcast?.episodes || 0} اپیزود</span>}
                             />
                           );
@@ -338,9 +369,19 @@ export default async function ProductDetailsPage({
                   )}
                 </div>
 
-                <Button className="w-full py-6 text-base bg-[#004e75] hover:bg-[#219ebc] text-white rounded-2xl shadow-md transition-all">
-                  سفارش و دریافت محصول
-                </Button>
+                <AddToCartButton
+                  item={{
+                    id: product.id,
+                    title: product.title,
+                    price: product.price,
+                    currency: currency,
+                    thumbnail: product.thumbnail || "",
+                    type: "product",
+                    meta: cfg.label,
+                  }}
+                  className="w-full py-6 text-base shadow-md"
+                  label="سفارش و دریافت محصول"
+                />
 
                 <div className="space-y-3 border-t pt-4">
                   <h4 className="font-bold text-slate-800 text-sm">این خرید شامل موارد زیر است:</h4>

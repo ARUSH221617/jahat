@@ -2,6 +2,7 @@ import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { NextRequest, NextResponse } from "next/server";
 import { productSchema } from "@/lib/validations";
+import { generateSlug } from "@/lib/utils";
 
 export async function GET(request: NextRequest) {
   try {
@@ -103,10 +104,16 @@ export async function POST(request: NextRequest) {
       ...(body.podcastIds || []),
     ];
 
+    // Generate slug from title if not provided
+    const slug = body.slug?.trim()
+      ? body.slug.trim()
+      : generateSlug(body.title);
+
     // Create base product
     const product = await db.product.create({
       data: {
         title: body.title,
+        slug,
         description: body.description,
         price: body.price,
         thumbnail: body.thumbnail || "",

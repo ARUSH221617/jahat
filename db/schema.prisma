@@ -24,6 +24,7 @@ model User {
 model Product {
   id          String   @id @default(cuid())
   title       String
+  slug        String?  @unique
   description String
   price       Float    @default(0)
   thumbnail   String
@@ -223,7 +224,7 @@ model Post {
 model Category {
   id          String   @id @default(cuid())
   name        String
-  slug        String   @unique
+  slug        String?  @unique
   description String?
   posts       Post[]
 }
@@ -233,4 +234,16 @@ model Tag {
   name  String
   slug  String @unique
   posts Post[]
+}
+
+model Coupon {
+  id              String    @id @default(cuid())
+  code            String    @unique
+  discountPercent Float
+  active          Boolean   @default(true)
+  maxUses         Int?
+  uses            Int       @default(0)
+  expiresAt       DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 }

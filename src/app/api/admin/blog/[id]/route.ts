@@ -3,9 +3,11 @@ import { db } from "@/lib/db";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
+import { generateSlug } from "@/lib/utils";
+
 const postUpdateSchema = z.object({
   title: z.string().min(1),
-  slug: z.string().min(1),
+  slug: z.string().optional().or(z.literal("")),
   excerpt: z.string().optional(),
   content: z.string().min(1),
   featuredImage: z.string().optional(),
@@ -74,19 +76,31 @@ export async function PUT(
         });
     }
 
-    // Determine publishedAt
-    const currentPost = await db.post.findUnique({ where: { id: params.id }, select: { publishedAt: true } });
-    let publishedAt = currentPost?.publishedAt;
+    // Determine publishedAt and title for slug generation
+    const currentPost = await db.post.findUnique({
+      where: { id: params.id },
+      select: { title: true, publishedAt: true }
+    });
+
+    if (!currentPost) {
+      return new NextResponse("Not Found", { status: 404 });
+    }
+
+    let publishedAt = currentPost.publishedAt;
 
     if (body.published && !publishedAt) {
         publishedAt = new Date();
     }
 
+    const slug = body.slug?.trim()
+      ? body.slug.trim()
+      : generateSlug(body.title || currentPost.title);
+
     const post = await db.post.update({
       where: { id: params.id },
       data: {
         title: body.title,
-        slug: body.slug,
+        slug,
         excerpt: body.excerpt,
         content: body.content,
         featuredImage: body.featuredImage,

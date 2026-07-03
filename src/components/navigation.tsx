@@ -20,14 +20,33 @@ import {
   ShoppingBag,
   FileText,
   Users,
-  ChevronLeft
+  ChevronLeft,
 } from "lucide-react";
 import Image from "next/image";
 
-const Navigation = () => {
+function readCartCount(): number {
+  try {
+    const raw = localStorage.getItem("jahat_cart");
+    if (!raw) return 0;
+    const items: { quantity: number }[] = JSON.parse(raw);
+    return items.reduce((acc, i) => acc + i.quantity, 0);
+  } catch {
+    return 0;
+  }
+}
+
+interface NavigationProps {
+  mode?: "light" | "dark";
+}
+
+const Navigation = ({ mode }: NavigationProps) => {
   const [isOpen, setIsOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
+  const [cartCount, setCartCount] = useState(0);
   const pathname = usePathname();
+
+  // Auto-detect dark mode for courses and products routes unless explicitly set
+  const isDarkMode = mode === "dark" || (!mode && (pathname?.startsWith("/courses") || pathname?.startsWith("/products")));
 
   useEffect(() => {
     const handleScroll = () => {
@@ -37,10 +56,28 @@ const Navigation = () => {
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
+  // Read cart count on mount and listen to updates
+  useEffect(() => {
+    setCartCount(readCartCount());
+    const onCartUpdate = () => setCartCount(readCartCount());
+    window.addEventListener("cart-updated", onCartUpdate);
+    return () => window.removeEventListener("cart-updated", onCartUpdate);
+  }, []);
+
   const navItems = [
     { href: "/", label: "صفحه اصلی", icon: Home },
-    { href: "/courses", label: "دوره‌های آموزشی", icon: BookOpen, hasSubmenu: true },
-    { href: "/products", label: "محصولات", icon: ShoppingBag, hasSubmenu: true },
+    {
+      href: "/courses",
+      label: "دوره‌های آموزشی",
+      icon: BookOpen,
+      hasSubmenu: true,
+    },
+    {
+      href: "/products",
+      label: "محصولات",
+      icon: ShoppingBag,
+      hasSubmenu: true,
+    },
     { href: "/blog", label: "آموزش رایگان", icon: FileText },
     { href: "/about", label: "درباره ما", icon: Users },
   ];
@@ -53,12 +90,6 @@ const Navigation = () => {
           : "border-none py-6"
       }`}
     >
-      {/* Gradient veil — only visible when NOT scrolled. Gives the nav a soft
-          white anchor on the light hero without obscuring the image below. */}
-      {!isScrolled && (
-        <div className="absolute inset-0 bg-linear-to-b from-white/70 via-white/30 to-transparent pointer-events-none" />
-      )}
-
       <div className="container mx-auto px-4 sm:px-6 lg:px-8 relative">
         <div className="flex items-center justify-between">
           {/* Logo */}
@@ -84,7 +115,11 @@ const Navigation = () => {
                   className={`relative transition-colors font-semibold text-sm pb-0.5 ${
                     isActive
                       ? "text-[#219ebc] after:absolute after:bottom-0 after:inset-x-0 after:h-0.5 after:bg-[#219ebc] after:rounded-full"
-                      : "text-[#004e75] hover:text-[#219ebc]"
+                      : isScrolled
+                        ? "text-[#004e75] hover:text-[#219ebc]"
+                        : isDarkMode
+                          ? "text-white/90 hover:text-white"
+                          : "text-[#004e75] hover:text-[#219ebc]"
                   }`}
                 >
                   {item.label}
@@ -94,16 +129,21 @@ const Navigation = () => {
           </div>
 
           <div className="hidden md:flex items-center gap-4">
-            <Button
-              variant="accent"
-              size="icon"
-              asChild
-              className="shadow-amber-500 shadow-2xl"
-            >
-              <Link href="/cart" className="flex items-center">
+            {/* Cart icon with live badge */}
+            <Link href="/cart" className="relative flex items-center">
+              <Button
+                variant="accent"
+                size="icon"
+                className="shadow-amber-500 shadow-2xl"
+              >
                 <ShoppingCart className="h-4 w-4" />
-              </Link>
-            </Button>
+              </Button>
+              {cartCount > 0 && (
+                <span className="absolute -top-1.5 -right-1.5 min-w-4.5 h-4.5 bg-red-500 text-white text-[10px] font-extrabold rounded-full flex items-center justify-center px-1 shadow-md border-2 border-white">
+                  {cartCount > 99 ? "۹۹+" : cartCount}
+                </span>
+              )}
+            </Link>
             <Button
               variant="default"
               size="default"
@@ -123,7 +163,13 @@ const Navigation = () => {
               <Button
                 variant="ghost"
                 size="icon"
-                className="text-[#004e75] hover:bg-white/40 hover:text-[#219ebc]"
+                className={`transition-colors ${
+                  isScrolled
+                    ? "text-[#004e75] hover:bg-slate-100/50 hover:text-[#219ebc]"
+                    : isDarkMode
+                      ? "text-white hover:bg-white/10 hover:text-white"
+                      : "text-[#004e75] hover:bg-slate-100/50 hover:text-[#219ebc]"
+                }`}
               >
                 <Menu className="h-6 w-6" />
                 <span className="sr-only">تغییر وضعیت منو</span>
@@ -131,12 +177,14 @@ const Navigation = () => {
             </SheetTrigger>
             <SheetContent
               side="right"
-              className="w-75 sm:w-100 p-0 bg-white/90 backdrop-blur-xl border-l border-white/20 rounded-l-[32px] shadow-2xl flex flex-col h-full overflow-hidden [&>button]:bg-transparent [&>button]:border-none [&>button]:focus:ring-0 [&>button]:focus:ring-offset-0 [&>button]:p-2 [&>button]:text-slate-500 [&>button]:hover:text-slate-900 [&>button]:hover:bg-slate-100/50 [&>button]:rounded-full [&>button]:transition-all [&>button]:right-auto [&>button]:left-6 [&>button]:top-6 [&>button_svg]:size-5"
+              className="w-75 sm:w-100 p-0 bg-white/90 backdrop-blur-xl border-l border-white/20 rounded-l-4xl shadow-2xl flex flex-col h-full overflow-hidden [&>button]:bg-transparent [&>button]:border-none [&>button]:focus:ring-0 [&>button]:focus:ring-offset-0 [&>button]:p-2 [&>button]:text-slate-500 [&>button]:hover:text-slate-900 [&>button]:hover:bg-slate-100/50 [&>button]:rounded-full [&>button]:transition-all [&>button]:right-auto [&>button]:left-6 [&>button]:top-6 [&>button_svg]:size-5"
             >
               {/* Scrollable list container */}
               <div className="flex-1 overflow-y-auto px-6 pt-8 pb-4 space-y-6">
                 <SheetHeader className="p-0 flex flex-row items-center justify-between border-b border-slate-100 pb-4">
-                  <SheetTitle className="text-[#004e75] font-extrabold text-xl">منو</SheetTitle>
+                  <SheetTitle className="text-[#004e75] font-extrabold text-xl">
+                    منو
+                  </SheetTitle>
                 </SheetHeader>
 
                 <div className="flex flex-col gap-1.5 mt-4">
@@ -155,7 +203,9 @@ const Navigation = () => {
                         onClick={() => setIsOpen(false)}
                       >
                         <div className="flex items-center gap-3">
-                          <IconComponent className={`h-5 w-5 shrink-0 ${isActive ? "text-[#219ebc]" : "text-slate-400"}`} />
+                          <IconComponent
+                            className={`h-5 w-5 shrink-0 ${isActive ? "text-[#219ebc]" : "text-slate-400"}`}
+                          />
                           <span>{item.label}</span>
                         </div>
                         {item.hasSubmenu && (
@@ -181,11 +231,20 @@ const Navigation = () => {
                 <Button
                   asChild
                   variant="outline"
-                  className="w-full border-2 border-[#004e75] text-[#004e75] hover:bg-blue-50 hover:text-[#004e75] font-bold py-6 rounded-2xl transition-all hover:scale-[1.02] cursor-pointer flex items-center justify-center"
+                  className="w-full border-2 border-[#004e75] text-[#004e75] hover:bg-blue-50 hover:text-[#004e75] font-bold py-6 rounded-2xl transition-all hover:scale-[1.02] cursor-pointer flex items-center justify-center relative"
                 >
-                  <Link href="/cart" onClick={() => setIsOpen(false)}>
+                  <Link
+                    href="/cart"
+                    onClick={() => setIsOpen(false)}
+                    className="relative"
+                  >
                     <ShoppingCart className="h-4 w-4 me-2" />
                     <span>سبد خرید</span>
+                    {cartCount > 0 && (
+                      <span className="absolute -top-2 -right-2 min-w-4.5 h-4.5 bg-red-500 text-white text-[10px] font-extrabold rounded-full flex items-center justify-center px-1 shadow-md">
+                        {cartCount > 99 ? "۹۹+" : cartCount}
+                      </span>
+                    )}
                   </Link>
                 </Button>
               </div>

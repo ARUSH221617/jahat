@@ -50,6 +50,7 @@ export async function GET(request: NextRequest) {
     const mappedCourses = courses.map(course => ({
       id: course.id,
       title: course.product.title,
+      slug: course.product.slug,
       description: course.product.description,
       price: course.product.price,
       thumbnail: course.product.thumbnail,

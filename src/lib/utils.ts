@@ -15,6 +15,14 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
+export function generateSlug(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[^a-z0-9\u0600-\u06FF]+/gi, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+
 /**
  * Calculates estimated reading time for a piece of content.
  * Strips HTML tags, counts words, and divides by 200 wpm

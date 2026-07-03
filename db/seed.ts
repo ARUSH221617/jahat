@@ -76,9 +76,12 @@ async function main() {
     }
 
     // 4. Create Product
+    const slug = data.slug || data.title.toLowerCase().replace(/[^a-z0-9\u0600-\u06FF]+/gi, '-').replace(/^-+|-+$/g, '');
+
     const product = await db.product.create({
       data: {
         title: data.title,
+        slug: slug,
         description: data.description,
         price: data.price || 0,
         thumbnail: data.thumbnail,
@@ -101,6 +104,7 @@ async function main() {
   const courses = await Promise.all([
     upsertCourse({
       title: "آموزش جامع مهارت‌های اداری (آفیس)",
+      slug: "office-skills-course",
       description: "یادگیری کاربردی نرم‌افزارهای Word، Excel و PowerPoint جهت آمادگی کامل برای ورود به بازار کار و انجام امور اداری.",
       category: "مهارت‌های اداری",
       categorySlug: "office-skills",
@@ -112,6 +116,7 @@ async function main() {
     }),
     upsertCourse({
       title: "دوره تخصصی تایپ ده‌انگشتی سریع",
+      slug: "touch-typing-course",
       description: "آموزش علمی و عملی تایپ سریع و ده‌انگشتی بدون نگاه کردن به کیبورد جهت افزایش چشمگیر سرعت و بهره‌وری کارهای روزمره.",
       category: "مهارت‌های کاربردی",
       categorySlug: "practical-skills",
@@ -123,6 +128,7 @@ async function main() {
     }),
     upsertCourse({
       title: "ویرایش عکس و ویدیو با فتوشاپ و ابزارهای مرتبط",
+      slug: "photoshop-video-editing-course",
       description: "تسلط بر نرم‌افزار محبوب فتوشاپ و اصول تدوین ویدیو جهت تولید محتوای بصری جذاب و خلاقانه برای وب و شبکه‌های اجتماعی.",
       category: "هنر و رسانه",
       categorySlug: "media-art",
@@ -134,6 +140,7 @@ async function main() {
     }),
     upsertCourse({
       title: "طراحی وب‌سایت و اصول برنامه‌نویسی مقدماتی",
+      slug: "web-design-programming-course",
       description: "آشنایی با مبانی وب، طراحی صفحات وب با HTML و CSS و یادگیری مفاهیم و منطق پایه‌ای برنامه‌نویسی به صورت گام‌به‌گام.",
       category: "برنامه‌نویسی و وب",
       categorySlug: "programming-web",
@@ -145,6 +152,7 @@ async function main() {
     }),
     upsertCourse({
       title: "دوره کارآموزی و تجربه‌افزایی در اکوسیستم جهت",
+      slug: "jahat-career-development-internship",
       description: "فرصت همکاری در پروژه‌های واقعی مؤسسه جهت، کسب تجربه عملی در بازار کار واقعی و ساخت رزومه کاری حرفه‌ای برای نخبگان برگزیده.",
       category: "توسعه شغلی",
       categorySlug: "career-development",
@@ -170,6 +178,7 @@ async function main() {
     const book1 = await db.product.create({
       data: {
         title: "راهنمای جامع نرم‌افزارهای اداری و آفیس",
+        slug: "comprehensive-office-software-guide",
         description: "یک راهنمای کاملاً تصویری و کاربردی برای یادگیری نرم‌افزارهای ورد، اکسل و پاورپوینت برای دانش‌آموزان و دانشجویان.",
         price: 1200000, // 1,200,000 Rials
         thumbnail: "/api/placeholder/300/200",
@@ -197,6 +206,7 @@ async function main() {
     const podcast1 = await db.product.create({
       data: {
         title: "پادکست مسیر جهت - شماره ۱: مهارت‌های کلیدی برای نسل جدید",
+        slug: "podcast-masar-jahat-1",
         description: "در این اپیزود، به بررسی چرخه آموزشی جهت، اهمیت کار تیمی و نحوه انتخاب مهارت‌های کاربردی متناسب با استعدادها می‌پردازیم.",
         price: 0, // Free
         thumbnail: "/api/placeholder/300/200",

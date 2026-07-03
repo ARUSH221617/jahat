@@ -2,10 +2,12 @@ import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { generateSlug } from "@/lib/utils";
+
 
 const postCreateSchema = z.object({
   title: z.string().min(1),
-  slug: z.string().min(1),
+  slug: z.string().optional().or(z.literal("")),
   excerpt: z.string().optional(),
   content: z.string().min(1),
   featuredImage: z.string().optional(),
@@ -98,10 +100,14 @@ export async function POST(request: NextRequest) {
         });
     }
 
+    const slug = body.slug?.trim()
+      ? body.slug.trim()
+      : generateSlug(body.title);
+
     const post = await db.post.create({
       data: {
         title: body.title,
-        slug: body.slug,
+        slug,
         excerpt: body.excerpt,
         content: body.content,
         featuredImage: body.featuredImage,

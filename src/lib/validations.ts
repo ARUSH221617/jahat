@@ -24,6 +24,7 @@ export const loginSchema = z.object({
 // Course Schema
 export const courseSchema = z.object({
   title: z.string().min(1, "Title is required"),
+  slug: z.string().optional().or(z.literal("")),
   description: z.string().min(1, "Description is required"),
   categoryId: z.string().min(1, "Category is required"),
   levelId: z.string().min(1, "Level is required"),
@@ -40,6 +41,7 @@ export const courseUpdateSchema = courseSchema.partial().extend({
 // Product Schema
 export const productSchema = z.object({
   title: z.string().min(1, "Title is required"),
+  slug: z.string().optional().or(z.literal("")),
   description: z.string().min(1, "Description is required"),
   price: z.coerce.number().min(0).default(0),
   thumbnail: z.string().optional().or(z.literal("")),
@@ -98,6 +100,7 @@ export const contactSchema = z.object({
 // Book Schema
 export const bookSchema = z.object({
   title: z.string().min(1, "Title is required"),
+  slug: z.string().optional().or(z.literal("")),
   description: z.string().min(1, "Description is required"),
   categoryId: z.string().min(1, "Category is required"),
   author: z.string().optional().or(z.literal("")),
@@ -114,6 +117,7 @@ export const bookUpdateSchema = bookSchema.partial().extend({
 // Podcast Schema
 export const podcastSchema = z.object({
   title: z.string().min(1, "Title is required"),
+  slug: z.string().optional().or(z.literal("")),
   description: z.string().min(1, "Description is required"),
   categoryId: z.string().min(1, "Category is required"),
   host: z.string().optional().or(z.literal("")),

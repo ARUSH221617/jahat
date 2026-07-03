@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Clock, Users, Star, ArrowLeft, CheckCircle, Award } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { AddToCartButton } from "@/components/add-to-cart-button";
 
 interface Course {
   id: string;
@@ -183,9 +184,19 @@ export default function CourseDetailsPage() {
                       ? (course.price / 10).toLocaleString() + ' تومان' 
                       : course.price.toLocaleString() + ' ریال'}
                   </div>
-                  <Button className="w-full text-lg py-6 bg-blue-600 hover:bg-blue-700 mb-4">
-                    ثبت‌نام در دوره
-                  </Button>
+                  <AddToCartButton
+                    item={{
+                      id: course.id,
+                      title: course.title,
+                      price: course.price,
+                      currency: course.currency || "IRR",
+                      thumbnail: course.thumbnail || "",
+                      type: "course",
+                      meta: categoryMap[course.category] || course.category,
+                    }}
+                    className="w-full text-lg py-6 bg-blue-600 hover:bg-blue-700 mb-4"
+                    label="ثبت‌نام در دوره"
+                  />
                   <p className="text-center text-sm text-gray-500 mb-6">
                     ضمانت بازگشت وجه ۳۰ روزه
                   </p>

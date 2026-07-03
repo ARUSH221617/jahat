@@ -7,6 +7,7 @@ export interface PodcastAdminData {
   id: string;
   productId: string;
   title: string;
+  slug?: string;
   description: string;
   price: number;
   thumbnail: string;

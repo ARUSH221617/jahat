@@ -24,6 +24,7 @@ import {
 import { productSchema } from "@/lib/validations";
 import { Combobox } from "@/components/ui/combobox";
 import { X } from "lucide-react";
+import { generateSlug } from "@/lib/utils";
 
 // Dynamically import Editor to avoid SSR issues
 const Editor = dynamic(() => import("@/components/ui/editor"), { ssr: false });
@@ -45,6 +46,7 @@ export function ProductForm({ initialData, onSuccess, onCancel }: ProductFormPro
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(false);
   const [currency, setCurrency] = useState("IRR");
+  const [slugManuallyEdited, setSlugManuallyEdited] = useState(false);
 
   // Bundle selection lists
   const [availableCourses, setAvailableCourses] = useState<any[]>([]);
@@ -55,6 +57,7 @@ export function ProductForm({ initialData, onSuccess, onCancel }: ProductFormPro
     resolver: zodResolver(productSchema),
     defaultValues: {
       title: "",
+      slug: "",
       description: "",
       price: 0,
       thumbnail: "",
@@ -77,6 +80,7 @@ export function ProductForm({ initialData, onSuccess, onCancel }: ProductFormPro
   const selectedCourseIds = form.watch("courseIds") || [];
   const selectedBookIds = form.watch("bookIds") || [];
   const selectedPodcastIds = form.watch("podcastIds") || [];
+  const slugValue = form.watch("slug") || "";
 
   // Fetch full details if editing
   useEffect(() => {
@@ -88,6 +92,7 @@ export function ProductForm({ initialData, onSuccess, onCancel }: ProductFormPro
             const data = await res.json();
             form.reset({
               title: data.title,
+              slug: data.slug || "",
               description: data.description,
               price: data.price,
               thumbnail: data.thumbnail || "",
@@ -103,6 +108,7 @@ export function ProductForm({ initialData, onSuccess, onCancel }: ProductFormPro
               bookIds: data.bundleItems?.filter((item: any) => item.type === "BOOK").map((item: any) => item.id) || [],
               podcastIds: data.bundleItems?.filter((item: any) => item.type === "PODCAST").map((item: any) => item.id) || [],
             });
+            setSlugManuallyEdited(!!data.slug);
           }
         } catch (err) {
           console.error(err);
@@ -215,9 +221,39 @@ export function ProductForm({ initialData, onSuccess, onCancel }: ProductFormPro
               id="title"
               placeholder="Product Title"
               {...form.register("title")}
+              onChange={(e) => {
+                const title = e.target.value;
+                form.setValue("title", title);
+                // Auto-generate slug if not manually edited or if currently empty
+                if (!slugManuallyEdited) {
+                  form.setValue("slug", generateSlug(title));
+                }
+              }}
             />
             {form.formState.errors.title && (
               <p className="text-sm text-red-500">{form.formState.errors.title.message}</p>
+            )}
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="slug">Slug (URL)</Label>
+            <Input
+              id="slug"
+              placeholder="product-url-slug"
+              className="font-mono text-sm"
+              dir="ltr"
+              {...form.register("slug")}
+              onChange={(e) => {
+                const val = e.target.value;
+                form.setValue("slug", val);
+                setSlugManuallyEdited(!!val);
+              }}
+            />
+            {slugValue && (
+              <p className="text-xs text-muted-foreground" dir="ltr">/products/{slugValue}</p>
+            )}
+            {form.formState.errors.slug && (
+              <p className="text-sm text-red-500">{form.formState.errors.slug.message}</p>
             )}
           </div>
         </div>

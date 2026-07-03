@@ -35,6 +35,7 @@ export default async function CoursesPage() {
     return {
       id: c.id,
       title: c.product.title,
+      slug: c.product.slug,
       description: c.product.description,
       thumbnail: c.product.thumbnail,
       duration: c.duration,

@@ -8,7 +8,7 @@ export async function GET(
   try {
     const { id } = await params;
 
-    const course = await db.course.findUnique({
+    let course = await db.course.findUnique({
       where: {
         id: id,
       },
@@ -27,6 +27,30 @@ export async function GET(
       }
     });
 
+    // Fallback: search by product slug
+    if (!course) {
+      course = await db.course.findFirst({
+        where: {
+          product: {
+            slug: id,
+          }
+        },
+        include: {
+          product: {
+            include: {
+              categories: true,
+            }
+          },
+          instructor: {
+            select: {
+              name: true,
+            }
+          },
+          level: true,
+        }
+      });
+    }
+
     if (!course) {
       return NextResponse.json(
         { error: 'Course not found' },
@@ -42,6 +66,7 @@ export async function GET(
     const mappedCourse = {
       id: course.id,
       title: course.product.title,
+      slug: course.product.slug,
       description: course.product.description,
       price: course.product.price,
       thumbnail: course.product.thumbnail,

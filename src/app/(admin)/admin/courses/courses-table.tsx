@@ -15,12 +15,13 @@ import { MoreHorizontal, Edit, Trash2, DollarSign } from "lucide-react";
 import React from "react";
 
 // Define an extended Course type for API response that includes instructor object and price
-interface CourseWithInstructor extends Omit<Course, 'instructor'> {
+export interface CourseWithInstructor extends Omit<Course, 'instructor'> {
   instructor: {
     id: string;
     name: string;
   };
   price: number;
+  slug?: string;
   currency?: string;
   categoryId?: string;
   levelId?: string;
