@@ -18,7 +18,7 @@ import {
   Filter
 } from "lucide-react";
 import { toast } from "sonner";
-import { upload } from "@vercel/blob/client";
+import { uploadFile } from "@/lib/upload-client";
 
 import {
   Card,
@@ -260,10 +260,7 @@ export default function MediaPage() {
       setProcessing(replaceTarget);
       toast.info("Uploading replacement file...");
 
-      const newBlob = await upload(file.name, file, {
-        access: "public",
-        handleUploadUrl: "/api/upload",
-      });
+      const newBlob = await uploadFile(file);
 
       toast.info("Updating references...");
 

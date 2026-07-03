@@ -159,7 +159,7 @@ const Footer = () => {
                 type="submit"
                 disabled={isSubmitting}
                 size={"sm"}
-                className="absolute inset-e-3 top-1/2 -translate-y-1/2 bg-cyan-500 text-white hover:bg-cyan-500/90 transition-all active:scale-[0.98] flex items-center justify-center gap-1.5 px-3 font-semibold drop-shadow-xl drop-shadow-cyan-200 rounded-2xl"
+                className="absolute left-3 top-1/2 -translate-y-1/2 bg-cyan-500 text-white hover:bg-cyan-500/90 transition-all active:scale-[0.98] flex items-center justify-center gap-1.5 px-3 font-semibold drop-shadow-xl drop-shadow-cyan-200 rounded-2xl"
               >
                 {isSubmitting ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />

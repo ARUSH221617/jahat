@@ -19,7 +19,8 @@ import {
   ChevronRight,
   BookOpen,
   ShoppingBag,
-  Headphones
+  Headphones,
+  CreditCard
 } from "lucide-react";
 import {
   Tooltip,
@@ -83,6 +84,12 @@ export function Sidebar({ className, isCollapsed = false, toggleCollapse }: Side
       icon: Award,
       href: "/admin/coupons",
       active: pathname.startsWith("/admin/coupons"),
+    },
+    {
+      label: "Transactions",
+      icon: CreditCard,
+      href: "/admin/transactions",
+      active: pathname.startsWith("/admin/transactions"),
     },
 
     {

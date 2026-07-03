@@ -1,0 +1,297 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+}
+
+model User {
+  id           String     @id @default(cuid())
+  name         String?
+  email        String     @unique
+  password     String
+  role         String     @default("user")
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  courses      Course[]
+  chats        Chat[]
+  documents    Document[]
+  suggestions  Suggestion[]
+  posts        Post[]
+  orders       Order[]
+  certificates Certificate[]
+}
+
+model Product {
+  id          String   @id @default(cuid())
+  title       String
+  slug        String?  @unique
+  description String
+  price       Float    @default(0)
+  thumbnail   String
+  type        String   // "COURSE", "BOOK", "PODCAST", "BUNDLE"
+  popularity  Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  categories  ProductCategory[]
+  tags        ProductTag[]
+
+  courses     Course[]
+  books       Book[]
+  podcasts    Podcast[]
+
+  // Self-relation for bundles
+  bundleItems Product[] @relation("ProductBundles")
+  bundles     Product[] @relation("ProductBundles")
+  orderItems  OrderItem[]
+}
+
+model Course {
+  id            String   @id @default(cuid())
+  duration      String
+  instructorId  String
+  levelId       String
+  productId     String
+
+  product       Product      @relation(fields: [productId], references: [id], onDelete: Cascade)
+  instructor    User         @relation(fields: [instructorId], references: [id])
+  level         CourseLevel  @relation(fields: [levelId], references: [id])
+  certificates  Certificate[]
+}
+
+model Book {
+  id            String   @id @default(cuid())
+  author        String?
+  pages         Int?
+  pdfUrl        String?
+  productId     String
+  
+  product       Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+}
+
+model Podcast {
+  id            String   @id @default(cuid())
+  host          String?
+  episodes      Int?
+  audioUrl      String?
+  productId     String
+  
+  product       Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+}
+
+model ProductCategory {
+  id          String    @id @default(cuid())
+  name        String
+  slug        String    @unique
+  description String?
+  products    Product[]
+}
+
+model ProductTag {
+  id          String    @id @default(cuid())
+  name        String
+  slug        String    @unique
+  products    Product[]
+}
+
+model CourseLevel {
+  id          String    @id @default(cuid())
+  name        String
+  slug        String    @unique
+  description String?
+  courses     Course[]
+}
+
+
+model Testimonial {
+  id        String   @id @default(cuid())
+  name      String
+  role      String
+  content   String
+  avatar    String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Contact {
+  id        String   @id @default(cuid())
+  name      String
+  email     String?
+  phone     String?
+  message   String
+  subject   String   @default("No Subject")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Chat {
+  id          String   @id @default(uuid())
+  createdAt   DateTime @default(now())
+  title       String
+  userId      String
+  visibility  String   @default("private")
+  lastContext Json?
+
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages    Message[]
+  votes       Vote[]
+  streams     Stream[]
+}
+
+model Message {
+  id          String   @id @default(uuid())
+  chatId      String
+  role        String
+  parts       Json
+  attachments Json?
+  createdAt   DateTime @default(now())
+
+  chat        Chat     @relation(fields: [chatId], references: [id], onDelete: Cascade)
+  votes       Vote[]
+}
+
+model Vote {
+  chatId    String
+  messageId String
+  isUpvoted Boolean
+
+  chat      Chat    @relation(fields: [chatId], references: [id], onDelete: Cascade)
+  message   Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@id([chatId, messageId])
+}
+
+model Document {
+  id        String   @default(uuid())
+  createdAt DateTime @default(now())
+  title     String
+  content   String?
+  kind      String   @default("text")
+  userId    String
+
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  suggestions Suggestion[]
+
+  @@id([id, createdAt])
+}
+
+model Suggestion {
+  id                String   @id @default(uuid())
+  documentId        String
+  documentCreatedAt DateTime
+  originalText      String
+  suggestedText     String
+  description       String?
+  isResolved        Boolean  @default(false)
+  userId            String
+  createdAt         DateTime @default(now())
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  document Document @relation(fields: [documentId, documentCreatedAt], references: [id, createdAt], onDelete: Cascade)
+}
+
+model Stream {
+  id        String   @id @default(uuid())
+  chatId    String
+  createdAt DateTime @default(now())
+
+  chat      Chat     @relation(fields: [chatId], references: [id], onDelete: Cascade)
+}
+
+model Setting {
+  key   String @id
+  value String
+}
+
+model Post {
+  id              String    @id @default(cuid())
+  title           String
+  slug            String    @unique
+  excerpt         String?
+  content         String
+  featuredImage   String?
+  published       Boolean   @default(false)
+  publishedAt     DateTime?
+  metaTitle       String?
+  metaDescription String?
+  authorId        String
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  author     User       @relation(fields: [authorId], references: [id])
+  categories Category[]
+  tags       Tag[]
+}
+
+model Category {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String?  @unique
+  description String?
+  posts       Post[]
+}
+
+model Tag {
+  id    String @id @default(cuid())
+  name  String
+  slug  String @unique
+  posts Post[]
+}
+
+model Coupon {
+  id              String    @id @default(cuid())
+  code            String    @unique
+  discountPercent Float
+  active          Boolean   @default(true)
+  maxUses         Int?
+  uses            Int       @default(0)
+  expiresAt       DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+}
+
+model Order {
+  id                  String      @id @default(cuid())
+  userId              String
+  user                User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  totalPrice          Float
+  discountAmount      Float       @default(0)
+  priceAfterDiscount  Float
+  couponCode          String?
+  status              String      @default("PENDING") // "SUCCESS", "FAILED", "PENDING"
+  firstName           String
+  lastName            String
+  phone               String
+  email               String?
+  address             String?
+  authority           String?
+  paymentRefId        String?
+  createdAt           DateTime    @default(now())
+  updatedAt           DateTime    @updatedAt
+  items               OrderItem[]
+}
+
+model OrderItem {
+  id        String   @id @default(cuid())
+  orderId   String
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product  @relation(fields: [productId], references: [id])
+  quantity  Int
+  price     Float
+}
+
+model Certificate {
+  id            String   @id @default(cuid())
+  certificateNo String   @default(cuid())
+  userId        String
+  courseId      String
+  status        String   @default("valid")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course        Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+}

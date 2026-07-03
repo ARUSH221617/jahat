@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useRef } from 'react';
-import { upload } from '@vercel/blob/client';
+import { uploadFile } from '@/lib/upload-client';
 import { Loader2, Upload, X, Link as LinkIcon, FileText } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -34,11 +34,7 @@ export default function FileUpload({
     setIsLoading(true);
 
     try {
-      const newBlob = await upload(file.name, file, {
-        access: 'public',
-        handleUploadUrl: '/api/upload',
-      });
-
+      const newBlob = await uploadFile(file);
       onChange(newBlob.url);
       toast.success('File uploaded successfully');
     } catch (error) {

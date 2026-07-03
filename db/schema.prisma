@@ -19,6 +19,7 @@ model User {
   documents    Document[]
   suggestions  Suggestion[]
   posts        Post[]
+  orders       Order[]
 }
 
 model Product {
@@ -43,6 +44,7 @@ model Product {
   // Self-relation for bundles
   bundleItems Product[] @relation("ProductBundles")
   bundles     Product[] @relation("ProductBundles")
+  orderItems  OrderItem[]
 }
 
 model Course {
@@ -247,3 +249,35 @@ model Coupon {
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 }
+
+model Order {
+  id                  String      @id @default(cuid())
+  userId              String
+  user                User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  totalPrice          Float
+  discountAmount      Float       @default(0)
+  priceAfterDiscount  Float
+  couponCode          String?
+  status              String      @default("PENDING") // "SUCCESS", "FAILED", "PENDING"
+  firstName           String
+  lastName            String
+  phone               String
+  email               String?
+  address             String?
+  authority           String?
+  paymentRefId        String?
+  createdAt           DateTime    @default(now())
+  updatedAt           DateTime    @updatedAt
+  items               OrderItem[]
+}
+
+model OrderItem {
+  id        String   @id @default(cuid())
+  orderId   String
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product  @relation(fields: [productId], references: [id])
+  quantity  Int
+  price     Float
+}
+

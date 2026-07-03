@@ -7,4 +7,4 @@ Allow: /
 User-agent: *
 Allow: /
 
-Sitemap: https://jahatintl.com/sitemap.xml
+Sitemap: https://jahatedu.ir/sitemap.xml

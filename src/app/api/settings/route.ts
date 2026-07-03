@@ -4,13 +4,13 @@ import { NextResponse } from "next/server";
 
 export async function GET() {
   const session = await auth();
-  if (!session) {
-    return new NextResponse("Unauthorized", { status: 401 });
-  }
+  const isAdmin = session?.user?.role === "admin" || session?.user?.role === "ADMIN";
 
   const settings = await db.setting.findMany();
   const settingsMap = settings.reduce((acc, curr) => {
-    acc[curr.key] = curr.value;
+    if (isAdmin || curr.key !== "zarinpalMerchantId") {
+      acc[curr.key] = curr.value;
+    }
     return acc;
   }, {} as Record<string, string>);
 

@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { del, put } from '@vercel/blob';
+import { s3Delete, s3Put } from '@/lib/s3-storage';
 import { db } from '@/lib/db';
 import { auth } from '@/lib/auth';
 import sharp from 'sharp';
@@ -18,7 +18,7 @@ export async function DELETE(request: Request) {
       return NextResponse.json({ error: 'URL is required' }, { status: 400 });
     }
 
-    await del(url);
+    await s3Delete(url);
 
     return NextResponse.json({ success: true });
   } catch (error) {
@@ -51,7 +51,7 @@ export async function POST(request: Request) {
       await updateDatabaseReferences(oldUrl, newUrl);
 
       // Delete old blob
-      await del(oldUrl);
+      await s3Delete(oldUrl);
 
       return NextResponse.json({ success: true });
 
@@ -74,8 +74,7 @@ export async function POST(request: Request) {
       // 3. Upload new blob
       // Preserve filename but change extension
       const filename = url.split('/').pop()?.split('.')[0] + '.webp' || 'optimized.webp';
-      const { url: newUrl } = await put(filename, optimizedBuffer, {
-        access: 'public',
+      const { url: newUrl } = await s3Put(filename, optimizedBuffer, {
         contentType: 'image/webp',
       });
 
@@ -83,7 +82,7 @@ export async function POST(request: Request) {
       await updateDatabaseReferences(url, newUrl);
 
       // 5. Delete old blob
-      await del(url);
+      await s3Delete(url);
 
       return NextResponse.json({ success: true, newUrl });
     } else if (action === 'rename') {
@@ -100,8 +99,7 @@ export async function POST(request: Request) {
       // 2. Upload with new name
       // Ensure we keep the content type
       const contentType = response.headers.get('content-type') || 'application/octet-stream';
-      const { url: newUrl } = await put(newFilename, buffer, {
-        access: 'public',
+      const { url: newUrl } = await s3Put(newFilename, buffer, {
         contentType,
       });
 
@@ -109,7 +107,7 @@ export async function POST(request: Request) {
       await updateDatabaseReferences(url, newUrl);
 
       // 4. Delete old blob
-      await del(url);
+      await s3Delete(url);
 
       return NextResponse.json({ success: true, newUrl });
     } else {

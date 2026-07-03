@@ -1,43 +1,29 @@
-import { handleUpload, type HandleUploadBody } from '@vercel/blob/client';
 import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
+import { s3GetPresignedUploadUrl } from '@/lib/s3-storage';
 
 export async function POST(request: Request): Promise<NextResponse> {
-  const body = (await request.json()) as HandleUploadBody;
-
   try {
-    const jsonResponse = await handleUpload({
-      body,
-      request,
-      onBeforeGenerateToken: async (pathname: string) => {
-        const session = await auth();
+    const session = await auth();
 
-        if (!session?.user?.id) {
-           throw new Error('Unauthorized');
-        }
+    if (!session?.user?.id || (session.user.role !== 'admin' && session.user.role !== 'ADMIN')) {
+       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
 
-        if (session.user.role !== 'admin' && session.user.role !== 'ADMIN') {
-            throw new Error('Unauthorized');
-        }
+    const { filename, contentType } = await request.json();
 
-        return {
-          allowedContentTypes: ['image/jpeg', 'image/png', 'image/gif'],
-          tokenPayload: JSON.stringify({
-            userId: session.user.id,
-          }),
-        };
-      },
-      onUploadCompleted: async ({ blob, tokenPayload }) => {
-        // Get notified of client upload completion
-        console.log('blob upload completed', blob, tokenPayload);
-      },
-    });
+    if (!filename || !contentType) {
+      return NextResponse.json({ error: 'Filename and contentType are required' }, { status: 400 });
+    }
 
-    return NextResponse.json(jsonResponse);
+    const presignedData = await s3GetPresignedUploadUrl(filename, contentType);
+
+    return NextResponse.json(presignedData);
   } catch (error) {
+    console.error('Error generating presigned URL:', error);
     return NextResponse.json(
       { error: (error as Error).message },
-      { status: 400 }, // The webhook will retry 5 times automatically if the status code is 500
+      { status: 500 }
     );
   }
 }

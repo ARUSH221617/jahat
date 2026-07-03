@@ -21,6 +21,7 @@ import {
   FileText,
   Users,
   ChevronLeft,
+  LogInIcon,
 } from "lucide-react";
 import Image from "next/image";
 
@@ -43,10 +44,16 @@ const Navigation = ({ mode }: NavigationProps) => {
   const [isOpen, setIsOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
   const [cartCount, setCartCount] = useState(0);
+  const [session, setSession] = useState<{
+    user?: { name?: string; email?: string };
+  } | null>(null);
   const pathname = usePathname();
 
   // Auto-detect dark mode for courses and products routes unless explicitly set
-  const isDarkMode = mode === "dark" || (!mode && (pathname?.startsWith("/courses") || pathname?.startsWith("/products")));
+  const isDarkMode =
+    mode === "dark" ||
+    (!mode &&
+      (pathname?.startsWith("/courses") || pathname?.startsWith("/products")));
 
   useEffect(() => {
     const handleScroll = () => {
@@ -62,6 +69,18 @@ const Navigation = ({ mode }: NavigationProps) => {
     const onCartUpdate = () => setCartCount(readCartCount());
     window.addEventListener("cart-updated", onCartUpdate);
     return () => window.removeEventListener("cart-updated", onCartUpdate);
+  }, []);
+
+  // Fetch session to determine auth state
+  useEffect(() => {
+    fetch("/api/auth/session")
+      .then((res) => res.json())
+      .then((data) => {
+        if (data && data.user) {
+          setSession(data);
+        }
+      })
+      .catch(() => {});
   }, []);
 
   const navItems = [
@@ -144,17 +163,31 @@ const Navigation = ({ mode }: NavigationProps) => {
                 </span>
               )}
             </Link>
-            <Button
-              variant="default"
-              size="default"
-              asChild
-              className="shadow-primary shadow-2xl"
-            >
-              <Link href="/login" className="flex items-center">
-                ورود و عضویت
-                <ArrowRightToLine className="h-4 w-4 ms-2 rtl:rotate-180" />
-              </Link>
-            </Button>
+            {session ? (
+              <Button
+                variant="default"
+                size="default"
+                asChild
+                className="shadow-primary shadow-2xl bg-[#219ebc] hover:bg-[#1a8da9] text-white border-none"
+              >
+                <Link href="/dashboard" className="flex items-center">
+                  پنل کاربری
+                  <ChevronLeft className="h-4 w-4 ms-2 rotate-180" />
+                </Link>
+              </Button>
+            ) : (
+              <Button
+                variant="default"
+                size="default"
+                asChild
+                className="shadow-primary shadow-2xl"
+              >
+                <Link href="/login" className="flex items-center">
+                  ورود و عضویت
+                  <ArrowRightToLine className="h-4 w-4 ms-2 rtl:rotate-180" />
+                </Link>
+              </Button>
+            )}
           </div>
 
           {/* Mobile Hamburger — explicit dark color so it's always visible */}
@@ -219,15 +252,27 @@ const Navigation = ({ mode }: NavigationProps) => {
 
               {/* Fixed bottom container */}
               <div className="px-6 py-6 border-t border-slate-100 bg-white/90 backdrop-blur-md space-y-3">
-                <Button
-                  asChild
-                  className="w-full bg-[#219ebc] hover:bg-[#1a8da9] text-white font-bold py-6 rounded-2xl shadow-lg shadow-cyan-500/20 transition-all hover:scale-[1.02] cursor-pointer flex items-center justify-center"
-                >
-                  <Link href="/login" onClick={() => setIsOpen(false)}>
-                    <ArrowRightToLine className="h-4 w-4 me-2 rotate-180" />
-                    <span>ورود و عضویت</span>
-                  </Link>
-                </Button>
+                {session ? (
+                  <Button
+                    asChild
+                    className="w-full bg-[#219ebc] hover:bg-[#1a8da9] text-white font-bold py-6 rounded-2xl shadow-lg shadow-cyan-500/20 transition-all hover:scale-[1.02] cursor-pointer flex items-center justify-center"
+                  >
+                    <Link href="/dashboard" onClick={() => setIsOpen(false)}>
+                      <ChevronLeft className="h-4 w-4 me-2 rotate-180" />
+                      <span>پنل کاربری</span>
+                    </Link>
+                  </Button>
+                ) : (
+                  <Button
+                    asChild
+                    className="w-full bg-[#219ebc] hover:bg-[#1a8da9] text-white font-bold py-6 rounded-2xl shadow-lg shadow-cyan-500/20 transition-all hover:scale-[1.02] cursor-pointer flex items-center justify-center"
+                  >
+                    <Link href="/login" onClick={() => setIsOpen(false)}>
+                      <LogInIcon className="h-4 w-4 me-2 rotate-180" />
+                      <span>ورود و عضویت</span>
+                    </Link>
+                  </Button>
+                )}
                 <Button
                   asChild
                   variant="outline"

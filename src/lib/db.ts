@@ -1,14 +1,15 @@
 import { PrismaClient } from '@prisma/client'
-import { PrismaLibSql } from '@prisma/adapter-libsql'
-import path from 'path'
+import { PrismaPg } from '@prisma/adapter-pg'
+import { Pool } from 'pg'
 
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined
 }
 
-const connectionString = process.env.DB_DATABASE_URL || `file:${path.join(process.cwd(), 'db', 'dev.db')}`
+const connectionString = process.env.DATABASE_URL
 
-const adapter = new PrismaLibSql({ url: connectionString })
+const pool = new Pool({ connectionString })
+const adapter = new PrismaPg(pool)
 
 /**
  * The Prisma Client instance for database interactions.

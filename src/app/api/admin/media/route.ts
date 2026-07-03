@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { list } from '@vercel/blob';
+import { s3List } from '@/lib/s3-storage';
 import { db } from '@/lib/db';
 import { auth } from '@/lib/auth';
 
@@ -17,7 +17,7 @@ export async function GET(request: NextRequest) {
     const search = searchParams.get('search') || undefined;
 
     // 1. List blobs with pagination and prefix search
-    const { blobs, hasMore, cursor: nextCursor } = await list({
+    const { blobs, hasMore, cursor: nextCursor } = await s3List({
       limit,
       cursor,
       prefix: search,

@@ -1,31 +1,44 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useCart } from "@/hooks/use-cart";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import {
   ShoppingCart,
   Trash2,
   Plus,
   Minus,
-  ArrowLeft,
   ShoppingBag,
   GraduationCap,
   BookOpen,
   Package,
-  Headphones,
   CheckCircle,
   Tag,
   Sparkles,
   AlertCircle,
+  Shield,
+  Zap,
+  Headphones,
+  ChevronLeft,
+  X,
 } from "lucide-react";
 
-
-const TYPE_ICON: Record<string, { icon: any; label: string; color: string; bg: string }> = {
-  course: { icon: GraduationCap, label: "دوره آموزشی", color: "text-violet-700", bg: "bg-violet-50" },
-  product: { icon: ShoppingBag, label: "محصول", color: "text-emerald-700", bg: "bg-emerald-50" },
+const TYPE_ICON: Record<string, { icon: any; label: string; color: string; bg: string; gradient: string }> = {
+  course: {
+    icon: GraduationCap,
+    label: "دوره آموزشی",
+    color: "text-violet-600",
+    bg: "bg-violet-50",
+    gradient: "from-violet-500/20 to-purple-500/20",
+  },
+  product: {
+    icon: ShoppingBag,
+    label: "محصول",
+    color: "text-emerald-600",
+    bg: "bg-emerald-50",
+    gradient: "from-emerald-500/20 to-teal-500/20",
+  },
 };
 
 function formatPrice(price: number, currency: string) {
@@ -34,6 +47,75 @@ function formatPrice(price: number, currency: string) {
   const display = isIrt ? Math.floor(price / 10) : price;
   const unit = isIrt ? "تومان" : "ریال";
   return `${display.toLocaleString("fa-IR")} ${unit}`;
+}
+
+/* ─── Animated number for order summary ─── */
+function AnimatedPrice({ value, className }: { value: number; className?: string }) {
+  const [displayed, setDisplayed] = useState(value);
+  const prevRef = useRef(value);
+
+  useEffect(() => {
+    const from = prevRef.current;
+    const to = value;
+    if (from === to) return;
+    prevRef.current = to;
+
+    const duration = 400;
+    const start = performance.now();
+
+    const animate = (now: number) => {
+      const elapsed = now - start;
+      const progress = Math.min(elapsed / duration, 1);
+      const eased = 1 - Math.pow(1 - progress, 3); // ease-out cubic
+      setDisplayed(Math.round(from + (to - from) * eased));
+      if (progress < 1) requestAnimationFrame(animate);
+    };
+
+    requestAnimationFrame(animate);
+  }, [value]);
+
+  return <span className={className}>{(displayed / 10).toLocaleString("fa-IR")} تومان</span>;
+}
+
+/* ─── Step indicator ─── */
+function StepIndicator() {
+  return (
+    <div className="flex items-center justify-center gap-1 sm:gap-2 mb-8 sm:mb-10">
+      {[
+        { label: "سبد خرید", active: true },
+        { label: "اطلاعات پرداخت", active: false },
+        { label: "تکمیل خرید", active: false },
+      ].map((step, i) => (
+        <div key={i} className="flex items-center gap-1 sm:gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <div
+              className={`w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-xs font-extrabold transition-all duration-300 ${
+                step.active
+                  ? "bg-gradient-to-br from-[#004e75] to-[#219ebc] text-white shadow-lg shadow-[#219ebc]/30 scale-110"
+                  : "bg-slate-100 text-slate-400"
+              }`}
+            >
+              {i + 1}
+            </div>
+            <span
+              className={`text-[11px] sm:text-xs font-bold hidden sm:block ${
+                step.active ? "text-[#004e75]" : "text-slate-400"
+              }`}
+            >
+              {step.label}
+            </span>
+          </div>
+          {i < 2 && (
+            <div className="w-8 sm:w-16 h-[2px] mx-1 rounded-full bg-slate-200 overflow-hidden">
+              {step.active && (
+                <div className="h-full w-1/2 bg-gradient-to-l from-[#219ebc] to-[#004e75] rounded-full animate-pulse" />
+              )}
+            </div>
+          )}
+        </div>
+      ))}
+    </div>
+  );
 }
 
 export default function CartPage() {
@@ -51,18 +133,44 @@ export default function CartPage() {
   const [discountPercent, setDiscountPercent] = useState(0);
   const [couponApplied, setCouponApplied] = useState(false);
   const [couponError, setCouponError] = useState("");
-  const discount = couponApplied ? discountPercent / 100 : 0;
+  const [removingId, setRemovingId] = useState<string | null>(null);
+  const [couponLoading, setCouponLoading] = useState(false);
 
+  useEffect(() => {
+    try {
+      const saved = sessionStorage.getItem("jahat_coupon");
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        setCoupon(parsed.code || "");
+        setDiscountPercent(parsed.discountPercent || 0);
+        setCouponApplied(true);
+      }
+    } catch {}
+  }, []);
+
+  const discount = couponApplied ? discountPercent / 100 : 0;
   const priceAfterDiscount = totalPrice * (1 - discount);
   const discountAmount = totalPrice * discount;
+
+  const handleRemoveItem = (id: string) => {
+    setRemovingId(id);
+    setTimeout(() => {
+      removeItem(id);
+      setRemovingId(null);
+    }, 300);
+  };
 
   const handleApplyCoupon = async () => {
     if (!coupon.trim()) {
       setCouponError("کد تخفیف را وارد کنید");
       setCouponApplied(false);
       setDiscountPercent(0);
+      try {
+        sessionStorage.removeItem("jahat_coupon");
+      } catch {}
       return;
     }
+    setCouponLoading(true);
     try {
       const res = await fetch(`/api/coupons/validate?code=${encodeURIComponent(coupon.trim())}`);
       const data = await res.json();
@@ -70,44 +178,67 @@ export default function CartPage() {
         setDiscountPercent(data.discountPercent);
         setCouponApplied(true);
         setCouponError("");
+        try {
+          sessionStorage.setItem(
+            "jahat_coupon",
+            JSON.stringify({ code: coupon.trim(), discountPercent: data.discountPercent })
+          );
+        } catch {}
       } else {
         setCouponError(data.error || "کد تخفیف معتبر نیست");
         setCouponApplied(false);
         setDiscountPercent(0);
+        try {
+          sessionStorage.removeItem("jahat_coupon");
+        } catch {}
       }
     } catch (err) {
       console.error(err);
       setCouponError("خطا در ارتباط با سرور");
       setCouponApplied(false);
       setDiscountPercent(0);
+      try {
+        sessionStorage.removeItem("jahat_coupon");
+      } catch {}
+    } finally {
+      setCouponLoading(false);
     }
   };
 
+  /* ─── Loading skeleton ─── */
   if (!hydrated) {
     return (
-      <div className="min-h-screen pt-32 pb-20 bg-linear-to-br from-blue-50 via-white to-indigo-50">
+      <div className="min-h-screen pt-28 sm:pt-32 pb-20 bg-gradient-to-br from-slate-50 via-blue-50/30 to-indigo-50/40">
         <title>سبد خرید | جهت</title>
-        <div className="container mx-auto px-4">
-          <div className="flex items-center gap-3 mb-8 animate-pulse">
-            <div className="w-10 h-10 rounded-2xl bg-slate-200" />
-            <div className="w-32 h-8 rounded-xl bg-slate-200" />
+        <div className="container mx-auto px-4 max-w-6xl">
+          {/* Skeleton step indicator */}
+          <div className="flex items-center justify-center gap-3 mb-10">
+            {[1, 2, 3].map((i) => (
+              <div key={i} className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-full bg-slate-200 animate-pulse" />
+                <div className="w-16 h-3 rounded bg-slate-200 animate-pulse hidden sm:block" />
+                {i < 3 && <div className="w-16 h-0.5 bg-slate-200 mx-1" />}
+              </div>
+            ))}
           </div>
-          <div className="grid lg:grid-cols-3 gap-8">
-            <div className="lg:col-span-2 space-y-4">
+          <div className="grid lg:grid-cols-5 gap-6 lg:gap-8">
+            <div className="lg:col-span-3 space-y-4">
               {[1, 2].map((i) => (
-                <div key={i} className="bg-white rounded-3xl border border-slate-100 p-6 animate-pulse">
-                  <div className="flex gap-4">
-                    <div className="w-24 h-24 rounded-2xl bg-slate-200 shrink-0" />
+                <div key={i} className="bg-white/80 rounded-3xl border border-slate-100/80 p-5 sm:p-6 animate-pulse">
+                  <div className="flex gap-4 sm:gap-5">
+                    <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl bg-slate-200 shrink-0" />
                     <div className="flex-1 space-y-3">
-                      <div className="w-3/4 h-5 rounded bg-slate-200" />
-                      <div className="w-1/2 h-4 rounded bg-slate-200" />
-                      <div className="w-1/4 h-6 rounded bg-slate-200" />
+                      <div className="w-20 h-5 rounded-full bg-slate-200" />
+                      <div className="w-3/4 h-5 rounded-lg bg-slate-200" />
+                      <div className="w-1/3 h-6 rounded-lg bg-slate-200" />
                     </div>
                   </div>
                 </div>
               ))}
             </div>
-            <div className="bg-white rounded-3xl border border-slate-100 p-6 h-80 animate-pulse" />
+            <div className="lg:col-span-2">
+              <div className="bg-white/80 rounded-3xl border border-slate-100/80 p-6 h-96 animate-pulse" />
+            </div>
           </div>
         </div>
       </div>
@@ -115,32 +246,48 @@ export default function CartPage() {
   }
 
   return (
-    <div className="min-h-screen pt-32 pb-20 bg-linear-to-br from-blue-50 via-white to-indigo-50 font-sans" dir="rtl">
+    <div
+      className="min-h-screen pt-28 sm:pt-32 pb-20 font-sans relative overflow-hidden"
+      dir="rtl"
+    >
       <title>سبد خرید | جهت</title>
-      {/* Decorative blobs */}
-      <div className="absolute top-0 right-1/4 w-96 h-96 bg-blue-400/5 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute bottom-10 left-10 w-72 h-72 bg-indigo-500/5 rounded-full blur-3xl pointer-events-none" />
 
-      <div className="container mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+      {/* ─── Animated background ─── */}
+      <div className="absolute inset-0 bg-gradient-to-br from-slate-50 via-blue-50/40 to-indigo-50/50 -z-20" />
+      <div className="absolute top-0 right-0 w-[600px] h-[600px] bg-gradient-to-br from-[#219ebc]/[0.07] to-transparent rounded-full blur-3xl -z-10 pointer-events-none" />
+      <div className="absolute bottom-0 left-0 w-[500px] h-[500px] bg-gradient-to-tr from-violet-500/[0.05] to-transparent rounded-full blur-3xl -z-10 pointer-events-none" />
+      <div className="absolute top-1/2 left-1/3 w-[300px] h-[300px] bg-gradient-to-br from-amber-400/[0.04] to-transparent rounded-full blur-3xl -z-10 pointer-events-none" />
+
+      <div className="container mx-auto px-4 sm:px-6 lg:px-8 max-w-6xl relative z-10">
+        {/* Step indicator */}
+        <StepIndicator />
 
         {/* Page header */}
-        <div className="flex items-center justify-between mb-10">
-          <div className="flex items-center gap-4">
-            <div className="w-12 h-12 rounded-2xl bg-[#004e75] flex items-center justify-center shadow-lg shadow-[#004e75]/20">
-              <ShoppingCart className="h-6 w-6 text-white" />
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-8 gap-4">
+          <div className="flex items-center gap-3 sm:gap-4">
+            <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-br from-[#004e75] to-[#219ebc] flex items-center justify-center shadow-xl shadow-[#004e75]/20 transition-transform hover:scale-105">
+              <ShoppingCart className="h-6 w-6 sm:h-7 sm:w-7 text-white" />
             </div>
             <div>
-              <h1 className="text-2xl sm:text-3xl font-extrabold text-[#004e75]">سبد خرید</h1>
+              <h1 className="text-2xl sm:text-3xl font-extrabold bg-gradient-to-l from-[#004e75] to-[#1a8da9] bg-clip-text text-transparent">
+                سبد خرید
+              </h1>
               {items.length > 0 && (
-                <p className="text-sm text-slate-500 font-medium mt-0.5">
-                  {totalItems} آیتم در سبد شما
+                <p className="text-xs sm:text-sm text-slate-500 font-medium mt-0.5">
+                  <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-[#219ebc]/10 text-[#219ebc] text-[10px] font-extrabold me-1">
+                    {totalItems.toLocaleString("fa-IR")}
+                  </span>
+                  آیتم در سبد شما
                 </p>
               )}
             </div>
           </div>
           <Link href="/products">
-            <Button variant="outline" className="border-2 border-slate-200 text-slate-600 hover:bg-slate-50 hover:border-[#219ebc] hover:text-[#219ebc] rounded-2xl font-bold transition-all">
-              <ArrowLeft className="h-4 w-4 ms-2 rtl:rotate-180" />
+            <Button
+              variant="outline"
+              className="border-2 border-slate-200 text-slate-600 hover:bg-[#004e75] hover:text-white hover:border-[#004e75] rounded-2xl font-bold transition-all duration-300 group"
+            >
+              <ChevronLeft className="h-4 w-4 ms-1 transition-transform group-hover:-translate-x-0.5" />
               ادامه خرید
             </Button>
           </Link>
@@ -148,72 +295,106 @@ export default function CartPage() {
 
         {items.length === 0 ? (
           /* ─── Empty state ─── */
-          <div className="max-w-md mx-auto text-center py-24 space-y-6">
-            <div className="w-32 h-32 rounded-full bg-slate-100 flex items-center justify-center mx-auto">
-              <ShoppingCart className="h-16 w-16 text-slate-300" />
+          <div className="max-w-lg mx-auto text-center py-16 sm:py-24 animate-fade-in">
+            {/* Floating icons animation */}
+            <div className="relative w-44 h-44 mx-auto mb-8">
+              <div className="absolute inset-0 rounded-full bg-gradient-to-br from-slate-100 to-blue-50 animate-pulse" />
+              <div className="absolute inset-0 flex items-center justify-center">
+                <ShoppingCart className="h-20 w-20 text-slate-300" />
+              </div>
+              {/* Floating mini icons */}
+              <div className="absolute -top-2 -right-2 w-10 h-10 rounded-xl bg-violet-100 flex items-center justify-center shadow-lg animate-bounce" style={{ animationDelay: "0s", animationDuration: "3s" }}>
+                <GraduationCap className="h-5 w-5 text-violet-500" />
+              </div>
+              <div className="absolute -bottom-1 -left-3 w-9 h-9 rounded-xl bg-emerald-100 flex items-center justify-center shadow-lg animate-bounce" style={{ animationDelay: "0.5s", animationDuration: "3.5s" }}>
+                <ShoppingBag className="h-4 w-4 text-emerald-500" />
+              </div>
+              <div className="absolute top-1/2 -left-5 w-8 h-8 rounded-lg bg-amber-100 flex items-center justify-center shadow-lg animate-bounce" style={{ animationDelay: "1s", animationDuration: "4s" }}>
+                <BookOpen className="h-4 w-4 text-amber-500" />
+              </div>
             </div>
-            <div className="space-y-2">
-              <h2 className="text-2xl font-extrabold text-[#004e75]">سبد خرید شما خالی است</h2>
-              <p className="text-slate-500 font-medium leading-relaxed">
-                هنوز هیچ محصول یا دوره‌ای به سبد خرید اضافه نکرده‌اید. همین حالا کاوش کنید!
+
+            <div className="space-y-3">
+              <h2 className="text-2xl sm:text-3xl font-extrabold bg-gradient-to-l from-[#004e75] to-[#219ebc] bg-clip-text text-transparent">
+                سبد خرید شما خالی است
+              </h2>
+              <p className="text-slate-500 font-medium leading-relaxed max-w-sm mx-auto">
+                هنوز هیچ محصول یا دوره‌ای به سبد خرید اضافه نکرده‌اید. همین حالا شروع کنید!
               </p>
             </div>
-            <div className="flex flex-col sm:flex-row gap-3 justify-center pt-2">
+
+            <div className="flex flex-col sm:flex-row gap-3 justify-center pt-6">
               <Link href="/courses">
-                <Button className="bg-[#219ebc] hover:bg-[#1a8da9] text-white font-bold px-8 py-6 rounded-2xl shadow-lg shadow-cyan-500/20 transition-all hover:scale-105">
-                  <GraduationCap className="h-5 w-5 me-2" />
+                <Button className="bg-gradient-to-l from-[#004e75] to-[#219ebc] hover:from-[#003d5c] hover:to-[#1a8da9] text-white font-bold px-8 py-6 rounded-2xl shadow-xl shadow-[#219ebc]/20 transition-all duration-300 hover:scale-105 hover:shadow-2xl hover:shadow-[#219ebc]/30 group">
+                  <GraduationCap className="h-5 w-5 me-2 transition-transform group-hover:scale-110" />
                   مشاهده دوره‌ها
                 </Button>
               </Link>
               <Link href="/products">
-                <Button variant="outline" className="border-2 border-[#004e75] text-[#004e75] hover:bg-blue-50 font-bold px-8 py-6 rounded-2xl transition-all hover:scale-105">
-                  <ShoppingBag className="h-5 w-5 me-2" />
+                <Button
+                  variant="outline"
+                  className="border-2 border-[#004e75]/20 text-[#004e75] hover:bg-[#004e75]/5 hover:border-[#004e75]/40 font-bold px-8 py-6 rounded-2xl transition-all duration-300 hover:scale-105 group"
+                >
+                  <ShoppingBag className="h-5 w-5 me-2 transition-transform group-hover:scale-110" />
                   مشاهده محصولات
                 </Button>
               </Link>
             </div>
           </div>
         ) : (
-          <div className="grid lg:grid-cols-3 gap-8 items-start">
-
-            {/* ─── Cart items ─── */}
-            <div className="lg:col-span-2 space-y-4">
+          <div className="grid lg:grid-cols-5 gap-6 lg:gap-8 items-start">
+            {/* ─── Cart items (3 cols) ─── */}
+            <div className="lg:col-span-3 space-y-4">
               {/* Bulk clear */}
-              <div className="flex justify-end">
+              <div className="flex justify-between items-center">
+                <p className="text-xs text-slate-400 font-medium">
+                  {items.length.toLocaleString("fa-IR")} محصول در سبد
+                </p>
                 <button
                   onClick={clearCart}
-                  className="flex items-center gap-1.5 text-xs text-slate-400 hover:text-red-500 transition-colors font-bold py-1 px-2 rounded-lg hover:bg-red-50"
+                  className="flex items-center gap-1.5 text-xs text-slate-400 hover:text-red-500 transition-all duration-200 font-bold py-1.5 px-3 rounded-xl hover:bg-red-50 group"
                 >
-                  <Trash2 className="h-3.5 w-3.5" />
+                  <Trash2 className="h-3.5 w-3.5 transition-transform group-hover:scale-110" />
                   پاک کردن سبد
                 </button>
               </div>
 
-              {items.map((item) => {
+              {/* Cart item cards */}
+              {items.map((item, index) => {
                 const cfg = TYPE_ICON[item.type] || TYPE_ICON.product;
                 const TypeIcon = cfg.icon;
+                const isRemoving = removingId === item.id;
 
                 return (
                   <div
                     key={item.id}
-                    className="group bg-white rounded-3xl border border-slate-100 shadow-sm hover:shadow-xl hover:-translate-y-0.5 transition-all duration-300 overflow-hidden"
+                    className={`group relative bg-white/90 backdrop-blur-sm rounded-3xl border border-slate-100/80 shadow-sm hover:shadow-xl transition-all duration-500 overflow-hidden ${
+                      isRemoving ? "opacity-0 scale-95 -translate-x-4" : "opacity-100 scale-100"
+                    }`}
+                    style={{
+                      animationDelay: `${index * 80}ms`,
+                      transitionDelay: isRemoving ? "0ms" : `${index * 40}ms`,
+                    }}
                   >
-                    <div className="flex gap-4 sm:gap-6 p-4 sm:p-6">
+                    {/* Colored top accent line */}
+                    <div className={`h-[3px] bg-gradient-to-l ${cfg.gradient}`} />
+
+                    <div className="flex gap-4 sm:gap-5 p-4 sm:p-5">
                       {/* Thumbnail */}
                       <Link
                         href={item.type === "course" ? `/courses/${item.id}` : `/products/${item.id}`}
                         className="shrink-0"
                         onClick={(e) => e.stopPropagation()}
                       >
-                        <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl overflow-hidden bg-slate-100 border border-slate-100 shadow-sm">
+                        <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl overflow-hidden bg-slate-50 border border-slate-100 shadow-sm group-hover:shadow-md transition-shadow duration-300 relative">
                           {item.thumbnail ? (
                             <img
                               src={item.thumbnail}
                               alt={item.title}
-                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                              className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700 ease-out"
                             />
                           ) : (
-                            <div className={`w-full h-full flex items-center justify-center ${cfg.bg}`}>
+                            <div className={`w-full h-full flex items-center justify-center bg-gradient-to-br ${cfg.gradient}`}>
                               <TypeIcon className={`h-8 w-8 ${cfg.color}`} />
                             </div>
                           )}
@@ -221,66 +402,72 @@ export default function CartPage() {
                       </Link>
 
                       {/* Info */}
-                      <div className="flex-1 min-w-0 flex flex-col justify-between gap-3">
+                      <div className="flex-1 min-w-0 flex flex-col justify-between gap-2 sm:gap-3">
                         <div className="space-y-1.5">
+                          {/* Type badge + meta */}
                           <div className="flex items-center gap-2 flex-wrap">
-                            <span className={`inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full ${cfg.bg} ${cfg.color}`}>
+                            <span
+                              className={`inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-bold px-2.5 py-1 rounded-full border ${cfg.bg} ${cfg.color} border-current/10`}
+                            >
                               <TypeIcon className="h-3 w-3" />
                               {cfg.label}
                             </span>
                             {item.meta && (
-                              <span className="text-[11px] text-slate-400 font-medium">{item.meta}</span>
+                              <span className="text-[10px] sm:text-[11px] text-slate-400 font-medium">{item.meta}</span>
                             )}
                           </div>
+
+                          {/* Title */}
                           <Link
                             href={item.type === "course" ? `/courses/${item.id}` : `/products/${item.id}`}
                             onClick={(e) => e.stopPropagation()}
                           >
-                            <h3 className="font-extrabold text-[#004e75] text-sm sm:text-base leading-snug hover:text-[#219ebc] transition-colors line-clamp-2">
+                            <h3 className="font-extrabold text-[#004e75] text-sm sm:text-[15px] leading-snug hover:text-[#219ebc] transition-colors duration-200 line-clamp-2">
                               {item.title}
                             </h3>
                           </Link>
                         </div>
 
+                        {/* Bottom: quantity + price + remove */}
                         <div className="flex flex-wrap items-center justify-between gap-3">
-                          {/* Quantity */}
-                          <div className="flex items-center gap-2">
+                          {/* Quantity stepper */}
+                          <div className="flex items-center gap-0 bg-slate-50 rounded-xl border border-slate-100 overflow-hidden">
                             <button
                               onClick={() => updateQuantity(item.id, item.quantity - 1)}
                               disabled={item.quantity <= 1}
-                              className="w-7 h-7 rounded-xl bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                              className="w-8 h-8 flex items-center justify-center text-slate-500 hover:bg-slate-100 hover:text-red-500 transition-all duration-200 disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-slate-500"
                             >
                               <Minus className="h-3 w-3" />
                             </button>
-                            <span className="w-6 text-center text-sm font-extrabold text-[#004e75]">
-                              {item.quantity}
+                            <span className="w-8 text-center text-sm font-extrabold text-[#004e75] select-none">
+                              {item.quantity.toLocaleString("fa-IR")}
                             </span>
                             <button
                               onClick={() => updateQuantity(item.id, item.quantity + 1)}
-                              className="w-7 h-7 rounded-xl bg-slate-100 hover:bg-[#219ebc]/10 hover:text-[#219ebc] flex items-center justify-center text-slate-600 transition-colors"
+                              className="w-8 h-8 flex items-center justify-center text-slate-500 hover:bg-[#219ebc]/10 hover:text-[#219ebc] transition-all duration-200"
                             >
                               <Plus className="h-3 w-3" />
                             </button>
                           </div>
 
-                          {/* Price & Remove */}
-                          <div className="flex items-center gap-3">
-                            <div className="text-right">
-                              <p className="font-extrabold text-[#004e75] text-sm sm:text-base">
+                          {/* Price + Remove */}
+                          <div className="flex items-center gap-2 sm:gap-3">
+                            <div className="text-left">
+                              <p className="font-extrabold text-[#004e75] text-sm sm:text-base tabular-nums">
                                 {formatPrice(item.price * item.quantity, item.currency)}
                               </p>
                               {item.quantity > 1 && (
-                                <p className="text-[11px] text-slate-400">
+                                <p className="text-[10px] sm:text-[11px] text-slate-400 font-medium">
                                   هر واحد: {formatPrice(item.price, item.currency)}
                                 </p>
                               )}
                             </div>
                             <button
-                              onClick={() => removeItem(item.id)}
-                              className="w-8 h-8 rounded-2xl bg-red-50 hover:bg-red-100 text-red-400 hover:text-red-600 flex items-center justify-center transition-colors shrink-0"
+                              onClick={() => handleRemoveItem(item.id)}
+                              className="w-8 h-8 rounded-xl bg-slate-50 hover:bg-red-50 text-slate-400 hover:text-red-500 flex items-center justify-center transition-all duration-200 border border-transparent hover:border-red-100 group/del"
                               aria-label="حذف"
                             >
-                              <Trash2 className="h-3.5 w-3.5" />
+                              <X className="h-3.5 w-3.5 transition-transform group-hover/del:rotate-90 duration-300" />
                             </button>
                           </div>
                         </div>
@@ -290,104 +477,137 @@ export default function CartPage() {
                 );
               })}
 
-              {/* Suggestions */}
-              <div className="bg-white rounded-3xl border border-slate-100 p-6 space-y-4">
+              {/* ─── Quick links ─── */}
+              <div className="bg-white/70 backdrop-blur-sm rounded-3xl border border-slate-100/80 p-5 space-y-4">
                 <div className="flex items-center gap-2">
                   <Sparkles className="h-4 w-4 text-[#219ebc]" />
-                  <h3 className="font-extrabold text-[#004e75] text-sm">پیشنهادهای ویژه</h3>
+                  <h3 className="font-extrabold text-[#004e75] text-sm">بیشتر کاوش کنید</h3>
                 </div>
-                <div className="flex flex-wrap gap-3">
+                <div className="flex flex-wrap gap-2.5">
                   <Link href="/courses">
-                    <div className="flex items-center gap-2 bg-violet-50 border border-violet-100 hover:border-violet-300 rounded-2xl px-4 py-2.5 transition-all cursor-pointer group">
-                      <GraduationCap className="h-4 w-4 text-violet-600" />
-                      <span className="text-xs font-bold text-violet-700">مشاهده دوره‌ها</span>
+                    <div className="flex items-center gap-2 bg-violet-50/80 border border-violet-100 hover:border-violet-300 rounded-2xl px-4 py-2.5 transition-all duration-200 cursor-pointer hover:shadow-sm group">
+                      <GraduationCap className="h-4 w-4 text-violet-600 transition-transform group-hover:scale-110" />
+                      <span className="text-xs font-bold text-violet-700">دوره‌های آموزشی</span>
                     </div>
                   </Link>
                   <Link href="/products">
-                    <div className="flex items-center gap-2 bg-emerald-50 border border-emerald-100 hover:border-emerald-300 rounded-2xl px-4 py-2.5 transition-all cursor-pointer">
-                      <ShoppingBag className="h-4 w-4 text-emerald-600" />
-                      <span className="text-xs font-bold text-emerald-700">محصولات آموزشی</span>
+                    <div className="flex items-center gap-2 bg-emerald-50/80 border border-emerald-100 hover:border-emerald-300 rounded-2xl px-4 py-2.5 transition-all duration-200 cursor-pointer hover:shadow-sm group">
+                      <ShoppingBag className="h-4 w-4 text-emerald-600 transition-transform group-hover:scale-110" />
+                      <span className="text-xs font-bold text-emerald-700">محصولات</span>
                     </div>
                   </Link>
                   <Link href="/products?type=BOOK">
-                    <div className="flex items-center gap-2 bg-amber-50 border border-amber-100 hover:border-amber-300 rounded-2xl px-4 py-2.5 transition-all cursor-pointer">
-                      <BookOpen className="h-4 w-4 text-amber-600" />
-                      <span className="text-xs font-bold text-amber-700">کتاب‌های آموزشی</span>
+                    <div className="flex items-center gap-2 bg-amber-50/80 border border-amber-100 hover:border-amber-300 rounded-2xl px-4 py-2.5 transition-all duration-200 cursor-pointer hover:shadow-sm group">
+                      <BookOpen className="h-4 w-4 text-amber-600 transition-transform group-hover:scale-110" />
+                      <span className="text-xs font-bold text-amber-700">کتاب‌ها</span>
                     </div>
                   </Link>
                 </div>
               </div>
             </div>
 
-            {/* ─── Order summary ─── */}
-            <div className="sticky top-28">
-              <div className="bg-white rounded-3xl border border-slate-100 shadow-xl overflow-hidden">
-                {/* Header */}
-                <div className="bg-linear-to-br from-[#004e75] to-[#219ebc] px-6 py-5 text-white">
-                  <h2 className="font-extrabold text-lg">خلاصه سفارش</h2>
-                  <p className="text-xs text-cyan-100 mt-0.5">{totalItems} آیتم</p>
+            {/* ─── Order summary (2 cols) ─── */}
+            <div className="lg:col-span-2 sticky top-28">
+              <div className="bg-white/90 backdrop-blur-xl rounded-3xl border border-slate-100/80 shadow-2xl shadow-slate-200/40 overflow-hidden">
+                {/* Gradient header */}
+                <div className="relative bg-gradient-to-bl from-[#004e75] via-[#006d94] to-[#219ebc] px-6 py-6 text-white overflow-hidden">
+                  {/* Decorative circles */}
+                  <div className="absolute -top-6 -left-6 w-20 h-20 rounded-full bg-white/10 blur-md" />
+                  <div className="absolute -bottom-4 -right-4 w-16 h-16 rounded-full bg-white/5 blur-lg" />
+                  <div className="relative z-10">
+                    <h2 className="font-extrabold text-lg flex items-center gap-2">
+                      <Package className="h-5 w-5" />
+                      خلاصه سفارش
+                    </h2>
+                    <p className="text-xs text-cyan-100 mt-1 font-medium">
+                      {totalItems.toLocaleString("fa-IR")} آیتم
+                    </p>
+                  </div>
                 </div>
 
-                <div className="p-6 space-y-5">
+                <div className="p-5 sm:p-6 space-y-5">
                   {/* Price breakdown */}
                   <div className="space-y-3">
-                    <div className="flex justify-between text-sm text-slate-600">
-                      <span className="font-medium">جمع کل</span>
-                      <span className="font-bold text-slate-800">
-                        {(totalPrice / 10).toLocaleString("fa-IR")} تومان
-                      </span>
+                    <div className="flex justify-between items-center text-sm">
+                      <span className="text-slate-500 font-medium">جمع کل</span>
+                      <AnimatedPrice value={totalPrice} className="font-bold text-slate-700 tabular-nums" />
                     </div>
 
                     {couponApplied && (
-                      <div className="flex justify-between text-sm text-green-600">
-                        <span className="font-medium flex items-center gap-1">
+                      <div className="flex justify-between items-center text-sm bg-green-50/80 rounded-xl px-3 py-2 border border-green-100">
+                        <span className="font-medium text-green-600 flex items-center gap-1.5">
                           <Tag className="h-3.5 w-3.5" />
-                          تخفیف کد ({discountPercent.toLocaleString("fa-IR")}٪)
+                          تخفیف ({discountPercent.toLocaleString("fa-IR")}٪)
                         </span>
-                        <span className="font-bold">
+                        <span className="font-bold text-green-600 tabular-nums">
                           −{(discountAmount / 10).toLocaleString("fa-IR")} تومان
                         </span>
                       </div>
                     )}
 
-                    <div className="border-t border-slate-100 pt-3 flex justify-between">
-                      <span className="font-extrabold text-[#004e75] text-base">قابل پرداخت</span>
-                      <span className="font-extrabold text-[#004e75] text-base">
-                        {(priceAfterDiscount / 10).toLocaleString("fa-IR")} تومان
-                      </span>
+                    {/* Divider */}
+                    <div className="relative">
+                      <div className="absolute inset-0 flex items-center">
+                        <div className="w-full border-t border-dashed border-slate-200" />
+                      </div>
+                      <div className="relative flex justify-center">
+                        <span className="bg-white px-3 text-slate-300 text-[10px]">●</span>
+                      </div>
+                    </div>
+
+                    {/* Total payable */}
+                    <div className="flex justify-between items-center bg-gradient-to-l from-[#004e75]/5 to-[#219ebc]/5 rounded-2xl px-4 py-3 border border-[#219ebc]/10">
+                      <span className="font-extrabold text-[#004e75] text-sm sm:text-base">قابل پرداخت</span>
+                      <AnimatedPrice
+                        value={priceAfterDiscount}
+                        className="font-extrabold text-[#004e75] text-base sm:text-lg tabular-nums"
+                      />
                     </div>
                   </div>
 
                   {/* Coupon input */}
-                  <div className="space-y-2">
-                    <label className="text-xs font-bold text-slate-600 flex items-center gap-1">
+                  <div className="space-y-2.5">
+                    <label className="text-xs font-bold text-slate-600 flex items-center gap-1.5">
                       <Tag className="h-3.5 w-3.5 text-[#219ebc]" />
-                      کد تخفیف
+                      کد تخفیف دارید؟
                     </label>
                     <div className="flex gap-2">
-                      <input
-                        type="text"
-                        value={coupon}
-                        onChange={(e) => { setCoupon(e.target.value); setCouponError(""); }}
-                        placeholder="کد را وارد کنید"
-                        className="flex-1 px-3 py-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-[#219ebc] focus:ring-1 focus:ring-[#219ebc] transition-all font-medium"
-                      />
+                      <div className="relative flex-1">
+                        <input
+                          type="text"
+                          value={coupon}
+                          onChange={(e) => {
+                            setCoupon(e.target.value);
+                            setCouponError("");
+                          }}
+                          placeholder="کد را وارد کنید"
+                          className="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-[#219ebc] focus:ring-2 focus:ring-[#219ebc]/20 transition-all duration-200 font-medium bg-slate-50/50"
+                        />
+                        {couponApplied && (
+                          <CheckCircle className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-green-500" />
+                        )}
+                      </div>
                       <Button
                         onClick={handleApplyCoupon}
+                        disabled={couponLoading}
                         size="sm"
-                        className="bg-[#004e75] hover:bg-[#219ebc] text-white rounded-xl font-bold transition-colors px-4"
+                        className="bg-[#004e75] hover:bg-[#003d5c] text-white rounded-xl font-bold transition-all duration-200 px-5 disabled:opacity-60 shadow-sm hover:shadow-md"
                       >
-                        اعمال
+                        {couponLoading ? (
+                          <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                        ) : (
+                          "اعمال"
+                        )}
                       </Button>
                     </div>
                     {couponApplied && (
-                      <p className="text-xs text-green-600 font-bold flex items-center gap-1">
+                      <p className="text-xs text-green-600 font-bold flex items-center gap-1.5 bg-green-50 rounded-lg px-2.5 py-1.5">
                         <CheckCircle className="h-3.5 w-3.5" />
                         کد تخفیف با موفقیت اعمال شد!
                       </p>
                     )}
                     {couponError && (
-                      <p className="text-xs text-red-500 font-bold flex items-center gap-1">
+                      <p className="text-xs text-red-500 font-bold flex items-center gap-1.5 bg-red-50 rounded-lg px-2.5 py-1.5">
                         <AlertCircle className="h-3.5 w-3.5" />
                         {couponError}
                       </p>
@@ -395,19 +615,22 @@ export default function CartPage() {
                   </div>
 
                   {/* Checkout button */}
-                  <Button className="w-full bg-[#219ebc] hover:bg-[#1a8da9] text-white font-extrabold py-6 rounded-2xl shadow-lg shadow-cyan-500/20 transition-all hover:scale-[1.02] text-base">
-                    پرداخت و تکمیل خرید
-                  </Button>
+                  <Link href="/cart/checkout" className="w-full block">
+                    <Button className="w-full bg-gradient-to-l from-[#004e75] to-[#219ebc] hover:from-[#003d5c] hover:to-[#1a8da9] text-white font-extrabold py-6 rounded-2xl shadow-xl shadow-[#219ebc]/20 transition-all duration-300 hover:scale-[1.02] hover:shadow-2xl hover:shadow-[#219ebc]/30 text-base group">
+                      <Zap className="h-5 w-5 me-2 transition-transform group-hover:scale-110" />
+                      پرداخت و تکمیل خرید
+                    </Button>
+                  </Link>
 
                   {/* Trust badges */}
-                  <div className="space-y-2.5 border-t border-slate-100 pt-4">
+                  <div className="space-y-2 border-t border-slate-100 pt-4">
                     {[
-                      { icon: CheckCircle, text: "پرداخت امن و رمزگذاری‌شده" },
-                      { icon: CheckCircle, text: "دسترسی فوری بعد از پرداخت" },
-                      { icon: CheckCircle, text: "پشتیبانی ۲۴/۷ آنلاین" },
+                      { icon: Shield, text: "پرداخت امن و رمزگذاری‌شده", color: "text-[#219ebc]" },
+                      { icon: Zap, text: "دسترسی فوری بعد از پرداخت", color: "text-amber-500" },
+                      { icon: Headphones, text: "پشتیبانی ۲۴/۷ آنلاین", color: "text-emerald-500" },
                     ].map((trust, idx) => (
-                      <div key={idx} className="flex items-center gap-2 text-xs text-slate-500 font-medium">
-                        <trust.icon className="h-4 w-4 text-green-500 shrink-0" />
+                      <div key={idx} className="flex items-center gap-2.5 text-xs text-slate-500 font-medium">
+                        <trust.icon className={`h-4 w-4 ${trust.color} shrink-0`} />
                         {trust.text}
                       </div>
                     ))}

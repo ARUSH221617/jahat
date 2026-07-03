@@ -1,0 +1,121 @@
+"use client";
+
+import { Badge } from "@/components/ui/badge";
+import { format } from "date-fns-jalali";
+
+export type OrderItem = {
+  id: string;
+  productId: string;
+  quantity: number;
+  price: number;
+  product: {
+    title: string;
+  };
+};
+
+export type Order = {
+  id: string;
+  userId: string;
+  user: {
+    name: string | null;
+    email: string;
+  };
+  totalPrice: number;
+  discountAmount: number;
+  priceAfterDiscount: number;
+  couponCode: string | null;
+  status: "PENDING" | "SUCCESS" | "FAILED";
+  firstName: string;
+  lastName: string;
+  phone: string;
+  email: string | null;
+  address: string | null;
+  createdAt: string;
+  items: OrderItem[];
+};
+
+export const getTransactionColumns = (
+  onEdit: (order: Order) => void,
+  onDelete: (order: Order) => Promise<void>
+) => [
+  {
+    key: "buyer",
+    title: "Customer",
+    className: "w-[20%]",
+    render: (order: Order) => (
+      <div className="flex flex-col">
+        <span className="font-semibold text-slate-800">{order.firstName} {order.lastName}</span>
+        <span className="text-xs text-muted-foreground">{order.phone}</span>
+      </div>
+    ),
+  },
+  {
+    key: "user",
+    title: "User Account",
+    className: "w-[20%]",
+    render: (order: Order) => (
+      <div className="flex flex-col">
+        <span className="text-xs font-medium text-slate-700">{order.user?.name || "No Name"}</span>
+        <span className="text-xs text-muted-foreground">{order.user?.email || "No Email"}</span>
+      </div>
+    ),
+  },
+  {
+    key: "items",
+    title: "Purchased Items",
+    className: "w-[25%]",
+    render: (order: Order) => (
+      <div className="flex flex-wrap gap-1 max-w-[250px]">
+        {order.items?.map((item) => (
+          <Badge key={item.id} variant="outline" className="text-[11px] truncate max-w-[200px]">
+            {item.product?.title} ({item.quantity.toLocaleString("fa-IR")})
+          </Badge>
+        ))}
+      </div>
+    ),
+  },
+  {
+    key: "price",
+    title: "Total Paid",
+    className: "w-[15%]",
+    render: (order: Order) => (
+      <div className="flex flex-col">
+        <span className="font-bold text-[#004e75]">
+          {(order.priceAfterDiscount / 10).toLocaleString("fa-IR")} تومان
+        </span>
+        {order.couponCode && (
+          <span className="text-[10px] text-emerald-600 font-bold">کد: {order.couponCode}</span>
+        )}
+      </div>
+    ),
+  },
+  {
+    key: "status",
+    title: "Status",
+    className: "w-[10%]",
+    render: (order: Order) => {
+      const variants: Record<string, "default" | "secondary" | "destructive"> = {
+        SUCCESS: "default",
+        PENDING: "secondary",
+        FAILED: "destructive",
+      };
+      const labels = {
+        SUCCESS: "Completed",
+        PENDING: "Pending",
+        FAILED: "Failed",
+      };
+      return (
+        <Badge variant={variants[order.status] || "secondary"}>
+          {labels[order.status] || order.status}
+        </Badge>
+      );
+    },
+  },
+  {
+    key: "createdAt",
+    title: "Date",
+    className: "w-[10%]",
+    render: (order: Order) =>
+      order.createdAt ? format(new Date(order.createdAt), "yyyy/MM/dd") : "-",
+  },
+];

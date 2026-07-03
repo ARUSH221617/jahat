@@ -14,7 +14,7 @@ import {
   Upload,
 } from "lucide-react";
 import { toast } from "sonner";
-import { upload } from "@vercel/blob/client";
+import { uploadFile } from "@/lib/upload-client";
 
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -139,10 +139,7 @@ export function MediaPicker({
 
     try {
       setUploading(true);
-      const newBlob = await upload(file.name, file, {
-        access: "public",
-        handleUploadUrl: "/api/upload",
-      });
+      const newBlob = await uploadFile(file);
 
       toast.success("File uploaded successfully");
 

@@ -352,8 +352,9 @@ export default function HomePage() {
                   </span>
                 </h1>
                 <p className="text-lg text-slate-600 leading-relaxed max-w-xl">
-                  آموزش تخصصی مهارت‌های اداری (آفیس)، تایپ ده‌انگشتی، ویرایش عکس و ویدیو،
-                  طراحی وب‌سایت و برنامه‌نویسی با رویکرد نخبگان‌پرور و تجربه‌افزایی در پروژه‌های واقعی.
+                  آموزش تخصصی مهارت‌های اداری (آفیس)، تایپ ده‌انگشتی، ویرایش عکس
+                  و ویدیو، طراحی وب‌سایت و برنامه‌نویسی با رویکرد نخبگان‌پرور و
+                  تجربه‌افزایی در پروژه‌های واقعی.
                 </p>
               </div>
 
@@ -502,8 +503,8 @@ export default function HomePage() {
             </h2>
             <div className="h-1.5 w-24 bg-[#219ebc] mx-auto rounded-full" />
             <p className="text-slate-500 font-medium">
-              پایه تحصیلی خود را انتخاب کنید تا به دوره‌های مهارتی و هدایت تحصیلی
-              مرتبط دسترسی پیدا کنید
+              پایه تحصیلی خود را انتخاب کنید تا به دوره‌های مهارتی و هدایت
+              تحصیلی مرتبط دسترسی پیدا کنید
             </p>
           </div>
 
@@ -719,8 +720,8 @@ export default function HomePage() {
                 <div className="h-1.5 w-24 bg-[#219ebc] rounded-full" />
                 <p className="text-slate-500 font-medium leading-relaxed">
                   ما به کیفیت آموزش خود ایمان داریم. پیش از تهیه هر دوره،
-                  می‌توانید ویدیوها و نمونه تدریس مباحث مهارتی را به صورت
-                  رایگان تماشا کنید تا با لحن و شیوه تدریس اساتید ما آشنا شوید:
+                  می‌توانید ویدیوها و نمونه تدریس مباحث مهارتی را به صورت رایگان
+                  تماشا کنید تا با لحن و شیوه تدریس اساتید ما آشنا شوید:
                 </p>
               </div>
 
@@ -734,7 +735,8 @@ export default function HomePage() {
                       معرفی ابزارها و محیط کار فتوشاپ
                     </h4>
                     <p className="text-xs text-slate-500">
-                      آشنایی با لایه‌ها، ابزارهای سلکشن و اصول اولیه روتوش و ویرایش تصاویر.
+                      آشنایی با لایه‌ها، ابزارهای سلکشن و اصول اولیه روتوش و
+                      ویرایش تصاویر.
                     </p>
                   </div>
                 </div>
@@ -748,7 +750,8 @@ export default function HomePage() {
                       فرمول‌نویسی و توابع کاربردی در اکسل
                     </h4>
                     <p className="text-xs text-slate-500">
-                      آموزش ترفندها و توابع پرکاربرد اکسل برای مدیریت و گزارش‌گیری داده‌ها.
+                      آموزش ترفندها و توابع پرکاربرد اکسل برای مدیریت و
+                      گزارش‌گیری داده‌ها.
                     </p>
                   </div>
                 </div>
@@ -762,7 +765,8 @@ export default function HomePage() {
                       اصول طراحی صفحات وب با HTML و CSS
                     </h4>
                     <p className="text-xs text-slate-500">
-                      ساخت اولین صفحه وب استاتیک و یادگیری اصول استایل‌دهی و راست‌چین کردن متون.
+                      ساخت اولین صفحه وب استاتیک و یادگیری اصول استایل‌دهی و
+                      راست‌چین کردن متون.
                     </p>
                   </div>
                 </div>
@@ -897,35 +901,34 @@ export default function HomePage() {
       </section>
 
       {/* Action / CTA Section */}
-      <section className="py-20 bg-linear-to-r from-blue-700 to-indigo-800 text-white relative overflow-hidden">
-        {/* Background glow overlay */}
-        <div className="absolute inset-0 bg-radial-gradient from-white/10 to-transparent opacity-50" />
-
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8 text-center relative z-10 space-y-8">
-          <h2 className="text-3xl sm:text-4xl font-extrabold max-w-2xl mx-auto leading-tight">
-            آماده‌اید مهارت‌های کاربردی خود را تقویت کنید؟
-          </h2>
-          <p className="text-lg text-blue-100 max-w-xl mx-auto">
-            به جمع هزاران دانش‌آموز موفقی بپیوندید که مهارت‌های لازم برای بازار کار را با متدهای
-            نوین آکادمی جهت آموخته‌اند.
-          </p>
-          <div className="flex flex-col sm:flex-row gap-4 justify-center">
-            <Link href="/courses">
-              <Button
-                size="lg"
-                className="bg-yellow-400 hover:bg-yellow-300 text-blue-900 font-extrabold px-8 py-6 rounded-2xl transition-transform hover:scale-105 shadow-xl"
-              >
-                همین حالا ثبت‌نام کنید
-              </Button>
-            </Link>
-            <Link href="/about#contact">
-              <Button
-                size="lg"
-                className="bg-transparent border-2 border-white text-white hover:bg-white hover:text-blue-900 font-extrabold px-8 py-6 rounded-2xl transition-transform hover:scale-105"
-              >
-                مشاوره و ارزیابی رایگان
-              </Button>
-            </Link>
+      <section>
+        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="container rounded-2xl py-20 mx-auto px-4 sm:px-6 lg:px-8 text-center relative space-y-8 bg-linear-to-r from-blue-700 to-indigo-800 text-white overflow-hidden">
+            <h2 className="text-3xl sm:text-4xl font-extrabold max-w-2xl mx-auto leading-tight">
+              آماده‌اید مهارت‌های کاربردی خود را تقویت کنید؟
+            </h2>
+            <p className="text-lg text-blue-100 max-w-xl mx-auto">
+              به جمع هزاران دانش‌آموز موفقی بپیوندید که مهارت‌های لازم برای
+              بازار کار را با متدهای نوین آکادمی جهت آموخته‌اند.
+            </p>
+            <div className="flex flex-col sm:flex-row gap-4 justify-center">
+              <Link href="/courses">
+                <Button
+                  size="lg"
+                  className="bg-yellow-400 hover:bg-yellow-300 text-blue-900 font-extrabold px-8 py-6 rounded-2xl transition-transform hover:scale-105 shadow-xl"
+                >
+                  همین حالا ثبت‌نام کنید
+                </Button>
+              </Link>
+              <Link href="/about#contact">
+                <Button
+                  size="lg"
+                  className="bg-transparent border-2 border-white text-white hover:bg-white hover:text-blue-900 font-extrabold px-8 py-6 rounded-2xl transition-transform hover:scale-105"
+                >
+                  مشاوره و ارزیابی رایگان
+                </Button>
+              </Link>
+            </div>
           </div>
         </div>
       </section>

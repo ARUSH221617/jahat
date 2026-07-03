@@ -1,20 +1,35 @@
-import { put } from "@vercel/blob";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { auth } from "@/lib/auth";
+import { s3Put } from "@/lib/s3-storage";
 
-// Use Blob instead of File since File is not available in Node.js environment
+// Support images, audio, video, pdf, zip, text, etc.
 const FileSchema = z.object({
   file: z
     .instanceof(Blob)
-    .refine((file) => file.size <= 5 * 1024 * 1024, {
-      message: "File size should be less than 5MB",
+    .refine((file) => file.size <= 20 * 1024 * 1024, {
+      message: "File size should be less than 20MB",
     })
-    // Update the file type based on the kind of files you want to accept
-    .refine((file) => ["image/jpeg", "image/png"].includes(file.type), {
-      message: "File type should be JPEG or PNG",
-    }),
+    .refine(
+      (file) => {
+        const allowedPrefixes = [
+          "image/",
+          "audio/",
+          "video/",
+          "application/pdf",
+          "application/zip",
+          "application/x-zip-compressed",
+          "application/x-rar-compressed",
+          "application/x-7z-compressed",
+          "text/",
+        ];
+        return allowedPrefixes.some((prefix) => file.type.startsWith(prefix));
+      },
+      {
+        message: "File type not supported (allowed: images, audio, video, pdf, zip, text)",
+      }
+    ),
 });
 
 export async function POST(request: Request) {
@@ -48,15 +63,20 @@ export async function POST(request: Request) {
 
     // Get filename from formData since Blob doesn't have name property
     const filename = (formData.get("file") as File).name;
-    const fileBuffer = await file.arrayBuffer();
 
     try {
-      const data = await put(`${filename}`, fileBuffer, {
-        access: "public",
+      const data = await s3Put(filename, file, {
+        contentType: file.type,
       });
 
-      return NextResponse.json(data);
-    } catch (_error) {
+      // Maintain structure expected by chat client: { url, pathname, contentType }
+      return NextResponse.json({
+        url: data.url,
+        pathname: data.pathname,
+        contentType: file.type,
+      });
+    } catch (error) {
+      console.error("S3 upload failed in chat route:", error);
       return NextResponse.json({ error: "Upload failed" }, { status: 500 });
     }
   } catch (_error) {
