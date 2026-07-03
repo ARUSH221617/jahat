@@ -2,13 +2,23 @@ import { PrismaClient } from '@prisma/client'
 import { PrismaPg } from '@prisma/adapter-pg'
 import { Pool } from 'pg'
 
+import { parse } from 'pg-connection-string'
+
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined
 }
 
-const connectionString = process.env.DATABASE_URL
+const connectionString =
+  process.env.DATABASE_URL ||
+  process.env.POSTGRES_PRISMA_URL ||
+  process.env.POSTGRES_URL
 
-const pool = new Pool({ connectionString })
+const config = connectionString ? parse(connectionString) : {};
+if (config.ssl) {
+  config.ssl = { rejectUnauthorized: false };
+}
+
+const pool = new Pool(config)
 const adapter = new PrismaPg(pool)
 
 /**
