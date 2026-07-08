@@ -83,7 +83,7 @@ export default function CourseDetailsPage() {
       <div className="container mx-auto px-4 pt-32 pb-12 lg:pt-40 lg:pb-12">
         <div className="space-y-6">
           <Skeleton className="h-8 w-1/3" />
-          <Skeleton className="h-[400px] w-full rounded-xl" />
+          <Skeleton className="h-100 w-full rounded-xl" />
           <div className="space-y-4">
             <Skeleton className="h-4 w-full" />
             <Skeleton className="h-4 w-full" />
@@ -176,6 +176,7 @@ export default function CourseDetailsPage() {
                 <img
                   src={course.thumbnail}
                   alt={course.title}
+                  loading="eager"
                   className="w-full h-64 object-cover"
                 />
                 <div className="p-8">

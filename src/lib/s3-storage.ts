@@ -3,6 +3,7 @@ import {
   PutObjectCommand,
   DeleteObjectCommand,
   ListObjectsV2Command,
+  GetObjectCommand,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 
@@ -49,29 +50,20 @@ export function getPublicUrl(key: string): string {
   const publicUrlBase = process.env.S3_PUBLIC_URL || process.env.NEXT_PUBLIC_S3_PUBLIC_URL;
   if (publicUrlBase) {
     const base = publicUrlBase.endsWith('/') ? publicUrlBase.slice(0, -1) : publicUrlBase;
-    return `${base}/${key}`;
+    return `${base}/api/media/${key}`;
   }
-
-  if (!s3Endpoint) {
-    // Default AWS S3 URL
-    return `https://${s3BucketName}.s3.${s3Region}.amazonaws.com/${key}`;
-  }
-
-  // Remove protocol for hostname construction if needed, but endpoint might have protocol
-  const cleanEndpoint = s3Endpoint.replace(/^https?:\/\//, '');
-  const protocol = s3Endpoint.startsWith('http://') ? 'http://' : 'https://';
-
-  if (forcePathStyle) {
-    return `${protocol}${cleanEndpoint}/${s3BucketName}/${key}`;
-  } else {
-    return `${protocol}${s3BucketName}.${cleanEndpoint}/${key}`;
-  }
+  return `/api/media/${key}`;
 }
 
 /**
  * Extracts the S3 Key from a public URL.
  */
 export function getKeyFromUrl(url: string): string {
+  if (url.includes('/api/media/')) {
+    const parts = url.split('/api/media/');
+    return parts[parts.length - 1];
+  }
+
   try {
     const parsedUrl = new URL(url);
     const pathname = decodeURIComponent(parsedUrl.pathname);
@@ -116,7 +108,7 @@ export async function s3Put(
   } else if (body instanceof Blob) {
     buffer = Buffer.from(await body.arrayBuffer());
   } else {
-    buffer = Buffer.from(body);
+    buffer = Buffer.from(body as ArrayBuffer);
   }
 
   const command = new PutObjectCommand({
@@ -134,6 +126,17 @@ export async function s3Put(
     size: buffer.byteLength,
     uploadedAt: new Date().toISOString(),
   };
+}
+
+/**
+ * Retrieves a file from S3.
+ */
+export async function s3Get(key: string) {
+  const command = new GetObjectCommand({
+    Bucket: s3BucketName,
+    Key: key,
+  });
+  return s3Client.send(command);
 }
 
 /**

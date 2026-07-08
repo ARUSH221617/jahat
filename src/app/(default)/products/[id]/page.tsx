@@ -356,6 +356,7 @@ export default async function ProductDetailsPage({
                 <img
                   src={product.thumbnail || "https://placehold.co/600x400?text=Product"}
                   alt={product.title}
+                  loading="eager"
                   className="w-full h-full object-cover"
                 />
               </div>

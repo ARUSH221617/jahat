@@ -1,8 +1,51 @@
 import { NextResponse } from 'next/server';
-import { s3Delete, s3Put } from '@/lib/s3-storage';
+import { s3Delete, s3Put, s3Get, getKeyFromUrl } from '@/lib/s3-storage';
 import { db } from '@/lib/db';
 import { auth } from '@/lib/auth';
 import sharp from 'sharp';
+
+async function downloadFile(url: string): Promise<{ buffer: Buffer; contentType: string }> {
+  // If it's a media URL, try reading directly from S3 first to avoid self-requests
+  if (url.includes('/api/media/') || !url.startsWith('http')) {
+    try {
+      const key = getKeyFromUrl(url);
+      const s3Response = await s3Get(key);
+      if (s3Response.Body) {
+        let buffer: Buffer;
+        if (typeof s3Response.Body === 'string') {
+          buffer = Buffer.from(s3Response.Body);
+        } else if (Buffer.isBuffer(s3Response.Body)) {
+          buffer = s3Response.Body;
+        } else if (typeof (s3Response.Body as any).transformToByteArray === 'function') {
+          buffer = Buffer.from(await (s3Response.Body as any).transformToByteArray());
+        } else {
+          const chunks: any[] = [];
+          for await (const chunk of s3Response.Body as any) {
+            chunks.push(chunk);
+          }
+          buffer = Buffer.concat(chunks);
+        }
+        const contentType = s3Response.ContentType || 'application/octet-stream';
+        return { buffer, contentType };
+      }
+    } catch (s3Error) {
+      console.warn('Failed to fetch direct from S3, falling back to fetch HTTP:', s3Error);
+    }
+  }
+
+  // Fallback to fetch HTTP request
+  let targetUrl = url;
+  if (url.startsWith('/')) {
+    const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000';
+    targetUrl = new URL(url, baseUrl).toString();
+  }
+
+  const response = await fetch(targetUrl);
+  if (!response.ok) throw new Error(`Failed to fetch: ${response.statusText}`);
+  const buffer = Buffer.from(await response.arrayBuffer());
+  const contentType = response.headers.get('content-type') || 'application/octet-stream';
+  return { buffer, contentType };
+}
 
 export async function DELETE(request: Request) {
   try {
@@ -62,9 +105,7 @@ export async function POST(request: Request) {
       }
 
       // 1. Download image
-      const response = await fetch(url);
-      if (!response.ok) throw new Error('Failed to fetch image');
-      const buffer = Buffer.from(await response.arrayBuffer());
+      const { buffer } = await downloadFile(url);
 
       // 2. Convert to WebP
       const optimizedBuffer = await sharp(buffer)
@@ -92,13 +133,9 @@ export async function POST(request: Request) {
       }
 
       // 1. Download file
-      const response = await fetch(url);
-      if (!response.ok) throw new Error('Failed to fetch file');
-      const buffer = Buffer.from(await response.arrayBuffer());
+      const { buffer, contentType } = await downloadFile(url);
 
       // 2. Upload with new name
-      // Ensure we keep the content type
-      const contentType = response.headers.get('content-type') || 'application/octet-stream';
       const { url: newUrl } = await s3Put(newFilename, buffer, {
         contentType,
       });

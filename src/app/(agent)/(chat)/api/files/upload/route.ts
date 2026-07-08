@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { put } from "@vercel/blob";
 
 import { auth } from "@/lib/auth";
-import { s3Put } from "@/lib/s3-storage";
 
 // Support images, audio, video, pdf, zip, text, etc.
 const FileSchema = z.object({
@@ -54,7 +54,7 @@ export async function POST(request: Request) {
     const validatedFile = FileSchema.safeParse({ file });
 
     if (!validatedFile.success) {
-      const errorMessage = validatedFile.error.errors
+      const errorMessage = validatedFile.error.issues
         .map((error) => error.message)
         .join(", ");
 
@@ -65,8 +65,9 @@ export async function POST(request: Request) {
     const filename = (formData.get("file") as File).name;
 
     try {
-      const data = await s3Put(filename, file, {
-        contentType: file.type,
+      const fileBuffer = await file.arrayBuffer();
+      const data = await put(filename, fileBuffer, {
+        access: "public",
       });
 
       // Maintain structure expected by chat client: { url, pathname, contentType }
@@ -76,7 +77,7 @@ export async function POST(request: Request) {
         contentType: file.type,
       });
     } catch (error) {
-      console.error("S3 upload failed in chat route:", error);
+      console.error("Vercel Blob upload failed in chat route:", error);
       return NextResponse.json({ error: "Upload failed" }, { status: 500 });
     }
   } catch (_error) {

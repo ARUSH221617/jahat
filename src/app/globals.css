@@ -178,6 +178,19 @@
     animation: fadeIn 1s ease-in-out 0.3s forwards;
     opacity: 0;
   }
+
+  .mask-inverted-corner-tr {
+    mask-image: radial-gradient(circle at 100% 0%, transparent 20px, black 21px);
+  }
+  .mask-inverted-corner-tl {
+    mask-image: radial-gradient(circle at 0% 0%, transparent 20px, black 21px);
+  }
+  .mask-inverted-corner-br {
+    mask-image: radial-gradient(circle at 100% 100%, transparent 20px, black 21px);
+  }
+  .mask-inverted-corner-bl {
+    mask-image: radial-gradient(circle at 0% 100%, transparent 20px, black 21px);
+  }
 }
 
 @keyframes fadeIn {

@@ -393,13 +393,14 @@ export default function MediaPage() {
                   className="pl-9"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
+                  suppressHydrationWarning
               />
           </div>
 
           <div className="flex items-center gap-2 w-full sm:w-auto">
               <Filter className="h-4 w-4 text-muted-foreground" />
               <Select value={filterType} onValueChange={setFilterType}>
-                  <SelectTrigger className="w-[180px]">
+                  <SelectTrigger className="w-45">
                       <SelectValue placeholder="Filter by type" />
                   </SelectTrigger>
                   <SelectContent>
@@ -416,6 +417,7 @@ export default function MediaPage() {
         ref={fileInputRef}
         className="hidden"
         onChange={handleFileChange}
+        suppressHydrationWarning
       />
 
       {loading ? (
@@ -632,7 +634,7 @@ export default function MediaPage() {
       )}
 
       <Dialog open={!!renamingBlob} onOpenChange={(open) => !open && setRenamingBlob(null)}>
-        <DialogContent className="sm:max-w-[425px]">
+        <DialogContent className="sm:max-w-106.25">
             <DialogHeader>
                 <DialogTitle>Rename File</DialogTitle>
                 <DialogDescription>
@@ -649,6 +651,7 @@ export default function MediaPage() {
                         value={newFilename}
                         onChange={(e) => setNewFilename(e.target.value)}
                         className="col-span-3"
+                        suppressHydrationWarning
                     />
                 </div>
             </div>
