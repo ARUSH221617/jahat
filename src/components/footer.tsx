@@ -6,7 +6,6 @@ import { Mail, Phone, MapPin, Loader2, ArrowRight } from "lucide-react";
 import Image from "next/image";
 import { Input } from "./ui/input";
 import { Label } from "./ui/label";
-import { Textarea } from "./ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "./ui/button";
 
@@ -101,7 +100,7 @@ const Footer = () => {
           <div className="md:col-span-3">
             <Label
               htmlFor="footer-name"
-              className="text-teal-900 font-bold mb-1.5 block text-sm"
+              className="text-primary font-bold mb-1.5 block text-sm"
             >
               نام و نام خانوادگی
             </Label>
@@ -114,13 +113,13 @@ const Footer = () => {
               placeholder="مثال: علی رضایی"
               dir="rtl"
               required
-              className="w-full bg-cyan-50 placeholder:text-cyan-600/50 placeholder:text-center text-shadow-primary-foreground border-0 focus:bg-cyan-100 focus:border-cyan-100 focus:ring-2 focus:ring-cyan-500/50 focus:outline-none transition-colors rounded-4xl py-6 px-12"
+              className="w-full bg-primary/5 placeholder:text-primary/40 placeholder:text-center text-shadow-primary-foreground border-0 focus:bg-primary/10 focus:border-primary/20 focus:ring-2 focus:ring-primary/30 focus:outline-none transition-colors rounded-4xl py-6 px-12"
             />
           </div>
           <div className="md:col-span-3">
             <Label
               htmlFor="footer-phone"
-              className="text-teal-900 font-bold mb-1.5 block text-sm"
+              className="text-primary font-bold mb-1.5 block text-sm"
             >
               شماره تلفن
             </Label>
@@ -132,13 +131,13 @@ const Footer = () => {
               onChange={handleInputChange}
               placeholder="مثال: ۰۹۱۲۳۴۵۶۷۸۹"
               required
-              className="w-full bg-cyan-50 placeholder:text-cyan-600/50 placeholder:text-center text-shadow-primary-foreground border-0 focus:bg-cyan-100 focus:border-cyan-100 focus:ring-2 focus:ring-cyan-500/50 focus:outline-none transition-colors rounded-4xl py-6 px-12"
+              className="w-full bg-primary/5 placeholder:text-primary/40 placeholder:text-center text-shadow-primary-foreground border-0 focus:bg-primary/10 focus:border-primary/20 focus:ring-2 focus:ring-primary/30 focus:outline-none transition-colors rounded-4xl py-6 px-12"
             />
           </div>
           <div className="md:col-span-6">
             <Label
               htmlFor="footer-message"
-              className="text-teal-900 font-bold mb-1.5 block text-sm"
+              className="text-primary font-bold mb-1.5 block text-sm"
             >
               پیام شما
             </Label>
@@ -153,13 +152,13 @@ const Footer = () => {
                 required
                 dir="rtl"
                 suppressHydrationWarning
-                className="w-full overflow-hidden bg-cyan-50 placeholder:text-cyan-600/50 placeholder:text-center placeholder:text-sm text-shadow-primary-foreground border-0 focus:bg-cyan-100 focus:border-cyan-100 focus:ring-2 focus:ring-cyan-500/50 focus:outline-none transition-colors rounded-4xl py-3 ps-12 pe-28 resize-none min-h-12 h-12"
+                className="w-full overflow-hidden bg-primary/5 placeholder:text-primary/40 placeholder:text-center placeholder:text-sm text-shadow-primary-foreground border-0 focus:bg-primary/10 focus:border-primary/20 focus:ring-2 focus:ring-primary/30 focus:outline-none transition-colors rounded-4xl py-3 ps-12 pe-28 resize-none min-h-12 h-12"
               />
               <Button
                 type="submit"
                 disabled={isSubmitting}
                 size={"sm"}
-                className="absolute left-3 top-1/2 -translate-y-1/2 bg-cyan-500 text-white hover:bg-cyan-500/90 transition-all active:scale-[0.98] flex items-center justify-center gap-1.5 px-3 font-semibold drop-shadow-xl drop-shadow-cyan-200 rounded-2xl"
+                className="absolute left-3 top-1/2 -translate-y-1/2 bg-primary text-white hover:bg-primary/90 transition-all active:scale-[0.98] flex items-center justify-center gap-1.5 px-3 font-semibold shadow-lg shadow-primary/20 rounded-2xl"
               >
                 {isSubmitting ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />

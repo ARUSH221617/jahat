@@ -15,11 +15,11 @@ CSS custom variables are defined inside [globals.css](file:///D:/arush/jahat/src
 | :--- | :--- | :--- | :--- |
 | `--background` | `oklch(0.99 0.005 225)` | `oklch(0.12 0.02 225)` | Body background color |
 | `--foreground` | `oklch(0.18 0.03 225)` | `oklch(0.98 0.005 225)` | Primary text color |
-| `--primary` | `oklch(0.63 0.14 225)` (`#25a0bd`) | `oklch(0.70 0.12 225)` | Highlight and primary buttons |
+| `--primary` | `oklch(0.4417 0.2176 270.30)` (`#2d38c8`) | `oklch(0.55 0.18 270.30)` | Highlight and primary buttons |
 | `--secondary` | `oklch(1 0 0)` (`#ffffff`) | `oklch(1 0 0)` | Secondary elements and pills |
 | `--muted` | `oklch(0.96 0.015 225)` | `oklch(0.18 0.02 225)` | Subtle backdrops / placeholders |
 | `--muted-foreground`| `oklch(0.5 0.03 225)` | `oklch(0.65 0.02 225)` | Inactive states / labels |
-| `--accent` | `oklch(0.69 0.20 71)` (`#fb8500`) | `oklch(0.72 0.20 71)` | Hover accent backgrounds / awards |
+| `--accent` | `oklch(0.8633 0.1764 89.91)` (`#ffcb00`) | `oklch(0.90 0.15 89.91)` | Hover accent backgrounds / awards |
 | `--destructive` | `oklch(0.55 0.18 25)` | `oklch(0.48 0.15 25)` | Errors / Delete actions |
 | `--border` | `oklch(0.91 0.015 225)` | `oklch(0.22 0.02 225)` | Borders with light transparency |
 

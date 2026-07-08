@@ -341,13 +341,13 @@ export default function HomePage() {
               }`}
             >
               <div className="space-y-4">
-                <Badge className="bg-blue-600 text-white hover:bg-blue-700 px-3 py-1 rounded-full text-xs font-semibold tracking-wide">
+                <Badge className="bg-primary text-white hover:bg-primary/90 px-3 py-1 rounded-full text-xs font-semibold tracking-wide">
                   <Sparkles className="h-3.5 w-3.5 me-1.5 inline-block text-yellow-300" />
                   آکادمی رشد و پرورش استعدادهای جهت
                 </Badge>
                 <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold text-[#004e75] leading-tight font-sans">
                   یادگیری مهارت‌های کاربردی
-                  <span className="text-[#219ebc] block mt-2">
+                  <span className="text-primary block mt-2">
                     و ورود به بازار کار با جهت
                   </span>
                 </h1>
@@ -362,7 +362,7 @@ export default function HomePage() {
                 <Link href="/courses">
                   <Button
                     size="lg"
-                    className="bg-[#219ebc] hover:bg-[#1a8da9] text-white font-bold px-8 py-6 rounded-2xl shadow-lg shadow-cyan-500/20 transition-all hover:scale-105"
+                    className="bg-primary hover:bg-primary/90 text-white font-bold px-8 py-6 rounded-2xl shadow-lg shadow-primary/20 transition-all hover:scale-105"
                   >
                     <BookOpen className="me-2 h-5 w-5" />
                     مشاهده دوره‌های آموزشی
@@ -372,7 +372,7 @@ export default function HomePage() {
                   <Button
                     size="lg"
                     variant="outline"
-                    className="border-2 border-[#004e75] text-[#004e75] hover:bg-blue-50 hover:text-[#004e75] font-bold px-8 py-6 rounded-2xl transition-all hover:scale-105"
+                    className="border-2 border-primary text-primary hover:bg-primary/10 hover:text-primary font-bold px-8 py-6 rounded-2xl transition-all hover:scale-105"
                   >
                     درخواست مشاوره رایگان
                     <ArrowLeft className="ms-2 h-5 w-5 animate-pulse" />
@@ -484,7 +484,7 @@ export default function HomePage() {
             <h2 className="text-3xl font-extrabold text-[#004e75]">
               انتخاب پایه تحصیلی
             </h2>
-            <div className="h-1.5 w-24 bg-[#219ebc] mx-auto rounded-full" />
+            <div className="h-1.5 w-24 bg-primary mx-auto rounded-full" />
             <p className="text-slate-500 font-medium">
               پایه تحصیلی خود را انتخاب کنید تا به دوره‌های مهارتی و هدایت
               تحصیلی مرتبط دسترسی پیدا کنید
@@ -508,7 +508,7 @@ export default function HomePage() {
                     >
                       <IconComponent className="h-7 w-7" />
                     </div>
-                    <span className="font-extrabold text-[#004e75] text-base group-hover:text-[#219ebc] transition-colors duration-200">
+                    <span className="font-extrabold text-[#004e75] text-base group-hover:text-primary transition-colors duration-200">
                       {grade.title}
                     </span>
                     <span className="text-[11px] text-slate-500 font-medium">
@@ -530,7 +530,7 @@ export default function HomePage() {
               <h2 className="text-3xl font-extrabold text-[#004e75]">
                 پرفروش‌ترین دوره‌های مهارتی
               </h2>
-              <div className="h-1.5 w-24 bg-[#219ebc] mx-auto md:mx-0 rounded-full" />
+              <div className="h-1.5 w-24 bg-primary mx-auto md:mx-0 rounded-full" />
               <p className="text-slate-500 font-medium max-w-xl">
                 محبوب‌ترین و موثرترین دوره‌های آموزشی ما با تدریس کاربردی اساتید
                 مطرح کشور
@@ -540,7 +540,7 @@ export default function HomePage() {
             <Link href="/courses" className="mt-6 md:mt-0 self-center">
               <Button
                 variant="outline"
-                className="border-2 border-[#219ebc] text-[#219ebc] hover:bg-cyan-50 hover:text-[#219ebc] font-bold px-6 py-5 rounded-xl"
+                className="border-2 border-primary text-primary hover:bg-primary/10 hover:text-primary font-bold px-6 py-5 rounded-xl"
               >
                 مشاهده همه دوره‌ها
                 <ArrowLeft className="ms-2 h-4 w-4 rtl:rotate-180" />
@@ -562,7 +562,7 @@ export default function HomePage() {
                   />
                   {course.badge && (
                     <div className="absolute top-3 right-3">
-                      <Badge className="bg-[#219ebc] hover:bg-[#219ebc] text-white font-bold rounded-lg px-2.5 py-1">
+                      <Badge className="bg-primary hover:bg-primary text-white font-bold rounded-lg px-2.5 py-1">
                         {course.badge}
                       </Badge>
                     </div>
@@ -578,12 +578,12 @@ export default function HomePage() {
                       <span>{course.duration}</span>
                     </div>
 
-                    <CardTitle className="text-lg font-extrabold text-[#004e75] leading-snug group-hover:text-[#219ebc] transition-colors">
+                    <CardTitle className="text-lg font-extrabold text-[#004e75] leading-snug group-hover:text-primary transition-colors">
                       {course.title}
                     </CardTitle>
 
                     <div className="flex items-center gap-2 text-sm text-slate-500 pt-1">
-                      <GraduationCap className="h-4.5 w-4.5 text-[#219ebc]" />
+                      <GraduationCap className="h-4.5 w-4.5 text-primary" />
                       <span className="font-bold">
                         مدرس: {course.instructor}
                       </span>
@@ -603,7 +603,7 @@ export default function HomePage() {
                     </div>
 
                     <Link href={`/courses/${course.slug || course.id}`}>
-                      <Button className="bg-[#004e75] hover:bg-[#003855] text-white font-bold rounded-xl px-4 py-2 text-xs transition-colors">
+                      <Button className="bg-primary hover:bg-primary/90 text-white font-bold rounded-xl px-4 py-2 text-xs transition-colors">
                         ثبت‌نام دوره
                       </Button>
                     </Link>
@@ -622,7 +622,7 @@ export default function HomePage() {
             <h2 className="text-3xl font-extrabold text-[#004e75]">
               چرا آکادمی ریاضی جهت؟
             </h2>
-            <div className="h-1.5 w-24 bg-[#219ebc] mx-auto rounded-full" />
+            <div className="h-1.5 w-24 bg-primary mx-auto rounded-full" />
             <p className="text-slate-500 font-medium">
               ما بهترین بستر را برای یادگیری اصولی و عمیق ریاضیات و کسب موفقیت
               تحصیلی شما آماده کرده‌ایم
@@ -694,13 +694,13 @@ export default function HomePage() {
             {/* Right Column: Detailed List */}
             <div className="lg:col-span-6 space-y-6">
               <div className="space-y-4">
-                <Badge className="bg-blue-600 text-white font-bold rounded-lg px-2.5 py-1 text-xs">
+                <Badge className="bg-primary text-white font-bold rounded-lg px-2.5 py-1 text-xs">
                   نمونه تدریس رایگان
                 </Badge>
                 <h2 className="text-3xl font-extrabold text-[#004e75]">
                   کیفیت آموزش را بسنجید
                 </h2>
-                <div className="h-1.5 w-24 bg-[#219ebc] rounded-full" />
+                <div className="h-1.5 w-24 bg-primary rounded-full" />
                 <p className="text-slate-500 font-medium leading-relaxed">
                   ما به کیفیت آموزش خود ایمان داریم. پیش از تهیه هر دوره،
                   می‌توانید ویدیوها و نمونه تدریس مباحث مهارتی را به صورت رایگان
@@ -710,7 +710,7 @@ export default function HomePage() {
 
               <div className="space-y-4 pt-2">
                 <div className="flex items-start gap-4">
-                  <div className="w-8 h-8 rounded-full bg-[#219ebc]/10 text-[#219ebc] font-bold flex items-center justify-center shrink-0 text-sm">
+                  <div className="w-8 h-8 rounded-full bg-primary/10 text-primary font-bold flex items-center justify-center shrink-0 text-sm">
                     ۱
                   </div>
                   <div>
@@ -725,7 +725,7 @@ export default function HomePage() {
                 </div>
 
                 <div className="flex items-start gap-4">
-                  <div className="w-8 h-8 rounded-full bg-[#219ebc]/10 text-[#219ebc] font-bold flex items-center justify-center shrink-0 text-sm">
+                  <div className="w-8 h-8 rounded-full bg-primary/10 text-primary font-bold flex items-center justify-center shrink-0 text-sm">
                     ۲
                   </div>
                   <div>
@@ -740,7 +740,7 @@ export default function HomePage() {
                 </div>
 
                 <div className="flex items-start gap-4">
-                  <div className="w-8 h-8 rounded-full bg-[#219ebc]/10 text-[#219ebc] font-bold flex items-center justify-center shrink-0 text-sm">
+                  <div className="w-8 h-8 rounded-full bg-primary/10 text-primary font-bold flex items-center justify-center shrink-0 text-sm">
                     ۳
                   </div>
                   <div>
@@ -821,7 +821,7 @@ export default function HomePage() {
               <h2 className="text-3xl font-extrabold text-[#004e75]">
                 آخرین مطالب و مقالات وبلاگ
               </h2>
-              <div className="h-1.5 w-24 bg-[#219ebc] mx-auto md:mx-0 rounded-full" />
+              <div className="h-1.5 w-24 bg-primary mx-auto md:mx-0 rounded-full" />
               <p className="text-slate-500 font-medium max-w-xl">
                 راهنماهای آموزشی، مقالات مهارتی و ترفندهای یادگیری برای
                 دانش‌آموزان و والدین
@@ -831,7 +831,7 @@ export default function HomePage() {
             <Link href="/blog" className="mt-6 md:mt-0 self-center">
               <Button
                 variant="outline"
-                className="border-2 border-[#219ebc] text-[#219ebc] hover:bg-cyan-50 hover:text-[#219ebc] font-bold px-6 py-5 rounded-xl"
+                className="border-2 border-primary text-primary hover:bg-primary/10 hover:text-primary font-bold px-6 py-5 rounded-xl"
               >
                 مشاهده همه مقالات
                 <ArrowLeft className="ms-2 h-4 w-4 rtl:rotate-180" />
@@ -858,7 +858,7 @@ export default function HomePage() {
 
                 <CardContent className="p-6 flex flex-col grow justify-between">
                   <div className="space-y-3">
-                    <CardTitle className="text-base font-extrabold text-[#004e75] leading-snug group-hover:text-[#219ebc] transition-colors line-clamp-2">
+                    <CardTitle className="text-base font-extrabold text-[#004e75] leading-snug group-hover:text-primary transition-colors line-clamp-2">
                       {article.title}
                     </CardTitle>
                     <p className="text-slate-500 text-xs leading-relaxed line-clamp-3">
@@ -866,7 +866,7 @@ export default function HomePage() {
                     </p>
                   </div>
 
-                  <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between text-xs text-[#219ebc] font-bold">
+                  <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between text-xs text-primary font-bold">
                     <span>{article.readTime}</span>
                     <Link
                       href={`/blog/${article.slug || article.id}`}
@@ -922,7 +922,7 @@ export default function HomePage() {
                   <Link href="/courses">
                     <Button
                       size="lg"
-                      className="bg-yellow-400 hover:bg-yellow-300 text-blue-900 font-extrabold px-8 py-6 rounded-2xl transition-transform hover:scale-105 shadow-xl"
+                      className="bg-yellow-400 hover:bg-yellow-300 text-primary font-extrabold px-8 py-6 rounded-2xl transition-transform hover:scale-105 shadow-xl"
                     >
                       همین حالا ثبت‌نام کنید
                     </Button>
@@ -930,7 +930,7 @@ export default function HomePage() {
                   <Link href="/about#contact">
                     <Button
                       size="lg"
-                      className="bg-transparent border-2 border-white text-white hover:bg-white hover:text-blue-900 font-extrabold px-8 py-6 rounded-2xl transition-transform hover:scale-105"
+                      className="bg-transparent border-2 border-white text-white hover:bg-white hover:text-primary font-extrabold px-8 py-6 rounded-2xl transition-transform hover:scale-105"
                     >
                       مشاوره و ارزیابی رایگان
                     </Button>
