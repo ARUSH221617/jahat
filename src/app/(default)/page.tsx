@@ -389,7 +389,7 @@ export default function HomePage() {
                       className="w-10 h-10 rounded-full border-2 border-white bg-slate-200 overflow-hidden shadow-sm"
                     >
                       <Image
-                        src={`/images/kttc-45.png`}
+                        src={`/images/logo-icon-jahat.png`}
                         width={45}
                         height={45}
                         alt="دانش‌آموز موفق"
@@ -415,32 +415,15 @@ export default function HomePage() {
                 isLoaded ? "opacity-100 scale-100" : "opacity-0 scale-95"
               }`}
             >
-              <div className="relative w-full max-w-120 aspect-4/3 rounded-3xl overflow-hidden shadow-2xl bg-white border border-slate-100 p-4">
+              <div className="relative w-full max-w-120 aspect-square">
                 <Image
-                  src="/images/hero_geometry.jpg"
+                  src="/images/jahat-character.png"
                   fill
                   priority
                   sizes="(max-width: 768px) 100vw, 480px"
                   alt="دانش‌آموز در حال یادگیری مهارت‌های کامپیوتری و برنامه‌نویسی"
-                  className="object-cover rounded-2xl"
+                  className="object-cover"
                 />
-
-                {/* Floating badge inside image container */}
-                <div className="absolute -bottom-2 -inset-s-2 bg-yellow-400 text-blue-900 p-4 rounded-2xl shadow-xl border-2 border-white max-w-42.5 hidden sm:block">
-                  <div className="flex items-center gap-3">
-                    <div className="p-2 bg-white/55 rounded-xl">
-                      <Sparkles className="h-6 w-6 text-blue-900" />
-                    </div>
-                    <div>
-                      <p className="font-extrabold text-sm leading-tight">
-                        پرورش استعدادهای برتر
-                      </p>
-                      <p className="text-[10px] text-blue-900/80 mt-0.5">
-                        و ورود به پروژه‌های واقعی جهت
-                      </p>
-                    </div>
-                  </div>
-                </div>
               </div>
             </div>
           </div>
@@ -900,34 +883,60 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Action / CTA Section */}
       <section>
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="container rounded-2xl py-20 mx-auto px-4 sm:px-6 lg:px-8 text-center relative space-y-8 bg-linear-to-r from-blue-700 to-indigo-800 text-white overflow-hidden">
-            <h2 className="text-3xl sm:text-4xl font-extrabold max-w-2xl mx-auto leading-tight">
-              آماده‌اید مهارت‌های کاربردی خود را تقویت کنید؟
-            </h2>
-            <p className="text-lg text-blue-100 max-w-xl mx-auto">
-              به جمع هزاران دانش‌آموز موفقی بپیوندید که مهارت‌های لازم برای
-              بازار کار را با متدهای نوین آکادمی جهت آموخته‌اند.
-            </p>
-            <div className="flex flex-col sm:flex-row gap-4 justify-center">
-              <Link href="/courses">
-                <Button
-                  size="lg"
-                  className="bg-yellow-400 hover:bg-yellow-300 text-blue-900 font-extrabold px-8 py-6 rounded-2xl transition-transform hover:scale-105 shadow-xl"
+          <div className="relative mx-auto max-w-4xl">
+            {/* SVG clip-path definition for rounded inverted corner */}
+            <svg className="absolute w-0 h-0">
+              <defs>
+                <clipPath
+                  id="inverted-corner-clip"
+                  clipPathUnits="objectBoundingBox"
                 >
-                  همین حالا ثبت‌نام کنید
-                </Button>
-              </Link>
-              <Link href="/about#contact">
-                <Button
-                  size="lg"
-                  className="bg-transparent border-2 border-white text-white hover:bg-white hover:text-blue-900 font-extrabold px-8 py-6 rounded-2xl transition-transform hover:scale-105"
-                >
-                  مشاوره و ارزیابی رایگان
-                </Button>
-              </Link>
+                  <path d="M 0.05,0 L 0.67,0 Q 0.70,0 0.72,0.024 L 0.735,0.042 Q 0.75,0.06 0.78,0.06 L 0.95,0.06 Q 1,0.06 1,0.14 L 1,0.92 Q 1,1 0.95,1 L 0.05,1 Q 0,1 0,0.92 L 0,0.08 Q 0,0 0.05,0 Z" />
+                </clipPath>
+              </defs>
+            </svg>
+
+            {/* Main card with inverted corner */}
+            <div
+              className="relative py-20 px-8 sm:px-12 text-center space-y-8 bg-linear-to-r from-blue-700 to-indigo-800 text-white overflow-hidden border border-cyan-400/30"
+              style={{
+                clipPath: "url(#inverted-corner-clip)",
+              }}
+            >
+              {/* Decorative elements */}
+              <div className="absolute top-0 right-0 w-64 h-64 bg-cyan-500/10 rounded-full blur-3xl" />
+              <div className="absolute bottom-0 left-0 w-48 h-48 bg-teal-500/10 rounded-full blur-3xl" />
+
+              {/* Content */}
+              <div className="relative z-10 space-y-8">
+                <h2 className="text-3xl sm:text-4xl font-extrabold max-w-2xl mx-auto leading-tight">
+                  آماده‌اید مهارت‌های کاربردی خود را تقویت کنید؟
+                </h2>
+                <p className="text-lg text-blue-100 max-w-xl mx-auto">
+                  به جمع هزاران دانش‌آموز موفقی بپیوندید که مهارت‌های لازم برای
+                  بازار کار را با متدهای نوین آکادمی جهت آموخته‌اند.
+                </p>
+                <div className="flex flex-col sm:flex-row gap-4 justify-center pt-4">
+                  <Link href="/courses">
+                    <Button
+                      size="lg"
+                      className="bg-yellow-400 hover:bg-yellow-300 text-blue-900 font-extrabold px-8 py-6 rounded-2xl transition-transform hover:scale-105 shadow-xl"
+                    >
+                      همین حالا ثبت‌نام کنید
+                    </Button>
+                  </Link>
+                  <Link href="/about#contact">
+                    <Button
+                      size="lg"
+                      className="bg-transparent border-2 border-white text-white hover:bg-white hover:text-blue-900 font-extrabold px-8 py-6 rounded-2xl transition-transform hover:scale-105"
+                    >
+                      مشاوره و ارزیابی رایگان
+                    </Button>
+                  </Link>
+                </div>
+              </div>
             </div>
           </div>
         </div>
