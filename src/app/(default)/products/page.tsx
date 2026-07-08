@@ -75,7 +75,7 @@ function FilterLink({
       href={href}
       className={`flex items-center gap-2 text-sm py-2 px-3 rounded-xl transition-all duration-200 text-right w-full ${
         active
-          ? "bg-[#004e75] text-white font-semibold shadow-sm"
+          ? "bg-primary text-white font-semibold shadow-sm"
           : "text-slate-600 hover:bg-slate-100 hover:text-slate-800"
       }`}
     >
@@ -125,7 +125,7 @@ export default async function ProductsPage({
       dir="rtl"
     >
       {/* ── Hero Banner ── */}
-      <div className="relative pt-28 overflow-hidden bg-linear-to-l from-[#004e75] via-[#0369a1] to-[#219ebc] text-white">
+      <div className="relative pt-28 overflow-hidden bg-linear-to-l from-primary via-primary/80 to-primary/60 text-white">
         {/* Decorative blobs */}
         <div className="absolute -top-16 -right-16 w-64 h-64 bg-white/5 rounded-full blur-3xl" />
         <div className="absolute -bottom-16 -left-16 w-80 h-80 bg-white/5 rounded-full blur-3xl" />
@@ -177,7 +177,7 @@ export default async function ProductsPage({
               }}
               className={`flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold border transition-all ${
                 !type
-                  ? "bg-white text-[#004e75] border-white shadow-md"
+                  ? "bg-white text-primary border-white shadow-md"
                   : "bg-white/10 border-white/20 text-white hover:bg-white/20"
               }`}
             >
@@ -198,7 +198,7 @@ export default async function ProductsPage({
                   }}
                   className={`flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold border transition-all ${
                     type === key
-                      ? "bg-white text-[#004e75] border-white shadow-md"
+                      ? "bg-white text-primary border-white shadow-md"
                       : "bg-white/10 border-white/20 text-white hover:bg-white/20"
                   }`}
                 >
@@ -219,7 +219,7 @@ export default async function ProductsPage({
             {/* Categories */}
             <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
               <div className="px-5 py-4 border-b border-slate-50 flex items-center gap-2">
-                <SlidersHorizontal className="h-4 w-4 text-[#219ebc]" />
+                <SlidersHorizontal className="h-4 w-4 text-primary" />
                 <h3 className="font-bold text-slate-800 text-sm">دسته‌بندی</h3>
               </div>
               <div className="p-3 space-y-1">
@@ -252,7 +252,7 @@ export default async function ProductsPage({
             </div>
 
             {/* Stats card */}
-            <div className="bg-linear-to-br from-[#004e75] to-[#219ebc] rounded-2xl p-5 text-white space-y-4">
+            <div className="bg-linear-to-br from-primary to-primary/80 rounded-2xl p-5 text-white space-y-4">
               <p className="text-xs font-semibold text-blue-200">
                 آمار فروشگاه
               </p>
@@ -285,7 +285,7 @@ export default async function ProductsPage({
               {(type || category || search) && (
                 <Link
                   href="/products"
-                  className="text-xs text-[#219ebc] hover:text-[#004e75] transition-colors font-medium"
+                  className="text-xs text-primary hover:text-primary/80 transition-colors font-medium"
                 >
                   پاک کردن فیلترها ×
                 </Link>
@@ -391,7 +391,7 @@ export default async function ProductsPage({
                         )}
 
                         {/* Title */}
-                        <h2 className="font-bold text-slate-800 text-sm leading-snug line-clamp-2 group-hover:text-[#219ebc] transition-colors">
+                        <h2 className="font-bold text-slate-800 text-sm leading-snug line-clamp-2 group-hover:text-primary transition-colors">
                           {product.title}
                         </h2>
 
@@ -435,7 +435,7 @@ export default async function ProductsPage({
                             مشاهده جزئیات
                           </span>
                           <span
-                            className={`w-7 h-7 rounded-full flex items-center justify-center ${cfg.bg} ${cfg.color} group-hover:bg-[#004e75] group-hover:text-white transition-colors`}
+                            className={`w-7 h-7 rounded-full flex items-center justify-center ${cfg.bg} ${cfg.color} group-hover:bg-primary group-hover:text-white transition-colors`}
                           >
                             <ArrowLeft className="h-3.5 w-3.5" />
                           </span>

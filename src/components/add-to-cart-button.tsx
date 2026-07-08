@@ -58,7 +58,7 @@ export function AddToCartButton({
     <Button
       size={size}
       onClick={handleClick}
-      className={`bg-[#004e75] hover:bg-[#219ebc] text-white rounded-2xl font-bold shadow-md transition-all hover:scale-[1.02] ${justAdded ? "scale-95" : ""} ${className}`}
+      className={`bg-primary hover:bg-primary/90 text-white rounded-2xl font-bold shadow-md shadow-primary/20 transition-all hover:scale-[1.02] ${justAdded ? "scale-95" : ""} ${className}`}
     >
       {showIcon && <ShoppingCart className={`h-4 w-4 ${label ? "me-2" : ""}`} />}
       {label ?? null}

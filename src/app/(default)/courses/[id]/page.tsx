@@ -124,7 +124,7 @@ export default function CourseDetailsPage() {
           <div className="grid lg:grid-cols-2 gap-12 items-center">
             <div className="space-y-6">
               <div className="flex flex-wrap gap-2">
-                <Badge variant="secondary" className="bg-blue-600 text-white hover:bg-blue-700">
+                <Badge variant="secondary" className="bg-primary text-white hover:bg-primary/90">
                   {categoryMap[course.category] || course.category}
                 </Badge>
                 <Badge variant="outline" className="text-white border-white/20">
@@ -160,7 +160,7 @@ export default function CourseDetailsPage() {
 
               <div className="flex items-center gap-4 pt-4">
                 <div className="flex items-center gap-3">
-                  <div className="h-10 w-10 rounded-full bg-blue-600 flex items-center justify-center text-lg font-bold">
+                  <div className="h-10 w-10 rounded-full bg-primary flex items-center justify-center text-lg font-bold">
                     {course.instructor?.name?.[0] || 'م'}
                   </div>
                   <div>
@@ -195,7 +195,7 @@ export default function CourseDetailsPage() {
                       type: "course",
                       meta: categoryMap[course.category] || course.category,
                     }}
-                    className="w-full text-lg py-6 bg-blue-600 hover:bg-blue-700 mb-4"
+                    className="w-full text-lg py-6 bg-primary hover:bg-primary/90 shadow-lg shadow-primary/20 mb-4"
                     label="ثبت‌نام در دوره"
                   />
                   <p className="text-center text-sm text-gray-500 mb-6">

@@ -91,7 +91,7 @@ function StepIndicator() {
             <div
               className={`w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-xs font-extrabold transition-all duration-300 ${
                 step.active
-                  ? "bg-gradient-to-br from-[#004e75] to-[#219ebc] text-white shadow-lg shadow-[#219ebc]/30 scale-110"
+                  ? "bg-linear-to-br from-primary to-primary/70 text-white shadow-lg shadow-primary/30 scale-110"
                   : "bg-slate-100 text-slate-400"
               }`}
             >
@@ -99,16 +99,16 @@ function StepIndicator() {
             </div>
             <span
               className={`text-[11px] sm:text-xs font-bold hidden sm:block ${
-                step.active ? "text-[#004e75]" : "text-slate-400"
+                step.active ? "text-primary" : "text-slate-400"
               }`}
             >
               {step.label}
             </span>
           </div>
           {i < 2 && (
-            <div className="w-8 sm:w-16 h-[2px] mx-1 rounded-full bg-slate-200 overflow-hidden">
+            <div className="w-8 sm:w-16 h-0.5 mx-1 rounded-full bg-slate-200 overflow-hidden">
               {step.active && (
-                <div className="h-full w-1/2 bg-gradient-to-l from-[#219ebc] to-[#004e75] rounded-full animate-pulse" />
+                <div className="h-full w-1/2 bg-linear-to-l from-primary/70 to-primary rounded-full animate-pulse" />
               )}
             </div>
           )}
@@ -208,7 +208,7 @@ export default function CartPage() {
   /* ─── Loading skeleton ─── */
   if (!hydrated) {
     return (
-      <div className="min-h-screen pt-28 sm:pt-32 pb-20 bg-gradient-to-br from-slate-50 via-blue-50/30 to-indigo-50/40">
+      <div className="min-h-screen pt-28 sm:pt-32 pb-20 bg-linear-to-br from-slate-50 via-primary/5 to-primary/10">
         <title>سبد خرید | جهت</title>
         <div className="container mx-auto px-4 max-w-6xl">
           {/* Skeleton step indicator */}
@@ -253,10 +253,10 @@ export default function CartPage() {
       <title>سبد خرید | جهت</title>
 
       {/* ─── Animated background ─── */}
-      <div className="absolute inset-0 bg-gradient-to-br from-slate-50 via-blue-50/40 to-indigo-50/50 -z-20" />
-      <div className="absolute top-0 right-0 w-[600px] h-[600px] bg-gradient-to-br from-[#219ebc]/[0.07] to-transparent rounded-full blur-3xl -z-10 pointer-events-none" />
-      <div className="absolute bottom-0 left-0 w-[500px] h-[500px] bg-gradient-to-tr from-violet-500/[0.05] to-transparent rounded-full blur-3xl -z-10 pointer-events-none" />
-      <div className="absolute top-1/2 left-1/3 w-[300px] h-[300px] bg-gradient-to-br from-amber-400/[0.04] to-transparent rounded-full blur-3xl -z-10 pointer-events-none" />
+      <div className="absolute inset-0 bg-linear-to-br from-slate-50 via-primary/5 to-primary/10 -z-20" />
+      <div className="absolute top-0 right-0 w-150 h-150 bg-linear-to-br from-primary/[0.07] to-transparent rounded-full blur-3xl -z-10 pointer-events-none" />
+      <div className="absolute bottom-0 left-0 w-125 h-125 bg-linear-to-tr from-violet-500/5 to-transparent rounded-full blur-3xl -z-10 pointer-events-none" />
+      <div className="absolute top-1/2 left-1/3 w-75 h-75 bg-linear-to-br from-amber-400/4 to-transparent rounded-full blur-3xl -z-10 pointer-events-none" />
 
       <div className="container mx-auto px-4 sm:px-6 lg:px-8 max-w-6xl relative z-10">
         {/* Step indicator */}
@@ -265,16 +265,16 @@ export default function CartPage() {
         {/* Page header */}
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-8 gap-4">
           <div className="flex items-center gap-3 sm:gap-4">
-            <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-br from-[#004e75] to-[#219ebc] flex items-center justify-center shadow-xl shadow-[#004e75]/20 transition-transform hover:scale-105">
+            <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-linear-to-br from-primary to-primary/70 flex items-center justify-center shadow-xl shadow-primary/20 transition-transform hover:scale-105">
               <ShoppingCart className="h-6 w-6 sm:h-7 sm:w-7 text-white" />
             </div>
             <div>
-              <h1 className="text-2xl sm:text-3xl font-extrabold bg-gradient-to-l from-[#004e75] to-[#1a8da9] bg-clip-text text-transparent">
+              <h1 className="text-2xl sm:text-3xl font-extrabold bg-linear-to-l from-primary to-primary/70 bg-clip-text text-transparent">
                 سبد خرید
               </h1>
               {items.length > 0 && (
                 <p className="text-xs sm:text-sm text-slate-500 font-medium mt-0.5">
-                  <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-[#219ebc]/10 text-[#219ebc] text-[10px] font-extrabold me-1">
+                  <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-primary/10 text-primary text-[10px] font-extrabold me-1">
                     {totalItems.toLocaleString("fa-IR")}
                   </span>
                   آیتم در سبد شما
@@ -285,7 +285,7 @@ export default function CartPage() {
           <Link href="/products">
             <Button
               variant="outline"
-              className="border-2 border-slate-200 text-slate-600 hover:bg-[#004e75] hover:text-white hover:border-[#004e75] rounded-2xl font-bold transition-all duration-300 group"
+              className="border-2 border-slate-200 text-slate-600 hover:bg-primary hover:text-white hover:border-primary rounded-2xl font-bold transition-all duration-300 group"
             >
               <ChevronLeft className="h-4 w-4 ms-1 transition-transform group-hover:-translate-x-0.5" />
               ادامه خرید
@@ -298,7 +298,7 @@ export default function CartPage() {
           <div className="max-w-lg mx-auto text-center py-16 sm:py-24 animate-fade-in">
             {/* Floating icons animation */}
             <div className="relative w-44 h-44 mx-auto mb-8">
-              <div className="absolute inset-0 rounded-full bg-gradient-to-br from-slate-100 to-blue-50 animate-pulse" />
+              <div className="absolute inset-0 rounded-full bg-linear-to-br from-slate-100 to-primary/10 animate-pulse" />
               <div className="absolute inset-0 flex items-center justify-center">
                 <ShoppingCart className="h-20 w-20 text-slate-300" />
               </div>
@@ -315,7 +315,7 @@ export default function CartPage() {
             </div>
 
             <div className="space-y-3">
-              <h2 className="text-2xl sm:text-3xl font-extrabold bg-gradient-to-l from-[#004e75] to-[#219ebc] bg-clip-text text-transparent">
+              <h2 className="text-2xl sm:text-3xl font-extrabold bg-linear-to-l from-primary to-primary/70 bg-clip-text text-transparent">
                 سبد خرید شما خالی است
               </h2>
               <p className="text-slate-500 font-medium leading-relaxed max-w-sm mx-auto">
@@ -325,7 +325,7 @@ export default function CartPage() {
 
             <div className="flex flex-col sm:flex-row gap-3 justify-center pt-6">
               <Link href="/courses">
-                <Button className="bg-gradient-to-l from-[#004e75] to-[#219ebc] hover:from-[#003d5c] hover:to-[#1a8da9] text-white font-bold px-8 py-6 rounded-2xl shadow-xl shadow-[#219ebc]/20 transition-all duration-300 hover:scale-105 hover:shadow-2xl hover:shadow-[#219ebc]/30 group">
+                <Button className="bg-linear-to-l from-primary to-primary/70 hover:from-primary/90 hover:to-primary/60 text-white font-bold px-8 py-6 rounded-2xl shadow-xl shadow-primary/20 transition-all duration-300 hover:scale-105 hover:shadow-2xl hover:shadow-primary/30 group">
                   <GraduationCap className="h-5 w-5 me-2 transition-transform group-hover:scale-110" />
                   مشاهده دوره‌ها
                 </Button>
@@ -333,7 +333,7 @@ export default function CartPage() {
               <Link href="/products">
                 <Button
                   variant="outline"
-                  className="border-2 border-[#004e75]/20 text-[#004e75] hover:bg-[#004e75]/5 hover:border-[#004e75]/40 font-bold px-8 py-6 rounded-2xl transition-all duration-300 hover:scale-105 group"
+                  className="border-2 border-primary/20 text-primary hover:bg-primary/5 hover:border-primary/40 font-bold px-8 py-6 rounded-2xl transition-all duration-300 hover:scale-105 group"
                 >
                   <ShoppingBag className="h-5 w-5 me-2 transition-transform group-hover:scale-110" />
                   مشاهده محصولات
@@ -377,7 +377,7 @@ export default function CartPage() {
                     }}
                   >
                     {/* Colored top accent line */}
-                    <div className={`h-[3px] bg-gradient-to-l ${cfg.gradient}`} />
+                    <div className={`h-0.75 bg-linear-to-l ${cfg.gradient}`} />
 
                     <div className="flex gap-4 sm:gap-5 p-4 sm:p-5">
                       {/* Thumbnail */}
@@ -394,7 +394,7 @@ export default function CartPage() {
                               className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700 ease-out"
                             />
                           ) : (
-                            <div className={`w-full h-full flex items-center justify-center bg-gradient-to-br ${cfg.gradient}`}>
+                            <div className={`w-full h-full flex items-center justify-center bg-linear-to-br ${cfg.gradient}`}>
                               <TypeIcon className={`h-8 w-8 ${cfg.color}`} />
                             </div>
                           )}
@@ -422,7 +422,7 @@ export default function CartPage() {
                             href={item.type === "course" ? `/courses/${item.id}` : `/products/${item.id}`}
                             onClick={(e) => e.stopPropagation()}
                           >
-                            <h3 className="font-extrabold text-[#004e75] text-sm sm:text-[15px] leading-snug hover:text-[#219ebc] transition-colors duration-200 line-clamp-2">
+                            <h3 className="font-extrabold text-primary text-sm sm:text-[15px] leading-snug hover:text-primary/80 transition-colors duration-200 line-clamp-2">
                               {item.title}
                             </h3>
                           </Link>
@@ -439,12 +439,12 @@ export default function CartPage() {
                             >
                               <Minus className="h-3 w-3" />
                             </button>
-                            <span className="w-8 text-center text-sm font-extrabold text-[#004e75] select-none">
+                            <span className="w-8 text-center text-sm font-extrabold text-primary select-none">
                               {item.quantity.toLocaleString("fa-IR")}
                             </span>
                             <button
                               onClick={() => updateQuantity(item.id, item.quantity + 1)}
-                              className="w-8 h-8 flex items-center justify-center text-slate-500 hover:bg-[#219ebc]/10 hover:text-[#219ebc] transition-all duration-200"
+                              className="w-8 h-8 flex items-center justify-center text-slate-500 hover:bg-primary/10 hover:text-primary transition-all duration-200"
                             >
                               <Plus className="h-3 w-3" />
                             </button>
@@ -453,7 +453,7 @@ export default function CartPage() {
                           {/* Price + Remove */}
                           <div className="flex items-center gap-2 sm:gap-3">
                             <div className="text-left">
-                              <p className="font-extrabold text-[#004e75] text-sm sm:text-base tabular-nums">
+                              <p className="font-extrabold text-primary text-sm sm:text-base tabular-nums">
                                 {formatPrice(item.price * item.quantity, item.currency)}
                               </p>
                               {item.quantity > 1 && (
@@ -480,8 +480,8 @@ export default function CartPage() {
               {/* ─── Quick links ─── */}
               <div className="bg-white/70 backdrop-blur-sm rounded-3xl border border-slate-100/80 p-5 space-y-4">
                 <div className="flex items-center gap-2">
-                  <Sparkles className="h-4 w-4 text-[#219ebc]" />
-                  <h3 className="font-extrabold text-[#004e75] text-sm">بیشتر کاوش کنید</h3>
+                  <Sparkles className="h-4 w-4 text-primary" />
+                  <h3 className="font-extrabold text-primary text-sm">بیشتر کاوش کنید</h3>
                 </div>
                 <div className="flex flex-wrap gap-2.5">
                   <Link href="/courses">
@@ -510,7 +510,7 @@ export default function CartPage() {
             <div className="lg:col-span-2 sticky top-28">
               <div className="bg-white/90 backdrop-blur-xl rounded-3xl border border-slate-100/80 shadow-2xl shadow-slate-200/40 overflow-hidden">
                 {/* Gradient header */}
-                <div className="relative bg-gradient-to-bl from-[#004e75] via-[#006d94] to-[#219ebc] px-6 py-6 text-white overflow-hidden">
+                <div className="relative bg-linear-to-bl from-primary via-primary/80 to-primary/60 px-6 py-6 text-white overflow-hidden">
                   {/* Decorative circles */}
                   <div className="absolute -top-6 -left-6 w-20 h-20 rounded-full bg-white/10 blur-md" />
                   <div className="absolute -bottom-4 -right-4 w-16 h-16 rounded-full bg-white/5 blur-lg" />
@@ -519,7 +519,7 @@ export default function CartPage() {
                       <Package className="h-5 w-5" />
                       خلاصه سفارش
                     </h2>
-                    <p className="text-xs text-cyan-100 mt-1 font-medium">
+                    <p className="text-xs text-white/75 mt-1 font-medium">
                       {totalItems.toLocaleString("fa-IR")} آیتم
                     </p>
                   </div>
@@ -556,11 +556,11 @@ export default function CartPage() {
                     </div>
 
                     {/* Total payable */}
-                    <div className="flex justify-between items-center bg-gradient-to-l from-[#004e75]/5 to-[#219ebc]/5 rounded-2xl px-4 py-3 border border-[#219ebc]/10">
-                      <span className="font-extrabold text-[#004e75] text-sm sm:text-base">قابل پرداخت</span>
+                    <div className="flex justify-between items-center bg-linear-to-l from-primary/5 to-primary/10 rounded-2xl px-4 py-3 border border-primary/10">
+                      <span className="font-extrabold text-primary text-sm sm:text-base">قابل پرداخت</span>
                       <AnimatedPrice
                         value={priceAfterDiscount}
-                        className="font-extrabold text-[#004e75] text-base sm:text-lg tabular-nums"
+                        className="font-extrabold text-primary text-base sm:text-lg tabular-nums"
                       />
                     </div>
                   </div>
@@ -568,7 +568,7 @@ export default function CartPage() {
                   {/* Coupon input */}
                   <div className="space-y-2.5">
                     <label className="text-xs font-bold text-slate-600 flex items-center gap-1.5">
-                      <Tag className="h-3.5 w-3.5 text-[#219ebc]" />
+                      <Tag className="h-3.5 w-3.5 text-primary" />
                       کد تخفیف دارید؟
                     </label>
                     <div className="flex gap-2">
@@ -581,7 +581,7 @@ export default function CartPage() {
                             setCouponError("");
                           }}
                           placeholder="کد را وارد کنید"
-                          className="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-[#219ebc] focus:ring-2 focus:ring-[#219ebc]/20 transition-all duration-200 font-medium bg-slate-50/50"
+                          className="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all duration-200 font-medium bg-slate-50/50"
                         />
                         {couponApplied && (
                           <CheckCircle className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-green-500" />
@@ -591,7 +591,7 @@ export default function CartPage() {
                         onClick={handleApplyCoupon}
                         disabled={couponLoading}
                         size="sm"
-                        className="bg-[#004e75] hover:bg-[#003d5c] text-white rounded-xl font-bold transition-all duration-200 px-5 disabled:opacity-60 shadow-sm hover:shadow-md"
+                        className="bg-primary hover:bg-primary/90 text-white rounded-xl font-bold transition-all duration-200 px-5 disabled:opacity-60 shadow-sm hover:shadow-md"
                       >
                         {couponLoading ? (
                           <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -616,7 +616,7 @@ export default function CartPage() {
 
                   {/* Checkout button */}
                   <Link href="/cart/checkout" className="w-full block">
-                    <Button className="w-full bg-gradient-to-l from-[#004e75] to-[#219ebc] hover:from-[#003d5c] hover:to-[#1a8da9] text-white font-extrabold py-6 rounded-2xl shadow-xl shadow-[#219ebc]/20 transition-all duration-300 hover:scale-[1.02] hover:shadow-2xl hover:shadow-[#219ebc]/30 text-base group">
+                    <Button className="w-full bg-linear-to-l from-primary to-primary/70 hover:from-primary/90 hover:to-primary/60 text-white font-extrabold py-6 rounded-2xl shadow-xl shadow-primary/20 transition-all duration-300 hover:scale-[1.02] hover:shadow-2xl hover:shadow-primary/30 text-base group">
                       <Zap className="h-5 w-5 me-2 transition-transform group-hover:scale-110" />
                       پرداخت و تکمیل خرید
                     </Button>
@@ -625,7 +625,7 @@ export default function CartPage() {
                   {/* Trust badges */}
                   <div className="space-y-2 border-t border-slate-100 pt-4">
                     {[
-                      { icon: Shield, text: "پرداخت امن و رمزگذاری‌شده", color: "text-[#219ebc]" },
+                      { icon: Shield, text: "پرداخت امن و رمزگذاری‌شده", color: "text-primary" },
                       { icon: Zap, text: "دسترسی فوری بعد از پرداخت", color: "text-amber-500" },
                       { icon: Headphones, text: "پشتیبانی ۲۴/۷ آنلاین", color: "text-emerald-500" },
                     ].map((trust, idx) => (

@@ -133,12 +133,12 @@ const Navigation = ({ mode }: NavigationProps) => {
                   href={item.href}
                   className={`relative transition-colors font-semibold text-sm pb-0.5 ${
                     isActive
-                      ? "text-[#219ebc] after:absolute after:bottom-0 after:inset-x-0 after:h-0.5 after:bg-[#219ebc] after:rounded-full"
+                      ? "text-primary after:absolute after:bottom-0 after:inset-x-0 after:h-0.5 after:bg-primary after:rounded-full"
                       : isScrolled
-                        ? "text-[#004e75] hover:text-[#219ebc]"
+                        ? "text-primary hover:text-primary/80"
                         : isDarkMode
                           ? "text-white/90 hover:text-white"
-                          : "text-[#004e75] hover:text-[#219ebc]"
+                          : "text-primary hover:text-primary/80"
                   }`}
                 >
                   {item.label}
@@ -153,7 +153,7 @@ const Navigation = ({ mode }: NavigationProps) => {
               <Button
                 variant="accent"
                 size="icon"
-                className="shadow-amber-500 shadow-2xl"
+                className="drop-shadow-accent/50 drop-shadow-2xl cursor-pointer"
               >
                 <ShoppingCart className="h-4 w-4" />
               </Button>
@@ -168,7 +168,7 @@ const Navigation = ({ mode }: NavigationProps) => {
                 variant="default"
                 size="default"
                 asChild
-                className="shadow-primary shadow-2xl bg-[#219ebc] hover:bg-[#1a8da9] text-white border-none"
+                className="drop-shadow-primary/50 drop-shadow-2xl bg-primary hover:bg-primary/90 text-white border-none"
               >
                 <Link href="/dashboard" className="flex items-center">
                   پنل کاربری
@@ -198,10 +198,10 @@ const Navigation = ({ mode }: NavigationProps) => {
                 size="icon"
                 className={`transition-colors ${
                   isScrolled
-                    ? "text-[#004e75] hover:bg-slate-100/50 hover:text-[#219ebc]"
+                    ? "text-primary hover:bg-slate-100/50 hover:text-primary/80"
                     : isDarkMode
                       ? "text-white hover:bg-white/10 hover:text-white"
-                      : "text-[#004e75] hover:bg-slate-100/50 hover:text-[#219ebc]"
+                      : "text-primary hover:bg-slate-100/50 hover:text-primary/80"
                 }`}
               >
                 <Menu className="h-6 w-6" />
@@ -215,7 +215,7 @@ const Navigation = ({ mode }: NavigationProps) => {
               {/* Scrollable list container */}
               <div className="flex-1 overflow-y-auto px-6 pt-8 pb-4 space-y-6">
                 <SheetHeader className="p-0 flex flex-row items-center justify-between border-b border-slate-100 pb-4">
-                  <SheetTitle className="text-[#004e75] font-extrabold text-xl">
+                  <SheetTitle className="text-primary font-extrabold text-xl">
                     منو
                   </SheetTitle>
                 </SheetHeader>
@@ -230,14 +230,14 @@ const Navigation = ({ mode }: NavigationProps) => {
                         href={item.href}
                         className={`flex items-center justify-between text-base font-bold transition-all py-3.5 px-4 rounded-2xl ${
                           isActive
-                            ? "text-[#219ebc] bg-[#219ebc]/5 font-extrabold border-r-4 border-[#219ebc] rounded-r-none"
-                            : "text-slate-700 hover:text-[#219ebc] hover:bg-slate-50"
+                            ? "text-primary bg-primary/5 font-extrabold border-r-4 border-primary rounded-r-none"
+                            : "text-slate-700 hover:text-primary hover:bg-slate-50"
                         }`}
                         onClick={() => setIsOpen(false)}
                       >
                         <div className="flex items-center gap-3">
                           <IconComponent
-                            className={`h-5 w-5 shrink-0 ${isActive ? "text-[#219ebc]" : "text-slate-400"}`}
+                            className={`h-5 w-5 shrink-0 ${isActive ? "text-primary" : "text-slate-400"}`}
                           />
                           <span>{item.label}</span>
                         </div>
@@ -255,7 +255,7 @@ const Navigation = ({ mode }: NavigationProps) => {
                 {session ? (
                   <Button
                     asChild
-                    className="w-full bg-[#219ebc] hover:bg-[#1a8da9] text-white font-bold py-6 rounded-2xl shadow-lg shadow-cyan-500/20 transition-all hover:scale-[1.02] cursor-pointer flex items-center justify-center"
+                    className="w-full bg-primary hover:bg-primary/90 text-white font-bold py-6 rounded-2xl shadow-lg shadow-primary/20 transition-all hover:scale-[1.02] cursor-pointer flex items-center justify-center"
                   >
                     <Link href="/dashboard" onClick={() => setIsOpen(false)}>
                       <ChevronLeft className="h-4 w-4 me-2 rotate-180" />
@@ -265,7 +265,7 @@ const Navigation = ({ mode }: NavigationProps) => {
                 ) : (
                   <Button
                     asChild
-                    className="w-full bg-[#219ebc] hover:bg-[#1a8da9] text-white font-bold py-6 rounded-2xl shadow-lg shadow-cyan-500/20 transition-all hover:scale-[1.02] cursor-pointer flex items-center justify-center"
+                    className="w-full bg-primary hover:bg-primary/90 text-white font-bold py-6 rounded-2xl shadow-lg shadow-primary/20 transition-all hover:scale-[1.02] cursor-pointer flex items-center justify-center"
                   >
                     <Link href="/login" onClick={() => setIsOpen(false)}>
                       <LogInIcon className="h-4 w-4 me-2 rotate-180" />
@@ -276,7 +276,7 @@ const Navigation = ({ mode }: NavigationProps) => {
                 <Button
                   asChild
                   variant="outline"
-                  className="w-full border-2 border-[#004e75] text-[#004e75] hover:bg-blue-50 hover:text-[#004e75] font-bold py-6 rounded-2xl transition-all hover:scale-[1.02] cursor-pointer flex items-center justify-center relative"
+                  className="w-full border-2 border-primary text-primary hover:bg-primary/10 hover:text-primary font-bold py-6 rounded-2xl transition-all hover:scale-[1.02] cursor-pointer flex items-center justify-center relative"
                 >
                   <Link
                     href="/cart"

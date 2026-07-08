@@ -184,13 +184,13 @@ export default function AboutPage() {
               }`}
             >
               <div className="space-y-4">
-                <Badge className="bg-blue-600 text-white hover:bg-blue-700 px-3 py-1 rounded-full text-xs font-semibold tracking-wide">
+                <Badge className="bg-primary text-white hover:bg-primary/90 px-3 py-1 rounded-full text-xs font-semibold tracking-wide">
                   <Sparkles className="h-3.5 w-3.5 me-1.5 inline-block text-yellow-300" />
                   شناخت بیشتر آکادمی جهت
                 </Badge>
                 <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold text-[#004e75] leading-tight">
                   درباره مؤسسه آموزشی
-                  <span className="text-[#219ebc] block mt-2">
+                  <span className="text-primary block mt-2">
                     و پژوهشی جهت
                   </span>
                 </h1>
@@ -203,7 +203,7 @@ export default function AboutPage() {
                 <Link href="#contact">
                   <Button
                     size="lg"
-                    className="bg-[#219ebc] hover:bg-[#1a8da9] text-white font-bold px-8 py-6 rounded-2xl shadow-lg shadow-cyan-500/20 transition-all hover:scale-105 cursor-pointer"
+                    className="bg-primary hover:bg-primary/90 text-white font-bold px-8 py-6 rounded-2xl shadow-lg shadow-primary/20 transition-all hover:scale-105 cursor-pointer"
                   >
                     ارتباط با ما و مشاوره
                   </Button>
@@ -212,7 +212,7 @@ export default function AboutPage() {
                   <Button
                     size="lg"
                     variant="outline"
-                    className="border-2 border-[#004e75] text-[#004e75] hover:bg-blue-50 hover:text-[#004e75] font-bold px-8 py-6 rounded-2xl transition-all hover:scale-105 cursor-pointer"
+                    className="border-2 border-primary text-primary hover:bg-primary/10 hover:text-primary font-bold px-8 py-6 rounded-2xl transition-all hover:scale-105 cursor-pointer"
                   >
                     مشاهده دوره‌های آموزشی
                   </Button>
@@ -237,16 +237,16 @@ export default function AboutPage() {
                 />
 
                 {/* Floating badge inside image container */}
-                <div className="absolute -bottom-2 -inset-s-2 bg-yellow-400 text-blue-900 p-4 rounded-2xl shadow-xl border-2 border-white max-w-42.5 hidden sm:block">
+                <div className="absolute -bottom-2 -inset-s-2 bg-yellow-400 text-primary p-4 rounded-2xl shadow-xl border-2 border-white max-w-42.5 hidden sm:block">
                   <div className="flex items-center gap-3">
                     <div className="p-2 bg-white/55 rounded-xl">
-                      <Award className="h-6 w-6 text-blue-900" />
+                      <Award className="h-6 w-6 text-primary" />
                     </div>
                     <div>
                       <p className="font-extrabold text-sm leading-tight">
                         ۲۰+ سال سابقه
                       </p>
-                      <p className="text-[10px] text-blue-900/80 mt-0.5">
+                      <p className="text-[10px] text-primary/80 mt-0.5">
                         درخشش در آموزش و مهارت
                       </p>
                     </div>
@@ -265,13 +265,13 @@ export default function AboutPage() {
             {/* Story Text (Right Column in RTL) */}
             <div className="space-y-6">
               <div className="space-y-4">
-                <Badge className="bg-[#219ebc]/10 text-[#219ebc] hover:bg-[#219ebc]/20 px-3 py-1 rounded-full text-xs font-semibold tracking-wide">
+                <Badge className="bg-primary/10 text-primary hover:bg-primary/20 px-3 py-1 rounded-full text-xs font-semibold tracking-wide">
                   پیشینه ما
                 </Badge>
                 <h2 className="text-3xl font-extrabold text-[#004e75]">
                   داستان ما
                 </h2>
-                <div className="h-1.5 w-24 bg-[#219ebc] rounded-full" />
+                <div className="h-1.5 w-24 bg-primary rounded-full" />
               </div>
               <p className="text-base text-slate-600 leading-relaxed">
                 مؤسسه آموزشی جهت با چشم‌اندازی روشن برای ساخت یک محیط یادگیری نخبه‌پرور شکل گرفت: ایجاد مؤسسه‌ای در سطح جهانی که دانشجویان را توانمند ساخته و آینده جوانان بااستعداد را رقم می‌زند. آنچه با گروه کوچکی از دانش‌آموزان آغاز شد، اکنون به یک مرکز آموزشی پیشرو تبدیل شده است که سالانه به بیش از ۱,۲۰۰ شرکت‌کننده خدمت‌رسانی می‌کند.
@@ -341,7 +341,7 @@ export default function AboutPage() {
                   "توسعه مداوم مهارت‌های حرفه‌ای فراگیران"
                 ].map((item, idx) => (
                   <div key={idx} className="flex items-center gap-3">
-                    <div className="w-2.5 h-2.5 bg-[#219ebc] rounded-full shrink-0" />
+                    <div className="w-2.5 h-2.5 bg-primary rounded-full shrink-0" />
                     <span className="text-sm text-slate-750 font-bold">{item}</span>
                   </div>
                 ))}
@@ -386,7 +386,7 @@ export default function AboutPage() {
             <h2 className="text-3xl font-extrabold text-[#004e75]">
               مسیر توسعه ما در گذر زمان
             </h2>
-            <div className="h-1.5 w-24 bg-[#219ebc] mx-auto rounded-full" />
+            <div className="h-1.5 w-24 bg-primary mx-auto rounded-full" />
             <p className="text-slate-500 font-medium">
               نقاط عطف کلیدی که موسسه ما را شکل داده و دستاوردهای ما را تعریف کرده‌اند
             </p>
@@ -402,7 +402,7 @@ export default function AboutPage() {
                 return (
                   <div key={index} className={`relative flex flex-col lg:flex-row items-center ${index % 2 === 0 ? 'lg:flex-row' : 'lg:flex-row-reverse'}`}>
                     {/* Timeline dot */}
-                    <div className="absolute left-1/2 transform -translate-x-1/2 w-8 h-8 rounded-full bg-white border-4 border-[#219ebc] z-20 hidden lg:block shadow-sm" />
+                    <div className="absolute left-1/2 transform -translate-x-1/2 w-8 h-8 rounded-full bg-white border-4 border-primary z-20 hidden lg:block shadow-sm" />
                     
                     {/* Content card */}
                     <div className={`w-full lg:w-5/12 ${index % 2 === 0 ? 'lg:pe-12 lg:text-start' : 'lg:ps-12 lg:text-start'}`}>
@@ -412,7 +412,7 @@ export default function AboutPage() {
                             <IconComponent className="h-6 w-6" />
                           </div>
                           <div>
-                            <span className="text-xs font-extrabold text-[#219ebc] tracking-wider bg-cyan-50 px-2.5 py-1 rounded-md">
+                            <span className="text-xs font-extrabold text-primary tracking-wider bg-primary/5 px-2.5 py-1 rounded-md">
                               سال {event.year}
                             </span>
                             <h3 className="text-lg font-extrabold text-[#004e75] mt-1">{event.title}</h3>
@@ -436,7 +436,7 @@ export default function AboutPage() {
             <h2 className="text-3xl font-extrabold text-[#004e75]">
               با تیم رهبری ما آشنا شوید
             </h2>
-            <div className="h-1.5 w-24 bg-[#219ebc] mx-auto rounded-full" />
+            <div className="h-1.5 w-24 bg-primary mx-auto rounded-full" />
             <p className="text-slate-500 font-medium">
               متخصصان متعهدی که به سرآمدی و نوآوری آموزشی پایبند هستند
             </p>
@@ -470,7 +470,7 @@ export default function AboutPage() {
             <h2 className="text-3xl font-extrabold text-[#004e75]">
               پرسش‌های متداول
             </h2>
-            <div className="h-1.5 w-24 bg-[#219ebc] mx-auto rounded-full" />
+            <div className="h-1.5 w-24 bg-primary mx-auto rounded-full" />
             <p className="text-slate-500 font-medium">
               پاسخ‌های سریع به سوالات متداول درباره دوره‌ها، گواهینامه‌ها و موسسه جهت
             </p>
@@ -485,9 +485,9 @@ export default function AboutPage() {
               { q: "مدت زمان دوره‌ها چقدر است؟", a: "مدت زمان برنامه‌ها از کارگاه‌های کوتاه مهارتی (۱ تا ۴ هفته) تا دوره‌های جامع پیشرفته (بیش از ۹ هفته) متغیر است. جزئیات دقیق در صفحه هر دوره مشخص شده است." },
               { q: "چگونه گواهینامه دوره را دریافت کنم؟", a: "پس از تکمیل موفقیت‌آمیز تمام مباحث دوره و قبولی در ارزیابی نهایی، گواهینامه معتبر دیجیتال و فیزیکی شما صادر خواهد شد." }
             ].map((faq, index) => (
-              <div key={index} className="border border-slate-100 bg-white hover:border-[#219ebc] hover:shadow-md transition-all duration-300 rounded-3xl p-6">
+              <div key={index} className="border border-slate-100 bg-white hover:border-primary hover:shadow-md transition-all duration-300 rounded-3xl p-6">
                 <h3 className="text-base font-extrabold text-[#004e75] mb-2 flex items-center gap-2">
-                  <span className="w-1.5 h-1.5 bg-[#219ebc] rounded-full shrink-0" />
+                  <span className="w-1.5 h-1.5 bg-primary rounded-full shrink-0" />
                   {faq.q}
                 </h3>
                 <p className="text-sm text-slate-500 leading-relaxed font-medium ps-3.5">{faq.a}</p>
@@ -501,13 +501,13 @@ export default function AboutPage() {
       <section id="contact" className="py-20 bg-slate-50 border-t border-slate-100 scroll-mt-24">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center max-w-3xl mx-auto space-y-4 mb-16">
-            <Badge className="bg-blue-600 text-white hover:bg-blue-700 px-3 py-1 rounded-full text-xs font-semibold tracking-wide">
+            <Badge className="bg-primary text-white hover:bg-primary/90 px-3 py-1 rounded-full text-xs font-semibold tracking-wide">
               ارتباط با ما
             </Badge>
             <h2 className="text-3xl font-extrabold text-[#004e75]">
               با ما در تماس باشید
             </h2>
-            <div className="h-1.5 w-24 bg-[#219ebc] mx-auto rounded-full" />
+            <div className="h-1.5 w-24 bg-primary mx-auto rounded-full" />
             <p className="text-slate-500 font-medium">
               ما اینجا هستیم تا به شما در طول مسیر آموزشی‌تان کمک کنیم. برای هرگونه سوال، پشتیبانی یا اطلاعات با ما تماس بگیرید.
             </p>
@@ -532,7 +532,7 @@ export default function AboutPage() {
                         onChange={handleInputChange}
                         required
                         placeholder="مثال: علی رضایی"
-                        className="border-slate-200 bg-white focus:border-[#219ebc] focus:ring-[#219ebc] rounded-xl text-sm"
+                        className="border-slate-200 bg-white focus:border-primary focus:ring-primary rounded-xl text-sm"
                       />
                     </div>
                     <div className="space-y-2">
@@ -547,7 +547,7 @@ export default function AboutPage() {
                         onChange={handleInputChange}
                         required
                         placeholder="example@gmail.com"
-                        className="border-slate-200 bg-white focus:border-[#219ebc] focus:ring-[#219ebc] rounded-xl text-sm"
+                        className="border-slate-200 bg-white focus:border-primary focus:ring-primary rounded-xl text-sm"
                       />
                     </div>
                     <div className="space-y-2">
@@ -561,7 +561,7 @@ export default function AboutPage() {
                         value={formData.phone}
                         onChange={handleInputChange}
                         placeholder="مثال: ۰۹۱۲۳۴۵۶۷۸۹"
-                        className="border-slate-200 bg-white focus:border-[#219ebc] focus:ring-[#219ebc] rounded-xl text-sm"
+                        className="border-slate-200 bg-white focus:border-primary focus:ring-primary rounded-xl text-sm"
                       />
                     </div>
                   </div>
@@ -578,7 +578,7 @@ export default function AboutPage() {
                       onChange={handleInputChange}
                       required
                       placeholder="چگونه می‌توانیم به شما کمک کنیم؟"
-                      className="border-slate-200 bg-white focus:border-[#219ebc] focus:ring-[#219ebc] rounded-xl text-sm"
+                      className="border-slate-200 bg-white focus:border-primary focus:ring-primary rounded-xl text-sm"
                     />
                   </div>
                   
@@ -594,14 +594,14 @@ export default function AboutPage() {
                       required
                       placeholder="جزئیات پیام خود را اینجا بنویسید..."
                       rows={6}
-                      className="border-slate-200 bg-white focus:border-[#219ebc] focus:ring-[#219ebc] rounded-xl text-sm resize-none"
+                      className="border-slate-200 bg-white focus:border-primary focus:ring-primary rounded-xl text-sm resize-none"
                     />
                   </div>
                   
                   <Button
                     type="submit"
                     disabled={isSubmitting}
-                    className="w-full bg-[#219ebc] hover:bg-[#1a8da9] text-white py-6 rounded-2xl text-base font-extrabold shadow-lg shadow-cyan-500/20 transition-all hover:scale-[1.02] cursor-pointer"
+                    className="w-full bg-primary hover:bg-primary/90 text-white py-6 rounded-2xl text-base font-extrabold shadow-lg shadow-primary/20 transition-all hover:scale-[1.02] cursor-pointer"
                   >
                     {isSubmitting ? (
                       <div className="flex items-center gap-2 justify-center">
@@ -626,7 +626,7 @@ export default function AboutPage() {
                 <h3 className="text-lg font-extrabold text-[#004e75] border-b border-slate-100 pb-3">اطلاعات تماس</h3>
                 <div className="space-y-5">
                   <div className="flex items-start gap-4">
-                    <div className="p-2.5 rounded-xl bg-[#219ebc]/10 text-[#219ebc] shrink-0">
+                    <div className="p-2.5 rounded-xl bg-primary/10 text-primary shrink-0">
                       <MapPin className="h-5 w-5" />
                     </div>
                     <div>
@@ -638,7 +638,7 @@ export default function AboutPage() {
                   </div>
                   
                   <div className="flex items-start gap-4">
-                    <div className="p-2.5 rounded-xl bg-[#219ebc]/10 text-[#219ebc] shrink-0">
+                    <div className="p-2.5 rounded-xl bg-primary/10 text-primary shrink-0">
                       <Phone className="h-5 w-5" />
                     </div>
                     <div>
@@ -649,7 +649,7 @@ export default function AboutPage() {
                   </div>
                   
                   <div className="flex items-start gap-4">
-                    <div className="p-2.5 rounded-xl bg-[#219ebc]/10 text-[#219ebc] shrink-0">
+                    <div className="p-2.5 rounded-xl bg-primary/10 text-primary shrink-0">
                       <Mail className="h-5 w-5" />
                     </div>
                     <div>
@@ -660,7 +660,7 @@ export default function AboutPage() {
                   </div>
                   
                   <div className="flex items-start gap-4">
-                    <div className="p-2.5 rounded-xl bg-[#219ebc]/10 text-[#219ebc] shrink-0">
+                    <div className="p-2.5 rounded-xl bg-primary/10 text-primary shrink-0">
                       <Clock className="h-5 w-5" />
                     </div>
                     <div>
@@ -714,7 +714,7 @@ export default function AboutPage() {
             <h2 className="text-3xl font-extrabold text-[#004e75]">
               موقعیت ما روی نقشه
             </h2>
-            <div className="h-1.5 w-24 bg-[#219ebc] mx-auto rounded-full" />
+            <div className="h-1.5 w-24 bg-primary mx-auto rounded-full" />
             <p className="text-slate-500 font-medium">
               از پردیس ما در خرمشهر، خوزستان بازدید کنید
             </p>
@@ -751,7 +751,7 @@ export default function AboutPage() {
             <Link href="/courses">
               <Button
                 size="lg"
-                className="bg-yellow-400 hover:bg-yellow-300 text-blue-900 font-extrabold px-8 py-6 rounded-2xl transition-transform hover:scale-105 shadow-xl cursor-pointer"
+                className="bg-yellow-400 hover:bg-yellow-300 text-primary font-extrabold px-8 py-6 rounded-2xl transition-transform hover:scale-105 shadow-xl cursor-pointer"
               >
                 مشاهده دوره‌های ما
               </Button>
@@ -759,7 +759,7 @@ export default function AboutPage() {
             <Link href="#contact">
               <Button
                 size="lg"
-                className="bg-transparent border-2 border-white text-white hover:bg-white hover:text-blue-900 font-extrabold px-8 py-6 rounded-2xl transition-transform hover:scale-105 cursor-pointer"
+                className="bg-transparent border-2 border-white text-white hover:bg-white hover:text-primary font-extrabold px-8 py-6 rounded-2xl transition-transform hover:scale-105 cursor-pointer"
               >
                 تنظیم زمان بازدید
               </Button>

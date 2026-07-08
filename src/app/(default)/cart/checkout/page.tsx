@@ -50,9 +50,9 @@ function StepIndicator({ current }: { current: number }) {
               <div
                 className={`w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-xs font-extrabold transition-all duration-300 ${
                   isActive
-                    ? "bg-gradient-to-br from-[#004e75] to-[#219ebc] text-white shadow-lg shadow-[#219ebc]/30 scale-110"
+                    ? "bg-linear-to-br from-primary to-primary/70 text-white shadow-lg shadow-primary/30 scale-110"
                     : isDone
-                      ? "bg-[#219ebc] text-white"
+                      ? "bg-primary text-white"
                       : "bg-slate-100 text-slate-400"
                 }`}
               >
@@ -60,18 +60,18 @@ function StepIndicator({ current }: { current: number }) {
               </div>
               <span
                 className={`text-[11px] sm:text-xs font-bold hidden sm:block ${
-                  isActive ? "text-[#004e75]" : isDone ? "text-[#219ebc]" : "text-slate-400"
+                  isActive ? "text-primary" : isDone ? "text-primary" : "text-slate-400"
                 }`}
               >
                 {step.label}
               </span>
             </div>
             {i < 2 && (
-              <div className="w-8 sm:w-16 h-[2px] mx-1 rounded-full bg-slate-200 overflow-hidden">
+              <div className="w-8 sm:w-16 h-0.5 mx-1 rounded-full bg-slate-200 overflow-hidden">
                 {(isActive || isDone) && (
                   <div
                     className={`h-full rounded-full transition-all duration-500 ${
-                      isDone ? "w-full bg-[#219ebc]" : "w-1/2 bg-gradient-to-l from-[#219ebc] to-[#004e75] animate-pulse"
+                      isDone ? "w-full bg-primary" : "w-1/2 bg-linear-to-l from-primary/70 to-primary animate-pulse"
                     }`}
                   />
                 )}
@@ -111,7 +111,7 @@ function FormField({
   return (
     <div className="space-y-1.5">
       <label htmlFor={id} className="text-xs font-bold text-slate-600 flex items-center gap-1.5">
-        <Icon className="h-3.5 w-3.5 text-[#219ebc]" />
+        <Icon className="h-3.5 w-3.5 text-primary" />
         {label}
         {required && <span className="text-red-400">*</span>}
       </label>
@@ -125,7 +125,7 @@ function FormField({
         className={`w-full px-4 py-3 text-sm border rounded-xl focus:outline-none focus:ring-2 transition-all duration-200 font-medium bg-slate-50/50 ${
           error
             ? "border-red-300 focus:border-red-400 focus:ring-red-200"
-            : "border-slate-200 focus:border-[#219ebc] focus:ring-[#219ebc]/20"
+            : "border-slate-200 focus:border-primary focus:ring-primary/20"
         }`}
       />
       {error && (
@@ -330,7 +330,7 @@ export default function CheckoutPage() {
   /* ─── Loading / redirecting ─── */
   if (!hydrated || items.length === 0) {
     return (
-      <div className="min-h-screen pt-28 sm:pt-32 pb-20 bg-gradient-to-br from-slate-50 via-blue-50/40 to-indigo-50/50">
+      <div className="min-h-screen pt-28 sm:pt-32 pb-20 bg-linear-to-br from-slate-50 via-primary/5 to-primary/10">
         <title>اطلاعات پرداخت | جهت</title>
         <div className="container mx-auto px-4 max-w-6xl">
           <div className="flex items-center justify-center gap-3 mb-10">
@@ -362,20 +362,20 @@ export default function CheckoutPage() {
       <title>اطلاعات پرداخت | جهت</title>
 
       {/* Background */}
-      <div className="absolute inset-0 bg-gradient-to-br from-slate-50 via-blue-50/40 to-indigo-50/50 -z-20" />
-      <div className="absolute top-0 right-0 w-[600px] h-[600px] bg-gradient-to-br from-[#219ebc]/[0.07] to-transparent rounded-full blur-3xl -z-10 pointer-events-none" />
-      <div className="absolute bottom-0 left-0 w-[500px] h-[500px] bg-gradient-to-tr from-violet-500/[0.05] to-transparent rounded-full blur-3xl -z-10 pointer-events-none" />
+      <div className="absolute inset-0 bg-linear-to-br from-slate-50 via-primary/5 to-primary/10 -z-20" />
+      <div className="absolute top-0 right-0 w-150 h-150 bg-linear-to-br from-primary/[0.07] to-transparent rounded-full blur-3xl -z-10 pointer-events-none" />
+      <div className="absolute bottom-0 left-0 w-125 h-125 bg-linear-to-tr from-violet-500/5 to-transparent rounded-full blur-3xl -z-10 pointer-events-none" />
 
       <div className="container mx-auto px-4 sm:px-6 lg:px-8 max-w-6xl relative z-10">
         <StepIndicator current={2} />
 
         {/* Page header */}
         <div className="flex items-center gap-3 sm:gap-4 mb-8">
-          <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-br from-[#004e75] to-[#219ebc] flex items-center justify-center shadow-xl shadow-[#004e75]/20">
+          <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-linear-to-br from-primary to-primary/70 flex items-center justify-center shadow-xl shadow-primary/20">
             <CreditCard className="h-6 w-6 sm:h-7 sm:w-7 text-white" />
           </div>
           <div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold bg-gradient-to-l from-[#004e75] to-[#1a8da9] bg-clip-text text-transparent">
+            <h1 className="text-2xl sm:text-3xl font-extrabold bg-linear-to-l from-primary to-primary/70 bg-clip-text text-transparent">
               اطلاعات پرداخت
             </h1>
             <p className="text-xs sm:text-sm text-slate-500 font-medium mt-0.5">
@@ -390,8 +390,8 @@ export default function CheckoutPage() {
             {/* Personal info card */}
             <div className="bg-white/90 backdrop-blur-sm rounded-3xl border border-slate-100/80 shadow-sm p-5 sm:p-7 space-y-5">
               <div className="flex items-center gap-2 pb-2 border-b border-slate-100">
-                <User className="h-4.5 w-4.5 text-[#219ebc]" />
-                <h2 className="font-extrabold text-[#004e75] text-sm sm:text-base">اطلاعات شخصی</h2>
+                <User className="h-4.5 w-4.5 text-primary" />
+                <h2 className="font-extrabold text-primary text-sm sm:text-base">اطلاعات شخصی</h2>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -446,8 +446,8 @@ export default function CheckoutPage() {
             {hasProducts && (
               <div className="bg-white/90 backdrop-blur-sm rounded-3xl border border-slate-100/80 shadow-sm p-5 sm:p-7 space-y-5">
                 <div className="flex items-center gap-2 pb-2 border-b border-slate-100">
-                  <MapPin className="h-4.5 w-4.5 text-[#219ebc]" />
-                  <h2 className="font-extrabold text-[#004e75] text-sm sm:text-base">آدرس ارسال</h2>
+                  <MapPin className="h-4.5 w-4.5 text-primary" />
+                  <h2 className="font-extrabold text-primary text-sm sm:text-base">آدرس ارسال</h2>
                 </div>
 
                 <FormField
@@ -472,23 +472,23 @@ export default function CheckoutPage() {
             {/* Payment method info */}
             <div className="bg-white/90 backdrop-blur-sm rounded-3xl border border-slate-100/80 shadow-sm p-5 sm:p-7 space-y-4">
               <div className="flex items-center gap-2 pb-2 border-b border-slate-100">
-                <CreditCard className="h-4.5 w-4.5 text-[#219ebc]" />
-                <h2 className="font-extrabold text-[#004e75] text-sm sm:text-base">روش پرداخت</h2>
+                <CreditCard className="h-4.5 w-4.5 text-primary" />
+                <h2 className="font-extrabold text-primary text-sm sm:text-base">روش پرداخت</h2>
               </div>
 
               {/* Payment gateway card */}
-              <div className="bg-gradient-to-l from-[#004e75]/5 to-[#219ebc]/5 rounded-2xl p-4 border border-[#219ebc]/10 flex items-center gap-4">
+              <div className="bg-linear-to-l from-primary/5 to-primary/10 rounded-2xl p-4 border border-primary/10 flex items-center gap-4">
                 <div className="w-12 h-12 rounded-xl bg-white flex items-center justify-center shadow-sm border border-slate-100 overflow-hidden p-1.5">
                   <img src="/images/zarinpal.svg" alt="زرین‌پال" className="w-full h-full object-contain" />
                 </div>
                 <div className="flex-1">
-                  <p className="font-extrabold text-[#004e75] text-sm">درگاه پرداخت زرین‌پال</p>
+                  <p className="font-extrabold text-primary text-sm">درگاه پرداخت زرین‌پال</p>
                   <p className="text-[11px] text-slate-500 font-medium mt-0.5">
                     پرداخت امن با تمامی کارت‌های شتابی از طریق زرین‌پال
                   </p>
                 </div>
-                <div className="w-5 h-5 rounded-full border-2 border-[#219ebc] flex items-center justify-center">
-                  <div className="w-2.5 h-2.5 rounded-full bg-[#219ebc]" />
+                <div className="w-5 h-5 rounded-full border-2 border-primary flex items-center justify-center">
+                  <div className="w-2.5 h-2.5 rounded-full bg-primary" />
                 </div>
               </div>
 
@@ -503,7 +503,7 @@ export default function CheckoutPage() {
           <div className="lg:col-span-2 sticky top-28">
             <div className="bg-white/90 backdrop-blur-xl rounded-3xl border border-slate-100/80 shadow-2xl shadow-slate-200/40 overflow-hidden">
               {/* Header */}
-              <div className="relative bg-gradient-to-bl from-[#004e75] via-[#006d94] to-[#219ebc] px-6 py-5 text-white overflow-hidden">
+              <div className="relative bg-linear-to-bl from-primary via-primary/80 to-primary/60 px-6 py-5 text-white overflow-hidden">
                 <div className="absolute -top-6 -left-6 w-20 h-20 rounded-full bg-white/10 blur-md" />
                 <div className="absolute -bottom-4 -right-4 w-16 h-16 rounded-full bg-white/5 blur-lg" />
                 <div className="relative z-10">
@@ -511,7 +511,7 @@ export default function CheckoutPage() {
                     <Package className="h-5 w-5" />
                     خلاصه سفارش
                   </h2>
-                  <p className="text-xs text-cyan-100 mt-1 font-medium">
+                  <p className="text-xs text-white/75 mt-1 font-medium">
                     {totalItems.toLocaleString("fa-IR")} آیتم
                   </p>
                 </div>
@@ -533,7 +533,7 @@ export default function CheckoutPage() {
                           )}
                         </div>
                         <div className="flex-1 min-w-0">
-                          <p className="text-xs font-bold text-[#004e75] truncate">{item.title}</p>
+                          <p className="text-xs font-bold text-primary truncate">{item.title}</p>
                           <p className="text-[10px] text-slate-400 font-medium">
                             {item.quantity > 1 ? `${item.quantity} × ` : ""}
                             {((item.currency === "IRT" ? Math.floor(item.price / 10) : item.price) * item.quantity).toLocaleString("fa-IR")} تومان
@@ -575,9 +575,9 @@ export default function CheckoutPage() {
                     </div>
                   )}
 
-                  <div className="flex justify-between items-center bg-gradient-to-l from-[#004e75]/5 to-[#219ebc]/5 rounded-2xl px-4 py-3 border border-[#219ebc]/10">
-                    <span className="font-extrabold text-[#004e75] text-sm sm:text-base">قابل پرداخت</span>
-                    <span className="font-extrabold text-[#004e75] text-base sm:text-lg tabular-nums">
+                  <div className="flex justify-between items-center bg-linear-to-l from-primary/5 to-primary/10 rounded-2xl px-4 py-3 border border-primary/10">
+                    <span className="font-extrabold text-primary text-sm sm:text-base">قابل پرداخت</span>
+                    <span className="font-extrabold text-primary text-base sm:text-lg tabular-nums">
                       {(priceAfterDiscount / 10).toLocaleString("fa-IR")} تومان
                     </span>
                   </div>
@@ -587,7 +587,7 @@ export default function CheckoutPage() {
                   <Button
                     onClick={handleSubmit}
                     disabled={isSubmitting}
-                    className="w-full bg-gradient-to-l from-[#004e75] to-[#219ebc] hover:from-[#003d5c] hover:to-[#1a8da9] text-white font-extrabold py-6 rounded-2xl shadow-xl shadow-[#219ebc]/20 transition-all duration-300 hover:scale-[1.02] hover:shadow-2xl hover:shadow-[#219ebc]/30 text-base group disabled:opacity-70 disabled:hover:scale-100"
+                    className="w-full bg-linear-to-l from-primary to-primary/70 hover:from-primary/90 hover:to-primary/60 text-white font-extrabold py-6 rounded-2xl shadow-xl shadow-primary/20 transition-all duration-300 hover:scale-[1.02] hover:shadow-2xl hover:shadow-primary/30 text-base group disabled:opacity-70 disabled:hover:scale-100"
                   >
                     {isSubmitting ? (
                       <div className="flex items-center gap-2">
@@ -616,7 +616,7 @@ export default function CheckoutPage() {
                 )}
 
                 {/* Back to cart link */}
-                <Link href="/cart" className="flex items-center justify-center gap-1.5 text-xs text-slate-400 hover:text-[#219ebc] font-bold transition-colors">
+                <Link href="/cart" className="flex items-center justify-center gap-1.5 text-xs text-slate-400 hover:text-primary font-bold transition-colors">
                   <ChevronRight className="h-3.5 w-3.5" />
                   بازگشت به سبد خرید
                 </Link>
@@ -624,7 +624,7 @@ export default function CheckoutPage() {
                 {/* Trust badges */}
                 <div className="space-y-2 border-t border-slate-100 pt-4">
                   {[
-                    { icon: Shield, text: "پرداخت امن و رمزگذاری‌شده", color: "text-[#219ebc]" },
+                    { icon: Shield, text: "پرداخت امن و رمزگذاری‌شده", color: "text-primary" },
                     { icon: Zap, text: "دسترسی فوری بعد از پرداخت", color: "text-amber-500" },
                     { icon: Headphones, text: "پشتیبانی ۲۴/۷ آنلاین", color: "text-emerald-500" },
                   ].map((trust, idx) => (

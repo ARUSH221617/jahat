@@ -345,7 +345,7 @@ export default function HomePage() {
                   <Sparkles className="h-3.5 w-3.5 me-1.5 inline-block text-yellow-300" />
                   آکادمی رشد و پرورش استعدادهای جهت
                 </Badge>
-                <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold text-[#004e75] leading-tight font-sans">
+                <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-[#004e75] leading-tight font-sans">
                   یادگیری مهارت‌های کاربردی
                   <span className="text-primary block mt-2">
                     و ورود به بازار کار با جهت

@@ -41,23 +41,23 @@ function StepIndicator() {
             <div
               className={`w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-xs font-extrabold transition-all duration-300 ${
                 i === 2
-                  ? "bg-gradient-to-br from-[#004e75] to-[#219ebc] text-white shadow-lg shadow-[#219ebc]/30 scale-110"
-                  : "bg-[#219ebc] text-white"
+                  ? "bg-linear-to-br from-primary to-primary/70 text-white shadow-lg shadow-primary/30 scale-110"
+                  : "bg-primary text-white"
               }`}
             >
               {i < 2 ? <CheckCircle className="h-4 w-4" /> : i + 1}
             </div>
             <span
               className={`text-[11px] sm:text-xs font-bold hidden sm:block ${
-                i === 2 ? "text-[#004e75]" : "text-[#219ebc]"
+                i === 2 ? "text-primary" : "text-primary"
               }`}
             >
               {step.label}
             </span>
           </div>
           {i < 2 && (
-            <div className="w-8 sm:w-16 h-[2px] mx-1 rounded-full bg-[#219ebc] overflow-hidden">
-              <div className="h-full w-full bg-[#219ebc] rounded-full" />
+            <div className="w-8 sm:w-16 h-0.5 mx-1 rounded-full bg-primary overflow-hidden">
+              <div className="h-full w-full bg-primary rounded-full" />
             </div>
           )}
         </div>
@@ -68,7 +68,7 @@ function StepIndicator() {
 
 /* ─── Confetti particles ─── */
 function Confetti() {
-  const colors = ["#219ebc", "#004e75", "#f59e0b", "#8b5cf6", "#10b981", "#ef4444"];
+  const colors = ["#2d38c8", "#ffcb00", "#f59e0b", "#8b5cf6", "#10b981", "#ef4444"];
 
   return (
     <div className="absolute inset-0 overflow-hidden pointer-events-none -z-5">
@@ -220,7 +220,7 @@ function CompletePageInner() {
 
   if (!order) {
     return (
-      <div className="min-h-screen pt-28 sm:pt-32 pb-20 bg-gradient-to-br from-slate-50 via-blue-50/40 to-indigo-50/50">
+      <div className="min-h-screen pt-28 sm:pt-32 pb-20 bg-linear-to-br from-slate-50 via-primary/5 to-primary/10">
         <title>تکمیل خرید | جهت</title>
         <div className="container mx-auto px-4 max-w-3xl">
           <div className="flex items-center justify-center gap-3 mb-10">
@@ -250,9 +250,9 @@ function CompletePageInner() {
       <title>تکمیل خرید | جهت</title>
 
       {/* Background */}
-      <div className="absolute inset-0 bg-gradient-to-br from-slate-50 via-blue-50/40 to-indigo-50/50 -z-20" />
-      <div className="absolute top-0 right-0 w-[600px] h-[600px] bg-gradient-to-br from-[#219ebc]/[0.07] to-transparent rounded-full blur-3xl -z-10 pointer-events-none" />
-      <div className="absolute bottom-0 left-0 w-[500px] h-[500px] bg-gradient-to-tr from-emerald-500/[0.05] to-transparent rounded-full blur-3xl -z-10 pointer-events-none" />
+      <div className="absolute inset-0 bg-linear-to-br from-slate-50 via-primary/5 to-primary/10 -z-20" />
+      <div className="absolute top-0 right-0 w-150 h-150 bg-linear-to-br from-primary/[0.07] to-transparent rounded-full blur-3xl -z-10 pointer-events-none" />
+      <div className="absolute bottom-0 left-0 w-125 h-125 bg-linear-to-tr from-emerald-500/5 to-transparent rounded-full blur-3xl -z-10 pointer-events-none" />
 
       {/* Confetti */}
       {showConfetti && <Confetti />}
@@ -264,9 +264,9 @@ function CompletePageInner() {
         <div className="text-center mb-8 sm:mb-10">
           {/* Animated success icon */}
           <div className="relative w-24 h-24 sm:w-28 sm:h-28 mx-auto mb-6">
-            <div className="absolute inset-0 rounded-full bg-gradient-to-br from-emerald-100 to-green-50 animate-pulse" />
+            <div className="absolute inset-0 rounded-full bg-linear-to-br from-emerald-100 to-green-50 animate-pulse" />
             <div className="absolute inset-0 flex items-center justify-center">
-              <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-gradient-to-br from-emerald-400 to-green-500 flex items-center justify-center shadow-xl shadow-emerald-500/30">
+              <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-linear-to-br from-emerald-400 to-green-500 flex items-center justify-center shadow-xl shadow-emerald-500/30">
                 <CheckCircle className="h-8 w-8 sm:h-10 sm:w-10 text-white" />
               </div>
             </div>
@@ -276,7 +276,7 @@ function CompletePageInner() {
             </div>
           </div>
 
-          <h1 className="text-2xl sm:text-3xl font-extrabold bg-gradient-to-l from-emerald-600 to-green-500 bg-clip-text text-transparent mb-2">
+          <h1 className="text-2xl sm:text-3xl font-extrabold bg-linear-to-l from-emerald-600 to-green-500 bg-clip-text text-transparent mb-2">
             خرید شما با موفقیت انجام شد!
           </h1>
           <p className="text-slate-500 font-medium text-sm sm:text-base max-w-md mx-auto leading-relaxed">
@@ -289,7 +289,7 @@ function CompletePageInner() {
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
             <div className="text-center sm:text-right">
               <p className="text-xs text-slate-500 font-medium mb-1">کد پیگیری سفارش</p>
-              <p className="text-lg sm:text-xl font-extrabold text-[#004e75] tracking-wider font-mono" dir="ltr">
+              <p className="text-lg sm:text-xl font-extrabold text-primary tracking-wider font-mono" dir="ltr">
                 {trackingCode}
               </p>
             </div>
@@ -299,7 +299,7 @@ function CompletePageInner() {
               className={`border-2 rounded-xl font-bold transition-all duration-300 ${
                 copied
                   ? "border-emerald-300 text-emerald-600 bg-emerald-50"
-                  : "border-slate-200 text-slate-600 hover:border-[#219ebc] hover:text-[#219ebc]"
+                  : "border-slate-200 text-slate-600 hover:border-primary hover:text-primary"
               }`}
             >
               {copied ? (
@@ -319,7 +319,7 @@ function CompletePageInner() {
 
         {/* ─── Order details card ─── */}
         <div className="bg-white/90 backdrop-blur-sm rounded-3xl border border-slate-100/80 shadow-sm overflow-hidden mb-6">
-          <div className="relative bg-gradient-to-bl from-[#004e75] via-[#006d94] to-[#219ebc] px-6 py-5 text-white overflow-hidden">
+          <div className="relative bg-linear-to-bl from-primary via-primary/80 to-primary/60 px-6 py-5 text-white overflow-hidden">
             <div className="absolute -top-6 -left-6 w-20 h-20 rounded-full bg-white/10 blur-md" />
             <div className="relative z-10">
               <h2 className="font-extrabold text-base flex items-center gap-2">
@@ -344,13 +344,13 @@ function CompletePageInner() {
                         <TypeIcon className={`h-4 w-4 ${cfg.color}`} />
                       </div>
                       <div className="min-w-0">
-                        <p className="text-xs sm:text-sm font-bold text-[#004e75] truncate">{item.title}</p>
+                        <p className="text-xs sm:text-sm font-bold text-primary truncate">{item.title}</p>
                         <p className="text-[10px] text-slate-400 font-medium">
                           {cfg.label} {item.quantity > 1 ? `× ${item.quantity}` : ""}
                         </p>
                       </div>
                     </div>
-                    <span className="text-xs sm:text-sm font-extrabold text-[#004e75] tabular-nums whitespace-nowrap">
+                    <span className="text-xs sm:text-sm font-extrabold text-primary tabular-nums whitespace-nowrap">
                       {(unitPrice * item.quantity).toLocaleString("fa-IR")} تومان
                     </span>
                   </div>
@@ -389,7 +389,7 @@ function CompletePageInner() {
                 </div>
               )}
 
-              <div className="flex justify-between items-center bg-gradient-to-l from-emerald-500/5 to-green-500/5 rounded-2xl px-4 py-3 border border-emerald-100/50">
+              <div className="flex justify-between items-center bg-linear-to-l from-emerald-500/5 to-green-500/5 rounded-2xl px-4 py-3 border border-emerald-100/50">
                 <span className="font-extrabold text-emerald-700 text-sm sm:text-base">مبلغ پرداخت شده</span>
                 <span className="font-extrabold text-emerald-700 text-base sm:text-lg tabular-nums">
                   {(order.priceAfterDiscount / 10).toLocaleString("fa-IR")} تومان
@@ -406,7 +406,7 @@ function CompletePageInner() {
               <div className="w-10 h-10 rounded-xl bg-violet-50 flex items-center justify-center">
                 <GraduationCap className="h-5 w-5 text-violet-600" />
               </div>
-              <h3 className="font-extrabold text-[#004e75] text-sm">دوره‌های آموزشی</h3>
+              <h3 className="font-extrabold text-primary text-sm">دوره‌های آموزشی</h3>
               <p className="text-[11px] sm:text-xs text-slate-500 font-medium leading-relaxed">
                 دوره‌های خریداری شده بلافاصله در حساب شما فعال شده‌اند. وارد حساب کاربری شوید و شروع به یادگیری کنید.
               </p>
@@ -424,7 +424,7 @@ function CompletePageInner() {
               <div className="w-10 h-10 rounded-xl bg-amber-50 flex items-center justify-center">
                 <Package className="h-5 w-5 text-amber-600" />
               </div>
-              <h3 className="font-extrabold text-[#004e75] text-sm">ارسال محصولات</h3>
+              <h3 className="font-extrabold text-primary text-sm">ارسال محصولات</h3>
               <p className="text-[11px] sm:text-xs text-slate-500 font-medium leading-relaxed">
                 محصولات فیزیکی طی ۲ تا ۵ روز کاری ارسال خواهند شد. وضعیت ارسال از طریق پیامک اطلاع‌رسانی می‌شود.
               </p>
@@ -438,10 +438,10 @@ function CompletePageInner() {
           {!hasCourses && !hasProducts && (
             <>
               <div className="bg-white/90 backdrop-blur-sm rounded-3xl border border-slate-100/80 shadow-sm p-5 space-y-3">
-                <div className="w-10 h-10 rounded-xl bg-blue-50 flex items-center justify-center">
-                  <Download className="h-5 w-5 text-blue-600" />
+                <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center">
+                  <Download className="h-5 w-5 text-primary" />
                 </div>
-                <h3 className="font-extrabold text-[#004e75] text-sm">دانلود محصولات</h3>
+                <h3 className="font-extrabold text-primary text-sm">دانلود محصولات</h3>
                 <p className="text-[11px] sm:text-xs text-slate-500 font-medium leading-relaxed">
                   محصولات دیجیتال از طریق حساب کاربری قابل دانلود هستند.
                 </p>
@@ -450,7 +450,7 @@ function CompletePageInner() {
                 <div className="w-10 h-10 rounded-xl bg-emerald-50 flex items-center justify-center">
                   <Shield className="h-5 w-5 text-emerald-600" />
                 </div>
-                <h3 className="font-extrabold text-[#004e75] text-sm">پشتیبانی</h3>
+                <h3 className="font-extrabold text-primary text-sm">پشتیبانی</h3>
                 <p className="text-[11px] sm:text-xs text-slate-500 font-medium leading-relaxed">
                   در صورت هرگونه سوال، تیم پشتیبانی ۲۴/۷ در خدمت شماست.
                 </p>
@@ -462,7 +462,7 @@ function CompletePageInner() {
         {/* ─── Action buttons ─── */}
         <div className="flex flex-col sm:flex-row gap-3 justify-center">
           <Link href="/">
-            <Button className="bg-gradient-to-l from-[#004e75] to-[#219ebc] hover:from-[#003d5c] hover:to-[#1a8da9] text-white font-bold px-8 py-6 rounded-2xl shadow-xl shadow-[#219ebc]/20 transition-all duration-300 hover:scale-105 group">
+            <Button className="bg-linear-to-l from-primary to-primary/70 hover:from-primary/90 hover:to-primary/60 text-white font-bold px-8 py-6 rounded-2xl shadow-xl shadow-primary/20 transition-all duration-300 hover:scale-105 group">
               <Home className="h-5 w-5 me-2 transition-transform group-hover:scale-110" />
               بازگشت به صفحه اصلی
             </Button>
@@ -470,7 +470,7 @@ function CompletePageInner() {
           <Link href="/courses">
             <Button
               variant="outline"
-              className="border-2 border-[#004e75]/20 text-[#004e75] hover:bg-[#004e75]/5 hover:border-[#004e75]/40 font-bold px-8 py-6 rounded-2xl transition-all duration-300 hover:scale-105 group"
+              className="border-2 border-primary/20 text-primary hover:bg-primary/5 hover:border-primary/40 font-bold px-8 py-6 rounded-2xl transition-all duration-300 hover:scale-105 group"
             >
               مشاهده سایر دوره‌ها
               <ArrowLeft className="h-4 w-4 ms-2 rtl:rotate-180 transition-transform group-hover:-translate-x-1" />
@@ -481,10 +481,10 @@ function CompletePageInner() {
         {/* Support note */}
         <div className="mt-10 text-center">
           <div className="inline-flex items-center gap-2 bg-white/70 backdrop-blur-sm rounded-2xl border border-slate-100/80 px-5 py-3">
-            <Headphones className="h-4 w-4 text-[#219ebc]" />
+            <Headphones className="h-4 w-4 text-primary" />
             <p className="text-xs text-slate-500 font-medium">
               سوالی دارید؟{" "}
-              <Link href="/about#contact" className="text-[#219ebc] font-bold hover:underline">
+              <Link href="/about#contact" className="text-primary font-bold hover:underline">
                 با پشتیبانی تماس بگیرید
               </Link>
             </p>
@@ -498,8 +498,8 @@ function CompletePageInner() {
 export default function CompletePage() {
   return (
     <Suspense fallback={
-      <div className="min-h-screen pt-28 sm:pt-32 pb-20 bg-gradient-to-br from-slate-50 via-blue-50/40 to-indigo-50/50 flex items-center justify-center font-sans">
-        <div className="w-10 h-10 border-4 border-[#219ebc] border-t-transparent rounded-full animate-spin" />
+      <div className="min-h-screen pt-28 sm:pt-32 pb-20 bg-linear-to-br from-slate-50 via-primary/5 to-primary/10 flex items-center justify-center font-sans">
+        <div className="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin" />
       </div>
     }>
       <CompletePageInner />
