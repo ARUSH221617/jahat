@@ -325,10 +325,34 @@ export default function HomePage() {
       />
 
       {/* Hero Section */}
-      <section className="relative bg-linear-to-br from-blue-50 via-white to-indigo-50 pt-32 pb-16 lg:pt-40 lg:pb-24 overflow-hidden">
+      <section
+        className="relative h-dvh bg-linear-to-br from-blue-200 via-white to-indigo-200 pt-32 pb-20 lg:pt-40 lg:pb-24 overflow-hidden"
+        style={{
+          clipPath: "url(#inverted-corner-bottom-clip)",
+        }}
+      >
+        {/* SVG clip-path definition for rounded inverted corner */}
+        <svg className="absolute w-0 h-0">
+          <defs>
+            <clipPath
+              id="inverted-corner-bottom-clip"
+              clipPathUnits="objectBoundingBox"
+            >
+              <path d="M 0,0 L 1,0 L 1,0.86 Q 1,0.94 0.98,0.94 L 0.605,0.94 Q 0.585,0.94 0.57,0.958 L 0.555,0.976 Q 0.54,1 0.53,1 L 0.47,1 Q 0.46,1 0.445,0.976 L 0.43,0.958 Q 0.415,0.94 0.395,0.94 L 0.02,0.94 Q 0,0.94 0,0.86 L 0,0 Z" />
+            </clipPath>
+          </defs>
+        </svg>
         {/* Abstract decorative elements */}
         <div className="absolute top-0 right-1/4 w-96 h-96 bg-blue-400/5 rounded-full blur-3xl" />
         <div className="absolute bottom-10 left-10 w-72 h-72 bg-indigo-500/5 rounded-full blur-3xl" />
+        
+        {/* Mouse cursor indicator for scroll encouragement */}
+        <div className="absolute bottom-6 left-1/2 transform -translate-x-1/2 flex flex-col items-center gap-1 z-20">
+          <div className="w-6 h-10 border-2 border-primary rounded-full flex justify-center pt-2">
+            <div className="w-1.5 h-3 bg-primary rounded-full animate-bounce" />
+          </div>
+          <span className="text-[10px] font-bold text-primary tracking-wider uppercase">Scroll</span>
+        </div>
 
         <div className="container mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
@@ -341,17 +365,17 @@ export default function HomePage() {
               }`}
             >
               <div className="space-y-4">
-                <Badge className="bg-primary text-white hover:bg-primary/90 px-3 py-1 rounded-full text-xs font-semibold tracking-wide">
+                {/* <Badge className="bg-primary text-white hover:bg-primary/90 px-3 py-1 rounded-full text-xs font-semibold tracking-wide">
                   <Sparkles className="h-3.5 w-3.5 me-1.5 inline-block text-yellow-300" />
                   آکادمی رشد و پرورش استعدادهای جهت
-                </Badge>
-                <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-[#004e75] leading-tight font-sans">
+                </Badge> */}
+                <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-[#004e75] leading-tight font-sans">
                   یادگیری مهارت‌های کاربردی
                   <span className="text-primary block mt-2">
                     و ورود به بازار کار با جهت
                   </span>
                 </h1>
-                <p className="text-lg text-slate-600 leading-relaxed max-w-xl">
+                <p className="text-sm text-slate-600 leading-relaxed max-w-xl">
                   آموزش تخصصی مهارت‌های اداری (آفیس)، تایپ ده‌انگشتی، ویرایش عکس
                   و ویدیو، طراحی وب‌سایت و برنامه‌نویسی با رویکرد نخبگان‌پرور و
                   تجربه‌افزایی در پروژه‌های واقعی.
@@ -430,46 +454,59 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Stats Banner: Horizontal Blue Bar */}
-      <section className="bg-[#004e75] text-white py-6 shadow-lg relative z-20">
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-6 md:gap-4 divide-x divide-white/10 rtl:divide-x-reverse text-center">
-            <div className="space-y-1">
-              <div className="flex justify-center mb-1 text-cyan-400">
+      {/* Stats Banner: Horizontal Bar */}
+      <section className="px-4 sm:px-6 lg:px-8 py-20">
+        <div className="container rounded-2xl mx-auto max-w-4xl relative py-10 bg-linear-to-r from-blue-700 to-indigo-800 border border-cyan-400/30">
+          {/* Decorative elements */}
+          <div className="absolute top-0 right-0 w-64 h-64 bg-cyan-500/10 rounded-full blur-3xl" />
+          <div className="absolute bottom-0 left-0 w-48 h-48 bg-teal-500/10 rounded-full blur-3xl" />
+
+          {/* Main card with inverted corner */}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-6 md:gap-4 text-center">
+            <div>
+              <div className="flex justify-center mb-1 text-yellow-500">
                 <Users className="h-6 w-6" />
               </div>
-              <p className="text-2xl md:text-3xl font-extrabold">۱۰,۰۰۰+</p>
-              <p className="text-xs md:text-sm text-cyan-100">
+              <p className="text-2xl md:text-3xl font-extrabold text-white">
+                ۱۰,۰۰۰+
+              </p>
+              <p className="text-xs md:text-sm text-gray-300">
                 دانش‌آموزان موفق
               </p>
             </div>
 
-            <div className="space-y-1">
-              <div className="flex justify-center mb-1 text-cyan-400">
+            <div>
+              <div className="flex justify-center mb-1 text-yellow-500">
                 <BookOpen className="h-6 w-6" />
               </div>
-              <p className="text-2xl md:text-3xl font-extrabold">۵+</p>
-              <p className="text-xs md:text-sm text-cyan-100">
+              <p className="text-2xl md:text-3xl font-extrabold text-white">
+                ۵+
+              </p>
+              <p className="text-xs md:text-sm text-gray-300">
                 دوره‌های مهارتی و کاربردی
               </p>
             </div>
 
-            <div className="space-y-1">
-              <div className="flex justify-center mb-1 text-cyan-400">
+            <div>
+              <div className="flex justify-center mb-1 text-yellow-500">
                 <Clock className="h-6 w-6" />
               </div>
-              <p className="text-2xl md:text-3xl font-extrabold">۲۰۰+</p>
-              <p className="text-xs md:text-sm text-cyan-100">
+              <p className="text-2xl md:text-3xl font-extrabold text-white">
+                ۲۰۰+
+              </p>
+              <p className="text-xs md:text-sm text-gray-300">
                 ساعت آموزش ویدیویی
               </p>
             </div>
 
-            <div className="space-y-1">
-              <div className="flex justify-center mb-1 text-cyan-400">
-                <Star className="h-6 w-6 fill-cyan-400" />
+            <div>
+              <div className="flex justify-center mb-1 text-yellow-500">
+                <Star className="h-6 w-6" />
               </div>
-              <p className="text-2xl md:text-3xl font-extrabold">۹۹٪</p>
-              <p className="text-xs md:text-sm text-cyan-100">
+              <p className="text-2xl md:text-3xl font-extrabold text-white">
+                ۹۹٪
+              </p>
+              <p className="text-xs md:text-sm text-gray-300">
                 رضایت دانش‌آموزان
               </p>
             </div>
@@ -890,7 +927,7 @@ export default function HomePage() {
             <svg className="absolute w-0 h-0">
               <defs>
                 <clipPath
-                  id="inverted-corner-clip"
+                  id="inverted-corner-top-right-clip"
                   clipPathUnits="objectBoundingBox"
                 >
                   <path d="M 0.05,0 L 0.67,0 Q 0.70,0 0.72,0.024 L 0.735,0.042 Q 0.75,0.06 0.78,0.06 L 0.95,0.06 Q 1,0.06 1,0.14 L 1,0.92 Q 1,1 0.95,1 L 0.05,1 Q 0,1 0,0.92 L 0,0.08 Q 0,0 0.05,0 Z" />
@@ -902,7 +939,7 @@ export default function HomePage() {
             <div
               className="relative py-20 px-8 sm:px-12 text-center space-y-8 bg-linear-to-r from-blue-700 to-indigo-800 text-white overflow-hidden border border-cyan-400/30"
               style={{
-                clipPath: "url(#inverted-corner-clip)",
+                clipPath: "url(#inverted-corner-top-right-clip)",
               }}
             >
               {/* Decorative elements */}
