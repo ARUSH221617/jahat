@@ -14,6 +14,7 @@ import {
   TrendingUp,
 } from "lucide-react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 
 const COURSES_PER_PAGE = 9;
 
@@ -23,6 +24,7 @@ interface Course {
   description: string;
   category: string;
   level: string;
+  grade?: string | null;
   duration: string | null;
   price: number;
   currency?: string;
@@ -99,10 +101,22 @@ export default function CoursesList({
   initialCourses,
   totalCourses,
 }: CoursesListProps) {
+  const searchParams = useSearchParams();
+  const gradeParam = searchParams.get("grade");
+
   const [search, setSearch] = useState("");
   const [selectedLevel, setSelectedLevel] = useState("All");
   const [selectedCategory, setSelectedCategory] = useState("All");
+  const [selectedGrade, setSelectedGrade] = useState("All");
   const [visibleCount, setVisibleCount] = useState(COURSES_PER_PAGE);
+
+  useEffect(() => {
+    if (gradeParam) {
+      setSelectedGrade(gradeParam);
+    } else {
+      setSelectedGrade("All");
+    }
+  }, [gradeParam]);
 
   // Unique categories from data
   const categories = useMemo(() => {
@@ -126,8 +140,10 @@ export default function CoursesList({
       list = list.filter((c) => c.level === selectedLevel);
     if (selectedCategory !== "All")
       list = list.filter((c) => c.category === selectedCategory);
+    if (selectedGrade !== "All")
+      list = list.filter((c) => c.grade === selectedGrade);
     return list;
-  }, [initialCourses, search, selectedLevel, selectedCategory]);
+  }, [initialCourses, search, selectedLevel, selectedCategory, selectedGrade]);
 
   const visible = filtered.slice(0, visibleCount);
   const hasMore = visibleCount < filtered.length;
@@ -136,11 +152,12 @@ export default function CoursesList({
     setSearch("");
     setSelectedLevel("All");
     setSelectedCategory("All");
+    setSelectedGrade("All");
     setVisibleCount(COURSES_PER_PAGE);
   };
 
   const isFiltered =
-    search || selectedLevel !== "All" || selectedCategory !== "All";
+    search || selectedLevel !== "All" || selectedCategory !== "All" || selectedGrade !== "All";
 
   return (
     <div
@@ -241,6 +258,44 @@ export default function CoursesList({
                       {cat}
                     </FilterLink>
                   ))}
+              </div>
+            </div>
+
+            {/* Grades */}
+            <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+              <div className="px-5 py-4 border-b border-slate-50 flex items-center gap-2">
+                <GraduationCap className="h-4 w-4 text-primary" />
+                <h3 className="font-bold text-slate-800 text-sm">پایه تحصیلی</h3>
+              </div>
+              <div className="p-3 space-y-1">
+                <FilterLink
+                  active={selectedGrade === "All"}
+                  onClick={() => {
+                    setSelectedGrade("All");
+                    setVisibleCount(COURSES_PER_PAGE);
+                  }}
+                >
+                  همه پایه‌ها
+                </FilterLink>
+                {[
+                  { id: "grade-7", label: "پایه هفتم" },
+                  { id: "grade-8", label: "پایه هشتم" },
+                  { id: "grade-9", label: "پایه نهم" },
+                  { id: "grade-10", label: "پایه دهم" },
+                  { id: "grade-11", label: "پایه یازدهم" },
+                  { id: "grade-12", label: "پایه دوازدهم" },
+                ].map((g) => (
+                  <FilterLink
+                    key={g.id}
+                    active={selectedGrade === g.id}
+                    onClick={() => {
+                      setSelectedGrade(g.id);
+                      setVisibleCount(COURSES_PER_PAGE);
+                    }}
+                  >
+                    {g.label}
+                  </FilterLink>
+                ))}
               </div>
             </div>
 
@@ -346,6 +401,24 @@ export default function CoursesList({
                               {levelCfg.label}
                             </span>
                           </div>
+
+                          {/* Grade badge */}
+                          {course.grade && (
+                            <div className="absolute top-3 left-3">
+                              <span className="inline-flex items-center text-[11px] font-bold px-2.5 py-1 rounded-full bg-blue-600 text-white shadow-sm">
+                                {
+                                  {
+                                    "grade-7": "پایه هفتم",
+                                    "grade-8": "پایه هشتم",
+                                    "grade-9": "پایه نهم",
+                                    "grade-10": "پایه دهم",
+                                    "grade-11": "پایه یازدهم",
+                                    "grade-12": "پایه دوازدهم",
+                                  }[course.grade] || course.grade
+                                }
+                              </span>
+                            </div>
+                          )}
 
                           {/* Price badge */}
                           <div className="absolute bottom-3 left-3">

@@ -74,6 +74,7 @@ export async function GET(
       instructor: course.instructor,
       category: course.product.categories[0]?.name || "Unknown",
       level: course.level.name,
+      grade: course.grade,
       currency,
       createdAt: course.product.createdAt,
       updatedAt: course.product.updatedAt,

@@ -326,7 +326,7 @@ export default function HomePage() {
 
       {/* Hero Section */}
       <section
-        className="relative h-dvh bg-linear-to-br from-blue-200 via-white to-indigo-200 pt-32 pb-20 lg:pt-40 lg:pb-24 overflow-hidden"
+        className="relative min-h-dvh lg:h-dvh bg-linear-to-br from-blue-200 via-white to-indigo-200 pt-24 pb-28 lg:pt-40 lg:pb-24 overflow-hidden"
         style={{
           clipPath: "url(#inverted-corner-bottom-clip)",
         }}
@@ -345,20 +345,36 @@ export default function HomePage() {
         {/* Abstract decorative elements */}
         <div className="absolute top-0 right-1/4 w-96 h-96 bg-blue-400/5 rounded-full blur-3xl" />
         <div className="absolute bottom-10 left-10 w-72 h-72 bg-indigo-500/5 rounded-full blur-3xl" />
-        
+
         {/* Mouse cursor indicator for scroll encouragement */}
-        <div className="absolute bottom-6 left-1/2 transform -translate-x-1/2 flex flex-col items-center gap-1 z-20">
+        <div className="absolute bottom-6 left-1/2 transform -translate-x-1/2 flex flex-col items-center z-20">
           <div className="w-6 h-10 border-2 border-primary rounded-full flex justify-center pt-2">
             <div className="w-1.5 h-3 bg-primary rounded-full animate-bounce" />
           </div>
-          <span className="text-[10px] font-bold text-primary tracking-wider uppercase">Scroll</span>
         </div>
 
         <div className="container mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
+            {/* Geometry Illustration Image Container */}
+            <div
+              className={`relative flex justify-center transition-all duration-1000 delay-200 ${
+                isLoaded ? "opacity-100 scale-100" : "opacity-0 scale-95"
+              }`}
+            >
+              <div className="relative w-full max-w-60 sm:max-w-80 lg:max-w-120 aspect-square">
+                <Image
+                  src="/images/jahat-character.png"
+                  fill
+                  priority
+                  sizes="(max-width: 768px) 100vw, 480px"
+                  alt="دانش‌آموز در حال یادگیری مهارت‌های کامپیوتری و برنامه‌نویسی"
+                  className="object-cover"
+                />
+              </div>
+            </div>
             {/* Right-to-Left Layout: Text on the right/first, Image on the left (but in RTL, flow order starts right) */}
             <div
-              className={`space-y-8 order-last lg:order-first transition-all duration-1000 ${
+              className={`space-y-8 transition-all duration-1000 ${
                 isLoaded
                   ? "opacity-100 translate-y-0"
                   : "opacity-0 translate-y-10"
@@ -382,11 +398,11 @@ export default function HomePage() {
                 </p>
               </div>
 
-              <div className="flex flex-wrap gap-4">
+              <div className="flex flex-wrap gap-2 lg:gap-4 justify-center lg:justify-start">
                 <Link href="/courses">
                   <Button
                     size="lg"
-                    className="bg-primary hover:bg-primary/90 text-white font-bold px-8 py-6 rounded-2xl shadow-lg shadow-primary/20 transition-all hover:scale-105"
+                    className="text-white font-bold px-4 py-3 lg:px-8 lg:py-6 rounded-2xl shadow-lg shadow-primary/20 transition-all hover:scale-105"
                   >
                     <BookOpen className="me-2 h-5 w-5" />
                     مشاهده دوره‌های آموزشی
@@ -396,7 +412,7 @@ export default function HomePage() {
                   <Button
                     size="lg"
                     variant="outline"
-                    className="border-2 border-primary text-primary hover:bg-primary/10 hover:text-primary font-bold px-8 py-6 rounded-2xl transition-all hover:scale-105"
+                    className="border-2 border-primary text-primary hover:bg-primary/10 hover:text-primary font-bold px-4 py-3 lg:px-8 lg:py-6 rounded-2xl transition-all hover:scale-105"
                   >
                     درخواست مشاوره رایگان
                     <ArrowLeft className="ms-2 h-5 w-5 animate-pulse" />
@@ -405,7 +421,7 @@ export default function HomePage() {
               </div>
 
               {/* Trust Badge / Proof */}
-              <div className="pt-4 flex items-center gap-6 border-t border-slate-100">
+              <div className="pt-2 lg:pt-4 flex items-center gap-2 lg:gap-6 border-t border-slate-100">
                 <div className="flex -space-x-3 rtl:space-x-reverse">
                   {[1, 2, 3, 4].map((i) => (
                     <div
@@ -430,24 +446,6 @@ export default function HomePage() {
                     کسب مهارت‌های کاربردی و آمادگی برای ورود به بازار کار واقعی
                   </p>
                 </div>
-              </div>
-            </div>
-
-            {/* Geometry Illustration Image Container */}
-            <div
-              className={`relative flex justify-center order-first lg:order-last transition-all duration-1000 delay-200 ${
-                isLoaded ? "opacity-100 scale-100" : "opacity-0 scale-95"
-              }`}
-            >
-              <div className="relative w-full max-w-120 aspect-square">
-                <Image
-                  src="/images/jahat-character.png"
-                  fill
-                  priority
-                  sizes="(max-width: 768px) 100vw, 480px"
-                  alt="دانش‌آموز در حال یادگیری مهارت‌های کامپیوتری و برنامه‌نویسی"
-                  className="object-cover"
-                />
               </div>
             </div>
           </div>

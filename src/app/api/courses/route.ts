@@ -6,6 +6,7 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const category = searchParams.get('category');
     const search = searchParams.get('search');
+    const grade = searchParams.get('grade');
 
     // Build where clause
     const where: any = {};
@@ -22,6 +23,10 @@ export async function GET(request: NextRequest) {
       where.product = {
         categories: { some: { slug: category } }
       };
+    }
+
+    if (grade && grade !== 'All') {
+      where.grade = grade;
     }
 
     const courses = await db.course.findMany({
@@ -58,6 +63,7 @@ export async function GET(request: NextRequest) {
       instructor: course.instructor,
       category: course.product.categories[0]?.name || "Unknown",
       level: course.level.name,
+      grade: course.grade,
       currency,
       createdAt: course.product.createdAt,
       updatedAt: course.product.updatedAt,

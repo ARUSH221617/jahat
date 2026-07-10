@@ -3,82 +3,76 @@ generator client {
 }
 
 datasource db {
-  provider  = "postgresql"
+  provider = "postgresql"
 }
 
 model User {
-  id           String     @id @default(cuid())
+  id           String        @id @default(cuid())
   name         String?
-  email        String     @unique
+  email        String        @unique
   password     String
-  role         String     @default("user")
-  createdAt    DateTime   @default(now())
-  updatedAt    DateTime   @updatedAt
-  courses      Course[]
-  chats        Chat[]
-  documents    Document[]
-  suggestions  Suggestion[]
-  posts        Post[]
-  orders       Order[]
+  role         String        @default("user")
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
   certificates Certificate[]
+  chats        Chat[]
+  courses      Course[]
+  documents    Document[]
+  orders       Order[]
+  posts        Post[]
+  suggestions  Suggestion[]
 }
 
 model Product {
-  id          String   @id @default(cuid())
+  id          String            @id @default(cuid())
   title       String
-  slug        String?  @unique
+  slug        String?           @unique
   description String
-  price       Float    @default(0)
+  price       Float             @default(0)
   thumbnail   String
-  type        String   // "COURSE", "BOOK", "PODCAST", "BUNDLE"
-  popularity  Int      @default(0)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-
-  categories  ProductCategory[]
-  tags        ProductTag[]
-
-  courses     Course[]
+  type        String
+  popularity  Int               @default(0)
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
   books       Book[]
-  podcasts    Podcast[]
-
-  // Self-relation for bundles
-  bundleItems Product[] @relation("ProductBundles")
-  bundles     Product[] @relation("ProductBundles")
+  courses     Course[]
   orderItems  OrderItem[]
+  podcasts    Podcast[]
+  Product_A   Product[]         @relation("ProductBundles")
+  Product_B   Product[]         @relation("ProductBundles")
+  categories  ProductCategory[] @relation("ProductToProductCategory")
+  tags        ProductTag[]      @relation("ProductToProductTag")
 }
 
 model Course {
-  id            String   @id @default(cuid())
-  duration      String
-  instructorId  String
-  levelId       String
-  productId     String
-
-  product       Product      @relation(fields: [productId], references: [id], onDelete: Cascade)
-  instructor    User         @relation(fields: [instructorId], references: [id])
-  level         CourseLevel  @relation(fields: [levelId], references: [id])
-  certificates  Certificate[]
+  id           String        @id @default(cuid())
+  duration     String
+  instructorId String
+  levelId      String
+  productId    String
+  grade        String?
+  certificates Certificate[]
+  instructor   User          @relation(fields: [instructorId], references: [id])
+  level        CourseLevel   @relation(fields: [levelId], references: [id])
+  product      Product       @relation(fields: [productId], references: [id], onDelete: Cascade)
 }
 
 model Book {
-  id            String   @id @default(cuid())
-  author        String?
-  pages         Int?
-  pdfUrl        String?
-  productId     String
-  
-  product       Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  id        String  @id @default(cuid())
+  author    String?
+  pages     Int?
+  pdfUrl    String?
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
 }
 
 model Podcast {
-  id            String   @id @default(cuid())
-  host          String?
-  episodes      Int?
-  audioUrl      String?
-  productId     String
-  
-  product       Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  id        String  @id @default(cuid())
+  host      String?
+  episodes  Int?
+  audioUrl  String?
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
 }
 
 model ProductCategory {
@@ -86,24 +80,23 @@ model ProductCategory {
   name        String
   slug        String    @unique
   description String?
-  products    Product[]
+  products    Product[] @relation("ProductToProductCategory")
 }
 
 model ProductTag {
-  id          String    @id @default(cuid())
-  name        String
-  slug        String    @unique
-  products    Product[]
+  id       String    @id @default(cuid())
+  name     String
+  slug     String    @unique
+  products Product[] @relation("ProductToProductTag")
 }
 
 model CourseLevel {
-  id          String    @id @default(cuid())
+  id          String   @id @default(cuid())
   name        String
-  slug        String    @unique
+  slug        String   @unique
   description String?
   courses     Course[]
 }
-
 
 model Testimonial {
   id        String   @id @default(cuid())
@@ -127,17 +120,16 @@ model Contact {
 }
 
 model Chat {
-  id          String   @id @default(uuid())
-  createdAt   DateTime @default(now())
+  id          String    @id @default(uuid())
+  createdAt   DateTime  @default(now())
   title       String
   userId      String
-  visibility  String   @default("private")
+  visibility  String    @default("private")
   lastContext Json?
-
   user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   messages    Message[]
-  votes       Vote[]
   streams     Stream[]
+  votes       Vote[]
 }
 
 model Message {
@@ -147,7 +139,6 @@ model Message {
   parts       Json
   attachments Json?
   createdAt   DateTime @default(now())
-
   chat        Chat     @relation(fields: [chatId], references: [id], onDelete: Cascade)
   votes       Vote[]
 }
@@ -156,7 +147,6 @@ model Vote {
   chatId    String
   messageId String
   isUpvoted Boolean
-
   chat      Chat    @relation(fields: [chatId], references: [id], onDelete: Cascade)
   message   Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
 
@@ -164,13 +154,12 @@ model Vote {
 }
 
 model Document {
-  id        String   @default(uuid())
-  createdAt DateTime @default(now())
-  title     String
-  content   String?
-  kind      String   @default("text")
-  userId    String
-
+  id          String       @default(uuid())
+  createdAt   DateTime     @default(now())
+  title       String
+  content     String?
+  kind        String       @default("text")
+  userId      String
   user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   suggestions Suggestion[]
 
@@ -187,16 +176,14 @@ model Suggestion {
   isResolved        Boolean  @default(false)
   userId            String
   createdAt         DateTime @default(now())
-
-  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  document Document @relation(fields: [documentId, documentCreatedAt], references: [id, createdAt], onDelete: Cascade)
+  document          Document @relation(fields: [documentId, documentCreatedAt], references: [id, createdAt], onDelete: Cascade)
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model Stream {
   id        String   @id @default(uuid())
   chatId    String
   createdAt DateTime @default(now())
-
   chat      Chat     @relation(fields: [chatId], references: [id], onDelete: Cascade)
 }
 
@@ -206,38 +193,37 @@ model Setting {
 }
 
 model Post {
-  id              String    @id @default(cuid())
+  id              String     @id @default(cuid())
   title           String
-  slug            String    @unique
+  slug            String     @unique
   excerpt         String?
   content         String
   featuredImage   String?
-  published       Boolean   @default(false)
+  published       Boolean    @default(false)
   publishedAt     DateTime?
   metaTitle       String?
   metaDescription String?
   authorId        String
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
-
-  author     User       @relation(fields: [authorId], references: [id])
-  categories Category[]
-  tags       Tag[]
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+  author          User       @relation(fields: [authorId], references: [id])
+  categories      Category[] @relation("CategoryToPost")
+  tags            Tag[]      @relation("PostToTag")
 }
 
 model Category {
-  id          String   @id @default(cuid())
+  id          String  @id @default(cuid())
   name        String
-  slug        String?  @unique
+  slug        String? @unique
   description String?
-  posts       Post[]
+  posts       Post[]  @relation("CategoryToPost")
 }
 
 model Tag {
   id    String @id @default(cuid())
   name  String
   slug  String @unique
-  posts Post[]
+  posts Post[] @relation("PostToTag")
 }
 
 model Coupon {
@@ -253,34 +239,34 @@ model Coupon {
 }
 
 model Order {
-  id                  String      @id @default(cuid())
-  userId              String
-  user                User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  totalPrice          Float
-  discountAmount      Float       @default(0)
-  priceAfterDiscount  Float
-  couponCode          String?
-  status              String      @default("PENDING") // "SUCCESS", "FAILED", "PENDING"
-  firstName           String
-  lastName            String
-  phone               String
-  email               String?
-  address             String?
-  authority           String?
-  paymentRefId        String?
-  createdAt           DateTime    @default(now())
-  updatedAt           DateTime    @updatedAt
-  items               OrderItem[]
+  id                 String      @id @default(cuid())
+  userId             String
+  totalPrice         Float
+  discountAmount     Float       @default(0)
+  priceAfterDiscount Float
+  couponCode         String?
+  status             String      @default("PENDING")
+  firstName          String
+  lastName           String
+  phone              String
+  email              String?
+  address            String?
+  authority          String?
+  paymentRefId       String?
+  createdAt          DateTime    @default(now())
+  updatedAt          DateTime    @updatedAt
+  user               User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items              OrderItem[]
 }
 
 model OrderItem {
-  id        String   @id @default(cuid())
+  id        String  @id @default(cuid())
   orderId   String
-  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
   productId String
-  product   Product  @relation(fields: [productId], references: [id])
   quantity  Int
   price     Float
+  order     Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product   Product @relation(fields: [productId], references: [id])
 }
 
 model Certificate {
@@ -291,7 +277,6 @@ model Certificate {
   status        String   @default("valid")
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
-
-  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   course        Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }

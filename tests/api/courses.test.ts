@@ -11,6 +11,9 @@ jest.mock('@/lib/db', () => ({
     course: {
       findMany: jest.fn(),
     },
+    setting: {
+      findUnique: jest.fn().mockResolvedValue({ key: 'currency', value: 'IRR' }),
+    },
   },
 }));
 
@@ -24,38 +27,60 @@ jest.mock('next/headers', () => ({
 }));
 
 describe('GET /api/courses', () => {
-  it('should sort courses by popularity in descending order', async () => {
+  it('should fetch courses and support grade filtering', async () => {
     const mockCourses = [
-      { id: '1', title: 'Course A', popularity: 10 },
-      { id: '2', title: 'Course B', popularity: 30 },
-      { id: '3', title: 'Course C', popularity: 20 },
+      {
+        id: '1',
+        duration: '4 weeks',
+        instructorId: 'inst-1',
+        levelId: 'lvl-1',
+        productId: 'prod-1',
+        grade: 'grade-7',
+        product: {
+          id: 'prod-1',
+          title: 'Course A',
+          slug: 'course-a',
+          description: 'Description A',
+          price: 1000,
+          thumbnail: '/image-a.jpg',
+          type: 'COURSE',
+          categories: [{ id: 'cat-1', name: 'Technology', slug: 'technology' }],
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+        instructor: { name: 'Instructor A' },
+        level: { id: 'lvl-1', name: 'Beginner', slug: 'beginner' },
+      },
     ];
 
-    (db.course.findMany as jest.Mock).mockResolvedValue(mockCourses.sort((a, b) => b.popularity - a.popularity));
+    (db.course.findMany as jest.Mock).mockResolvedValue(mockCourses);
 
     // Construct the URL string directly
-    const url = 'http://localhost/api/courses?sortBy=popularity';
+    const url = 'http://localhost/api/courses?grade=grade-7';
     const request = new NextRequest(url);
 
     const response = await GET(request);
     const data = await response.json();
 
     expect(db.course.findMany).toHaveBeenCalledWith({
-      where: {},
-      orderBy: { popularity: 'desc' },
+      where: { grade: 'grade-7' },
+      orderBy: { product: { createdAt: 'desc' } },
       include: {
+        product: {
+          include: {
+            categories: true,
+          },
+        },
         instructor: {
-            select: {
-                name: true
-            }
-        }
-      }
+          select: {
+            name: true,
+          },
+        },
+        level: true,
+      },
     });
 
-    expect(data).toEqual([
-        { id: '2', title: 'Course B', popularity: 30 },
-        { id: '3', title: 'Course C', popularity: 20 },
-        { id: '1', title: 'Course A', popularity: 10 },
-    ]);
+    expect(data[0].title).toBe('Course A');
+    expect(data[0].grade).toBe('grade-7');
   });
 });

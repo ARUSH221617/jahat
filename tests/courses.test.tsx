@@ -1,5 +1,5 @@
 
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import CoursesPage from '../src/app/(default)/courses/page';
 
 // Mock the Dialog components
@@ -14,41 +14,60 @@ jest.mock('@/components/ui/dialog', () => ({
   DialogClose: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
 
-// Mock fetch
-global.fetch = jest.fn(() =>
-  Promise.resolve({
-    ok: true,
-    json: () =>
-      Promise.resolve([
+jest.mock('next/navigation', () => ({
+  useSearchParams: () => ({
+    get: jest.fn().mockReturnValue(null),
+  }),
+  useRouter: () => ({
+    push: jest.fn(),
+  }),
+}));
+
+// Mock the db
+jest.mock('@/lib/db', () => ({
+  db: {
+    course: {
+      findMany: jest.fn().mockResolvedValue([
         {
-          id: 1,
-          title: 'Test Course 1',
-          description: 'Test Description 1',
-          instructor: 'Test Instructor 1',
+          id: '1',
           duration: '4 weeks',
-          category: 'Technology',
-          level: 'Beginner',
-          thumbnail: '/test-image.jpg',
+          instructorId: 'inst-1',
+          levelId: 'lvl-1',
+          productId: 'prod-1',
+          grade: 'grade-7',
+          product: {
+            id: 'prod-1',
+            title: 'Test Course 1',
+            slug: 'test-course-1',
+            description: 'Test Description 1',
+            price: 1000,
+            thumbnail: '/test-image.jpg',
+            type: 'COURSE',
+            categories: [{ id: 'cat-1', name: 'Technology', slug: 'technology' }],
+          },
+          instructor: { name: 'Test Instructor 1' },
+          level: { id: 'lvl-1', name: 'Beginner', slug: 'beginner' },
         },
       ]),
-  })
-) as jest.Mock;
+    },
+    setting: {
+      findUnique: jest.fn().mockResolvedValue({ key: 'currency', value: 'IRR' }),
+    },
+  },
+}));
 
 describe('CoursesPage', () => {
-  beforeEach(() => {
-    (global.fetch as jest.Mock).mockClear();
-  });
-
   it('renders filters and courses', async () => {
-    render(<CoursesPage />);
+    const resolvedElement = await CoursesPage();
+    render(resolvedElement);
 
     await waitFor(() => {
         expect(screen.getByText('Test Course 1')).toBeInTheDocument();
     });
 
-    // Verify "View Details" button is enabled
-    const viewDetailsButtons = screen.getAllByText('View Details');
+    // Verify "مشاهده دوره" button is enabled
+    const viewDetailsButtons = screen.getAllByText('مشاهده دوره');
     const link = viewDetailsButtons[0].closest('a');
-    expect(link).toHaveAttribute('href', '/courses/1');
+    expect(link).toHaveAttribute('href', '/courses/test-course-1');
   });
 });

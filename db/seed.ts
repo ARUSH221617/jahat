@@ -97,12 +97,13 @@ async function main() {
         instructorId: data.instructorId,
         levelId: level.id,
         productId: product.id,
+        grade: data.grade || null,
       }
     });
   };
 
-  const courses = await Promise.all([
-    upsertCourse({
+  const courseData = [
+    {
       title: "آموزش جامع مهارت‌های اداری (آفیس)",
       slug: "office-skills-course",
       description: "یادگیری کاربردی نرم‌افزارهای Word، Excel و PowerPoint جهت آمادگی کامل برای ورود به بازار کار و انجام امور اداری.",
@@ -113,8 +114,9 @@ async function main() {
       instructorId: instructor1.id,
       thumbnail: "/api/placeholder/300/200",
       price: 1500000, // 1,500,000 Rials (150,000 Tomans)
-    }),
-    upsertCourse({
+      grade: "grade-7",
+    },
+    {
       title: "دوره تخصصی تایپ ده‌انگشتی سریع",
       slug: "touch-typing-course",
       description: "آموزش علمی و عملی تایپ سریع و ده‌انگشتی بدون نگاه کردن به کیبورد جهت افزایش چشمگیر سرعت و بهره‌وری کارهای روزمره.",
@@ -125,8 +127,9 @@ async function main() {
       instructorId: instructor2.id,
       thumbnail: "/api/placeholder/300/200",
       price: 800000, // 800,000 Rials
-    }),
-    upsertCourse({
+      grade: "grade-8",
+    },
+    {
       title: "ویرایش عکس و ویدیو با فتوشاپ و ابزارهای مرتبط",
       slug: "photoshop-video-editing-course",
       description: "تسلط بر نرم‌افزار محبوب فتوشاپ و اصول تدوین ویدیو جهت تولید محتوای بصری جذاب و خلاقانه برای وب و شبکه‌های اجتماعی.",
@@ -137,11 +140,12 @@ async function main() {
       instructorId: instructor3.id,
       thumbnail: "/api/placeholder/300/200",
       price: 2800000, // 2,800,000 Rials
-    }),
-    upsertCourse({
+      grade: "grade-9",
+    },
+    {
       title: "طراحی وب‌سایت و اصول برنامه‌نویسی مقدماتی",
       slug: "web-design-programming-course",
-      description: "آشنایی با مبانی وب، طراحی صفحات وب با HTML و CSS و یادگیری مفاهیم و منطق پایه‌ای برنامه‌نویسی به صورت گام‌به‌گام.",
+      description: "آشنایی با مبانی وب، طراحی صفحات وب با HTML و CSS و یادگیری مفاههم و منطق پایه‌ای برنامه‌نویسی به صورت گام‌به‌گام.",
       category: "برنامه‌نویسی و وب",
       categorySlug: "programming-web",
       level: "Beginner",
@@ -149,8 +153,9 @@ async function main() {
       instructorId: instructor4.id,
       thumbnail: "/api/placeholder/300/200",
       price: 3500000, // 3,500,000 Rials
-    }),
-    upsertCourse({
+      grade: "grade-10",
+    },
+    {
       title: "دوره کارآموزی و تجربه‌افزایی در اکوسیستم جهت",
       slug: "jahat-career-development-internship",
       description: "فرصت همکاری در پروژه‌های واقعی مؤسسه جهت، کسب تجربه عملی در بازار کار واقعی و ساخت رزومه کاری حرفه‌ای برای نخبگان برگزیده.",
@@ -161,8 +166,28 @@ async function main() {
       instructorId: instructor5.id,
       thumbnail: "/api/placeholder/300/200",
       price: 0, // Free (selection based)
-    }),
-  ]);
+      grade: "grade-11",
+    },
+    {
+      title: "دوره آمادگی کنکور و هدایت تحصیلی پایه دوازدهم",
+      slug: "grade-12-prep-course",
+      description: "برنامه‌ریزی، هدایت تحصیلی و آمادگی همه‌جانبه برای کنکور سراسری و امتحانات نهایی پایه دوازدهم.",
+      category: "توسعه شغلی",
+      categorySlug: "career-development",
+      level: "Advanced",
+      duration: "۱۶ هفته",
+      instructorId: instructor5.id,
+      thumbnail: "/api/placeholder/300/200",
+      price: 4500000,
+      grade: "grade-12",
+    },
+  ];
+
+  const courses = [];
+  for (const data of courseData) {
+    const course = await upsertCourse(data);
+    courses.push(course);
+  }
 
   console.log("Upserted courses count:", courses.length);
 
