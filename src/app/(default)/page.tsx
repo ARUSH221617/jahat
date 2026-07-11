@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { Button } from "@/components/ui/button";
@@ -210,6 +210,146 @@ const mathArticles = [
     readTime: "مطالعه ۴ دقیقه‌ای",
   },
 ];
+
+function CourseCard({ course }: { course: any }) {
+  const cardRef = useRef<HTMLDivElement>(null);
+  const badgeRef = useRef<HTMLDivElement>(null);
+  const [cardDims, setCardDims] = useState({ width: 300, height: 400 });
+  const [badgeWidth, setBadgeWidth] = useState(120);
+
+  useEffect(() => {
+    const card = cardRef.current;
+    if (!card) return;
+
+    const updateDimensions = () => {
+      setCardDims({
+        width: card.offsetWidth,
+        height: card.offsetHeight,
+      });
+      if (badgeRef.current) {
+        setBadgeWidth(badgeRef.current.offsetWidth);
+      }
+    };
+
+    updateDimensions();
+
+    const observer = new ResizeObserver(updateDimensions);
+    observer.observe(card);
+
+    return () => {
+      observer.disconnect();
+    };
+  }, [course.badge]);
+
+  const W = cardDims.width;
+  const H = cardDims.height;
+  const cutoutWidth = course.badge ? Math.min(badgeWidth + 24, W - 40) : 0;
+  const cutoutHeight = 38;
+  const r = 12; // corner radius
+
+  const pathD = course.badge
+    ? `M ${r},0
+       L ${W - cutoutWidth - r},0
+       Q ${W - cutoutWidth},0 ${W - cutoutWidth},${r}
+       L ${W - cutoutWidth},${cutoutHeight - r}
+       Q ${W - cutoutWidth},${cutoutHeight} ${W - cutoutWidth + r},${cutoutHeight}
+       L ${W - r},${cutoutHeight}
+       Q ${W},${cutoutHeight} ${W},${cutoutHeight + r}
+       L ${W},${H - r}
+       Q ${W},${H} ${W - r},${H}
+       L ${r},${H}
+       Q 0,${H} 0,${H - r}
+       L 0,${r}
+       Q 0,0 ${r},0
+       Z`
+    : `M ${r},0
+       L ${W - r},0
+       Q ${W},0 ${W},${r}
+       L ${W},${H - r}
+       Q ${W},${H} ${W - r},${H}
+       L ${r},${H}
+       Q 0,${H} 0,${H - r}
+       L 0,${r}
+       Q 0,0 ${r},0
+       Z`;
+
+  const clipPathId = `clip-path-${course.id}`;
+
+  return (
+    <div ref={cardRef} className="relative group flex flex-col h-full">
+      <svg className="absolute w-0 h-0">
+        <defs>
+          <clipPath id={clipPathId} clipPathUnits="userSpaceOnUse">
+            <path d={pathD} />
+          </clipPath>
+        </defs>
+      </svg>
+      <Card
+        className="overflow-hidden hover:shadow-2xl transition-all duration-300 border-slate-100 bg-white flex flex-col grow py-0"
+        style={{
+          clipPath: `url(#${clipPathId})`,
+        }}
+      >
+        <div className="relative aspect-video w-full overflow-hidden bg-slate-100">
+          <img
+            src={course.thumbnail}
+            alt={course.title}
+            className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+          />
+        </div>
+
+        <CardContent className="p-6 flex flex-col grow justify-between">
+          <div className="space-y-3">
+            <div className="flex items-center justify-between text-xs text-slate-400 font-semibold">
+              <span className="bg-slate-100 text-slate-600 px-2.5 py-1 rounded-md">
+                {course.level}
+              </span>
+              <span>{course.duration}</span>
+            </div>
+
+            <CardTitle className="text-lg font-extrabold text-[#004e75] leading-snug group-hover:text-primary transition-colors">
+              {course.title}
+            </CardTitle>
+
+            <div className="flex items-center gap-2 text-sm text-slate-500 pt-1">
+              <GraduationCap className="h-4.5 w-4.5 text-primary" />
+              <span className="font-bold">مدرس: {course.instructor}</span>
+            </div>
+          </div>
+
+          <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between">
+            <div className="text-right">
+              {course.originalPrice && (
+                <p className="text-xs text-slate-400 line-through font-medium">
+                  {course.originalPrice}
+                </p>
+              )}
+              <p className="text-base font-extrabold text-[#004e75]">
+                {course.price}
+              </p>
+            </div>
+
+            <Link href={`/courses/${course.slug || course.id}`}>
+              <Button className="bg-primary hover:bg-primary/90 text-white font-bold rounded-xl px-4 py-2 text-xs transition-colors">
+                ثبت‌نام دوره
+              </Button>
+            </Link>
+          </div>
+        </CardContent>
+      </Card>
+      {course.badge && (
+        <div ref={badgeRef} className="absolute top-1.5 right-3 z-10">
+          <Badge
+            variant={"default"}
+            className="px-3 py-1 text-xs font-bold rounded-lg"
+          >
+            {course.badge}
+          </Badge>
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function HomePage() {
   const [isLoaded, setIsLoaded] = useState(false);
@@ -583,81 +723,9 @@ export default function HomePage() {
             </Link>
           </div>
 
-          {/* SVG clip-path definition for rounded inverted corner */}
-          <svg className="absolute w-0 h-0">
-            <defs>
-              <clipPath
-                id="inverted-corner-top-right-product-card-clip"
-                clipPathUnits="objectBoundingBox"
-              >
-                <path d="M 0.05,0 L 0.67,0 Q 0.70,0 0.72,0.024 L 0.735,0.042 Q 0.75,0.06 0.78,0.06 L 0.95,0.06 Q 1,0.06 1,0.14 L 1,0.92 Q 1,1 0.95,1 L 0.05,1 Q 0,1 0,0.92 L 0,0.08 Q 0,0 0.05,0 Z" />
-              </clipPath>
-            </defs>
-          </svg>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
             {courses.map((course) => (
-              <div key={course.id} className="relative group flex flex-col h-full">
-                <Card
-                  className="overflow-hidden hover:shadow-2xl transition-all duration-300 border-slate-100 bg-white flex flex-col grow py-0"
-                  style={{
-                    clipPath: "url(#inverted-corner-top-right-product-card-clip)",
-                  }}
-                >
-                  <div className="relative aspect-video w-full overflow-hidden bg-slate-100">
-                    <img
-                      src={course.thumbnail}
-                      alt={course.title}
-                      className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                    />
-                  </div>
-
-                  <CardContent className="p-6 flex flex-col grow justify-between">
-                    <div className="space-y-3">
-                      <div className="flex items-center justify-between text-xs text-slate-400 font-semibold">
-                        <span className="bg-slate-100 text-slate-600 px-2.5 py-1 rounded-md">
-                          {course.level}
-                        </span>
-                        <span>{course.duration}</span>
-                      </div>
-
-                      <CardTitle className="text-lg font-extrabold text-[#004e75] leading-snug group-hover:text-primary transition-colors">
-                        {course.title}
-                      </CardTitle>
-
-                      <div className="flex items-center gap-2 text-sm text-slate-500 pt-1">
-                        <GraduationCap className="h-4.5 w-4.5 text-primary" />
-                        <span className="font-bold">
-                          مدرس: {course.instructor}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between">
-                      <div className="text-right">
-                        {course.originalPrice && (
-                          <p className="text-xs text-slate-400 line-through font-medium">
-                            {course.originalPrice}
-                          </p>
-                        )}
-                        <p className="text-base font-extrabold text-[#004e75]">
-                          {course.price}
-                        </p>
-                      </div>
-
-                      <Link href={`/courses/${course.slug || course.id}`}>
-                        <Button className="bg-primary hover:bg-primary/90 text-white font-bold rounded-xl px-4 py-2 text-xs transition-colors">
-                          ثبت‌نام دوره
-                        </Button>
-                      </Link>
-                    </div>
-                  </CardContent>
-                </Card>
-                {course.badge && (
-                  <div className="absolute top-0 right-0 z-10">
-                    <Badge variant={"default"} className="">{course.badge}</Badge>
-                  </div>
-                )}
-              </div>
+              <CourseCard key={course.id} course={course} />
             ))}
           </div>
         </div>
