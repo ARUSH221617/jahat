@@ -291,10 +291,12 @@ function CourseCard({ course }: { course: any }) {
         }}
       >
         <div className="relative aspect-video w-full overflow-hidden bg-slate-100">
-          <img
+          <Image
             src={course.thumbnail}
             alt={course.title}
-            className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+            fill
+            sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+            className="object-cover transition-transform duration-500 group-hover:scale-105"
           />
         </div>
 
@@ -775,35 +777,14 @@ export default function HomePage() {
       <section className="py-20 bg-slate-50">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-            {/* Left Column: Dark Video Player */}
+            {/* Left Column: Aparat Video Player */}
             <div className="lg:col-span-6 order-last lg:order-first">
-              <div className="relative aspect-video rounded-3xl overflow-hidden bg-slate-900 border border-slate-800 shadow-2xl flex items-center justify-center group cursor-pointer">
-                {/* Overlay pattern/image to simulate a video */}
-                <div
-                  className="absolute inset-0 bg-cover bg-center bg-no-repeat opacity-40 mix-blend-luminosity brightness-50"
-                  style={{
-                    backgroundImage: `url('/images/math_course_card.jpg')`,
-                  }}
+              <div className="relative w-full aspect-video rounded-3xl overflow-hidden shadow-2xl border border-slate-200 bg-slate-900">
+                <iframe
+                  src="https://www.aparat.com/video/video/embed/videohash/aaxo7z2/vt/frame?titleShow=true&recom=self"
+                  allowFullScreen
+                  className="absolute top-0 left-0 w-full h-full border-0"
                 />
-
-                {/* Mathematical floating graphics */}
-                <div className="absolute inset-0 bg-linear-to-tr from-blue-900/60 to-transparent z-0" />
-
-                {/* Glassmorphic Play Button */}
-                <div className="relative z-10 w-20 h-20 rounded-full bg-white/10 backdrop-blur-md border border-white/20 flex items-center justify-center shadow-2xl transition-all duration-300 group-hover:scale-110 group-hover:bg-white/20">
-                  <Play className="h-8 w-8 text-white fill-white -translate-x-px rtl:translate-x-px" />
-                </div>
-
-                {/* Simulated video interface */}
-                <div className="absolute bottom-4 left-4 right-4 z-10 flex items-center justify-between text-xs text-white/80 font-medium">
-                  <div className="flex items-center gap-2 bg-black/40 backdrop-blur-sm px-3 py-1.5 rounded-lg">
-                    <span className="w-2 h-2 rounded-full bg-red-500 animate-ping" />
-                    <span>پخش نمونه تدریس</span>
-                  </div>
-                  <span className="bg-black/40 backdrop-blur-sm px-2.5 py-1.5 rounded-lg">
-                    ۰۴:۱۲
-                  </span>
-                </div>
               </div>
             </div>
 
@@ -962,12 +943,14 @@ export default function HomePage() {
                 className="overflow-hidden hover:shadow-xl transition-all duration-300 border-slate-100 bg-white group flex flex-col h-full py-0"
               >
                 <div className="relative aspect-video w-full overflow-hidden bg-slate-100">
-                  <img
+                  <Image
                     src={article.image || "/images/math_course_card.jpg"}
                     alt={article.title}
-                    className="object-cover w-full h-full transition-transform duration-500 group-hover:scale-102"
+                    fill
+                    sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+                    className="object-cover transition-transform duration-500 group-hover:scale-102"
                   />
-                  <div className="absolute bottom-3 right-3 bg-white/95 backdrop-blur-sm text-slate-700 font-semibold rounded-lg px-2.5 py-1 text-[10px] shadow-sm">
+                  <div className="absolute bottom-3 right-3 bg-white/95 backdrop-blur-sm text-slate-700 font-semibold rounded-lg px-2.5 py-1 text-[10px] shadow-sm z-10">
                     {article.date}
                   </div>
                 </div>
