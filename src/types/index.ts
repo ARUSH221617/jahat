@@ -16,6 +16,8 @@ export interface Course {
   level: string;
   /** Duration of the course. */
   duration: string;
+  /** Grade of the course. */
+  grade?: string | null;
   /** Name of the instructor. */
   instructor: string;
   /** URL to the course thumbnail image. */

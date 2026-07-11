@@ -20,9 +20,7 @@ export async function GET(request: NextRequest) {
     }
 
     if (category && category !== 'All') {
-      where.product = {
-        categories: { some: { slug: category } }
-      };
+      where.category = { slug: category };
     }
 
     if (grade && grade !== 'All') {
@@ -33,17 +31,14 @@ export async function GET(request: NextRequest) {
       where,
       orderBy: { product: { createdAt: 'desc' } },
       include: {
-        product: {
-          include: {
-            categories: true,
-          }
-        },
+        product: true,
         instructor: {
           select: {
             name: true,
           }
         },
         level: true,
+        category: true,
       }
     });
 
@@ -61,7 +56,7 @@ export async function GET(request: NextRequest) {
       thumbnail: course.product.thumbnail,
       duration: course.duration,
       instructor: course.instructor,
-      category: course.product.categories[0]?.name || "Unknown",
+      category: course.category?.name || "Unknown",
       level: course.level.name,
       grade: course.grade,
       currency,

@@ -29,6 +29,7 @@ export const courseSchema = z.object({
   categoryId: z.string().min(1, "Category is required"),
   levelId: z.string().min(1, "Level is required"),
   duration: z.string().min(1, "Duration is required"),
+  gradeId: z.string().optional().nullable().or(z.literal("")),
   thumbnail: z.string().optional().or(z.literal("")),
   price: z.coerce.number().min(0).default(0),
   instructorId: z.string().min(1, "Instructor is required"),

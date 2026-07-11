@@ -21,12 +21,13 @@ export const createCourse = tool({
     category: z.string(),
     level: z.string(),
     duration: z.string(),
+    grade: z.string().optional().describe("Grade of the course (e.g. Grade 10, پایه دهم)"),
     price: z.number(),
     instructorId: z.string().describe("ID of the instructor (User ID)"),
     thumbnailPrompt: z.string().optional().describe("Prompt to generate a thumbnail image if no URL is provided"),
     thumbnailUrl: z.string().optional(),
   }),
-  execute: async ({ title, description, category: categoryName, level: levelName, duration, price, instructorId, thumbnailPrompt, thumbnailUrl }) => {
+  execute: async ({ title, description, category: categoryName, level: levelName, duration, grade, price, instructorId, thumbnailPrompt, thumbnailUrl }) => {
     await checkAdmin();
 
     let thumbnail = thumbnailUrl || "";
@@ -42,9 +43,9 @@ export const createCourse = tool({
     }
 
     try {
-        // 1. Get or create ProductCategory
+        // 1. Get or create CourseCategory
         const categorySlug = categoryName.toLowerCase().replace(/[^a-z0-9\u0600-\u06FF]+/gi, '-').replace(/^-+|-+$/g, '');
-        const categoryRecord = await db.productCategory.upsert({
+        const categoryRecord = await db.courseCategory.upsert({
           where: { slug: categorySlug },
           update: {},
           create: { name: categoryName, slug: categorySlug }
@@ -58,6 +59,18 @@ export const createCourse = tool({
           create: { name: levelName, slug: levelSlug }
         });
 
+        // 3.5. Get or create CourseGrade
+        let gradeRecordId: string | null = null;
+        if (grade) {
+          const gradeSlug = grade.toLowerCase().replace(/[^a-z0-9\u0600-\u06FF]+/gi, '-').replace(/^-+|-+$/g, '');
+          const gradeRecord = await db.courseGrade.upsert({
+            where: { slug: gradeSlug },
+            update: {},
+            create: { name: grade, slug: gradeSlug }
+          });
+          gradeRecordId = gradeRecord.id;
+        }
+
         // 3. Create Product
         const product = await db.product.create({
           data: {
@@ -66,7 +79,6 @@ export const createCourse = tool({
             price,
             thumbnail,
             type: "COURSE",
-            categories: { connect: { id: categoryRecord.id } }
           }
         });
 
@@ -77,11 +89,15 @@ export const createCourse = tool({
             instructorId,
             levelId: levelRecord.id,
             productId: product.id,
+            gradeId: gradeRecordId,
+            categoryId: categoryRecord.id,
           },
           include: {
             product: true,
             instructor: true,
             level: true,
+            grade: true,
+            category: true,
           }
         });
 
@@ -101,12 +117,13 @@ export const updateCourse = tool({
     category: z.string().optional(),
     level: z.string().optional(),
     duration: z.string().optional(),
+    grade: z.string().optional().describe("Grade of the course (e.g. Grade 10, پایه دهم)"),
     price: z.number().optional(),
     instructorId: z.string().optional(),
     thumbnailPrompt: z.string().optional(),
     thumbnailUrl: z.string().optional(),
   }),
-  execute: async ({ id, title, description, category: categoryName, level: levelName, duration, price, instructorId, thumbnailPrompt, thumbnailUrl }) => {
+  execute: async ({ id, title, description, category: categoryName, level: levelName, duration, grade, price, instructorId, thumbnailPrompt, thumbnailUrl }) => {
     await checkAdmin();
 
     try {
@@ -130,17 +147,15 @@ export const updateCourse = tool({
             }
         }
 
+        let categoryRecordId: string | undefined = undefined;
         if (categoryName) {
             const categorySlug = categoryName.toLowerCase().replace(/[^a-z0-9\u0600-\u06FF]+/gi, '-').replace(/^-+|-+$/g, '');
-            const categoryRecord = await db.productCategory.upsert({
+            const categoryRecord = await db.courseCategory.upsert({
               where: { slug: categorySlug },
               update: {},
               create: { name: categoryName, slug: categorySlug }
             });
-            productData.categories = {
-              set: [],
-              connect: [{ id: categoryRecord.id }]
-            };
+            categoryRecordId = categoryRecord.id;
         }
 
         // Update parent Product
@@ -152,6 +167,21 @@ export const updateCourse = tool({
         const courseData: any = {};
         if (duration) courseData.duration = duration;
         if (instructorId) courseData.instructorId = instructorId;
+        if (categoryRecordId) courseData.categoryId = categoryRecordId;
+        
+        if (grade !== undefined) {
+            if (grade === null || grade === "") {
+                courseData.gradeId = null;
+            } else {
+                const gradeSlug = grade.toLowerCase().replace(/[^a-z0-9\u0600-\u06FF]+/gi, '-').replace(/^-+|-+$/g, '');
+                const gradeRecord = await db.courseGrade.upsert({
+                  where: { slug: gradeSlug },
+                  update: {},
+                  create: { name: grade, slug: gradeSlug }
+                });
+                courseData.gradeId = gradeRecord.id;
+            }
+        }
 
         if (levelName) {
             const levelSlug = levelName.toLowerCase().replace(/[^a-z0-9\u0600-\u06FF]+/gi, '-').replace(/^-+|-+$/g, '');
@@ -171,6 +201,8 @@ export const updateCourse = tool({
               product: true,
               instructor: true,
               level: true,
+              grade: true,
+              category: true,
             }
         });
 
@@ -200,9 +232,8 @@ export const readCourses = tool({
       };
     }
     if (category) {
-      if (!where.product) where.product = {};
-      where.product.categories = {
-        some: { name: category }
+      where.category = {
+        name: category
       };
     }
 
@@ -210,13 +241,11 @@ export const readCourses = tool({
       where,
       take: limit,
       include: {
-        product: {
-          include: {
-            categories: true,
-          }
-        },
+        product: true,
         instructor: { select: { name: true, email: true } },
         level: true,
+        grade: true,
+        category: true,
       },
       orderBy: { product: { createdAt: "desc" } },
     });
@@ -228,8 +257,9 @@ export const readCourses = tool({
       price: c.product.price,
       thumbnail: c.product.thumbnail,
       duration: c.duration,
+      grade: c.grade?.name || null,
       instructor: c.instructor,
-      category: c.product.categories[0]?.name || "Unknown",
+      category: c.category?.name || "Unknown",
       level: c.level.name,
     }));
 

@@ -25,6 +25,7 @@ export interface CourseWithInstructor extends Omit<Course, 'instructor'> {
   currency?: string;
   categoryId?: string;
   levelId?: string;
+  gradeId?: string;
 }
 
 interface CoursesTableProps {
@@ -54,6 +55,11 @@ export const columns: ColumnDef<CourseWithInstructor>[] = [
   {
     accessorKey: "level",
     header: "Level",
+  },
+  {
+    accessorKey: "grade",
+    header: "Grade",
+    cell: ({ row }) => row.original.grade || "N/A"
   },
   {
     accessorKey: "price",
@@ -107,6 +113,11 @@ export function getCoursesColumns(onEdit?: (course: CourseWithInstructor) => voi
       key: 'level',
       title: 'Level',
       render: (course: CourseWithInstructor) => course.level
+    },
+    {
+      key: 'grade',
+      title: 'Grade',
+      render: (course: CourseWithInstructor) => course.grade || "N/A"
     },
     {
       key: 'price',

@@ -19,9 +19,10 @@ export default async function CoursesPage() {
   const rawCourses = await db.course.findMany({
     orderBy: { product: { createdAt: "desc" } },
     include: {
-      product: { include: { categories: true } },
+      product: true,
       instructor: { select: { name: true } },
       level: true,
+      category: true,
     }
   });
 
@@ -40,7 +41,7 @@ export default async function CoursesPage() {
       thumbnail: c.product.thumbnail,
       duration: c.duration,
       instructor: c.instructor?.name || "مدرس جهت",
-      category: c.product.categories[0]?.name || "مهارتی",
+      category: c.category?.name || "مهارتی",
       level: c.level.name,
       grade: c.grade,
       rating,

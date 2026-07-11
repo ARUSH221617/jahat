@@ -34,13 +34,11 @@ export async function GET(request: NextRequest) {
       take: limit,
       orderBy: { product: { createdAt: "desc" } },
       include: {
-        product: {
-          include: {
-            categories: true,
-          }
-        },
+        product: true,
         instructor: true,
         level: true,
+        grade: true,
+        category: true,
       },
     });
 
@@ -70,10 +68,12 @@ export async function GET(request: NextRequest) {
       price: c.product.price,
       thumbnail: c.product.thumbnail,
       duration: c.duration,
+      grade: c.grade?.name || null,
+      gradeId: c.gradeId || "",
       instructorId: c.instructorId,
       instructor: c.instructor,
-      category: c.product.categories[0]?.name || "Unknown",
-      categoryId: c.product.categories[0]?.id || "",
+      category: c.category?.name || "Unknown",
+      categoryId: c.categoryId || "",
       level: c.level.name,
       levelId: c.level.id,
       currency,
@@ -81,24 +81,18 @@ export async function GET(request: NextRequest) {
       updatedAt: c.product.updatedAt,
     }));
 
-    return new Response(
-      JSON.stringify({
-        courses: mappedCourses,
-        pagination: {
-          page,
-          limit,
-          totalCount,
-          totalPages: Math.ceil(totalCount / limit),
-        },
-      }),
-      { status: 200, headers: { "Content-Type": "application/json" } }
-    );
+    return NextResponse.json({
+      courses: mappedCourses,
+      pagination: {
+        page,
+        limit,
+        totalCount,
+        totalPages: Math.ceil(totalCount / limit),
+      },
+    });
   } catch (error) {
     console.error("Error fetching courses:", error);
-    return new Response(JSON.stringify({ error: "Failed to fetch courses" }), {
-      status: 500,
-      headers: { "Content-Type": "application/json" },
-    });
+    return NextResponse.json({ error: "Failed to fetch courses" }, { status: 500 });
   }
 }
 
@@ -124,7 +118,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { title, description, slug: rawSlug, instructorId, price, categoryId, levelId, duration, thumbnail } = result.data;
+    const { title, description, slug: rawSlug, instructorId, price, categoryId, levelId, duration, gradeId, thumbnail } = result.data;
 
     // Generate slug from title if not provided
     const slug = rawSlug?.trim()
@@ -140,7 +134,6 @@ export async function POST(request: NextRequest) {
         price,
         thumbnail: thumbnail || "",
         type: "COURSE",
-        categories: { connect: { id: categoryId } },
       }
     });
 
@@ -151,15 +144,15 @@ export async function POST(request: NextRequest) {
         instructorId,
         levelId,
         productId: product.id,
+        gradeId: gradeId || null,
+        categoryId: categoryId || null,
       },
       include: {
-        product: {
-          include: {
-            categories: true,
-          }
-        },
+        product: true,
         instructor: true,
         level: true,
+        grade: true,
+        category: true,
       }
     });
 
@@ -174,10 +167,12 @@ export async function POST(request: NextRequest) {
       price: course.product.price,
       thumbnail: course.product.thumbnail,
       duration: course.duration,
+      grade: course.grade?.name || null,
+      gradeId: course.gradeId || "",
       instructorId: course.instructorId,
       instructor: course.instructor,
-      category: course.product.categories[0]?.name || "Unknown",
-      categoryId: course.product.categories[0]?.id || "",
+      category: course.category?.name || "Unknown",
+      categoryId: course.categoryId || "",
       level: course.level.name,
       levelId: course.level.id,
       currency,
@@ -220,7 +215,7 @@ export async function PUT(request: NextRequest) {
       );
     }
 
-    const { id, title, description, slug: rawSlug, instructorId, price, categoryId, levelId, duration, thumbnail } = result.data;
+    const { id, title, description, slug: rawSlug, instructorId, price, categoryId, levelId, duration, gradeId, thumbnail } = result.data;
 
     // Fetch existing course to get productId and current product details
     const existingCourse = await db.course.findUnique({
@@ -249,10 +244,6 @@ export async function PUT(request: NextRequest) {
         description: description || undefined,
         price: price !== undefined ? price : undefined,
         thumbnail: thumbnail || undefined,
-        categories: categoryId ? {
-          set: [],
-          connect: [{ id: categoryId }]
-        } : undefined,
       }
     });
 
@@ -263,15 +254,15 @@ export async function PUT(request: NextRequest) {
         instructorId: instructorId || undefined,
         levelId: levelId || undefined,
         duration: duration || undefined,
+        gradeId: gradeId !== undefined ? (gradeId || null) : undefined,
+        categoryId: categoryId !== undefined ? (categoryId || null) : undefined,
       },
       include: {
-        product: {
-          include: {
-            categories: true,
-          }
-        },
+        product: true,
         instructor: true,
         level: true,
+        grade: true,
+        category: true,
       }
     });
 
@@ -286,10 +277,12 @@ export async function PUT(request: NextRequest) {
       price: updatedCourse.product.price,
       thumbnail: updatedCourse.product.thumbnail,
       duration: updatedCourse.duration,
+      grade: updatedCourse.grade?.name || null,
+      gradeId: updatedCourse.gradeId || "",
       instructorId: updatedCourse.instructorId,
       instructor: updatedCourse.instructor,
-      category: updatedCourse.product.categories[0]?.name || "Unknown",
-      categoryId: updatedCourse.product.categories[0]?.id || "",
+      category: updatedCourse.category?.name || "Unknown",
+      categoryId: updatedCourse.categoryId || "",
       level: updatedCourse.level.name,
       levelId: updatedCourse.level.id,
       currency,

@@ -45,6 +45,7 @@ export default function BooksPage() {
 
   // Category inline creation
   const [newCatName, setNewCatName] = useState("");
+  const [newCatSlug, setNewCatSlug] = useState("");
   const [isCreatingCat, setIsCreatingCat] = useState(false);
 
   useEffect(() => {
@@ -64,7 +65,7 @@ export default function BooksPage() {
 
     const fetchCategories = async () => {
       try {
-        const res = await fetch("/api/admin/product-categories");
+        const res = await fetch("/api/admin/book-categories");
         if (res.ok) setCategories(await res.json());
       } catch (error) {
         console.error("Error fetching categories:", error);
@@ -79,10 +80,10 @@ export default function BooksPage() {
     if (!newCatName.trim()) return;
     setIsCreatingCat(true);
     try {
-      const res = await fetch("/api/admin/product-categories", {
+      const res = await fetch("/api/admin/book-categories", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: newCatName }),
+        body: JSON.stringify({ name: newCatName, slug: newCatSlug }),
       });
       if (res.ok) {
         const newCat = await res.json();
@@ -90,6 +91,7 @@ export default function BooksPage() {
         setCategories((prev) => [...prev, newCat]);
         setFormData((prev) => ({ ...prev, categoryId: newCat.id }));
         setNewCatName("");
+        setNewCatSlug("");
       } else {
         toast.error("Failed to create category");
       }
@@ -388,8 +390,20 @@ export default function BooksPage() {
                           type="text"
                           className="w-full p-1 text-sm border rounded bg-background"
                           value={newCatName}
-                          onChange={(e) => setNewCatName(e.target.value)}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setNewCatName(val);
+                            setNewCatSlug(val.toLowerCase().replace(/[^a-z0-9\u0600-\u06FF]+/gi, '-').replace(/^-+|-+$/g, ''));
+                          }}
                           placeholder="e.g., کتاب دبیرستان"
+                        />
+                        <input
+                          type="text"
+                          className="w-full p-1 text-xs border rounded bg-background font-mono"
+                          value={newCatSlug}
+                          onChange={(e) => setNewCatSlug(e.target.value)}
+                          placeholder="Slug (e.g. highschool-books)"
+                          dir="ltr"
                         />
                         <Button
                           type="button"

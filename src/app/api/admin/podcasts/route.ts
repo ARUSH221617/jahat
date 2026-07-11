@@ -30,11 +30,8 @@ export async function GET(request: NextRequest) {
       take: limit,
       orderBy: { product: { createdAt: "desc" } },
       include: {
-        product: {
-          include: {
-            categories: true,
-          }
-        }
+        product: true,
+        category: true,
       },
     });
 
@@ -63,8 +60,8 @@ export async function GET(request: NextRequest) {
       host: p.host || "",
       episodes: p.episodes || 0,
       audioUrl: p.audioUrl || "",
-      category: p.product.categories[0]?.name || "Unknown",
-      categoryId: p.product.categories[0]?.id || "",
+      category: p.category?.name || "Unknown",
+      categoryId: p.categoryId || "",
       currency,
       createdAt: p.product.createdAt,
       updatedAt: p.product.updatedAt,
@@ -114,7 +111,6 @@ export async function POST(request: NextRequest) {
         price,
         thumbnail: thumbnail || "",
         type: "PODCAST",
-        categories: { connect: { id: categoryId } },
       }
     });
 
@@ -125,13 +121,11 @@ export async function POST(request: NextRequest) {
         episodes,
         audioUrl,
         productId: product.id,
+        categoryId: categoryId || null,
       },
       include: {
-        product: {
-          include: {
-            categories: true,
-          }
-        }
+        product: true,
+        category: true,
       }
     });
 
@@ -149,8 +143,8 @@ export async function POST(request: NextRequest) {
       host: podcast.host || "",
       episodes: podcast.episodes || 0,
       audioUrl: podcast.audioUrl || "",
-      category: podcast.product.categories[0]?.name || "Unknown",
-      categoryId: podcast.product.categories[0]?.id || "",
+      category: podcast.category?.name || "Unknown",
+      categoryId: podcast.categoryId || "",
       currency,
       createdAt: podcast.product.createdAt,
       updatedAt: podcast.product.updatedAt,
@@ -200,10 +194,6 @@ export async function PUT(request: NextRequest) {
         description: description || undefined,
         price: price !== undefined ? price : undefined,
         thumbnail: thumbnail || undefined,
-        categories: categoryId ? {
-          set: [],
-          connect: [{ id: categoryId }]
-        } : undefined,
       }
     });
 
@@ -214,13 +204,11 @@ export async function PUT(request: NextRequest) {
         host: host || undefined,
         episodes: episodes !== undefined ? episodes : undefined,
         audioUrl: audioUrl !== undefined ? audioUrl : undefined,
+        categoryId: categoryId !== undefined ? (categoryId || null) : undefined,
       },
       include: {
-        product: {
-          include: {
-            categories: true,
-          }
-        }
+        product: true,
+        category: true,
       }
     });
 
@@ -238,8 +226,8 @@ export async function PUT(request: NextRequest) {
       host: updatedPodcast.host || "",
       episodes: updatedPodcast.episodes || 0,
       audioUrl: updatedPodcast.audioUrl || "",
-      category: updatedPodcast.product.categories[0]?.name || "Unknown",
-      categoryId: updatedPodcast.product.categories[0]?.id || "",
+      category: updatedPodcast.category?.name || "Unknown",
+      categoryId: updatedPodcast.categoryId || "",
       currency,
       createdAt: updatedPodcast.product.createdAt,
       updatedAt: updatedPodcast.product.updatedAt,

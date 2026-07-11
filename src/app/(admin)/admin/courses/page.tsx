@@ -39,6 +39,7 @@ export default function CoursesPage() {
     instructorId: "",
     price: "",
     duration: "",
+    gradeId: "",
     thumbnail: "",
     categoryId: "",
     levelId: "",
@@ -51,14 +52,22 @@ export default function CoursesPage() {
   
   const [categories, setCategories] = useState<any[]>([]);
   const [levels, setLevels] = useState<any[]>([]);
+  const [grades, setGrades] = useState<any[]>([]);
 
   // Category inline creation
   const [newCatName, setNewCatName] = useState("");
+  const [newCatSlug, setNewCatSlug] = useState("");
   const [isCreatingCat, setIsCreatingCat] = useState(false);
 
   // Level inline creation
   const [newLevelName, setNewLevelName] = useState("");
+  const [newLevelSlug, setNewLevelSlug] = useState("");
   const [isCreatingLevel, setIsCreatingLevel] = useState(false);
+
+  // Grade inline creation
+  const [newGradeName, setNewGradeName] = useState("");
+  const [newGradeSlug, setNewGradeSlug] = useState("");
+  const [isCreatingGrade, setIsCreatingGrade] = useState(false);
 
   // Fetch instructors, categories, levels, and settings
   useEffect(() => {
@@ -88,32 +97,34 @@ export default function CoursesPage() {
       }
     };
 
-    const fetchCategoriesAndLevels = async () => {
+    const fetchCategoriesLevelsAndGrades = async () => {
       try {
-        const [catsRes, levelsRes] = await Promise.all([
-          fetch("/api/admin/product-categories"),
+        const [catsRes, levelsRes, gradesRes] = await Promise.all([
+          fetch("/api/admin/course-categories"),
           fetch("/api/admin/course-levels"),
+          fetch("/api/admin/course-grades"),
         ]);
         if (catsRes.ok) setCategories(await catsRes.json());
         if (levelsRes.ok) setLevels(await levelsRes.json());
+        if (gradesRes.ok) setGrades(await gradesRes.json());
       } catch (error) {
-        console.error("Error fetching categories or levels:", error);
+        console.error("Error fetching categories, levels or grades:", error);
       }
     };
 
     fetchInstructors();
     fetchSettings();
-    fetchCategoriesAndLevels();
+    fetchCategoriesLevelsAndGrades();
   }, [refreshTrigger]);
 
   const handleCreateCategory = async () => {
     if (!newCatName.trim()) return;
     setIsCreatingCat(true);
     try {
-      const res = await fetch("/api/admin/product-categories", {
+      const res = await fetch("/api/admin/course-categories", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: newCatName }),
+        body: JSON.stringify({ name: newCatName, slug: newCatSlug }),
       });
       if (res.ok) {
         const newCat = await res.json();
@@ -121,6 +132,7 @@ export default function CoursesPage() {
         setCategories((prev) => [...prev, newCat]);
         setFormData((prev) => ({ ...prev, categoryId: newCat.id }));
         setNewCatName("");
+        setNewCatSlug("");
       } else {
         toast.error("Failed to create category");
       }
@@ -138,7 +150,7 @@ export default function CoursesPage() {
       const res = await fetch("/api/admin/course-levels", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: newLevelName }),
+        body: JSON.stringify({ name: newLevelName, slug: newLevelSlug }),
       });
       if (res.ok) {
         const newLvl = await res.json();
@@ -146,6 +158,7 @@ export default function CoursesPage() {
         setLevels((prev) => [...prev, newLvl]);
         setFormData((prev) => ({ ...prev, levelId: newLvl.id }));
         setNewLevelName("");
+        setNewLevelSlug("");
       } else {
         toast.error("Failed to create level");
       }
@@ -153,6 +166,32 @@ export default function CoursesPage() {
       toast.error("Error creating level");
     } finally {
       setIsCreatingLevel(false);
+    }
+  };
+
+  const handleCreateGrade = async () => {
+    if (!newGradeName.trim()) return;
+    setIsCreatingGrade(true);
+    try {
+      const res = await fetch("/api/admin/course-grades", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: newGradeName, slug: newGradeSlug }),
+      });
+      if (res.ok) {
+        const newGrd = await res.json();
+        toast.success("Grade created successfully");
+        setGrades((prev) => [...prev, newGrd]);
+        setFormData((prev) => ({ ...prev, gradeId: newGrd.id }));
+        setNewGradeName("");
+        setNewGradeSlug("");
+      } else {
+        toast.error("Failed to create grade");
+      }
+    } catch (e) {
+      toast.error("Error creating grade");
+    } finally {
+      setIsCreatingGrade(false);
     }
   };
 
@@ -263,6 +302,7 @@ export default function CoursesPage() {
       instructorId: "",
       price: "",
       duration: "",
+      gradeId: "",
       thumbnail: "",
       categoryId: "",
       levelId: "",
@@ -281,6 +321,7 @@ export default function CoursesPage() {
       instructorId: course.instructor.id,
       price: course.price.toString(),
       duration: course.duration,
+      gradeId: course.gradeId || "",
       thumbnail: course.thumbnail || "",
       categoryId: course.categoryId || "",
       levelId: course.levelId || "",
@@ -322,6 +363,7 @@ export default function CoursesPage() {
         instructorId: "",
         price: "",
         duration: "",
+        gradeId: "",
         thumbnail: "",
         categoryId: "",
         levelId: "",
@@ -440,34 +482,34 @@ export default function CoursesPage() {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium mb-1">
-                    Price (IRR / ریال)
-                  </label>
-                  <input
-                    type="number"
-                    value={formData.price}
-                    onChange={(e) =>
-                      setFormData({ ...formData, price: e.target.value })
-                    }
-                    className="w-full p-2 border border-gray-300 rounded bg-background"
-                    placeholder="0"
-                    min="0"
-                    step="1"
-                  />
-                  {formData.price && !isNaN(parseFloat(formData.price)) && globalCurrency === "IRT" && (
-                    <p className="text-xs text-slate-500 mt-1">
-                      Equivalent: {(parseFloat(formData.price) / 10).toLocaleString()} تومان
-                    </p>
-                  )}
-                  {formErrors.price && (
-                    <p className="text-red-500 text-sm mt-1">
-                      {formErrors.price}
-                    </p>
-                  )}
-                </div>
+              <div>
+                <label className="block text-sm font-medium mb-1">
+                  Price (IRR / ریال)
+                </label>
+                <input
+                  type="number"
+                  value={formData.price}
+                  onChange={(e) =>
+                    setFormData({ ...formData, price: e.target.value })
+                  }
+                  className="w-full p-2 border border-gray-300 rounded bg-background"
+                  placeholder="0"
+                  min="0"
+                  step="1"
+                />
+                {formData.price && !isNaN(parseFloat(formData.price)) && globalCurrency === "IRT" && (
+                  <p className="text-xs text-slate-500 mt-1">
+                    Equivalent: {(parseFloat(formData.price) / 10).toLocaleString()} تومان
+                  </p>
+                )}
+                {formErrors.price && (
+                  <p className="text-red-500 text-sm mt-1">
+                    {formErrors.price}
+                  </p>
+                )}
+              </div>
 
+              <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium mb-1">
                     Duration
@@ -481,6 +523,61 @@ export default function CoursesPage() {
                     className="w-full p-2 border border-gray-300 rounded"
                     placeholder="e.g., 6 weeks, 40 hours"
                   />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium mb-1">
+                    Grade (پایه تحصیلی)
+                  </label>
+                  <div className="flex items-center gap-1">
+                    <div className="flex-1">
+                      <Combobox
+                        options={grades.map((g) => ({ label: g.name, value: g.id }))}
+                        value={formData.gradeId}
+                        onChange={(val) => setFormData({ ...formData, gradeId: val })}
+                        placeholder="Select grade..."
+                      />
+                    </div>
+                    <Popover>
+                      <PopoverTrigger asChild>
+                        <Button type="button" variant="outline" size="icon">
+                          <Plus className="h-4 w-4" />
+                        </Button>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-64 p-3 space-y-2">
+                        <label className="text-xs font-semibold">New Grade</label>
+                        <input
+                          type="text"
+                          className="w-full p-1 text-sm border rounded bg-background"
+                          value={newGradeName}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setNewGradeName(val);
+                            // Auto generate slug from name
+                            setNewGradeSlug(val.toLowerCase().replace(/[^a-z0-9\u0600-\u06FF]+/gi, '-').replace(/^-+|-+$/g, ''));
+                          }}
+                          placeholder="e.g., Grade 7, پایه هفتم"
+                        />
+                        <input
+                          type="text"
+                          className="w-full p-1 text-xs border rounded bg-background font-mono"
+                          value={newGradeSlug}
+                          onChange={(e) => setNewGradeSlug(e.target.value)}
+                          placeholder="Slug (e.g. grade-7)"
+                          dir="ltr"
+                        />
+                        <Button
+                          type="button"
+                          className="w-full text-xs h-7"
+                          size="sm"
+                          onClick={handleCreateGrade}
+                          disabled={isCreatingGrade}
+                        >
+                          {isCreatingGrade ? "Creating..." : "Create"}
+                        </Button>
+                      </PopoverContent>
+                    </Popover>
+                  </div>
                 </div>
               </div>
 
@@ -510,8 +607,20 @@ export default function CoursesPage() {
                           type="text"
                           className="w-full p-1 text-sm border rounded bg-background"
                           value={newCatName}
-                          onChange={(e) => setNewCatName(e.target.value)}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setNewCatName(val);
+                            setNewCatSlug(val.toLowerCase().replace(/[^a-z0-9\u0600-\u06FF]+/gi, '-').replace(/^-+|-+$/g, ''));
+                          }}
                           placeholder="e.g., طراحی وب"
+                        />
+                        <input
+                          type="text"
+                          className="w-full p-1 text-xs border rounded bg-background font-mono"
+                          value={newCatSlug}
+                          onChange={(e) => setNewCatSlug(e.target.value)}
+                          placeholder="Slug (e.g. web-design)"
+                          dir="ltr"
                         />
                         <Button
                           type="button"
@@ -557,8 +666,20 @@ export default function CoursesPage() {
                           type="text"
                           className="w-full p-1 text-sm border rounded bg-background"
                           value={newLevelName}
-                          onChange={(e) => setNewLevelName(e.target.value)}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setNewLevelName(val);
+                            setNewLevelSlug(val.toLowerCase().replace(/[^a-z0-9\u0600-\u06FF]+/gi, '-').replace(/^-+|-+$/g, ''));
+                          }}
                           placeholder="e.g., کلاس هفتم"
+                        />
+                        <input
+                          type="text"
+                          className="w-full p-1 text-xs border rounded bg-background font-mono"
+                          value={newLevelSlug}
+                          onChange={(e) => setNewLevelSlug(e.target.value)}
+                          placeholder="Slug (e.g. grade-7)"
+                          dir="ltr"
                         />
                         <Button
                           type="button"

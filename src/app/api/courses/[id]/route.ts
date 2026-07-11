@@ -13,17 +13,14 @@ export async function GET(
         id: id,
       },
       include: {
-        product: {
-          include: {
-            categories: true,
-          }
-        },
+        product: true,
         instructor: {
           select: {
             name: true,
           }
         },
         level: true,
+        category: true,
       }
     });
 
@@ -36,17 +33,14 @@ export async function GET(
           }
         },
         include: {
-          product: {
-            include: {
-              categories: true,
-            }
-          },
+          product: true,
           instructor: {
             select: {
               name: true,
             }
           },
           level: true,
+          category: true,
         }
       });
     }
@@ -72,7 +66,7 @@ export async function GET(
       thumbnail: course.product.thumbnail,
       duration: course.duration,
       instructor: course.instructor,
-      category: course.product.categories[0]?.name || "Unknown",
+      category: course.category?.name || "Unknown",
       level: course.level.name,
       grade: course.grade,
       currency,

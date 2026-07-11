@@ -16,7 +16,11 @@ async function main() {
   await db.podcast.deleteMany({});
   await db.product.deleteMany({});
   await db.productCategory.deleteMany({});
+  await db.courseCategory.deleteMany({});
+  await db.bookCategory.deleteMany({});
+  await db.podcastCategory.deleteMany({});
   await db.courseLevel.deleteMany({});
+  await db.courseGrade.deleteMany({});
   await db.user.deleteMany({});
 
   const hashedPassword = await bcrypt.hash("amir1386", 10);
@@ -49,9 +53,9 @@ async function main() {
   // Create sample courses
   // Helper to upsert course (checking by title and instructor)
   const upsertCourse = async (data: any) => {
-    // 1. Get or create ProductCategory
+    // 1. Get or create CourseCategory
     const categorySlug = data.categorySlug || data.category.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-    const category = await db.productCategory.upsert({
+    const category = await db.courseCategory.upsert({
       where: { slug: categorySlug },
       update: {},
       create: { name: data.category, slug: categorySlug },
@@ -86,9 +90,23 @@ async function main() {
         price: data.price || 0,
         thumbnail: data.thumbnail,
         type: "COURSE",
-        categories: { connect: { id: category.id } },
       }
     });
+
+    // 4.5. Get or create CourseGrade
+    let gradeId: string | null = null;
+    if (data.grade) {
+      const displayGrade = data.grade.startsWith("grade-")
+        ? `Grade ${data.grade.split("-")[1]}`
+        : data.grade;
+      const gradeSlug = data.grade.toLowerCase().replace(/[^a-z0-9\u0600-\u06FF]+/gi, '-').replace(/^-+|-+$/g, '');
+      const gradeRecord = await db.courseGrade.upsert({
+        where: { slug: gradeSlug },
+        update: {},
+        create: { name: displayGrade, slug: gradeSlug }
+      });
+      gradeId = gradeRecord.id;
+    }
 
     // 5. Create Course subtype
     return await db.course.create({
@@ -97,7 +115,8 @@ async function main() {
         instructorId: data.instructorId,
         levelId: level.id,
         productId: product.id,
-        grade: data.grade || null,
+        gradeId: gradeId,
+        categoryId: category.id,
       }
     });
   };
@@ -183,6 +202,17 @@ async function main() {
     },
   ];
 
+  // Explicitly seed baseline grades 7-9
+  const baselineGrades = ["Grade 7", "Grade 8", "Grade 9"];
+  for (const gradeName of baselineGrades) {
+    const slug = gradeName.toLowerCase().replace(/\s+/g, "-");
+    await db.courseGrade.upsert({
+      where: { slug },
+      update: {},
+      create: { name: gradeName, slug },
+    });
+  }
+
   const courses = [];
   for (const data of courseData) {
     const course = await upsertCourse(data);
@@ -194,7 +224,7 @@ async function main() {
   // Seed sample Books and Podcasts
   const bookCount = await db.product.count({ where: { type: "BOOK" } });
   if (bookCount === 0) {
-    const bookCategory = await db.productCategory.upsert({
+    const bookCategory = await db.bookCategory.upsert({
       where: { slug: "educational-books" },
       update: {},
       create: { name: "کتاب‌های آموزشی", slug: "educational-books" }
@@ -208,11 +238,11 @@ async function main() {
         price: 1200000, // 1,200,000 Rials
         thumbnail: "/api/placeholder/300/200",
         type: "BOOK",
-        categories: { connect: { id: bookCategory.id } },
         books: {
           create: {
             author: "استاد مرتضی احمدی",
             pages: 220,
+            categoryId: bookCategory.id,
           }
         }
       }
@@ -222,7 +252,7 @@ async function main() {
 
   const podcastCount = await db.product.count({ where: { type: "PODCAST" } });
   if (podcastCount === 0) {
-    const podcastCategory = await db.productCategory.upsert({
+    const podcastCategory = await db.podcastCategory.upsert({
       where: { slug: "education-podcasts" },
       update: {},
       create: { name: "پادکست‌های آموزشی", slug: "education-podcasts" }
@@ -236,11 +266,11 @@ async function main() {
         price: 0, // Free
         thumbnail: "/api/placeholder/300/200",
         type: "PODCAST",
-        categories: { connect: { id: podcastCategory.id } },
         podcasts: {
           create: {
             host: "استاد امین علوی",
             episodes: 1,
+            categoryId: podcastCategory.id,
           }
         }
       }

@@ -53,11 +53,14 @@ model Course {
   instructorId  String
   levelId       String
   productId     String
-  grade         String?
+  gradeId       String?
+  categoryId    String?
 
   product       Product      @relation(fields: [productId], references: [id], onDelete: Cascade)
   instructor    User         @relation(fields: [instructorId], references: [id])
   level         CourseLevel  @relation(fields: [levelId], references: [id])
+  grade         CourseGrade? @relation(fields: [gradeId], references: [id])
+  category      CourseCategory? @relation(fields: [categoryId], references: [id])
 }
 
 model Book {
@@ -66,8 +69,10 @@ model Book {
   pages         Int?
   pdfUrl        String?
   productId     String
+  categoryId    String?
   
   product       Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  category      BookCategory? @relation(fields: [categoryId], references: [id])
 }
 
 model Podcast {
@@ -76,8 +81,10 @@ model Podcast {
   episodes      Int?
   audioUrl      String?
   productId     String
+  categoryId    String?
   
   product       Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  category      PodcastCategory? @relation(fields: [categoryId], references: [id])
 }
 
 model ProductCategory {
@@ -101,6 +108,38 @@ model CourseLevel {
   slug        String    @unique
   description String?
   courses     Course[]
+}
+
+model CourseGrade {
+  id          String    @id @default(cuid())
+  name        String
+  slug        String    @unique
+  description String?
+  courses     Course[]
+}
+
+model CourseCategory {
+  id          String    @id @default(cuid())
+  name        String
+  slug        String    @unique
+  description String?
+  courses     Course[]
+}
+
+model BookCategory {
+  id          String    @id @default(cuid())
+  name        String
+  slug        String    @unique
+  description String?
+  books       Book[]
+}
+
+model PodcastCategory {
+  id          String    @id @default(cuid())
+  name        String
+  slug        String    @unique
+  description String?
+  podcasts    Podcast[]
 }
 
 

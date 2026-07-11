@@ -30,11 +30,8 @@ export async function GET(request: NextRequest) {
       take: limit,
       orderBy: { product: { createdAt: "desc" } },
       include: {
-        product: {
-          include: {
-            categories: true,
-          }
-        }
+        product: true,
+        category: true,
       },
     });
 
@@ -63,8 +60,8 @@ export async function GET(request: NextRequest) {
       author: b.author || "",
       pages: b.pages || 0,
       pdfUrl: b.pdfUrl || "",
-      category: b.product.categories[0]?.name || "Unknown",
-      categoryId: b.product.categories[0]?.id || "",
+      category: b.category?.name || "Unknown",
+      categoryId: b.categoryId || "",
       currency,
       createdAt: b.product.createdAt,
       updatedAt: b.product.updatedAt,
@@ -114,7 +111,6 @@ export async function POST(request: NextRequest) {
         price,
         thumbnail: thumbnail || "",
         type: "BOOK",
-        categories: { connect: { id: categoryId } },
       }
     });
 
@@ -125,13 +121,11 @@ export async function POST(request: NextRequest) {
         pages,
         pdfUrl,
         productId: product.id,
+        categoryId: categoryId || null,
       },
       include: {
-        product: {
-          include: {
-            categories: true,
-          }
-        }
+        product: true,
+        category: true,
       }
     });
 
@@ -149,8 +143,8 @@ export async function POST(request: NextRequest) {
       author: book.author || "",
       pages: book.pages || 0,
       pdfUrl: book.pdfUrl || "",
-      category: book.product.categories[0]?.name || "Unknown",
-      categoryId: book.product.categories[0]?.id || "",
+      category: book.category?.name || "Unknown",
+      categoryId: book.categoryId || "",
       currency,
       createdAt: book.product.createdAt,
       updatedAt: book.product.updatedAt,
@@ -200,10 +194,6 @@ export async function PUT(request: NextRequest) {
         description: description || undefined,
         price: price !== undefined ? price : undefined,
         thumbnail: thumbnail || undefined,
-        categories: categoryId ? {
-          set: [],
-          connect: [{ id: categoryId }]
-        } : undefined,
       }
     });
 
@@ -214,13 +204,11 @@ export async function PUT(request: NextRequest) {
         author: author || undefined,
         pages: pages !== undefined ? pages : undefined,
         pdfUrl: pdfUrl !== undefined ? pdfUrl : undefined,
+        categoryId: categoryId !== undefined ? (categoryId || null) : undefined,
       },
       include: {
-        product: {
-          include: {
-            categories: true,
-          }
-        }
+        product: true,
+        category: true,
       }
     });
 
@@ -238,8 +226,8 @@ export async function PUT(request: NextRequest) {
       author: updatedBook.author || "",
       pages: updatedBook.pages || 0,
       pdfUrl: updatedBook.pdfUrl || "",
-      category: updatedBook.product.categories[0]?.name || "Unknown",
-      categoryId: updatedBook.product.categories[0]?.id || "",
+      category: updatedBook.category?.name || "Unknown",
+      categoryId: updatedBook.categoryId || "",
       currency,
       createdAt: updatedBook.product.createdAt,
       updatedAt: updatedBook.product.updatedAt,
