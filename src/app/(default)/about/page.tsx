@@ -228,30 +228,13 @@ export default function AboutPage() {
             >
               <div className="relative w-full max-w-120 aspect-4/3 rounded-3xl overflow-hidden shadow-2xl bg-white border border-slate-100 p-4">
                 <Image
-                  src="/images/hero.png"
+                  src="/images/about_hero.jpg"
                   fill
                   priority
                   sizes="(max-width: 768px) 100vw, 480px"
                   alt="دانش‌آموزان در حال یادگیری در موسسه جهت"
                   className="object-cover rounded-2xl"
                 />
-
-                {/* Floating badge inside image container */}
-                <div className="absolute -bottom-2 -inset-s-2 bg-yellow-400 text-primary p-4 rounded-2xl shadow-xl border-2 border-white max-w-42.5 hidden sm:block">
-                  <div className="flex items-center gap-3">
-                    <div className="p-2 bg-white/55 rounded-xl">
-                      <Award className="h-6 w-6 text-primary" />
-                    </div>
-                    <div>
-                      <p className="font-extrabold text-sm leading-tight">
-                        ۲۰+ سال سابقه
-                      </p>
-                      <p className="text-[10px] text-primary/80 mt-0.5">
-                        درخشش در آموزش و مهارت
-                      </p>
-                    </div>
-                  </div>
-                </div>
               </div>
             </div>
           </div>
@@ -268,10 +251,10 @@ export default function AboutPage() {
                 <Badge className="bg-primary/10 text-primary hover:bg-primary/20 px-3 py-1 rounded-full text-xs font-semibold tracking-wide">
                   پیشینه ما
                 </Badge>
-                <h2 className="text-3xl font-extrabold text-[#004e75]">
+                <h2 className="text-3xl font-extrabold text-primary">
                   داستان ما
                 </h2>
-                <div className="h-1.5 w-24 bg-primary rounded-full" />
+                <div className="h-1.5 w-24 bg-accent rounded-full" />
               </div>
               <p className="text-base text-slate-600 leading-relaxed">
                 مؤسسه آموزشی جهت با چشم‌اندازی روشن برای ساخت یک محیط یادگیری نخبه‌پرور شکل گرفت: ایجاد مؤسسه‌ای در سطح جهانی که دانشجویان را توانمند ساخته و آینده جوانان بااستعداد را رقم می‌زند. آنچه با گروه کوچکی از دانش‌آموزان آغاز شد، اکنون به یک مرکز آموزشی پیشرو تبدیل شده است که سالانه به بیش از ۱,۲۰۰ شرکت‌کننده خدمت‌رسانی می‌کند.
@@ -305,7 +288,7 @@ export default function AboutPage() {
             {/* Story Image (Left Column in RTL) */}
             <div className="relative w-full aspect-video rounded-3xl overflow-hidden shadow-2xl bg-white border border-slate-100 p-2.5">
               <Image
-                src="/images/about.png"
+                src="/images/about_campus.jpg"
                 fill
                 sizes="(max-width: 1024px) 100vw, 600px"
                 alt="پردیس موسسه آموزشی جهت"
@@ -383,10 +366,10 @@ export default function AboutPage() {
       <section className="py-20 bg-white">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center max-w-3xl mx-auto space-y-4 mb-16">
-            <h2 className="text-3xl font-extrabold text-[#004e75]">
+            <h2 className="text-3xl font-extrabold text-primary">
               مسیر توسعه ما در گذر زمان
             </h2>
-            <div className="h-1.5 w-24 bg-primary mx-auto rounded-full" />
+            <div className="h-1.5 w-24 bg-accent mx-auto rounded-full" />
             <p className="text-slate-500 font-medium">
               نقاط عطف کلیدی که موسسه ما را شکل داده و دستاوردهای ما را تعریف کرده‌اند
             </p>
@@ -433,10 +416,10 @@ export default function AboutPage() {
       <section className="py-20 bg-slate-50">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center max-w-3xl mx-auto space-y-4 mb-16">
-            <h2 className="text-3xl font-extrabold text-[#004e75]">
+            <h2 className="text-3xl font-extrabold text-primary">
               با تیم رهبری ما آشنا شوید
             </h2>
-            <div className="h-1.5 w-24 bg-primary mx-auto rounded-full" />
+            <div className="h-1.5 w-24 bg-accent mx-auto rounded-full" />
             <p className="text-slate-500 font-medium">
               متخصصان متعهدی که به سرآمدی و نوآوری آموزشی پایبند هستند
             </p>
@@ -467,10 +450,10 @@ export default function AboutPage() {
       <section className="py-20 bg-white border-t border-slate-100">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center max-w-3xl mx-auto space-y-4 mb-16">
-            <h2 className="text-3xl font-extrabold text-[#004e75]">
+            <h2 className="text-3xl font-extrabold text-primary">
               پرسش‌های متداول
             </h2>
-            <div className="h-1.5 w-24 bg-primary mx-auto rounded-full" />
+            <div className="h-1.5 w-24 bg-accent mx-auto rounded-full" />
             <p className="text-slate-500 font-medium">
               پاسخ‌های سریع به سوالات متداول درباره دوره‌ها، گواهینامه‌ها و موسسه جهت
             </p>
@@ -504,10 +487,10 @@ export default function AboutPage() {
             <Badge className="bg-primary text-white hover:bg-primary/90 px-3 py-1 rounded-full text-xs font-semibold tracking-wide">
               ارتباط با ما
             </Badge>
-            <h2 className="text-3xl font-extrabold text-[#004e75]">
+            <h2 className="text-3xl font-extrabold text-primary">
               با ما در تماس باشید
             </h2>
-            <div className="h-1.5 w-24 bg-primary mx-auto rounded-full" />
+            <div className="h-1.5 w-24 bg-accent mx-auto rounded-full" />
             <p className="text-slate-500 font-medium">
               ما اینجا هستیم تا به شما در طول مسیر آموزشی‌تان کمک کنیم. برای هرگونه سوال، پشتیبانی یا اطلاعات با ما تماس بگیرید.
             </p>
@@ -711,10 +694,10 @@ export default function AboutPage() {
       <section className="py-20 bg-white border-t border-slate-100">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center max-w-3xl mx-auto space-y-4 mb-12">
-            <h2 className="text-3xl font-extrabold text-[#004e75]">
+            <h2 className="text-3xl font-extrabold text-primary">
               موقعیت ما روی نقشه
             </h2>
-            <div className="h-1.5 w-24 bg-primary mx-auto rounded-full" />
+            <div className="h-1.5 w-24 bg-accent mx-auto rounded-full" />
             <p className="text-slate-500 font-medium">
               از پردیس ما در خرمشهر، خوزستان بازدید کنید
             </p>
@@ -736,34 +719,61 @@ export default function AboutPage() {
       </section>
 
       {/* Call to Action */}
-      <section className="py-20 bg-linear-to-r from-blue-700 to-indigo-800 text-white relative overflow-hidden">
-        {/* Background glow overlay */}
-        <div className="absolute inset-0 bg-radial-gradient from-white/10 to-transparent opacity-50" />
+      <section className="py-12">
+        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="relative mx-auto max-w-4xl">
+            {/* SVG clip-path definition for rounded inverted corner */}
+            <svg className="absolute w-0 h-0">
+              <defs>
+                <clipPath
+                  id="inverted-corner-top-right-clip"
+                  clipPathUnits="objectBoundingBox"
+                >
+                  <path d="M 0.05,0 L 0.67,0 Q 0.70,0 0.72,0.024 L 0.735,0.042 Q 0.75,0.06 0.78,0.06 L 0.95,0.06 Q 1,0.06 1,0.14 L 1,0.92 Q 1,1 0.95,1 L 0.05,1 Q 0,1 0,0.92 L 0,0.08 Q 0,0 0.05,0 Z" />
+                </clipPath>
+              </defs>
+            </svg>
 
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8 text-center relative z-10 space-y-8">
-          <h2 className="text-3xl sm:text-4xl font-extrabold max-w-2xl mx-auto leading-tight">
-            به میراث سرآمدی ما بپیوندید
-          </h2>
-          <p className="text-lg text-blue-100 max-w-xl mx-auto">
-            عضوی از جامعه‌ای شوید که آینده آموزش را شکل می‌دهد و مسیرهای شغلی واقعی می‌سازد.
-          </p>
-          <div className="flex flex-col sm:flex-row gap-4 justify-center">
-            <Link href="/courses">
-              <Button
-                size="lg"
-                className="bg-yellow-400 hover:bg-yellow-300 text-primary font-extrabold px-8 py-6 rounded-2xl transition-transform hover:scale-105 shadow-xl cursor-pointer"
-              >
-                مشاهده دوره‌های ما
-              </Button>
-            </Link>
-            <Link href="#contact">
-              <Button
-                size="lg"
-                className="bg-transparent border-2 border-white text-white hover:bg-white hover:text-primary font-extrabold px-8 py-6 rounded-2xl transition-transform hover:scale-105 cursor-pointer"
-              >
-                تنظیم زمان بازدید
-              </Button>
-            </Link>
+            {/* Main card with inverted corner */}
+            <div
+              className="relative py-20 px-8 sm:px-12 text-center space-y-8 bg-linear-to-r from-blue-700 to-indigo-800 text-white overflow-hidden border border-cyan-400/30"
+              style={{
+                clipPath: "url(#inverted-corner-top-right-clip)",
+              }}
+            >
+              {/* Decorative elements */}
+              <div className="absolute top-0 right-0 w-64 h-64 bg-cyan-500/10 rounded-full blur-3xl" />
+              <div className="absolute bottom-0 left-0 w-48 h-48 bg-teal-500/10 rounded-full blur-3xl" />
+
+              {/* Content */}
+              <div className="relative z-10 space-y-8">
+                <h2 className="text-3xl sm:text-4xl font-extrabold max-w-2xl mx-auto leading-tight">
+                  آماده‌اید مهارت‌های کاربردی خود را تقویت کنید؟
+                </h2>
+                <p className="text-lg text-blue-100 max-w-xl mx-auto">
+                  به جمع هزاران دانش‌آموز موفقی بپیوندید که مهارت‌های لازم برای
+                  بازار کار را با متدهای نوین آکادمی جهت آموخته‌اند.
+                </p>
+                <div className="flex flex-col sm:flex-row gap-4 justify-center pt-4">
+                  <Link href="/courses">
+                    <Button
+                      size="lg"
+                      className="bg-yellow-400 hover:bg-yellow-300 text-primary font-extrabold px-8 py-6 rounded-2xl transition-transform hover:scale-105 shadow-xl cursor-pointer"
+                    >
+                      همین حالا ثبت‌نام کنید
+                    </Button>
+                  </Link>
+                  <Link href="#contact">
+                    <Button
+                      size="lg"
+                      className="bg-transparent border-2 border-white text-white hover:bg-white hover:text-primary font-extrabold px-8 py-6 rounded-2xl transition-transform hover:scale-105 cursor-pointer"
+                    >
+                      مشاوره و ارزیابی رایگان
+                    </Button>
+                  </Link>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </section>
