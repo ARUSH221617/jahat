@@ -484,7 +484,7 @@ function CompletePageInner() {
             <Headphones className="h-4 w-4 text-primary" />
             <p className="text-xs text-slate-500 font-medium">
               سوالی دارید؟{" "}
-              <Link href="/about#contact" className="text-primary font-bold hover:underline">
+              <Link href="/about#contact" className="text-primary font-bold hover:underline decoration-accent decoration-2 underline-offset-4">
                 با پشتیبانی تماس بگیرید
               </Link>
             </p>

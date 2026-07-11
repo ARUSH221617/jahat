@@ -70,7 +70,7 @@ export function getBooksColumns(
             href={book.pdfUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 text-xs text-[#219ebc] hover:underline"
+            className="inline-flex items-center gap-1 text-xs text-[#219ebc] hover:underline decoration-accent decoration-2 underline-offset-4"
           >
             Open File <ExternalLink className="h-3 w-3" />
           </a>

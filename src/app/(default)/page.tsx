@@ -516,10 +516,10 @@ export default function HomePage() {
       <section className="py-20 bg-white">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center max-w-3xl mx-auto space-y-4 mb-16">
-            <h2 className="text-3xl font-extrabold text-[#004e75]">
+            <h2 className="text-3xl font-extrabold text-primary">
               انتخاب پایه تحصیلی
             </h2>
-            <div className="h-1.5 w-24 bg-primary mx-auto rounded-full" />
+            <div className="h-1.5 w-24 bg-accent mx-auto rounded-full" />
             <p className="text-slate-500 font-medium">
               پایه تحصیلی خود را انتخاب کنید تا به دوره‌های مهارتی و هدایت
               تحصیلی مرتبط دسترسی پیدا کنید
@@ -562,10 +562,10 @@ export default function HomePage() {
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col md:flex-row md:items-end justify-between mb-12">
             <div className="space-y-4 text-center md:text-start">
-              <h2 className="text-3xl font-extrabold text-[#004e75]">
+              <h2 className="text-3xl font-extrabold text-primary">
                 پرفروش‌ترین دوره‌های مهارتی
               </h2>
-              <div className="h-1.5 w-24 bg-primary mx-auto md:mx-0 rounded-full" />
+              <div className="h-1.5 w-24 bg-accent mx-auto md:mx-0 rounded-full" />
               <p className="text-slate-500 font-medium max-w-xl">
                 محبوب‌ترین و موثرترین دوره‌های آموزشی ما با تدریس کاربردی اساتید
                 مطرح کشور
@@ -583,68 +583,81 @@ export default function HomePage() {
             </Link>
           </div>
 
+          {/* SVG clip-path definition for rounded inverted corner */}
+          <svg className="absolute w-0 h-0">
+            <defs>
+              <clipPath
+                id="inverted-corner-top-right-product-card-clip"
+                clipPathUnits="objectBoundingBox"
+              >
+                <path d="M 0.05,0 L 0.67,0 Q 0.70,0 0.72,0.024 L 0.735,0.042 Q 0.75,0.06 0.78,0.06 L 0.95,0.06 Q 1,0.06 1,0.14 L 1,0.92 Q 1,1 0.95,1 L 0.05,1 Q 0,1 0,0.92 L 0,0.08 Q 0,0 0.05,0 Z" />
+              </clipPath>
+            </defs>
+          </svg>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
             {courses.map((course) => (
-              <Card
-                key={course.id}
-                className="overflow-hidden hover:shadow-2xl transition-all duration-300 border-slate-100 bg-white group flex flex-col h-full py-0"
-              >
-                <div className="relative aspect-video w-full overflow-hidden bg-slate-100">
-                  <img
-                    src={course.thumbnail}
-                    alt={course.title}
-                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                  />
-                  {course.badge && (
-                    <div className="absolute top-3 right-3">
-                      <Badge className="bg-primary hover:bg-primary text-white font-bold rounded-lg px-2.5 py-1">
-                        {course.badge}
-                      </Badge>
-                    </div>
-                  )}
-                </div>
-
-                <CardContent className="p-6 flex flex-col grow justify-between">
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between text-xs text-slate-400 font-semibold">
-                      <span className="bg-slate-100 text-slate-600 px-2.5 py-1 rounded-md">
-                        {course.level}
-                      </span>
-                      <span>{course.duration}</span>
-                    </div>
-
-                    <CardTitle className="text-lg font-extrabold text-[#004e75] leading-snug group-hover:text-primary transition-colors">
-                      {course.title}
-                    </CardTitle>
-
-                    <div className="flex items-center gap-2 text-sm text-slate-500 pt-1">
-                      <GraduationCap className="h-4.5 w-4.5 text-primary" />
-                      <span className="font-bold">
-                        مدرس: {course.instructor}
-                      </span>
-                    </div>
+              <div key={course.id} className="relative group flex flex-col h-full">
+                <Card
+                  className="overflow-hidden hover:shadow-2xl transition-all duration-300 border-slate-100 bg-white flex flex-col grow py-0"
+                  style={{
+                    clipPath: "url(#inverted-corner-top-right-product-card-clip)",
+                  }}
+                >
+                  <div className="relative aspect-video w-full overflow-hidden bg-slate-100">
+                    <img
+                      src={course.thumbnail}
+                      alt={course.title}
+                      className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                    />
                   </div>
 
-                  <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between">
-                    <div className="text-right">
-                      {course.originalPrice && (
-                        <p className="text-xs text-slate-400 line-through font-medium">
-                          {course.originalPrice}
+                  <CardContent className="p-6 flex flex-col grow justify-between">
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between text-xs text-slate-400 font-semibold">
+                        <span className="bg-slate-100 text-slate-600 px-2.5 py-1 rounded-md">
+                          {course.level}
+                        </span>
+                        <span>{course.duration}</span>
+                      </div>
+
+                      <CardTitle className="text-lg font-extrabold text-[#004e75] leading-snug group-hover:text-primary transition-colors">
+                        {course.title}
+                      </CardTitle>
+
+                      <div className="flex items-center gap-2 text-sm text-slate-500 pt-1">
+                        <GraduationCap className="h-4.5 w-4.5 text-primary" />
+                        <span className="font-bold">
+                          مدرس: {course.instructor}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between">
+                      <div className="text-right">
+                        {course.originalPrice && (
+                          <p className="text-xs text-slate-400 line-through font-medium">
+                            {course.originalPrice}
+                          </p>
+                        )}
+                        <p className="text-base font-extrabold text-[#004e75]">
+                          {course.price}
                         </p>
-                      )}
-                      <p className="text-base font-extrabold text-[#004e75]">
-                        {course.price}
-                      </p>
-                    </div>
+                      </div>
 
-                    <Link href={`/courses/${course.slug || course.id}`}>
-                      <Button className="bg-primary hover:bg-primary/90 text-white font-bold rounded-xl px-4 py-2 text-xs transition-colors">
-                        ثبت‌نام دوره
-                      </Button>
-                    </Link>
+                      <Link href={`/courses/${course.slug || course.id}`}>
+                        <Button className="bg-primary hover:bg-primary/90 text-white font-bold rounded-xl px-4 py-2 text-xs transition-colors">
+                          ثبت‌نام دوره
+                        </Button>
+                      </Link>
+                    </div>
+                  </CardContent>
+                </Card>
+                {course.badge && (
+                  <div className="absolute top-0 right-0 z-10">
+                    <Badge variant={"default"} className="">{course.badge}</Badge>
                   </div>
-                </CardContent>
-              </Card>
+                )}
+              </div>
             ))}
           </div>
         </div>
@@ -654,10 +667,10 @@ export default function HomePage() {
       <section className="py-20 bg-white">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center max-w-3xl mx-auto space-y-4 mb-16">
-            <h2 className="text-3xl font-extrabold text-[#004e75]">
+            <h2 className="text-3xl font-extrabold text-primary">
               چرا آکادمی ریاضی جهت؟
             </h2>
-            <div className="h-1.5 w-24 bg-primary mx-auto rounded-full" />
+            <div className="h-1.5 w-24 bg-accent mx-auto rounded-full" />
             <p className="text-slate-500 font-medium">
               ما بهترین بستر را برای یادگیری اصولی و عمیق ریاضیات و کسب موفقیت
               تحصیلی شما آماده کرده‌ایم
@@ -732,10 +745,10 @@ export default function HomePage() {
                 <Badge className="bg-primary text-white font-bold rounded-lg px-2.5 py-1 text-xs">
                   نمونه تدریس رایگان
                 </Badge>
-                <h2 className="text-3xl font-extrabold text-[#004e75]">
+                <h2 className="text-3xl font-extrabold text-primary">
                   کیفیت آموزش را بسنجید
                 </h2>
-                <div className="h-1.5 w-24 bg-primary rounded-full" />
+                <div className="h-1.5 w-24 bg-accent rounded-full" />
                 <p className="text-slate-500 font-medium leading-relaxed">
                   ما به کیفیت آموزش خود ایمان داریم. پیش از تهیه هر دوره،
                   می‌توانید ویدیوها و نمونه تدریس مباحث مهارتی را به صورت رایگان
@@ -798,10 +811,10 @@ export default function HomePage() {
       <section className="py-20 bg-white">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center max-w-3xl mx-auto space-y-4 mb-16">
-            <h2 className="text-3xl font-extrabold text-[#004e75]">
+            <h2 className="text-3xl font-extrabold text-primary">
               نظرات دانش‌آموزان و والدین
             </h2>
-            <div className="h-1.5 w-24 bg-[#219ebc] mx-auto rounded-full" />
+            <div className="h-1.5 w-24 bg-accent mx-auto rounded-full" />
             <p className="text-slate-500 font-medium">
               داستان موفقیت دانش‌آموزان آکادمی جهت را از زبان خودشان بشنوید
             </p>
@@ -853,10 +866,10 @@ export default function HomePage() {
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col md:flex-row md:items-end justify-between mb-12">
             <div className="space-y-4 text-center md:text-start">
-              <h2 className="text-3xl font-extrabold text-[#004e75]">
+              <h2 className="text-3xl font-extrabold text-primary">
                 آخرین مطالب و مقالات وبلاگ
               </h2>
-              <div className="h-1.5 w-24 bg-primary mx-auto md:mx-0 rounded-full" />
+              <div className="h-1.5 w-24 bg-accent mx-auto md:mx-0 rounded-full" />
               <p className="text-slate-500 font-medium max-w-xl">
                 راهنماهای آموزشی، مقالات مهارتی و ترفندهای یادگیری برای
                 دانش‌آموزان و والدین
@@ -905,7 +918,7 @@ export default function HomePage() {
                     <span>{article.readTime}</span>
                     <Link
                       href={`/blog/${article.slug || article.id}`}
-                      className="flex items-center gap-1 hover:underline"
+                      className="flex items-center gap-1 hover:underline decoration-accent decoration-2 underline-offset-4"
                     >
                       <span>مطالعه مقاله</span>
                       <ArrowUpRight className="h-3.5 w-3.5" />

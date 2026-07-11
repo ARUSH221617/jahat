@@ -109,7 +109,7 @@ export default function FileUpload({
             href={value}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-[#219ebc] hover:underline font-semibold"
+            className="text-[#219ebc] hover:underline decoration-accent decoration-2 underline-offset-4 font-semibold"
           >
             Preview
           </a>

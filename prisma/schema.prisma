@@ -38,8 +38,8 @@ model Product {
   courses     Course[]
   orderItems  OrderItem[]
   podcasts    Podcast[]
-  Product_A   Product[]         @relation("ProductBundles")
-  Product_B   Product[]         @relation("ProductBundles")
+  bundleItems Product[]         @relation("ProductBundles")
+  bundles     Product[]         @relation("ProductBundles")
   categories  ProductCategory[] @relation("ProductToProductCategory")
   tags        ProductTag[]      @relation("ProductToProductTag")
 }

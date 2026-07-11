@@ -56,7 +56,7 @@ function AccordionTrigger({
       <AccordionPrimitive.Trigger
         data-slot="accordion-trigger"
         className={cn(
-          "focus-visible:border-ring focus-visible:ring-ring/50 flex flex-1 items-center justify-between py-4 text-sm font-medium transition-all hover:underline text-left [&[data-state=open]>svg]:rotate-180 outline-none focus-visible:ring-[3px]",
+          "focus-visible:border-ring focus-visible:ring-ring/50 flex flex-1 items-center justify-between py-4 text-sm font-medium transition-all hover:underline decoration-accent decoration-2 underline-offset-4 text-left [&[data-state=open]>svg]:rotate-180 outline-none focus-visible:ring-[3px]",
           className
         )}
         {...props}

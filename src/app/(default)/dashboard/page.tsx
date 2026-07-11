@@ -257,7 +257,7 @@ export default function UserDashboard() {
   };
 
   return (
-    <div className="min-h-screen pt-32 pb-20 bg-gradient-to-br from-slate-50 via-blue-50/20 to-indigo-50/30 font-sans" dir="rtl">
+    <div className="min-h-screen pt-32 pb-20 bg-linear-to-br from-slate-50 via-blue-50/20 to-indigo-50/30 font-sans" dir="rtl">
       <title>پنل کاربری | جهت</title>
 
       {/* Decorative Blur Blobs */}
@@ -272,7 +272,7 @@ export default function UserDashboard() {
             {/* User Profile Summary Card */}
             <div className="bg-white rounded-3xl border border-slate-100 p-6 text-center shadow-sm">
               <div className="relative w-24 h-24 mx-auto mb-4 group">
-                <div className="absolute inset-0 bg-gradient-to-br from-[#004e75] to-[#219ebc] rounded-full p-1 shadow-md">
+                <div className="absolute inset-0 bg-linear-to-br from-[#004e75] to-[#219ebc] rounded-full p-1 shadow-md">
                   <div className="w-full h-full bg-white rounded-full flex items-center justify-center overflow-hidden">
                     {user.avatar ? (
                       <img src={user.avatar} alt={user.name} className="w-full h-full object-cover" />
@@ -344,7 +344,7 @@ export default function UserDashboard() {
             {activeTab === "overview" && (
               <div className="space-y-6 animate-fade-in">
                 {/* Dashboard Intro Banner */}
-                <div className="bg-gradient-to-l from-[#004e75] to-[#219ebc] rounded-3xl p-6 sm:p-8 text-white relative overflow-hidden shadow-lg shadow-[#004e75]/15">
+                <div className="bg-linear-to-l from-[#004e75] to-[#219ebc] rounded-3xl p-6 sm:p-8 text-white relative overflow-hidden shadow-lg shadow-[#004e75]/15">
                   <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full blur-2xl" />
                   <div className="relative z-10 space-y-2">
                     <h2 className="text-xl sm:text-2xl font-extrabold">به پنل آموزشی جهت خوش آمدید!</h2>
@@ -378,7 +378,7 @@ export default function UserDashboard() {
                 <div className="bg-white rounded-3xl border border-slate-100 p-6 shadow-sm space-y-4">
                   <div className="flex items-center justify-between pb-3 border-b border-slate-100">
                     <h3 className="font-extrabold text-[#004e75] text-base">ادامه یادگیری</h3>
-                    <button onClick={() => setActiveTab("courses")} className="text-xs font-bold text-[#219ebc] hover:underline flex items-center gap-1">
+                    <button onClick={() => setActiveTab("courses")} className="text-xs font-bold text-[#219ebc] hover:underline decoration-accent decoration-2 underline-offset-4 flex items-center gap-1">
                       مشاهده همه
                       <ChevronLeft className="w-3.5 h-3.5" />
                     </button>
@@ -508,7 +508,7 @@ export default function UserDashboard() {
                 {selectedCertificate ? (
                   /* ─── Visual Certificate Display ─── */
                   <div className="bg-white rounded-3xl border border-slate-100 p-6 shadow-sm space-y-6">
-                    <button onClick={() => setSelectedCertificate(null)} className="flex items-center gap-1 text-xs text-[#219ebc] font-bold hover:underline">
+                    <button onClick={() => setSelectedCertificate(null)} className="flex items-center gap-1 text-xs text-[#219ebc] font-bold hover:underline decoration-accent decoration-2 underline-offset-4">
                       <ArrowRight className="w-3.5 h-3.5 rotate-180" />
                       بازگشت به لیست گواهی‌نامه‌ها
                     </button>
@@ -519,7 +519,7 @@ export default function UserDashboard() {
                       <div className="space-y-1 mb-6 sm:mb-8">
                         <h4 className="font-black text-xl sm:text-2xl text-[#004e75] tracking-wide">مؤسسه آموزشی جهت</h4>
                         <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Jahat Educational Institute</p>
-                        <div className="h-0.5 w-32 bg-gradient-to-l from-[#219ebc] to-[#004e75] mx-auto rounded-full mt-2" />
+                        <div className="h-0.5 w-32 bg-linear-to-l from-[#219ebc] to-[#004e75] mx-auto rounded-full mt-2" />
                       </div>
 
                       {/* Certificate Text */}

@@ -107,7 +107,7 @@ export default async function BlogPage({
                   ))}
                 </div>
                 <CardTitle className="line-clamp-2 text-xl">
-                  <Link href={`/blog/${post.slug}`} className="hover:underline decoration-primary decoration-2 underline-offset-4">
+                  <Link href={`/blog/${post.slug}`} className="hover:underline decoration-accent decoration-2 underline-offset-4">
                     {post.title}
                   </Link>
                 </CardTitle>
