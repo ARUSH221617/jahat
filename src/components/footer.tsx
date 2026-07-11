@@ -175,8 +175,14 @@ const Footer = () => {
       </div>
 
       {/* Main Footer Container */}
-      <div className="px-4 sm:px-6 lg:px-8 pb-12 pt-24 md:pt-36 bg-gray-900 text-white">
-      {/* <div className="px-4 sm:px-6 lg:px-8 pb-12 pt-24 md:pt-36 bg-linear-to-br from-blue-900 to-indigo-900 text-white"> */}
+      <div
+        className="px-4 sm:px-6 lg:px-8 pb-12 pt-24 md:pt-36 text-white"
+        style={{
+          background:
+            "linear-gradient(135deg, rgb(45, 56, 200) 0%, rgb(0, 4, 106) 100%)",
+        }}
+      >
+        {/* <div className="px-4 sm:px-6 lg:px-8 pb-12 pt-24 md:pt-36 bg-linear-to-br from-blue-900 to-indigo-900 text-white"> */}
         <div className="container mx-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
           {/* Logo and Description */}
           <div className="flex flex-col gap-4">
@@ -198,7 +204,7 @@ const Footer = () => {
 
           {/* Quick Links */}
           <div>
-            <h3 className="text-lg font-semibold mb-4 text-yellow-400">
+            <h3 className="text-lg font-semibold mb-4 text-white">
               دسترسی سریع
             </h3>
             <ul className="space-y-2.5">
@@ -247,7 +253,7 @@ const Footer = () => {
 
           {/* Popular Courses / Categories */}
           <div>
-            <h3 className="text-lg font-semibold mb-4 text-yellow-400">
+            <h3 className="text-lg font-semibold mb-4 text-white">
               دوره‌های آموزشی
             </h3>
             <ul className="space-y-2.5">
@@ -288,18 +294,18 @@ const Footer = () => {
 
           {/* Contact Info */}
           <div>
-            <h3 className="text-lg font-semibold mb-4 text-yellow-400">
+            <h3 className="text-lg font-semibold mb-4 text-white">
               اطلاعات تماس
             </h3>
             <address className="space-y-3.5 not-italic text-sm">
               <div className="flex items-start gap-2.5">
-                <MapPin className="h-5 w-5 text-yellow-400 shrink-0 mt-0.5" />
+                <MapPin className="h-5 w-5 text-white shrink-0 mt-0.5" />
                 <span className="text-gray-300 leading-relaxed">
                   ایران، خوزستان، خرمشهر
                 </span>
               </div>
               <div className="flex items-center gap-2.5">
-                <Phone className="h-5 w-5 text-yellow-400 shrink-0" />
+                <Phone className="h-5 w-5 text-white shrink-0" />
                 <a
                   href="tel:+986123456789"
                   dir="ltr"
@@ -309,7 +315,7 @@ const Footer = () => {
                 </a>
               </div>
               <div className="flex items-center gap-2.5">
-                <Mail className="h-5 w-5 text-yellow-400 shrink-0" />
+                <Mail className="h-5 w-5 text-white shrink-0" />
                 <a
                   href="mailto:info@jahatintl.com"
                   className="text-gray-300 hover:text-yellow-400 transition-colors"
