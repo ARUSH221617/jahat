@@ -1,23 +1,13 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { DataTable } from "@/components/admin/data-table";
 import { toast } from "sonner";
-import { useRouter } from "next/navigation";
 import { getProductColumns, AdminProduct } from "./columns";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
-import { ProductForm } from "./product-form";
 
 export default function ProductsAdminPage() {
   const router = useRouter();
-  const [showSheet, setShowSheet] = useState(false);
-  const [editingProduct, setEditingProduct] = useState<AdminProduct | null>(null);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
 
   const fetchProducts = async ({
@@ -30,7 +20,7 @@ export default function ProductsAdminPage() {
     search: string;
   }) => {
     const response = await fetch(
-      `/api/admin/products?page=${page}&limit=${limit}&search=${search}`
+      `/api/admin/products?page=${page}&limit=${limit}&search=${search}`,
     );
     if (!response.ok) {
       throw new Error("Failed to fetch products");
@@ -43,13 +33,11 @@ export default function ProductsAdminPage() {
   };
 
   const handleAddProduct = () => {
-    setEditingProduct(null);
-    setShowSheet(true);
+    router.push("/admin/products/new");
   };
 
   const handleEditProduct = (product: AdminProduct) => {
-    setEditingProduct(product);
-    setShowSheet(true);
+    router.push(`/admin/products/${product.id}/edit`);
   };
 
   const handleDeleteProduct = async (product: AdminProduct) => {
@@ -74,57 +62,21 @@ export default function ProductsAdminPage() {
     }
   };
 
-  const handleSheetOpenChange = (open: boolean) => {
-    setShowSheet(open);
-    if (!open) {
-      setEditingProduct(null);
-    }
-  };
-
-  const handleFormSuccess = () => {
-    setShowSheet(false);
-    setRefreshTrigger((prev) => prev + 1);
-    toast.success(editingProduct ? "Product updated successfully" : "Product created successfully");
-  };
-
   const columns = getProductColumns(handleEditProduct, handleDeleteProduct);
 
   return (
     <div className="p-6">
       <DataTable
+        key={refreshTrigger}
         title="Products Shop"
         columns={columns}
         fetchData={fetchProducts}
         onAdd={handleAddProduct}
         onEdit={handleEditProduct}
         onDelete={handleDeleteProduct}
-        addButtonLabel="New Product"
+        addButtonLabel="Add Product"
         searchPlaceholder="Search products..."
-        refreshTrigger={refreshTrigger}
       />
-
-      <Sheet open={showSheet} onOpenChange={handleSheetOpenChange}>
-        <SheetContent className="flex flex-col h-full sm:max-w-4xl w-full">
-          <SheetHeader>
-            <SheetTitle>
-              {editingProduct ? "Edit Product" : "Create New Product"}
-            </SheetTitle>
-            <SheetDescription>
-              {editingProduct
-                ? "Update the product details below."
-                : "Fill in the details to create a new product (Book, Podcast, or Bundle)."}
-            </SheetDescription>
-          </SheetHeader>
-
-          <div className="flex-1 overflow-y-auto py-4 px-1">
-             <ProductForm
-               initialData={editingProduct}
-               onSuccess={handleFormSuccess}
-               onCancel={() => handleSheetOpenChange(false)}
-             />
-          </div>
-        </SheetContent>
-      </Sheet>
     </div>
   );
 }

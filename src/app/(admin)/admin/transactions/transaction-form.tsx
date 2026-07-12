@@ -56,17 +56,20 @@ export function TransactionForm({
     setIsLoading(true);
 
     try {
-      const response = await fetch(`/api/admin/transactions/${initialData.id}`, {
-        method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
+      const response = await fetch(
+        `/api/admin/transactions/${initialData.id}`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            ...data,
+            email: data.email || null,
+            address: data.address || null,
+          }),
         },
-        body: JSON.stringify({
-          ...data,
-          email: data.email || null,
-          address: data.address || null,
-        }),
-      });
+      );
 
       if (response.ok) {
         toast.success("Transaction updated successfully");

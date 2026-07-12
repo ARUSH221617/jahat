@@ -7,7 +7,6 @@ import {
   stepCountIs,
   streamText,
 } from "ai";
-import { unstable_cache as cache } from "next/cache";
 import { after } from "next/server";
 import {
   createResumableStreamContext,
@@ -53,21 +52,27 @@ export const maxDuration = 60;
 
 let globalStreamContext: ResumableStreamContext | null = null;
 
-const getTokenlensCatalog = cache(
-  async (): Promise<ModelCatalog | undefined> => {
-    try {
-      return await fetchModels();
-    } catch (err) {
-      console.warn(
-        "TokenLens: catalog fetch failed, using default catalog",
-        err
-      );
-      return; // tokenlens helpers will fall back to defaultCatalog
-    }
-  },
-  ["tokenlens-catalog"],
-  { revalidate: 24 * 60 * 60 } // 24 hours
-);
+let cachedCatalog: ModelCatalog | undefined;
+let cachedCatalogTime = 0;
+const CATALOG_CACHE_DURATION = 24 * 60 * 60 * 1000; // 24 hours
+
+async function getTokenlensCatalog(): Promise<ModelCatalog | undefined> {
+  const now = Date.now();
+  if (cachedCatalog && now - cachedCatalogTime < CATALOG_CACHE_DURATION) {
+    return cachedCatalog;
+  }
+
+  try {
+    const catalog = await fetchModels();
+    cachedCatalog = catalog;
+    cachedCatalogTime = now;
+    return catalog;
+  } catch (err) {
+    console.warn("TokenLens: catalog fetch failed, using default catalog", err);
+    if (cachedCatalog) return cachedCatalog;
+    return;
+  }
+}
 
 export function getStreamContext() {
   if (!globalStreamContext) {
@@ -78,7 +83,7 @@ export function getStreamContext() {
     } catch (error: any) {
       if (error.message.includes("REDIS_URL")) {
         console.log(
-          " > Resumable streams are disabled due to missing REDIS_URL"
+          " > Resumable streams are disabled due to missing REDIS_URL",
         );
       } else {
         console.error(error);
@@ -113,6 +118,7 @@ export async function POST(request: Request) {
     } = requestBody;
 
     const session = await auth();
+    console.log("DEBUG: /api/chat session.user:", session?.user);
 
     if (!session?.user?.id) {
       return new ChatSDKError("unauthorized:chat").toResponse();
@@ -189,26 +195,63 @@ export async function POST(request: Request) {
 
         const isAdmin = session.user.role === "admin";
 
-        const activeTools = [
-             "getWeather",
-            "createDocument",
-            "updateDocument",
-            "requestSuggestions",
+        const tools = {
+          getWeather,
+          createDocument: createDocument({ session, dataStream }),
+          updateDocument: updateDocument({ session, dataStream }),
+          requestSuggestions: requestSuggestions({
+            session,
+            dataStream,
+          }),
+          // Admin Tools (only effective if isAdmin is true due to internal checks, but we only expose if activeTools includes them anyway)
+          // Users
+          createUser: userTools.createUser,
+          updateUser: userTools.updateUser,
+          readUsers: userTools.readUsers,
+          // Courses
+          createCourse: courseTools.createCourse,
+          updateCourse: courseTools.updateCourse,
+          readCourses: courseTools.readCourses,
+          // Content
+          createPost: contentTools.createPost,
+          updatePost: contentTools.updatePost,
+          readPosts: contentTools.readPosts,
+          createTestimonial: contentTools.createTestimonial,
+          readTestimonials: contentTools.readTestimonials,
+          readContacts: contentTools.readContacts,
+          // Settings
+          readSettings: settingsTools.readSettings,
+          updateSetting: settingsTools.updateSetting,
+        };
+
+        const activeTools: (keyof typeof tools)[] = [
+          "getWeather",
+          "createDocument",
+          "updateDocument",
+          "requestSuggestions",
         ];
 
         if (isAdmin) {
-            activeTools.push(
-                // Users
-                "createUser", "updateUser", "readUsers",
-                // Courses
-                "createCourse", "updateCourse", "readCourses",
-                // Content
-                "createPost", "updatePost", "readPosts",
-                "createTestimonial", "readTestimonials",
-                "readContacts",
-                // Settings
-                "readSettings", "updateSetting"
-            );
+          activeTools.push(
+            // Users
+            "createUser",
+            "updateUser",
+            "readUsers",
+            // Courses
+            "createCourse",
+            "updateCourse",
+            "readCourses",
+            // Content
+            "createPost",
+            "updatePost",
+            "readPosts",
+            "createTestimonial",
+            "readTestimonials",
+            "readContacts",
+            // Settings
+            "readSettings",
+            "updateSetting",
+          );
         }
 
         const result = streamText({
@@ -216,38 +259,9 @@ export async function POST(request: Request) {
           messages: modelMessages,
           stopWhen: stepCountIs(5),
           experimental_activeTools:
-            selectedChatModel === "reasoning"
-              ? []
-              : activeTools,
+            selectedChatModel === "reasoning" ? [] : activeTools,
           experimental_transform: smoothStream({ chunking: "word" }),
-          tools: {
-            getWeather,
-            createDocument: createDocument({ session, dataStream }),
-            updateDocument: updateDocument({ session, dataStream }),
-            requestSuggestions: requestSuggestions({
-              session,
-              dataStream,
-            }),
-            // Admin Tools (only effective if isAdmin is true due to internal checks, but we only expose if activeTools includes them anyway)
-            // Users
-            createUser: userTools.createUser,
-            updateUser: userTools.updateUser,
-            readUsers: userTools.readUsers,
-            // Courses
-            createCourse: courseTools.createCourse,
-            updateCourse: courseTools.updateCourse,
-            readCourses: courseTools.readCourses,
-            // Content
-            createPost: contentTools.createPost,
-            updatePost: contentTools.updatePost,
-            readPosts: contentTools.readPosts,
-            createTestimonial: contentTools.createTestimonial,
-            readTestimonials: contentTools.readTestimonials,
-            readContacts: contentTools.readContacts,
-            // Settings
-            readSettings: settingsTools.readSettings,
-            updateSetting: settingsTools.updateSetting,
-          },
+          tools,
           experimental_telemetry: {
             isEnabled: isProductionEnvironment,
             functionId: "stream-text",
@@ -290,7 +304,7 @@ export async function POST(request: Request) {
         dataStream.merge(
           result.toUIMessageStream({
             sendReasoning: true,
-          })
+          }),
         );
       },
       generateId: generateUUID,
@@ -344,7 +358,7 @@ export async function POST(request: Request) {
     if (
       error instanceof Error &&
       error.message?.includes(
-        "AI Gateway requires a valid credit card on file to service requests"
+        "AI Gateway requires a valid credit card on file to service requests",
       )
     ) {
       return new ChatSDKError("bad_request:activate_gateway").toResponse();

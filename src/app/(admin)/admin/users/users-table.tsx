@@ -3,7 +3,7 @@
 import { DataTable } from "@/components/ui/data-table";
 import { User } from "@/types";
 import { ColumnDef } from "@tanstack/react-table";
-import React from "react";
+export type UserAdminData = User;
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -34,9 +34,9 @@ export const columns: ColumnDef<User>[] = [
     accessorKey: "role",
     header: "Role",
     cell: ({ row }) => {
-      const userRole = row.original.role || 'user';
+      const userRole = row.original.role || "user";
       return (
-        <Badge variant={userRole === 'admin' ? 'destructive' : 'default'}>
+        <Badge variant={userRole === "admin" ? "destructive" : "default"}>
           {userRole}
         </Badge>
       );
@@ -52,38 +52,41 @@ export const columns: ColumnDef<User>[] = [
 ];
 
 // Export columns as a function that can be used with admin data table
-export function getUsersColumns(onEdit?: (user: User) => void, onDelete?: (user: User) => void) {
+export function getUsersColumns(
+  onEdit?: (user: User) => void,
+  onDelete?: (user: User) => void,
+) {
   // Base columns
   const baseColumns = [
     {
-      key: 'name',
-      title: 'Name',
-      render: (user: User) => user.name || 'N/A'
+      key: "name",
+      title: "Name",
+      render: (user: User) => user.name || "N/A",
     },
     {
-      key: 'email',
-      title: 'Email',
+      key: "email",
+      title: "Email",
       render: (user: User) => (
         <span className="text-blue-600">{user.email}</span>
-      )
+      ),
     },
     {
-      key: 'role',
-      title: 'Role',
+      key: "role",
+      title: "Role",
       render: (user: User) => {
-        const userRole = user.role || 'user';
+        const userRole = user.role || "user";
         return (
-          <Badge variant={userRole === 'admin' ? 'destructive' : 'default'}>
+          <Badge variant={userRole === "admin" ? "destructive" : "default"}>
             {userRole}
           </Badge>
         );
-      }
+      },
     },
     {
-      key: 'createdAt',
-      title: 'Created At',
-      render: (user: User) => new Date(user.createdAt).toLocaleDateString()
-    }
+      key: "createdAt",
+      title: "Created At",
+      render: (user: User) => new Date(user.createdAt).toLocaleDateString(),
+    },
   ];
 
   // No need to add actions column manually as DataTable component handles it
@@ -91,46 +94,58 @@ export function getUsersColumns(onEdit?: (user: User) => void, onDelete?: (user:
 }
 
 // Keep the original component for compatibility with client-side operations
-export default function UsersTable({ initialData, onEdit, onDelete }: UsersTableProps) {
+export default function UsersTable({
+  initialData,
+  onEdit,
+  onDelete,
+}: UsersTableProps) {
   // Add actions column if callbacks are provided
-  const tableColumns = onDelete || onEdit
-    ? [
-        ...columns,
-        {
-          id: "actions",
-          header: "Actions",
-          cell: ({ row }: { row: any }) => {
-            const user = row.original;
-            return (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" className="h-8 w-8 p-0">
-                    <MoreHorizontal className="h-4 w-4" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  {onEdit && (
-                    <DropdownMenuItem onClick={() => onEdit(user)}>
-                      <Edit className="h-4 w-4 mr-2" />
-                      Edit
-                    </DropdownMenuItem>
-                  )}
-                  {onDelete && (
-                    <DropdownMenuItem
-                      onClick={() => onDelete(user)}
-                      className="text-red-600"
-                    >
-                      <Trash2 className="h-4 w-4 mr-2" />
-                      Delete
-                    </DropdownMenuItem>
-                  )}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            );
+  const tableColumns =
+    onDelete || onEdit
+      ? [
+          ...columns,
+          {
+            id: "actions",
+            header: "Actions",
+            cell: ({ row }: { row: any }) => {
+              const user = row.original;
+              return (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="ghost" className="h-8 w-8 p-0">
+                      <MoreHorizontal className="h-4 w-4" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    {onEdit && (
+                      <DropdownMenuItem onClick={() => onEdit(user)}>
+                        <Edit className="h-4 w-4 mr-2" />
+                        Edit
+                      </DropdownMenuItem>
+                    )}
+                    {onDelete && (
+                      <DropdownMenuItem
+                        onClick={() => onDelete(user)}
+                        className="text-red-600"
+                      >
+                        <Trash2 className="h-4 w-4 mr-2" />
+                        Delete
+                      </DropdownMenuItem>
+                    )}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              );
+            },
           },
-        },
-      ]
-    : columns;
+        ]
+      : columns;
 
-  return <DataTable columns={tableColumns} data={initialData} searchKey="name" searchPlaceholder="Search users..." />;
+  return (
+    <DataTable
+      columns={tableColumns}
+      data={initialData}
+      searchKey="name"
+      searchPlaceholder="Search users..."
+    />
+  );
 }

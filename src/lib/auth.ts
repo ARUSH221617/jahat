@@ -15,6 +15,34 @@ export const {
   adapter: PrismaAdapter(db),
   session: { strategy: "jwt" },
   secret: process.env.NEXTAUTH_SECRET || process.env.JWT_SECRET,
+  callbacks: {
+    ...authConfig.callbacks,
+    async session({ session, token }) {
+      if (session.user) {
+        let userId = token.id as string;
+        let role = token.role as string;
+
+        if (token.email) {
+          try {
+            const dbUser = await db.user.findUnique({
+              where: { email: token.email },
+              select: { id: true, role: true },
+            });
+            if (dbUser) {
+              userId = dbUser.id;
+              role = dbUser.role;
+            }
+          } catch (err) {
+            console.error("Error resolving session user by email:", err);
+          }
+        }
+
+        session.user.id = userId;
+        session.user.role = role;
+      }
+      return session;
+    },
+  },
   providers: [
     CredentialsProvider({
       name: "Credentials",
@@ -51,12 +79,33 @@ export const {
         const adminPassword = process.env.ADMIN_PASSWORD || "admin123";
 
         if (email === adminEmail && password === adminPassword) {
+          let adminUser = await db.user.findUnique({
+            where: { email: adminEmail },
+          });
+
+          if (!adminUser) {
+            try {
+              adminUser = await db.user.create({
+                data: {
+                  email: adminEmail,
+                  password: await bcrypt.hash(adminPassword, 10),
+                  role: "admin",
+                },
+              });
+            } catch (err) {
+              console.error(
+                "Failed to auto-create admin user in database:",
+                err,
+              );
+            }
+          }
+
           return {
-            id: "admin",
+            id: adminUser ? adminUser.id : "admin",
             email: adminEmail,
             role: "admin",
             type: "ADMIN",
-            name: "Administrator"
+            name: "Administrator",
           } as any;
         }
 

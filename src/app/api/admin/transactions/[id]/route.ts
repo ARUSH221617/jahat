@@ -3,6 +3,42 @@ import { db } from "@/lib/db";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
+export async function GET(
+  request: NextRequest,
+  props: { params: Promise<{ id: string }> }
+) {
+  try {
+    const params = await props.params;
+    const { id } = params;
+
+    const session = await auth();
+    if (!session || session.user.role !== "admin") {
+      return new NextResponse("Unauthorized", { status: 401 });
+    }
+
+    const order = await db.order.findUnique({
+      where: { id },
+      include: {
+        user: true,
+        items: {
+          include: {
+            product: true,
+          }
+        }
+      }
+    });
+
+    if (!order) {
+      return new NextResponse("Not Found", { status: 404 });
+    }
+
+    return NextResponse.json(order);
+  } catch (error) {
+    console.error("[ADMIN_TRANSACTION_GET]", error);
+    return new NextResponse("Internal Error", { status: 500 });
+  }
+}
+
 const transactionUpdateSchema = z.object({
   status: z.enum(["PENDING", "SUCCESS", "FAILED"]),
   firstName: z.string().min(1),

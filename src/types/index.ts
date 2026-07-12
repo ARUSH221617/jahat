@@ -46,6 +46,8 @@ export interface User {
   email: string;
   /** Full name of the user. */
   name?: string;
+  /** Role of the user. */
+  role: string;
   /** ISO timestamp of creation. */
   createdAt: string;
   /** ISO timestamp of last update. */
@@ -73,7 +75,6 @@ export interface Contact {
   /** ISO timestamp of last update. */
   updatedAt: string;
 }
-
 
 /**
  * Represents a Testimonial from a user.

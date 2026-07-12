@@ -30,21 +30,35 @@ export type Order = {
   phone: string;
   email: string | null;
   address: string | null;
+  authority: string | null;
+  paymentRefId: string | null;
   createdAt: string;
   items: OrderItem[];
 };
 
 export const getTransactionColumns = (
   onEdit: (order: Order) => void,
-  onDelete: (order: Order) => Promise<void>
+  onDelete: (order: Order) => Promise<void>,
 ) => [
+  {
+    key: "orderId",
+    title: "Order ID",
+    className: "w-[10%]",
+    render: (order: Order) => (
+      <span className="font-mono text-xs font-bold text-slate-500">
+        #{order.id.slice(-8).toUpperCase()}
+      </span>
+    ),
+  },
   {
     key: "buyer",
     title: "Customer",
-    className: "w-[20%]",
+    className: "w-[15%]",
     render: (order: Order) => (
       <div className="flex flex-col">
-        <span className="font-semibold text-slate-800">{order.firstName} {order.lastName}</span>
+        <span className="font-semibold text-slate-800">
+          {order.firstName} {order.lastName}
+        </span>
         <span className="text-xs text-muted-foreground">{order.phone}</span>
       </div>
     ),
@@ -52,22 +66,54 @@ export const getTransactionColumns = (
   {
     key: "user",
     title: "User Account",
-    className: "w-[20%]",
+    className: "w-[15%]",
     render: (order: Order) => (
       <div className="flex flex-col">
-        <span className="text-xs font-medium text-slate-700">{order.user?.name || "No Name"}</span>
-        <span className="text-xs text-muted-foreground">{order.user?.email || "No Email"}</span>
+        <span className="text-xs font-medium text-slate-700">
+          {order.user?.name || "No Name"}
+        </span>
+        <span className="text-xs text-muted-foreground">
+          {order.user?.email || "No Email"}
+        </span>
+      </div>
+    ),
+  },
+  {
+    key: "gateway",
+    title: "Gateway Ref",
+    className: "w-[15%]",
+    render: (order: Order) => (
+      <div className="flex flex-col gap-0.5">
+        {order.paymentRefId ? (
+          <span className="text-xs font-semibold text-slate-700 font-mono">
+            {order.paymentRefId}
+          </span>
+        ) : (
+          <span className="text-xs text-slate-400">-</span>
+        )}
+        {order.authority && (
+          <span
+            className="text-[10px] text-muted-foreground font-mono truncate max-w-30"
+            title={order.authority}
+          >
+            Auth: {order.authority.slice(0, 10)}...
+          </span>
+        )}
       </div>
     ),
   },
   {
     key: "items",
     title: "Purchased Items",
-    className: "w-[25%]",
+    className: "w-[20%]",
     render: (order: Order) => (
-      <div className="flex flex-wrap gap-1 max-w-[250px]">
+      <div className="flex flex-wrap gap-1 max-w-62.5">
         {order.items?.map((item) => (
-          <Badge key={item.id} variant="outline" className="text-[11px] truncate max-w-[200px]">
+          <Badge
+            key={item.id}
+            variant="outline"
+            className="text-[11px] truncate max-w-50"
+          >
             {item.product?.title} ({item.quantity.toLocaleString("fa-IR")})
           </Badge>
         ))}
@@ -83,8 +129,15 @@ export const getTransactionColumns = (
         <span className="font-bold text-[#004e75]">
           {(order.priceAfterDiscount / 10).toLocaleString("fa-IR")} تومان
         </span>
+        {order.discountAmount > 0 && (
+          <span className="text-[10px] text-red-500 font-medium line-through">
+            {(order.totalPrice / 10).toLocaleString("fa-IR")} تومان
+          </span>
+        )}
         {order.couponCode && (
-          <span className="text-[10px] text-emerald-600 font-bold">کد: {order.couponCode}</span>
+          <span className="text-[10px] text-emerald-600 font-bold">
+            کد: {order.couponCode}
+          </span>
         )}
       </div>
     ),
@@ -94,11 +147,12 @@ export const getTransactionColumns = (
     title: "Status",
     className: "w-[10%]",
     render: (order: Order) => {
-      const variants: Record<string, "default" | "secondary" | "destructive"> = {
-        SUCCESS: "default",
-        PENDING: "secondary",
-        FAILED: "destructive",
-      };
+      const variants: Record<string, "default" | "secondary" | "destructive"> =
+        {
+          SUCCESS: "default",
+          PENDING: "secondary",
+          FAILED: "destructive",
+        };
       const labels = {
         SUCCESS: "Completed",
         PENDING: "Pending",

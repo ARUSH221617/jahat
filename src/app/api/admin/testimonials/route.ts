@@ -12,6 +12,17 @@ export async function GET(request: NextRequest) {
     }
 
     const { searchParams } = new URL(request.url);
+    const id = searchParams.get("id");
+    if (id) {
+      const testimonial = await db.testimonial.findUnique({
+        where: { id },
+      });
+      if (!testimonial) {
+        return NextResponse.json({ error: "Testimonial not found" }, { status: 404 });
+      }
+      return NextResponse.json(testimonial);
+    }
+
     const page = parseInt(searchParams.get('page') || '1');
     const limit = parseInt(searchParams.get('limit') || '10');
     const search = searchParams.get('search') || '';

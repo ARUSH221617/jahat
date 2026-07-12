@@ -280,7 +280,7 @@ export function DataTable<T extends { id: string }>({
               value={selectedFilters[filter.key] || ''}
               onValueChange={(value) => handleFilterChange(filter.key, value)}
             >
-              <SelectTrigger className="w-full sm:w-[180px]">
+              <SelectTrigger className="w-full sm:w-45">
                 <SelectValue placeholder={`Filter by ${filter.title}`} />
               </SelectTrigger>
               <SelectContent>
@@ -305,7 +305,7 @@ export function DataTable<T extends { id: string }>({
                   {column.title}
                 </TableHead>
               ))}
-              {hasActions && <TableHead className="w-[100px]">Actions</TableHead>}
+              {hasActions && <TableHead className="w-25">Actions</TableHead>}
             </TableRow>
           </TableHeader>
           <TableBody>

@@ -12,6 +12,38 @@ export async function GET(request: NextRequest) {
     }
 
     const { searchParams } = new URL(request.url);
+    const id = searchParams.get("id");
+    if (id) {
+      const podcast = await db.podcast.findUnique({
+        where: { id },
+        include: {
+          product: true,
+          category: true,
+        },
+      });
+      if (!podcast) {
+        return NextResponse.json({ error: "Podcast not found" }, { status: 404 });
+      }
+      const currencySetting = await db.setting.findUnique({ where: { key: "currency" } });
+      const currency = currencySetting?.value || "IRR";
+      return NextResponse.json({
+        id: podcast.id,
+        productId: podcast.productId,
+        title: podcast.product.title,
+        slug: podcast.product.slug,
+        description: podcast.product.description,
+        price: podcast.product.price,
+        thumbnail: podcast.product.thumbnail,
+        host: podcast.host || "",
+        episodes: podcast.episodes || 0,
+        category: podcast.category?.name || "Unknown",
+        categoryId: podcast.categoryId || "",
+        currency,
+        createdAt: podcast.product.createdAt,
+        updatedAt: podcast.product.updatedAt,
+      });
+    }
+
     const page = parseInt(searchParams.get("page") || "1");
     const limit = parseInt(searchParams.get("limit") || "10");
     const search = searchParams.get("search") || "";

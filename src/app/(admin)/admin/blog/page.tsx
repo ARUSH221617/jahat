@@ -1,23 +1,13 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { DataTable } from "@/components/admin/data-table";
 import { toast } from "sonner";
-import { useRouter } from "next/navigation";
 import { getBlogColumns, BlogPost } from "./columns";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
-import { BlogPostForm } from "./blog-post-form";
 
 export default function BlogAdminPage() {
   const router = useRouter();
-  const [showSheet, setShowSheet] = useState(false);
-  const [editingPost, setEditingPost] = useState<BlogPost | null>(null);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
 
   const fetchPosts = async ({
@@ -30,7 +20,7 @@ export default function BlogAdminPage() {
     search: string;
   }) => {
     const response = await fetch(
-      `/api/admin/blog?page=${page}&limit=${limit}&search=${search}`
+      `/api/admin/blog?page=${page}&limit=${limit}&search=${search}`,
     );
     if (!response.ok) {
       throw new Error("Failed to fetch posts");
@@ -43,13 +33,11 @@ export default function BlogAdminPage() {
   };
 
   const handleAddPost = () => {
-    setEditingPost(null);
-    setShowSheet(true);
+    router.push("/admin/blog/new");
   };
 
   const handleEditPost = (post: BlogPost) => {
-    setEditingPost(post);
-    setShowSheet(true);
+    router.push(`/admin/blog/${post.id}/edit`);
   };
 
   const handleDeletePost = async (post: BlogPost) => {
@@ -74,57 +62,21 @@ export default function BlogAdminPage() {
     }
   };
 
-  const handleSheetOpenChange = (open: boolean) => {
-    setShowSheet(open);
-    if (!open) {
-      setEditingPost(null);
-    }
-  };
-
-  const handleFormSuccess = () => {
-    setShowSheet(false);
-    setRefreshTrigger((prev) => prev + 1);
-    toast.success(editingPost ? "Post updated successfully" : "Post created successfully");
-  };
-
   const columns = getBlogColumns(handleEditPost, handleDeletePost);
 
   return (
     <div className="p-6">
       <DataTable
+        key={refreshTrigger}
         title="Blog Posts"
         columns={columns}
         fetchData={fetchPosts}
         onAdd={handleAddPost}
         onEdit={handleEditPost}
         onDelete={handleDeletePost}
-        addButtonLabel="New Post"
+        addButtonLabel="Add Post"
         searchPlaceholder="Search posts..."
-        refreshTrigger={refreshTrigger}
       />
-
-      <Sheet open={showSheet} onOpenChange={handleSheetOpenChange}>
-        <SheetContent className="flex flex-col h-full sm:max-w-4xl w-full">
-          <SheetHeader>
-            <SheetTitle>
-              {editingPost ? "Edit Post" : "Create New Post"}
-            </SheetTitle>
-            <SheetDescription>
-              {editingPost
-                ? "Update the blog post details below."
-                : "Fill in the details to create a new blog post."}
-            </SheetDescription>
-          </SheetHeader>
-
-          <div className="flex-1 overflow-y-auto py-4 px-1">
-             <BlogPostForm
-               initialData={editingPost}
-               onSuccess={handleFormSuccess}
-               onCancel={() => handleSheetOpenChange(false)}
-             />
-          </div>
-        </SheetContent>
-      </Sheet>
     </div>
   );
 }

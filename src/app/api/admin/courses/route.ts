@@ -14,6 +14,48 @@ export async function GET(request: NextRequest) {
     }
 
     const { searchParams } = new URL(request.url);
+    const id = searchParams.get("id");
+    if (id) {
+      const course = await db.course.findUnique({
+        where: { id },
+        include: {
+          product: true,
+          instructor: true,
+          level: true,
+          grade: true,
+          category: true,
+        },
+      });
+      if (!course) {
+        return NextResponse.json({ error: "Course not found" }, { status: 404 });
+      }
+      const currencySetting = await db.setting.findUnique({
+        where: { key: "currency" }
+      });
+      const currency = currencySetting?.value || "IRR";
+      return NextResponse.json({
+        id: course.id,
+        productId: course.productId,
+        title: course.product.title,
+        slug: course.product.slug,
+        description: course.product.description,
+        price: course.product.price,
+        thumbnail: course.product.thumbnail,
+        duration: course.duration,
+        grade: course.grade?.name || null,
+        gradeId: course.gradeId || "",
+        instructorId: course.instructorId,
+        instructor: course.instructor,
+        category: course.category?.name || "Unknown",
+        categoryId: course.categoryId || "",
+        level: course.level.name,
+        levelId: course.level.id,
+        currency,
+        createdAt: course.product.createdAt,
+        updatedAt: course.product.updatedAt,
+      });
+    }
+
     const page = parseInt(searchParams.get("page") || "1");
     const limit = parseInt(searchParams.get("limit") || "10");
     const search = searchParams.get("search") || "";

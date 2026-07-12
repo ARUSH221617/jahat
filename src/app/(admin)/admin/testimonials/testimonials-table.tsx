@@ -1,9 +1,8 @@
 "use client";
 
+import { useState, useEffect } from "react";
 import { DataTable } from "@/components/admin/data-table";
 import { Testimonial } from "@/types";
-import { ColumnDef } from "@tanstack/react-table";
-import React from "react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -15,138 +14,124 @@ import { MoreHorizontal, Edit, Trash2 } from "lucide-react";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 
 interface TestimonialsTableProps {
-  initialData: Testimonial[];
+  title: string;
+  columns: any[];
+  fetchData: () => Promise<Testimonial[]>;
+  onAdd?: () => void;
   onEdit?: (testimonial: Testimonial) => void;
   onDelete?: (testimonial: Testimonial) => void;
+  addButtonLabel?: string;
+  searchPlaceholder?: string;
 }
 
-// Define the columns for the testimonials table
-export const columns: ColumnDef<Testimonial>[] = [
+export const columns = [
   {
-    accessorKey: "avatar",
-    header: "Avatar",
-    cell: ({ row }) => {
-      const avatar = row.getValue("avatar") as string;
-      const name = row.getValue("name") as string;
-      return (
-        <Avatar>
-            <AvatarImage src={avatar} alt={name} />
-            <AvatarFallback>{name.charAt(0)}</AvatarFallback>
-        </Avatar>
-      );
-    }
+    key: "avatar",
+    title: "Avatar",
+    render: (testimonial: Testimonial) => (
+      <Avatar>
+        <AvatarImage src={testimonial.avatar} alt={testimonial.name} />
+        <AvatarFallback>{testimonial.name.charAt(0)}</AvatarFallback>
+      </Avatar>
+    ),
   },
   {
-    accessorKey: "name",
-    header: "Name",
+    key: "name",
+    title: "Name",
+    render: (testimonial: Testimonial) => testimonial.name,
   },
   {
-    accessorKey: "role",
-    header: "Role",
+    key: "role",
+    title: "Role",
+    render: (testimonial: Testimonial) => testimonial.role,
   },
   {
-    accessorKey: "content",
-    header: "Content",
-    cell: ({ row }) => {
-      const content = row.getValue("content") as string;
-      return (
-        <div className="max-w-md truncate">
-          {content.length > 50 ? content.substring(0, 50) + "..." : content}
-        </div>
-      );
-    },
+    key: "content",
+    title: "Content",
+    render: (testimonial: Testimonial) => (
+      <div className="max-w-md truncate" title={testimonial.content}>
+        {testimonial.content.length > 50
+          ? testimonial.content.substring(0, 50) + "..."
+          : testimonial.content}
+      </div>
+    ),
   },
   {
-    accessorKey: "createdAt",
-    header: "Date",
-    cell: ({ row }) => {
-      return new Date(row.getValue("createdAt")).toLocaleDateString();
-    },
+    key: "createdAt",
+    title: "Date",
+    render: (testimonial: Testimonial) =>
+      new Date(testimonial.createdAt).toLocaleDateString(),
   },
 ];
 
 export function getTestimonialsColumns() {
-    // Base columns
-    const baseColumns = [
-        {
-          key: 'avatar',
-          title: 'Avatar',
-          render: (testimonial: Testimonial) => (
-            <Avatar>
-                <AvatarImage src={testimonial.avatar} alt={testimonial.name} />
-                <AvatarFallback>{testimonial.name.charAt(0)}</AvatarFallback>
-            </Avatar>
-          )
-        },
-        {
-          key: 'name',
-          title: 'Name',
-          render: (testimonial: Testimonial) => testimonial.name
-        },
-        {
-          key: 'role',
-          title: 'Role',
-          render: (testimonial: Testimonial) => testimonial.role
-        },
-        {
-          key: 'content',
-          title: 'Content',
-          render: (testimonial: Testimonial) => (
-            <div className="max-w-md truncate" title={testimonial.content}>
-              {testimonial.content.length > 50 ? testimonial.content.substring(0, 50) + "..." : testimonial.content}
-            </div>
-          )
-        },
-        {
-          key: 'createdAt',
-          title: 'Date',
-          render: (testimonial: Testimonial) => new Date(testimonial.createdAt).toLocaleDateString()
-        }
-    ];
-
-    return baseColumns;
+  return columns;
 }
 
-export default function TestimonialsTable({ initialData, onEdit, onDelete }: TestimonialsTableProps) {
-  // Add actions column if callbacks are provided
-  const tableColumns = onDelete || onEdit
-    ? [
-        ...columns,
-        {
-          id: "actions",
-          header: "Actions",
-          cell: ({ row }: { row: any }) => {
-            const testimonial = row.original;
-            return (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" className="h-8 w-8 p-0">
-                    <MoreHorizontal className="h-4 w-4" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  {onEdit && (
-                    <DropdownMenuItem onClick={() => onEdit(testimonial)}>
-                      <Edit className="h-4 w-4 mr-2" />
-                      Edit
-                    </DropdownMenuItem>
-                  )}
-                  {onDelete && (
-                    <DropdownMenuItem
-                      onClick={() => onDelete(testimonial)}
-                      className="text-red-600"
-                    >
-                      <Trash2 className="h-4 w-4 mr-2" />
-                      Delete
-                    </DropdownMenuItem>
-                  )}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            );
-          },
-        },
-      ]
-    : columns;
+export default function TestimonialsTable({
+  title,
+  columns: propColumns,
+  fetchData,
+  onAdd,
+  onEdit,
+  onDelete,
+  addButtonLabel,
+  searchPlaceholder,
+}: TestimonialsTableProps) {
+  const [data, setData] = useState<Testimonial[]>([]);
 
-  return <DataTable columns={tableColumns} data={initialData} searchKey="name" searchPlaceholder="Search testimonials..." />;
+  useEffect(() => {
+    fetchData().then(setData);
+  }, [fetchData]);
+
+  const tableColumns =
+    onDelete || onEdit
+      ? [
+          ...propColumns,
+          {
+            key: "actions",
+            title: "Actions",
+            render: (testimonial: Testimonial) => {
+              return (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="ghost" className="h-8 w-8 p-0">
+                      <MoreHorizontal className="h-4 w-4" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    {onEdit && (
+                      <DropdownMenuItem onClick={() => onEdit(testimonial)}>
+                        <Edit className="h-4 w-4 mr-2" />
+                        Edit
+                      </DropdownMenuItem>
+                    )}
+                    {onDelete && (
+                      <DropdownMenuItem
+                        onClick={() => onDelete(testimonial)}
+                        className="text-red-600"
+                      >
+                        <Trash2 className="h-4 w-4 mr-2" />
+                        Delete
+                      </DropdownMenuItem>
+                    )}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              );
+            },
+          },
+        ]
+      : propColumns;
+
+  return (
+    <DataTable
+      title={title}
+      columns={tableColumns as any}
+      data={data}
+      searchKey="name"
+      searchPlaceholder={searchPlaceholder}
+      onAdd={onAdd}
+      addButtonLabel={addButtonLabel}
+    />
+  );
 }

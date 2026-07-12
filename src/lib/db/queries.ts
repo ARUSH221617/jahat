@@ -12,6 +12,80 @@ import { Prisma } from "@prisma/client";
 // Define Types locally since we removed src/lib/db/schema.ts
 // These should match what Prisma generates, but we might need to map them.
 
+let cachedAdminDbId: string | null = null;
+
+async function resolveUserId(userId: string): Promise<string> {
+  if (userId === "admin") {
+    if (cachedAdminDbId) return cachedAdminDbId;
+    const adminEmail = process.env.ADMIN_EMAIL || "admin@example.com";
+    try {
+      let user = await db.user.findUnique({
+        where: { email: adminEmail },
+        select: { id: true },
+      });
+
+      if (!user) {
+        // Fallback: look for any admin user in the database
+        user = await db.user.findFirst({
+          where: { role: "admin" },
+          select: { id: true },
+        });
+      }
+
+      if (!user) {
+        // Auto-create admin user in database if not found
+        const hashedPassword = generateHashedPassword(
+          process.env.ADMIN_PASSWORD || "admin123",
+        );
+        user = await db.user.create({
+          data: {
+            email: adminEmail,
+            password: hashedPassword,
+            role: "admin",
+            name: "Administrator",
+          },
+          select: { id: true },
+        });
+      }
+
+      if (user) {
+        cachedAdminDbId = user.id;
+        return user.id;
+      }
+    } catch (err) {
+      console.error("Error resolving admin user ID:", err);
+    }
+  }
+
+  // Check if the user exists in the database
+  try {
+    const userExists = await db.user.findUnique({
+      where: { id: userId },
+      select: { id: true },
+    });
+    if (userExists) {
+      return userId;
+    }
+
+    // If they do not exist (e.g. database was reset but cookie session has outdated CUID),
+    // and if the admin user exists, we map them to the admin user.
+    if (cachedAdminDbId) return cachedAdminDbId;
+    const adminEmail = process.env.ADMIN_EMAIL || "admin@example.com";
+    const adminUser = await db.user.findFirst({
+      where: { OR: [{ email: adminEmail }, { role: "admin" }] },
+      select: { id: true },
+    });
+    if (adminUser) {
+      cachedAdminDbId = adminUser.id;
+      return adminUser.id;
+    }
+  } catch (err) {
+    console.error("Error verifying user existence:", err);
+  }
+
+  return userId;
+}
+
 export async function getUser(email: string) {
   try {
     const users = await db.user.findMany({
@@ -21,7 +95,7 @@ export async function getUser(email: string) {
   } catch (_error) {
     throw new ChatSDKError(
       "bad_request:database",
-      "Failed to get user by email"
+      "Failed to get user by email",
     );
   }
 }
@@ -52,7 +126,7 @@ export async function createGuestUser() {
   } catch (_error) {
     throw new ChatSDKError(
       "bad_request:database",
-      "Failed to create guest user"
+      "Failed to create guest user",
     );
   }
 }
@@ -69,16 +143,24 @@ export async function saveChat({
   visibility: VisibilityType;
 }) {
   try {
+    const resolvedUserId = await resolveUserId(userId);
+    console.log(
+      "DEBUG: saveChat input userId:",
+      userId,
+      "resolvedUserId:",
+      resolvedUserId,
+    );
     return await db.chat.create({
       data: {
         id,
         createdAt: new Date(),
-        userId,
+        userId: resolvedUserId,
         title,
         visibility,
       },
     });
   } catch (_error) {
+    console.error("DEBUG: saveChat error:", _error);
     throw new ChatSDKError("bad_request:database", "Failed to save chat");
   }
 }
@@ -95,22 +177,23 @@ export async function deleteChatById({ id }: { id: string }) {
   } catch (_error) {
     throw new ChatSDKError(
       "bad_request:database",
-      "Failed to delete chat by id"
+      "Failed to delete chat by id",
     );
   }
 }
 
 export async function deleteAllChatsByUserId({ userId }: { userId: string }) {
   try {
+    const resolvedUserId = await resolveUserId(userId);
     const deletedChats = await db.chat.deleteMany({
-      where: { userId },
+      where: { userId: resolvedUserId },
     });
     // deleteMany returns { count: number }
     return { deletedCount: deletedChats.count };
   } catch (_error) {
     throw new ChatSDKError(
       "bad_request:database",
-      "Failed to delete all chats by user id"
+      "Failed to delete all chats by user id",
     );
   }
 }
@@ -132,32 +215,33 @@ export async function getChatsByUserId({
     let take = limit + 1;
     let skip = 0;
 
-    const where: Prisma.ChatWhereInput = { userId: id };
+    const resolvedUserId = await resolveUserId(id);
+    const where: Prisma.ChatWhereInput = { userId: resolvedUserId };
 
     // This logic replicates Drizzle's cursor logic
     if (startingAfter) {
       const selectedChat = await db.chat.findUnique({
-         where: { id: startingAfter },
-         select: { createdAt: true }
+        where: { id: startingAfter },
+        select: { createdAt: true },
       });
 
       if (selectedChat) {
         where.createdAt = { gt: selectedChat.createdAt };
       }
     } else if (endingBefore) {
-       const selectedChat = await db.chat.findUnique({
-         where: { id: endingBefore },
-         select: { createdAt: true }
+      const selectedChat = await db.chat.findUnique({
+        where: { id: endingBefore },
+        select: { createdAt: true },
       });
 
       if (selectedChat) {
-         where.createdAt = { lt: selectedChat.createdAt };
+        where.createdAt = { lt: selectedChat.createdAt };
       }
     }
 
     const chats = await db.chat.findMany({
       where,
-      orderBy: { createdAt: 'desc' },
+      orderBy: { createdAt: "desc" },
       take,
     });
 
@@ -175,7 +259,7 @@ export async function getChatsByUserId({
   } catch (_error) {
     throw new ChatSDKError(
       "bad_request:database",
-      "Failed to get chats by user id"
+      "Failed to get chats by user id",
     );
   }
 }
@@ -193,13 +277,13 @@ export async function getChatById({ id }: { id: string }) {
 export async function saveMessages({ messages }: { messages: any[] }) {
   try {
     return await db.message.createMany({
-      data: messages.map(m => ({
-          id: m.id,
-          chatId: m.chatId,
-          role: m.role,
-          parts: m.parts ?? [],
-          attachments: m.attachments,
-          createdAt: m.createdAt,
+      data: messages.map((m) => ({
+        id: m.id,
+        chatId: m.chatId,
+        role: m.role,
+        parts: m.parts ?? [],
+        attachments: m.attachments,
+        createdAt: m.createdAt,
       })),
     });
   } catch (_error) {
@@ -211,12 +295,12 @@ export async function getMessagesByChatId({ id }: { id: string }) {
   try {
     return await db.message.findMany({
       where: { chatId: id },
-      orderBy: { createdAt: 'asc' },
+      orderBy: { createdAt: "asc" },
     });
   } catch (_error) {
     throw new ChatSDKError(
       "bad_request:database",
-      "Failed to get messages by chat id"
+      "Failed to get messages by chat id",
     );
   }
 }
@@ -236,7 +320,7 @@ export async function voteMessage({
         chatId_messageId: {
           chatId,
           messageId,
-        }
+        },
       },
       update: {
         isUpvoted: type === "up",
@@ -260,7 +344,7 @@ export async function getVotesByChatId({ id }: { id: string }) {
   } catch (_error) {
     throw new ChatSDKError(
       "bad_request:database",
-      "Failed to get votes by chat id"
+      "Failed to get votes by chat id",
     );
   }
 }
@@ -279,13 +363,14 @@ export async function saveDocument({
   userId: string;
 }) {
   try {
+    const resolvedUserId = await resolveUserId(userId);
     const doc = await db.document.create({
       data: {
         id,
         title,
         kind,
         content,
-        userId,
+        userId: resolvedUserId,
         createdAt: new Date(),
       },
     });
@@ -299,12 +384,12 @@ export async function getDocumentsById({ id }: { id: string }) {
   try {
     return await db.document.findMany({
       where: { id }, // id in prisma is not unique? Ah, PK is [id, createdAt]
-      orderBy: { createdAt: 'asc' },
+      orderBy: { createdAt: "asc" },
     });
   } catch (_error) {
     throw new ChatSDKError(
       "bad_request:database",
-      "Failed to get documents by id"
+      "Failed to get documents by id",
     );
   }
 }
@@ -313,14 +398,14 @@ export async function getDocumentById({ id }: { id: string }) {
   try {
     const docs = await db.document.findMany({
       where: { id },
-      orderBy: { createdAt: 'desc' },
+      orderBy: { createdAt: "desc" },
       take: 1,
     });
     return docs[0] || null;
   } catch (_error) {
     throw new ChatSDKError(
       "bad_request:database",
-      "Failed to get document by id"
+      "Failed to get document by id",
     );
   }
 }
@@ -373,36 +458,31 @@ export async function deleteDocumentsByIdAfterTimestamp({
     // We must find them first, then delete.
 
     const docsToDelete = await db.document.findMany({
-        where: {
-            id,
-            createdAt: { gt: timestamp }
-        }
+      where: {
+        id,
+        createdAt: { gt: timestamp },
+      },
     });
 
     if (docsToDelete.length > 0) {
-        await db.document.deleteMany({
-            where: {
-                id,
-                createdAt: { gt: timestamp }
-            }
-        });
+      await db.document.deleteMany({
+        where: {
+          id,
+          createdAt: { gt: timestamp },
+        },
+      });
     }
 
     return docsToDelete;
-
   } catch (_error) {
     throw new ChatSDKError(
       "bad_request:database",
-      "Failed to delete documents by id after timestamp"
+      "Failed to delete documents by id after timestamp",
     );
   }
 }
 
-export async function saveSuggestions({
-  suggestions,
-}: {
-  suggestions: any[];
-}) {
+export async function saveSuggestions({ suggestions }: { suggestions: any[] }) {
   try {
     return await db.suggestion.createMany({
       data: suggestions,
@@ -410,7 +490,7 @@ export async function saveSuggestions({
   } catch (_error) {
     throw new ChatSDKError(
       "bad_request:database",
-      "Failed to save suggestions"
+      "Failed to save suggestions",
     );
   }
 }
@@ -427,7 +507,7 @@ export async function getSuggestionsByDocumentId({
   } catch (_error) {
     throw new ChatSDKError(
       "bad_request:database",
-      "Failed to get suggestions by document id"
+      "Failed to get suggestions by document id",
     );
   }
 }
@@ -435,13 +515,13 @@ export async function getSuggestionsByDocumentId({
 export async function getMessageById({ id }: { id: string }) {
   try {
     const msg = await db.message.findUnique({
-        where: { id }
+      where: { id },
     });
     return msg ? [msg] : [];
   } catch (_error) {
     throw new ChatSDKError(
       "bad_request:database",
-      "Failed to get message by id"
+      "Failed to get message by id",
     );
   }
 }
@@ -466,23 +546,23 @@ export async function deleteMessagesByChatIdAfterTimestamp({
     const messageIds = messagesToDelete.map((m) => m.id);
 
     if (messageIds.length > 0) {
-       // Manual delete of votes not needed if cascade is set, but Drizzle code did it.
-       // My schema has `Vote -> Message (onDelete: Cascade)`.
+      // Manual delete of votes not needed if cascade is set, but Drizzle code did it.
+      // My schema has `Vote -> Message (onDelete: Cascade)`.
 
-       await db.message.deleteMany({
-         where: {
-           id: { in: messageIds },
-         },
-       });
+      await db.message.deleteMany({
+        where: {
+          id: { in: messageIds },
+        },
+      });
 
-       // Drizzle code returned delete result of messages. `deleteMany` returns count.
-       // The function didn't explicitly return the messages, just the result of delete operation which is usually count or rows.
-       // The original function return type was inferred.
+      // Drizzle code returned delete result of messages. `deleteMany` returns count.
+      // The function didn't explicitly return the messages, just the result of delete operation which is usually count or rows.
+      // The original function return type was inferred.
     }
   } catch (_error) {
     throw new ChatSDKError(
       "bad_request:database",
-      "Failed to delete messages by chat id after timestamp"
+      "Failed to delete messages by chat id after timestamp",
     );
   }
 }
@@ -502,7 +582,7 @@ export async function updateChatVisibilityById({
   } catch (_error) {
     throw new ChatSDKError(
       "bad_request:database",
-      "Failed to update chat visibility by id"
+      "Failed to update chat visibility by id",
     );
   }
 }
@@ -535,13 +615,14 @@ export async function getMessageCountByUserId({
   if (!id) {
     throw new ChatSDKError(
       "bad_request:database",
-      "User ID is required to get message count"
+      "User ID is required to get message count",
     );
   }
 
   try {
+    const resolvedUserId = await resolveUserId(id);
     const twentyFourHoursAgo = new Date(
-      Date.now() - differenceInHours * 60 * 60 * 1000
+      Date.now() - differenceInHours * 60 * 60 * 1000,
     );
 
     const count = await db.message.count({
@@ -549,7 +630,7 @@ export async function getMessageCountByUserId({
         role: "user",
         createdAt: { gte: twentyFourHoursAgo },
         chat: {
-          userId: id,
+          userId: resolvedUserId,
         },
       },
     });
@@ -559,7 +640,7 @@ export async function getMessageCountByUserId({
     console.error("Failed to get message count by user id", error);
     throw new ChatSDKError(
       "bad_request:database",
-      "Failed to get message count by user id"
+      "Failed to get message count by user id",
     );
   }
 }
@@ -582,7 +663,7 @@ export async function createStreamId({
   } catch (_error) {
     throw new ChatSDKError(
       "bad_request:database",
-      "Failed to create stream id"
+      "Failed to create stream id",
     );
   }
 }
@@ -591,7 +672,7 @@ export async function getStreamIdsByChatId({ chatId }: { chatId: string }) {
   try {
     const streams = await db.stream.findMany({
       where: { chatId },
-      orderBy: { createdAt: 'asc' },
+      orderBy: { createdAt: "asc" },
       select: { id: true },
     });
 
@@ -599,7 +680,7 @@ export async function getStreamIdsByChatId({ chatId }: { chatId: string }) {
   } catch (_error) {
     throw new ChatSDKError(
       "bad_request:database",
-      "Failed to get stream ids by chat id"
+      "Failed to get stream ids by chat id",
     );
   }
 }
