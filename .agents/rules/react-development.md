@@ -41,8 +41,17 @@ Third-party component packages (such as `@mdxeditor/editor` or basic rich text a
 * **Example**:
   ```typescript
   <Editor
-    key={\`\${field.name}-\${formRevision}\`}
+    key={`${field.name}-${formRevision}`}
     value={value}
     onChange={onChange}
   />
   ```
+
+## 3. GSAP Animation & CSS Transition Conflicts
+
+### Constraint
+Do NOT apply CSS transition properties (like `transition-all`, `transition: all`, or specific transitions matching animated properties) to the exact same elements that are animated by GSAP.
+
+### Guard Pattern
+* **Rule**: When animating elements with GSAP, verify that the targets do not contain transitions that block animation updates.
+* **Implementation**: Either animate a wrapper div that does not have CSS transitions, or change the CSS transitions on the animated target to target only non-GSAP properties (e.g., changing `transition-all` to `transition-shadow` or `transition-colors` if GSAP is only animating `opacity` and `transform`).

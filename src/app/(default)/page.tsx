@@ -26,11 +26,14 @@ import {
   Users,
   Play,
   ArrowLeft,
+  ArrowUp,
   Sparkles,
   FileText,
   Clock,
   ArrowUpRight,
 } from "lucide-react";
+import { gsap } from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";;
 
 // Local static data matching the exact required math tutoring details
 const grades = [
@@ -354,12 +357,24 @@ function CourseCard({ course }: { course: any }) {
 }
 
 export default function HomePage() {
+  const containerRef = useRef<HTMLDivElement>(null);
   const [isLoaded, setIsLoaded] = useState(false);
   const [articles, setArticles] = useState<any[]>(mathArticles);
   const [courses, setCourses] = useState<any[]>(mathCourses);
+  const [showScrollTop, setShowScrollTop] = useState(false);
 
   useEffect(() => {
     setIsLoaded(true);
+
+    const handleScroll = () => {
+      if (window.scrollY > 400) {
+        setShowScrollTop(true);
+      } else {
+        setShowScrollTop(false);
+      }
+    };
+
+    window.addEventListener("scroll", handleScroll);
 
     // Fetch latest blog posts from public API
     fetch("/api/blog?limit=3")
@@ -437,7 +452,214 @@ export default function HomePage() {
       .catch((err) => {
         console.error("Error loading courses from API:", err);
       });
+
+    return () => {
+      window.removeEventListener("scroll", handleScroll);
+    };
   }, []);
+
+  useEffect(() => {
+    gsap.registerPlugin(ScrollTrigger);
+
+    const ctx = gsap.context(() => {
+      // 1. Stats Banner
+      gsap.from(".stats-banner", {
+        scrollTrigger: {
+          trigger: ".stats-banner",
+          start: "top 90%",
+          toggleActions: "play none none none"
+        },
+        scale: 0.95,
+        opacity: 0,
+        duration: 0.8,
+        ease: "power2.out"
+      });
+
+      // 2. Grade-Level Section
+      gsap.from(".grade-header", {
+        scrollTrigger: {
+          trigger: ".grade-header",
+          start: "top 90%",
+          toggleActions: "play none none none"
+        },
+        y: 30,
+        opacity: 0,
+        duration: 0.8,
+        ease: "power2.out"
+      });
+
+      gsap.from(".grade-card", {
+        scrollTrigger: {
+          trigger: ".grade-card-grid",
+          start: "top 90%",
+          toggleActions: "play none none none"
+        },
+        y: 30,
+        opacity: 0,
+        duration: 0.6,
+        stagger: 0.1,
+        ease: "power2.out"
+      });
+
+      // 3. Best-Selling Courses Section
+      gsap.from(".courses-header", {
+        scrollTrigger: {
+          trigger: ".courses-header",
+          start: "top 90%",
+          toggleActions: "play none none none"
+        },
+        y: 30,
+        opacity: 0,
+        duration: 0.8,
+        ease: "power2.out"
+      });
+
+      if (courses.length > 0) {
+        gsap.from(".course-card-wrapper", {
+          scrollTrigger: {
+            trigger: ".course-card-grid",
+            start: "top 90%",
+            toggleActions: "play none none none"
+          },
+          y: 30,
+          opacity: 0,
+          duration: 0.6,
+          stagger: 0.1,
+          ease: "power2.out"
+        });
+      }
+
+      // 4. Why Choose Us Section
+      gsap.from(".why-header", {
+        scrollTrigger: {
+          trigger: ".why-header",
+          start: "top 90%",
+          toggleActions: "play none none none"
+        },
+        y: 30,
+        opacity: 0,
+        duration: 0.8,
+        ease: "power2.out"
+      });
+
+      gsap.from(".why-card", {
+        scrollTrigger: {
+          trigger: ".why-card-grid",
+          start: "top 90%",
+          toggleActions: "play none none none"
+        },
+        y: 30,
+        opacity: 0,
+        duration: 0.6,
+        stagger: 0.1,
+        ease: "power2.out"
+      });
+
+      // 5. Video & Samples Section
+      gsap.from(".video-player-wrapper", {
+        scrollTrigger: {
+          trigger: ".video-player-wrapper",
+          start: "top 90%",
+          toggleActions: "play none none none"
+        },
+        x: -50,
+        opacity: 0,
+        duration: 0.8,
+        ease: "power2.out"
+      });
+
+      gsap.from(".video-details-wrapper", {
+        scrollTrigger: {
+          trigger: ".video-details-wrapper",
+          start: "top 90%",
+          toggleActions: "play none none none"
+        },
+        x: 50,
+        opacity: 0,
+        duration: 0.8,
+        ease: "power2.out"
+      });
+
+      // 6. Testimonials Section
+      gsap.from(".testimonials-header", {
+        scrollTrigger: {
+          trigger: ".testimonials-header",
+          start: "top 90%",
+          toggleActions: "play none none none"
+        },
+        y: 30,
+        opacity: 0,
+        duration: 0.8,
+        ease: "power2.out"
+      });
+
+      gsap.from(".testimonial-card-wrapper", {
+        scrollTrigger: {
+          trigger: ".testimonial-card-grid",
+          start: "top 90%",
+          toggleActions: "play none none none"
+        },
+        y: 30,
+        opacity: 0,
+        duration: 0.6,
+        stagger: 0.1,
+        ease: "power2.out"
+      });
+
+      // 7. Latest Articles Section
+      gsap.from(".articles-header", {
+        scrollTrigger: {
+          trigger: ".articles-header",
+          start: "top 90%",
+          toggleActions: "play none none none"
+        },
+        y: 30,
+        opacity: 0,
+        duration: 0.8,
+        ease: "power2.out"
+      });
+
+      if (articles.length > 0) {
+        gsap.from(".article-card-wrapper", {
+          scrollTrigger: {
+            trigger: ".article-card-grid",
+            start: "top 90%",
+            toggleActions: "play none none none"
+          },
+          y: 30,
+          opacity: 0,
+          duration: 0.6,
+          stagger: 0.1,
+          ease: "power2.out"
+        });
+      }
+
+      // 8. CTA Section
+      gsap.from(".cta-banner", {
+        scrollTrigger: {
+          trigger: ".cta-banner",
+          start: "top 90%",
+          toggleActions: "play none none none"
+        },
+        scale: 0.95,
+        opacity: 0,
+        duration: 0.8,
+        ease: "power2.out"
+      });
+
+    }, containerRef);
+
+    return () => {
+      ctx.revert();
+    };
+  }, [courses, articles]);
+
+  const scrollToTop = () => {
+    window.scrollTo({
+      top: 0,
+      behavior: "smooth",
+    });
+  };
 
   const schemaData = {
     "@context": "https://schema.org",
@@ -460,7 +682,7 @@ export default function HomePage() {
   };
 
   return (
-    <div className="min-h-screen font-sans">
+    <div ref={containerRef} className="min-h-screen font-sans">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(schemaData) }}
@@ -489,11 +711,18 @@ export default function HomePage() {
         <div className="absolute bottom-10 left-10 w-72 h-72 bg-indigo-500/5 rounded-full blur-3xl" />
 
         {/* Mouse cursor indicator for scroll encouragement */}
-        <div className="absolute bottom-6 left-1/2 transform -translate-x-1/2 flex flex-col items-center z-20">
+        <button
+          onClick={() => {
+            const nextSection = document.getElementById("stats-section");
+            nextSection?.scrollIntoView({ behavior: "smooth" });
+          }}
+          className="absolute bottom-6 left-1/2 transform -translate-x-1/2 flex flex-col items-center z-20 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-full p-1"
+          aria-label="اسکرول به بخش بعدی"
+        >
           <div className="w-6 h-10 border-2 border-primary rounded-full flex justify-center pt-2">
             <div className="w-1.5 h-3 bg-primary rounded-full animate-bounce" />
           </div>
-        </div>
+        </button>
 
         <div className="container mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
@@ -595,8 +824,8 @@ export default function HomePage() {
       </section>
 
       {/* Stats Banner: Horizontal Bar */}
-      <section className="px-4 sm:px-6 lg:px-8 py-20">
-        <div className="container rounded-2xl mx-auto max-w-4xl relative py-10 bg-linear-to-r from-blue-700 to-indigo-800 border border-cyan-400/30">
+      <section id="stats-section" className="px-4 sm:px-6 lg:px-8 py-20">
+        <div className="stats-banner container rounded-2xl mx-auto max-w-4xl relative py-10 bg-linear-to-r from-blue-700 to-indigo-800 border border-cyan-400/30">
           {/* Decorative elements */}
           <div className="absolute top-0 right-0 w-64 h-64 bg-cyan-500/10 rounded-full blur-3xl" />
           <div className="absolute bottom-0 left-0 w-48 h-48 bg-teal-500/10 rounded-full blur-3xl" />
@@ -655,9 +884,9 @@ export default function HomePage() {
       </section>
 
       {/* Grade-Level Selection Section */}
-      <section className="py-20 bg-white">
+      <section className="py-20 bg-white overflow-hidden">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center max-w-3xl mx-auto space-y-4 mb-16">
+          <div className="grade-header text-center max-w-3xl mx-auto space-y-4 mb-16">
             <h2 className="text-3xl font-extrabold text-primary">
               انتخاب پایه تحصیلی
             </h2>
@@ -668,31 +897,32 @@ export default function HomePage() {
             </p>
           </div>
 
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-6">
+          <div className="grade-card-grid grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-6">
             {grades.map((grade) => {
               const IconComponent = grade.icon;
               return (
-                <Link
-                  key={grade.id}
-                  href={`/courses?grade=${grade.id}`}
-                  className="group"
-                >
-                  <div
-                    className={`h-full p-6 rounded-3xl border border-slate-100 bg-white text-center flex flex-col items-center justify-center gap-4 transition-all duration-300 hover:shadow-xl hover:-translate-y-1.5 ${grade.border}`}
+                <div key={grade.id} className="grade-card h-full">
+                  <Link
+                    href={`/courses?grade=${grade.id}`}
+                    className="group"
                   >
                     <div
-                      className={`p-4 rounded-2xl bg-linear-to-br ${grade.color} ${grade.text} transition-transform duration-300 group-hover:scale-110`}
+                      className={`h-full p-6 rounded-3xl border border-slate-100 bg-white text-center flex flex-col items-center justify-center gap-4 transition-all duration-300 hover:shadow-xl hover:-translate-y-1.5 ${grade.border}`}
                     >
-                      <IconComponent className="h-7 w-7" />
+                      <div
+                        className={`p-4 rounded-2xl bg-linear-to-br ${grade.color} ${grade.text} transition-transform duration-300 group-hover:scale-110`}
+                      >
+                        <IconComponent className="h-7 w-7" />
+                      </div>
+                      <span className="font-extrabold text-[#004e75] text-base group-hover:text-primary transition-colors duration-200">
+                        {grade.title}
+                      </span>
+                      <span className="text-[11px] text-slate-500 font-medium">
+                        آموزش جامع + هدایت
+                      </span>
                     </div>
-                    <span className="font-extrabold text-[#004e75] text-base group-hover:text-primary transition-colors duration-200">
-                      {grade.title}
-                    </span>
-                    <span className="text-[11px] text-slate-500 font-medium">
-                      آموزش جامع + هدایت
-                    </span>
-                  </div>
-                </Link>
+                  </Link>
+                </div>
               );
             })}
           </div>
@@ -700,9 +930,9 @@ export default function HomePage() {
       </section>
 
       {/* Best-Selling Courses Section */}
-      <section className="py-20 bg-slate-50">
+      <section className="py-20 bg-slate-50 overflow-hidden">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col md:flex-row md:items-end justify-between mb-12">
+          <div className="courses-header flex flex-col md:flex-row md:items-end justify-between mb-12">
             <div className="space-y-4 text-center md:text-start">
               <h2 className="text-3xl font-extrabold text-primary">
                 پرفروش‌ترین دوره‌های مهارتی
@@ -725,18 +955,20 @@ export default function HomePage() {
             </Link>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+          <div className="course-card-grid grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
             {courses.map((course) => (
-              <CourseCard key={course.id} course={course} />
+              <div key={course.id} className="course-card-wrapper">
+                <CourseCard course={course} />
+              </div>
             ))}
           </div>
         </div>
       </section>
 
       {/* Why Choose Us Section */}
-      <section className="py-20 bg-white">
+      <section className="py-20 bg-white overflow-hidden">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center max-w-3xl mx-auto space-y-4 mb-16">
+          <div className="why-header text-center max-w-3xl mx-auto space-y-4 mb-16">
             <h2 className="text-3xl font-extrabold text-primary">
               چرا آکادمی ریاضی جهت؟
             </h2>
@@ -747,13 +979,13 @@ export default function HomePage() {
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
+          <div className="why-card-grid grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
             {whyChooseUs.map((item, index) => {
               const IconComponent = item.icon;
               return (
                 <div
                   key={index}
-                  className="p-6 rounded-3xl border border-slate-100 bg-white flex flex-col gap-4 transition-all duration-300 hover:shadow-lg"
+                  className="why-card p-6 rounded-3xl border border-slate-100 bg-white flex flex-col gap-4 transition-shadow duration-300 hover:shadow-lg"
                 >
                   <div
                     className={`w-12 h-12 rounded-2xl flex items-center justify-center ${item.bgColor}`}
@@ -774,11 +1006,11 @@ export default function HomePage() {
       </section>
 
       {/* Video & Samples Section */}
-      <section className="py-20 bg-slate-50">
+      <section className="py-20 bg-slate-50 overflow-hidden">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
             {/* Left Column: Aparat Video Player */}
-            <div className="lg:col-span-6 order-last lg:order-first">
+            <div className="video-player-wrapper lg:col-span-6 order-last lg:order-first">
               <div className="relative w-full aspect-video rounded-3xl overflow-hidden shadow-2xl border border-slate-200 bg-slate-900">
                 <iframe
                   src="https://www.aparat.com/video/video/embed/videohash/aaxo7z2/vt/frame?titleShow=true&recom=self"
@@ -789,7 +1021,7 @@ export default function HomePage() {
             </div>
 
             {/* Right Column: Detailed List */}
-            <div className="lg:col-span-6 space-y-6">
+            <div className="video-details-wrapper lg:col-span-6 space-y-6">
               <div className="space-y-4">
                 <Badge className="bg-primary text-white font-bold rounded-lg px-2.5 py-1 text-xs">
                   نمونه تدریس رایگان
@@ -856,10 +1088,11 @@ export default function HomePage() {
         </div>
       </section>
 
+
       {/* Testimonials Section */}
-      <section className="py-20 bg-white">
+      <section className="py-20 bg-white overflow-hidden">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center max-w-3xl mx-auto space-y-4 mb-16">
+          <div className="testimonials-header text-center max-w-3xl mx-auto space-y-4 mb-16">
             <h2 className="text-3xl font-extrabold text-primary">
               نظرات دانش‌آموزان و والدین
             </h2>
@@ -869,51 +1102,52 @@ export default function HomePage() {
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+          <div className="testimonial-card-grid grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
             {mathTestimonials.map((testimonial) => (
-              <Card
-                key={testimonial.id}
-                className="hover:shadow-xl transition-all duration-300 border-slate-100 bg-white flex flex-col justify-between"
-              >
-                <CardContent className="p-8 space-y-6 flex flex-col justify-between h-full">
-                  <div className="space-y-4">
-                    <div className="flex items-center gap-1">
-                      {[...Array(testimonial.rating)].map((_, i) => (
-                        <Star
-                          key={i}
-                          className="h-5 w-5 fill-yellow-400 text-yellow-400"
-                        />
-                      ))}
+              <div key={testimonial.id} className="testimonial-card-wrapper">
+                <Card
+                  className="hover:shadow-xl transition-all duration-300 border-slate-100 bg-white flex flex-col justify-between h-full"
+                >
+                  <CardContent className="p-8 space-y-6 flex flex-col justify-between h-full">
+                    <div className="space-y-4">
+                      <div className="flex items-center gap-1">
+                        {[...Array(testimonial.rating)].map((_, i) => (
+                          <Star
+                            key={i}
+                            className="h-5 w-5 fill-yellow-400 text-yellow-400"
+                          />
+                        ))}
+                      </div>
+                      <p className="text-slate-600 italic leading-relaxed text-sm">
+                        &ldquo;{testimonial.content}&rdquo;
+                      </p>
                     </div>
-                    <p className="text-slate-600 italic leading-relaxed text-sm">
-                      &ldquo;{testimonial.content}&rdquo;
-                    </p>
-                  </div>
 
-                  <div className="flex items-center gap-4 pt-4 border-t border-slate-100">
-                    <div className="w-12 h-12 rounded-full bg-blue-100 text-blue-600 font-extrabold flex items-center justify-center shrink-0">
-                      {testimonial.name[0]}
+                    <div className="flex items-center gap-4 pt-4 border-t border-slate-100">
+                      <div className="w-12 h-12 rounded-full bg-blue-100 text-blue-600 font-extrabold flex items-center justify-center shrink-0">
+                        {testimonial.name[0]}
+                      </div>
+                      <div>
+                        <p className="font-extrabold text-[#004e75] text-sm">
+                          {testimonial.name}
+                        </p>
+                        <p className="text-xs text-slate-500 mt-0.5">
+                          {testimonial.role}
+                        </p>
+                      </div>
                     </div>
-                    <div>
-                      <p className="font-extrabold text-[#004e75] text-sm">
-                        {testimonial.name}
-                      </p>
-                      <p className="text-xs text-slate-500 mt-0.5">
-                        {testimonial.role}
-                      </p>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
+                  </CardContent>
+                </Card>
+              </div>
             ))}
           </div>
         </div>
       </section>
 
       {/* Latest Articles Section */}
-      <section className="py-20 bg-slate-50">
+      <section className="py-20 bg-slate-50 overflow-hidden">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col md:flex-row md:items-end justify-between mb-12">
+          <div className="articles-header flex flex-col md:flex-row md:items-end justify-between mb-12">
             <div className="space-y-4 text-center md:text-start">
               <h2 className="text-3xl font-extrabold text-primary">
                 آخرین مطالب و مقالات وبلاگ
@@ -936,53 +1170,54 @@ export default function HomePage() {
             </Link>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+          <div className="article-card-grid grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
             {articles.map((article) => (
-              <Card
-                key={article.id}
-                className="overflow-hidden hover:shadow-xl transition-all duration-300 border-slate-100 bg-white group flex flex-col h-full py-0"
-              >
-                <div className="relative aspect-video w-full overflow-hidden bg-slate-100">
-                  <Image
-                    src={article.image || "/images/math_course_card.jpg"}
-                    alt={article.title}
-                    fill
-                    sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-                    className="object-cover transition-transform duration-500 group-hover:scale-102"
-                  />
-                  <div className="absolute bottom-3 right-3 bg-white/95 backdrop-blur-sm text-slate-700 font-semibold rounded-lg px-2.5 py-1 text-[10px] shadow-sm z-10">
-                    {article.date}
-                  </div>
-                </div>
-
-                <CardContent className="p-6 flex flex-col grow justify-between">
-                  <div className="space-y-3">
-                    <CardTitle className="text-base font-extrabold text-[#004e75] leading-snug group-hover:text-primary transition-colors line-clamp-2">
-                      {article.title}
-                    </CardTitle>
-                    <p className="text-slate-500 text-xs leading-relaxed line-clamp-3">
-                      {article.description}
-                    </p>
+              <div key={article.id} className="article-card-wrapper">
+                <Card
+                  className="overflow-hidden hover:shadow-xl transition-all duration-300 border-slate-100 bg-white group flex flex-col h-full py-0"
+                >
+                  <div className="relative aspect-video w-full overflow-hidden bg-slate-100">
+                    <Image
+                      src={article.image || "/images/math_course_card.jpg"}
+                      alt={article.title}
+                      fill
+                      sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+                      className="object-cover transition-transform duration-500 group-hover:scale-102"
+                    />
+                    <div className="absolute bottom-3 right-3 bg-white/95 backdrop-blur-sm text-slate-700 font-semibold rounded-lg px-2.5 py-1 text-[10px] shadow-sm z-10">
+                      {article.date}
+                    </div>
                   </div>
 
-                  <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between text-xs text-primary font-bold">
-                    <span>{article.readTime}</span>
-                    <Link
-                      href={`/blog/${article.slug || article.id}`}
-                      className="flex items-center gap-1 hover:underline decoration-accent decoration-2 underline-offset-4"
-                    >
-                      <span>مطالعه مقاله</span>
-                      <ArrowUpRight className="h-3.5 w-3.5" />
-                    </Link>
-                  </div>
-                </CardContent>
-              </Card>
+                  <CardContent className="p-6 flex flex-col grow justify-between">
+                    <div className="space-y-3">
+                      <CardTitle className="text-base font-extrabold text-[#004e75] leading-snug group-hover:text-primary transition-colors line-clamp-2">
+                        {article.title}
+                      </CardTitle>
+                      <p className="text-slate-500 text-xs leading-relaxed line-clamp-3">
+                        {article.description}
+                      </p>
+                    </div>
+
+                    <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between text-xs text-primary font-bold">
+                      <span>{article.readTime}</span>
+                      <Link
+                        href={`/blog/${article.slug || article.id}`}
+                        className="flex items-center gap-1 hover:underline decoration-accent decoration-2 underline-offset-4"
+                      >
+                        <span>مطالعه مقاله</span>
+                        <ArrowUpRight className="h-3.5 w-3.5" />
+                      </Link>
+                    </div>
+                  </CardContent>
+                </Card>
+              </div>
             ))}
           </div>
         </div>
       </section>
 
-      <section>
+      <section className="py-20 bg-white overflow-hidden">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
           <div className="relative mx-auto max-w-4xl">
             {/* SVG clip-path definition for rounded inverted corner */}
@@ -999,7 +1234,7 @@ export default function HomePage() {
 
             {/* Main card with inverted corner */}
             <div
-              className="relative py-20 px-8 sm:px-12 text-center space-y-8 bg-linear-to-r from-blue-700 to-indigo-800 text-white overflow-hidden border border-cyan-400/30"
+              className="cta-banner relative py-20 px-8 sm:px-12 text-center space-y-8 bg-linear-to-r from-blue-700 to-indigo-800 text-white overflow-hidden border border-cyan-400/30"
               style={{
                 clipPath: "url(#inverted-corner-top-right-clip)",
               }}
@@ -1040,6 +1275,17 @@ export default function HomePage() {
           </div>
         </div>
       </section>
+
+      {/* Scroll to Top Button */}
+      {showScrollTop && (
+        <button
+          onClick={scrollToTop}
+          className="fixed bottom-8 left-8 z-50 bg-[#004e75] hover:bg-primary text-white p-3.5 rounded-full shadow-2xl cursor-pointer focus:outline-none focus:ring-2 focus:ring-accent backdrop-blur-md bg-opacity-90 flex items-center justify-center transition-all hover:scale-110 active:scale-95"
+          aria-label="رفتن به بالای صفحه"
+        >
+          <ArrowUp className="h-6 w-6" />
+        </button>
+      )}
     </div>
   );
 }
