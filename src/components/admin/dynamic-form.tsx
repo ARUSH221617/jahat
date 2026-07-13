@@ -25,6 +25,11 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { generateSlug } from "@/lib/utils";
 import dynamic from "next/dynamic";
+import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
+import {
+  oneDark,
+  oneLight,
+} from "react-syntax-highlighter/dist/esm/styles/prism";
 
 // Dynamically import Editor to avoid SSR issues
 const Editor = dynamic(() => import("@/components/ui/editor"), { ssr: false });
@@ -111,32 +116,45 @@ export function DynamicForm({
   const [isFormAiOpen, setIsFormAiOpen] = useState(false);
   const [formAiPrompt, setFormAiPrompt] = useState("");
   const [isGeneratingForm, setIsGeneratingForm] = useState(false);
+  const [formAiMode, setFormAiMode] = useState<"prompt" | "preview">("prompt");
+  const [generatedJsonStr, setGeneratedJsonStr] = useState("");
+  const [formRevision, setFormRevision] = useState(0);
+  const [previewTab, setPreviewTab] = useState<"edit" | "preview">("preview");
 
-  const [fieldAiPrompt, setFieldAiPrompt] = useState<Record<string, string>>({});
-  const [isGeneratingField, setIsGeneratingField] = useState<Record<string, boolean>>({});
-  const [isGeneratingImage, setIsGeneratingImage] = useState<Record<string, boolean>>({});
+  const [fieldAiPrompt, setFieldAiPrompt] = useState<Record<string, string>>(
+    {},
+  );
+  const [isGeneratingField, setIsGeneratingField] = useState<
+    Record<string, boolean>
+  >({});
+  const [isGeneratingImage, setIsGeneratingImage] = useState<
+    Record<string, boolean>
+  >({});
 
   const isImagePrompt = (val: any) => {
     if (typeof val !== "string" || !val) return false;
     return !val.startsWith("http") && !val.startsWith("/");
   };
 
-  const handleGenerateImageFromPrompt = async (fieldName: string, promptText: string) => {
-    setIsGeneratingImage(prev => ({ ...prev, [fieldName]: true }));
+  const handleGenerateImageFromPrompt = async (
+    fieldName: string,
+    promptText: string,
+  ) => {
+    setIsGeneratingImage((prev) => ({ ...prev, [fieldName]: true }));
     try {
       const res = await fetch("/api/admin/generate-image", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt: promptText })
+        body: JSON.stringify({ prompt: promptText }),
       });
       if (!res.ok) {
         throw new Error(await res.text());
       }
       const result = await res.json();
       if (result.success && result.url) {
-        setFormData(prev => ({
+        setFormData((prev) => ({
           ...prev,
-          [fieldName]: result.url
+          [fieldName]: result.url,
         }));
         toast.success("Image generated successfully!");
       } else {
@@ -146,7 +164,7 @@ export function DynamicForm({
       console.error("Image generation error:", err);
       toast.error("Error generating image");
     } finally {
-      setIsGeneratingImage(prev => ({ ...prev, [fieldName]: false }));
+      setIsGeneratingImage((prev) => ({ ...prev, [fieldName]: false }));
     }
   };
 
@@ -160,23 +178,41 @@ export function DynamicForm({
         body: JSON.stringify({
           type: "form",
           formTitle: title,
-          fields: fields.map(f => ({ name: f.name, label: f.label, type: f.type, options: f.options })),
+          fields: fields.map((f) => ({
+            name: f.name,
+            label: f.label,
+            type: f.type,
+            options:
+              f.options ||
+              dynamicOptions[f.name] ||
+              (f.type === "instructor"
+                ? instructors.map((i) => ({
+                    label: i.name || i.email,
+                    value: i.id,
+                  }))
+                : undefined),
+          })),
           prompt: formAiPrompt,
-          currentValues: formData
-        })
+          currentValues: formData,
+        }),
       });
       if (!res.ok) {
         throw new Error(await res.text());
       }
       const result = await res.json();
       if (result.success && result.data) {
-        setFormData(prev => ({
-          ...prev,
-          ...result.data
-        }));
-        toast.success("Form fields pre-filled using AI!");
-        setIsFormAiOpen(false);
-        setFormAiPrompt("");
+        // Use a custom replacer to prevent escaping Persian/non-ASCII characters
+        const formattedJson = JSON.stringify(
+          result.data,
+          (key, value) => {
+            return value;
+          },
+          2,
+        ).replace(/\\u([\d\w]{4})/gi, (match, grp) => {
+          return String.fromCharCode(parseInt(grp, 16));
+        });
+        setGeneratedJsonStr(formattedJson);
+        setFormAiMode("preview");
       } else {
         toast.error(result.error || "Failed to fill form using AI");
       }
@@ -188,9 +224,26 @@ export function DynamicForm({
     }
   };
 
+  const handleApplyGeneratedJson = () => {
+    try {
+      const parsedData = JSON.parse(generatedJsonStr);
+      setFormData((prev) => ({
+        ...prev,
+        ...parsedData,
+      }));
+      setFormRevision((prev) => prev + 1); // Force re-mount of MDXEditor
+      toast.success("Form fields filled successfully!");
+      setIsFormAiOpen(false);
+      setFormAiPrompt("");
+      setFormAiMode("prompt");
+    } catch (err) {
+      toast.error("Invalid JSON format. Please correct it before applying.");
+    }
+  };
+
   const handleFieldAiFill = async (field: FieldDefinition) => {
     const prompt = fieldAiPrompt[field.name] || "";
-    setIsGeneratingField(prev => ({ ...prev, [field.name]: true }));
+    setIsGeneratingField((prev) => ({ ...prev, [field.name]: true }));
     try {
       if (field.type === "image") {
         let finalPrompt = prompt;
@@ -204,9 +257,10 @@ export function DynamicForm({
               fieldName: field.name,
               fieldLabel: field.label,
               fieldType: field.type,
-              prompt: "Generate a detailed English prompt for text-to-image AI, describing a suitable image for this record",
-              currentValues: formData
-            })
+              prompt:
+                "Generate a detailed English prompt for text-to-image AI, describing a suitable image for this record",
+              currentValues: formData,
+            }),
           });
           const result = await res.json();
           if (result.success && result.value) {
@@ -215,20 +269,22 @@ export function DynamicForm({
             throw new Error(result.error || "Failed to generate image prompt");
           }
         }
-        
+
         toast.info("Generating image using AI...");
         const imgRes = await fetch("/api/admin/generate-image", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ prompt: finalPrompt })
+          body: JSON.stringify({ prompt: finalPrompt }),
         });
         const imgResult = await imgRes.json();
         if (imgResult.success && imgResult.url) {
-          setFormData(prev => ({ ...prev, [field.name]: imgResult.url }));
+          setFormData((prev) => ({ ...prev, [field.name]: imgResult.url }));
           toast.success("Image generated successfully!");
         } else {
-          setFormData(prev => ({ ...prev, [field.name]: finalPrompt }));
-          toast.warning("Image generation model failed, saved prompt text instead.");
+          setFormData((prev) => ({ ...prev, [field.name]: finalPrompt }));
+          toast.warning(
+            "Image generation model failed, saved prompt text instead.",
+          );
         }
       } else {
         const res = await fetch("/api/admin/ai-fill", {
@@ -241,20 +297,21 @@ export function DynamicForm({
             fieldLabel: field.label,
             fieldType: field.type,
             prompt: prompt,
-            currentValues: formData
-          })
+            currentValues: formData,
+          }),
         });
         if (!res.ok) {
           throw new Error(await res.text());
         }
         const result = await res.json();
         if (result.success && result.value !== undefined) {
-          setFormData(prev => ({
+          setFormData((prev) => ({
             ...prev,
-            [field.name]: result.value
+            [field.name]: result.value,
           }));
+          setFormRevision((prev) => prev + 1); // Force re-mount of MDXEditor
           toast.success(`${field.label} filled!`);
-          setFieldAiPrompt(prev => ({ ...prev, [field.name]: "" }));
+          setFieldAiPrompt((prev) => ({ ...prev, [field.name]: "" }));
         } else {
           toast.error(result.error || `Failed to fill ${field.label}`);
         }
@@ -263,7 +320,7 @@ export function DynamicForm({
       console.error("Field AI Error:", err);
       toast.error(`Error generating ${field.label}`);
     } finally {
-      setIsGeneratingField(prev => ({ ...prev, [field.name]: false }));
+      setIsGeneratingField((prev) => ({ ...prev, [field.name]: false }));
     }
   };
 
@@ -604,6 +661,7 @@ export function DynamicForm({
       case "editor":
         return (
           <Editor
+            key={`${field.name}-${formRevision}`}
             value={value}
             onChange={(val) => setFormData({ ...formData, [field.name]: val })}
           />
@@ -617,15 +675,21 @@ export function DynamicForm({
               <div className="flex items-start gap-2">
                 <Wand2 className="h-5 w-5 text-primary mt-0.5 shrink-0" />
                 <div className="flex-1 min-w-0">
-                  <span className="text-xs font-semibold text-primary block mb-1">AI Prompt Ready</span>
-                  <p className="text-sm text-foreground/80 font-mono italic break-words">{value}</p>
+                  <span className="text-xs font-semibold text-primary block mb-1">
+                    AI Prompt Ready
+                  </span>
+                  <p className="text-sm text-foreground/80 font-mono italic wrap-break-word">
+                    {value}
+                  </p>
                 </div>
               </div>
               <div className="flex gap-2">
                 <Button
                   type="button"
                   size="sm"
-                  onClick={() => handleGenerateImageFromPrompt(field.name, value)}
+                  onClick={() =>
+                    handleGenerateImageFromPrompt(field.name, value)
+                  }
                   disabled={isGeneratingImage[field.name]}
                 >
                   {isGeneratingImage[field.name] ? (
@@ -860,7 +924,17 @@ export function DynamicForm({
         </div>
 
         {/* Form-wide AI Fill Dialog */}
-        <Dialog open={isFormAiOpen} onOpenChange={setIsFormAiOpen}>
+        <Dialog
+          open={isFormAiOpen}
+          onOpenChange={(open) => {
+            setIsFormAiOpen(open);
+            if (!open) {
+              setFormAiMode("prompt");
+              setFormAiPrompt("");
+              setPreviewTab("preview");
+            }
+          }}
+        >
           <DialogTrigger asChild>
             <Button
               type="button"
@@ -872,47 +946,169 @@ export function DynamicForm({
               Fill with AI
             </Button>
           </DialogTrigger>
-          <DialogContent className="sm:max-w-md">
+          <DialogContent className="sm:max-w-xl max-w-[95vw] md:max-w-2xl">
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2 text-lg">
                 <Sparkles className="h-5 w-5 text-primary" />
                 Fill Form with AI
               </DialogTitle>
               <DialogDescription>
-                Describe the topic or content you want to generate for this {title}. The AI will fill all fields automatically in Persian.
+                {formAiMode === "prompt"
+                  ? `Describe the topic or content you want to generate for this ${title}. The AI will fill all fields automatically in Persian.`
+                  : "Review and edit the generated JSON data before applying it to the form."}
               </DialogDescription>
             </DialogHeader>
-            <div className="space-y-4 py-2">
-              <textarea
-                className="w-full p-3 border rounded bg-background min-h-24 text-sm"
-                placeholder={`e.g. A ${title.toLowerCase()} about learning Next.js 15 routing for beginners, including appropriate values for all fields`}
-                value={formAiPrompt}
-                onChange={(e) => setFormAiPrompt(e.target.value)}
-              />
-            </div>
-            <DialogFooter className="sm:justify-end gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setIsFormAiOpen(false)}
-                disabled={isGeneratingForm}
-              >
-                Cancel
-              </Button>
-              <Button
-                type="button"
-                onClick={handleFormAiFill}
-                disabled={isGeneratingForm}
-              >
-                {isGeneratingForm ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin mr-1.5" />
-                    Generating...
-                  </>
+
+            {formAiMode === "prompt" ? (
+              <div className="space-y-4 py-2">
+                <textarea
+                  className="w-full p-3 border rounded bg-background min-h-28 text-sm"
+                  placeholder={`e.g. A ${title.toLowerCase()} about learning Next.js 15 routing for beginners, including appropriate values for all fields`}
+                  value={formAiPrompt}
+                  onChange={(e) => setFormAiPrompt(e.target.value)}
+                />
+              </div>
+            ) : (
+              <div className="space-y-4 py-2">
+                <div className="flex justify-between items-center mb-1">
+                  <label className="text-xs font-semibold text-muted-foreground block">
+                    Generated JSON Data
+                  </label>
+                  <div className="flex bg-muted rounded-md p-0.5 text-xs">
+                    <button
+                      type="button"
+                      className={`px-3 py-1 rounded-md transition-all ${
+                        previewTab === "preview"
+                          ? "bg-background text-foreground shadow-xs font-medium"
+                          : "text-muted-foreground hover:text-foreground"
+                      }`}
+                      onClick={() => setPreviewTab("preview")}
+                    >
+                      Preview
+                    </button>
+                    <button
+                      type="button"
+                      className={`px-3 py-1 rounded-md transition-all ${
+                        previewTab === "edit"
+                          ? "bg-background text-foreground shadow-xs font-medium"
+                          : "text-muted-foreground hover:text-foreground"
+                      }`}
+                      onClick={() => setPreviewTab("edit")}
+                    >
+                      Edit Raw
+                    </button>
+                  </div>
+                </div>
+
+                {previewTab === "preview" ? (
+                  <div className="border rounded bg-muted/20 overflow-hidden max-h-96 overflow-y-auto w-full max-w-full">
+                    <div className="dark:hidden w-full overflow-x-auto">
+                      <SyntaxHighlighter
+                        language="json"
+                        style={oneLight}
+                        wrapLongLines={true}
+                        customStyle={{
+                          margin: 0,
+                          padding: "1rem",
+                          fontSize: "0.775rem",
+                          background: "transparent",
+                          overflowX: "hidden",
+                          overflowWrap: "anywhere",
+                          wordBreak: "break-all",
+                          whiteSpace: "pre-wrap",
+                        }}
+                        codeTagProps={{
+                          style: {
+                            whiteSpace: "pre-wrap",
+                            wordBreak: "break-all",
+                            overflowWrap: "anywhere",
+                          },
+                        }}
+                      >
+                        {generatedJsonStr}
+                      </SyntaxHighlighter>
+                    </div>
+                    <div className="hidden dark:block w-full overflow-x-auto">
+                      <SyntaxHighlighter
+                        language="json"
+                        style={oneDark}
+                        wrapLongLines={true}
+                        customStyle={{
+                          margin: 0,
+                          padding: "1rem",
+                          fontSize: "0.775rem",
+                          background: "transparent",
+                          overflowX: "hidden",
+                          overflowWrap: "anywhere",
+                          wordBreak: "break-all",
+                          whiteSpace: "pre-wrap",
+                        }}
+                        codeTagProps={{
+                          style: {
+                            whiteSpace: "pre-wrap",
+                            wordBreak: "break-all",
+                            overflowWrap: "anywhere",
+                          },
+                        }}
+                      >
+                        {generatedJsonStr}
+                      </SyntaxHighlighter>
+                    </div>
+                  </div>
                 ) : (
-                  "Generate Content"
+                  <textarea
+                    className="w-full p-3 border rounded bg-background min-h-64 text-xs font-mono"
+                    value={generatedJsonStr}
+                    onChange={(e) => setGeneratedJsonStr(e.target.value)}
+                    dir="ltr"
+                  />
                 )}
-              </Button>
+              </div>
+            )}
+
+            <DialogFooter className="sm:justify-end gap-2">
+              {formAiMode === "prompt" ? (
+                <>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setIsFormAiOpen(false)}
+                    disabled={isGeneratingForm}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    type="button"
+                    onClick={handleFormAiFill}
+                    disabled={isGeneratingForm}
+                  >
+                    {isGeneratingForm ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin mr-1.5" />
+                        Generating...
+                      </>
+                    ) : (
+                      "Generate Content"
+                    )}
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => {
+                      setFormAiMode("prompt");
+                      setPreviewTab("preview");
+                    }}
+                  >
+                    Back
+                  </Button>
+                  <Button type="button" onClick={handleApplyGeneratedJson}>
+                    Apply & Fill Form
+                  </Button>
+                </>
+              )}
             </DialogFooter>
           </DialogContent>
         </Dialog>
@@ -936,7 +1132,7 @@ export function DynamicForm({
                   <label className="block text-sm font-medium">
                     {field.label}
                   </label>
-                  
+
                   {/* Field-level AI Sparkles Icon */}
                   {field.type !== "slug" && (
                     <Popover>
@@ -949,18 +1145,33 @@ export function DynamicForm({
                           <Sparkles className="h-3.5 w-3.5" />
                         </button>
                       </PopoverTrigger>
-                      <PopoverContent className="w-80 p-3 space-y-3" align="end">
+                      <PopoverContent
+                        className="w-80 p-3 space-y-3"
+                        align="end"
+                      >
                         <div className="space-y-1">
-                          <h4 className="text-xs font-semibold">AI Assistant: {field.label}</h4>
+                          <h4 className="text-xs font-semibold">
+                            AI Assistant: {field.label}
+                          </h4>
                           <p className="text-[11px] text-muted-foreground">
-                            Provide specific instructions or click Generate to auto-fill based on other fields.
+                            Provide specific instructions or click Generate to
+                            auto-fill based on other fields.
                           </p>
                         </div>
                         <textarea
                           className="w-full p-2 text-xs border rounded bg-background min-h-16"
-                          placeholder={field.type === "image" ? "Describe the image to generate" : "e.g. Write a brief summary in Persian"}
+                          placeholder={
+                            field.type === "image"
+                              ? "Describe the image to generate"
+                              : "e.g. Write a brief summary in Persian"
+                          }
                           value={fieldAiPrompt[field.name] || ""}
-                          onChange={(e) => setFieldAiPrompt({ ...fieldAiPrompt, [field.name]: e.target.value })}
+                          onChange={(e) =>
+                            setFieldAiPrompt({
+                              ...fieldAiPrompt,
+                              [field.name]: e.target.value,
+                            })
+                          }
                         />
                         <Button
                           type="button"

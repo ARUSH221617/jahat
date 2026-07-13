@@ -26,6 +26,10 @@ const nextConfig: NextConfig = {
           protocol: "https" as const,
           hostname: "*avatar.vercel.sh",
         },
+        {
+          protocol: "https" as const,
+          hostname: "placehold.co",
+        },
       ];
 
       const s3Endpoint = process.env.S3_ENDPOINT;
