@@ -1,6 +1,6 @@
 import { resolve } from "path";
 import { config } from "dotenv";
-import { defineConfig, env } from "prisma/config";
+import { defineConfig } from "prisma/config";
 
 config({ path: resolve(process.cwd(), ".env.local") });
 
@@ -11,10 +11,10 @@ export default defineConfig({
   },
   datasource: {
     url:
-      env("DIRECT_URL") ||
-      env("POSTGRES_URL_NON_POOLING") ||
-      env("DATABASE_URL") ||
-      env("POSTGRES_PRISMA_URL"),
+      process.env.DIRECT_URL ||
+      process.env.POSTGRES_URL_NON_POOLING ||
+      process.env.DATABASE_URL ||
+      process.env.POSTGRES_PRISMA_URL,
   },
 });
 
