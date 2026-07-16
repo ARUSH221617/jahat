@@ -27,6 +27,7 @@ import {
   Printer,
   ChevronDown,
   ExternalLink,
+  Copy,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
@@ -144,6 +145,7 @@ export default function UserDashboard() {
   const [profileSuccess, setProfileSuccess] = useState(false);
   const [profileError, setProfileError] = useState("");
   const [selectedCertificate, setSelectedCertificate] = useState<any>(null);
+  const [copiedTrackingCode, setCopiedTrackingCode] = useState<string | null>(null);
 
   // Fetch real order history and purchased courses from database
   useEffect(() => {
@@ -166,13 +168,25 @@ export default function UserDashboard() {
               ? order.items.map((item: any) => item.product?.title || "محصول جهت").join(" + ")
               : "خرید جهت";
 
+            const statusKey = order.status?.toUpperCase?.() || "PENDING";
+            const statusLabel =
+              statusKey === "SUCCESS"
+                ? "موفق"
+                : statusKey === "PENDING"
+                  ? "در انتظار"
+                  : statusKey === "FAILED"
+                    ? "ناموفق"
+                    : "نامشخص";
+
             return {
               id: order.id,
               date: faDate,
               amount: `${(order.priceAfterDiscount / 10).toLocaleString("fa-IR")} تومان`,
-              status: order.status === "SUCCESS" ? "موفق" : "ناموفق",
+              status: statusLabel,
+              statusKey,
               gateway: "درگاه پرداخت آنلاین",
-              items: itemsDesc
+              items: itemsDesc,
+              trackingCode: order.trackingCode || "-",
             };
           });
           setPurchases(mapped);
@@ -240,6 +254,44 @@ export default function UserDashboard() {
       })
       .catch(() => {});
   }, []);
+
+  const handleCopyTrackingCode = async (code: string) => {
+    if (!code || code === "-") return;
+
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopiedTrackingCode(code);
+      setTimeout(() => setCopiedTrackingCode(null), 2000);
+    } catch {
+      toast.error("کپی کد پیگیری انجام نشد");
+    }
+  };
+
+  const getStatusBadgeClasses = (statusKey: string) => {
+    switch (statusKey) {
+      case "SUCCESS":
+        return "bg-emerald-50 text-emerald-600 border-emerald-100";
+      case "PENDING":
+        return "bg-amber-50 text-amber-600 border-amber-100";
+      case "FAILED":
+        return "bg-rose-50 text-rose-600 border-rose-100";
+      default:
+        return "bg-slate-50 text-slate-600 border-slate-100";
+    }
+  };
+
+  const getStatusIcon = (statusKey: string) => {
+    switch (statusKey) {
+      case "SUCCESS":
+        return <CheckCircle className="w-3 h-3" />;
+      case "PENDING":
+        return <Clock className="w-3 h-3" />;
+      case "FAILED":
+        return <AlertCircle className="w-3 h-3" />;
+      default:
+        return <CheckCircle className="w-3 h-3" />;
+    }
+  };
 
   const handleUpdateProfile = (e: React.FormEvent) => {
     e.preventDefault();
@@ -626,6 +678,7 @@ export default function UserDashboard() {
                         <th className="py-3 px-4">تاریخ تراکنش</th>
                         <th className="py-3 px-4">مبلغ پرداختی</th>
                         <th className="py-3 px-4">درگاه بانکی</th>
+                        <th className="py-3 px-4">کد پیگیری</th>
                         <th className="py-3 px-4">وضعیت</th>
                       </tr>
                     </thead>
@@ -637,8 +690,31 @@ export default function UserDashboard() {
                           <td className="py-4 px-4 font-extrabold">{order.amount}</td>
                           <td className="py-4 px-4 text-slate-400 font-bold">{order.gateway}</td>
                           <td className="py-4 px-4">
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-600 border border-emerald-100">
-                              <CheckCircle className="w-3 h-3" />
+                            {order.trackingCode && order.trackingCode !== "-" ? (
+                              <div className="flex items-center gap-2">
+                                <span className="font-mono text-[11px] text-slate-700">
+                                  {order.trackingCode}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => handleCopyTrackingCode(order.trackingCode)}
+                                  className="rounded-full border border-slate-200 p-1.5 text-slate-500 transition hover:border-[#219ebc] hover:text-[#219ebc]"
+                                  aria-label="Copy tracking code"
+                                >
+                                  {copiedTrackingCode === order.trackingCode ? (
+                                    <CheckCircle className="h-3.5 w-3.5" />
+                                  ) : (
+                                    <Copy className="h-3.5 w-3.5" />
+                                  )}
+                                </button>
+                              </div>
+                            ) : (
+                              <span className="text-slate-400">-</span>
+                            )}
+                          </td>
+                          <td className="py-4 px-4">
+                            <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold border ${getStatusBadgeClasses(order.statusKey || "PENDING")}`}>
+                              {getStatusIcon(order.statusKey || "PENDING")}
                               {order.status}
                             </span>
                           </td>
