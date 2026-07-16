@@ -739,7 +739,7 @@ export default function HomePage() {
                   priority
                   sizes="(max-width: 768px) 100vw, 480px"
                   alt="دانش‌آموز در حال یادگیری مهارت‌های کامپیوتری و برنامه‌نویسی"
-                  className="object-cover"
+                  className="object-cover mix-blend-multiply"
                 />
               </div>
             </div>

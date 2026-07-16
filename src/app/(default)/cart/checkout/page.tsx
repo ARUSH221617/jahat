@@ -171,7 +171,10 @@ export default function CheckoutPage() {
 
     // Fallback: load previous order details from DB settings
     fetch("/api/orders")
-      .then((res) => res.json())
+      .then((res) => {
+        if (!res.ok) throw new Error("Unauthorized");
+        return res.json();
+      })
       .then((orders) => {
         if (orders && Array.isArray(orders) && orders.length > 0) {
           const lastOrder = orders[0];
@@ -184,7 +187,14 @@ export default function CheckoutPage() {
           });
         }
       })
-      .catch((err) => console.error("Error pre-filling checkout details:", err));
+      .catch((err) => {
+        console.error("Error pre-filling checkout details:", err);
+        toast({
+          title: "خطا",
+          description: "Failed to load dashboard data",
+          variant: "destructive",
+        });
+      });
   }, []);
 
   // Read coupon data from sessionStorage (set by cart page)

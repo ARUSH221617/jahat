@@ -13,7 +13,7 @@ export async function GET(request: NextRequest) {
 
   try {
     if (!authority) {
-      return NextResponse.redirect(`${origin}/cart?error=missing_authority`);
+      return NextResponse.redirect(`${origin}/cart/error?error=missing_authority`);
     }
 
     // Retrieve order by ID or authority code
@@ -27,7 +27,7 @@ export async function GET(request: NextRequest) {
     });
 
     if (!order) {
-      return NextResponse.redirect(`${origin}/cart?error=order_not_found`);
+      return NextResponse.redirect(`${origin}/cart/error?error=order_not_found`);
     }
 
     // If order was already successfully completed, just redirect to complete page
@@ -41,7 +41,7 @@ export async function GET(request: NextRequest) {
         where: { id: order.id },
         data: { status: "FAILED" }
       });
-      return NextResponse.redirect(`${origin}/cart?error=payment_failed_or_cancelled`);
+      return NextResponse.redirect(`${origin}/cart/error?error=payment_failed_or_cancelled&orderId=${order.id}`);
     }
 
     const zarinpalSetting = await db.setting.findUnique({
@@ -49,20 +49,12 @@ export async function GET(request: NextRequest) {
     });
     const merchantId = zarinpalSetting?.value || process.env.ZARINPAL_MERCHANT_ID;
 
-    // 1. Mock Payment verification bypass (if no real merchant ID configured)
     if (!merchantId || merchantId.length !== 36) {
-      const mockRefId = `${Math.floor(10000000 + Math.random() * 90000000)}`;
-      
       await db.order.update({
         where: { id: order.id },
-        data: {
-          status: "SUCCESS",
-          paymentRefId: mockRefId
-        }
+        data: { status: "FAILED" }
       });
-
-      // Redirect to success page with session variables populated
-      return NextResponse.redirect(`${origin}/cart/complete?orderId=${order.id}&refId=${mockRefId}`);
+      return NextResponse.redirect(`${origin}/cart/error?error=invalid_merchant_id&orderId=${order.id}`);
     }
 
     // 2. Real ZarinPal verification flow
@@ -90,7 +82,7 @@ export async function GET(request: NextRequest) {
           where: { id: order.id },
           data: { status: "FAILED" }
         });
-        return NextResponse.redirect(`${origin}/cart?error=gateway_connection_error`);
+        return NextResponse.redirect(`${origin}/cart/error?error=gateway_connection_error&orderId=${order.id}`);
       }
 
       if (zarinpal.wasVerifySuccessfull(verifyResponse)) {
@@ -113,7 +105,7 @@ export async function GET(request: NextRequest) {
           data: { status: "FAILED" }
         });
 
-        return NextResponse.redirect(`${origin}/cart?error=verification_failed&code=${errCode}`);
+        return NextResponse.redirect(`${origin}/cart/error?error=verification_failed&code=${errCode}&orderId=${order.id}`);
       }
     } catch (verError) {
       console.error("Zarinpal Verify API Error:", verError);
@@ -123,11 +115,11 @@ export async function GET(request: NextRequest) {
         data: { status: "FAILED" }
       });
 
-      return NextResponse.redirect(`${origin}/cart?error=gateway_verification_error`);
+      return NextResponse.redirect(`${origin}/cart/error?error=gateway_verification_error&orderId=${order.id}`);
     }
 
   } catch (error) {
     console.error("Error handling payment callback:", error);
-    return NextResponse.redirect(`${origin}/cart?error=callback_internal_error`);
+    return NextResponse.redirect(`${origin}/cart/error?error=callback_internal_error`);
   }
 }

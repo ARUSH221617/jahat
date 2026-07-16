@@ -29,6 +29,7 @@ import {
   ExternalLink,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
 
 // Mock data for student dashboard fallback
 const MOCK_USER = {
@@ -147,7 +148,10 @@ export default function UserDashboard() {
   // Fetch real order history and purchased courses from database
   useEffect(() => {
     fetch("/api/orders")
-      .then((res) => res.json())
+      .then((res) => {
+        if (!res.ok) throw new Error("Unauthorized");
+        return res.json();
+      })
       .then((data) => {
         if (data && Array.isArray(data) && data.length > 0) {
           const mapped = data.map((order) => {
@@ -202,13 +206,19 @@ export default function UserDashboard() {
           }
         }
       })
-      .catch((err) => console.error("Error fetching orders:", err));
+      .catch((err) => {
+        console.error("Error fetching orders:", err);
+        toast.error("Failed to load dashboard data");
+      });
   }, []);
 
   // Load user session if available
   useEffect(() => {
     fetch("/api/auth/session")
-      .then((res) => res.json())
+      .then((res) => {
+        if (!res.ok) throw new Error("Unauthorized");
+        return res.json();
+      })
       .then((data) => {
         if (data && data.user) {
           const u = {

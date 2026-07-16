@@ -66,17 +66,14 @@ describe('GET /api/courses', () => {
       where: { grade: 'grade-7' },
       orderBy: { product: { createdAt: 'desc' } },
       include: {
-        product: {
-          include: {
-            categories: true,
-          },
-        },
+        product: true,
         instructor: {
           select: {
             name: true,
           },
         },
         level: true,
+        category: true,
       },
     });
 

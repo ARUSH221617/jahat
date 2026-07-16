@@ -45,7 +45,7 @@ model Product {
 }
 
 model Course {
-  id           String         @id @default(cuid())
+  id           String          @id @default(cuid())
   duration     String
   instructorId String
   levelId      String
@@ -53,33 +53,33 @@ model Course {
   gradeId      String?
   categoryId   String?
   certificates Certificate[]
-  instructor   User           @relation(fields: [instructorId], references: [id])
-  level        CourseLevel    @relation(fields: [levelId], references: [id])
-  grade        CourseGrade?   @relation(fields: [gradeId], references: [id])
   category     CourseCategory? @relation(fields: [categoryId], references: [id])
-  product      Product        @relation(fields: [productId], references: [id], onDelete: Cascade)
+  grade        CourseGrade?    @relation(fields: [gradeId], references: [id])
+  instructor   User            @relation(fields: [instructorId], references: [id])
+  level        CourseLevel     @relation(fields: [levelId], references: [id])
+  product      Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
 }
 
 model Book {
-  id        String        @id @default(cuid())
-  author    String?
-  pages     Int?
-  pdfUrl    String?
-  productId String
+  id         String        @id @default(cuid())
+  author     String?
+  pages      Int?
+  pdfUrl     String?
+  productId  String
   categoryId String?
-  product   Product       @relation(fields: [productId], references: [id], onDelete: Cascade)
-  category  BookCategory? @relation(fields: [categoryId], references: [id])
+  category   BookCategory? @relation(fields: [categoryId], references: [id])
+  product    Product       @relation(fields: [productId], references: [id], onDelete: Cascade)
 }
 
 model Podcast {
-  id        String          @id @default(cuid())
-  host      String?
-  episodes  Int?
-  audioUrl  String?
-  productId String
+  id         String           @id @default(cuid())
+  host       String?
+  episodes   Int?
+  audioUrl   String?
+  productId  String
   categoryId String?
-  product   Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
-  category  PodcastCategory? @relation(fields: [categoryId], references: [id])
+  category   PodcastCategory? @relation(fields: [categoryId], references: [id])
+  product    Product          @relation(fields: [productId], references: [id], onDelete: Cascade)
 }
 
 model ProductCategory {
@@ -260,6 +260,7 @@ model Order {
   address            String?
   authority          String?
   paymentRefId       String?
+  trackingCode       String      @unique @default(cuid())
   createdAt          DateTime    @default(now())
   updatedAt          DateTime    @updatedAt
   user               User        @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -305,17 +306,17 @@ model CourseCategory {
 }
 
 model BookCategory {
-  id          String   @id @default(cuid())
+  id          String  @id @default(cuid())
   name        String
-  slug        String   @unique
+  slug        String  @unique
   description String?
   books       Book[]
 }
 
 model PodcastCategory {
-  id          String   @id @default(cuid())
+  id          String    @id @default(cuid())
   name        String
-  slug        String   @unique
+  slug        String    @unique
   description String?
   podcasts    Podcast[]
 }

@@ -307,20 +307,20 @@ const Footer = () => {
               <div className="flex items-center gap-2.5">
                 <Phone className="h-5 w-5 text-white shrink-0" />
                 <a
-                  href="tel:+986123456789"
+                  href="tel:+989033864332"
                   dir="ltr"
                   className="text-gray-300 hover:text-yellow-400 transition-colors text-right"
                 >
-                  +۹۸ ۶۱ ۲۳۴۵ ۶۷۸۹
+                  +98 90 3386 4332
                 </a>
               </div>
               <div className="flex items-center gap-2.5">
                 <Mail className="h-5 w-5 text-white shrink-0" />
                 <a
-                  href="mailto:info@jahatintl.com"
+                  href="mailto:info@jahatedu.ir"
                   className="text-gray-300 hover:text-yellow-400 transition-colors"
                 >
-                  info@jahatintl.com
+                  info@jahatedu.ir
                 </a>
               </div>
             </address>

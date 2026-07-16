@@ -22,9 +22,22 @@ import {
   Shield,
 } from "lucide-react";
 
-const TYPE_ICON: Record<string, { icon: any; color: string; bg: string; label: string }> = {
-  course: { icon: GraduationCap, color: "text-violet-600", bg: "bg-violet-50", label: "دوره آموزشی" },
-  product: { icon: ShoppingBag, color: "text-emerald-600", bg: "bg-emerald-50", label: "محصول" },
+const TYPE_ICON: Record<
+  string,
+  { icon: any; color: string; bg: string; label: string }
+> = {
+  course: {
+    icon: GraduationCap,
+    color: "text-violet-600",
+    bg: "bg-violet-50",
+    label: "دوره آموزشی",
+  },
+  product: {
+    icon: ShoppingBag,
+    color: "text-emerald-600",
+    bg: "bg-emerald-50",
+    label: "محصول",
+  },
 };
 
 /* ─── Step indicator ─── */
@@ -68,7 +81,14 @@ function StepIndicator() {
 
 /* ─── Confetti particles ─── */
 function Confetti() {
-  const colors = ["#2d38c8", "#ffcb00", "#f59e0b", "#8b5cf6", "#10b981", "#ef4444"];
+  const colors = [
+    "#2d38c8",
+    "#ffcb00",
+    "#f59e0b",
+    "#8b5cf6",
+    "#10b981",
+    "#ef4444",
+  ];
 
   return (
     <div className="absolute inset-0 overflow-hidden pointer-events-none -z-5">
@@ -111,7 +131,14 @@ interface OrderData {
   lastName: string;
   phone: string;
   email: string;
-  items: { id: string; title: string; type: string; quantity: number; price: number; currency: string }[];
+  items: {
+    id: string;
+    title: string;
+    type: string;
+    quantity: number;
+    price: number;
+    currency: string;
+  }[];
   totalPrice: number;
   discountPercent: number;
   couponCode: string;
@@ -143,33 +170,35 @@ function CompletePageInner() {
           return res.json();
         })
         .then((dbOrder) => {
-          const discountPct = dbOrder.totalPrice > 0 
-            ? Math.round((dbOrder.discountAmount / dbOrder.totalPrice) * 100)
-            : 0;
+          const discountPct =
+            dbOrder.totalPrice > 0
+              ? Math.round((dbOrder.discountAmount / dbOrder.totalPrice) * 100)
+              : 0;
 
           setOrder({
             firstName: dbOrder.firstName,
             lastName: dbOrder.lastName,
             phone: dbOrder.phone,
             email: dbOrder.email || "",
-            items: dbOrder.items?.map((item: any) => ({
-              id: item.productId,
-              title: item.product?.title || "محصول جهت",
-              type: item.product?.type === "COURSE" ? "course" : "product",
-              quantity: item.quantity,
-              price: item.price,
-              currency: "IRR"
-            })) || [],
+            items:
+              dbOrder.items?.map((item: any) => ({
+                id: item.productId,
+                title: item.product?.title || "محصول جهت",
+                type: item.product?.type === "COURSE" ? "course" : "product",
+                quantity: item.quantity,
+                price: item.price,
+                currency: "IRR",
+              })) || [],
             totalPrice: dbOrder.totalPrice,
             discountPercent: discountPct,
             couponCode: dbOrder.couponCode || "",
             priceAfterDiscount: dbOrder.priceAfterDiscount,
-            timestamp: new Date(dbOrder.createdAt).getTime()
+            timestamp: new Date(dbOrder.createdAt).getTime(),
           });
 
-          setTrackingCode(refId || dbOrder.paymentRefId || `JHT-${dbOrder.id.substring(0, 8).toUpperCase()}`);
+          setTrackingCode(dbOrder.trackingCode || "");
           clearCart();
-          
+
           try {
             sessionStorage.removeItem("jahat_checkout");
             sessionStorage.removeItem("jahat_coupon");
@@ -190,10 +219,8 @@ function CompletePageInner() {
         const parsed = JSON.parse(saved);
         setOrder(parsed);
 
-        const code = parsed.orderId
-          ? `JHT-${parsed.orderId.substring(0, 8).toUpperCase()}`
-          : `JHT-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
-        setTrackingCode(refId || code);
+        const code = parsed.trackingCode || "";
+        setTrackingCode(code);
 
         clearCart();
         sessionStorage.removeItem("jahat_checkout");
@@ -209,7 +236,7 @@ function CompletePageInner() {
   useEffect(() => {
     const timer = setTimeout(() => setShowConfetti(false), 5000);
     return () => clearTimeout(timer);
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, []);
 
   const handleCopyCode = () => {
     navigator.clipboard.writeText(trackingCode).then(() => {
@@ -246,7 +273,10 @@ function CompletePageInner() {
   const hasProducts = order.items.some((i) => i.type === "product");
 
   return (
-    <div className="min-h-screen pt-28 sm:pt-32 pb-20 font-sans relative overflow-hidden" dir="rtl">
+    <div
+      className="min-h-screen pt-28 sm:pt-32 pb-20 font-sans relative overflow-hidden"
+      dir="rtl"
+    >
       <title>تکمیل خرید | جهت</title>
 
       {/* Background */}
@@ -271,7 +301,10 @@ function CompletePageInner() {
               </div>
             </div>
             {/* Floating party icon */}
-            <div className="absolute -top-1 -right-1 w-8 h-8 rounded-lg bg-amber-100 flex items-center justify-center shadow-md animate-bounce" style={{ animationDuration: "2s" }}>
+            <div
+              className="absolute -top-1 -right-1 w-8 h-8 rounded-lg bg-amber-100 flex items-center justify-center shadow-md animate-bounce"
+              style={{ animationDuration: "2s" }}
+            >
               <PartyPopper className="h-4 w-4 text-amber-500" />
             </div>
           </div>
@@ -280,7 +313,8 @@ function CompletePageInner() {
             خرید شما با موفقیت انجام شد!
           </h1>
           <p className="text-slate-500 font-medium text-sm sm:text-base max-w-md mx-auto leading-relaxed">
-            {order.firstName} عزیز، سفارش شما با موفقیت ثبت شد. از اعتماد شما سپاسگزاریم.
+            {order.firstName} عزیز، سفارش شما با موفقیت ثبت شد. از اعتماد شما
+            سپاسگزاریم.
           </p>
         </div>
 
@@ -288,8 +322,13 @@ function CompletePageInner() {
         <div className="bg-white/90 backdrop-blur-sm rounded-3xl border border-slate-100/80 shadow-sm p-5 sm:p-7 mb-6">
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
             <div className="text-center sm:text-right">
-              <p className="text-xs text-slate-500 font-medium mb-1">کد پیگیری سفارش</p>
-              <p className="text-lg sm:text-xl font-extrabold text-primary tracking-wider font-mono" dir="ltr">
+              <p className="text-xs text-slate-500 font-medium mb-1">
+                کد پیگیری سفارش
+              </p>
+              <p
+                className="text-lg sm:text-xl font-extrabold text-primary tracking-wider font-mono"
+                dir="ltr"
+              >
                 {trackingCode}
               </p>
             </div>
@@ -335,23 +374,35 @@ function CompletePageInner() {
               {order.items.map((item, idx) => {
                 const cfg = TYPE_ICON[item.type] || TYPE_ICON.product;
                 const TypeIcon = cfg.icon;
-                const unitPrice = item.currency === "IRT" ? Math.floor(item.price / 10) : item.price;
+                const unitPrice =
+                  item.currency === "IRT"
+                    ? Math.floor(item.price / 10)
+                    : item.price;
 
                 return (
-                  <div key={idx} className="flex items-center justify-between gap-3 py-2 border-b border-slate-50 last:border-0">
+                  <div
+                    key={idx}
+                    className="flex items-center justify-between gap-3 py-2 border-b border-slate-50 last:border-0"
+                  >
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${cfg.bg}`}>
+                      <div
+                        className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${cfg.bg}`}
+                      >
                         <TypeIcon className={`h-4 w-4 ${cfg.color}`} />
                       </div>
                       <div className="min-w-0">
-                        <p className="text-xs sm:text-sm font-bold text-primary truncate">{item.title}</p>
+                        <p className="text-xs sm:text-sm font-bold text-primary truncate">
+                          {item.title}
+                        </p>
                         <p className="text-[10px] text-slate-400 font-medium">
-                          {cfg.label} {item.quantity > 1 ? `× ${item.quantity}` : ""}
+                          {cfg.label}{" "}
+                          {item.quantity > 1 ? `× ${item.quantity}` : ""}
                         </p>
                       </div>
                     </div>
                     <span className="text-xs sm:text-sm font-extrabold text-primary tabular-nums whitespace-nowrap">
-                      {(unitPrice * item.quantity).toLocaleString("fa-IR")} تومان
+                      {(unitPrice * item.quantity).toLocaleString("fa-IR")}{" "}
+                      تومان
                     </span>
                   </div>
                 );
@@ -364,7 +415,9 @@ function CompletePageInner() {
                 <div className="w-full border-t border-dashed border-slate-200" />
               </div>
               <div className="relative flex justify-center">
-                <span className="bg-white px-3 text-slate-300 text-[10px]">●</span>
+                <span className="bg-white px-3 text-slate-300 text-[10px]">
+                  ●
+                </span>
               </div>
             </div>
 
@@ -384,15 +437,24 @@ function CompletePageInner() {
                     تخفیف ({order.discountPercent}٪)
                   </span>
                   <span className="font-bold text-green-600 tabular-nums">
-                    −{((order.totalPrice * order.discountPercent / 100) / 10).toLocaleString("fa-IR")} تومان
+                    −
+                    {(
+                      (order.totalPrice * order.discountPercent) /
+                      100 /
+                      10
+                    ).toLocaleString("fa-IR")}{" "}
+                    تومان
                   </span>
                 </div>
               )}
 
               <div className="flex justify-between items-center bg-linear-to-l from-emerald-500/5 to-green-500/5 rounded-2xl px-4 py-3 border border-emerald-100/50">
-                <span className="font-extrabold text-emerald-700 text-sm sm:text-base">مبلغ پرداخت شده</span>
+                <span className="font-extrabold text-emerald-700 text-sm sm:text-base">
+                  مبلغ پرداخت شده
+                </span>
                 <span className="font-extrabold text-emerald-700 text-base sm:text-lg tabular-nums">
-                  {(order.priceAfterDiscount / 10).toLocaleString("fa-IR")} تومان
+                  {(order.priceAfterDiscount / 10).toLocaleString("fa-IR")}{" "}
+                  تومان
                 </span>
               </div>
             </div>
@@ -406,12 +468,18 @@ function CompletePageInner() {
               <div className="w-10 h-10 rounded-xl bg-violet-50 flex items-center justify-center">
                 <GraduationCap className="h-5 w-5 text-violet-600" />
               </div>
-              <h3 className="font-extrabold text-primary text-sm">دوره‌های آموزشی</h3>
+              <h3 className="font-extrabold text-primary text-sm">
+                دوره‌های آموزشی
+              </h3>
               <p className="text-[11px] sm:text-xs text-slate-500 font-medium leading-relaxed">
-                دوره‌های خریداری شده بلافاصله در حساب شما فعال شده‌اند. وارد حساب کاربری شوید و شروع به یادگیری کنید.
+                دوره‌های خریداری شده بلافاصله در حساب شما فعال شده‌اند. وارد
+                حساب کاربری شوید و شروع به یادگیری کنید.
               </p>
               <Link href="/courses">
-                <Button size="sm" className="bg-violet-500 hover:bg-violet-600 text-white rounded-xl font-bold text-xs">
+                <Button
+                  size="sm"
+                  className="bg-violet-500 hover:bg-violet-600 text-white rounded-xl font-bold text-xs"
+                >
                   <BookOpen className="h-3.5 w-3.5 me-1.5" />
                   مشاهده دوره‌ها
                 </Button>
@@ -424,13 +492,15 @@ function CompletePageInner() {
               <div className="w-10 h-10 rounded-xl bg-amber-50 flex items-center justify-center">
                 <Package className="h-5 w-5 text-amber-600" />
               </div>
-              <h3 className="font-extrabold text-primary text-sm">ارسال محصولات</h3>
+              <h3 className="font-extrabold text-primary text-sm">
+                ارسال محصولات
+              </h3>
               <p className="text-[11px] sm:text-xs text-slate-500 font-medium leading-relaxed">
-                محصولات فیزیکی طی ۲ تا ۵ روز کاری ارسال خواهند شد. وضعیت ارسال از طریق پیامک اطلاع‌رسانی می‌شود.
+                محصولات فیزیکی طی ۲ تا ۵ روز کاری ارسال خواهند شد. وضعیت ارسال
+                از طریق پیامک اطلاع‌رسانی می‌شود.
               </p>
               <div className="flex items-center gap-1.5 text-[11px] text-amber-600 font-bold">
-                <Clock className="h-3.5 w-3.5" />
-                ۲ تا ۵ روز کاری
+                <Clock className="h-3.5 w-3.5" />۲ تا ۵ روز کاری
               </div>
             </div>
           )}
@@ -441,7 +511,9 @@ function CompletePageInner() {
                 <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center">
                   <Download className="h-5 w-5 text-primary" />
                 </div>
-                <h3 className="font-extrabold text-primary text-sm">دانلود محصولات</h3>
+                <h3 className="font-extrabold text-primary text-sm">
+                  دانلود محصولات
+                </h3>
                 <p className="text-[11px] sm:text-xs text-slate-500 font-medium leading-relaxed">
                   محصولات دیجیتال از طریق حساب کاربری قابل دانلود هستند.
                 </p>
@@ -450,7 +522,9 @@ function CompletePageInner() {
                 <div className="w-10 h-10 rounded-xl bg-emerald-50 flex items-center justify-center">
                   <Shield className="h-5 w-5 text-emerald-600" />
                 </div>
-                <h3 className="font-extrabold text-primary text-sm">پشتیبانی</h3>
+                <h3 className="font-extrabold text-primary text-sm">
+                  پشتیبانی
+                </h3>
                 <p className="text-[11px] sm:text-xs text-slate-500 font-medium leading-relaxed">
                   در صورت هرگونه سوال، تیم پشتیبانی ۲۴/۷ در خدمت شماست.
                 </p>
@@ -484,7 +558,10 @@ function CompletePageInner() {
             <Headphones className="h-4 w-4 text-primary" />
             <p className="text-xs text-slate-500 font-medium">
               سوالی دارید؟{" "}
-              <Link href="/about#contact" className="text-primary font-bold hover:underline decoration-accent decoration-2 underline-offset-4">
+              <Link
+                href="/about#contact"
+                className="text-primary font-bold hover:underline decoration-accent decoration-2 underline-offset-4"
+              >
                 با پشتیبانی تماس بگیرید
               </Link>
             </p>
@@ -497,11 +574,13 @@ function CompletePageInner() {
 
 export default function CompletePage() {
   return (
-    <Suspense fallback={
-      <div className="min-h-screen pt-28 sm:pt-32 pb-20 bg-linear-to-br from-slate-50 via-primary/5 to-primary/10 flex items-center justify-center font-sans">
-        <div className="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin" />
-      </div>
-    }>
+    <Suspense
+      fallback={
+        <div className="min-h-screen pt-28 sm:pt-32 pb-20 bg-linear-to-br from-slate-50 via-primary/5 to-primary/10 flex items-center justify-center font-sans">
+          <div className="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin" />
+        </div>
+      }
+    >
       <CompletePageInner />
     </Suspense>
   );
