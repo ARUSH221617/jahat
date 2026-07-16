@@ -1,6 +1,12 @@
 "use client";
 
 import { Badge } from "@/components/ui/badge";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { format } from "date-fns-jalali";
 
 export type OrderItem = {
@@ -45,9 +51,18 @@ export const getTransactionColumns = (
     title: "Order ID",
     className: "w-[10%]",
     render: (order: Order) => (
-      <span className="font-mono text-xs font-bold text-slate-500">
-        #{order.id.slice(-8).toUpperCase()}
-      </span>
+      <TooltipProvider>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <span className="font-mono text-xs font-bold text-slate-500 cursor-help">
+              #{order.id.slice(0, 8).toUpperCase()}
+            </span>
+          </TooltipTrigger>
+          <TooltipContent>
+            <p>{order.id}</p>
+          </TooltipContent>
+        </Tooltip>
+      </TooltipProvider>
     ),
   },
   {
@@ -92,12 +107,18 @@ export const getTransactionColumns = (
           <span className="text-xs text-slate-400">-</span>
         )}
         {order.authority && (
-          <span
-            className="text-[10px] text-muted-foreground font-mono truncate max-w-30"
-            title={order.authority}
-          >
-            Auth: {order.authority.slice(0, 10)}...
-          </span>
+          <TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span className="text-[10px] text-muted-foreground font-mono truncate max-w-30">
+                  Auth: {order.authority.slice(0, 10)}...
+                </span>
+              </TooltipTrigger>
+              <TooltipContent>
+                <p>{order.authority}</p>
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
         )}
       </div>
     ),
