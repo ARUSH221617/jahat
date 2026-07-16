@@ -18,11 +18,12 @@ export async function GET(request: NextRequest) {
     const where: any = {};
     if (search) {
       where.OR = [
-        { firstName: { contains: search } },
-        { lastName: { contains: search } },
-        { phone: { contains: search } },
-        { couponCode: { contains: search } },
-        { id: { contains: search } }
+        { firstName: { contains: search, mode: "insensitive" } },
+        { lastName: { contains: search, mode: "insensitive" } },
+        { phone: { contains: search, mode: "insensitive" } },
+        { couponCode: { contains: search, mode: "insensitive" } },
+        { trackingCode: { contains: search, mode: "insensitive" } },
+        { id: { contains: search, mode: "insensitive" } },
       ];
     }
 
@@ -36,12 +37,12 @@ export async function GET(request: NextRequest) {
           user: { select: { name: true, email: true } },
           items: {
             include: {
-              product: true
-            }
-          }
-        }
+              product: true,
+            },
+          },
+        },
       }),
-      db.order.count({ where })
+      db.order.count({ where }),
     ]);
 
     return NextResponse.json({
@@ -50,8 +51,8 @@ export async function GET(request: NextRequest) {
         totalCount: total,
         totalPages: Math.ceil(total / limit),
         page,
-        limit
-      }
+        limit,
+      },
     });
   } catch (error) {
     console.error("[ADMIN_TRANSACTIONS_GET]", error);

@@ -38,6 +38,7 @@ export type Order = {
   address: string | null;
   authority: string | null;
   paymentRefId: string | null;
+  trackingCode: string | null;
   createdAt: string;
   items: OrderItem[];
 };
@@ -51,18 +52,25 @@ export const getTransactionColumns = (
     title: "Order ID",
     className: "w-[10%]",
     render: (order: Order) => (
-      <TooltipProvider>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <span className="font-mono text-xs font-bold text-slate-500 cursor-help">
-              #{order.id.slice(0, 8).toUpperCase()}
-            </span>
-          </TooltipTrigger>
-          <TooltipContent>
-            <p>{order.id}</p>
-          </TooltipContent>
-        </Tooltip>
-      </TooltipProvider>
+      <div className="flex flex-col gap-0.5">
+        <TooltipProvider>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span className="font-mono text-xs font-bold text-slate-500 cursor-help">
+                #{order.id.slice(0, 8).toUpperCase()}
+              </span>
+            </TooltipTrigger>
+            <TooltipContent>
+              <p>{order.id}</p>
+            </TooltipContent>
+          </Tooltip>
+        </TooltipProvider>
+        {order.trackingCode ? (
+          <span className="text-[10px] font-mono text-slate-400">
+            {order.trackingCode}
+          </span>
+        ) : null}
+      </div>
     ),
   },
   {

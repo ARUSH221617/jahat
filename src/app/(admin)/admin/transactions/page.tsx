@@ -119,7 +119,7 @@ export default function TransactionsAdminPage() {
         onView={handleViewOrder}
         onEdit={handleEditOrder}
         onDelete={handleDeleteOrder}
-        searchPlaceholder="Search transactions by buyer, coupon, phone..."
+        searchPlaceholder="Search transactions by buyer, coupon, phone, or tracking code..."
       />
 
       {/* View Details Dialog */}
@@ -210,6 +210,14 @@ export default function TransactionsAdminPage() {
                       </span>
                       <span className="font-bold text-slate-800 font-mono">
                         {viewingOrder.paymentRefId || "-"}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-400 font-medium">
+                        Tracking Code:
+                      </span>
+                      <span className="font-bold text-slate-800 font-mono">
+                        {viewingOrder.trackingCode || "-"}
                       </span>
                     </div>
                     <div className="flex justify-between">
