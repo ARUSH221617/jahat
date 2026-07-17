@@ -13,8 +13,11 @@ export async function proxy(request: NextRequest) {
     return new Response("pong", { status: 200 });
   }
 
-  // Allow all NextAuth internal routing to bypass middleware checks
-  if (pathname.startsWith("/api/auth")) {
+  // Allow all NextAuth internal routing to bypass middleware checks, except GET requests to signout
+  if (
+    pathname.startsWith("/api/auth") &&
+    !(pathname === "/api/auth/signout" && request.method === "GET")
+  ) {
     return NextResponse.next();
   }
 
@@ -24,26 +27,46 @@ export async function proxy(request: NextRequest) {
     secureCookie: !isDevelopmentEnvironment,
   });
 
-  // 1. Check if the user is visiting an public auth page
+  const isGuest = token?.mobile
+    ? guestRegex.test(token.mobile as string)
+    : false;
+  const isLoggedIn = !!token && !isGuest;
+
+  // 1. Check if the user is visiting a public auth page
   const isAuthPage = ["/login", "/register"].includes(pathname);
 
   // 2. Define protected paths that require login
   const protectedPaths = ["/cart/checkout", "/dashboard", "/chat", "/admin"];
-  const isProtectedPage = protectedPaths.some((path) => pathname.startsWith(path));
+  const isProtectedPage = protectedPaths.some((path) =>
+    pathname.startsWith(path),
+  );
 
-  // 3. If they are not logged in and try to access a protected page, redirect to login
+  // 3. Check if the user is visiting a sign-out page
+  const isSignOutPage =
+    ["/signout", "/sign-out", "/logout"].includes(pathname) ||
+    (pathname === "/api/auth/signout" && request.method === "GET");
+
+  // 4. If they are not logged in (or are a guest) and try to access the sign out page, redirect to login
+  if (!isLoggedIn && isSignOutPage) {
+    return NextResponse.redirect(new URL("/login", request.url));
+  }
+
+  // 5. If they are not logged in at all and try to access a protected page, redirect to login
   if (!token) {
     if (isProtectedPage) {
       const redirectUrl = encodeURIComponent(request.url);
       return NextResponse.redirect(
-        new URL(`/login?redirectUrl=${redirectUrl}&message=auth_required`, request.url),
+        new URL(
+          `/login?redirectUrl=${redirectUrl}&message=auth_required`,
+          request.url,
+        ),
       );
     }
     return NextResponse.next();
   }
 
-  // 4. If they ARE logged in, redirect away from login/register to home
-  if (token && isAuthPage) {
+  // 6. If they ARE logged in, redirect away from login/register to home
+  if (isLoggedIn && isAuthPage) {
     return NextResponse.redirect(new URL("/", request.url));
   }
 
