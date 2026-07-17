@@ -475,7 +475,7 @@ function CompletePageInner() {
                 دوره‌های خریداری شده بلافاصله در حساب شما فعال شده‌اند. وارد
                 حساب کاربری شوید و شروع به یادگیری کنید.
               </p>
-              <Link href="/courses">
+              <Link href="/dashboard/courses">
                 <Button
                   size="sm"
                   className="bg-violet-500 hover:bg-violet-600 text-white rounded-xl font-bold text-xs"

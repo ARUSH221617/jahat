@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { signOut } from "next-auth/react";
 import { useCart } from "@/hooks/use-cart";
@@ -29,7 +30,11 @@ import {
 
 const TYPE_ICON: Record<string, { icon: any; color: string; bg: string }> = {
   course: { icon: GraduationCap, color: "text-violet-600", bg: "bg-violet-50" },
-  product: { icon: ShoppingBag, color: "text-emerald-600", bg: "bg-emerald-50" },
+  product: {
+    icon: ShoppingBag,
+    color: "text-emerald-600",
+    bg: "bg-emerald-50",
+  },
 };
 
 /* ─── Step indicator ─── */
@@ -61,7 +66,11 @@ function StepIndicator({ current }: { current: number }) {
               </div>
               <span
                 className={`text-[11px] sm:text-xs font-bold hidden sm:block ${
-                  isActive ? "text-primary" : isDone ? "text-primary" : "text-slate-400"
+                  isActive
+                    ? "text-primary"
+                    : isDone
+                      ? "text-primary"
+                      : "text-slate-400"
                 }`}
               >
                 {step.label}
@@ -72,7 +81,9 @@ function StepIndicator({ current }: { current: number }) {
                 {(isActive || isDone) && (
                   <div
                     className={`h-full rounded-full transition-all duration-500 ${
-                      isDone ? "w-full bg-primary" : "w-1/2 bg-linear-to-l from-primary/70 to-primary animate-pulse"
+                      isDone
+                        ? "w-full bg-primary"
+                        : "w-1/2 bg-linear-to-l from-primary/70 to-primary animate-pulse"
                     }`}
                   />
                 )}
@@ -111,7 +122,10 @@ function FormField({
 }) {
   return (
     <div className="space-y-1.5">
-      <label htmlFor={id} className="text-xs font-bold text-slate-600 flex items-center gap-1.5">
+      <label
+        htmlFor={id}
+        className="text-xs font-bold text-slate-600 flex items-center gap-1.5"
+      >
         <Icon className="h-3.5 w-3.5 text-primary" />
         {label}
         {required && <span className="text-red-400">*</span>}
@@ -213,7 +227,9 @@ export default function CheckoutPage() {
           setIsGatewayActive(false);
         }
       })
-      .catch((err) => console.error("Error loading payment gateway status:", err));
+      .catch((err) =>
+        console.error("Error loading payment gateway status:", err),
+      );
   }, []);
 
   useEffect(() => {
@@ -270,7 +286,8 @@ export default function CheckoutPage() {
     if (!isGatewayActive) {
       toast({
         title: "درگاه پرداخت غیرفعال است",
-        description: "در حال حاضر امکان ثبت سفارش وجود ندارد. لطفاً با پشتیبانی تماس بگیرید.",
+        description:
+          "در حال حاضر امکان ثبت سفارش وجود ندارد. لطفاً با پشتیبانی تماس بگیرید.",
         variant: "destructive",
       });
       return;
@@ -291,7 +308,11 @@ export default function CheckoutPage() {
           phone: form.phone,
           email: form.email,
           address: form.address,
-          items: items.map((i) => ({ id: i.id, quantity: i.quantity, price: i.price })),
+          items: items.map((i) => ({
+            id: i.id,
+            quantity: i.quantity,
+            price: i.price,
+          })),
           totalPrice,
           discountAmount,
           priceAfterDiscount,
@@ -311,14 +332,21 @@ export default function CheckoutPage() {
         "jahat_checkout",
         JSON.stringify({
           ...form,
-          items: items.map((i) => ({ id: i.id, title: i.title, type: i.type, quantity: i.quantity, price: i.price, currency: i.currency })),
+          items: items.map((i) => ({
+            id: i.id,
+            title: i.title,
+            type: i.type,
+            quantity: i.quantity,
+            price: i.price,
+            currency: i.currency,
+          })),
           totalPrice,
           discountPercent,
           couponCode,
           priceAfterDiscount,
           orderId: createdOrder.id,
           timestamp: Date.now(),
-        })
+        }),
       );
 
       setIsSubmitting(false);
@@ -338,7 +366,8 @@ export default function CheckoutPage() {
       }
       toast({
         title: "خطا در ثبت سفارش",
-        description: err.message || "خطا در ارتباط با سرور. لطفاً دوباره تلاش کنید.",
+        description:
+          err.message || "خطا در ارتباط با سرور. لطفاً دوباره تلاش کنید.",
         variant: "destructive",
       });
       setIsSubmitting(false);
@@ -376,7 +405,10 @@ export default function CheckoutPage() {
   }
 
   return (
-    <div className="min-h-screen pt-28 sm:pt-32 pb-20 font-sans relative overflow-hidden" dir="rtl">
+    <div
+      className="min-h-screen pt-28 sm:pt-32 pb-20 font-sans relative overflow-hidden"
+      dir="rtl"
+    >
       <title>اطلاعات پرداخت | جهت</title>
 
       {/* Background */}
@@ -409,7 +441,9 @@ export default function CheckoutPage() {
             <div className="bg-white/90 backdrop-blur-sm rounded-3xl border border-slate-100/80 shadow-sm p-5 sm:p-7 space-y-5">
               <div className="flex items-center gap-2 pb-2 border-b border-slate-100">
                 <User className="h-4.5 w-4.5 text-primary" />
-                <h2 className="font-extrabold text-primary text-sm sm:text-base">اطلاعات شخصی</h2>
+                <h2 className="font-extrabold text-primary text-sm sm:text-base">
+                  اطلاعات شخصی
+                </h2>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -465,7 +499,9 @@ export default function CheckoutPage() {
               <div className="bg-white/90 backdrop-blur-sm rounded-3xl border border-slate-100/80 shadow-sm p-5 sm:p-7 space-y-5">
                 <div className="flex items-center gap-2 pb-2 border-b border-slate-100">
                   <MapPin className="h-4.5 w-4.5 text-primary" />
-                  <h2 className="font-extrabold text-primary text-sm sm:text-base">آدرس ارسال</h2>
+                  <h2 className="font-extrabold text-primary text-sm sm:text-base">
+                    آدرس ارسال
+                  </h2>
                 </div>
 
                 <FormField
@@ -481,7 +517,8 @@ export default function CheckoutPage() {
                 <div className="bg-amber-50/80 rounded-xl px-4 py-3 border border-amber-100 flex items-start gap-2">
                   <AlertCircle className="h-4 w-4 text-amber-500 shrink-0 mt-0.5" />
                   <p className="text-[11px] sm:text-xs text-amber-700 font-medium leading-relaxed">
-                    آدرس فقط برای محصولات فیزیکی نیاز است. دوره‌های آموزشی بلافاصله پس از پرداخت در حساب شما فعال می‌شوند.
+                    آدرس فقط برای محصولات فیزیکی نیاز است. دوره‌های آموزشی
+                    بلافاصله پس از پرداخت در حساب شما فعال می‌شوند.
                   </p>
                 </div>
               </div>
@@ -491,16 +528,25 @@ export default function CheckoutPage() {
             <div className="bg-white/90 backdrop-blur-sm rounded-3xl border border-slate-100/80 shadow-sm p-5 sm:p-7 space-y-4">
               <div className="flex items-center gap-2 pb-2 border-b border-slate-100">
                 <CreditCard className="h-4.5 w-4.5 text-primary" />
-                <h2 className="font-extrabold text-primary text-sm sm:text-base">روش پرداخت</h2>
+                <h2 className="font-extrabold text-primary text-sm sm:text-base">
+                  روش پرداخت
+                </h2>
               </div>
 
               {/* Payment gateway card */}
               <div className="bg-linear-to-l from-primary/5 to-primary/10 rounded-2xl p-4 border border-primary/10 flex items-center gap-4">
-                <div className="w-12 h-12 rounded-xl bg-white flex items-center justify-center shadow-sm border border-slate-100 overflow-hidden p-1.5">
-                  <img src="/images/zarinpal.svg" alt="زرین‌پال" className="w-full h-full object-contain" />
+                <div className="w-12 h-12 rounded-xl bg-white flex items-center justify-center shadow-sm border border-slate-100 overflow-hidden p-1.5 relative">
+                  <Image
+                    src="/images/icons/zarinpal.svg"
+                    alt="زرین‌پال"
+                    fill
+                    className="object-contain p-1.5"
+                  />
                 </div>
                 <div className="flex-1">
-                  <p className="font-extrabold text-primary text-sm">درگاه پرداخت زرین‌پال</p>
+                  <p className="font-extrabold text-primary text-sm">
+                    درگاه پرداخت زرین‌پال
+                  </p>
                   <p className="text-[11px] text-slate-500 font-medium mt-0.5">
                     پرداخت امن با تمامی کارت‌های شتابی از طریق زرین‌پال
                   </p>
@@ -543,18 +589,31 @@ export default function CheckoutPage() {
                     const TypeIcon = cfg.icon;
                     return (
                       <div key={item.id} className="flex items-center gap-3">
-                        <div className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${cfg.bg}`}>
+                        <div
+                          className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${cfg.bg}`}
+                        >
                           {item.thumbnail ? (
-                            <img src={item.thumbnail} alt="" className="w-full h-full object-cover rounded-lg" />
+                            <img
+                              src={item.thumbnail}
+                              alt=""
+                              className="w-full h-full object-cover rounded-lg"
+                            />
                           ) : (
                             <TypeIcon className={`h-4 w-4 ${cfg.color}`} />
                           )}
                         </div>
                         <div className="flex-1 min-w-0">
-                          <p className="text-xs font-bold text-primary truncate">{item.title}</p>
+                          <p className="text-xs font-bold text-primary truncate">
+                            {item.title}
+                          </p>
                           <p className="text-[10px] text-slate-400 font-medium">
                             {item.quantity > 1 ? `${item.quantity} × ` : ""}
-                            {((item.currency === "IRT" ? Math.floor(item.price / 10) : item.price) * item.quantity).toLocaleString("fa-IR")} تومان
+                            {(
+                              (item.currency === "IRT"
+                                ? Math.floor(item.price / 10)
+                                : item.price) * item.quantity
+                            ).toLocaleString("fa-IR")}{" "}
+                            تومان
                           </p>
                         </div>
                       </div>
@@ -568,7 +627,9 @@ export default function CheckoutPage() {
                     <div className="w-full border-t border-dashed border-slate-200" />
                   </div>
                   <div className="relative flex justify-center">
-                    <span className="bg-white px-3 text-slate-300 text-[10px]">●</span>
+                    <span className="bg-white px-3 text-slate-300 text-[10px]">
+                      ●
+                    </span>
                   </div>
                 </div>
 
@@ -594,7 +655,9 @@ export default function CheckoutPage() {
                   )}
 
                   <div className="flex justify-between items-center bg-linear-to-l from-primary/5 to-primary/10 rounded-2xl px-4 py-3 border border-primary/10">
-                    <span className="font-extrabold text-primary text-sm sm:text-base">قابل پرداخت</span>
+                    <span className="font-extrabold text-primary text-sm sm:text-base">
+                      قابل پرداخت
+                    </span>
                     <span className="font-extrabold text-primary text-base sm:text-lg tabular-nums">
                       {(priceAfterDiscount / 10).toLocaleString("fa-IR")} تومان
                     </span>
@@ -622,7 +685,9 @@ export default function CheckoutPage() {
                 ) : (
                   <div className="space-y-4 bg-red-50/50 p-5 rounded-2xl border border-red-100/70 text-center">
                     <p className="text-xs text-red-600 font-bold leading-relaxed">
-                      در حال حاضر درگاه پرداخت غیرفعال است. جهت ثبت‌نام و تکمیل خرید، لطفاً از طریق لینک زیر با پشتیبانی مؤسسه ارتباط حاصل فرمایید.
+                      در حال حاضر درگاه پرداخت غیرفعال است. جهت ثبت‌نام و تکمیل
+                      خرید، لطفاً از طریق لینک زیر با پشتیبانی مؤسسه ارتباط حاصل
+                      فرمایید.
                     </p>
                     <Link href="/about#contact" className="block w-full">
                       <Button className="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-5 rounded-xl text-xs flex items-center justify-center gap-1.5">
@@ -634,7 +699,10 @@ export default function CheckoutPage() {
                 )}
 
                 {/* Back to cart link */}
-                <Link href="/cart" className="flex items-center justify-center gap-1.5 text-xs text-slate-400 hover:text-primary font-bold transition-colors">
+                <Link
+                  href="/cart"
+                  className="flex items-center justify-center gap-1.5 text-xs text-slate-400 hover:text-primary font-bold transition-colors"
+                >
                   <ChevronRight className="h-3.5 w-3.5" />
                   بازگشت به سبد خرید
                 </Link>
@@ -642,12 +710,29 @@ export default function CheckoutPage() {
                 {/* Trust badges */}
                 <div className="space-y-2 border-t border-slate-100 pt-4">
                   {[
-                    { icon: Shield, text: "پرداخت امن و رمزگذاری‌شده", color: "text-primary" },
-                    { icon: Zap, text: "دسترسی فوری بعد از پرداخت", color: "text-amber-500" },
-                    { icon: Headphones, text: "پشتیبانی ۲۴/۷ آنلاین", color: "text-emerald-500" },
+                    {
+                      icon: Shield,
+                      text: "پرداخت امن و رمزگذاری‌شده",
+                      color: "text-primary",
+                    },
+                    {
+                      icon: Zap,
+                      text: "دسترسی فوری بعد از پرداخت",
+                      color: "text-amber-500",
+                    },
+                    {
+                      icon: Headphones,
+                      text: "پشتیبانی ۲۴/۷ آنلاین",
+                      color: "text-emerald-500",
+                    },
                   ].map((trust, idx) => (
-                    <div key={idx} className="flex items-center gap-2.5 text-xs text-slate-500 font-medium">
-                      <trust.icon className={`h-4 w-4 ${trust.color} shrink-0`} />
+                    <div
+                      key={idx}
+                      className="flex items-center gap-2.5 text-xs text-slate-500 font-medium"
+                    >
+                      <trust.icon
+                        className={`h-4 w-4 ${trust.color} shrink-0`}
+                      />
                       {trust.text}
                     </div>
                   ))}

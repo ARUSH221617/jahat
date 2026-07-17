@@ -140,7 +140,7 @@ export async function POST(request: NextRequest) {
           phone,
           email,
           address,
-          status: "PENDING", // Starts as pending until paid
+          status: priceAfterDiscount <= 0 ? "SUCCESS" : "PENDING", // If free, mark as SUCCESS
         },
       });
 
@@ -175,6 +175,14 @@ export async function POST(request: NextRequest) {
 
       return order;
     });
+
+    // If order is free, immediately complete it without redirecting to Zarinpal gateway
+    if (priceAfterDiscount <= 0) {
+      return NextResponse.json(
+        { redirectUrl: `/cart/complete?orderId=${newOrder.id}&refId=FREE` },
+        { status: 201 }
+      );
+    }
 
     // Initiate ZarinPal payment gateway
     const zarinpalSetting = await db.setting.findUnique({
