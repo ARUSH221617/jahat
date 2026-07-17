@@ -90,3 +90,16 @@ If a user's browser possesses a valid session token/cookie but their database us
 ### Guard Pattern
 * **Rule**: Catch `401 Unauthorized` or `403 Forbidden` responses from API requests on session-backed routes, call `signOut` to clear the invalid cookie, and redirect.
 * **Implementation**: On the client, catch 401/403 response states, call NextAuth's `signOut({ redirect: false })`, and redirect to `/login?message=auth_required`.
+
+## 6. Next.js 16 Proxy Convention for Edge Middleware
+
+### Constraint
+Starting from Next.js 16, the standard `middleware.ts` / `middleware.js` file convention is deprecated in favor of `proxy.ts` / `proxy.js`. Using the deprecated filename generates a compiler warning during build time.
+
+### Guard Pattern
+* **Rule**: Use `proxy.ts` (or `proxy.js`) instead of `middleware.ts` for Edge routing, authentication checks, and redirects.
+* **Placement**:
+  - For projects using the `src/` directory layout, place the file at `src/proxy.ts`.
+  - Otherwise, place it at the root as `proxy.ts`.
+* **Action**: Always delete any existing `middleware.ts` or `middleware.js` files to ensure Next.js uses the new `proxy` convention cleanly and does not output deprecation warnings.
+
