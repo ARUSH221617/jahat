@@ -150,9 +150,7 @@ const Navigation = ({ mode }: NavigationProps) => {
 
           <div className="hidden md:flex items-center gap-4">
             {/* Notification Bell */}
-            {session?.user?.id && (
-              <NotificationBell userId={session.user.id} />
-            )}
+            {session?.user?.id && <NotificationBell userId={session.user.id} />}
             {/* Cart icon with live badge */}
             <Link href="/cart" className="relative flex items-center">
               <Button
@@ -195,111 +193,114 @@ const Navigation = ({ mode }: NavigationProps) => {
             )}
           </div>
 
-          {/* Mobile Hamburger — explicit dark color so it's always visible */}
-          <Sheet open={isOpen} onOpenChange={setIsOpen}>
-            <SheetTrigger asChild className="md:hidden">
-              <Button
-                variant="ghost"
-                size="icon"
-                className={`transition-colors ${
-                  isScrolled
-                    ? "text-primary hover:bg-slate-100/50 hover:text-primary/80"
-                    : isDarkMode
-                      ? "text-white hover:bg-white/10 hover:text-white"
-                      : "text-primary hover:bg-slate-100/50 hover:text-primary/80"
-                }`}
-              >
-                <Menu className="h-6 w-6" />
-                <span className="sr-only">تغییر وضعیت منو</span>
-              </Button>
-            </SheetTrigger>
-            <SheetContent
-              side="right"
-              className="w-75 sm:w-100 p-0 bg-white/90 backdrop-blur-xl border-l border-white/20 rounded-l-4xl shadow-2xl flex flex-col h-full overflow-hidden [&>button]:bg-transparent [&>button]:border-none [&>button]:focus:ring-0 [&>button]:focus:ring-offset-0 [&>button]:p-2 [&>button]:text-slate-500 [&>button]:hover:text-slate-900 [&>button]:hover:bg-slate-100/50 [&>button]:rounded-full [&>button]:transition-all [&>button]:right-auto [&>button]:left-6 [&>button]:top-6 [&>button_svg]:size-5"
-            >
-              {/* Scrollable list container */}
-              <div className="flex-1 overflow-y-auto px-6 pt-8 pb-4 space-y-6">
-                <SheetHeader className="p-0 flex flex-row items-center justify-between border-b border-slate-100 pb-4">
-                  <SheetTitle className="text-primary font-extrabold text-xl">
-                    منو
-                  </SheetTitle>
-                </SheetHeader>
-
-                <div className="flex flex-col gap-1.5 mt-4">
-                  {navItems.map((item) => {
-                    const isActive = pathname === item.href;
-                    const IconComponent = item.icon;
-                    return (
-                      <Link
-                        key={item.href}
-                        href={item.href}
-                        className={`flex items-center justify-between text-base font-bold transition-all py-3.5 px-4 rounded-2xl ${
-                          isActive
-                            ? "text-primary bg-primary/5 font-extrabold border-r-4 border-primary rounded-r-none"
-                            : "text-slate-700 hover:text-primary hover:bg-slate-50"
-                        }`}
-                        onClick={() => setIsOpen(false)}
-                      >
-                        <div className="flex items-center gap-3">
-                          <IconComponent
-                            className={`h-5 w-5 shrink-0 ${isActive ? "text-primary" : "text-slate-400"}`}
-                          />
-                          <span>{item.label}</span>
-                        </div>
-                        {item.hasSubmenu && (
-                          <ChevronLeft className="h-4 w-4 text-slate-400" />
-                        )}
-                      </Link>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Fixed bottom container */}
-              <div className="px-6 py-6 border-t border-slate-100 bg-white/90 backdrop-blur-md space-y-3">
-                {session ? (
-                  <Button
-                    asChild
-                    className="w-full bg-primary hover:bg-primary/90 text-white font-bold py-6 rounded-2xl shadow-lg shadow-primary/20 transition-all hover:scale-[1.02] cursor-pointer flex items-center justify-center"
-                  >
-                    <Link href="/dashboard" onClick={() => setIsOpen(false)}>
-                      <ChevronLeft className="h-4 w-4 me-2 rotate-180" />
-                      <span>پنل کاربری</span>
-                    </Link>
-                  </Button>
-                ) : (
-                  <Button
-                    asChild
-                    className="w-full bg-primary hover:bg-primary/90 text-white font-bold py-6 rounded-2xl shadow-lg shadow-primary/20 transition-all hover:scale-[1.02] cursor-pointer flex items-center justify-center"
-                  >
-                    <Link href="/login" onClick={() => setIsOpen(false)}>
-                      <LogInIcon className="h-4 w-4 me-2 rotate-180" />
-                      <span>ورود و عضویت</span>
-                    </Link>
-                  </Button>
-                )}
+          {/* Mobile Hamburger & Actions — visible on mobile, hidden on desktop */}
+          <div className="flex md:hidden items-center gap-2">
+            {session?.user?.id && <NotificationBell userId={session.user.id} />}
+            <Sheet open={isOpen} onOpenChange={setIsOpen}>
+              <SheetTrigger asChild>
                 <Button
-                  asChild
-                  variant="outline"
-                  className="w-full border-2 border-primary text-primary hover:bg-primary/10 hover:text-primary font-bold py-6 rounded-2xl transition-all hover:scale-[1.02] cursor-pointer flex items-center justify-center relative"
+                  variant="ghost"
+                  size="icon"
+                  className={`transition-colors ${
+                    isScrolled
+                      ? "text-primary hover:bg-slate-100/50 hover:text-primary/80"
+                      : isDarkMode
+                        ? "text-white hover:bg-white/10 hover:text-white"
+                        : "text-primary hover:bg-slate-100/50 hover:text-primary/80"
+                  }`}
                 >
-                  <Link
-                    href="/cart"
-                    onClick={() => setIsOpen(false)}
-                    className="relative"
-                  >
-                    <ShoppingCart className="h-4 w-4 me-2" />
-                    <span>سبد خرید</span>
-                    {cartCount > 0 && (
-                      <span className="absolute -top-2 -right-2 min-w-4.5 h-4.5 bg-red-500 text-white text-[10px] font-extrabold rounded-full flex items-center justify-center px-1 shadow-md">
-                        {cartCount > 99 ? "۹۹+" : cartCount}
-                      </span>
-                    )}
-                  </Link>
+                  <Menu className="h-6 w-6" />
+                  <span className="sr-only">تغییر وضعیت منو</span>
                 </Button>
-              </div>
-            </SheetContent>
-          </Sheet>
+              </SheetTrigger>
+              <SheetContent
+                side="right"
+                className="w-75 sm:w-100 p-0 bg-white/90 backdrop-blur-xl border-l border-white/20 rounded-l-4xl shadow-2xl flex flex-col h-full overflow-hidden [&>button]:bg-transparent [&>button]:border-none [&>button]:focus:ring-0 [&>button]:focus:ring-offset-0 [&>button]:p-2 [&>button]:text-slate-500 [&>button]:hover:text-slate-900 [&>button]:hover:bg-slate-100/50 [&>button]:rounded-full [&>button]:transition-all [&>button]:right-auto [&>button]:left-6 [&>button]:top-6 [&>button_svg]:size-5"
+              >
+                {/* Scrollable list container */}
+                <div className="flex-1 overflow-y-auto px-6 pt-8 pb-4 space-y-6">
+                  <SheetHeader className="p-0 flex flex-row items-center justify-between border-b border-slate-100 pb-4">
+                    <SheetTitle className="text-primary font-extrabold text-xl">
+                      منو
+                    </SheetTitle>
+                  </SheetHeader>
+
+                  <div className="flex flex-col gap-1.5 mt-4">
+                    {navItems.map((item) => {
+                      const isActive = pathname === item.href;
+                      const IconComponent = item.icon;
+                      return (
+                        <Link
+                          key={item.href}
+                          href={item.href}
+                          className={`flex items-center justify-between text-base font-bold transition-all py-3.5 px-4 rounded-2xl ${
+                            isActive
+                              ? "text-primary bg-primary/5 font-extrabold border-r-4 border-primary rounded-r-none"
+                              : "text-slate-700 hover:text-primary hover:bg-slate-50"
+                          }`}
+                          onClick={() => setIsOpen(false)}
+                        >
+                          <div className="flex items-center gap-3">
+                            <IconComponent
+                              className={`h-5 w-5 shrink-0 ${isActive ? "text-primary" : "text-slate-400"}`}
+                            />
+                            <span>{item.label}</span>
+                          </div>
+                          {item.hasSubmenu && (
+                            <ChevronLeft className="h-4 w-4 text-slate-400" />
+                          )}
+                        </Link>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Fixed bottom container */}
+                <div className="px-6 py-6 border-t border-slate-100 bg-white/90 backdrop-blur-md space-y-3">
+                  {session ? (
+                    <Button
+                      asChild
+                      className="w-full bg-primary hover:bg-primary/90 text-white font-bold py-6 rounded-2xl shadow-lg shadow-primary/20 transition-all hover:scale-[1.02] cursor-pointer flex items-center justify-center"
+                    >
+                      <Link href="/dashboard" onClick={() => setIsOpen(false)}>
+                        <ChevronLeft className="h-4 w-4 me-2 rotate-180" />
+                        <span>پنل کاربری</span>
+                      </Link>
+                    </Button>
+                  ) : (
+                    <Button
+                      asChild
+                      className="w-full bg-primary hover:bg-primary/90 text-white font-bold py-6 rounded-2xl shadow-lg shadow-primary/20 transition-all hover:scale-[1.02] cursor-pointer flex items-center justify-center"
+                    >
+                      <Link href="/login" onClick={() => setIsOpen(false)}>
+                        <LogInIcon className="h-4 w-4 me-2 rotate-180" />
+                        <span>ورود و عضویت</span>
+                      </Link>
+                    </Button>
+                  )}
+                  <Button
+                    asChild
+                    variant="outline"
+                    className="w-full border-2 border-primary text-primary hover:bg-primary/10 hover:text-primary font-bold py-6 rounded-2xl transition-all hover:scale-[1.02] cursor-pointer flex items-center justify-center relative"
+                  >
+                    <Link
+                      href="/cart"
+                      onClick={() => setIsOpen(false)}
+                      className="relative"
+                    >
+                      <ShoppingCart className="h-4 w-4 me-2" />
+                      <span>سبد خرید</span>
+                      {cartCount > 0 && (
+                        <span className="absolute -top-2 -right-2 min-w-4.5 h-4.5 bg-red-500 text-white text-[10px] font-extrabold rounded-full flex items-center justify-center px-1 shadow-md">
+                          {cartCount > 99 ? "۹۹+" : cartCount}
+                        </span>
+                      )}
+                    </Link>
+                  </Button>
+                </div>
+              </SheetContent>
+            </Sheet>
+          </div>
         </div>
       </div>
     </nav>

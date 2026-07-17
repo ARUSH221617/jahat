@@ -2,6 +2,7 @@ import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { User as UserIcon } from "lucide-react";
 import DashboardNav from "./dashboard-nav";
+import { DashboardFooter } from "@/components/dashboard-footer";
 
 export default async function DashboardLayout({
   children,
@@ -60,41 +61,46 @@ export default async function DashboardLayout({
   const coursesCount = courseIds.size;
 
   return (
-    <div className="min-h-screen pt-32 pb-20 bg-linear-to-br from-slate-50 via-blue-50/20 to-indigo-50/30 font-sans" dir="rtl">
-      {/* Decorative Blur Blobs */}
-      <div className="absolute top-0 right-1/4 w-96 h-96 bg-blue-400/5 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute bottom-10 left-10 w-72 h-72 bg-indigo-500/5 rounded-full blur-3xl pointer-events-none" />
-
+    <div
+      className="min-h-screen pt-32 pb-20 bg-linear-to-br from-slate-50 via-blue-50/20 to-indigo-50/30 font-sans"
+      dir="rtl"
+    >
       <div className="container mx-auto px-4 sm:px-6 lg:px-8 relative z-10 max-w-6xl">
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
           {/* Sidebar Navigation */}
           <div className="lg:col-span-1 space-y-6">
-            <div className="bg-white rounded-3xl border border-slate-100 p-6 text-center shadow-sm">
-              <div className="relative w-24 h-24 mx-auto mb-4 group">
-                <div className="absolute inset-0 bg-linear-to-br from-[#004e75] to-[#219ebc] rounded-full p-1 shadow-md">
-                  <div className="w-full h-full bg-white rounded-full flex items-center justify-center overflow-hidden">
-                    <UserIcon className="w-12 h-12 text-[#004e75]" />
+            <div className="bg-white rounded-3xl border border-slate-100 p-5 sm:p-6 shadow-sm flex flex-col sm:flex-row lg:flex-col items-center justify-between gap-4 text-center sm:text-right lg:text-center">
+              <div className="flex flex-col sm:flex-row lg:flex-col items-center gap-4 sm:w-auto lg:w-full">
+                <div className="relative w-16 h-16 lg:w-24 lg:h-24 shrink-0 group">
+                  <div className="absolute inset-0 bg-linear-to-br from-[#004e75] to-[#219ebc] rounded-full p-0.5 lg:p-1 shadow-md">
+                    <div className="w-full h-full bg-white rounded-full flex items-center justify-center overflow-hidden">
+                      <UserIcon className="w-8 h-8 lg:w-12 lg:h-12 text-[#004e75]" />
+                    </div>
                   </div>
                 </div>
-              </div>
-              
-              <h3 className="font-extrabold text-[#004e75] text-base leading-tight">
-                {user?.name || "کاربر جهت"}
-              </h3>
-              <p className="text-xs text-slate-400 font-semibold mt-1">
-                {user?.mobile || "ثبت نشده"}
-              </p>
 
-              <div className="mt-4 pt-4 border-t border-slate-100 flex justify-around text-center">
-                <div>
-                  <p className="text-sm font-extrabold text-[#004e75] min-h-[20px]">
+                <div className="text-center sm:text-right lg:text-center">
+                  <h3 className="font-extrabold text-[#004e75] text-sm lg:text-base leading-tight">
+                    {user?.name || "کاربر جهت"}
+                  </h3>
+                  <p className="text-[11px] lg:text-xs text-slate-400 font-semibold mt-1">
+                    {user?.mobile || "ثبت نشده"}
+                  </p>
+                </div>
+              </div>
+
+              <div className="pt-4 sm:pt-0 lg:pt-4 border-t sm:border-t-0 sm:border-r lg:border-r-0 lg:border-t border-slate-100 flex flex-row w-full sm:w-auto lg:w-full justify-around text-center gap-6 sm:gap-0 pr-0 sm:pr-4 lg:pr-0 shrink-0">
+                <div className="min-w-16">
+                  <p className="text-sm font-extrabold text-[#004e75] min-h-5">
                     {coursesCount.toLocaleString("fa-IR")}
                   </p>
-                  <p className="text-[10px] text-slate-400 font-bold">دوره‌های من</p>
+                  <p className="text-[10px] text-slate-400 font-bold">
+                    دوره‌های من
+                  </p>
                 </div>
-                <div className="border-r border-slate-100" />
-                <div>
-                  <p className="text-sm font-extrabold text-[#004e75] min-h-[20px]">
+                <div className="hidden lg:block border-r border-slate-100" />
+                <div className="min-w-16">
+                  <p className="text-sm font-extrabold text-[#004e75] min-h-5">
                     {certsCount.toLocaleString("fa-IR")}
                   </p>
                   <p className="text-[10px] text-slate-400 font-bold">مدارک</p>
@@ -106,8 +112,8 @@ export default async function DashboardLayout({
           </div>
 
           {/* Children Pages */}
-          <div className="lg:col-span-3">
-            {children}
+          <div className="lg:col-span-3 flex flex-col justify-between min-h-125">
+            <div className="flex-1">{children}</div>
           </div>
         </div>
       </div>
