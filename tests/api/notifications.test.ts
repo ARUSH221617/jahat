@@ -309,6 +309,8 @@ describe("Notification API Endpoints", () => {
           title: "A",
           body: "B",
           url: undefined,
+          image: undefined,
+          broadcastId: expect.stringMatching(/^bc-/),
         });
       });
     });

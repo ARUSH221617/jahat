@@ -9,6 +9,8 @@ export interface NotificationJobPayload {
   title: string;
   body: string;
   url?: string;
+  image?: string;
+  broadcastId?: string | null;
 }
 
 let workerInstance: Worker | null = null;
@@ -29,7 +31,7 @@ export function initWorker() {
   workerInstance = new Worker<NotificationJobPayload>(
     "notifications",
     async (job) => {
-      const { userId, type, title, body, url } = job.data;
+      const { userId, type, title, body, url, image, broadcastId } = job.data;
 
       // 0. Handle Broadcast to All Users
       if (userId === "all") {
@@ -51,6 +53,8 @@ export function initWorker() {
               title,
               body,
               url,
+              image,
+              broadcastId,
             },
           }));
 
@@ -69,6 +73,8 @@ export function initWorker() {
             title,
             body,
             url,
+            image: image || null,
+            broadcastId: broadcastId || null,
           },
         });
 
@@ -89,6 +95,7 @@ export function initWorker() {
           title,
           body,
           url,
+          image,
         });
 
         const sendPromises = subscriptions.map(async (sub) => {

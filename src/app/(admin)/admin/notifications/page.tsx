@@ -14,13 +14,16 @@ export default function NotificationsPage() {
     page,
     limit,
     search,
+    targeting,
   }: {
     page: number;
     limit: number;
     search: string;
+    targeting?: string;
   }) => {
+    const targetingParam = targeting ? `&targeting=${targeting}` : "";
     const response = await fetch(
-      `/api/admin/notifications?page=${page}&limit=${limit}&search=${search}`
+      `/api/admin/notifications?page=${page}&limit=${limit}&search=${search}${targetingParam}`
     );
     if (!response.ok) {
       throw new Error("Failed to fetch notifications");
@@ -57,7 +60,66 @@ export default function NotificationsPage() {
     }
   };
 
+  const renderCollapsibleGroup = (item: any) => {
+    return (
+      <div className="bg-slate-50/70 p-5 rounded-2xl border border-slate-100 space-y-3" dir="rtl">
+        <h4 className="text-xs font-bold text-[#004e75] mb-2 text-right">
+          لیست کاربران دریافت‌کننده (شامل {item.notifications?.length?.toLocaleString("fa-IR")} کاربر):
+        </h4>
+        <div className="max-h-60 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-xs">
+          <table className="min-w-full divide-y divide-slate-100 text-right">
+            <thead className="bg-slate-50">
+              <tr>
+                <th className="px-4 py-2 text-xs font-extrabold text-slate-500">کاربر</th>
+                <th className="px-4 py-2 text-xs font-extrabold text-slate-500">موبایل</th>
+                <th className="px-4 py-2 text-xs font-extrabold text-slate-500">وضعیت خوانده شدن</th>
+                <th className="px-4 py-2 text-xs font-extrabold text-slate-500">تاریخ دریافت</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 bg-white">
+              {item.notifications?.map((notif: any) => (
+                <tr key={notif.id} className="hover:bg-slate-50/50">
+                  <td className="px-4 py-2.5 text-xs font-semibold text-slate-700">
+                    {notif.user?.name || "بدون نام"}
+                  </td>
+                  <td className="px-4 py-2.5 text-xs text-slate-400 font-mono">
+                    {notif.user?.mobile}
+                  </td>
+                  <td className="px-4 py-2.5 text-xs">
+                    {notif.read ? (
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-green-50 text-green-700">
+                        خوانده شده
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-700">
+                        خوانده نشده
+                      </span>
+                    )}
+                  </td>
+                  <td className="px-4 py-2.5 text-xs text-slate-500 font-mono">
+                    {new Date(notif.createdAt).toLocaleString()}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    );
+  };
+
   const columns = getNotificationsColumns(handleDeleteNotification);
+
+  const filters = [
+    {
+      key: "targeting",
+      title: "Targeting",
+      options: [
+        { label: "All Users (Broadcasts)", value: "all" },
+        { label: "Individual Users", value: "individual" },
+      ],
+    },
+  ];
 
   return (
     <div className="p-6">
@@ -65,11 +127,13 @@ export default function NotificationsPage() {
         key={refreshTrigger}
         title="Notification Logs"
         columns={columns}
+        filters={filters}
         fetchData={fetchNotifications}
         onAdd={handleAddNotification}
         onDelete={handleDeleteNotification}
         addButtonLabel="Send Notification"
         searchPlaceholder="Search notifications..."
+        expandableRowRender={renderCollapsibleGroup}
       />
     </div>
   );

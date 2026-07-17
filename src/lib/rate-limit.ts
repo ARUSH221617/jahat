@@ -24,7 +24,7 @@ export async function rateLimit(
     const results = await multi.exec();
     
     // In node-redis v4/v5, multi.exec returns array of responses
-    const requestCount = results[2] as number;
+    const requestCount = results[2] as unknown as number;
     const success = requestCount <= limit;
 
     return {

@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
+import ImageUpload from "@/components/ui/image-upload";
 
 interface UserOption {
   id: string;
@@ -25,6 +26,7 @@ export default function NewNotificationPage() {
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [url, setUrl] = useState("");
+  const [image, setImage] = useState("");
   const [loading, setLoading] = useState(false);
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
 
@@ -72,6 +74,7 @@ export default function NewNotificationPage() {
           title,
           body,
           url: url.trim() || undefined,
+          image: image.trim() || undefined,
         }),
       });
 
@@ -207,6 +210,12 @@ export default function NewNotificationPage() {
                 className="text-left"
                 dir="ltr"
               />
+            </div>
+
+            {/* Image */}
+            <div className="space-y-2 text-right">
+              <Label className="font-bold">تصویر اعلان (اختیاری)</Label>
+              <ImageUpload value={image} onChange={setImage} />
             </div>
 
             {/* Submit */}

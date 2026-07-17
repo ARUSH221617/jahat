@@ -3,12 +3,13 @@ self.addEventListener("push", (event) => {
 
   try {
     const payload = event.data.json();
-    const { title, body, url } = payload;
+    const { title, body, url, image } = payload;
 
     const options = {
       body: body || "",
-      icon: "/images/logo.png",
+      icon: "/images/logo-icon-jahat.png",
       badge: "/favicon.ico",
+      image: image || undefined,
       dir: "rtl",
       data: {
         url: url || "/dashboard",

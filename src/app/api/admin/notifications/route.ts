@@ -14,16 +14,84 @@ export async function GET(request: NextRequest) {
     const page = parseInt(searchParams.get("page") || "1");
     const limit = parseInt(searchParams.get("limit") || "10");
     const search = searchParams.get("search") || "";
+    const targeting = searchParams.get("targeting") || "";
 
     const skip = (page - 1) * limit;
 
-    const notifications = await db.notification.findMany({
-      where: {
-        OR: [
+    if (targeting === "all") {
+      // Group by broadcastId (which is not null)
+      const whereClause: any = {
+        broadcastId: { not: null },
+      };
+      if (search) {
+        whereClause.OR = [
           { title: { contains: search } },
           { body: { contains: search } },
-        ],
-      },
+        ];
+      }
+
+      const notifications = await db.notification.findMany({
+        where: whereClause,
+        include: {
+          user: {
+            select: {
+              name: true,
+              mobile: true,
+            },
+          },
+        },
+        orderBy: { createdAt: "desc" },
+      });
+
+      // Group in memory
+      const groupsMap = new Map<string, any>();
+      for (const notif of notifications) {
+        const bcId = notif.broadcastId!;
+        if (!groupsMap.has(bcId)) {
+          groupsMap.set(bcId, {
+            id: bcId, // row ID for key
+            isGroup: true,
+            title: notif.title,
+            body: notif.body,
+            image: notif.image,
+            url: notif.url,
+            createdAt: notif.createdAt,
+            read: notif.read,
+            notifications: [],
+          });
+        }
+        groupsMap.get(bcId).notifications.push(notif);
+      }
+
+      const groupedData = Array.from(groupsMap.values());
+      const totalCount = groupedData.length;
+      const paginatedData = groupedData.slice(skip, skip + limit);
+
+      return NextResponse.json({
+        notifications: paginatedData,
+        pagination: {
+          page,
+          limit,
+          totalCount,
+          totalPages: Math.ceil(totalCount / limit),
+        },
+      });
+    }
+
+    // Normal query (individual or all logs)
+    const whereClause: any = {};
+    if (targeting === "individual") {
+      whereClause.broadcastId = null;
+    }
+    if (search) {
+      whereClause.OR = [
+        { title: { contains: search } },
+        { body: { contains: search } },
+      ];
+    }
+
+    const notifications = await db.notification.findMany({
+      where: whereClause,
       include: {
         user: {
           select: {
@@ -38,12 +106,7 @@ export async function GET(request: NextRequest) {
     });
 
     const totalCount = await db.notification.count({
-      where: {
-        OR: [
-          { title: { contains: search } },
-          { body: { contains: search } },
-        ],
-      },
+      where: whereClause,
     });
 
     return NextResponse.json({
@@ -69,11 +132,13 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { userId, type, title, body: text, url } = body;
+    const { userId, type, title, body: text, url, image } = body;
 
     if (!userId || !type || !title || !text) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
     }
+
+    const broadcastId = userId === "all" ? `bc-${Date.now()}-${Math.random().toString(36).substring(2, 7)}` : null;
 
     const job = await notificationQueue.add("send-notification", {
       userId,
@@ -81,6 +146,8 @@ export async function POST(request: NextRequest) {
       title,
       body: text,
       url,
+      image,
+      broadcastId,
     });
 
     return NextResponse.json({ success: true, jobId: job.id });
@@ -102,6 +169,14 @@ export async function DELETE(request: NextRequest) {
 
     if (!id) {
       return NextResponse.json({ error: "Notification ID is required" }, { status: 400 });
+    }
+
+    if (id.startsWith("bc-")) {
+      // It's a broadcast ID. Delete all records matching this broadcast ID.
+      await db.notification.deleteMany({
+        where: { broadcastId: id },
+      });
+      return NextResponse.json({ message: "Broadcast notifications deleted successfully" });
     }
 
     await db.notification.delete({

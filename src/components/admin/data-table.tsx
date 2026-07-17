@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import React, { useState, useEffect } from "react";
 import {
   Table,
   TableBody,
@@ -47,7 +47,9 @@ import {
   Download,
   Trash2, 
   Edit,
-  Eye
+  Eye,
+  ChevronDown,
+  ChevronRight
 } from "lucide-react";
 import { toast } from "sonner";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -104,6 +106,8 @@ interface DataTableProps<T> {
   exportData?: () => void;
   /** Placeholder text for the search input. */
   searchPlaceholder?: string;
+  /** Optional renderer for collapsible expanded row content. */
+  expandableRowRender?: (item: T) => React.ReactNode;
 }
 
 /**
@@ -125,6 +129,7 @@ export function DataTable<T extends { id: string }>({
   addButtonLabel = "Add New",
   exportData,
   searchPlaceholder = "Search...",
+  expandableRowRender,
 }: DataTableProps<T>) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -138,6 +143,7 @@ export function DataTable<T extends { id: string }>({
   const [selectedFilters, setSelectedFilters] = useState<Record<string, string>>({});
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [itemToDelete, setItemToDelete] = useState<T | null>(null);
+  const [expandedRows, setExpandedRows] = useState<Record<string, boolean>>({});
 
   // Initial load
   useEffect(() => {
@@ -300,6 +306,7 @@ export function DataTable<T extends { id: string }>({
         <Table>
           <TableHeader>
             <TableRow>
+              {expandableRowRender && <TableHead className="w-10" />}
               {columns.map((column) => (
                 <TableHead key={column.key} className={column.className}>
                   {column.title}
@@ -316,49 +323,88 @@ export function DataTable<T extends { id: string }>({
                 </TableCell>
               </TableRow>
             ) : data && data.length > 0 ? (
-              data.map((item: any, index) => (
-                <TableRow key={item.id || index}>
-                  {columns.map((column) => (
-                    <TableCell key={`${item.id || index}-${column.key}`} className={column.className}>
-                      {renderCell(item, column)}
-                    </TableCell>
-                  ))}
-                  {hasActions && (
-                    <TableCell className="text-right">
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" className="h-8 w-8 p-0">
-                            <MoreHorizontal className="h-4 w-4" />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          {onView && (
-                            <DropdownMenuItem onClick={() => onView(item)}>
-                              <Eye className="h-4 w-4 mr-2" />
-                              View
-                            </DropdownMenuItem>
-                          )}
-                          {onEdit && (
-                            <DropdownMenuItem onClick={() => onEdit(item)}>
-                              <Edit className="h-4 w-4 mr-2" />
-                              Edit
-                            </DropdownMenuItem>
-                          )}
-                          {onDelete && (
-                            <DropdownMenuItem 
-                              onClick={() => handleDeleteItem(item)}
-                              className="text-red-600"
+              data.map((item: any, index) => {
+                const isExpanded = !!expandedRows[item.id];
+                return (
+                  <React.Fragment key={item.id || index}>
+                    <TableRow>
+                      {expandableRowRender && (
+                        <TableCell className="w-10">
+                          {item.isGroup && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8 cursor-pointer"
+                              type="button"
+                              onClick={() =>
+                                setExpandedRows((prev) => ({
+                                  ...prev,
+                                  [item.id]: !prev[item.id],
+                                }))
+                              }
                             >
-                              <Trash2 className="h-4 w-4 mr-2" />
-                              Delete
-                            </DropdownMenuItem>
+                              {isExpanded ? (
+                                <ChevronDown className="h-4 w-4" />
+                              ) : (
+                                <ChevronRight className="h-4 w-4" />
+                              )}
+                            </Button>
                           )}
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </TableCell>
-                  )}
-                </TableRow>
-              ))
+                        </TableCell>
+                      )}
+                      {columns.map((column) => (
+                        <TableCell key={`${item.id || index}-${column.key}`} className={column.className}>
+                          {renderCell(item, column)}
+                        </TableCell>
+                      ))}
+                      {hasActions && (
+                        <TableCell className="text-right">
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button variant="ghost" className="h-8 w-8 p-0">
+                                <MoreHorizontal className="h-4 w-4" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              {onView && (
+                                <DropdownMenuItem onClick={() => onView(item)}>
+                                  <Eye className="h-4 w-4 mr-2" />
+                                  View
+                                </DropdownMenuItem>
+                              )}
+                              {onEdit && (
+                                <DropdownMenuItem onClick={() => onEdit(item)}>
+                                  <Edit className="h-4 w-4 mr-2" />
+                                  Edit
+                                </DropdownMenuItem>
+                              )}
+                              {onDelete && (
+                                <DropdownMenuItem 
+                                  onClick={() => handleDeleteItem(item)}
+                                  className="text-red-600"
+                                >
+                                  <Trash2 className="h-4 w-4 mr-2" />
+                                  Delete
+                                </DropdownMenuItem>
+                              )}
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </TableCell>
+                      )}
+                    </TableRow>
+                    {expandableRowRender && isExpanded && item.isGroup && (
+                      <TableRow className="bg-slate-50/50 dark:bg-slate-900/10">
+                        <TableCell
+                          colSpan={columns.length + (hasActions ? 1 : 0) + 1}
+                          className="p-4"
+                        >
+                          {expandableRowRender(item)}
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </React.Fragment>
+                );
+              })
             ) : (
               <TableRow>
                 <TableCell colSpan={columns.length + (hasActions ? 1 : 0)} className="h-24 text-center">
