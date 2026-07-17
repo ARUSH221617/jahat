@@ -13,7 +13,7 @@ export const {
   ...authConfig,
   adapter: PrismaAdapter(db),
   session: { strategy: "jwt" }, // JWT is correct here, as database sessions don't run at the edge
-  secret: process.env.NEXTAUTH_SECRET || process.env.JWT_SECRET,
+  secret: process.env.JWT_SECRET,
   callbacks: {
     ...authConfig.callbacks,
 
