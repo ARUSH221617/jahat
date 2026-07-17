@@ -45,7 +45,7 @@ const Navigation = ({ mode }: NavigationProps) => {
   const [isScrolled, setIsScrolled] = useState(false);
   const [cartCount, setCartCount] = useState(0);
   const [session, setSession] = useState<{
-    user?: { name?: string; email?: string };
+    user?: { name?: string; mobile?: string };
   } | null>(null);
   const pathname = usePathname();
 

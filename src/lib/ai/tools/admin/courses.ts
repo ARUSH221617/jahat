@@ -242,7 +242,7 @@ export const readCourses = tool({
       take: limit,
       include: {
         product: true,
-        instructor: { select: { name: true, email: true } },
+        instructor: { select: { name: true, mobile: true } },
         level: true,
         grade: true,
         category: true,

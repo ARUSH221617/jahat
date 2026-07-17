@@ -169,7 +169,7 @@ export default function TransactionsAdminPage() {
                       </span>
                       <span className="font-bold text-slate-800">
                         {viewingOrder.user?.name || "-"} (
-                        {viewingOrder.user?.email})
+                        {viewingOrder.user?.mobile})
                       </span>
                     </div>
                   </div>

@@ -2,7 +2,6 @@ import NextAuth from "next-auth";
 import { PrismaAdapter } from "@next-auth/prisma-adapter";
 import { db } from "@/lib/db";
 import CredentialsProvider from "next-auth/providers/credentials";
-import bcrypt from "bcryptjs";
 import { authConfig } from "./auth.config";
 
 export const {
@@ -13,103 +12,87 @@ export const {
 } = NextAuth({
   ...authConfig,
   adapter: PrismaAdapter(db),
-  session: { strategy: "jwt" },
+  session: { strategy: "jwt" }, // JWT is correct here, as database sessions don't run at the edge
   secret: process.env.NEXTAUTH_SECRET || process.env.JWT_SECRET,
   callbacks: {
     ...authConfig.callbacks,
+
+    // 1. Capture user information on initial login and save it to the JWT token
+    async jwt({ token, user }) {
+      if (user) {
+        token.id = user.id;
+        token.mobile = (user as any).mobile;
+        token.role = (user as any).role;
+      }
+      return token;
+    },
+
+    // 2. Pass those captured JWT values into the Session object
     async session({ session, token }) {
       if (session.user) {
-        let userId = token.id as string;
-        let role = token.role as string;
-
-        if (token.email) {
-          try {
-            const dbUser = await db.user.findUnique({
-              where: { email: token.email },
-              select: { id: true, role: true },
-            });
-            if (dbUser) {
-              userId = dbUser.id;
-              role = dbUser.role;
-            }
-          } catch (err) {
-            console.error("Error resolving session user by email:", err);
-          }
-        }
-
-        session.user.id = userId;
-        session.user.role = role;
+        session.user.id = token.id as string;
+        session.user.role = token.role as string;
+        session.user.mobile = token.mobile as string;
       }
       return session;
     },
   },
   providers: [
     CredentialsProvider({
-      name: "Credentials",
+      id: "otp",
+      name: "OTP",
       credentials: {
-        email: { label: "Email", type: "email" },
-        password: { label: "Password", type: "password" },
+        mobile: { label: "Mobile", type: "tel" },
+        code: { label: "OTP Code", type: "text" },
       },
       async authorize(credentials) {
-        if (!credentials?.email || !credentials.password) {
+        if (!credentials?.mobile || !credentials?.code) {
+          console.log("[AUTH] Missing credentials:", {
+            mobile: !!credentials?.mobile,
+            code: !!credentials?.code,
+          });
           return null;
         }
 
-        const email = credentials.email as string;
-        const password = credentials.password as string;
+        const mobile = credentials.mobile as string;
+        const code = parseInt(credentials.code as string, 10);
 
-        // 1. Check DB for any user
-        const user = await db.user.findUnique({
-          where: { email },
-        });
+        console.log("[AUTH] Attempting OTP verification:", { mobile, code });
 
-        if (
-          user &&
-          user.password &&
-          (await bcrypt.compare(password, user.password))
-        ) {
-          return {
-            ...user,
-            type: user.role ? (user.role.toUpperCase() as any) : "USER",
-          } as any;
-        }
+        try {
+          const response = await fetch(
+            `${process.env.NEXTAUTH_URL || "http://localhost:3000"}/api/auth/verify-otp`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ mobile, code }),
+            },
+          );
 
-        // 2. Fallback to Env Admin
-        const adminEmail = process.env.ADMIN_EMAIL || "admin@example.com";
-        const adminPassword = process.env.ADMIN_PASSWORD || "admin123";
+          const data = await response.json();
 
-        if (email === adminEmail && password === adminPassword) {
-          let adminUser = await db.user.findUnique({
-            where: { email: adminEmail },
+          console.log("[AUTH] Verify OTP response:", {
+            status: response.ok,
+            data,
           });
 
-          if (!adminUser) {
-            try {
-              adminUser = await db.user.create({
-                data: {
-                  email: adminEmail,
-                  password: await bcrypt.hash(adminPassword, 10),
-                  role: "admin",
-                },
-              });
-            } catch (err) {
-              console.error(
-                "Failed to auto-create admin user in database:",
-                err,
-              );
-            }
+          if (!response.ok || !data.success) {
+            console.log("[AUTH] OTP verification failed:", data);
+            return null;
           }
 
-          return {
-            id: adminUser ? adminUser.id : "admin",
-            email: adminEmail,
-            role: "admin",
-            type: "ADMIN",
-            name: "Administrator",
-          } as any;
-        }
+          console.log("[AUTH] OTP verification successful, user:", data.user);
 
-        return null;
+          // Return values mapped to your JWT callback requirements
+          return {
+            id: data.user.id.toString(),
+            mobile: data.user.mobile,
+            role: data.user.role,
+          };
+        } catch (error) {
+          console.error("[AUTH] OTP authorization error:", error);
+          return null;
+        }
       },
     }),
   ],

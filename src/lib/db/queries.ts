@@ -4,7 +4,6 @@ import { db } from "@/lib/db";
 import { ChatSDKError } from "../errors";
 import type { AppUsage } from "../usage";
 import { generateUUID } from "../utils";
-import { generateHashedPassword } from "./utils";
 import type { VisibilityType } from "@/components/agent/visibility-selector";
 import type { ArtifactKind } from "@/components/agent/artifact";
 import { Prisma } from "@prisma/client";
@@ -17,32 +16,27 @@ let cachedAdminDbId: string | null = null;
 async function resolveUserId(userId: string): Promise<string> {
   if (userId === "admin") {
     if (cachedAdminDbId) return cachedAdminDbId;
-    const adminEmail = process.env.ADMIN_EMAIL || "admin@example.com";
+    const adminMobile = process.env.ADMIN_MOBILE || "09100000000";
     try {
       let user = await db.user.findUnique({
-        where: { email: adminEmail },
+        where: { mobile: adminMobile },
         select: { id: true },
       });
 
       if (!user) {
         // Fallback: look for any admin user in the database
         user = await db.user.findFirst({
-          where: { role: "admin" },
+          where: { role: "ADMIN" },
           select: { id: true },
         });
       }
 
       if (!user) {
         // Auto-create admin user in database if not found
-        const hashedPassword = generateHashedPassword(
-          process.env.ADMIN_PASSWORD || "admin123",
-        );
         user = await db.user.create({
           data: {
-            email: adminEmail,
-            password: hashedPassword,
-            role: "admin",
-            name: "Administrator",
+            mobile: adminMobile,
+            role: "ADMIN",
           },
           select: { id: true },
         });
@@ -70,9 +64,9 @@ async function resolveUserId(userId: string): Promise<string> {
     // If they do not exist (e.g. database was reset but cookie session has outdated CUID),
     // and if the admin user exists, we map them to the admin user.
     if (cachedAdminDbId) return cachedAdminDbId;
-    const adminEmail = process.env.ADMIN_EMAIL || "admin@example.com";
+    const adminMobile = process.env.ADMIN_MOBILE || "09100000000";
     const adminUser = await db.user.findFirst({
-      where: { OR: [{ email: adminEmail }, { role: "admin" }] },
+      where: { OR: [{ mobile: adminMobile }, { role: "ADMIN" }] },
       select: { id: true },
     });
     if (adminUser) {
@@ -86,26 +80,24 @@ async function resolveUserId(userId: string): Promise<string> {
   return userId;
 }
 
-export async function getUser(email: string) {
+export async function getUser(mobile: string) {
   try {
     const users = await db.user.findMany({
-      where: { email },
+      where: { mobile },
     });
     return users;
   } catch (_error) {
     throw new ChatSDKError(
       "bad_request:database",
-      "Failed to get user by email",
+      "Failed to get user by mobile",
     );
   }
 }
 
-export async function createUser(email: string, password: string) {
-  const hashedPassword = generateHashedPassword(password);
-
+export async function createUser(mobile: string) {
   try {
     return await db.user.create({
-      data: { email, password: hashedPassword },
+      data: { mobile, role: "USER" },
     });
   } catch (_error) {
     throw new ChatSDKError("bad_request:database", "Failed to create user");
@@ -113,13 +105,12 @@ export async function createUser(email: string, password: string) {
 }
 
 export async function createGuestUser() {
-  const email = `guest-${Date.now()}`;
-  const password = generateHashedPassword(generateUUID());
+  const mobile = `guest-${Date.now()}`;
 
   try {
     const user = await db.user.create({
-      data: { email, password },
-      select: { id: true, email: true },
+      data: { mobile, role: "USER" },
+      select: { id: true, mobile: true },
     });
     return [user]; // Return array to match previous signature if needed, or just object?
     // Drizzle returning() returns array.

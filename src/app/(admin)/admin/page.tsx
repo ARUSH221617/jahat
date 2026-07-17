@@ -31,7 +31,7 @@ interface DashboardData {
     users: Array<{
       id: string;
       name: string;
-      email: string;
+      mobile: string;
       createdAt: string;
     }>;
     courses: Array<{
@@ -164,8 +164,8 @@ export default function AdminDashboard() {
                 dashboardData.recent.users.map((user) => (
                   <div key={user.id} className="flex items-center justify-between py-2 border-b last:border-0">
                     <div>
-                      <p className="font-medium">{user.name || user.email}</p>
-                      <p className="text-sm text-gray-500">{user.email}</p>
+                      <p className="font-medium">{user.name || user.mobile}</p>
+                      <p className="text-sm text-gray-500">{user.mobile}</p>
                     </div>
                     <span className="text-sm text-gray-400">
                       {new Date(user.createdAt).toLocaleDateString()}

@@ -10,11 +10,13 @@ declare module "next-auth" {
       /** The user's role. */
       role?: string;
       id?: string;
+      mobile?: string;
     } & DefaultSession["user"];
   }
 
   interface User {
       role?: string;
+      mobile?: string;
   }
 }
 
@@ -24,5 +26,6 @@ declare module "next-auth/jwt" {
     /** The user's role. */
     role?: string;
     id?: string;
+    mobile?: string;
   }
 }

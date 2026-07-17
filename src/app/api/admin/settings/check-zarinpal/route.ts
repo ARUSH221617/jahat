@@ -6,7 +6,7 @@ import Zarinpal from "zarinpal-nodejs";
 export async function POST(request: NextRequest) {
   try {
     const session = await auth();
-    if (!session || session.user.role !== "admin") {
+    if (!session || (session.user.role !== "admin" && session.user.role !== "ADMIN")) {
       return new NextResponse("Unauthorized", { status: 401 });
     }
 

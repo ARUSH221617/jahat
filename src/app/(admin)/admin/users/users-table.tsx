@@ -27,8 +27,8 @@ export const columns: ColumnDef<User>[] = [
     header: "Name",
   },
   {
-    accessorKey: "email",
-    header: "Email",
+    accessorKey: "mobile",
+    header: "Mobile",
   },
   {
     accessorKey: "role",
@@ -64,10 +64,10 @@ export function getUsersColumns(
       render: (user: User) => user.name || "N/A",
     },
     {
-      key: "email",
-      title: "Email",
+      key: "mobile",
+      title: "Mobile",
       render: (user: User) => (
-        <span className="text-blue-600">{user.email}</span>
+        <span className="text-blue-600">{user.mobile || "-"}</span>
       ),
     },
     {

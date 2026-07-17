@@ -1,12 +1,12 @@
 import "server-only";
 
-export interface BaleServiceConfig {
+export interface BaleOTPServiceConfig {
   client_id?: string;
   client_secret?: string;
   apiUrl?: string;
 }
 
-export interface BaleServiceResult {
+export interface BaleOTPServiceResult {
   success: boolean;
   message: string;
   http_code?: number;
@@ -35,14 +35,14 @@ export function normalizeBalePhone(mobile: string): string {
   return `+${normalized}`;
 }
 
-export default class BaleService {
+export default class BaleOTPService {
   private clientId: string;
   private clientSecret: string;
   private apiUrl: string;
   private accessToken: string | null = null;
   private tokenExpiresAt = 0;
 
-  constructor(config: BaleServiceConfig = {}) {
+  constructor(config: BaleOTPServiceConfig = {}) {
     this.clientId = (
       config.client_id ??
       process.env.BALE_GATEWAY_USERNAME ??
@@ -100,7 +100,10 @@ export default class BaleService {
     return this.accessToken;
   }
 
-  async sendOtp(mobile: string, otpCode: number): Promise<BaleServiceResult> {
+  async sendOtp(
+    mobile: string,
+    otpCode: number,
+  ): Promise<BaleOTPServiceResult> {
     const token = await this.getAuthToken();
 
     if (!token) {

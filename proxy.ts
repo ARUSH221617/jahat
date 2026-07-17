@@ -13,6 +13,7 @@ export async function proxy(request: NextRequest) {
     return new Response("pong", { status: 200 });
   }
 
+  // Allow all NextAuth internal routing to bypass middleware checks
   if (pathname.startsWith("/api/auth")) {
     return NextResponse.next();
   }
@@ -23,17 +24,26 @@ export async function proxy(request: NextRequest) {
     secureCookie: !isDevelopmentEnvironment,
   });
 
-  if (!token) {
-    const redirectUrl = encodeURIComponent(request.url);
+  // 1. Check if the user is visiting an public auth page
+  const isAuthPage = ["/login", "/register"].includes(pathname);
 
-    return NextResponse.redirect(
-      new URL(`/api/auth/guest?redirectUrl=${redirectUrl}`, request.url)
-    );
+  // 2. Define protected paths that require login
+  const protectedPaths = ["/cart/checkout", "/dashboard", "/chat", "/admin"];
+  const isProtectedPage = protectedPaths.some((path) => pathname.startsWith(path));
+
+  // 3. If they are not logged in and try to access a protected page, redirect to login
+  if (!token) {
+    if (isProtectedPage) {
+      const redirectUrl = encodeURIComponent(request.url);
+      return NextResponse.redirect(
+        new URL(`/login?redirectUrl=${redirectUrl}&message=auth_required`, request.url),
+      );
+    }
+    return NextResponse.next();
   }
 
-  const isGuest = guestRegex.test(token?.email ?? "");
-
-  if (token && !isGuest && ["/login", "/register"].includes(pathname)) {
+  // 4. If they ARE logged in, redirect away from login/register to home
+  if (token && isAuthPage) {
     return NextResponse.redirect(new URL("/", request.url));
   }
 

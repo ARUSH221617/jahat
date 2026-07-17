@@ -7,6 +7,7 @@ export const authConfig = {
     jwt({ token, user }) {
       if (user) {
         token.id = user.id;
+        token.mobile = user.mobile;
         token.role = user.role;
       }
       return token;
@@ -14,6 +15,7 @@ export const authConfig = {
     session({ session, token }) {
       if (session.user) {
         session.user.id = token.id as string;
+        session.user.mobile = token.mobile as string;
         session.user.role = token.role as string;
       }
       return session;
@@ -21,9 +23,10 @@ export const authConfig = {
     authorized({ auth, request: { nextUrl } }) {
       const isLoggedIn = !!auth?.user;
       const isAdmin = auth?.user?.role === "admin" || auth?.user?.role === "ADMIN";
+      const isAgent = auth?.user?.role === "agent" || auth?.user?.role === "AGENT";
       const isOnAdmin = nextUrl.pathname.startsWith("/admin");
       const isOnChat = nextUrl.pathname.startsWith("/chat");
-      const isOnLogin = nextUrl.pathname === "/login";
+      const isOnAuthPage = nextUrl.pathname === "/login" || nextUrl.pathname === "/register";
       const isOnAdminApi = nextUrl.pathname.startsWith("/api/admin");
 
       // Admin API protection
@@ -50,14 +53,14 @@ export const authConfig = {
         if (!isLoggedIn) {
           return false; // Redirects to login
         }
-        if (!isAdmin) {
+        if (!isAdmin && !isAgent) {
           return Response.redirect(new URL("/", nextUrl));
         }
         return true;
       }
 
-      // Login page redirection
-      if (isOnLogin) {
+      // Auth pages redirection (login/register)
+      if (isOnAuthPage) {
         if (isLoggedIn) {
           if (isAdmin) {
              return Response.redirect(new URL("/admin", nextUrl));

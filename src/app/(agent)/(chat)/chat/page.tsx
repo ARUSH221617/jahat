@@ -19,7 +19,7 @@ async function NewChatPage() {
   const session = await auth();
 
   if (!session) {
-    redirect("/login");
+    redirect("/login?message=auth_required");
   }
 
   const id = generateUUID();

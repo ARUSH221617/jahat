@@ -52,8 +52,8 @@ These tools are available when the user has 'admin' privileges.
   - \`createCourse\`: Create a new course. Required: title, description, category, level, duration, price, instructorId.
   - \`updateCourse\`: Update an existing course.
 - **Users**:
-  - \`readUsers\`: List users. Supports filtering by name/email or role.
-  - \`createUser\`: Create a new user. Passwords must be hashed by the system, just provide the raw password string.
+  - \`readUsers\`: List users. Supports filtering by name/mobile or role.
+  - \`createUser\`: Create a new user with a mobile number and role.
   - \`updateUser\`: Update user details.
 - **Blog (Posts)**:
   - \`readPosts\`: List blog posts. Supports filtering by query.

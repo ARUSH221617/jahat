@@ -6,15 +6,8 @@ export const userIcon = User;
 export const getUserFields = (isEdit: boolean): FieldDefinition[] => {
   const baseFields: FieldDefinition[] = [
     { name: "name", label: "Name", type: "text" },
-    { name: "email", label: "Email", type: "text" },
+    { name: "mobile", label: "Mobile", type: "text" },
   ];
-
-  if (!isEdit) {
-    baseFields.push(
-      { name: "password", label: "Password", type: "text", placeholder: "Enter password" },
-      { name: "confirmPassword", label: "Confirm Password", type: "text", placeholder: "Confirm password" }
-    );
-  }
 
   baseFields.push({
     name: "role",
@@ -23,6 +16,8 @@ export const getUserFields = (isEdit: boolean): FieldDefinition[] => {
     options: [
       { label: "User", value: "user" },
       { label: "Admin", value: "admin" },
+      { label: "Writer", value: "writer" },
+      { label: "Agent", value: "agent" },
     ],
   });
 

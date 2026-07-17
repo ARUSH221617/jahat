@@ -12,7 +12,7 @@ export async function GET(
     const { id } = params;
 
     const session = await auth();
-    if (!session || session.user.role !== "admin") {
+    if (!session || (session.user.role !== "admin" && session.user.role !== "ADMIN")) {
       return new NextResponse("Unauthorized", { status: 401 });
     }
 
@@ -57,7 +57,7 @@ export async function PATCH(
     const { id } = params;
 
     const session = await auth();
-    if (!session || session.user.role !== "admin") {
+    if (!session || (session.user.role !== "admin" && session.user.role !== "ADMIN")) {
       return new NextResponse("Unauthorized", { status: 401 });
     }
 
@@ -95,7 +95,7 @@ export async function DELETE(
     const { id } = params;
 
     const session = await auth();
-    if (!session || session.user.role !== "admin") {
+    if (!session || (session.user.role !== "admin" && session.user.role !== "ADMIN")) {
       return new NextResponse("Unauthorized", { status: 401 });
     }
 

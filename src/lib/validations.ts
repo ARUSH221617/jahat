@@ -1,24 +1,35 @@
 import { z } from 'zod';
 
+export const normalizeUserRole = (role?: string) => {
+  switch (role?.toLowerCase()) {
+    case 'admin':
+      return 'ADMIN';
+    case 'writer':
+      return 'WRITER';
+    case 'agent':
+      return 'AGENT';
+    default:
+      return 'USER';
+  }
+};
+
 // User Schema
 export const userSchema = z.object({
   name: z.string().optional(),
-  email: z.string().email(),
-  password: z.string().min(6).optional(), // Changed to optional to allow invite flow/admin creation without password
-  role: z.string().default('user'),
+  mobile: z.string().min(1, 'Mobile is required'),
+  role: z.string().default('USER'),
 });
 
 export const userUpdateSchema = z.object({
   id: z.string(),
   name: z.string().optional(),
-  email: z.string().email().optional(),
-  password: z.string().min(6).optional(),
+  mobile: z.string().min(1, 'Mobile is required').optional(),
   role: z.string().optional(),
 });
 
 export const loginSchema = z.object({
-  email: z.string().email(),
-  password: z.string(),
+  mobile: z.string().min(1, 'Mobile is required'),
+  otp: z.string().min(6, 'OTP is required'),
 });
 
 // Course Schema

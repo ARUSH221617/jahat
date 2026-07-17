@@ -193,7 +193,7 @@ export async function POST(request: Request) {
           modelMessages.unshift({ role: "system", content: system });
         }
 
-        const isAdmin = session.user.role === "admin";
+        const isAdmin = session.user.role?.toLowerCase() === "admin";
 
         const tools = {
           getWeather,

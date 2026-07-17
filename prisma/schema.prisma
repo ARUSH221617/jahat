@@ -6,12 +6,18 @@ datasource db {
   provider = "postgresql"
 }
 
+enum UserRole {
+  USER
+  WRITER
+  ADMIN
+  AGENT
+}
+
 model User {
   id           String        @id @default(cuid())
   name         String?
-  email        String        @unique
-  password     String
-  role         String        @default("user")
+  mobile       String        @unique
+  role         UserRole      @default(USER)
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
   certificates Certificate[]
@@ -21,6 +27,15 @@ model User {
   orders       Order[]
   posts        Post[]
   suggestions  Suggestion[]
+}
+
+model Otp {
+  id        String   @id @default(uuid())
+  mobile    String   @unique
+  code      Int
+  attempts  Int      @default(0)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
 }
 
 model Product {

@@ -8,7 +8,9 @@ import Zarinpal from "zarinpal-nodejs";
 export async function GET(request: NextRequest) {
   try {
     const session = await auth();
+    console.log("[DEBUG API ORDERS] GET session:", JSON.stringify(session));
     const userId = session?.user?.id;
+    console.log("[DEBUG API ORDERS] GET userId:", userId);
 
     if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -18,6 +20,7 @@ export async function GET(request: NextRequest) {
     const userExists = await db.user.findUnique({
       where: { id: userId },
     });
+    console.log("[DEBUG API ORDERS] GET userExists:", !!userExists);
 
     if (!userExists) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -49,7 +52,9 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const session = await auth();
+    console.log("[DEBUG API ORDERS] POST session:", JSON.stringify(session));
     const userId = session?.user?.id;
+    console.log("[DEBUG API ORDERS] POST userId:", userId);
 
     if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -59,6 +64,7 @@ export async function POST(request: NextRequest) {
     const userExists = await db.user.findUnique({
       where: { id: userId },
     });
+    console.log("[DEBUG API ORDERS] POST userExists:", !!userExists);
 
     if (!userExists) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

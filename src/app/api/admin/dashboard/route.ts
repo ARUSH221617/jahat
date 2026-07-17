@@ -29,7 +29,7 @@ export async function GET(request: NextRequest) {
       db.user.findMany({
         take: 3,
         orderBy: { createdAt: 'desc' },
-        select: { id: true, name: true, email: true, createdAt: true }
+        select: { id: true, name: true, mobile: true, createdAt: true }
       }),
       db.course.findMany({
         take: 3,

@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { auth } from '@/lib/auth';
-import { userSchema, userUpdateSchema } from '@/lib/validations';
-import bcrypt from 'bcryptjs';
+import { normalizeUserRole, userSchema, userUpdateSchema } from '@/lib/validations';
 
 export async function GET(request: NextRequest) {
   try {
@@ -36,7 +35,7 @@ export async function GET(request: NextRequest) {
       where: {
         OR: [
           { name: { contains: search } },
-          { email: { contains: search } },
+          { mobile: { contains: search } },
         ],
       },
       skip,
@@ -49,7 +48,7 @@ export async function GET(request: NextRequest) {
       where: {
         OR: [
           { name: { contains: search } },
-          { email: { contains: search } },
+          { mobile: { contains: search } },
         ],
       },
     });
@@ -97,18 +96,14 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { name, email, role, password } = result.data;
-    // Default to empty password if not provided (matches previous behavior)
-    // In a real app, you'd trigger an email invite or generate a temporary password.
-    const hashedPassword = await bcrypt.hash(password || "", 10);
+    const { name, mobile, role } = result.data;
 
     // Create new user
     const newUser = await db.user.create({
       data: {
         name: name || null,
-        email,
-        password: hashedPassword,
-        role: role || 'user',
+        mobile,
+        role: normalizeUserRole(role),
       },
     });
 
@@ -147,12 +142,12 @@ export async function PUT(request: NextRequest) {
       );
     }
 
-    const { id, name, email, role, password } = result.data;
+    const { id, name, mobile, role } = result.data;
 
-    const updateData: any = { name, email, role };
-    if (password) {
-        updateData.password = await bcrypt.hash(password, 10);
-    }
+    const updateData: any = {};
+    if (name !== undefined) updateData.name = name || null;
+    if (mobile !== undefined) updateData.mobile = mobile;
+    if (role) updateData.role = normalizeUserRole(role);
 
     // Update user
     const updatedUser = await db.user.update({

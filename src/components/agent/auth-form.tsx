@@ -6,51 +6,34 @@ import { Label } from "./ui/label";
 export function AuthForm({
   action,
   children,
-  defaultEmail = "",
+  defaultMobile = "",
 }: {
   action: NonNullable<
     string | ((formData: FormData) => void | Promise<void>) | undefined
   >;
   children: React.ReactNode;
-  defaultEmail?: string;
+  defaultMobile?: string;
 }) {
   return (
     <Form action={action} className="flex flex-col gap-4 px-4 sm:px-16">
       <div className="flex flex-col gap-2">
         <Label
           className="font-normal text-zinc-600 dark:text-zinc-400"
-          htmlFor="email"
+          htmlFor="mobile"
         >
-          Email Address
+          Mobile Number
         </Label>
 
         <Input
-          autoComplete="email"
+          autoComplete="tel"
           autoFocus
           className="bg-muted text-md md:text-sm"
-          defaultValue={defaultEmail}
-          id="email"
-          name="email"
-          placeholder="user@acme.com"
+          defaultValue={defaultMobile}
+          id="mobile"
+          name="mobile"
+          placeholder="09123456789"
           required
-          type="email"
-        />
-      </div>
-
-      <div className="flex flex-col gap-2">
-        <Label
-          className="font-normal text-zinc-600 dark:text-zinc-400"
-          htmlFor="password"
-        >
-          Password
-        </Label>
-
-        <Input
-          className="bg-muted text-md md:text-sm"
-          id="password"
-          name="password"
-          required
-          type="password"
+          type="tel"
         />
       </div>
 

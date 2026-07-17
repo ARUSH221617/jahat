@@ -55,3 +55,38 @@ Do NOT apply CSS transition properties (like `transition-all`, `transition: all`
 ### Guard Pattern
 * **Rule**: When animating elements with GSAP, verify that the targets do not contain transitions that block animation updates.
 * **Implementation**: Either animate a wrapper div that does not have CSS transitions, or change the CSS transitions on the animated target to target only non-GSAP properties (e.g., changing `transition-all` to `transition-shadow` or `transition-colors` if GSAP is only animating `opacity` and `transform`).
+
+## 4. Next.js Suspense Boundary for useSearchParams
+
+### Constraint
+Using the `useSearchParams()` hook in Next.js App Router client components causes Next.js to bail out of static rendering during compilation. If the page is not explicitly wrapped in a React `Suspense` boundary, the Next.js production build worker will fail with a compile-time bailout error.
+
+### Guard Pattern
+* **Rule**: Always wrap any page or client component that invokes `useSearchParams()` in a `<Suspense>` boundary.
+* **Implementation**: Extract the interactive UI logic utilizing search params to a child component (e.g., `LoginForm`), and expose a default page wrapper that renders the child inside `<Suspense>`.
+* **Example**:
+  ```typescript
+  // Child component utilizing search params
+  function LoginForm() {
+    const searchParams = useSearchParams();
+    // ...
+  }
+
+  // Main page wrapper providing the Suspense Boundary
+  export default function LoginPage() {
+    return (
+      <Suspense fallback={<div className="loading" />}>
+        <LoginForm />
+      </Suspense>
+    );
+  }
+  ```
+
+## 5. Graceful Session Expiration / Orphaned Session Handling
+
+### Constraint
+If a user's browser possesses a valid session token/cookie but their database user record does not exist (for example, if the database was reset or re-seeded while their cookies remained intact), API routes will return a `401 Unauthorized` or `403 Forbidden` response. Client-side pages must intercept this and purge the orphaned browser session to prevent stuck UI states.
+
+### Guard Pattern
+* **Rule**: Catch `401 Unauthorized` or `403 Forbidden` responses from API requests on session-backed routes, call `signOut` to clear the invalid cookie, and redirect.
+* **Implementation**: On the client, catch 401/403 response states, call NextAuth's `signOut({ redirect: false })`, and redirect to `/login?message=auth_required`.

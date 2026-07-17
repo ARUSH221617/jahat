@@ -6,7 +6,7 @@ import { generateUUID } from "@/lib/utils";
 
 export async function POST(req: Request) {
   const session = await auth();
-  if (!session?.user || session.user.role !== "admin") {
+  if (!session?.user || (session.user.role !== "admin" && session.user.role !== "ADMIN")) {
     return Response.json({ error: "Unauthorized: Admin access required" }, { status: 401 });
   }
 

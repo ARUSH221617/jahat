@@ -29,7 +29,7 @@ export function SidebarUserNav({ user }: { user: User }) {
   const { data, status } = useSession();
   const { setTheme, resolvedTheme } = useTheme();
 
-  const isGuest = guestRegex.test(data?.user?.email ?? "");
+  const isGuest = guestRegex.test(data?.user?.name ?? "");
   const [isConfigOpen, setIsConfigOpen] = useState(false);
 
   return (
@@ -57,14 +57,14 @@ export function SidebarUserNav({ user }: { user: User }) {
                 data-testid="user-nav-button"
               >
                 <Image
-                  alt={user.email ?? "User Avatar"}
+                  alt={(user as any)?.mobile ?? "User Avatar"}
                   className="rounded-full"
                   height={24}
-                  src={`https://avatar.vercel.sh/${user.email}`}
+                  src={`https://avatar.vercel.sh/${(user as any)?.mobile ?? "user"}`}
                   width={24}
                 />
                 <span className="truncate" data-testid="user-email">
-                  {isGuest ? "Guest" : user?.email}
+                  {isGuest ? "Guest" : (user as any)?.mobile ?? user?.name ?? "User"}
                 </span>
                 <ChevronUp className="ml-auto" />
               </SidebarMenuButton>

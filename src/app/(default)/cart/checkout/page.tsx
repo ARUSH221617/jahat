@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { signOut } from "next-auth/react";
 import { useCart } from "@/hooks/use-cart";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/hooks/use-toast";
@@ -172,7 +173,13 @@ export default function CheckoutPage() {
     // Fallback: load previous order details from DB settings
     fetch("/api/orders")
       .then((res) => {
-        if (!res.ok) throw new Error("Unauthorized");
+        if (res.status === 401 || res.status === 403) {
+          signOut({ redirect: false }).then(() => {
+            router.push("/login?message=auth_required");
+          });
+          return null; // Silent skip for guests
+        }
+        if (!res.ok) throw new Error("Failed to fetch orders");
         return res.json();
       })
       .then((orders) => {
@@ -188,12 +195,7 @@ export default function CheckoutPage() {
         }
       })
       .catch((err) => {
-        console.error("Error pre-filling checkout details:", err);
-        toast({
-          title: "خطا",
-          description: "Failed to load dashboard data",
-          variant: "destructive",
-        });
+        console.warn("Could not pre-fill checkout details:", err);
       });
   }, []);
 
@@ -328,6 +330,12 @@ export default function CheckoutPage() {
       }
     } catch (err: any) {
       console.error(err);
+      if (err.message === "Unauthorized") {
+        signOut({ redirect: false }).then(() => {
+          router.push("/login?message=auth_required");
+        });
+        return;
+      }
       toast({
         title: "خطا در ثبت سفارش",
         description: err.message || "خطا در ارتباط با سرور. لطفاً دوباره تلاش کنید.",

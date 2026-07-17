@@ -1,6 +1,5 @@
 import "dotenv/config";
 import { db } from "../src/lib/db";
-import bcrypt from "bcryptjs";
 
 async function main() {
   console.log("Start seeding...");
@@ -23,16 +22,13 @@ async function main() {
   await db.courseGrade.deleteMany({});
   await db.user.deleteMany({});
 
-  const hashedPassword = await bcrypt.hash("amir1386", 10);
-
   // Helper to upsert user
-  const upsertUser = async (email: string, name: string, role: string) => {
+  const upsertUser = async (mobile: string, name: string, role: string) => {
     return await db.user.upsert({
-      where: { email },
+      where: { mobile },
       update: {},
       create: {
-        email,
-        password: hashedPassword,
+        mobile,
         name,
         role,
       },
@@ -40,15 +36,15 @@ async function main() {
   };
 
   // Create sample user
-  const user = await upsertUser("arush221617@gmail.com", "Arush Admin", "admin");
-  console.log("Upserted user:", user.email);
+  const user = await upsertUser("09120000000", "Arush Admin", "ADMIN");
+  console.log("Upserted user:", user.mobile);
 
   // Create instructors matching Jahat portal
-  const instructor1 = await upsertUser("m.ahmadi@jahat.ir", "استاد مرتضی احمدی", "instructor");
-  const instructor2 = await upsertUser("a.alavi@jahat.ir", "استاد امین علوی", "instructor");
-  const instructor3 = await upsertUser("s.hoseini@jahat.ir", "استاد سمیرا حسینی", "instructor");
-  const instructor4 = await upsertUser("z.kamali@jahat.ir", "استاد زهرا کمالی", "instructor");
-  const instructor5 = await upsertUser("a.rezaei@jahat.ir", "استاد علیرضا رضایی", "instructor");
+  const instructor1 = await upsertUser("09120000001", "استاد مرتضی احمدی", "WRITER");
+  const instructor2 = await upsertUser("09120000002", "استاد امین علوی", "WRITER");
+  const instructor3 = await upsertUser("09120000003", "استاد سمیرا حسینی", "WRITER");
+  const instructor4 = await upsertUser("09120000004", "استاد زهرا کمالی", "WRITER");
+  const instructor5 = await upsertUser("09120000005", "استاد علیرضا رضایی", "WRITER");
 
   // Create sample courses
   // Helper to upsert course (checking by title and instructor)

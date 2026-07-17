@@ -24,7 +24,7 @@ export type Order = {
   userId: string;
   user: {
     name: string | null;
-    email: string;
+    mobile: string;
   };
   totalPrice: number;
   discountAmount: number;
@@ -96,7 +96,7 @@ export const getTransactionColumns = (
           {order.user?.name || "No Name"}
         </span>
         <span className="text-xs text-muted-foreground">
-          {order.user?.email || "No Email"}
+          {order.user?.mobile || "No Mobile"}
         </span>
       </div>
     ),

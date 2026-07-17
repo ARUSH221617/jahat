@@ -42,8 +42,10 @@ export interface Course {
 export interface User {
   /** Unique identifier for the user. */
   id: string;
+  /** Mobile number of the user. */
+  mobile?: string;
   /** Email address of the user. */
-  email: string;
+  email?: string;
   /** Full name of the user. */
   name?: string;
   /** Role of the user. */

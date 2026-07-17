@@ -35,8 +35,7 @@ import { toast } from "sonner";
 // Mock data for student dashboard fallback
 const MOCK_USER = {
   name: "محمد حسینی",
-  email: "m.hoseini@gmail.com",
-  phone: "09123456789",
+  mobile: "09123456789",
   avatar: null,
   joinDate: "مهر ۱۴۰۴",
   grade: "پایه یازدهم",
@@ -136,10 +135,7 @@ export default function UserDashboard() {
   const [purchases, setPurchases] = useState<any[]>(MOCK_PURCHASES);
   const [profileForm, setProfileForm] = useState({
     name: MOCK_USER.name,
-    email: MOCK_USER.email,
-    phone: MOCK_USER.phone,
-    newPassword: "",
-    confirmPassword: "",
+    mobile: MOCK_USER.mobile,
   });
   const [isUpdating, setIsUpdating] = useState(false);
   const [profileSuccess, setProfileSuccess] = useState(false);
@@ -237,8 +233,7 @@ export default function UserDashboard() {
         if (data && data.user) {
           const u = {
             name: data.user.name || "کاربر جهت",
-            email: data.user.email,
-            phone: data.user.phone || "ثبت نشده",
+            mobile: data.user.mobile || "ثبت نشده",
             avatar: data.user.image || null,
             joinDate: "عضو جدید جهت",
             grade: "ثبت نشده",
@@ -247,8 +242,7 @@ export default function UserDashboard() {
           setProfileForm((prev) => ({
             ...prev,
             name: u.name,
-            email: u.email,
-            phone: u.phone,
+            mobile: u.mobile,
           }));
         }
       })
@@ -298,11 +292,6 @@ export default function UserDashboard() {
     setProfileError("");
     setProfileSuccess(false);
 
-    if (profileForm.newPassword && profileForm.newPassword !== profileForm.confirmPassword) {
-      setProfileError("رمز عبور جدید با تاییدیه آن مطابقت ندارد.");
-      return;
-    }
-
     setIsUpdating(true);
 
     // Simulated update profile call
@@ -312,8 +301,7 @@ export default function UserDashboard() {
       setUser((prev) => ({
         ...prev,
         name: profileForm.name,
-        email: profileForm.email,
-        phone: profileForm.phone,
+        mobile: profileForm.mobile,
       }));
     }, 1200);
   };
@@ -345,7 +333,7 @@ export default function UserDashboard() {
                 </div>
               </div>
               <h3 className="font-extrabold text-[#004e75] text-base leading-tight">{user.name}</h3>
-              <p className="text-xs text-slate-400 font-semibold mt-1">{user.email}</p>
+              <p className="text-xs text-slate-400 font-semibold mt-1">{user.mobile}</p>
               <div className="mt-4 pt-4 border-t border-slate-100 flex justify-around text-center">
                 <div>
                   <p className="text-sm font-extrabold text-[#004e75]">{courses.length.toLocaleString("fa-IR")}</p>
@@ -759,54 +747,14 @@ export default function UserDashboard() {
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <label className="text-xs font-bold text-slate-600">شماره موبایل</label>
-                      <input
-                        type="tel"
-                        value={profileForm.phone}
-                        onChange={(e) => setProfileForm({ ...profileForm, phone: e.target.value })}
+                        <label className="text-xs font-bold text-slate-600">شماره موبایل</label>
+                        <input
+                          type="tel"
+                          value={profileForm.mobile}
+                          onChange={(e) => setProfileForm({ ...profileForm, mobile: e.target.value })}
                         className="w-full px-4 py-3 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-[#219ebc] focus:ring-2 focus:ring-[#219ebc]/20 transition-all duration-200 font-bold bg-slate-50/50"
                         dir="ltr"
                       />
-                    </div>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-slate-600">آدرس ایمیل</label>
-                    <input
-                      type="email"
-                      value={profileForm.email}
-                      onChange={(e) => setProfileForm({ ...profileForm, email: e.target.value })}
-                      className="w-full px-4 py-3 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-[#219ebc] focus:ring-2 focus:ring-[#219ebc]/20 transition-all duration-200 font-bold bg-slate-50/50"
-                      dir="ltr"
-                    />
-                  </div>
-
-                  {/* Change password details */}
-                  <div className="pt-4 border-t border-slate-100 space-y-4">
-                    <h4 className="font-extrabold text-sm text-[#004e75]">تغییر رمز عبور (در صورت تمایل)</h4>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-bold text-slate-600">رمز عبور جدید</label>
-                        <input
-                          type="password"
-                          placeholder="حداقل ۶ کاراکتر"
-                          value={profileForm.newPassword}
-                          onChange={(e) => setProfileForm({ ...profileForm, newPassword: e.target.value })}
-                          className="w-full px-4 py-3 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-[#219ebc] focus:ring-2 focus:ring-[#219ebc]/20 transition-all duration-200 font-bold bg-slate-50/50"
-                          dir="ltr"
-                        />
-                      </div>
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-bold text-slate-600">تایید رمز عبور جدید</label>
-                        <input
-                          type="password"
-                          placeholder="تکرار رمز عبور جدید"
-                          value={profileForm.confirmPassword}
-                          onChange={(e) => setProfileForm({ ...profileForm, confirmPassword: e.target.value })}
-                          className="w-full px-4 py-3 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-[#219ebc] focus:ring-2 focus:ring-[#219ebc]/20 transition-all duration-200 font-bold bg-slate-50/50"
-                          dir="ltr"
-                        />
-                      </div>
                     </div>
                   </div>
 
