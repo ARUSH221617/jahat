@@ -24,6 +24,7 @@ import {
   LogInIcon,
 } from "lucide-react";
 import Image from "next/image";
+import { NotificationBell } from "@/components/NotificationBell";
 
 function readCartCount(): number {
   try {
@@ -45,7 +46,7 @@ const Navigation = ({ mode }: NavigationProps) => {
   const [isScrolled, setIsScrolled] = useState(false);
   const [cartCount, setCartCount] = useState(0);
   const [session, setSession] = useState<{
-    user?: { name?: string; mobile?: string };
+    user?: { id?: string; name?: string; mobile?: string };
   } | null>(null);
   const pathname = usePathname();
 
@@ -148,6 +149,10 @@ const Navigation = ({ mode }: NavigationProps) => {
           </div>
 
           <div className="hidden md:flex items-center gap-4">
+            {/* Notification Bell */}
+            {session?.user?.id && (
+              <NotificationBell userId={session.user.id} />
+            )}
             {/* Cart icon with live badge */}
             <Link href="/cart" className="relative flex items-center">
               <Button

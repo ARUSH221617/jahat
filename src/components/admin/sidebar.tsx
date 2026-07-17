@@ -9,6 +9,7 @@ import { signOut } from "next-auth/react";
 import {
   LayoutDashboard,
   Users,
+  Bell,
   GraduationCap,
   Award,
   Mail,
@@ -130,6 +131,12 @@ export function Sidebar({ className, isCollapsed = false, toggleCollapse }: Side
           icon: Users,
           href: "/admin/users",
           active: pathname.startsWith("/admin/users"),
+        },
+        {
+          label: "Notifications",
+          icon: Bell,
+          href: "/admin/notifications",
+          active: pathname.startsWith("/admin/notifications"),
         },
         {
           label: "Contacts",

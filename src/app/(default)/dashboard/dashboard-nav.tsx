@@ -10,6 +10,7 @@ import {
   CreditCard,
   Settings,
   LogOut,
+  Bell,
 } from "lucide-react";
 
 export default function DashboardNav() {
@@ -20,6 +21,7 @@ export default function DashboardNav() {
     { href: "/dashboard/courses", label: "دوره‌های آموزشی من", icon: BookOpen },
     { href: "/dashboard/certificates", label: "گواهی‌نامه‌ها / مدارک", icon: Award },
     { href: "/dashboard/orders", label: "تاریخچه سفارشات", icon: CreditCard },
+    { href: "/dashboard/notifications", label: "پیام‌ها و اطلاعیه‌ها", icon: Bell },
     { href: "/dashboard/settings", label: "تنظیمات پروفایل", icon: Settings },
   ];
 

@@ -2,7 +2,7 @@ import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { BookOpen, Trophy, Award, CreditCard, BookMarked, Clock, FileText, ChevronLeft } from "lucide-react";
+import { BookOpen, Trophy, Award, CreditCard, BookMarked, Clock, FileText, ChevronLeft, Bell } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 const MOCK_LIVE_CLASSES = [
@@ -94,6 +94,13 @@ export default async function OverviewPage() {
   // Fetch orders count directly from DB
   const purchasesCount = await db.order.count({
     where: { userId },
+  });
+
+  // Fetch latest 3 notifications directly from DB
+  const notifications = await db.notification.findMany({
+    where: { userId },
+    orderBy: { createdAt: "desc" },
+    take: 3,
   });
 
   return (
@@ -210,18 +217,51 @@ export default async function OverviewPage() {
         </div>
 
         <div className="bg-white rounded-3xl border border-slate-100 p-6 shadow-sm space-y-4">
-          <div className="flex items-center gap-2 pb-3 border-b border-slate-100">
-            <FileText className="w-4.5 h-4.5 text-[#219ebc]" />
-            <h3 className="font-extrabold text-[#004e75] text-sm sm:text-base">پیام‌ها و اطلاعیه‌ها</h3>
+          <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+            <div className="flex items-center gap-2">
+              <Bell className="w-4.5 h-4.5 text-[#219ebc]" />
+              <h3 className="font-extrabold text-[#004e75] text-sm sm:text-base">پیام‌ها و اطلاعیه‌ها</h3>
+            </div>
+            <Link href="/dashboard/notifications" className="text-xs font-bold text-[#219ebc] hover:underline decoration-accent decoration-2 underline-offset-4 flex items-center gap-1">
+              مشاهده همه
+              <ChevronLeft className="w-3.5 h-3.5" />
+            </Link>
           </div>
           <div className="space-y-3">
-            {/* TODO: Create Notices system (fetch announcements from database later) */}
-            <div className="p-3.5 rounded-2xl bg-amber-50/50 border border-amber-100 text-amber-800 space-y-1">
-              <p className="font-bold text-xs">دریافت کارت مهارت آزمون ICDL</p>
-              <p className="text-[10px] text-amber-700 leading-relaxed">
-                دانش‌آموزانی که ثبت‌نام دوره هفتگانه را تکمیل کرده‌اند، جهت دریافت کارت آزمون به واحد آموزش پیام دهند.
-              </p>
-            </div>
+            {notifications.length > 0 ? (
+              notifications.map((notif) => (
+                <div
+                  key={notif.id}
+                  className={`p-3.5 rounded-2xl border transition-all text-right ${
+                    !notif.read
+                      ? "bg-[#219ebc]/5 border-[#219ebc]/10 text-[#004e75]"
+                      : "bg-slate-50/50 border-slate-100 text-slate-700"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="font-bold text-xs">{notif.title}</p>
+                    <span className="text-[9px] text-slate-400">
+                      {new Date(notif.createdAt).toLocaleDateString("fa-IR")}
+                    </span>
+                  </div>
+                  <p className="text-[10px] text-slate-500 leading-relaxed mt-1 font-medium">
+                    {notif.body}
+                  </p>
+                  {notif.url && (
+                    <Link
+                      href={notif.url}
+                      className="text-[10px] text-[#219ebc] font-bold hover:underline mt-1.5 inline-block"
+                    >
+                      مشاهده جزئیات
+                    </Link>
+                  )}
+                </div>
+              ))
+            ) : (
+              <div className="text-center py-6 text-slate-400">
+                <p className="text-xs">هیچ پیام یا اطلاعیه‌ای دریافت نشده است.</p>
+              </div>
+            )}
           </div>
         </div>
       </div>
