@@ -103,3 +103,42 @@ Starting from Next.js 16, the standard `middleware.ts` / `middleware.js` file co
   - Otherwise, place it at the root as `proxy.ts`.
 * **Action**: Always delete any existing `middleware.ts` or `middleware.js` files to ensure Next.js uses the new `proxy` convention cleanly and does not output deprecation warnings.
 
+## 7. Free Order Checkout Bypass Logic
+
+### Constraint
+When implementing checkout endpoints or order creation APIs, payment gateways (e.g., ZarinPal) do not accept zero-amount transactions. Forcing a zero-cost (free) order through a payment gateway will result in compile or runtime errors, and blocks the user from checkout.
+
+### Guard Pattern
+* **Rule**: If the final calculated price after discount (`priceAfterDiscount`) is zero (or less), immediately mark the order status as `"SUCCESS"` (or completed) in the database and bypass the payment gateway integration.
+* **Implementation**: Return a success response and the success page redirect URL directly before initiating any payment gateway connection.
+* **Example**:
+  ```typescript
+  // Create order with status check
+  const order = await db.order.create({
+    data: {
+      ...,
+      status: priceAfterDiscount <= 0 ? "SUCCESS" : "PENDING"
+    }
+  });
+
+  // Bypass payment gateway for free checkouts
+  if (priceAfterDiscount <= 0) {
+    return NextResponse.json({
+      redirectUrl: `/cart/complete?orderId=${order.id}&refId=FREE`
+    });
+  }
+
+  // Initiate gateway (Zarinpal, etc.)
+  ...
+  ```
+
+## 8. Combined Login & Register Onboarding Flow
+
+### Constraint
+If an authentication page is designated as a combined "ورود / ثبت‌نام" (Login / Register) page, it must allow both existing users to log in and new users to register. Passing strict flow enforcement flags (such as `flow: "login"`) to the OTP generation API will trigger user-not-found errors for new accounts.
+
+### Guard Pattern
+* **Rule**: Do not enforce strict user existence validation checks on combined onboarding forms.
+* **Implementation**: Omit the `flow: "login"` parameter in the OTP request payload, allowing the authentication backend to generate the OTP for any valid mobile number and register the account automatically upon verification.
+
+

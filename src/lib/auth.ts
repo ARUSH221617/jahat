@@ -60,34 +60,22 @@ export const {
         console.log("[AUTH] Attempting OTP verification:", { mobile, code });
 
         try {
-          const response = await fetch(
-            `${process.env.NEXTAUTH_URL || "http://localhost:3000"}/api/auth/verify-otp`,
-            {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ mobile, code }),
-            },
-          );
+          // ponytail: call AuthService.verifyOtp directly to avoid HTTP loopback in serverless/Vercel
+          const { AuthService } = await import("@/services/AuthService");
+          const result = await AuthService.verifyOtp(mobile, code);
 
-          const data = await response.json();
-
-          console.log("[AUTH] Verify OTP response:", {
-            status: response.ok,
-            data,
-          });
-
-          if (!response.ok || !data.success) {
-            console.log("[AUTH] OTP verification failed:", data);
+          if (!result.success || !result.user) {
+            console.log("[AUTH] OTP verification failed:", result);
             return null;
           }
 
-          console.log("[AUTH] OTP verification successful, user:", data.user);
+          console.log("[AUTH] OTP verification successful, user:", result.user);
 
           // Return values mapped to your JWT callback requirements
           return {
-            id: data.user.id.toString(),
-            mobile: data.user.mobile,
-            role: data.user.role,
+            id: result.user.id.toString(),
+            mobile: result.user.mobile,
+            role: result.user.role,
           };
         } catch (error) {
           console.error("[AUTH] OTP authorization error:", error);
