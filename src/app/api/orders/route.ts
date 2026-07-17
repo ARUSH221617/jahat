@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { auth } from "@/lib/auth";
 import bcrypt from "bcryptjs";
-import Zarinpal from "zarinpal-nodejs";
+import Zarinpal from "@/lib/zarinpal";
+import { randomBytes } from "crypto";
 
 // GET /api/orders - Get order history for current user
 export async function GET(request: NextRequest) {
@@ -116,7 +117,6 @@ export async function POST(request: NextRequest) {
         "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
       let out = "";
       try {
-        const { randomBytes } = require("crypto");
         const rb = randomBytes(len);
         for (let i = 0; i < len; i++) out += chars[rb[i] % chars.length];
       } catch (e) {
@@ -180,7 +180,7 @@ export async function POST(request: NextRequest) {
     if (priceAfterDiscount <= 0) {
       return NextResponse.json(
         { redirectUrl: `/cart/complete?orderId=${newOrder.id}&refId=FREE` },
-        { status: 201 }
+        { status: 201 },
       );
     }
 

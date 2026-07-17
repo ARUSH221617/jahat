@@ -1,7 +1,7 @@
 import { auth } from "@/lib/auth";
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import Zarinpal from "zarinpal-nodejs";
+import Zarinpal from "@/lib/zarinpal";
 
 export async function POST(request: NextRequest) {
   try {
