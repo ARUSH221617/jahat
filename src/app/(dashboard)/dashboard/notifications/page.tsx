@@ -51,9 +51,8 @@ export default function NotificationsPage() {
         <div className="flex items-center gap-3 mr-auto ml-0">
           {unreadCount > 0 && (
             <Button
-              variant="outline"
-              size="sm"
-              className="text-xs border-[#219ebc] text-[#219ebc] hover:bg-cyan-50 font-bold rounded-xl h-9 cursor-pointer"
+              variant="cyanOutline"
+              className="text-xs h-9"
               onClick={markAllAsRead}
             >
               علامت‌گذاری همه به عنوان خوانده شده

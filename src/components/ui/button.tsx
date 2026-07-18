@@ -22,6 +22,8 @@ const buttonVariants = cva(
         link: "text-primary underline-offset-4 hover:underline decoration-accent decoration-2",
         accent:
           "bg-accent text-accent-foreground shadow-xs hover:bg-accent/90",
+        cyanOutline:
+          "border border-[#219ebc] text-[#219ebc] hover:bg-cyan-50 font-bold rounded-xl cursor-pointer",
       },
       size: {
         default: "h-9 px-4 py-2 has-[>svg]:px-3",

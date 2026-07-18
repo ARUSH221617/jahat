@@ -208,7 +208,7 @@ export default async function OverviewPage() {
                   <h4 className="font-extrabold text-xs text-[#004e75]">{live.title}</h4>
                   <p className="text-[10px] text-[#219ebc] font-bold mt-1">{live.date}</p>
                 </div>
-                <Button size="sm" variant="outline" className="border border-[#219ebc] text-[#219ebc] hover:bg-cyan-50 text-[10px] font-bold rounded-lg px-2.5 h-8">
+                <Button variant="cyanOutline" className="text-xs h-9">
                   ورود به کلاس
                 </Button>
               </div>

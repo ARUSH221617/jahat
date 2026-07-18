@@ -46,7 +46,7 @@ export function NotificationBell({ userId }: NotificationBellProps) {
             <Button
               variant="ghost"
               size="sm"
-              className="h-auto p-1 text-xs text-primary hover:bg-slate-100 dark:hover:bg-slate-800"
+              className="h-auto p-1 text-xs text-primary"
               onClick={markAllAsRead}
             >
               خواندن همه

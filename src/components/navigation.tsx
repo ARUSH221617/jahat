@@ -319,25 +319,6 @@ const Navigation = ({ mode }: NavigationProps) => {
                       </Link>
                     </Button>
                   )}
-                  <Button
-                    asChild
-                    variant="outline"
-                    className="w-full border-2 border-primary text-primary hover:bg-primary/10 hover:text-primary font-bold py-6 rounded-2xl transition-all hover:scale-[1.02] cursor-pointer flex items-center justify-center relative"
-                  >
-                    <Link
-                      href="/cart"
-                      onClick={() => setIsOpen(false)}
-                      className="relative"
-                    >
-                      <ShoppingCart className="h-4 w-4 me-2" />
-                      <span>سبد خرید</span>
-                      {cartCount > 0 && (
-                        <span className="absolute -top-2 -right-2 min-w-4.5 h-4.5 bg-red-500 text-white text-[10px] font-extrabold rounded-full flex items-center justify-center px-1 shadow-md">
-                          {cartCount > 99 ? "۹۹+" : cartCount}
-                        </span>
-                      )}
-                    </Link>
-                  </Button>
                 </div>
               </SheetContent>
             </Sheet>
