@@ -4,7 +4,11 @@ import React, { useState } from "react";
 import { Bell, Check } from "lucide-react";
 import { useNotificationStream } from "@/hooks/useNotificationStream";
 import { usePushSubscription } from "@/hooks/usePushSubscription";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import Link from "next/link";
@@ -27,15 +31,17 @@ export function NotificationBell({ userId }: NotificationBellProps) {
         <Button variant="ghost" size="icon" className="relative cursor-pointer">
           <Bell className="h-5 w-5 text-slate-700 dark:text-slate-200" />
           {unreadCount > 0 && (
-            <span className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-red-500 text-[10px] font-bold text-white ring-2 ring-white">
-              {unreadCount}
+            <span className="absolute -top-1.5 -right-1.5 min-w-4.5 h-4.5 bg-red-500 text-white text-[10px] font-extrabold rounded-full flex items-center justify-center px-1 shadow-md border-2 border-white">
+              {unreadCount > 9 ? "10+" : unreadCount}
             </span>
           )}
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-80 p-0 mr-4" align="end">
         <div className="flex items-center justify-between border-b px-4 py-3">
-          <span className="font-semibold text-slate-900 dark:text-slate-100">اعلان‌ها</span>
+          <span className="font-semibold text-slate-900 dark:text-slate-100">
+            اعلان‌ها
+          </span>
           {unreadCount > 0 && (
             <Button
               variant="ghost"
@@ -53,7 +59,11 @@ export function NotificationBell({ userId }: NotificationBellProps) {
             <span className="text-slate-700 dark:text-slate-300">
               برای دریافت اعلان‌های پس‌زمینه، دسترسی را فعال کنید.
             </span>
-            <Button size="sm" className="w-full text-xs" onClick={subscribeUser}>
+            <Button
+              size="sm"
+              className="w-full text-xs"
+              onClick={subscribeUser}
+            >
               فعال‌سازی اعلان مرورگر
             </Button>
           </div>
@@ -76,14 +86,18 @@ export function NotificationBell({ userId }: NotificationBellProps) {
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex-1">
-                      <p className={`text-xs font-bold text-slate-800 dark:text-slate-200 ${!notif.read ? "text-primary font-black" : ""}`}>
+                      <p
+                        className={`text-xs font-bold text-slate-800 dark:text-slate-200 ${!notif.read ? "text-primary font-black" : ""}`}
+                      >
                         {notif.title}
                       </p>
                       <p className="text-[11px] text-slate-500 mt-1 line-clamp-2">
                         {notif.body}
                       </p>
                       <span className="text-[9px] text-slate-400 block mt-2">
-                        {formatDistanceToNow(new Date(notif.createdAt), { addSuffix: true })}
+                        {formatDistanceToNow(new Date(notif.createdAt), {
+                          addSuffix: true,
+                        })}
                       </span>
                     </div>
                     {!notif.read && (

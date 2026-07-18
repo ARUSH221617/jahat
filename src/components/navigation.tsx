@@ -22,9 +22,11 @@ import {
   Users,
   ChevronLeft,
   LogInIcon,
+  Bell,
 } from "lucide-react";
 import Image from "next/image";
 import { NotificationBell } from "@/components/NotificationBell";
+import { useNotificationStream } from "@/hooks/useNotificationStream";
 
 function readCartCount(): number {
   try {
@@ -48,6 +50,7 @@ const Navigation = ({ mode }: NavigationProps) => {
   const [session, setSession] = useState<{
     user?: { id?: string; name?: string; mobile?: string };
   } | null>(null);
+  const { unreadCount } = useNotificationStream(session?.user?.id);
   const pathname = usePathname();
 
   // Auto-detect dark mode for courses and products routes unless explicitly set
@@ -195,7 +198,45 @@ const Navigation = ({ mode }: NavigationProps) => {
 
           {/* Mobile Hamburger & Actions — visible on mobile, hidden on desktop */}
           <div className="flex md:hidden items-center gap-2">
-            {session?.user?.id && <NotificationBell userId={session.user.id} />}
+            {session?.user?.id && (
+              <Link
+                href="/dashboard/notifications"
+                className="relative flex items-center"
+              >
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="relative cursor-pointer"
+                >
+                  <Bell className="h-5 w-5 text-slate-700 dark:text-slate-200" />
+                  {unreadCount > 0 && (
+                    <span className="absolute -top-1.5 -right-1.5 min-w-4.5 h-4.5 bg-red-500 text-white text-[10px] font-extrabold rounded-full flex items-center justify-center px-1 shadow-md border-2 border-white">
+                      {unreadCount > 9 ? "10+" : unreadCount}
+                    </span>
+                  )}
+                </Button>
+                {cartCount > 0 && (
+                  <span className="absolute -top-1.5 -right-1.5 min-w-4.5 h-4.5 bg-red-500 text-white text-[10px] font-extrabold rounded-full flex items-center justify-center px-1 shadow-md border-2 border-white">
+                    {cartCount > 9 ? "10+" : cartCount}
+                  </span>
+                )}
+              </Link>
+            )}
+            {/* Cart icon with live badge */}
+            <Link href="/cart" className="relative flex items-center">
+              <Button
+                variant="ghost"
+                size="icon"
+                className="relative cursor-pointer"
+              >
+                <ShoppingCart className="h-5 w-5 text-slate-700 dark:text-slate-200" />
+              </Button>
+              {cartCount > 0 && (
+                <span className="absolute -top-1.5 -right-1.5 min-w-4.5 h-4.5 bg-red-500 text-white text-[10px] font-extrabold rounded-full flex items-center justify-center px-1 shadow-md border-2 border-white">
+                  {cartCount > 9 ? "10+" : cartCount}
+                </span>
+              )}
+            </Link>
             <Sheet open={isOpen} onOpenChange={setIsOpen}>
               <SheetTrigger asChild>
                 <Button
