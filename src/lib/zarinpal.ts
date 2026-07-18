@@ -19,13 +19,14 @@ export default class Zarinpal {
     try {
       const baseUrl = this.sandbox 
         ? "https://sandbox.zarinpal.com/pg/v4/payment/request.json" 
-        : "https://api.zarinpal.com/pg/v4/payment/request.json";
+        : "https://payment.zarinpal.com/pg/v4/payment/request.json";
       
       const payload = {
         merchant_id: this.merchantId,
         amount: options.amount,
         description: options.description,
         callback_url: options.callback_url,
+        currency: options.currency || "IRT",
         metadata: {
           mobile: options.mobile || "",
           email: options.email || "",
@@ -54,7 +55,7 @@ export default class Zarinpal {
     try {
       const baseUrl = this.sandbox 
         ? "https://sandbox.zarinpal.com/pg/v4/payment/verify.json" 
-        : "https://api.zarinpal.com/pg/v4/payment/verify.json";
+        : "https://payment.zarinpal.com/pg/v4/payment/verify.json";
 
       const payload = {
         merchant_id: this.merchantId,
@@ -81,7 +82,7 @@ export default class Zarinpal {
     try {
       const baseUrl = this.sandbox 
         ? "https://sandbox.zarinpal.com/pg/v4/payment/unVerified.json" 
-        : "https://api.zarinpal.com/pg/v4/payment/unVerified.json";
+        : "https://payment.zarinpal.com/pg/v4/payment/unVerified.json";
 
       const payload = {
         merchant_id: this.merchantId,
