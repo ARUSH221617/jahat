@@ -1,6 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, Suspense } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  Suspense,
+} from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { Compass, Loader2, Lock, Phone, ShieldCheck } from "lucide-react";
@@ -259,19 +266,10 @@ function LoginForm() {
   }, [mobile]);
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-background p-4">
-      {/* Background Compasses */}
-      <Compass
-        aria-hidden
-        strokeWidth={0.6}
-        className="pointer-events-none absolute -left-24 -top-24 h-80 w-80 text-primary/5 md:-left-16 md:-top-16"
-      />
-      <Compass
-        aria-hidden
-        strokeWidth={0.6}
-        className="pointer-events-none absolute -bottom-28 -right-20 h-96 w-96 rotate-45 text-primary/4"
-      />
-
+    <div
+      className="relative flex min-h-screen items-center justify-center overflow-hidden bg-background p-4 bg-cover bg-center bg-no-repeat"
+      style={{ backgroundImage: "url('/images/bg-logo-patern.jpg')" }}
+    >
       {/* Card Wrapper */}
       <div className="relative mx-auto w-full max-w-sm rounded-xl border border-border/50 bg-background/80 shadow-xl backdrop-blur-md p-6">
         {/* Card Header */}
@@ -374,10 +372,7 @@ function LoginForm() {
                     در حال ارسال...
                   </>
                 ) : (
-                  <>
-                    <Phone className="h-4 w-4" aria-hidden />
-                    ارسال کد تایید
-                  </>
+                  <>ارسال کد تایید</>
                 )}
               </button>
 
@@ -476,7 +471,7 @@ function LoginForm() {
                 type="button"
                 onClick={handleBackToPhone}
                 disabled={isVerifyingCode}
-                className="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 hover:bg-accent hover:text-accent-foreground h-10 px-4 py-2 w-full justify-center gap-2 text-muted-foreground"
+                className="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 hover:bg-accent hover:text-accent-foreground h-10 px-4 py-2 w-full gap-2 text-muted-foreground"
               >
                 تغییر شماره موبایل
               </button>
@@ -490,7 +485,13 @@ function LoginForm() {
 
 export default function LoginPage() {
   return (
-    <Suspense fallback={<div className="flex min-h-screen items-center justify-center bg-background"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>}>
+    <Suspense
+      fallback={
+        <div className="flex min-h-screen items-center justify-center bg-background">
+          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        </div>
+      }
+    >
       <LoginForm />
     </Suspense>
   );
