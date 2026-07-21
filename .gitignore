@@ -47,8 +47,7 @@ dev.log
 test
 prompt
 
-server.logprisma/dev.db
-
+server.log
 prisma/dev.db
 .env*.local
 dev.log
@@ -61,3 +60,11 @@ server.log
 
 # SQLite Database
 /db/dev.db
+/dev.db
+
+# Planning docs
+plan.md
+tasks.md
+
+# Design references
+single-course.html

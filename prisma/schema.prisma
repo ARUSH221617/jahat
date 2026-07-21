@@ -1,5 +1,6 @@
 generator client {
   provider = "prisma-client-js"
+  engineType = "binary"
 }
 
 datasource db {
@@ -29,6 +30,7 @@ model User {
   suggestions  Suggestion[]
   notifications      Notification[]
   pushSubscriptions  PushSubscription[]
+  comments     Comment[]
 }
 
 model Otp {
@@ -62,19 +64,25 @@ model Product {
 }
 
 model Course {
-  id           String          @id @default(cuid())
-  duration     String
-  instructorId String
-  levelId      String
-  productId    String
-  gradeId      String?
-  categoryId   String?
-  certificates Certificate[]
-  category     CourseCategory? @relation(fields: [categoryId], references: [id])
-  grade        CourseGrade?    @relation(fields: [gradeId], references: [id])
-  instructor   User            @relation(fields: [instructorId], references: [id])
-  level        CourseLevel     @relation(fields: [levelId], references: [id])
-  product      Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  id               String          @id @default(cuid())
+  duration         String
+  instructorId     String
+  levelId          String
+  productId        String
+  gradeId          String?
+  categoryId       String?
+  targetAudience   String?
+  features         Json?
+  videoUrl         String?
+  gallery          Json?
+  selectedComments Json?
+  certificates     Certificate[]
+  category         CourseCategory? @relation(fields: [categoryId], references: [id])
+  grade            CourseGrade?    @relation(fields: [gradeId], references: [id])
+  instructor       User            @relation(fields: [instructorId], references: [id])
+  level            CourseLevel     @relation(fields: [levelId], references: [id])
+  product          Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  chapters         CourseChapter[]
 }
 
 model Book {
@@ -363,4 +371,42 @@ model PushSubscription {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+}
+
+model CourseChapter {
+  id          String         @id @default(cuid())
+  title       String
+  description String?
+  order       Int            @default(0)
+  courseId    String
+  course      Course         @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  lessons     CourseLesson[]
+}
+
+model CourseLesson {
+  id             String        @id @default(cuid())
+  title          String
+  description    String?
+  thumbnailImage String?       @map("thumbnail_image")
+  videoUrl       String?       @map("video_url")
+  duration       Int           @default(0) // in minutes
+  order          Int           @default(0)
+  chapterId      String
+  chapter        CourseChapter @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+}
+
+model Comment {
+  id        String    @id @default(cuid())
+  content   String
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String    // "course", "product", "post", etc.
+  connectId String    // courseId, productId, postId, etc.
+  parentId  String?
+  parent    Comment?  @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies   Comment[] @relation("CommentReplies")
+  status    String    @default("PENDING") // PENDING, APPROVED, REJECTED
+  rating    Int?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
 }
