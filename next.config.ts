@@ -3,6 +3,7 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   output: "standalone",
   /* config options here */
+  turbopack: {},
   typescript: {
     ignoreBuildErrors: true,
   },
@@ -40,7 +41,7 @@ const nextConfig: NextConfig = {
           const formatted = s3Endpoint.startsWith('http') ? s3Endpoint : `https://${s3Endpoint}`;
           const url = new URL(formatted);
           patterns.push({
-            protocol: url.protocol.replace(':', '') as 'http' | 'https',
+            protocol: url.protocol.replace(':', '') as 'https',
             hostname: url.hostname,
           });
         } catch (e) {
@@ -53,7 +54,7 @@ const nextConfig: NextConfig = {
           const formatted = s3PublicUrl.startsWith('http') ? s3PublicUrl : `https://${s3PublicUrl}`;
           const url = new URL(formatted);
           patterns.push({
-            protocol: url.protocol.replace(':', '') as 'http' | 'https',
+            protocol: url.protocol.replace(':', '') as 'https',
             hostname: url.hostname,
           });
         } catch (e) {

@@ -21,6 +21,14 @@ export async function GET(
         },
         level: true,
         category: true,
+        chapters: {
+          include: {
+            lessons: {
+              orderBy: { order: "asc" }
+            }
+          },
+          orderBy: { order: "asc" }
+        }
       }
     });
 
@@ -41,6 +49,14 @@ export async function GET(
           },
           level: true,
           category: true,
+          chapters: {
+            include: {
+              lessons: {
+                orderBy: { order: "asc" }
+              }
+            },
+            orderBy: { order: "asc" }
+          }
         }
       });
     }
@@ -57,8 +73,43 @@ export async function GET(
     });
     const currency = currencySetting?.value || "IRR";
 
+    // Calculate rating based on ratingMode
+    let calculatedRating = course.manualRating || 5.0;
+
+    if (course.ratingMode === "approved_comments") {
+      const approvedComments = await db.comment.findMany({
+        where: {
+          type: "course",
+          connectId: course.id,
+          status: "APPROVED",
+          rating: { not: null },
+        },
+        select: { rating: true },
+      });
+      if (approvedComments.length > 0) {
+        const sum = approvedComments.reduce((acc, c) => acc + (c.rating || 0), 0);
+        calculatedRating = parseFloat((sum / approvedComments.length).toFixed(1));
+      }
+    } else if (course.ratingMode === "all_comments") {
+      const allComments = await db.comment.findMany({
+        where: {
+          type: "course",
+          connectId: course.id,
+          rating: { not: null },
+        },
+        select: { rating: true },
+      });
+      if (allComments.length > 0) {
+        const sum = allComments.reduce((acc, c) => acc + (c.rating || 0), 0);
+        calculatedRating = parseFloat((sum / allComments.length).toFixed(1));
+      }
+    }
+
     const mappedCourse = {
       id: course.id,
+      rating: calculatedRating,
+      ratingMode: course.ratingMode,
+      manualRating: course.manualRating,
       title: course.product.title,
       slug: course.product.slug,
       description: course.product.description,
@@ -69,6 +120,12 @@ export async function GET(
       category: course.category?.name || "Unknown",
       level: course.level.name,
       grade: course.grade,
+      targetAudience: course.targetAudience,
+      features: course.features,
+      videoUrl: course.videoUrl,
+      gallery: course.gallery,
+      selectedComments: course.selectedComments,
+      chapters: course.chapters,
       currency,
       createdAt: course.product.createdAt,
       updatedAt: course.product.updatedAt,

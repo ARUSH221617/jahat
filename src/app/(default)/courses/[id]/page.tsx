@@ -2,17 +2,85 @@
 import { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { AddToCartButton } from "@/components/add-to-cart-button";
+import { GlassVideoPlayer } from "@/components/ui/glass-video-player";
+import { useToast } from "@/hooks/use-toast";
 import {
   Clock,
   Users,
   Star,
   ArrowLeft,
-  CheckCircle,
+  ChevronDown,
+  Play,
+  Calendar,
+  FileText,
+  HelpCircle,
   Award,
+  CheckCircle2,
+  GraduationCap,
+  Smile,
+  ThumbsUp,
+  ThumbsDown,
+  Trophy,
+  MessageSquare,
+  User,
+  Paperclip,
+  Send,
+  Reply,
+  BadgeCheck,
+  Loader2,
 } from "lucide-react";
-import { Skeleton } from "@/components/ui/skeleton";
-import { AddToCartButton } from "@/components/add-to-cart-button";
+
+interface Lesson {
+  id: string;
+  title: string;
+  duration: number;
+}
+
+interface Chapter {
+  id: string;
+  title: string;
+  description?: string;
+  lessons?: Lesson[];
+}
+
+interface Feature {
+  icon?: string;
+  title: string;
+  description: string;
+}
+
+interface CommentUser {
+  id?: string;
+  name?: string | null;
+  role?: string | null;
+}
+
+interface CommentReply {
+  id: string;
+  content: string;
+  createdAt: string | Date;
+  user?: CommentUser | null;
+}
+
+interface TestimonialItem {
+  id: string;
+  name: string;
+  role?: string | null;
+  content: string;
+  avatar?: string | null;
+  createdAt?: string | Date;
+}
+
+interface CommentItem {
+  id: string;
+  content: string;
+  rating?: number | null;
+  createdAt: string | Date;
+  user?: CommentUser | null;
+  replies?: CommentReply[];
+}
 
 interface Course {
   id: string;
@@ -24,37 +92,270 @@ interface Course {
   thumbnail: string;
   price: number;
   currency?: string;
-  instructor: {
+  instructor?: {
     name: string;
+    avatar?: string;
+    bio?: string;
   };
   rating?: number;
   students?: number;
+  targetAudience?: string;
+  features?: Feature[];
+  videoUrl?: string;
+  gallery?: string[];
+  chapters?: Chapter[];
+  selectedComments?: any;
 }
 
-const categoryMap: { [key: string]: string } = {
-  "Teaching Skills": "مهارت‌های تدریس",
-  Psychology: "روانشناسی",
-  Management: "مدیریت",
-  Technology: "فناوری",
-  Curriculum: "برنامه درسی",
-  "Special Education": "آموزش استثنایی",
-  Assessment: "ارزشیابی",
-  Leadership: "رهبری",
-  "Early Education": "آموزش ابتدایی",
-};
-
-const levelMap: { [key: string]: string } = {
-  Beginner: "مبتدی",
-  Intermediate: "متوسط",
-  Advanced: "پیشرفته",
-};
+const EMOJIS = [
+  "👍",
+  "❤️",
+  "🔥",
+  "👏",
+  "😊",
+  "🙏",
+  "⭐",
+  "🎉",
+  "💯",
+  "👌",
+  "💡",
+  "🚀",
+];
 
 export default function CourseDetailsPage() {
   const { id } = useParams();
   const router = useRouter();
+  const { toast } = useToast();
+
   const [course, setCourse] = useState<Course | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [activeAccordion, setActiveAccordion] = useState<string | null>(null);
+  const [selectedGalleryIdx, setSelectedGalleryIdx] = useState<number>(0);
+
+  // Connected Comment System States
+  const [comments, setComments] = useState<CommentItem[]>([]);
+  const [commentsLoading, setCommentsLoading] = useState(true);
+  const [commentText, setCommentText] = useState("");
+  const [commentRating, setCommentRating] = useState<number>(5);
+  const [submittingComment, setSubmittingComment] = useState(false);
+  const [replyingToId, setReplyingToId] = useState<string | null>(null);
+  const [replyText, setReplyText] = useState("");
+  const [submittingReply, setSubmittingReply] = useState(false);
+  const [visibleCommentsCount, setVisibleCommentsCount] = useState<number>(5);
+  const [showEmojiPicker, setShowEmojiPicker] = useState(false);
+  const [showReplyEmojiPicker, setShowReplyEmojiPicker] = useState<
+    string | null
+  >(null);
+  const [reactions, setReactions] = useState<
+    Record<
+      string,
+      { likes: number; dislikes: number; userVote: "like" | "dislike" | null }
+    >
+  >({});
+
+  const fetchComments = async (courseId: string) => {
+    try {
+      setCommentsLoading(true);
+      const res = await fetch(
+        `/api/comments?type=course&connectId=${courseId}`,
+      );
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data)) {
+          setComments(data);
+        }
+      }
+    } catch (err) {
+      console.error("Error fetching comments:", err);
+    } finally {
+      setCommentsLoading(false);
+    }
+  };
+
+  const handleSendComment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!commentText.trim() || !course?.id) return;
+    setSubmittingComment(true);
+    try {
+      const res = await fetch("/api/comments", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          content: commentText.trim(),
+          type: "course",
+          connectId: course.id,
+          rating: commentRating > 0 ? commentRating : null,
+        }),
+      });
+
+      if (res.status === 401) {
+        toast({
+          title: "ورود به حساب کاربری",
+          description:
+            "برای ارسال نظر یا پرسش، ابتدا وارد حساب کاربری خود شوید.",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      if (!res.ok) {
+        throw new Error("Failed to submit comment");
+      }
+
+      const newComment = await res.json();
+      if (newComment.status === "APPROVED") {
+        setComments((prev) => [newComment, ...prev]);
+        toast({
+          title: "ثبت نظر",
+          description: "نظر شما با موفقیت منتشر شد.",
+        });
+      } else {
+        toast({
+          title: "ثبت نظر",
+          description:
+            "نظر شما با موفقیت ثبت شد و پس از بررسی مدیریت نمایش داده می‌شود.",
+        });
+      }
+      setCommentText("");
+    } catch {
+      toast({
+        title: "خطا",
+        description: "خطا در ارسال نظر. لطفاً دوباره تلاش کنید.",
+        variant: "destructive",
+      });
+    } finally {
+      setSubmittingComment(false);
+    }
+  };
+
+  const handleSendReply = async (parentId: string) => {
+    if (!replyText.trim() || !course?.id) return;
+    setSubmittingReply(true);
+    try {
+      const res = await fetch("/api/comments", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          content: replyText.trim(),
+          type: "course",
+          connectId: course.id,
+          parentId,
+        }),
+      });
+
+      if (res.status === 401) {
+        toast({
+          title: "ورود به حساب کاربری",
+          description: "برای ارسال پاسخ ابتدا وارد حساب کاربری خود شوید.",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      if (!res.ok) {
+        throw new Error("Failed to submit reply");
+      }
+
+      const newReply = await res.json();
+      if (newReply.status === "APPROVED") {
+        setComments((prev) =>
+          prev.map((c) =>
+            c.id === parentId
+              ? { ...c, replies: [...(c.replies || []), newReply] }
+              : c,
+          ),
+        );
+        toast({
+          title: "ثبت پاسخ",
+          description: "پاسخ شما با موفقیت منتشر شد.",
+        });
+      } else {
+        toast({
+          title: "ثبت پاسخ",
+          description:
+            "پاسخ شما با موفقیت ثبت شد و پس از بررسی مدیریت نمایش داده می‌شود.",
+        });
+      }
+      setReplyText("");
+      setReplyingToId(null);
+    } catch {
+      toast({
+        title: "خطا",
+        description: "خطا در ارسال پاسخ. لطفاً دوباره تلاش کنید.",
+        variant: "destructive",
+      });
+    } finally {
+      setSubmittingReply(false);
+    }
+  };
+
+  const handleVote = (commentId: string, type: "like" | "dislike") => {
+    setReactions((prev) => {
+      const current = prev[commentId] || {
+        likes: 0,
+        dislikes: 0,
+        userVote: null,
+      };
+      if (current.userVote === type) {
+        return {
+          ...prev,
+          [commentId]: {
+            likes: type === "like" ? current.likes - 1 : current.likes,
+            dislikes:
+              type === "dislike" ? current.dislikes - 1 : current.dislikes,
+            userVote: null,
+          },
+        };
+      } else if (current.userVote) {
+        return {
+          ...prev,
+          [commentId]: {
+            likes: type === "like" ? current.likes + 1 : current.likes - 1,
+            dislikes:
+              type === "dislike" ? current.dislikes + 1 : current.dislikes - 1,
+            userVote: type,
+          },
+        };
+      } else {
+        return {
+          ...prev,
+          [commentId]: {
+            likes: type === "like" ? current.likes + 1 : current.likes,
+            dislikes:
+              type === "dislike" ? current.dislikes + 1 : current.dislikes,
+            userVote: type,
+          },
+        };
+      }
+    });
+  };
+
+  const getRoleBadge = (role?: string | null) => {
+    const r = (role || "").toLowerCase();
+    if (r === "admin")
+      return { label: "مدیر", className: "bg-red-50 text-red-600" };
+    if (r === "instructor" || r === "teacher")
+      return { label: "مدرس", className: "bg-purple-50 text-purple-600" };
+    if (r === "student")
+      return { label: "دانشجو", className: "bg-orange-50 text-orange-500" };
+    return { label: "کاربر", className: "bg-emerald-50 text-emerald-600" };
+  };
+
+  const formatCommentDate = (dateVal?: string | Date) => {
+    if (!dateVal) return "اخیراً";
+    try {
+      const d = new Date(dateVal);
+      if (isNaN(d.getTime())) return "اخیراً";
+      return d.toLocaleDateString("fa-IR", {
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+      });
+    } catch {
+      return "اخیراً";
+    }
+  };
 
   useEffect(() => {
     const fetchCourse = async () => {
@@ -65,14 +366,20 @@ export default function CourseDetailsPage() {
         }
         const data = await response.json();
 
-        // Enrich data with random values if missing (to match courses page)
+        // Enrich missing values
         const enrichedCourse = {
           ...data,
-          rating: data.rating || 4.5 + Math.random() * 0.5,
-          students: data.students || Math.floor(Math.random() * 300) + 100,
+          rating:
+            data.rating !== undefined && data.rating !== null
+              ? data.rating
+              : 4.9,
+          students: data.students || 128,
         };
 
         setCourse(enrichedCourse);
+        if (enrichedCourse.id) {
+          fetchComments(enrichedCourse.id);
+        }
       } catch (err) {
         setError(err instanceof Error ? err.message : "An error occurred");
       } finally {
@@ -91,11 +398,6 @@ export default function CourseDetailsPage() {
         <div className="space-y-6">
           <Skeleton className="h-8 w-1/3" />
           <Skeleton className="h-100 w-full rounded-xl" />
-          <div className="space-y-4">
-            <Skeleton className="h-4 w-full" />
-            <Skeleton className="h-4 w-full" />
-            <Skeleton className="h-4 w-2/3" />
-          </div>
         </div>
       </div>
     );
@@ -107,154 +409,803 @@ export default function CourseDetailsPage() {
         <h2 className="text-2xl font-bold text-red-600 mb-4">
           خطا در بارگذاری دوره
         </h2>
-        <p className="text-gray-600 mb-6">
-          {error || "دوره مورد نظر یافت نشد"}
-        </p>
         <Button onClick={() => router.push("/courses")} variant="outline">
-          <ArrowLeft className="me-2 h-4 w-4 rtl:rotate-180" />
           بازگشت به دوره‌ها
         </Button>
       </div>
     );
   }
 
+  const features = Array.isArray(course.features) ? course.features : [];
+  const gallery = Array.isArray(course.gallery) ? course.gallery : [];
+  const chapters = Array.isArray(course.chapters) ? course.chapters : [];
+
   return (
-    <div className="min-h-screen bg-white">
-      {/* Hero Section */}
-      <div className="bg-gray-900 text-white pt-32 pb-16 lg:pt-40 lg:pb-24">
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-          <Button
-            variant="ghost"
-            className="text-gray-300 hover:text-white hover:bg-white/10 mb-8 pe-0"
+    <div
+      className="min-h-screen bg-[#f8fafc] text-gray-800 font-sans"
+      dir="rtl"
+    >
+      <main className="container mx-auto px-4 py-32">
+        {/* Breadcrumbs */}
+        <div className="text-xs text-gray-400 mb-6 flex gap-2">
+          <span
+            className="cursor-pointer hover:text-gray-600"
+            onClick={() => router.push("/")}
+          >
+            خانه
+          </span>{" "}
+          /{" "}
+          <span
+            className="cursor-pointer hover:text-gray-600"
             onClick={() => router.push("/courses")}
           >
-            <ArrowLeft className="me-2 h-4 w-4 rtl:rotate-180" />
-            بازگشت به دوره‌ها
-          </Button>
+            دوره‌ها
+          </span>{" "}
+          / <span className="text-gray-600">{course.title}</span>
+        </div>
 
-          <div className="grid lg:grid-cols-2 gap-12 items-center">
-            <div className="space-y-6">
-              <div className="flex flex-wrap gap-2">
-                <Badge
-                  variant="secondary"
-                  className="bg-primary text-white hover:bg-primary/90"
-                >
-                  {categoryMap[course.category] || course.category}
-                </Badge>
-                <Badge variant="outline" className="text-white border-white/20">
-                  {levelMap[course.level] || course.level}
-                </Badge>
+        {/* Hero Section */}
+        <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 mb-16 items-start">
+          <div className="lg:col-span-6 flex flex-col justify-center text-right order-2 lg:order-1">
+            <h1 className="text-3xl lg:text-4xl font-extrabold text-[#1a237e] mb-3 leading-tight">
+              {course.title}
+            </h1>
+            <p className="text-lg text-gray-600 font-medium mb-4">
+              {course.instructor?.name || "استاد"}
+            </p>
+
+            <div className="flex items-center gap-2 mb-6 justify-start">
+              <div className="flex text-yellow-400">
+                {[...Array(5)].map((_, i) => (
+                  <Star
+                    key={i}
+                    className="w-4 h-4 fill-current text-yellow-400"
+                  />
+                ))}
               </div>
+              <span className="font-bold text-gray-700">({course.rating})</span>
+              <span className="text-xs text-gray-400">
+                ({course.students} دانشجو)
+              </span>
+            </div>
 
-              <h1 className="text-4xl lg:text-5xl font-bold leading-tight">
-                {course.title}
-              </h1>
-
-              {/* <p
-                className="text-lg text-gray-300 leading-relaxed"
-                dangerouslySetInnerHTML={{ __html: course.description }}
-              /> */}
-
-              <div className="flex flex-wrap items-center gap-6 text-sm text-gray-300">
-                <div className="flex items-center gap-2">
-                  <div className="flex text-yellow-400">
-                    <Star className="h-4 w-4 fill-current" />
-                    <span className="ms-1 font-medium text-white">
-                      {course.rating?.toFixed(1)}
+            <div className="bg-gray-50 p-4 rounded-xl flex items-center justify-between mb-6">
+              <div className="text-right">
+                <span className="text-xs text-gray-400 block mb-1">
+                  هزینه دوره
+                </span>
+                {course.price === 0 ? (
+                  <div className="text-2xl font-bold text-green-600">
+                    رایگان
+                  </div>
+                ) : (
+                  <div className="flex items-baseline gap-1">
+                    <span className="text-2xl font-bold text-primary">
+                      {(course.currency === "IRT"
+                        ? Math.floor(course.price / 10)
+                        : course.price
+                      ).toLocaleString("fa-IR")}
+                    </span>
+                    <span className="text-xs text-gray-500 font-medium">
+                      {course.currency === "IRT" ? "تومان" : "ریال"}
                     </span>
                   </div>
-                  <span>امتیاز</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Users className="h-4 w-4" />
-                  <span>{course.students} دانشجو</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Clock className="h-4 w-4" />
-                  <span>{course.duration}</span>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-4 pt-4">
-                <div className="flex items-center gap-3">
-                  <div className="h-10 w-10 rounded-full bg-primary flex items-center justify-center text-lg font-bold">
-                    {course.instructor?.name?.[0] || "م"}
-                  </div>
-                  <div>
-                    <div className="text-sm text-gray-400">مدرس دوره</div>
-                    <div className="font-medium">
-                      {course.instructor?.name || "مدرس"}
-                    </div>
-                  </div>
-                </div>
+                )}
               </div>
             </div>
 
-            <div className="relative">
-              <div className="bg-white rounded-xl overflow-hidden shadow-2xl">
-                <img
-                  src={course.thumbnail}
-                  alt={course.title}
-                  loading="eager"
-                  className="w-full h-64 object-cover"
+            <AddToCartButton
+              item={{
+                id: course.id,
+                title: course.title,
+                price: course.price,
+                currency: course.currency || "IRR",
+                thumbnail: course.thumbnail,
+                type: "course",
+              }}
+              size="lg"
+              className="w-full py-4 rounded-xl font-bold flex items-center justify-center gap-2 mb-4 hover:bg-brand-dark transition-colors"
+              label="افزودن به سبد خرید"
+            />
+          </div>
+
+          {/* Hero Video / Media Container with Glass Liquid Player */}
+          <div className="lg:col-span-6 order-1 lg:order-2 flex flex-col gap-4">
+            <div className="w-full rounded-3xl overflow-hidden shadow-2xl bg-zinc-950 border border-white/10 ring-1 ring-black/5">
+              <GlassVideoPlayer
+                src={
+                  course.videoUrl ||
+                  "https://www.w3schools.com/html/mov_bbb.mp4"
+                }
+                poster={gallery[selectedGalleryIdx] || course.thumbnail}
+                title={course.title}
+                currentChapterTitle={chapters[0]?.title || "سرفصل دوره"}
+                className="w-full shadow-inner"
+              />
+            </div>
+
+            {gallery.length > 0 && (
+              <div className="grid grid-cols-4 gap-3">
+                {gallery.map((img: string, idx: number) => (
+                  <div
+                    key={idx}
+                    onClick={() => setSelectedGalleryIdx(idx)}
+                    className={`rounded-2xl overflow-hidden cursor-pointer transition-all duration-200 aspect-video relative group border-2 shadow-sm ${
+                      selectedGalleryIdx === idx
+                        ? "border-[#2b3990] ring-2 ring-[#2b3990]/30 scale-[1.02]"
+                        : "border-transparent opacity-70 hover:opacity-100 hover:scale-[1.01]"
+                    }`}
+                  >
+                    <img
+                      alt={`Gallery thumbnail ${idx + 1}`}
+                      className="w-full h-full object-cover"
+                      src={img}
+                    />
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* Feature Cards */}
+        {features.length > 0 && (
+          <section className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-16">
+            {features.map((feat: Feature, idx: number) => {
+              const bgColors = [
+                "bg-[#ff7675]",
+                "bg-[#55efc4]",
+                "bg-[#fab1a0]",
+                "bg-[#74b9ff]",
+                "bg-[#a29bfe]",
+              ];
+              return (
+                <div
+                  key={idx}
+                  className={`${bgColors[idx % bgColors.length]} text-white p-4 rounded-2xl flex flex-col items-center text-center justify-center gap-2 aspect-square shadow-sm`}
+                >
+                  {feat.icon ? (
+                    <img
+                      src={feat.icon}
+                      alt={feat.title}
+                      className="w-12 h-12 object-contain"
+                    />
+                  ) : (
+                    <Award className="w-12 h-12" />
+                  )}
+                  <div className="flex flex-col">
+                    <span className="font-bold text-base leading-tight">
+                      {feat.title}
+                    </span>
+                    <span className="text-xs opacity-90 mt-1">
+                      {feat.description}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </section>
+        )}
+
+        {/* Syllabus & Sidebar */}
+        <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 mb-16">
+          <div className="lg:col-span-7 rounded-3xl p-8 bg-[#00a99d] text-white">
+            <h3 className="text-xl font-bold text-white mb-8 text-right">
+              سرفصل‌های دوره
+            </h3>
+            <div className="space-y-4">
+              {chapters.map((ch: Chapter, chIdx: number) => {
+                const isOpen = activeAccordion === ch.id;
+                return (
+                  <div key={ch.id} className="border-t border-white/20 py-4">
+                    <div
+                      className="flex justify-between items-center cursor-pointer"
+                      onClick={() => setActiveAccordion(isOpen ? null : ch.id)}
+                    >
+                      <span className="text-white font-bold">{ch.title}</span>
+                      <ChevronDown
+                        className={`w-5 h-5 text-white transition-transform ${isOpen ? "rotate-180" : ""}`}
+                      />
+                    </div>
+                    {isOpen && ch.lessons && (
+                      <div className="mt-4 space-y-2 pr-4 text-sm text-white/90">
+                        {ch.lessons.map((les: Lesson) => (
+                          <div
+                            key={les.id}
+                            className="flex justify-between items-center py-1"
+                          >
+                            <span>{les.title}</span>
+                            <span>{les.duration} دقیقه</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="lg:col-span-5 space-y-6">
+            {course.targetAudience && (
+              <div className="text-white p-8 rounded-3xl relative overflow-hidden bg-[#fbb03b]">
+                <h3 className="text-xl font-bold text-white mb-6 text-right">
+                  این دوره مناسب چه کسانی است؟
+                </h3>
+                <div
+                  className="text-sm opacity-90 leading-relaxed"
+                  dangerouslySetInnerHTML={{ __html: course.targetAudience }}
                 />
-                <div className="p-8">
-                  <div className="text-3xl font-bold text-gray-900 mb-6">
-                    {course.currency === "IRT"
-                      ? (course.price / 10).toLocaleString() + " تومان"
-                      : course.price.toLocaleString() + " ریال"}
+              </div>
+            )}
+
+            <div className="text-white p-8 rounded-3xl relative overflow-hidden bg-[#2b3990]">
+              <h4 className="text-xl font-bold text-white mb-8 text-right">
+                مدرس دوره
+              </h4>
+              <div className="flex items-center gap-6">
+                {course.instructor?.avatar && (
+                  <div className="w-24 h-24 bg-gray-200 rounded-full overflow-hidden shrink-0">
+                    <img
+                      alt={course.instructor.name}
+                      className="w-full h-full object-cover"
+                      src={course.instructor.avatar}
+                    />
                   </div>
-                  <AddToCartButton
-                    item={{
-                      id: course.id,
-                      title: course.title,
-                      price: course.price,
-                      currency: course.currency || "IRR",
-                      thumbnail: course.thumbnail || "",
-                      type: "course",
-                      meta: categoryMap[course.category] || course.category,
-                    }}
-                    className="w-full text-lg py-6 bg-primary hover:bg-primary/90 shadow-lg shadow-primary/20 mb-4"
-                    label="ثبت‌نام در دوره"
-                  />
-                  <p className="text-center text-sm text-gray-500 mb-6">
-                    ضمانت بازگشت وجه ۳۰ روزه
-                  </p>
-                  <div className="space-y-4">
-                    <h4 className="font-semibold text-gray-900">
-                      این دوره شامل موارد زیر است:
-                    </h4>
-                    <ul className="space-y-3 text-sm text-gray-600">
-                      <li className="flex items-center gap-3">
-                        <CheckCircle className="h-4 w-4 text-green-500" />
-                        <span>{course.duration} ویدئوی آموزشی درخواستی</span>
-                      </li>
-                      <li className="flex items-center gap-3">
-                        <CheckCircle className="h-4 w-4 text-green-500" />
-                        <span>دسترسی کامل مادام‌العمر</span>
-                      </li>
-                      <li className="flex items-center gap-3">
-                        <CheckCircle className="h-4 w-4 text-green-500" />
-                        <span>دسترسی روی موبایل و تلویزیون</span>
-                      </li>
-                      <li className="flex items-center gap-3">
-                        <Award className="h-4 w-4 text-green-500" />
-                        <span>گواهینامه معتبر پایان دوره</span>
-                      </li>
-                    </ul>
-                  </div>
+                )}
+                <div className="text-right">
+                  <h5 className="font-bold text-lg text-white">
+                    {course.instructor?.name || "استاد"}
+                  </h5>
+                  {course.instructor?.bio && (
+                    <p className="text-sm opacity-90 text-white mt-2">
+                      {course.instructor.bio}
+                    </p>
+                  )}
                 </div>
               </div>
             </div>
           </div>
-        </div>
-      </div>
+        </section>
+        <section className="mb-16 rounded-3xl border border-gray-100 bg-white p-8 text-right shadow-sm">
+          <h2 className="mb-8 text-3xl font-bold text-slate-900">
+            درباره دوره {course.title}
+          </h2>
+          <div dangerouslySetInnerHTML={{ __html: course.description }} />
+        </section>
 
-      {/* Course Content */}
-      <div
-        className="container mx-auto px-4 sm:px-6 lg:px-8 py-16"
-        dangerouslySetInnerHTML={{ __html: course.description }}
-      />
+        {Array.isArray(course.selectedComments) &&
+          course.selectedComments.length > 0 && (
+            <section className="-mx-4 mb-16 rounded-3xl bg-indigo-50/70 px-4 py-16">
+              <div className="container mx-auto">
+                <h2 className="mb-12 text-3xl font-bold text-slate-900 text-right">
+                  نتایج دانش‌آموزان
+                </h2>
+                <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12">
+                  <div className="lg:col-span-7">
+                    <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+                      {(course.selectedComments as TestimonialItem[]).map(
+                        (review) => (
+                          <div
+                            key={review.id || review.name}
+                            className="flex flex-col justify-between gap-4 rounded-3xl border border-gray-100 bg-white p-6 shadow-sm transition-all hover:shadow-md"
+                          >
+                            <div className="flex items-start justify-between">
+                              <div className="flex items-center gap-3">
+                                <div className="h-12 w-12 overflow-hidden rounded-full bg-blue-100 shrink-0">
+                                  {review.avatar ? (
+                                    <img
+                                      alt={review.name}
+                                      className="h-full w-full object-cover"
+                                      src={review.avatar}
+                                    />
+                                  ) : (
+                                    <div className="flex h-full w-full items-center justify-center font-bold text-blue-600">
+                                      {review.name.charAt(0)}
+                                    </div>
+                                  )}
+                                </div>
+                                <div className="text-right">
+                                  <div className="text-sm font-bold text-slate-900">
+                                    {review.name}
+                                  </div>
+                                  <div className="text-[10px] text-gray-400">
+                                    {review.role ||
+                                      formatCommentDate(review.createdAt)}
+                                  </div>
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-1 text-[10px] font-medium text-emerald-600">
+                                <CheckCircle2 className="h-3 w-3" />
+                                تأیید شده
+                              </div>
+                            </div>
+                            <div className="border-t border-gray-100 pt-4">
+                              <div className="mb-2 flex items-center justify-between">
+                                <div className="flex text-yellow-400">
+                                  {Array.from({ length: 5 }).map((_, index) => {
+                                    const ratingVal =
+                                      (review as any).rating || 5;
+                                    const isFilled = index < ratingVal;
+                                    return (
+                                      <Star
+                                        key={index}
+                                        className={`h-3.5 w-3.5 ${isFilled ? "fill-yellow-400 text-yellow-400" : "text-gray-300"}`}
+                                      />
+                                    );
+                                  })}
+                                </div>
+                                <span className="text-xs font-bold text-slate-700">
+                                  {((review as any).rating || 5).toLocaleString(
+                                    "fa-IR",
+                                  )}
+                                  /۵
+                                </span>
+                              </div>
+                              <p className="text-right text-xs leading-relaxed text-gray-600 line-clamp-3">
+                                {review.content}
+                              </p>
+                            </div>
+                          </div>
+                        ),
+                      )}
+                    </div>
+                  </div>
+                  <div className="space-y-6 lg:col-span-5">
+                    <div className="rounded-3xl border border-gray-100 bg-white p-6 shadow-sm">
+                      <div className="mb-4 flex items-center justify-between">
+                        <div className="flex items-center gap-3">
+                          <GraduationCap className="h-8 w-8 text-orange-500" />
+                          <span className="text-lg font-bold text-slate-900">
+                            میزان موفقیت
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-xl font-bold text-slate-900">
+                            {course.rating
+                              ? `${Math.min(100, Math.round((course.rating / 5) * 100))}%`
+                              : "95%"}
+                          </span>
+                          <CheckCircle2 className="h-6 w-6 text-emerald-600" />
+                        </div>
+                      </div>
+                      <div className="h-3 w-full overflow-hidden rounded-full bg-gray-100">
+                        <div
+                          className="h-full rounded-full bg-blue-600 transition-all duration-500"
+                          style={{
+                            width: course.rating
+                              ? `${Math.min(100, Math.round((course.rating / 5) * 100))}%`
+                              : "95%",
+                          }}
+                        />
+                      </div>
+                    </div>
+                    <div className="rounded-3xl border border-gray-100 bg-white p-6 shadow-sm">
+                      <div className="mb-4 flex items-center justify-between">
+                        <div className="flex items-center gap-3">
+                          <Smile className="h-8 w-8 text-orange-500" />
+                          <span className="text-lg font-bold text-slate-900">
+                            رضایت
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-xl font-bold text-slate-900">
+                            {course.rating
+                              ? `${Math.min(100, Math.round((course.rating / 5) * 98))}%`
+                              : "90%"}
+                          </span>
+                          <ThumbsUp className="h-6 w-6 text-orange-500" />
+                        </div>
+                      </div>
+                      <div className="h-3 w-full overflow-hidden rounded-full bg-gray-100">
+                        <div
+                          className="h-full rounded-full bg-blue-600 transition-all duration-500"
+                          style={{
+                            width: course.rating
+                              ? `${Math.min(100, Math.round((course.rating / 5) * 98))}%`
+                              : "90%",
+                          }}
+                        />
+                      </div>
+                    </div>
+                    {course.students && (
+                      <div className="flex items-center justify-between rounded-3xl border border-gray-100 bg-white p-6 shadow-sm">
+                        <div className="flex flex-col gap-2">
+                          <div className="flex items-center gap-3">
+                            <Users className="h-8 w-8 text-blue-600" />
+                            <span className="text-lg font-bold text-slate-900">
+                              تعداد کل دانشجویان
+                            </span>
+                          </div>
+                          <div className="text-4xl font-bold text-blue-600">
+                            +{course.students.toLocaleString("fa-IR")}
+                          </div>
+                        </div>
+                        <div className="flex h-16 items-end gap-1">
+                          <div className="h-1/2 w-3 rounded-t-sm bg-gray-200" />
+                          <div className="h-3/4 w-3 rounded-t-sm bg-gray-200" />
+                          <div className="h-full w-3 rounded-t-sm bg-blue-600" />
+                          <Trophy className="mr-2 h-10 w-10 text-orange-500" />
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </section>
+          )}
+
+        {/* Dynamic Connected Comments Section */}
+        <section className="mb-16">
+          <div className="mb-8 flex items-center justify-between">
+            <h2 className="text-3xl font-bold text-slate-900 text-right">
+              نظرات و پرسش‌ها
+            </h2>
+            <div className="flex items-center gap-2 rounded-full bg-blue-50 px-4 py-2">
+              <MessageSquare className="h-6 w-6 text-blue-600" />
+              <span className="text-sm font-bold text-blue-600">
+                {comments
+                  .reduce((acc, c) => acc + 1 + (c.replies?.length || 0), 0)
+                  .toLocaleString("fa-IR")}{" "}
+                نظر
+              </span>
+            </div>
+          </div>
+
+          {/* New Comment Submission Form */}
+          <form
+            onSubmit={handleSendComment}
+            className="mb-8 rounded-3xl border border-gray-100 bg-white p-6 shadow-sm"
+          >
+            <div className="flex items-start gap-4">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-blue-50">
+                <User className="h-6 w-6 text-blue-600" />
+              </div>
+              <div className="flex-1">
+                {/* Rating selection */}
+                <div className="flex items-center justify-between mb-3">
+                  <span className="text-xs text-gray-500 font-medium">
+                    امتیاز شما به این دوره:
+                  </span>
+                  <div className="flex items-center gap-1">
+                    {[1, 2, 3, 4, 5].map((star) => (
+                      <button
+                        type="button"
+                        key={star}
+                        onClick={() => setCommentRating(star)}
+                        className="transition-transform hover:scale-110 focus:outline-none"
+                      >
+                        <Star
+                          className={`h-5 w-5 ${
+                            star <= commentRating
+                              ? "fill-yellow-400 text-yellow-400"
+                              : "text-gray-300"
+                          }`}
+                        />
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <textarea
+                  rows={3}
+                  value={commentText}
+                  onChange={(e) => setCommentText(e.target.value)}
+                  placeholder="نظر یا سوال خود را درباره این دوره بنویسید..."
+                  className="w-full resize-none rounded-2xl border border-gray-200 p-4 text-right text-sm transition-all focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-200"
+                  dir="rtl"
+                  required
+                />
+                <div className="mt-3 flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      className="rounded-xl p-2 text-gray-400 transition-colors hover:bg-blue-50 hover:text-blue-600"
+                    >
+                      <Paperclip className="h-5 w-5" />
+                    </button>
+                    <div className="relative">
+                      <button
+                        type="button"
+                        onClick={() => setShowEmojiPicker((prev) => !prev)}
+                        className="rounded-xl p-2 text-gray-400 transition-colors hover:bg-blue-50 hover:text-blue-600 focus:outline-none"
+                        title="افزودن ایموجی"
+                      >
+                        <Smile className="h-5 w-5" />
+                      </button>
+                      {showEmojiPicker && (
+                        <div className="absolute bottom-full mb-2 right-0 z-20 flex flex-wrap gap-1 rounded-2xl border border-gray-100 bg-white p-2 shadow-xl w-52">
+                          {EMOJIS.map((emoji) => (
+                            <button
+                              type="button"
+                              key={emoji}
+                              onClick={() => {
+                                setCommentText((prev) => prev + emoji);
+                                setShowEmojiPicker(false);
+                              }}
+                              className="h-8 w-8 rounded-lg text-lg hover:bg-blue-50 flex items-center justify-center transition-transform hover:scale-125"
+                            >
+                              {emoji}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={submittingComment || !commentText.trim()}
+                    className="flex items-center gap-2 rounded-xl bg-blue-600 px-6 py-2 text-sm font-bold text-white transition-colors hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {submittingComment ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        در حال ارسال...
+                      </>
+                    ) : (
+                      <>
+                        <Send className="h-4 w-4" />
+                        ارسال نظر
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </form>
+
+          {/* Comments List */}
+          {commentsLoading ? (
+            <div className="space-y-4">
+              <Skeleton className="h-28 w-full rounded-3xl" />
+              <Skeleton className="h-28 w-full rounded-3xl" />
+            </div>
+          ) : comments.length === 0 ? (
+            <div className="rounded-3xl border border-gray-100 bg-white p-12 text-center shadow-sm">
+              <MessageSquare className="mx-auto h-12 w-12 text-gray-300 mb-3" />
+              <p className="text-gray-500 font-medium text-base">
+                هنوز نظری برای این دوره ثبت نشده است.
+              </p>
+              <p className="text-xs text-gray-400 mt-1">
+                اولین نفری باشید که تجربه یا سوال خود را به اشتراک می‌گذارد!
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-6">
+              {comments.slice(0, visibleCommentsCount).map((comment) => {
+                const badge = getRoleBadge(comment.user?.role);
+                const reactionState = reactions[comment.id] || {
+                  likes: 0,
+                  dislikes: 0,
+                  userVote: null,
+                };
+                const isReplying = replyingToId === comment.id;
+
+                return (
+                  <div
+                    key={comment.id}
+                    className="overflow-hidden rounded-3xl border border-gray-100 bg-white shadow-sm transition-all"
+                  >
+                    <div className="p-6">
+                      <div className="flex items-start gap-4">
+                        <div className="h-12 w-12 shrink-0 overflow-hidden rounded-full bg-blue-100 flex items-center justify-center font-bold text-blue-600 text-base">
+                          {comment.user?.name ? comment.user.name[0] : "ک"}
+                        </div>
+                        <div className="flex-1">
+                          <div className="mb-2 flex items-center justify-between">
+                            <div className="flex items-center gap-3">
+                              <span className="text-sm font-bold">
+                                {comment.user?.name || "کاربر ناشناس"}
+                              </span>
+                              <span
+                                className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${badge.className}`}
+                              >
+                                {badge.label}
+                              </span>
+                            </div>
+                            <span className="text-[11px] text-gray-400">
+                              {formatCommentDate(comment.createdAt)}
+                            </span>
+                          </div>
+
+                          {comment.rating && comment.rating > 0 && (
+                            <div className="flex text-yellow-400 mb-2">
+                              {[...Array(5)].map((_, i) => (
+                                <Star
+                                  key={i}
+                                  className={`h-3.5 w-3.5 ${
+                                    i < (comment.rating || 0)
+                                      ? "fill-yellow-400 text-yellow-400"
+                                      : "text-gray-200"
+                                  }`}
+                                />
+                              ))}
+                            </div>
+                          )}
+
+                          <p className="mb-3 text-right text-sm leading-relaxed text-gray-600 whitespace-pre-line">
+                            {comment.content}
+                          </p>
+
+                          <div className="flex items-center gap-4">
+                            <button
+                              onClick={() => handleVote(comment.id, "like")}
+                              className={`flex items-center gap-1 text-xs transition-colors ${
+                                reactionState.userVote === "like"
+                                  ? "text-blue-600 font-bold"
+                                  : "text-gray-400 hover:text-blue-600"
+                              }`}
+                            >
+                              <ThumbsUp className="h-4 w-4" />
+                              <span>
+                                {reactionState.likes.toLocaleString("fa-IR")}
+                              </span>
+                            </button>
+                            <button
+                              onClick={() => handleVote(comment.id, "dislike")}
+                              className={`flex items-center gap-1 text-xs transition-colors ${
+                                reactionState.userVote === "dislike"
+                                  ? "text-pink-500 font-bold"
+                                  : "text-gray-400 hover:text-pink-500"
+                              }`}
+                            >
+                              <ThumbsDown className="h-4 w-4" />
+                              <span>
+                                {reactionState.dislikes.toLocaleString("fa-IR")}
+                              </span>
+                            </button>
+                            <button
+                              onClick={() => {
+                                setReplyingToId(isReplying ? null : comment.id);
+                                setReplyText("");
+                              }}
+                              className="flex items-center gap-1 text-xs text-gray-400 transition-colors hover:text-blue-600"
+                            >
+                              <Reply className="h-4 w-4" />
+                              پاسخ
+                            </button>
+                          </div>
+
+                          {/* Inline Reply Form */}
+                          {isReplying && (
+                            <div className="mt-4 rounded-2xl border border-blue-100 bg-blue-50/50 p-4">
+                              <textarea
+                                rows={2}
+                                value={replyText}
+                                onChange={(e) => setReplyText(e.target.value)}
+                                placeholder={`پاسخ به ${comment.user?.name || "کاربر"}...`}
+                                className="w-full resize-none rounded-xl border border-gray-200 bg-white p-3 text-right text-xs transition-all focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-200"
+                                dir="rtl"
+                              />
+                              <div className="mt-2 flex items-center justify-between">
+                                <div className="relative">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setShowReplyEmojiPicker((prev) =>
+                                        prev === comment.id ? null : comment.id,
+                                      )
+                                    }
+                                    className="rounded-lg p-1.5 text-gray-400 hover:bg-blue-100/50 hover:text-blue-600 focus:outline-none"
+                                    title="افزودن ایموجی"
+                                  >
+                                    <Smile className="h-4 w-4" />
+                                  </button>
+                                  {showReplyEmojiPicker === comment.id && (
+                                    <div className="absolute bottom-full mb-2 right-0 z-20 flex flex-wrap gap-1 rounded-2xl border border-gray-100 bg-white p-2 shadow-xl w-52">
+                                      {EMOJIS.map((emoji) => (
+                                        <button
+                                          type="button"
+                                          key={emoji}
+                                          onClick={() => {
+                                            setReplyText(
+                                              (prev) => prev + emoji,
+                                            );
+                                            setShowReplyEmojiPicker(null);
+                                          }}
+                                          className="h-8 w-8 rounded-lg text-lg hover:bg-blue-50 flex items-center justify-center transition-transform hover:scale-125"
+                                        >
+                                          {emoji}
+                                        </button>
+                                      ))}
+                                    </div>
+                                  )}
+                                </div>
+                                <div className="flex items-center gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setReplyingToId(null);
+                                      setReplyText("");
+                                    }}
+                                    className="rounded-lg px-3 py-1.5 text-xs text-gray-500 hover:bg-gray-200 transition-colors"
+                                  >
+                                    انصراف
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={
+                                      submittingReply || !replyText.trim()
+                                    }
+                                    onClick={() => handleSendReply(comment.id)}
+                                    className="flex items-center gap-1 rounded-lg bg-blue-600 px-4 py-1.5 text-xs font-bold text-white transition-colors hover:bg-blue-700 disabled:opacity-50"
+                                  >
+                                    {submittingReply ? (
+                                      <>
+                                        <Loader2 className="h-3 w-3 animate-spin" />
+                                        در حال ارسال...
+                                      </>
+                                    ) : (
+                                      "ارسال پاسخ"
+                                    )}
+                                  </button>
+                                </div>
+                              </div>
+                            </div>
+                          )}
+
+                          {/* Nested Replies List */}
+                          {comment.replies && comment.replies.length > 0 && (
+                            <div className="mt-4 space-y-3 border-r-2 border-blue-100 pr-4">
+                              {comment.replies.map((reply) => {
+                                const replyBadge = getRoleBadge(
+                                  reply.user?.role,
+                                );
+                                return (
+                                  <div
+                                    key={reply.id}
+                                    className="rounded-2xl bg-gray-50 p-4 text-right"
+                                  >
+                                    <div className="mb-1 flex items-center justify-between">
+                                      <div className="flex items-center gap-2">
+                                        <span className="text-xs font-bold text-slate-800">
+                                          {reply.user?.name || "پاسخ‌دهنده"}
+                                        </span>
+                                        <span
+                                          className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold ${replyBadge.className}`}
+                                        >
+                                          {replyBadge.label}
+                                        </span>
+                                      </div>
+                                      <span className="text-[10px] text-gray-400">
+                                        {formatCommentDate(reply.createdAt)}
+                                      </span>
+                                    </div>
+                                    <p className="text-xs leading-relaxed text-gray-600 whitespace-pre-line">
+                                      {reply.content}
+                                    </p>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Show More Comments Button */}
+          {comments.length > visibleCommentsCount && (
+            <div className="mt-8 text-center">
+              <button
+                onClick={() => setVisibleCommentsCount((prev) => prev + 5)}
+                className="mx-auto flex items-center gap-2 rounded-xl border-2 border-blue-600 bg-white px-8 py-3 font-bold text-blue-600 transition-all hover:bg-blue-600 hover:text-white"
+              >
+                <ChevronDown className="h-5 w-5" />
+                مشاهده نظرات بیشتر (
+                {(comments.length - visibleCommentsCount).toLocaleString(
+                  "fa-IR",
+                )}{" "}
+                نظر باقی‌مانده)
+              </button>
+            </div>
+          )}
+        </section>
+      </main>
     </div>
   );
 }

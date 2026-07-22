@@ -47,4 +47,21 @@ export const courseFields: FieldDefinition[] = [
     },
   },
   { name: "thumbnail", label: "Thumbnail", type: "image" },
+  { name: "targetAudience", label: "Target Audience (مناسب چه کسانی است؟)", type: "editor" },
+  { name: "videoUrl", label: "Hero Video URL", type: "text" },
+  { name: "gallery", label: "Gallery Images", type: "gallery" },
+  { name: "features", label: "Features", type: "features" },
+  { name: "chapters", label: "Syllabus (سرفصل‌ها)", type: "syllabus" },
+  { name: "selectedComments", label: "Selected Testimonials (نظرات منتخب)", type: "comments-selector" },
+  {
+    name: "ratingMode",
+    label: "Rating Source (منبع امتیاز دوره)",
+    type: "select",
+    options: [
+      { label: "Automatic based on approved comments", value: "approved_comments" },
+      { label: "Automatic based on all comments", value: "all_comments" },
+      { label: "Manual (امتیاز دستی)", value: "manual" },
+    ],
+  },
+  { name: "manualRating", label: "Manual Rating (امتیاز دستی)", type: "number", placeholder: "e.g., 4.9" },
 ];

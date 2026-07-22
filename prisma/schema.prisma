@@ -76,6 +76,8 @@ model Course {
   videoUrl         String?
   gallery          Json?
   selectedComments Json?
+  ratingMode       String          @default("approved_comments")
+  manualRating     Float           @default(5.0)
   certificates     Certificate[]
   category         CourseCategory? @relation(fields: [categoryId], references: [id])
   grade            CourseGrade?    @relation(fields: [gradeId], references: [id])

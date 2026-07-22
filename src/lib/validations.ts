@@ -44,6 +44,28 @@ export const courseSchema = z.object({
   thumbnail: z.string().optional().or(z.literal("")),
   price: z.coerce.number().min(0).default(0),
   instructorId: z.string().min(1, "Instructor is required"),
+  targetAudience: z.string().optional().nullable(),
+  features: z.any().optional(),
+  videoUrl: z.string().optional().nullable(),
+  gallery: z.any().optional(),
+  selectedComments: z.any().optional(),
+  ratingMode: z.string().optional().default("approved_comments"),
+  manualRating: z.coerce.number().optional().default(5.0),
+  chapters: z.array(z.object({
+    id: z.string().optional(),
+    title: z.string().min(1, "Chapter title is required"),
+    description: z.string().optional().nullable(),
+    order: z.coerce.number().default(0),
+    lessons: z.array(z.object({
+      id: z.string().optional(),
+      title: z.string().min(1, "Lesson title is required"),
+      description: z.string().optional().nullable(),
+      thumbnailImage: z.string().optional().nullable(),
+      videoUrl: z.string().optional().nullable(),
+      duration: z.coerce.number().default(0),
+      order: z.coerce.number().default(0),
+    })).default([]),
+  })).optional(),
 });
 
 export const courseUpdateSchema = courseSchema.partial().extend({
@@ -98,6 +120,21 @@ export const testimonialSchema = z.object({
 
 export const testimonialUpdateSchema = testimonialSchema.partial().extend({
   id: z.string(),
+});
+
+export const commentSchema = z.object({
+  content: z.string().min(1, "Content is required"),
+  userId: z.string().optional(),
+  type: z.string().default("course"),
+  connectId: z.string().min(1, "ConnectId is required"),
+  parentId: z.string().optional().nullable(),
+  rating: z.coerce.number().min(1).max(5).optional().nullable(),
+  status: z.string().default("PENDING"),
+});
+
+export const commentUpdateSchema = z.object({
+  id: z.string(),
+  status: z.string().optional(),
 });
 
 // Contact Schema

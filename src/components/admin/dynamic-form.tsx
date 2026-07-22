@@ -48,14 +48,19 @@ export interface FieldDefinition {
     | "file"
     | "instructor"
     | "switch"
+    | "switch"
     | "slug"
     | "relation"
     | "relation-badges"
-    | "date";
+    | "date"
+    | "gallery"
+    | "features"
+    | "syllabus"
+    | "comments-selector";
   placeholder?: string;
+  sourceField?: string;
   gridCols?: 1 | 2;
   options?: { label: string; value: string }[];
-  sourceField?: string; // For slug fields
   relationOptionsFetchUrl?: string; // Optional fetch URL to dynamically load options
   inlineCreation?: {
     title: string;
@@ -116,6 +121,11 @@ export function DynamicForm({
   const [isFormAiOpen, setIsFormAiOpen] = useState(false);
   const [formAiPrompt, setFormAiPrompt] = useState("");
   const [isGeneratingForm, setIsGeneratingForm] = useState(false);
+  const [courseComments, setCourseComments] = useState<any[]>([]);
+  const [adminCommentsLoading, setAdminCommentsLoading] = useState(false);
+  const [commentSearch, setCommentSearch] = useState("");
+  const [commentPage, setCommentPage] = useState(1);
+  const [isCommentsDialogOpen, setIsCommentsDialogOpen] = useState(false);
   const [formAiMode, setFormAiMode] = useState<"prompt" | "preview">("prompt");
   const [generatedJsonStr, setGeneratedJsonStr] = useState("");
   const [formRevision, setFormRevision] = useState(0);
@@ -381,6 +391,32 @@ export function DynamicForm({
 
     setFormData(defaultData);
     setSlugManuallyEdited(manualSlugs);
+  }, [initialData, fields]);
+
+  // Fetch comments if comments-selector is in the fields
+  useEffect(() => {
+    if (initialData?.id) {
+      const hasCommentsSelector = fields.some((f) => f.type === "comments-selector");
+      if (hasCommentsSelector) {
+        const loadComments = async () => {
+          try {
+            setAdminCommentsLoading(true);
+            const res = await fetch(`/api/comments?type=course&connectId=${initialData.id}`);
+            if (res.ok) {
+              const data = await res.json();
+              if (Array.isArray(data)) {
+                setCourseComments(data);
+              }
+            }
+          } catch (err) {
+            console.error("Error fetching comments for admin selector:", err);
+          } finally {
+            setAdminCommentsLoading(false);
+          }
+        };
+        loadComments();
+      }
+    }
   }, [initialData, fields]);
 
   // Fetch settings, instructors, and dynamic options
@@ -886,6 +922,427 @@ export function DynamicForm({
                 Loading options or no options available...
               </p>
             )}
+          </div>
+        );
+
+      case "gallery":
+        const galleryImages = Array.isArray(value) ? value : [];
+        return (
+          <div className="space-y-3">
+            <div className="grid grid-cols-4 gap-2">
+              {galleryImages.map((imgUrl: string, idx: number) => (
+                <div key={idx} className="relative border rounded p-1 group">
+                  <img src={imgUrl} className="w-full aspect-video object-cover rounded" alt={`Gallery ${idx}`} />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const updated = [...galleryImages];
+                      updated.splice(idx, 1);
+                      setFormData({ ...formData, [field.name]: updated });
+                    }}
+                    className="absolute top-1 right-1 bg-red-500 text-white rounded-full p-1 opacity-0 group-hover:opacity-100 transition-opacity"
+                  >
+                    ✕
+                  </button>
+                </div>
+              ))}
+            </div>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                placeholder="Add Image URL"
+                className="flex-1 p-2 border rounded bg-background"
+                id={`new-gallery-image-${field.name}`}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    const input = e.currentTarget;
+                    if (input.value.trim()) {
+                      setFormData({ ...formData, [field.name]: [...galleryImages, input.value.trim()] });
+                      input.value = "";
+                    }
+                  }
+                }}
+              />
+              <Button
+                type="button"
+                onClick={() => {
+                  const input = document.getElementById(`new-gallery-image-${field.name}`) as HTMLInputElement;
+                  if (input && input.value.trim()) {
+                    setFormData({ ...formData, [field.name]: [...galleryImages, input.value.trim()] });
+                    input.value = "";
+                  }
+                }}
+              >
+                Add
+              </Button>
+            </div>
+          </div>
+        );
+
+      case "features":
+        const featuresList = Array.isArray(value) ? value : [];
+        return (
+          <div className="space-y-4">
+            <div className="space-y-2">
+              {featuresList.map((feat: any, idx: number) => (
+                <div key={idx} className="flex gap-2 items-start border p-3 rounded bg-accent/20">
+                  <div className="flex-1 grid grid-cols-2 gap-2">
+                    <input
+                      type="text"
+                      placeholder="Icon URL / Name"
+                      value={feat.icon || ""}
+                      onChange={(e) => {
+                        const updated = [...featuresList];
+                        updated[idx] = { ...updated[idx], icon: e.target.value };
+                        setFormData({ ...formData, [field.name]: updated });
+                      }}
+                      className="p-1.5 border rounded bg-background text-sm"
+                    />
+                    <input
+                      type="text"
+                      placeholder="Title"
+                      value={feat.title || ""}
+                      onChange={(e) => {
+                        const updated = [...featuresList];
+                        updated[idx] = { ...updated[idx], title: e.target.value };
+                        setFormData({ ...formData, [field.name]: updated });
+                      }}
+                      className="p-1.5 border rounded bg-background text-sm"
+                    />
+                    <input
+                      type="text"
+                      placeholder="Description"
+                      value={feat.description || ""}
+                      onChange={(e) => {
+                        const updated = [...featuresList];
+                        updated[idx] = { ...updated[idx], description: e.target.value };
+                        setFormData({ ...formData, [field.name]: updated });
+                      }}
+                      className="p-1.5 border rounded bg-background text-sm col-span-2"
+                    />
+                  </div>
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    size="sm"
+                    onClick={() => {
+                      const updated = [...featuresList];
+                      updated.splice(idx, 1);
+                      setFormData({ ...formData, [field.name]: updated });
+                    }}
+                  >
+                    ✕
+                  </Button>
+                </div>
+              ))}
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setFormData({
+                  ...formData,
+                  [field.name]: [...featuresList, { icon: "", title: "", description: "" }],
+                });
+              }}
+            >
+              + Add Feature Card
+            </Button>
+          </div>
+        );
+
+      case "syllabus":
+        const chapters = Array.isArray(value) ? value : [];
+        return (
+          <div className="space-y-4">
+            {chapters.map((ch: any, chIdx: number) => (
+              <div key={chIdx} className="border p-4 rounded bg-accent/10 space-y-3">
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    placeholder="Chapter Title"
+                    value={ch.title || ""}
+                    onChange={(e) => {
+                      const updated = [...chapters];
+                      updated[chIdx] = { ...updated[chIdx], title: e.target.value };
+                      setFormData({ ...formData, [field.name]: updated });
+                    }}
+                    className="flex-1 p-2 border rounded bg-background font-bold text-sm"
+                  />
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    size="sm"
+                    onClick={() => {
+                      const updated = [...chapters];
+                      updated.splice(chIdx, 1);
+                      setFormData({ ...formData, [field.name]: updated });
+                    }}
+                  >
+                    Delete Chapter
+                  </Button>
+                </div>
+                <div className="pl-6 space-y-2 border-l border-muted">
+                  {ch.lessons?.map((les: any, lesIdx: number) => (
+                    <div key={lesIdx} className="flex gap-2 items-center">
+                      <input
+                        type="text"
+                        placeholder="Lesson Title"
+                        value={les.title || ""}
+                        onChange={(e) => {
+                          const updated = [...chapters];
+                          const updatedLessons = [...(updated[chIdx].lessons || [])];
+                          updatedLessons[lesIdx] = { ...updatedLessons[lesIdx], title: e.target.value };
+                          updated[chIdx] = { ...updated[chIdx], lessons: updatedLessons };
+                          setFormData({ ...formData, [field.name]: updated });
+                        }}
+                        className="flex-1 p-1.5 border rounded bg-background text-xs"
+                      />
+                      <input
+                        type="number"
+                        placeholder="Min"
+                        value={les.duration || 0}
+                        onChange={(e) => {
+                          const updated = [...chapters];
+                          const updatedLessons = [...(updated[chIdx].lessons || [])];
+                          updatedLessons[lesIdx] = { ...updatedLessons[lesIdx], duration: parseInt(e.target.value) || 0 };
+                          updated[chIdx] = { ...updated[chIdx], lessons: updatedLessons };
+                          setFormData({ ...formData, [field.name]: updated });
+                        }}
+                        className="w-16 p-1.5 border rounded bg-background text-xs"
+                      />
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="h-8 w-8 p-0"
+                        onClick={() => {
+                          const updated = [...chapters];
+                          const updatedLessons = [...(updated[chIdx].lessons || [])];
+                          updatedLessons.splice(lesIdx, 1);
+                          updated[chIdx] = { ...updated[chIdx], lessons: updatedLessons };
+                          setFormData({ ...formData, [field.name]: updated });
+                        }}
+                      >
+                        ✕
+                      </Button>
+                    </div>
+                  ))}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="text-xs h-7 px-2"
+                    onClick={() => {
+                      const updated = [...chapters];
+                      const lessons = updated[chIdx].lessons || [];
+                      updated[chIdx] = {
+                        ...updated[chIdx],
+                        lessons: [...lessons, { title: "", duration: 0 }],
+                      };
+                      setFormData({ ...formData, [field.name]: updated });
+                    }}
+                  >
+                    + Add Lesson
+                  </Button>
+                </div>
+              </div>
+            ))}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setFormData({
+                  ...formData,
+                  [field.name]: [...chapters, { title: "", lessons: [] }],
+                });
+              }}
+            >
+              + Add Chapter
+            </Button>
+          </div>
+        );
+
+      case "comments-selector":
+        if (!initialData?.id) {
+          return (
+            <div className="rounded-lg border border-yellow-200 bg-yellow-50 p-4 text-sm text-yellow-800 text-right">
+              برای انتخاب نظرات منتخب، ابتدا دوره را ایجاد و ذخیره کنید.
+            </div>
+          );
+        }
+
+        const selectedCommentsList = Array.isArray(value) ? value : [];
+
+        if (adminCommentsLoading) {
+          return <div className="text-sm text-muted-foreground text-right">در حال بارگذاری نظرات...</div>;
+        }
+
+        if (courseComments.length === 0) {
+          return (
+            <div className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
+              هیچ نظری برای این دوره ثبت نشده است.
+            </div>
+          );
+        }
+
+        // Filtering & Pagination Logic
+        const filteredComments = courseComments.filter((c: any) => {
+          const searchLower = commentSearch.toLowerCase();
+          const nameMatch = (c.user?.name || "").toLowerCase().includes(searchLower);
+          const contentMatch = (c.content || "").toLowerCase().includes(searchLower);
+          return nameMatch || contentMatch;
+        });
+
+        const PAGE_SIZE = 5;
+        const totalPages = Math.ceil(filteredComments.length / PAGE_SIZE) || 1;
+        const currentPage = Math.min(commentPage, totalPages);
+        const paginatedComments = filteredComments.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+
+        return (
+          <div className="space-y-4 text-right" dir="rtl">
+            <div className="flex items-center justify-between p-4 border rounded-xl bg-accent/10">
+              <span className="text-sm font-medium">
+                تعداد نظرات منتخب: {selectedCommentsList.length.toLocaleString("fa-IR")} نظر
+              </span>
+              <Dialog open={isCommentsDialogOpen} onOpenChange={setIsCommentsDialogOpen}>
+                <DialogTrigger asChild>
+                  <Button type="button" variant="outline" size="sm">
+                    مدیریت و انتخاب نظرات
+                  </Button>
+                </DialogTrigger>
+                <DialogContent className="sm:max-w-xl max-w-[95vw] md:max-w-2xl text-right" dir="rtl">
+                  <DialogHeader className="text-right">
+                    <DialogTitle className="text-lg font-bold">
+                      انتخاب نظرات منتخب (Testimonials)
+                    </DialogTitle>
+                    <DialogDescription className="text-right text-xs text-muted-foreground">
+                      نظراتی که می‌خواهید در صفحه دوره نمایش داده شوند را انتخاب کنید:
+                    </DialogDescription>
+                  </DialogHeader>
+
+                  <div className="space-y-4 my-3">
+                    {/* Search input */}
+                    <input
+                      type="text"
+                      value={commentSearch}
+                      onChange={(e) => {
+                        setCommentSearch(e.target.value);
+                        setCommentPage(1); // Reset page on search
+                      }}
+                      placeholder="جستجو در نام کاربر یا متن نظر..."
+                      className="w-full p-2.5 border border-border bg-background rounded-lg text-sm text-right"
+                    />
+
+                    {/* Comments list */}
+                    {paginatedComments.length === 0 ? (
+                      <div className="py-8 text-center text-sm text-muted-foreground border border-dashed rounded-lg">
+                        هیچ نظری یافت نشد.
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-1 gap-3 max-h-96 overflow-y-auto p-1">
+                        {paginatedComments.map((comment: any) => {
+                          const isSelected = selectedCommentsList.some((sc: any) => sc.id === comment.id);
+                          return (
+                            <div
+                              key={comment.id}
+                              onClick={() => {
+                                let updated;
+                                if (isSelected) {
+                                  updated = selectedCommentsList.filter((sc: any) => sc.id !== comment.id);
+                                } else {
+                                  const newTestimonial = {
+                                    id: comment.id,
+                                    name: comment.user?.name || "کاربر سایت",
+                                    role: comment.user?.role === "admin" ? "مدیر" : comment.user?.role === "student" ? "دانشجو" : "کاربر",
+                                    content: comment.content,
+                                    avatar: comment.user?.avatar || null,
+                                    createdAt: comment.createdAt,
+                                    rating: comment.rating || 5
+                                  };
+                                  updated = [...selectedCommentsList, newTestimonial];
+                                }
+                                setFormData({ ...formData, [field.name]: updated });
+                              }}
+                              className={`flex items-start gap-3 p-3.5 border rounded-xl cursor-pointer transition-all hover:bg-accent/10 ${
+                                isSelected ? "border-primary bg-primary/5" : "border-border"
+                              }`}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={isSelected}
+                                readOnly
+                                className="mt-1 h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary shrink-0"
+                              />
+                              <div className="flex-1 space-y-1 min-w-0">
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="font-bold text-sm text-foreground">
+                                    {comment.user?.name || "کاربر سایت"}
+                                  </span>
+                                  <div className="flex items-center gap-1.5 font-sans">
+                                    {comment.rating && (
+                                      <span className="text-xs text-yellow-500 font-bold">
+                                        {comment.rating} ★
+                                      </span>
+                                    )}
+                                    <span className="text-[10px] text-muted-foreground">
+                                      {new Date(comment.createdAt).toLocaleDateString("fa-IR")}
+                                    </span>
+                                  </div>
+                                </div>
+                                <p className="text-xs text-muted-foreground leading-relaxed break-words whitespace-pre-wrap">
+                                  {comment.content}
+                                </p>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    {/* Pagination */}
+                    {totalPages > 1 && (
+                      <div className="flex items-center justify-between pt-2 border-t font-sans">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={currentPage === 1}
+                          onClick={() => setCommentPage((p) => Math.max(1, p - 1))}
+                        >
+                          صفحه قبل
+                        </Button>
+                        <span className="text-xs text-muted-foreground">
+                          صفحه {currentPage.toLocaleString("fa-IR")} از {totalPages.toLocaleString("fa-IR")}
+                        </span>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={currentPage === totalPages}
+                          onClick={() => setCommentPage((p) => Math.min(totalPages, p + 1))}
+                        >
+                          صفحه بعد
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+
+                  <DialogFooter className="sm:justify-start gap-2 pt-2 border-t">
+                    <Button
+                      type="button"
+                      onClick={() => setIsCommentsDialogOpen(false)}
+                      className="w-full sm:w-auto"
+                    >
+                      تایید و بستن
+                    </Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
+            </div>
           </div>
         );
 

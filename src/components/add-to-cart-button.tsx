@@ -25,12 +25,12 @@ export function AddToCartButton({
   const { toast } = useToast();
   const [justAdded, setJustAdded] = useState(false);
 
-  const inCart = isInCart(item.id);
+  const inCart = item && item.id ? isInCart(item.id) : false;
 
   const handleClick = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    addItem(item);
+    if (item) addItem(item);
     setJustAdded(true);
     toast({
       title: "به سبد خرید اضافه شد",

@@ -24,6 +24,14 @@ export async function GET(request: NextRequest) {
           level: true,
           grade: true,
           category: true,
+          chapters: {
+            include: {
+              lessons: {
+                orderBy: { order: "asc" }
+              }
+            },
+            orderBy: { order: "asc" }
+          }
         },
       });
       if (!course) {
@@ -50,6 +58,14 @@ export async function GET(request: NextRequest) {
         categoryId: course.categoryId || "",
         level: course.level.name,
         levelId: course.level.id,
+        targetAudience: course.targetAudience,
+        features: course.features,
+        videoUrl: course.videoUrl,
+        gallery: course.gallery,
+        selectedComments: course.selectedComments,
+        ratingMode: course.ratingMode,
+        manualRating: course.manualRating,
+        chapters: course.chapters,
         currency,
         createdAt: course.product.createdAt,
         updatedAt: course.product.updatedAt,
@@ -160,7 +176,26 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { title, description, slug: rawSlug, instructorId, price, categoryId, levelId, duration, gradeId, thumbnail } = result.data;
+    const {
+      title,
+      description,
+      slug: rawSlug,
+      instructorId,
+      price,
+      categoryId,
+      levelId,
+      duration,
+      gradeId,
+      thumbnail,
+      targetAudience,
+      features,
+      videoUrl,
+      gallery,
+      selectedComments,
+      ratingMode,
+      manualRating,
+      chapters
+    } = result.data;
 
     // Generate slug from title if not provided
     const slug = rawSlug?.trim()
@@ -188,6 +223,13 @@ export async function POST(request: NextRequest) {
         productId: product.id,
         gradeId: gradeId || null,
         categoryId: categoryId || null,
+        targetAudience: targetAudience || null,
+        features: features ? JSON.parse(JSON.stringify(features)) : null,
+        videoUrl: videoUrl || null,
+        gallery: gallery ? JSON.parse(JSON.stringify(gallery)) : null,
+        selectedComments: selectedComments ? JSON.parse(JSON.stringify(selectedComments)) : null,
+        ratingMode: ratingMode || "approved_comments",
+        manualRating: manualRating !== undefined ? manualRating : 5.0,
       },
       include: {
         product: true,
@@ -197,6 +239,36 @@ export async function POST(request: NextRequest) {
         category: true,
       }
     });
+
+    // 3. Create Chapters and Lessons if provided
+    if (chapters && Array.isArray(chapters)) {
+      for (const ch of chapters) {
+        const createdChapter = await db.courseChapter.create({
+          data: {
+            title: ch.title,
+            description: ch.description || null,
+            order: ch.order || 0,
+            courseId: course.id,
+          }
+        });
+
+        if (ch.lessons && Array.isArray(ch.lessons)) {
+          for (const les of ch.lessons) {
+            await db.courseLesson.create({
+              data: {
+                title: les.title,
+                description: les.description || null,
+                thumbnailImage: les.thumbnailImage || null,
+                videoUrl: les.videoUrl || null,
+                duration: les.duration || 0,
+                order: les.order || 0,
+                chapterId: createdChapter.id,
+              }
+            });
+          }
+        }
+      }
+    }
 
     const currencySetting = await db.setting.findUnique({ where: { key: "currency" } });
     const currency = currencySetting?.value || "IRR";
@@ -257,7 +329,27 @@ export async function PUT(request: NextRequest) {
       );
     }
 
-    const { id, title, description, slug: rawSlug, instructorId, price, categoryId, levelId, duration, gradeId, thumbnail } = result.data;
+    const {
+      id,
+      title,
+      description,
+      slug: rawSlug,
+      instructorId,
+      price,
+      categoryId,
+      levelId,
+      duration,
+      gradeId,
+      thumbnail,
+      targetAudience,
+      features,
+      videoUrl,
+      gallery,
+      selectedComments,
+      ratingMode,
+      manualRating,
+      chapters
+    } = result.data;
 
     // Fetch existing course to get productId and current product details
     const existingCourse = await db.course.findUnique({
@@ -298,6 +390,13 @@ export async function PUT(request: NextRequest) {
         duration: duration || undefined,
         gradeId: gradeId !== undefined ? (gradeId || null) : undefined,
         categoryId: categoryId !== undefined ? (categoryId || null) : undefined,
+        targetAudience: targetAudience !== undefined ? targetAudience : undefined,
+        features: features !== undefined ? (features ? JSON.parse(JSON.stringify(features)) : null) : undefined,
+        videoUrl: videoUrl !== undefined ? videoUrl : undefined,
+        gallery: gallery !== undefined ? (gallery ? JSON.parse(JSON.stringify(gallery)) : null) : undefined,
+        selectedComments: selectedComments !== undefined ? (selectedComments ? JSON.parse(JSON.stringify(selectedComments)) : null) : undefined,
+        ratingMode: ratingMode !== undefined ? ratingMode : undefined,
+        manualRating: manualRating !== undefined ? manualRating : undefined,
       },
       include: {
         product: true,
@@ -307,6 +406,42 @@ export async function PUT(request: NextRequest) {
         category: true,
       }
     });
+
+    // 3. Update Chapters and Lessons if provided
+    if (chapters !== undefined && Array.isArray(chapters)) {
+      // Delete existing chapters (which cascade deletes lessons)
+      await db.courseChapter.deleteMany({
+        where: { courseId: id }
+      });
+
+      // Re-create chapters and lessons
+      for (const ch of chapters) {
+        const createdChapter = await db.courseChapter.create({
+          data: {
+            title: ch.title,
+            description: ch.description || null,
+            order: ch.order || 0,
+            courseId: id,
+          }
+        });
+
+        if (ch.lessons && Array.isArray(ch.lessons)) {
+          for (const les of ch.lessons) {
+            await db.courseLesson.create({
+              data: {
+                title: les.title,
+                description: les.description || null,
+                thumbnailImage: les.thumbnailImage || null,
+                videoUrl: les.videoUrl || null,
+                duration: les.duration || 0,
+                order: les.order || 0,
+                chapterId: createdChapter.id,
+              }
+            });
+          }
+        }
+      }
+    }
 
     const currencySetting = await db.setting.findUnique({ where: { key: "currency" } });
     const currency = currencySetting?.value || "IRR";
