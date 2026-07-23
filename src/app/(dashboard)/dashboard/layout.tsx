@@ -1,4 +1,5 @@
 import { auth } from "@/lib/auth";
+import Image from "next/image";
 import { db } from "@/lib/db";
 import { User as UserIcon } from "lucide-react";
 import DashboardNav from "./dashboard-nav";
@@ -19,6 +20,7 @@ export default async function DashboardLayout({
         select: {
           name: true,
           mobile: true,
+          avatar: true,
         },
       })
     : null;
@@ -74,7 +76,11 @@ export default async function DashboardLayout({
                 <div className="relative w-16 h-16 lg:w-24 lg:h-24 shrink-0 group">
                   <div className="absolute inset-0 bg-linear-to-br from-[#004e75] to-[#219ebc] rounded-full p-0.5 lg:p-1 shadow-md">
                     <div className="w-full h-full bg-white rounded-full flex items-center justify-center overflow-hidden">
-                      <UserIcon className="w-8 h-8 lg:w-12 lg:h-12 text-[#004e75]" />
+                      {user?.avatar ? (
+                        <Image src={user.avatar} alt={user.name || "کاربر"} width={96} height={96} className="w-full h-full object-cover" />
+                      ) : (
+                        <UserIcon className="w-8 h-8 lg:w-12 lg:h-12 text-[#004e75]" />
+                      )}
                     </div>
                   </div>
                 </div>

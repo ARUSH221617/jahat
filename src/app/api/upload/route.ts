@@ -6,7 +6,7 @@ export async function POST(request: Request): Promise<NextResponse> {
   try {
     const session = await auth();
 
-    if (!session?.user?.id || (session.user.role !== 'admin' && session.user.role !== 'ADMIN')) {
+    if (!session?.user?.id) {
        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
@@ -16,7 +16,8 @@ export async function POST(request: Request): Promise<NextResponse> {
       return NextResponse.json({ error: 'Filename and contentType are required' }, { status: 400 });
     }
 
-    const presignedData = await s3GetPresignedUploadUrl(filename, contentType);
+    // Prefix user uploads with user ID so we can verify ownership on GET requests
+    const presignedData = await s3GetPresignedUploadUrl(filename, contentType, session.user.id);
 
     return NextResponse.json(presignedData);
   } catch (error) {

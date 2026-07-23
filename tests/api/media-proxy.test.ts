@@ -9,11 +9,29 @@ jest.mock('@/lib/s3-storage', () => ({
   s3Get: jest.fn(),
 }));
 
+jest.mock('@/lib/auth', () => ({
+  auth: jest.fn().mockResolvedValue({ user: { id: 'mock-user-id' } }),
+}));
+
 describe('GET /api/media/[...key]', () => {
   const mockS3Get = s3Get as jest.Mock;
 
   beforeEach(() => {
     jest.clearAllMocks();
+  });
+
+  it('returns 401 if user is not authenticated', async () => {
+    const mockAuth = require('@/lib/auth').auth;
+    mockAuth.mockResolvedValueOnce(null);
+
+    const req = new NextRequest('http://localhost:3000/api/media/some-key.png');
+    const res = await GET(req, {
+      params: Promise.resolve({ key: ['some-key.png'] }),
+    });
+
+    expect(res.status).toBe(401);
+    const text = await res.text();
+    expect(text).toBe('Unauthorized');
   });
 
   it('returns 400 if key is empty', async () => {

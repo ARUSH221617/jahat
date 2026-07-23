@@ -199,10 +199,13 @@ export async function s3List(options: {
  */
 export async function s3GetPresignedUploadUrl(
   filename: string,
-  contentType: string
+  contentType: string,
+  userPrefix?: string
 ): Promise<{ uploadUrl: string; fileUrl: string; pathname: string }> {
-  const key = generateS3Key(filename);
-  
+  let key = generateS3Key(filename);
+  if (userPrefix) {
+    key = `${userPrefix}/${key}`;
+  }
   const command = new PutObjectCommand({
     Bucket: s3BucketName,
     Key: key,

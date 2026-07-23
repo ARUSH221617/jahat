@@ -1,20 +1,25 @@
 "use client";
 
 import { useState } from "react";
-import { CheckCircle, AlertCircle } from "lucide-react";
+import { CheckCircle, AlertCircle, Camera, Loader2 } from "lucide-react";
+import Image from "next/image";
+import { uploadFile } from "@/lib/upload-client";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 
 interface InitialProfile {
   name: string;
   mobile: string;
+  avatar: string;
 }
 
 export default function SettingsClient({ initialData }: { initialData: InitialProfile }) {
   const [profileForm, setProfileForm] = useState({
     name: initialData.name,
     mobile: initialData.mobile,
+    avatar: initialData.avatar,
   });
+  const [isUploading, setIsUploading] = useState(false);
   const [isUpdating, setIsUpdating] = useState(false);
   const [profileSuccess, setProfileSuccess] = useState(false);
   const [profileError, setProfileError] = useState("");
@@ -34,6 +39,7 @@ export default function SettingsClient({ initialData }: { initialData: InitialPr
         body: JSON.stringify({
           name: profileForm.name,
           mobile: profileForm.mobile,
+          avatar: profileForm.avatar,
         }),
       });
 
@@ -77,6 +83,53 @@ export default function SettingsClient({ initialData }: { initialData: InitialPr
             <p className="text-xs font-bold">{profileError}</p>
           </div>
         )}
+
+        <div className="flex flex-col items-center gap-4 pb-4 border-b border-slate-100">
+          <div className="relative w-24 h-24 rounded-full group overflow-hidden border-2 border-slate-200">
+            {profileForm.avatar ? (
+              <Image
+                src={profileForm.avatar}
+                alt="Avatar"
+                width={96}
+                height={96}
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              <div className="w-full h-full bg-slate-100 flex items-center justify-center text-slate-400">
+                <Camera className="w-8 h-8" />
+              </div>
+            )}
+            {isUploading && (
+              <div className="absolute inset-0 bg-black/50 flex items-center justify-center text-white">
+                <Loader2 className="w-6 h-6 animate-spin" />
+              </div>
+            )}
+            <label className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white text-[10px] font-bold cursor-pointer transition-opacity">
+              <span>تغییر تصویر</span>
+              <input
+                type="file"
+                accept="image/*"
+                className="hidden"
+                disabled={isUploading}
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  setIsUploading(true);
+                  try {
+                    const { url } = await uploadFile(file);
+                    setProfileForm(prev => ({ ...prev, avatar: url }));
+                    toast.success("تصویر با موفقیت بارگذاری شد");
+                  } catch (err: any) {
+                    toast.error(err.message || "خطا در بارگذاری تصویر");
+                  } finally {
+                    setIsUploading(false);
+                  }
+                }}
+              />
+            </label>
+          </div>
+          <span className="text-xs text-slate-400 font-semibold">تصویر پروفایل (فرمت‌های رایج تصویر)</span>
+        </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="space-y-1.5">

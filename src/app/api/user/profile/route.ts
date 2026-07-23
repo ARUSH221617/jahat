@@ -13,6 +13,7 @@ export async function GET() {
     select: {
       id: true,
       name: true,
+      avatar: true,
       mobile: true,
       createdAt: true,
     },
@@ -32,7 +33,7 @@ export async function PUT(request: Request) {
   }
 
   try {
-    const { name, mobile } = await request.json();
+    const { name, mobile, avatar } = await request.json();
 
     if (!mobile) {
       return NextResponse.json({ error: "شماره موبایل الزامی است" }, { status: 400 });
@@ -52,6 +53,7 @@ export async function PUT(request: Request) {
       data: {
         name,
         mobile,
+        avatar,
       },
     });
 
@@ -60,6 +62,7 @@ export async function PUT(request: Request) {
       user: {
         id: updatedUser.id,
         name: updatedUser.name,
+        avatar: updatedUser.avatar,
         mobile: updatedUser.mobile,
         createdAt: updatedUser.createdAt,
       },
