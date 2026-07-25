@@ -1,3 +1,4 @@
+import { auth } from '@/lib/auth';
 import { NextResponse } from 'next/server';
 import { s3Delete, s3Put, s3Get, getKeyFromUrl } from '@/lib/s3-storage';
 import { db } from '@/lib/db';
@@ -50,7 +51,7 @@ export async function DELETE(request: Request) {
   try {
     const session = await auth();
 
-    if (!session?.user?.id || (session.user.role !== 'admin' && session.user.role !== 'ADMIN')) {
+    if (!session?.user?.id || !['ADMIN', 'admin', 'WRITER', 'SUPER_WRITER'].includes(session.user.role)) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 

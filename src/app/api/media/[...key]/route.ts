@@ -11,9 +11,11 @@ export async function GET(
     }
 
     const key = params.key.join("/");
+    console.log("[Media API] Requested key: ", key);
 
     try {
       const s3Response = await s3Get(key);
+      console.log("[Media API] S3 response: ContentType=", s3Response.ContentType, "ContentLength=", s3Response.ContentLength);
 
       if (!s3Response.Body) {
         return new NextResponse("Not Found", { status: 404 });
@@ -35,7 +37,12 @@ export async function GET(
         "public, max-age=31536000, immutable",
       );
 
-      return new Response(s3Response.Body as any, {
+      
+      // For Next.js image proxy to work, we must pass a standard web-compatible body.
+      // Easiest and most compatible way without version-specific stream quirks:
+      const bodyBytes = await s3Response.Body.transformToByteArray();
+      const buffer = Buffer.from(bodyBytes);
+      return new Response(buffer, {
         status: 200,
         headers: responseHeaders,
       });

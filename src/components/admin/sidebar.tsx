@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { signOut } from "next-auth/react";
+import { signOut, useSession } from "next-auth/react";
 import {
   LayoutDashboard,
   Users,
@@ -38,6 +38,13 @@ interface SidebarProps extends React.HTMLAttributes<HTMLDivElement> {
 
 export function Sidebar({ className, isCollapsed = false, toggleCollapse }: SidebarProps) {
   const pathname = usePathname();
+  const sessionData = useSession();
+  const session = sessionData?.data;
+  const role = (session?.user as any)?.role?.toUpperCase() || "";
+  const isSuperWriter = role === "SUPER_WRITER";
+  const isWriter = role === "WRITER";
+  const isAdmin = role === "ADMIN" || role === "admin";
+  const isAgent = role === "AGENT";
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
 
   const toggleGroup = (groupLabel: string) => {
@@ -171,6 +178,17 @@ export function Sidebar({ className, isCollapsed = false, toggleCollapse }: Side
     },
   ];
 
+  const filteredGroups = groups.map(group => {
+    const filteredItems = group.items.filter(item => {
+      if (isAdmin) return true;
+      if ((isSuperWriter || isWriter) && (item.href === "/admin" || item.href.startsWith("/admin/blog") || item.href.startsWith("/admin/categories") || item.href.startsWith("/admin/media"))) return true;
+      if (isAgent && item.href === "/chat") return true;
+      return false;
+    });
+    return { ...group, items: filteredItems };
+  }).filter(group => group.items.length > 0);
+
+
   return (
     <div className={cn("h-full border-r bg-background flex flex-col justify-between", className)}>
       <div className={cn("py-4 flex items-center justify-between border-b shrink-0 transition-all", isCollapsed ? "px-2" : "px-4")}>
@@ -192,7 +210,7 @@ export function Sidebar({ className, isCollapsed = false, toggleCollapse }: Side
       </div>
 
       <div className={cn("flex-1 overflow-y-auto py-4 space-y-6 transition-all", isCollapsed ? "px-2" : "px-4")}>
-        {groups.map((group, groupIdx) => {
+        {filteredGroups.map((group, groupIdx) => {
           const isGroupCollapsed = !isCollapsed && collapsedGroups[group.groupLabel];
 
           return (

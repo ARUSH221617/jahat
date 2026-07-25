@@ -89,17 +89,7 @@ export async function PUT(
       ? body.slug.trim()
       : generateSlug(body.title || currentPost.title);
 
-    if (role === "WRITER") {
-      const postAction = await db.postAction.create({
-        data: {
-          action: "EDIT",
-          postId: params.id,
-          data: json,
-          userId: session.user.id,
-        }
-      });
-      return NextResponse.json(postAction, { status: 202 });
-    }
+    
 
     const post = await db.post.update({
       where: { id: params.id },

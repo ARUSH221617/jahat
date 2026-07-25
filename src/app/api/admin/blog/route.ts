@@ -97,17 +97,9 @@ export async function POST(request: NextRequest) {
       ? body.slug.trim()
       : generateSlug(body.title);
 
-    if (role === "WRITER") {
-      const postAction = await db.postAction.create({
-        data: {
-          action: "CREATE",
-          data: json,
-          userId: session.user.id,
-        }
-      });
-      return NextResponse.json(postAction, { status: 202 });
-    }
+    
 
+    const userId = request.headers.get('x-user-id') || "unknown";
     const post = await db.post.create({
       data: {
         title: body.title,
@@ -119,7 +111,7 @@ export async function POST(request: NextRequest) {
         publishedAt: body.published ? new Date() : null,
         metaTitle: body.metaTitle,
         metaDescription: body.metaDescription,
-        authorId: session.user.id,
+        authorId: userId,
         categories: {
           connect: body.categoryIds?.map(id => ({ id })) || [],
         },

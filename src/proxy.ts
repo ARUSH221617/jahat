@@ -42,7 +42,7 @@ export async function proxy(request: NextRequest) {
   );
   
   const isMediaApi = pathname.startsWith("/api/media");
-  
+
   const isOnAdmin = pathname.startsWith("/admin");
   const isOnAdminApi = pathname.startsWith("/api/admin");
   const isOnChat = pathname.startsWith("/chat");
@@ -65,7 +65,7 @@ export async function proxy(request: NextRequest) {
 
   // 5. If they are not logged in at all and try to access a protected page, redirect to login
   if (!token) {
-    if (isMediaApi) {
+    if (isMediaApi && request.method !== "GET") {
       return new NextResponse("Unauthorized", { status: 401 });
     }
     if (isProtectedPage) {
@@ -90,14 +90,14 @@ export async function proxy(request: NextRequest) {
 
   // 7. Role-based checks
   if (isOnAdminApi) {
-    const isAllowedAdminApi = isAdmin || ((isSuperWriter || isWriter) && pathname.startsWith("/api/admin/blog"));
+    const isAllowedAdminApi = isAdmin || ((isSuperWriter || isWriter) && (pathname.startsWith("/api/admin/blog") || pathname.startsWith("/api/admin/categories") || pathname.startsWith("/api/admin/media") || pathname === "/api/admin/dashboard"));
     if (!isAllowedAdminApi) {
       return new NextResponse("Unauthorized", { status: 401 });
     }
   }
 
   if (isOnAdmin) {
-    const isAllowedAdminPage = isAdmin || ((isSuperWriter || isWriter) && pathname.startsWith("/admin/blog"));
+    const isAllowedAdminPage = isAdmin || ((isSuperWriter || isWriter) && (pathname.startsWith("/admin/blog") || pathname === "/admin" || pathname === "/admin/" || pathname.startsWith("/admin/media")));
     if (!isAllowedAdminPage) {
       return NextResponse.redirect(new URL("/", request.url));
     }
@@ -109,7 +109,20 @@ export async function proxy(request: NextRequest) {
     }
   }
 
-  return NextResponse.next();
+  
+  const requestHeaders = new Headers(request.headers);
+  if (token?.id) {
+    requestHeaders.set('x-user-id', token.id as string);
+  }
+  if (token?.role) {
+    requestHeaders.set('x-user-role', token.role as string);
+  }
+
+  return NextResponse.next({
+    request: {
+      headers: requestHeaders,
+    },
+  });
 }
 
 export const config = {

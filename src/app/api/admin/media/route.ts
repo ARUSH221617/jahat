@@ -1,21 +1,20 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { s3List } from '@/lib/s3-storage';
-import { db } from '@/lib/db';
+import { NextRequest, NextResponse } from "next/server";
+import { s3List } from "@/lib/s3-storage";
+import { db } from "@/lib/db";
+
 export async function GET(request: NextRequest) {
   try {
-    const session = await auth();
-
-    if (!session?.user?.id || (session.user.role !== 'admin' && session.user.role !== 'ADMIN')) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-
     const searchParams = request.nextUrl.searchParams;
-    const limit = parseInt(searchParams.get('limit') || '50');
-    const cursor = searchParams.get('cursor') || undefined;
-    const search = searchParams.get('search') || undefined;
+    const limit = parseInt(searchParams.get("limit") || "50");
+    const cursor = searchParams.get("cursor") || undefined;
+    const search = searchParams.get("search") || undefined;
 
     // 1. List blobs with pagination and prefix search
-    const { blobs, hasMore, cursor: nextCursor } = await s3List({
+    const {
+      blobs,
+      hasMore,
+      nextCursor,
+    } = await s3List({
       limit,
       cursor,
       prefix: search,
@@ -32,12 +31,12 @@ export async function GET(request: NextRequest) {
             title: true,
             thumbnail: true,
             description: true,
-          }
-        }
+          },
+        },
       },
     });
 
-    const courses = rawCourses.map(c => ({
+    const courses = rawCourses.map((c) => ({
       id: c.id,
       title: c.product.title,
       thumbnail: c.product.thumbnail,
@@ -54,11 +53,11 @@ export async function GET(request: NextRequest) {
     });
 
     const contacts = await db.contact.findMany({
-        select: {
-            id: true,
-            message: true
-        }
-    })
+      select: {
+        id: true,
+        message: true,
+      },
+    });
 
     // 3. Check usage for each blob
     const blobsWithUsage = blobs.map((blob) => {
@@ -84,22 +83,22 @@ export async function GET(request: NextRequest) {
       // Check Testimonials
       testimonials.forEach((testimonial) => {
         if (testimonial.avatar === blobUrl) {
-            usage.count++;
-            usage.locations.push(`Testimonial Avatar: ${testimonial.name}`);
+          usage.count++;
+          usage.locations.push(`Testimonial Avatar: ${testimonial.name}`);
         }
         if (testimonial.content?.includes(blobUrl)) {
-            usage.count++;
-            usage.locations.push(`Testimonial Content: ${testimonial.name}`);
+          usage.count++;
+          usage.locations.push(`Testimonial Content: ${testimonial.name}`);
         }
       });
 
       // Check Contacts
-      contacts.forEach(contact => {
-          if (contact.message?.includes(blobUrl)) {
-              usage.count++;
-              usage.locations.push(`Contact Message: ${contact.id}`)
-          }
-      })
+      contacts.forEach((contact) => {
+        if (contact.message?.includes(blobUrl)) {
+          usage.count++;
+          usage.locations.push(`Contact Message: ${contact.id}`);
+        }
+      });
 
       return {
         ...blob,
@@ -110,16 +109,13 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       blobs: blobsWithUsage,
       hasMore,
-      nextCursor
+      nextCursor,
     });
   } catch (error) {
-    console.error('Error fetching media:', error);
+    console.error("Error fetching media:", error);
     return NextResponse.json(
-      { error: 'Internal Server Error' },
-      { status: 500 }
+      { error: "Internal Server Error" },
+      { status: 500 },
     );
   }
 }
-
-
-
