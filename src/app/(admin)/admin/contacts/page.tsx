@@ -1,9 +1,13 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { getContacts } from "@/lib/data-fetching";
 import ContactsTable from "./contacts-table";
+import { db } from "@/lib/db";
 
 export default async function AdminContactsPage() {
-  const contacts = await getContacts();
+  const contacts = await db.contact.findMany({
+    orderBy: {
+      createdAt: "desc"
+    }
+  });
   
   return (
     <div className="p-6">
