@@ -8,15 +8,13 @@ export async function GET(request: NextRequest) {
   const status = searchParams.get("Status");
   const orderId = searchParams.get("orderId");
 
-  // Get origin dynamically for redirects
-  const origin = request.nextUrl.origin || `${request.headers.get("x-forwarded-proto") || "http"}://${request.headers.get("host")}`;
+  const origin = process.env.NEXT_PUBLIC_BASE_URL || request.nextUrl.origin;
 
   try {
     if (!authority) {
       return NextResponse.redirect(`${origin}/cart/error?error=missing_authority`);
     }
 
-    // Retrieve order by ID or authority code
     const order = await db.order.findFirst({
       where: {
         OR: [
@@ -30,12 +28,10 @@ export async function GET(request: NextRequest) {
       return NextResponse.redirect(`${origin}/cart/error?error=order_not_found`);
     }
 
-    // If order was already successfully completed, just redirect to complete page
     if (order.status === "SUCCESS") {
       return NextResponse.redirect(`${origin}/cart/complete?orderId=${order.id}&refId=${order.paymentRefId || "AlreadyCompleted"}`);
     }
 
-    // Check payment gateway status parameter
     if (status !== "OK") {
       await db.order.update({
         where: { id: order.id },
@@ -57,7 +53,6 @@ export async function GET(request: NextRequest) {
       return NextResponse.redirect(`${origin}/cart/error?error=invalid_merchant_id&orderId=${order.id}`);
     }
 
-    // 2. Real ZarinPal verification flow
     try {
       const sandboxSetting = await db.setting.findUnique({
         where: { key: "zarinpalSandbox" }
@@ -76,7 +71,6 @@ export async function GET(request: NextRequest) {
         authority: authority
       });
 
-      // If verifyResponse is undefined, it means a network/TLS connection failure occurred internally
       if (!verifyResponse) {
         await db.order.update({
           where: { id: order.id },

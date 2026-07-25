@@ -1,8 +1,21 @@
 import { db } from "@/lib/db";
+import { auth } from "@/lib/auth";
+import { rateLimit } from "@/lib/rate-limit";
 import { NextRequest, NextResponse } from "next/server";
 
 export async function GET(request: NextRequest) {
   try {
+    const session = await auth();
+    if (!session?.user?.id) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const ip = request.headers.get("x-forwarded-for") || "127.0.0.1";
+    const limitResult = await rateLimit(`rate-limit:coupon-validate:${ip}`, 10, 60);
+    if (!limitResult.success) {
+      return NextResponse.json({ error: "Too Many Requests" }, { status: 429 });
+    }
+
     const { searchParams } = new URL(request.url);
     const code = searchParams.get("code")?.trim().toUpperCase();
 

@@ -23,7 +23,6 @@ export async function rateLimit(
 
     const results = await multi.exec();
     
-    // In node-redis v4/v5, multi.exec returns array of responses
     const requestCount = results[2] as unknown as number;
     const success = requestCount <= limit;
 
@@ -34,11 +33,11 @@ export async function rateLimit(
       reset: now + windowSeconds * 1000,
     };
   } catch (error) {
-    console.error("Rate limiter error, allowing request by default:", error);
+    console.error("Rate limiter error, denying request:", error);
     return {
-      success: true,
+      success: false,
       limit,
-      remaining: 1,
+      remaining: 0,
       reset: now + windowSeconds * 1000,
     };
   }

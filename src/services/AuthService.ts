@@ -1,8 +1,9 @@
 import { db } from "../lib/db";
 import BaleOTPService from "@/services/BaleOtp";
+import { randomInt } from "crypto";
 
 const OTP_EXPIRY_MINUTES = 3;
-const MAX_OTP_ATTEMPTS = 3; // Rate limit threshold for entering wrong OTP
+const MAX_OTP_ATTEMPTS = 3;
 
 export class AuthService {
   /**
@@ -12,7 +13,6 @@ export class AuthService {
     mobile: string,
     flow?: "login" | "register"
   ): Promise<{ success: boolean; message: string }> {
-    // 1. Enforce login / register existence checks if flow is provided
     const user = await db.user.findUnique({ where: { mobile } });
 
     if (flow === "login" && !user) {
@@ -23,16 +23,14 @@ export class AuthService {
       throw new Error("این شماره موبایل قبلا ثبت شده است. لطفا وارد شوید.");
     }
 
-    // 2. Generate a secure 6-digit random code
-    const code = Math.floor(100000 + Math.random() * 900000);
+    const code = randomInt(100000, 1000000);
     const expiresAt = new Date(Date.now() + OTP_EXPIRY_MINUTES * 60 * 1000);
 
-    // 3. Upsert (Create or update existing pending OTP for this mobile)
     await db.otp.upsert({
       where: { mobile },
       update: {
         code,
-        attempts: 0, // Reset attempt counter on fresh send/resend
+        attempts: 0,
         expiresAt,
         createdAt: new Date(),
       },
@@ -43,7 +41,6 @@ export class AuthService {
       },
     });
 
-    // 4. Send SMS via your BaleOtp service
     try {
       const baleOTP = new BaleOTPService();
       await baleOTP.sendOtp(mobile, code);
@@ -66,23 +63,19 @@ export class AuthService {
       throw new Error("کد تایید یافت نشد یا منقضی شده است. لطفا دوباره تلاش کنید.");
     }
 
-    // 1. Check if OTP is expired
     if (new Date() > otpRecord.expiresAt) {
       await db.otp.delete({ where: { mobile } });
       throw new Error("کد تایید منقضی شده است. لطفا کد جدید درخواست کنید.");
     }
 
-    // 2. Check for rate limit / brute force protection
     if (otpRecord.attempts >= MAX_OTP_ATTEMPTS) {
-      await db.otp.delete({ where: { mobile } }); // Force delete to clear cache
+      await db.otp.delete({ where: { mobile } });
       throw new Error(
         "تعداد تلاش‌های ناموفق بیش از حد مجاز است. لطفا کد جدید درخواست کنید.",
       );
     }
 
-    // 3. Verify Code match
     if (otpRecord.code !== code) {
-      // Increment attempts
       await db.otp.update({
         where: { mobile },
         data: { attempts: { increment: 1 } },
@@ -100,17 +93,14 @@ export class AuthService {
       );
     }
 
-    // If preVerify is true, we just confirm success but keep the OTP and don't create/retrieve the user yet.
     if (preVerify) {
       return {
         success: true,
       };
     }
 
-    // 4. Successful Verification: Delete the OTP entry
     await db.otp.delete({ where: { mobile } });
 
-    // 5. Create User if they don't exist (Register), otherwise retrieve (Login)
     let user = await db.user.findUnique({ where: { mobile } });
     let isNewUser = false;
 
@@ -118,7 +108,7 @@ export class AuthService {
       user = await db.user.create({
         data: {
           mobile,
-          role: "USER", // Default role. Admin/Writer roles can be updated manually by an admin later
+          role: "USER",
         },
       });
       isNewUser = true;

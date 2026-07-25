@@ -19,7 +19,8 @@ export async function GET() {
 
 export async function POST(request: Request) {
   const session = await auth();
-  if (!session) {
+  const isAdmin = session?.user?.role === "admin" || session?.user?.role === "ADMIN";
+  if (!session || !isAdmin) {
     return new NextResponse("Unauthorized", { status: 401 });
   }
 

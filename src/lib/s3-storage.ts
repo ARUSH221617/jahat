@@ -6,6 +6,7 @@ import {
   GetObjectCommand,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import { randomUUID } from 'crypto';
 
 const s3Endpoint = process.env.S3_ENDPOINT;
 const s3AccessKeyId = process.env.S3_ACCESS_KEY_ID;
@@ -14,7 +15,6 @@ const s3BucketName = process.env.S3_BUCKET_NAME || '';
 const s3Region = process.env.S3_REGION || 'us-east-1';
 const forcePathStyle = process.env.S3_FORCE_PATH_STYLE === 'true';
 
-// Initialize the S3 Client
 export const s3Client = new S3Client({
   endpoint: s3Endpoint,
   credentials: {
@@ -25,27 +25,18 @@ export const s3Client = new S3Client({
   forcePathStyle,
 });
 
-/**
- * Sanitizes a filename to make it safe for URLs and S3 keys.
- */
 function sanitizeFilename(filename: string): string {
   return filename
     .replace(/[^a-zA-Z0-9.-]/g, '_')
     .replace(/_{2,}/g, '_');
 }
 
-/**
- * Generates a unique key for an S3 object to prevent collisions.
- */
 export function generateS3Key(filename: string): string {
   const sanitized = sanitizeFilename(filename);
-  const uniqueId = Math.random().toString(36).substring(2, 10);
-  return `${Date.now()}-${uniqueId}-${sanitized}`;
+  const uniqueId = randomUUID();
+  return `${uniqueId}-${sanitized}`;
 }
 
-/**
- * Computes the public URL for an S3 key.
- */
 export function getPublicUrl(key: string): string {
   const publicUrlBase = process.env.S3_PUBLIC_URL || process.env.NEXT_PUBLIC_S3_PUBLIC_URL;
   if (publicUrlBase) {
@@ -55,9 +46,6 @@ export function getPublicUrl(key: string): string {
   return `/api/media/${key}`;
 }
 
-/**
- * Extracts the S3 Key from a public URL.
- */
 export function getKeyFromUrl(url: string): string {
   if (url.includes('/api/media/')) {
     const parts = url.split('/api/media/');
@@ -82,19 +70,15 @@ export function getKeyFromUrl(url: string): string {
     }
 
     if (forcePathStyle && pathname.startsWith(`/${s3BucketName}/`)) {
-      return pathname.slice(s3BucketName.length + 2); // slice "/bucket/"
+      return pathname.slice(s3BucketName.length + 2);
     }
 
     return pathname.startsWith('/') ? pathname.slice(1) : pathname;
   } catch (error) {
-    // Fallback if URL is invalid or already a key
     return url.startsWith('/') ? url.slice(1) : url;
   }
 }
 
-/**
- * Uploads a file (Buffer, ArrayBuffer, or Blob) to S3.
- */
 export async function s3Put(
   filename: string,
   body: Buffer | ArrayBuffer | Blob,
@@ -128,9 +112,6 @@ export async function s3Put(
   };
 }
 
-/**
- * Retrieves a file from S3.
- */
 export async function s3Get(key: string) {
   const command = new GetObjectCommand({
     Bucket: s3BucketName,
@@ -139,9 +120,6 @@ export async function s3Get(key: string) {
   return s3Client.send(command);
 }
 
-/**
- * Deletes a file from S3 by its public URL or S3 key.
- */
 export async function s3Delete(urlOrKey: string): Promise<void> {
   const key = getKeyFromUrl(urlOrKey);
   const command = new DeleteObjectCommand({
@@ -152,9 +130,6 @@ export async function s3Delete(urlOrKey: string): Promise<void> {
   await s3Client.send(command);
 }
 
-/**
- * Lists S3 objects matching the Vercel Blob list interface.
- */
 export async function s3List(options: {
   limit?: number;
   cursor?: string;
@@ -194,9 +169,6 @@ export async function s3List(options: {
   };
 }
 
-/**
- * Generates a presigned PUT upload URL for client-side uploads.
- */
 export async function s3GetPresignedUploadUrl(
   filename: string,
   contentType: string,
@@ -212,7 +184,6 @@ export async function s3GetPresignedUploadUrl(
     ContentType: contentType,
   });
 
-  // Presigned URL expires in 15 minutes
   const uploadUrl = await getSignedUrl(s3Client, command, { expiresIn: 900 });
   const fileUrl = getPublicUrl(key);
 

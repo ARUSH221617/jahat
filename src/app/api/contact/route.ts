@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
+import { auth } from '@/lib/auth';
 import { contactSchema } from '@/lib/validations';
 
 export async function POST(request: NextRequest) {
@@ -23,7 +24,7 @@ export async function POST(request: NextRequest) {
         email: email || null,
         phone,
         message,
-        subject: subject || 'No Subject' // Default to 'No Subject' if not provided
+        subject: subject || 'No Subject'
       },
     });
 
@@ -47,6 +48,12 @@ export async function POST(request: NextRequest) {
 
 export async function GET() {
   try {
+    const session = await auth();
+    const isAdmin = session?.user?.role === "admin" || session?.user?.role === "ADMIN";
+    if (!session || !isAdmin) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
     const contacts = await db.contact.findMany({
       orderBy: {
         createdAt: 'desc'

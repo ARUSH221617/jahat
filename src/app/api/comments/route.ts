@@ -1,4 +1,4 @@
-﻿import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { auth } from "@/lib/auth";
 
@@ -58,7 +58,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Resolve valid database user
-    let dbUser = null;
+    let dbUser: Awaited<ReturnType<typeof db.user.findUnique>> = null;
     if (session.user.id) {
       dbUser = await db.user.findUnique({
         where: { id: session.user.id },
@@ -71,15 +71,6 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    if (!dbUser && session.user.email) {
-      dbUser = await db.user.findFirst({
-        where: { email: session.user.email },
-      });
-    }
-
-    if (!dbUser) {
-      dbUser = await db.user.findFirst();
-    }
 
     if (!dbUser) {
       return NextResponse.json(

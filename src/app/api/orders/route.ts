@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { auth } from "@/lib/auth";
-import bcrypt from "bcryptjs";
 import Zarinpal from "@/lib/zarinpal";
 import { randomBytes } from "crypto";
 
@@ -9,19 +8,15 @@ import { randomBytes } from "crypto";
 export async function GET(request: NextRequest) {
   try {
     const session = await auth();
-    console.log("[DEBUG API ORDERS] GET session:", JSON.stringify(session));
     const userId = session?.user?.id;
-    console.log("[DEBUG API ORDERS] GET userId:", userId);
 
     if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    // Verify user actually exists in the database
     const userExists = await db.user.findUnique({
       where: { id: userId },
     });
-    console.log("[DEBUG API ORDERS] GET userExists:", !!userExists);
 
     if (!userExists) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -53,30 +48,24 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const session = await auth();
-    console.log("[DEBUG API ORDERS] POST session:", JSON.stringify(session));
     const userId = session?.user?.id;
-    console.log("[DEBUG API ORDERS] POST userId:", userId);
 
     if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    // Verify user actually exists in the database
     const userExists = await db.user.findUnique({
       where: { id: userId },
     });
-    console.log("[DEBUG API ORDERS] POST userExists:", !!userExists);
 
     if (!userExists) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
+    // TODO: return totalPrice,discountAmount = 0,priceAfterDiscount fields for becuse the copun code deleted after used completly
     const body = await request.json();
     const {
       items,
-      totalPrice,
-      discountAmount = 0,
-      priceAfterDiscount,
       couponCode = null,
       firstName,
       lastName,
@@ -92,11 +81,55 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // Server-side price calculation: fetch actual prices from DB
+    const productIds = items.map((item: any) => item.id);
+    const products = await db.product.findMany({
+      where: { id: { in: productIds } },
+    });
+
+    const productMap = new Map(products.map((p) => [p.id, p]));
+
+    let totalPrice = 0;
+    const resolvedItems: Array<{ productId: string; quantity: number; price: number }> = [];
+
+    for (const item of items) {
+      const product = productMap.get(item.id);
+      if (!product) {
+        return NextResponse.json(
+          { error: `محصول با شناسه ${item.id} یافت نشد.` },
+          { status: 400 },
+        );
+      }
+      const quantity = item.quantity || 1;
+      totalPrice += product.price * quantity;
+      resolvedItems.push({
+        productId: product.id,
+        quantity,
+        price: product.price,
+      });
+    }
+
+    // Server-side discount calculation
+    let discountAmount = 0;
+    if (couponCode) {
+      const coupon = await db.coupon.findUnique({
+        where: { code: couponCode.trim().toUpperCase() },
+      });
+
+      if (coupon && coupon.active
+        && (!coupon.expiresAt || new Date(coupon.expiresAt) >= new Date())
+        && (coupon.maxUses === null || coupon.uses < coupon.maxUses)) {
+        discountAmount = Math.floor(totalPrice * (coupon.discountPercent / 100));
+      }
+    }
+
+    const priceAfterDiscount = Math.max(0, totalPrice - discountAmount);
+
     // Check if ZarinPal is active in settings
     const activeSetting = await db.setting.findUnique({
       where: { key: "zarinpalActive" },
     });
-    if (activeSetting && activeSetting.value === "false") {
+    if (activeSetting && activeSetting.value === "false" && priceAfterDiscount > 0) {
       return NextResponse.json(
         {
           error:
@@ -108,21 +141,16 @@ export async function POST(request: NextRequest) {
 
     // Get origin/host dynamically for callback URL
     const origin =
+      process.env.NEXT_PUBLIC_BASE_URL ||
       request.nextUrl.origin ||
       `${request.headers.get("x-forwarded-proto") || "http"}://${request.headers.get("host")}`;
 
-    // Create the Order in PENDING status first; generate trackingCode server-side
     const generateTrackingCode = (len = 8) => {
       const chars =
         "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
       let out = "";
-      try {
-        const rb = randomBytes(len);
-        for (let i = 0; i < len; i++) out += chars[rb[i] % chars.length];
-      } catch (e) {
-        for (let i = 0; i < len; i++)
-          out += chars[Math.floor(Math.random() * chars.length)];
-      }
+      const rb = randomBytes(len);
+      for (let i = 0; i < len; i++) out += chars[rb[i] % chars.length];
       return `JHT-${out}`;
     };
 
@@ -140,43 +168,33 @@ export async function POST(request: NextRequest) {
           phone,
           email,
           address,
-          status: priceAfterDiscount <= 0 ? "SUCCESS" : "PENDING", // If free, mark as SUCCESS
+          status: priceAfterDiscount <= 0 ? "SUCCESS" : "PENDING",
         },
       });
 
-      // Create order items
-      for (const item of items) {
-        let productId = item.id;
-
-        const productExists = await tx.product.findUnique({
-          where: { id: productId },
-        });
-
-        if (!productExists) {
-          const firstProduct = await tx.product.findFirst();
-          if (firstProduct) {
-            productId = firstProduct.id;
-          } else {
-            throw new Error(
-              `Product with ID ${item.id} not found in database.`,
-            );
-          }
-        }
-
+      for (const item of resolvedItems) {
         await tx.orderItem.create({
           data: {
             orderId: order.id,
-            productId: productId,
-            quantity: item.quantity || 1,
-            price: item.price || 0,
+            productId: item.productId,
+            quantity: item.quantity,
+            price: item.price,
           },
+        });
+      }
+
+      // Increment coupon usage inside the transaction
+      if (couponCode && discountAmount > 0) {
+        await tx.coupon.update({
+          where: { code: couponCode.trim().toUpperCase() },
+          data: { uses: { increment: 1 } },
         });
       }
 
       return order;
     });
 
-    // If order is free, immediately complete it without redirecting to Zarinpal gateway
+    // If order is free, immediately complete it
     if (priceAfterDiscount <= 0) {
       return NextResponse.json(
         { redirectUrl: `/cart/complete?orderId=${newOrder.id}&refId=FREE` },
@@ -204,7 +222,6 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 2. Real ZarinPal gateway flow
     try {
       const sandboxSetting = await db.setting.findUnique({
         where: { key: "zarinpalSandbox" },
@@ -225,7 +242,6 @@ export async function POST(request: NextRequest) {
         currency: "IRT",
       });
 
-      // If paymentResponse is undefined, it means a network/TLS connection failure occurred internally
       if (!paymentResponse) {
         await db.order.update({
           where: { id: newOrder.id },
@@ -250,7 +266,6 @@ export async function POST(request: NextRequest) {
             .replace("payment.zarinpal.com", "sandbox.zarinpal.com");
         }
 
-        // Save real authority code in DB
         await db.order.update({
           where: { id: newOrder.id },
           data: { authority },
@@ -262,7 +277,6 @@ export async function POST(request: NextRequest) {
           zarinpal.translateError(paymentResponse) ||
           "خطا در برقراری ارتباط با درگاه پرداخت";
 
-        // Update status to FAILED in DB
         await db.order.update({
           where: { id: newOrder.id },
           data: { status: "FAILED" },
@@ -273,7 +287,6 @@ export async function POST(request: NextRequest) {
     } catch (paymentError: any) {
       console.error("Zarinpal API Error:", paymentError);
 
-      // Fallback update to FAILED
       await db.order.update({
         where: { id: newOrder.id },
         data: { status: "FAILED" },
