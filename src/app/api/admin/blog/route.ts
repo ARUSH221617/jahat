@@ -1,4 +1,3 @@
-import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -20,11 +19,7 @@ const postCreateSchema = z.object({
 
 export async function GET(request: NextRequest) {
   try {
-    const session = await auth();
-    const role = session?.user?.role?.toUpperCase();
-    if (!session || (role !== "ADMIN" && role !== "SUPER_WRITER" && role !== "WRITER")) {
-      return new NextResponse("Unauthorized", { status: 401 });
-    }
+    
 
     const { searchParams } = new URL(request.url);
     const page = parseInt(searchParams.get("page") || "1");
@@ -77,11 +72,7 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const session = await auth();
-    const role = session?.user?.role?.toUpperCase();
-    if (!session || (role !== "ADMIN" && role !== "SUPER_WRITER" && role !== "WRITER")) {
-      return new NextResponse("Unauthorized", { status: 401 });
-    }
+    
 
     const json = await request.json();
     const body = postCreateSchema.parse(json);
@@ -147,5 +138,9 @@ export async function POST(request: NextRequest) {
     return new NextResponse("Internal Error", { status: 500 });
   }
 }
+
+
+
+
 
 

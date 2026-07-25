@@ -1,5 +1,4 @@
 import { db } from '@/lib/db';
-import { auth } from '@/lib/auth';
 import { NextRequest, NextResponse } from 'next/server';
 import { testimonialSchema, testimonialUpdateSchema } from '@/lib/validations';
 
@@ -161,3 +160,6 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ error: 'Failed to delete testimonial' }, { status: 500 });
   }
 }
+
+
+

@@ -1,14 +1,9 @@
-import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { NextRequest, NextResponse } from "next/server";
 
 export async function GET(request: NextRequest) {
   try {
-    const session = await auth();
-    const role = session?.user?.role?.toUpperCase();
-    if (!session || (role !== "ADMIN" && role !== "SUPER_WRITER")) {
-      return new NextResponse("Unauthorized", { status: 401 });
-    }
+    
 
     const { searchParams } = new URL(request.url);
     const page = parseInt(searchParams.get("page") || "1");
@@ -53,3 +48,7 @@ export async function GET(request: NextRequest) {
     return new NextResponse("Internal Error", { status: 500 });
   }
 }
+
+
+
+

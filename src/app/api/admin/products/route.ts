@@ -1,4 +1,3 @@
-import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { NextRequest, NextResponse } from "next/server";
 import { productSchema } from "@/lib/validations";
@@ -162,3 +161,6 @@ export async function POST(request: NextRequest) {
     return new NextResponse("Internal Error", { status: 500 });
   }
 }
+
+
+

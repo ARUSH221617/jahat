@@ -1,14 +1,10 @@
-import { auth } from "@/lib/auth";
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import Zarinpal from "@/lib/zarinpal";
 
 export async function POST(request: NextRequest) {
   try {
-    const session = await auth();
-    if (!session || (session.user.role !== "admin" && session.user.role !== "ADMIN")) {
-      return new NextResponse("Unauthorized", { status: 401 });
-    }
+    
 
     const { merchantId } = await request.json();
 
@@ -88,3 +84,6 @@ export async function POST(request: NextRequest) {
     return new NextResponse("Internal Error", { status: 500 });
   }
 }
+
+
+

@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { auth } from "@/lib/auth";
 import { podcastSchema, podcastUpdateSchema } from "@/lib/validations";
 import { generateSlug } from "@/lib/utils";
 
@@ -298,3 +297,6 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ error: "Failed to delete podcast" }, { status: 500 });
   }
 }
+
+
+

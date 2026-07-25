@@ -1,4 +1,3 @@
-import { auth } from "@/lib/auth";
 import { getMyProvider } from "@/lib/ai/providers";
 import { generateText } from "ai";
 import { saveChat, saveMessages } from "@/lib/db/queries";
@@ -181,3 +180,6 @@ Requirements:
     return Response.json({ error: error.message || "Failed to generate AI response" }, { status: 500 });
   }
 }
+
+
+

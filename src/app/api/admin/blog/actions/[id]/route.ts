@@ -1,4 +1,3 @@
-import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { NextRequest, NextResponse } from "next/server";
 import { generateSlug } from "@/lib/utils";
@@ -9,11 +8,7 @@ export async function POST(
 ) {
   const params = await props.params;
   try {
-    const session = await auth();
-    const role = session?.user?.role?.toUpperCase();
-    if (!session || (role !== "ADMIN" && role !== "SUPER_WRITER")) {
-      return new NextResponse("Unauthorized", { status: 401 });
-    }
+    
 
     const { action } = await request.json(); // "APPROVE" or "REJECT"
     if (action !== "APPROVE" && action !== "REJECT") {
@@ -126,4 +121,7 @@ export async function POST(
     return new NextResponse("Internal Error", { status: 500 });
   }
 }
+
+
+
 

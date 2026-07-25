@@ -1,4 +1,3 @@
-import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -11,10 +10,7 @@ export async function GET(
     const params = await props.params;
     const { id } = params;
 
-    const session = await auth();
-    if (!session || (session.user.role !== "admin" && session.user.role !== "ADMIN")) {
-      return new NextResponse("Unauthorized", { status: 401 });
-    }
+    
 
     const order = await db.order.findUnique({
       where: { id },
@@ -56,10 +52,7 @@ export async function PATCH(
     const params = await props.params;
     const { id } = params;
 
-    const session = await auth();
-    if (!session || (session.user.role !== "admin" && session.user.role !== "ADMIN")) {
-      return new NextResponse("Unauthorized", { status: 401 });
-    }
+    
 
     const json = await request.json();
     const body = transactionUpdateSchema.parse(json);
@@ -94,10 +87,7 @@ export async function DELETE(
     const params = await props.params;
     const { id } = params;
 
-    const session = await auth();
-    if (!session || (session.user.role !== "admin" && session.user.role !== "ADMIN")) {
-      return new NextResponse("Unauthorized", { status: 401 });
-    }
+    
 
     await db.order.delete({
       where: { id },
@@ -109,3 +99,5 @@ export async function DELETE(
     return new NextResponse("Internal Error", { status: 500 });
   }
 }
+
+

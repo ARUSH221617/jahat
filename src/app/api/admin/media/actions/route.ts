@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
 import { s3Delete, s3Put, s3Get, getKeyFromUrl } from '@/lib/s3-storage';
 import { db } from '@/lib/db';
-import { auth } from '@/lib/auth';
 import sharp from 'sharp';
 
 async function downloadFile(url: string): Promise<{ buffer: Buffer; contentType: string }> {
@@ -215,3 +214,6 @@ async function updateDatabaseReferences(oldUrl: string, newUrl: string) {
         })
     }
 }
+
+
+

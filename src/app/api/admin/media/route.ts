@@ -1,8 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { s3List } from '@/lib/s3-storage';
 import { db } from '@/lib/db';
-import { auth } from '@/lib/auth';
-
 export async function GET(request: NextRequest) {
   try {
     const session = await auth();
@@ -122,3 +120,6 @@ export async function GET(request: NextRequest) {
     );
   }
 }
+
+
+

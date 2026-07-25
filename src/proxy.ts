@@ -42,6 +42,16 @@ export async function proxy(request: NextRequest) {
   );
   
   const isMediaApi = pathname.startsWith("/api/media");
+  
+  const isOnAdmin = pathname.startsWith("/admin");
+  const isOnAdminApi = pathname.startsWith("/api/admin");
+  const isOnChat = pathname.startsWith("/chat");
+  
+  const role = (token?.role as string)?.toUpperCase();
+  const isAdmin = role === "ADMIN";
+  const isSuperWriter = role === "SUPER_WRITER";
+  const isWriter = role === "WRITER";
+  const isAgent = role === "AGENT";
 
   // 3. Check if the user is visiting a sign-out page
   const isSignOutPage =
@@ -72,7 +82,31 @@ export async function proxy(request: NextRequest) {
 
   // 6. If they ARE logged in, redirect away from login/register to home
   if (isLoggedIn && isAuthPage) {
+    if (isAdmin) {
+      return NextResponse.redirect(new URL("/admin", request.url));
+    }
     return NextResponse.redirect(new URL("/", request.url));
+  }
+
+  // 7. Role-based checks
+  if (isOnAdminApi) {
+    const isAllowedAdminApi = isAdmin || ((isSuperWriter || isWriter) && pathname.startsWith("/api/admin/blog"));
+    if (!isAllowedAdminApi) {
+      return new NextResponse("Unauthorized", { status: 401 });
+    }
+  }
+
+  if (isOnAdmin) {
+    const isAllowedAdminPage = isAdmin || ((isSuperWriter || isWriter) && pathname.startsWith("/admin/blog"));
+    if (!isAllowedAdminPage) {
+      return NextResponse.redirect(new URL("/", request.url));
+    }
+  }
+
+  if (isOnChat) {
+    if (!isAdmin && !isAgent) {
+      return NextResponse.redirect(new URL("/", request.url));
+    }
   }
 
   return NextResponse.next();
@@ -95,4 +129,6 @@ export const config = {
     "/((?!_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt).*)",
   ],
 };
+
+
 

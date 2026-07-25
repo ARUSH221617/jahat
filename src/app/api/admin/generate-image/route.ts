@@ -1,4 +1,3 @@
-import { auth } from "@/lib/auth";
 import { generateImage } from "@/lib/ai/generate-image";
 
 export async function POST(req: Request) {
@@ -27,3 +26,6 @@ export async function POST(req: Request) {
     return Response.json({ error: error.message || "Failed to generate image" }, { status: 500 });
   }
 }
+
+
+

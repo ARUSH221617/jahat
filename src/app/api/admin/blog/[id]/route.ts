@@ -1,4 +1,3 @@
-import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -24,11 +23,7 @@ export async function GET(
 ) {
   const params = await props.params;
   try {
-    const session = await auth();
-    const role = session?.user?.role?.toUpperCase();
-    if (!session || (role !== "ADMIN" && role !== "SUPER_WRITER" && role !== "WRITER")) {
-      return new NextResponse("Unauthorized", { status: 401 });
-    }
+    
 
     const post = await db.post.findUnique({
       where: { id: params.id },
@@ -55,11 +50,7 @@ export async function PUT(
 ) {
   const params = await props.params;
   try {
-    const session = await auth();
-    const role = session?.user?.role?.toUpperCase();
-    if (!session || (role !== "ADMIN" && role !== "SUPER_WRITER" && role !== "WRITER")) {
-      return new NextResponse("Unauthorized", { status: 401 });
-    }
+    
 
     const json = await request.json();
     const body = postUpdateSchema.parse(json);
@@ -149,11 +140,7 @@ export async function DELETE(
 ) {
   const params = await props.params;
   try {
-    const session = await auth();
-    const role = session?.user?.role?.toUpperCase();
-    if (!session || role !== "ADMIN") {
-      return new NextResponse("Unauthorized", { status: 401 });
-    }
+    
 
     await db.post.delete({
       where: { id: params.id },
@@ -165,4 +152,7 @@ export async function DELETE(
     return new NextResponse("Internal Error", { status: 500 });
   }
 }
+
+
+
 

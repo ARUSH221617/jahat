@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { auth } from "@/lib/auth";
 import { courseSchema, courseUpdateSchema } from "@/lib/validations";
 import { generateSlug } from "@/lib/utils";
 
@@ -526,3 +525,6 @@ export async function DELETE(request: NextRequest) {
     });
   }
 }
+
+
+
