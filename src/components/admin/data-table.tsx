@@ -117,7 +117,7 @@ interface DataTableProps<T> {
  * @param {DataTableProps<T>} props - The component props.
  * @returns {JSX.Element} The rendered data table.
  */
-export function DataTable<T extends { id: string }>({
+function DataTableInner<T extends { id: string }>({
   title,
   columns,
   filters = [],
@@ -525,3 +525,12 @@ export function DataTable<T extends { id: string }>({
     </div>
   );
 }
+
+export function DataTable<T extends { id: string }>(props: DataTableProps<T>) {
+  return (
+    <React.Suspense fallback={<div>Loading table...</div>}>
+      <DataTableInner {...props} />
+    </React.Suspense>
+  );
+}
+
