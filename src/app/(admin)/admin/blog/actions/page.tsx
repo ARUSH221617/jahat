@@ -146,41 +146,41 @@ export default function BlogActionsPage() {
       />
 
       <Dialog open={isViewOpen} onOpenChange={setIsViewOpen}>
-        <DialogContent className="max-w-3xl max-h-[90vh] flex flex-col p-6">
-          <DialogHeader>
-            <DialogTitle>Proposed Blog Post Preview</DialogTitle>
+        <DialogContent className="max-w-3xl max-h-[90vh] flex flex-col p-6" dir="rtl">
+          <DialogHeader className="text-right">
+            <DialogTitle>پیش‌نمایش نوشته پیشنهادی وبلاگ</DialogTitle>
             <DialogDescription>
-              Review the writer's proposed post content and meta fields before approval.
+              محتوا و فیلدهای متای پیشنهادی نویسنده را قبل از تایید بررسی کنید.
             </DialogDescription>
           </DialogHeader>
 
           {selectedAction && (
-            <div className="flex-1 space-y-6 overflow-y-auto pr-2 mt-4 text-left">
+            <div className="flex-1 space-y-6 overflow-y-auto pl-2 mt-4 text-right">
               {/* Meta information */}
               <div className="grid grid-cols-2 gap-4 text-xs bg-slate-50 dark:bg-slate-900 p-3 rounded-lg border">
                 <div>
-                  <span className="font-semibold text-slate-500 block">Writer:</span>
+                  <span className="font-semibold text-slate-500 block">نویسنده:</span>
                   <span className="text-slate-800 dark:text-slate-200 font-medium">
-                    {selectedAction.user?.name || "Unknown"}{" "}
+                    {selectedAction.user?.name || "ناشناس"}{" "}
                     {selectedAction.user?.mobile && `(${selectedAction.user.mobile})`}
                   </span>
                 </div>
                 <div>
-                  <span className="font-semibold text-slate-500 block">Proposed Action:</span>
+                  <span className="font-semibold text-slate-500 block">عملیات پیشنهادی:</span>
                   <span className="text-slate-800 dark:text-slate-200 font-mono font-medium">
                     {selectedAction.action}
                   </span>
                 </div>
                 <div>
-                  <span className="font-semibold text-slate-500 block">Created At:</span>
+                  <span className="font-semibold text-slate-500 block">تاریخ ایجاد:</span>
                   <span className="text-slate-800 dark:text-slate-200">
-                    {new Date(selectedAction.createdAt).toLocaleString()}
+                    {new Date(selectedAction.createdAt).toLocaleString("fa-IR")}
                   </span>
                 </div>
                 <div>
-                  <span className="font-semibold text-slate-500 block">Publish Status:</span>
+                  <span className="font-semibold text-slate-500 block">وضعیت انتشار:</span>
                   <span className="text-slate-800 dark:text-slate-200">
-                    {postData.published ? "Publish immediately" : "Draft"}
+                    {postData.published ? "انتشار فوری" : "پیش‌نویس"}
                   </span>
                 </div>
               </div>
@@ -188,7 +188,7 @@ export default function BlogActionsPage() {
               {/* Featured Image */}
               {postData.featuredImage && (
                 <div>
-                  <span className="text-xs font-semibold text-slate-500 block mb-1">Featured Image:</span>
+                  <span className="text-xs font-semibold text-slate-500 block mb-1">تصویر شاخص:</span>
                   <img
                     src={postData.featuredImage}
                     alt="Featured preview"
@@ -199,18 +199,20 @@ export default function BlogActionsPage() {
 
               {/* Title & Slug */}
               <div>
-                <span className="text-xs font-semibold text-slate-500 block">Title:</span>
+                <span className="text-xs font-semibold text-slate-500 block">عنوان:</span>
                 <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">{postData.title}</h3>
                 {postData.slug && (
-                  <span className="text-xs text-slate-400 font-mono block mt-0.5">/{postData.slug}</span>
+                  <span className="text-xs text-slate-400 font-mono block mt-0.5" dir="ltr" style={{ textAlign: "right" }}>
+                    /{postData.slug}
+                  </span>
                 )}
               </div>
 
               {/* Excerpt */}
               {postData.excerpt && (
                 <div>
-                  <span className="text-xs font-semibold text-slate-500 block">Excerpt:</span>
-                  <p className="text-sm text-slate-600 dark:text-slate-400 italic bg-slate-50/50 p-2.5 rounded border-l-2 border-slate-450">
+                  <span className="text-xs font-semibold text-slate-500 block">چکیده:</span>
+                  <p className="text-sm text-slate-600 dark:text-slate-400 italic bg-slate-50/50 p-2.5 rounded border-r-2 border-slate-450">
                     {postData.excerpt}
                   </p>
                 </div>
@@ -218,7 +220,7 @@ export default function BlogActionsPage() {
 
               {/* Content */}
               <div>
-                <span className="text-xs font-semibold text-slate-500 block mb-1">Content:</span>
+                <span className="text-xs font-semibold text-slate-500 block mb-1">محتوا:</span>
                 <div
                   className="prose prose-sm dark:prose-invert max-w-none text-slate-800 dark:text-slate-200 border p-4 rounded-lg bg-white dark:bg-slate-950 overflow-x-auto"
                   dangerouslySetInnerHTML={{ __html: postData.content || "" }}
@@ -228,7 +230,7 @@ export default function BlogActionsPage() {
               {/* Categories & Tags */}
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <span className="text-xs font-semibold text-slate-500 block">Categories:</span>
+                  <span className="text-xs font-semibold text-slate-500 block">دسته‌بندی‌ها:</span>
                   <div className="flex flex-wrap gap-1 mt-1">
                     {postData.categoryIds && postData.categoryIds.length > 0 ? (
                       postData.categoryIds.map((catId: string) => {
@@ -243,12 +245,12 @@ export default function BlogActionsPage() {
                         );
                       })
                     ) : (
-                      <span className="text-xs text-slate-400">None</span>
+                      <span className="text-xs text-slate-400">بدون دسته‌بندی</span>
                     )}
                   </div>
                 </div>
                 <div>
-                  <span className="text-xs font-semibold text-slate-500 block">Tags:</span>
+                  <span className="text-xs font-semibold text-slate-500 block">برچسب‌ها:</span>
                   <div className="flex flex-wrap gap-1 mt-1">
                     {postData.tags ? (
                       postData.tags.split(",").map((tag: string) => (
@@ -260,7 +262,7 @@ export default function BlogActionsPage() {
                         </span>
                       ))
                     ) : (
-                      <span className="text-xs text-slate-400">None</span>
+                      <span className="text-xs text-slate-400">بدون برچسب</span>
                     )}
                   </div>
                 </div>
@@ -269,15 +271,15 @@ export default function BlogActionsPage() {
               {/* SEO Meta */}
               {(postData.metaTitle || postData.metaDescription) && (
                 <div className="bg-slate-50 dark:bg-slate-900 p-3 rounded-lg border text-xs space-y-2">
-                  <span className="font-semibold text-slate-600 dark:text-slate-400 block">SEO Meta Information:</span>
+                  <span className="font-semibold text-slate-600 dark:text-slate-400 block">اطلاعات سئو (SEO Meta):</span>
                   {postData.metaTitle && (
                     <div>
-                      <span className="font-semibold text-slate-500">Meta Title:</span> {postData.metaTitle}
+                      <span className="font-semibold text-slate-500">عنوان متا:</span> {postData.metaTitle}
                     </div>
                   )}
                   {postData.metaDescription && (
                     <div>
-                      <span className="font-semibold text-slate-500">Meta Description:</span> {postData.metaDescription}
+                      <span className="font-semibold text-slate-500">توضیحات متا:</span> {postData.metaDescription}
                     </div>
                   )}
                 </div>
@@ -285,9 +287,9 @@ export default function BlogActionsPage() {
             </div>
           )}
 
-          <DialogFooter className="mt-6 flex justify-end gap-2 border-t pt-4">
+          <DialogFooter className="mt-6 flex flex-row-reverse justify-end gap-2 border-t pt-4">
             <Button variant="outline" onClick={() => setIsViewOpen(false)}>
-              Close
+              بستن
             </Button>
             {selectedAction && selectedAction.status === "PENDING" && (
               <>
@@ -295,13 +297,13 @@ export default function BlogActionsPage() {
                   className="bg-emerald-600 hover:bg-emerald-700 text-white"
                   onClick={() => handleAction(selectedAction.id, "APPROVE")}
                 >
-                  Approve
+                  تایید نوشته
                 </Button>
                 <Button
                   variant="destructive"
                   onClick={() => handleAction(selectedAction.id, "REJECT")}
                 >
-                  Reject
+                  رد نوشته
                 </Button>
               </>
             )}
