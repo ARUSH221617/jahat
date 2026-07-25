@@ -1,9 +1,9 @@
 import { generateImage } from "@/lib/ai/generate-image";
 
 export async function POST(req: Request) {
-  const session = await auth();
-  if (!session?.user || (session.user.role !== "admin" && session.user.role !== "ADMIN")) {
-    return Response.json({ error: "Unauthorized: Admin access required" }, { status: 401 });
+  const userRole = (req.headers.get("x-user-role") || "").toUpperCase();
+  if (userRole !== "ADMIN" && userRole !== "SUPER_WRITER" && userRole !== "WRITER") {
+    return Response.json({ error: "Unauthorized: Staff access required" }, { status: 401 });
   }
 
   let body;

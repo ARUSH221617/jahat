@@ -2,9 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 export async function GET(request: NextRequest) {
   try {
-    const session = await auth();
+    const userRole = request.headers.get("x-user-role");
 
-    if (!session?.user?.id || (session.user.role !== 'admin' && session.user.role !== 'ADMIN')) {
+    if (!userRole) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 

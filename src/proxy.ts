@@ -1,6 +1,8 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { getToken } from "next-auth/jwt";
 import { guestRegex, isDevelopmentEnvironment } from "@/lib/constants";
+import { getPermissions } from "@/lib/permissions";
+import type { PermissionKey } from "@/lib/permissions";
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -49,8 +51,6 @@ export async function proxy(request: NextRequest) {
   
   const role = (token?.role as string)?.toUpperCase();
   const isAdmin = role === "ADMIN";
-  const isSuperWriter = role === "SUPER_WRITER";
-  const isWriter = role === "WRITER";
   const isAgent = role === "AGENT";
 
   // 3. Check if the user is visiting a sign-out page
@@ -88,18 +88,34 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL("/", request.url));
   }
 
-  // 7. Role-based checks
-  if (isOnAdminApi) {
-    const isAllowedAdminApi = isAdmin || ((isSuperWriter || isWriter) && (pathname.startsWith("/api/admin/blog") || pathname.startsWith("/api/admin/categories") || pathname.startsWith("/api/admin/media") || pathname === "/api/admin/dashboard"));
-    if (!isAllowedAdminApi) {
-      return new NextResponse("Unauthorized", { status: 401 });
-    }
-  }
+  // 7. Role-based checks using dynamic permissions
+  if (isOnAdminApi || isOnAdmin) {
+    if (isAdmin) {
+      // Admin always passes
+    } else if (isAgent) {
+      // Agent only gets chat
+      if (isOnAdminApi || isOnAdmin) {
+        return isOnAdminApi
+          ? new NextResponse("Unauthorized", { status: 401 })
+          : NextResponse.redirect(new URL("/", request.url));
+      }
+    } else if (role) {
+      // WRITER / SUPER_WRITER — check dynamic permissions
+      const perms = await getPermissions();
+      const rolePerms = perms[role] || {};
 
-  if (isOnAdmin) {
-    const isAllowedAdminPage = isAdmin || ((isSuperWriter || isWriter) && (pathname.startsWith("/admin/blog") || pathname === "/admin" || pathname === "/admin/" || pathname.startsWith("/admin/media")));
-    if (!isAllowedAdminPage) {
-      return NextResponse.redirect(new URL("/", request.url));
+      const hasPerm = (key: PermissionKey) => rolePerms[key] === true;
+
+      const allowed = isRouteAllowed(pathname, isOnAdminApi, hasPerm);
+      if (!allowed) {
+        return isOnAdminApi
+          ? new NextResponse("Unauthorized", { status: 401 })
+          : NextResponse.redirect(new URL("/", request.url));
+      }
+    } else {
+      return isOnAdminApi
+        ? new NextResponse("Unauthorized", { status: 401 })
+        : NextResponse.redirect(new URL("/", request.url));
     }
   }
 
@@ -125,6 +141,127 @@ export async function proxy(request: NextRequest) {
   });
 }
 
+function isRouteAllowed(
+  pathname: string,
+  isApi: boolean,
+  hasPerm: (key: PermissionKey) => boolean
+): boolean {
+  // Dashboard page always allowed for any staff role
+  if (pathname === "/admin" || pathname === "/admin/") return true;
+  if (pathname === "/api/admin/dashboard") return true;
+
+  // Blog routes
+  if (isApi && pathname.startsWith("/api/admin/blog/actions")) {
+    return hasPerm("blog.approveActions");
+  }
+  if (isApi && pathname.startsWith("/api/admin/blog")) {
+    return hasPerm("blog.create") || hasPerm("blog.edit");
+  }
+  if (!isApi && pathname.startsWith("/admin/blog/actions")) {
+    return hasPerm("blog.approveActions");
+  }
+  if (!isApi && pathname.startsWith("/admin/blog")) {
+    return hasPerm("blog.create") || hasPerm("blog.edit");
+  }
+
+  // Categories (used by blog form)
+  if (pathname.startsWith("/api/admin/categories")) {
+    return hasPerm("blog.create") || hasPerm("blog.edit");
+  }
+
+  // Media
+  if (pathname.startsWith("/api/admin/media") || pathname.startsWith("/admin/media")) {
+    return hasPerm("media.access");
+  }
+
+  // Courses
+  if (pathname.startsWith("/api/admin/courses") || pathname.startsWith("/admin/courses") ||
+      pathname.startsWith("/api/admin/course-categories") ||
+      pathname.startsWith("/api/admin/course-grades") ||
+      pathname.startsWith("/api/admin/course-levels")) {
+    return hasPerm("courses.access");
+  }
+
+  // Books
+  if (pathname.startsWith("/api/admin/books") || pathname.startsWith("/admin/books") ||
+      pathname.startsWith("/api/admin/book-categories")) {
+    return hasPerm("books.access");
+  }
+
+  // Podcasts
+  if (pathname.startsWith("/api/admin/podcasts") || pathname.startsWith("/admin/podcasts") ||
+      pathname.startsWith("/api/admin/podcast-categories")) {
+    return hasPerm("podcasts.access");
+  }
+
+  // Products
+  if (pathname.startsWith("/api/admin/products") || pathname.startsWith("/admin/products") ||
+      pathname.startsWith("/api/admin/product-categories") ||
+      pathname.startsWith("/api/admin/product-tags")) {
+    return hasPerm("products.access");
+  }
+
+  // Coupons
+  if (pathname.startsWith("/api/admin/coupons") || pathname.startsWith("/admin/coupons")) {
+    return hasPerm("coupons.access");
+  }
+
+  // Transactions
+  if (pathname.startsWith("/api/admin/transactions") || pathname.startsWith("/admin/transactions")) {
+    return hasPerm("transactions.access");
+  }
+
+  // Users
+  if (pathname.startsWith("/api/admin/users") || pathname.startsWith("/admin/users")) {
+    return hasPerm("users.access");
+  }
+
+  // Notifications
+  if (pathname.startsWith("/api/admin/notifications") || pathname.startsWith("/admin/notifications")) {
+    return hasPerm("notifications.access");
+  }
+
+  // Contacts
+  if (pathname.startsWith("/api/admin/contacts") || pathname.startsWith("/admin/contacts")) {
+    return hasPerm("contacts.access");
+  }
+
+  // Testimonials
+  if (pathname.startsWith("/api/admin/testimonials") || pathname.startsWith("/admin/testimonials")) {
+    return hasPerm("testimonials.access");
+  }
+
+  // Settings
+  if (pathname.startsWith("/api/admin/settings") || pathname.startsWith("/admin/settings")) {
+    return hasPerm("settings.access");
+  }
+
+  // Certificates
+  if (pathname.startsWith("/api/admin/certificates")) {
+    return hasPerm("courses.access") || hasPerm("users.access");
+  }
+
+  // Comments
+  if (pathname.startsWith("/api/admin/comments")) {
+    return hasPerm("blog.edit") || hasPerm("blog.create");
+  }
+
+  // AI Fill & Generate Image
+  if (pathname.startsWith("/api/admin/ai-fill") || pathname.startsWith("/api/admin/generate-image")) {
+    return (
+      hasPerm("blog.create") ||
+      hasPerm("blog.edit") ||
+      hasPerm("courses.access") ||
+      hasPerm("books.access") ||
+      hasPerm("podcasts.access") ||
+      hasPerm("products.access") ||
+      hasPerm("testimonials.access")
+    );
+  }
+
+  return false;
+}
+
 export const config = {
   matcher: [
     "/",
@@ -142,6 +279,3 @@ export const config = {
     "/((?!_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt).*)",
   ],
 };
-
-
-

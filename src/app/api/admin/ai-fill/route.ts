@@ -4,9 +4,11 @@ import { saveChat, saveMessages } from "@/lib/db/queries";
 import { generateUUID } from "@/lib/utils";
 
 export async function POST(req: Request) {
-  const session = await auth();
-  if (!session?.user || (session.user.role !== "admin" && session.user.role !== "ADMIN")) {
-    return Response.json({ error: "Unauthorized: Admin access required" }, { status: 401 });
+  const userRole = (req.headers.get("x-user-role") || "").toUpperCase();
+  const userId = req.headers.get("x-user-id") || "unknown";
+
+  if (userRole !== "ADMIN" && userRole !== "SUPER_WRITER" && userRole !== "WRITER") {
+    return Response.json({ error: "Unauthorized: Staff access required" }, { status: 401 });
   }
 
   let body;
@@ -74,7 +76,7 @@ Requirements:
         const chatId = generateUUID();
         await saveChat({
           id: chatId,
-          userId: session.user.id,
+          userId: userId,
           title: `AI Form Fill: ${formTitle}`,
           visibility: "private",
         });
@@ -143,7 +145,7 @@ Requirements:
         const chatId = generateUUID();
         await saveChat({
           id: chatId,
-          userId: session.user.id,
+          userId: userId,
           title: `AI Field Fill: ${fieldLabel}`,
           visibility: "private",
         });

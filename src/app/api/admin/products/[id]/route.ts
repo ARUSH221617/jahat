@@ -9,8 +9,8 @@ export async function GET(
 ) {
   const params = await props.params;
   try {
-    const session = await auth();
-    if (!session?.user || (session.user.role !== "admin" && session.user.role !== "ADMIN")) {
+    const userRole = request.headers.get("x-user-role");
+    if (!userRole) {
       return new NextResponse("Unauthorized", { status: 401 });
     }
 
@@ -48,8 +48,8 @@ export async function PUT(
 ) {
   const params = await props.params;
   try {
-    const session = await auth();
-    if (!session?.user || (session.user.role !== "admin" && session.user.role !== "ADMIN")) {
+    const userRole = request.headers.get("x-user-role");
+    if (!userRole) {
       return new NextResponse("Unauthorized", { status: 401 });
     }
 
@@ -177,8 +177,8 @@ export async function DELETE(
 ) {
   const params = await props.params;
   try {
-    const session = await auth();
-    if (!session?.user || (session.user.role !== "admin" && session.user.role !== "ADMIN")) {
+    const userRole = request.headers.get("x-user-role");
+    if (!userRole) {
       return new NextResponse("Unauthorized", { status: 401 });
     }
 

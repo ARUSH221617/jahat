@@ -1,8 +1,8 @@
 import { db } from "@/lib/db";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-
 import { generateSlug } from "@/lib/utils";
+import { hasPermission } from "@/lib/permissions";
 
 const postUpdateSchema = z.object({
   title: z.string().min(1),
@@ -23,8 +23,6 @@ export async function GET(
 ) {
   const params = await props.params;
   try {
-    
-
     const post = await db.post.findUnique({
       where: { id: params.id },
       include: {
@@ -50,29 +48,47 @@ export async function PUT(
 ) {
   const params = await props.params;
   try {
-    
-
     const json = await request.json();
     const body = postUpdateSchema.parse(json);
 
-    // Handle tags
-    const tagNames = body.tags
-        ? body.tags.split(",").map(t => t.trim()).filter(t => t.length > 0)
-        : [];
+    const userId = request.headers.get("x-user-id") || "unknown";
+    const userRole = request.headers.get("x-user-role") || "";
 
-    const tagsConnect = [];
-    for (const name of tagNames) {
-        const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-        tagsConnect.push({
-            where: { slug },
-            create: { name, slug },
-        });
+    const canEdit = await hasPermission(userRole, "blog.edit");
+    if (!canEdit) {
+      return new NextResponse("Forbidden", { status: 403 });
     }
 
-    // Determine publishedAt and title for slug generation
+    const needsApproval = await hasPermission(userRole, "blog.needsApproval");
+
+    if (needsApproval) {
+      const action = await db.postAction.create({
+        data: {
+          postId: params.id,
+          action: "EDIT",
+          data: json,
+          userId,
+        },
+      });
+      return NextResponse.json({ pendingAction: true, actionId: action.id });
+    }
+
+    const tagNames = body.tags
+      ? body.tags.split(",").map((t) => t.trim()).filter((t) => t.length > 0)
+      : [];
+
+    const tagsConnect: { where: { slug: string }; create: { name: string; slug: string } }[] = [];
+    for (const name of tagNames) {
+      const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+      tagsConnect.push({
+        where: { slug },
+        create: { name, slug },
+      });
+    }
+
     const currentPost = await db.post.findUnique({
       where: { id: params.id },
-      select: { title: true, publishedAt: true }
+      select: { title: true, publishedAt: true },
     });
 
     if (!currentPost) {
@@ -80,16 +96,13 @@ export async function PUT(
     }
 
     let publishedAt = currentPost.publishedAt;
-
     if (body.published && !publishedAt) {
-        publishedAt = new Date();
+      publishedAt = new Date();
     }
 
     const slug = body.slug?.trim()
       ? body.slug.trim()
       : generateSlug(body.title || currentPost.title);
-
-    
 
     const post = await db.post.update({
       where: { id: params.id },
@@ -105,12 +118,12 @@ export async function PUT(
         metaDescription: body.metaDescription,
         categories: {
           set: [],
-          connect: body.categoryIds?.map(id => ({ id })) || [],
+          connect: body.categoryIds?.map((id) => ({ id })) || [],
         },
         tags: {
           set: [],
-          connectOrCreate: tagsConnect
-        }
+          connectOrCreate: tagsConnect,
+        },
       },
     });
 
@@ -130,7 +143,12 @@ export async function DELETE(
 ) {
   const params = await props.params;
   try {
-    
+    const userRole = request.headers.get("x-user-role") || "";
+
+    const canDelete = await hasPermission(userRole, "blog.delete");
+    if (!canDelete) {
+      return new NextResponse("Forbidden", { status: 403 });
+    }
 
     await db.post.delete({
       where: { id: params.id },
@@ -142,7 +160,4 @@ export async function DELETE(
     return new NextResponse("Internal Error", { status: 500 });
   }
 }
-
-
-
 

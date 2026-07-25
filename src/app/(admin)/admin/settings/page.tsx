@@ -6,37 +6,62 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
-import { Settings, Coins, CreditCard, Save } from "lucide-react";
+import { Settings, Coins, CreditCard, Save, Shield } from "lucide-react";
+
+const PERMISSION_LABELS: Record<string, string> = {
+  "blog.create": "Create Blog Posts",
+  "blog.edit": "Edit Blog Posts",
+  "blog.delete": "Delete Blog Posts",
+  "blog.needsApproval": "Needs Approval",
+  "blog.approveActions": "Approve Writer Actions",
+  "media.access": "Access Media Library",
+  "courses.access": "Manage Courses",
+  "books.access": "Manage Books",
+  "podcasts.access": "Manage Podcasts",
+  "products.access": "Manage Products",
+  "coupons.access": "Manage Coupons",
+  "transactions.access": "View Transactions",
+  "users.access": "Manage Users",
+  "notifications.access": "Manage Notifications",
+  "contacts.access": "View Contact Submissions",
+  "testimonials.access": "Manage Testimonials",
+  "settings.access": "Access Admin Settings",
+};
+
+const EDITABLE_ROLES = ["SUPER_WRITER", "WRITER"];
+
+type PermissionMap = Record<string, Record<string, boolean>>;
 
 export default function AdminSettingsPage() {
   const [currency, setCurrency] = useState("IRR");
   const [merchantId, setMerchantId] = useState("");
   const [zarinpalActive, setZarinpalActive] = useState(true);
   const [zarinpalSandbox, setZarinpalSandbox] = useState(false);
+  const [permissions, setPermissions] = useState<PermissionMap>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [checking, setChecking] = useState(false);
+  const [savingPerms, setSavingPerms] = useState(false);
 
   useEffect(() => {
-    const fetchSettings = async () => {
+    const fetchAll = async () => {
       try {
-        const response = await fetch("/api/settings");
-        if (response.ok) {
-          const data = await response.json();
-          if (data.currency) {
-            setCurrency(data.currency);
-          }
-          if (data.zarinpalMerchantId) {
-            setMerchantId(data.zarinpalMerchantId);
-          }
-          if (data.zarinpalActive !== undefined) {
-            setZarinpalActive(data.zarinpalActive !== "false");
-          }
-          if (data.zarinpalSandbox !== undefined) {
-            setZarinpalSandbox(data.zarinpalSandbox === "true");
-          }
-        } else {
-          toast.error("Failed to load settings");
+        const [settingsRes, permsRes] = await Promise.all([
+          fetch("/api/settings"),
+          fetch("/api/admin/permissions"),
+        ]);
+
+        if (settingsRes.ok) {
+          const data = await settingsRes.json();
+          if (data.currency) setCurrency(data.currency);
+          if (data.zarinpalMerchantId) setMerchantId(data.zarinpalMerchantId);
+          if (data.zarinpalActive !== undefined) setZarinpalActive(data.zarinpalActive !== "false");
+          if (data.zarinpalSandbox !== undefined) setZarinpalSandbox(data.zarinpalSandbox === "true");
+        }
+
+        if (permsRes.ok) {
+          const data = await permsRes.json();
+          setPermissions(data.permissions || {});
         }
       } catch (error) {
         console.error("Error loading settings:", error);
@@ -46,7 +71,7 @@ export default function AdminSettingsPage() {
       }
     };
 
-    fetchSettings();
+    fetchAll();
   }, []);
 
   const handleSave = async () => {
@@ -54,16 +79,14 @@ export default function AdminSettingsPage() {
     try {
       const response = await fetch("/api/settings", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           settings: {
-            currency: currency,
+            currency,
             zarinpalMerchantId: merchantId,
             zarinpalActive: String(zarinpalActive),
             zarinpalSandbox: String(zarinpalSandbox),
-          }
+          },
         }),
       });
 
@@ -80,6 +103,38 @@ export default function AdminSettingsPage() {
     }
   };
 
+  const handleSavePermissions = async () => {
+    setSavingPerms(true);
+    try {
+      const response = await fetch("/api/admin/permissions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ permissions }),
+      });
+
+      if (response.ok) {
+        toast.success("Permissions saved successfully");
+      } else {
+        toast.error("Failed to save permissions");
+      }
+    } catch (error) {
+      console.error("Error saving permissions:", error);
+      toast.error("An error occurred while saving permissions");
+    } finally {
+      setSavingPerms(false);
+    }
+  };
+
+  const togglePermission = (role: string, perm: string) => {
+    setPermissions((prev) => ({
+      ...prev,
+      [role]: {
+        ...prev[role],
+        [perm]: !prev[role]?.[perm],
+      },
+    }));
+  };
+
   const handleCheckMerchant = async () => {
     if (merchantId.trim().length !== 36) {
       toast.error("کد درگاه باید دقیقا ۳۶ کاراکتر باشد.");
@@ -89,9 +144,7 @@ export default function AdminSettingsPage() {
     try {
       const response = await fetch("/api/admin/settings/check-zarinpal", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ merchantId }),
       });
 
@@ -138,9 +191,9 @@ export default function AdminSettingsPage() {
           </h1>
           <p className="text-gray-600">Configure global settings for your Jahat platform</p>
         </div>
-        <Button 
-          onClick={handleSave} 
-          disabled={saving} 
+        <Button
+          onClick={handleSave}
+          disabled={saving}
           className="bg-[#004e75] hover:bg-[#003d5c] text-white font-bold py-5 px-6 rounded-xl shadow-md transition-all flex items-center gap-2"
         >
           <Save className="h-4.5 w-4.5" />
@@ -148,22 +201,22 @@ export default function AdminSettingsPage() {
         </Button>
       </div>
 
-      <div className="space-y-6">
+      <div className="grid gap-6">
         {/* Currency Settings */}
         <Card>
           <CardHeader>
             <div className="flex items-center gap-2">
-              <Coins className="h-5 w-5 text-amber-500" />
-              <CardTitle>Currency Settings</CardTitle>
+              <Coins className="h-5 w-5 text-[#004e75]" />
+              <CardTitle>Currency Display</CardTitle>
             </div>
             <CardDescription>
-              Choose the global currency displayed on course lists and detail pages.
+              Choose how prices are displayed throughout the platform.
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
+          <CardContent>
             <div className="space-y-2">
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                Primary Site Currency
+              <label className="block text-sm font-medium text-slate-700 dark:text-gray-300">
+                Display Currency
               </label>
               <select
                 value={currency}
@@ -251,8 +304,8 @@ export default function AdminSettingsPage() {
                   placeholder="e.g. xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
                   className="flex-1 max-w-md p-2 border border-gray-300 rounded-md bg-background focus:ring-2 focus:ring-blue-500 focus:border-blue-500 font-mono text-sm"
                 />
-                <Button 
-                  onClick={handleCheckMerchant} 
+                <Button
+                  onClick={handleCheckMerchant}
                   disabled={checking || merchantId.trim().length !== 36}
                   variant="outline"
                   className="border-2 border-[#219ebc] text-[#219ebc] hover:bg-cyan-50 font-bold px-4"
@@ -267,7 +320,65 @@ export default function AdminSettingsPage() {
           </CardContent>
         </Card>
 
+        {/* Role Permissions */}
+        <Card>
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Shield className="h-5 w-5 text-[#8338ec]" />
+                <CardTitle>Role Permissions</CardTitle>
+              </div>
+              <Button
+                onClick={handleSavePermissions}
+                disabled={savingPerms}
+                size="sm"
+                className="bg-[#8338ec] hover:bg-[#6b2cc0] text-white font-bold"
+              >
+                <Save className="h-4 w-4 mr-1" />
+                {savingPerms ? "Saving..." : "Save Permissions"}
+              </Button>
+            </div>
+            <CardDescription>
+              Configure what each role can do in the blog section. Admin always has full access.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b">
+                    <th className="text-left py-3 px-2 font-semibold text-slate-700">Permission</th>
+                    {EDITABLE_ROLES.map((role) => (
+                      <th key={role} className="text-center py-3 px-4 font-semibold text-slate-700">
+                        {role.replace("_", " ")}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {Object.entries(PERMISSION_LABELS).map(([perm, label]) => (
+                    <tr key={perm} className="border-b last:border-b-0 hover:bg-slate-50/50">
+                      <td className="py-3 px-2">
+                        <span className="font-medium text-slate-800">{label}</span>
+                        <span className="block text-xs text-slate-400 font-mono">{perm}</span>
+                      </td>
+                      {EDITABLE_ROLES.map((role) => (
+                        <td key={role} className="text-center py-3 px-4">
+                          <Switch
+                            checked={permissions[role]?.[perm] ?? false}
+                            onCheckedChange={() => togglePermission(role, perm)}
+                          />
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </CardContent>
+        </Card>
       </div>
     </div>
   );
 }
+

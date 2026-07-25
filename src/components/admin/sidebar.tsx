@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { signOut, useSession } from "next-auth/react";
+import useSWR from "swr";
 import {
   LayoutDashboard,
   Users,
@@ -31,6 +32,8 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 
+const fetcher = (url: string) => fetch(url).then((r) => r.json());
+
 interface SidebarProps extends React.HTMLAttributes<HTMLDivElement> {
   isCollapsed?: boolean;
   toggleCollapse?: () => void;
@@ -41,11 +44,21 @@ export function Sidebar({ className, isCollapsed = false, toggleCollapse }: Side
   const sessionData = useSession();
   const session = sessionData?.data;
   const role = (session?.user as any)?.role?.toUpperCase() || "";
-  const isSuperWriter = role === "SUPER_WRITER";
-  const isWriter = role === "WRITER";
-  const isAdmin = role === "ADMIN" || role === "admin";
+  const isAdmin = role === "ADMIN";
   const isAgent = role === "AGENT";
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
+
+  const { data: permData } = useSWR(
+    session ? "/api/permissions" : null,
+    fetcher,
+    { revalidateOnFocus: false }
+  );
+  const perms: Record<string, boolean> = permData?.permissions || {};
+
+  const hasPerm = (key: string): boolean => {
+    if (isAdmin) return true;
+    return perms[key] === true;
+  };
 
   const toggleGroup = (groupLabel: string) => {
     setCollapsedGroups((prev) => ({
@@ -63,12 +76,14 @@ export function Sidebar({ className, isCollapsed = false, toggleCollapse }: Side
           icon: LayoutDashboard,
           href: "/admin",
           active: pathname === "/admin",
+          perm: null,
         },
         {
           label: "AI Agent",
           icon: MessageSquare,
           href: "/chat",
           active: pathname.startsWith("/chat"),
+          perm: null,
         },
       ],
     },
@@ -80,36 +95,42 @@ export function Sidebar({ className, isCollapsed = false, toggleCollapse }: Side
           icon: GraduationCap,
           href: "/admin/courses",
           active: pathname.startsWith("/admin/courses"),
+          perm: "courses.access",
         },
         {
           label: "Books",
           icon: BookOpen,
           href: "/admin/books",
           active: pathname.startsWith("/admin/books"),
+          perm: "books.access",
         },
         {
           label: "Podcasts",
           icon: Headphones,
           href: "/admin/podcasts",
           active: pathname.startsWith("/admin/podcasts"),
+          perm: "podcasts.access",
         },
         {
           label: "Blog",
           icon: BookOpen,
           href: "/admin/blog",
-          active: pathname === "/admin/blog" || pathname.startsWith("/admin/blog/new") || pathname.match(/^\/admin\/blog\/[^/]+\/edit$/),
+          active: pathname === "/admin/blog" || pathname.startsWith("/admin/blog/new") || !!pathname.match(/^\/admin\/blog\/[^/]+\/edit$/),
+          perm: "blog.create",
         },
         {
           label: "Blog Actions",
           icon: BookOpen,
           href: "/admin/blog/actions",
           active: pathname.startsWith("/admin/blog/actions"),
+          perm: "blog.approveActions",
         },
         {
           label: "Media",
           icon: Image,
           href: "/admin/media",
           active: pathname.startsWith("/admin/media"),
+          perm: "media.access",
         },
       ],
     },
@@ -121,18 +142,21 @@ export function Sidebar({ className, isCollapsed = false, toggleCollapse }: Side
           icon: ShoppingBag,
           href: "/admin/products",
           active: pathname.startsWith("/admin/products"),
+          perm: "products.access",
         },
         {
           label: "Coupons",
           icon: Award,
           href: "/admin/coupons",
           active: pathname.startsWith("/admin/coupons"),
+          perm: "coupons.access",
         },
         {
           label: "Transactions",
           icon: CreditCard,
           href: "/admin/transactions",
           active: pathname.startsWith("/admin/transactions"),
+          perm: "transactions.access",
         },
       ],
     },
@@ -144,24 +168,28 @@ export function Sidebar({ className, isCollapsed = false, toggleCollapse }: Side
           icon: Users,
           href: "/admin/users",
           active: pathname.startsWith("/admin/users"),
+          perm: "users.access",
         },
         {
           label: "Notifications",
           icon: Bell,
           href: "/admin/notifications",
           active: pathname.startsWith("/admin/notifications"),
+          perm: "notifications.access",
         },
         {
           label: "Contacts",
           icon: Mail,
           href: "/admin/contacts",
           active: pathname.startsWith("/admin/contacts"),
+          perm: "contacts.access",
         },
         {
           label: "Testimonials",
           icon: MessageSquare,
           href: "/admin/testimonials",
           active: pathname.startsWith("/admin/testimonials"),
+          perm: "testimonials.access",
         },
       ],
     },
@@ -173,6 +201,7 @@ export function Sidebar({ className, isCollapsed = false, toggleCollapse }: Side
           icon: Settings,
           href: "/admin/settings",
           active: pathname.startsWith("/admin/settings"),
+          perm: "settings.access",
         },
       ],
     },
@@ -181,13 +210,13 @@ export function Sidebar({ className, isCollapsed = false, toggleCollapse }: Side
   const filteredGroups = groups.map(group => {
     const filteredItems = group.items.filter(item => {
       if (isAdmin) return true;
-      if ((isSuperWriter || isWriter) && (item.href === "/admin" || item.href.startsWith("/admin/blog") || item.href.startsWith("/admin/categories") || item.href.startsWith("/admin/media"))) return true;
+      if (item.perm) return hasPerm(item.perm);
+      if (item.href === "/admin") return role === "SUPER_WRITER" || role === "WRITER";
       if (isAgent && item.href === "/chat") return true;
       return false;
     });
     return { ...group, items: filteredItems };
   }).filter(group => group.items.length > 0);
-
 
   return (
     <div className={cn("h-full border-r bg-background flex flex-col justify-between", className)}>
@@ -310,5 +339,3 @@ export function Sidebar({ className, isCollapsed = false, toggleCollapse }: Side
     </div>
   );
 }
-
-
