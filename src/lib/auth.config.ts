@@ -23,6 +23,8 @@ export const authConfig = {
     authorized({ auth, request: { nextUrl } }) {
       const isLoggedIn = !!auth?.user;
       const isAdmin = auth?.user?.role === "admin" || auth?.user?.role === "ADMIN";
+      const isSuperWriter = auth?.user?.role === "SUPER_WRITER" || auth?.user?.role === "super_writer";
+      const isWriter = auth?.user?.role === "WRITER" || auth?.user?.role === "writer";
       const isAgent = auth?.user?.role === "agent" || auth?.user?.role === "AGENT";
       const isOnAdmin = nextUrl.pathname.startsWith("/admin");
       const isOnChat = nextUrl.pathname.startsWith("/chat");
@@ -31,7 +33,8 @@ export const authConfig = {
 
       // Admin API protection
       if (isOnAdminApi) {
-          if (!isLoggedIn || !isAdmin) {
+          const isAllowedAdminApi = isAdmin || ((isSuperWriter || isWriter) && nextUrl.pathname.startsWith("/api/admin/blog"));
+          if (!isLoggedIn || !isAllowedAdminApi) {
               return false; // Returns 401
           }
           return true;
@@ -42,7 +45,8 @@ export const authConfig = {
         if (!isLoggedIn) {
           return false; // Redirects to login
         }
-        if (!isAdmin) {
+        const isAllowedAdminPage = isAdmin || ((isSuperWriter || isWriter) && nextUrl.pathname.startsWith("/admin/blog"));
+        if (!isAllowedAdminPage) {
           return Response.redirect(new URL("/", nextUrl));
         }
         return true;
@@ -77,3 +81,4 @@ export const authConfig = {
     signIn: "/login",
   },
 } satisfies NextAuthConfig;
+

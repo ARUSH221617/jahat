@@ -90,7 +90,13 @@ export function Sidebar({ className, isCollapsed = false, toggleCollapse }: Side
           label: "Blog",
           icon: BookOpen,
           href: "/admin/blog",
-          active: pathname.startsWith("/admin/blog"),
+          active: pathname === "/admin/blog" || pathname.startsWith("/admin/blog/new") || pathname.match(/^\/admin\/blog\/[^/]+\/edit$/),
+        },
+        {
+          label: "Blog Actions",
+          icon: BookOpen,
+          href: "/admin/blog/actions",
+          active: pathname.startsWith("/admin/blog/actions"),
         },
         {
           label: "Media",
@@ -286,3 +292,5 @@ export function Sidebar({ className, isCollapsed = false, toggleCollapse }: Side
     </div>
   );
 }
+
+

@@ -25,7 +25,8 @@ export async function GET(
   const params = await props.params;
   try {
     const session = await auth();
-    if (!session || (session.user.role !== "admin" && session.user.role !== "ADMIN")) {
+    const role = session?.user?.role?.toUpperCase();
+    if (!session || (role !== "ADMIN" && role !== "SUPER_WRITER" && role !== "WRITER")) {
       return new NextResponse("Unauthorized", { status: 401 });
     }
 
@@ -55,7 +56,8 @@ export async function PUT(
   const params = await props.params;
   try {
     const session = await auth();
-    if (!session || (session.user.role !== "admin" && session.user.role !== "ADMIN")) {
+    const role = session?.user?.role?.toUpperCase();
+    if (!session || (role !== "ADMIN" && role !== "SUPER_WRITER" && role !== "WRITER")) {
       return new NextResponse("Unauthorized", { status: 401 });
     }
 
@@ -96,6 +98,18 @@ export async function PUT(
       ? body.slug.trim()
       : generateSlug(body.title || currentPost.title);
 
+    if (role === "WRITER") {
+      const postAction = await db.postAction.create({
+        data: {
+          action: "EDIT",
+          postId: params.id,
+          data: json,
+          userId: session.user.id,
+        }
+      });
+      return NextResponse.json(postAction, { status: 202 });
+    }
+
     const post = await db.post.update({
       where: { id: params.id },
       data: {
@@ -109,12 +123,12 @@ export async function PUT(
         metaTitle: body.metaTitle,
         metaDescription: body.metaDescription,
         categories: {
-          set: [], // clear existing
+          set: [],
           connect: body.categoryIds?.map(id => ({ id })) || [],
         },
         tags: {
-          set: [], // clear existing connection
-          connectOrCreate: tagsConnect // re-add new list
+          set: [],
+          connectOrCreate: tagsConnect
         }
       },
     });
@@ -136,7 +150,8 @@ export async function DELETE(
   const params = await props.params;
   try {
     const session = await auth();
-    if (!session || (session.user.role !== "admin" && session.user.role !== "ADMIN")) {
+    const role = session?.user?.role?.toUpperCase();
+    if (!session || role !== "ADMIN") {
       return new NextResponse("Unauthorized", { status: 401 });
     }
 
@@ -150,3 +165,4 @@ export async function DELETE(
     return new NextResponse("Internal Error", { status: 500 });
   }
 }
+

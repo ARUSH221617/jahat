@@ -21,7 +21,8 @@ const postCreateSchema = z.object({
 export async function GET(request: NextRequest) {
   try {
     const session = await auth();
-    if (!session || (session.user.role !== "admin" && session.user.role !== "ADMIN")) {
+    const role = session?.user?.role?.toUpperCase();
+    if (!session || (role !== "ADMIN" && role !== "SUPER_WRITER" && role !== "WRITER")) {
       return new NextResponse("Unauthorized", { status: 401 });
     }
 
@@ -77,7 +78,8 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const session = await auth();
-    if (!session || (session.user.role !== "admin" && session.user.role !== "ADMIN")) {
+    const role = session?.user?.role?.toUpperCase();
+    if (!session || (role !== "ADMIN" && role !== "SUPER_WRITER" && role !== "WRITER")) {
       return new NextResponse("Unauthorized", { status: 401 });
     }
 
@@ -103,6 +105,17 @@ export async function POST(request: NextRequest) {
     const slug = body.slug?.trim()
       ? body.slug.trim()
       : generateSlug(body.title);
+
+    if (role === "WRITER") {
+      const postAction = await db.postAction.create({
+        data: {
+          action: "CREATE",
+          data: json,
+          userId: session.user.id,
+        }
+      });
+      return NextResponse.json(postAction, { status: 202 });
+    }
 
     const post = await db.post.create({
       data: {
@@ -134,3 +147,5 @@ export async function POST(request: NextRequest) {
     return new NextResponse("Internal Error", { status: 500 });
   }
 }
+
+

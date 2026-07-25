@@ -10,6 +10,7 @@ datasource db {
 enum UserRole {
   USER
   WRITER
+  SUPER_WRITER
   ADMIN
   AGENT
 }
@@ -32,6 +33,7 @@ model User {
   notifications      Notification[]
   pushSubscriptions  PushSubscription[]
   comments     Comment[]
+  postActions  PostAction[]
 }
 
 model Otp {
@@ -244,6 +246,19 @@ model Post {
   author          User       @relation(fields: [authorId], references: [id])
   categories      Category[] @relation("CategoryToPost")
   tags            Tag[]      @relation("PostToTag")
+}
+
+
+model PostAction {
+  id        String   @id @default(cuid())
+  postId    String?
+  action    String   // "CREATE", "EDIT"
+  data      Json
+  status    String   @default("PENDING") // PENDING, APPROVED, REJECTED
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
 
 model Category {
