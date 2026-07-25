@@ -580,7 +580,11 @@ export function DynamicForm({
       const result = await response.json();
 
       if (response.ok) {
-        toast.success(`Saved successfully`);
+        if (result && result.pendingAction) {
+          toast.success("درخواست شما ثبت شد و در انتظار تایید مدیریت است.");
+        } else {
+          toast.success(`Saved successfully`);
+        }
         onSuccess();
       } else {
         toast.error(result.error || `Failed to save changes`);

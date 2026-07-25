@@ -5,11 +5,13 @@ import { hasPermission } from "@/lib/permissions";
 export async function GET(request: NextRequest) {
   try {
     const userRole = request.headers.get("x-user-role") || "";
+    const userId = request.headers.get("x-user-id") || "";
+
+    if (!userRole || !userId) {
+      return new NextResponse("Unauthorized", { status: 401 });
+    }
 
     const canApprove = await hasPermission(userRole, "blog.approveActions");
-    if (!canApprove) {
-      return new NextResponse("Forbidden", { status: 403 });
-    }
 
     const { searchParams } = new URL(request.url);
     const page = parseInt(searchParams.get("page") || "1");
@@ -17,11 +19,16 @@ export async function GET(request: NextRequest) {
     const search = searchParams.get("search") || "";
     const skip = (page - 1) * limit;
 
-    const where = {
-      user: {
+    const where: any = {};
+    if (!canApprove) {
+      where.userId = userId;
+    }
+
+    if (search) {
+      where.user = {
         name: { contains: search },
-      },
-    };
+      };
+    }
 
     const [actions, total] = await Promise.all([
       db.postAction.findMany({

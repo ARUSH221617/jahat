@@ -151,8 +151,11 @@ function isRouteAllowed(
   if (pathname === "/api/admin/dashboard") return true;
 
   // Blog routes
-  if (isApi && pathname.startsWith("/api/admin/blog/actions")) {
+  if (isApi && pathname.startsWith("/api/admin/blog/actions/")) {
     return hasPerm("blog.approveActions");
+  }
+  if (isApi && (pathname === "/api/admin/blog/actions" || pathname === "/api/admin/blog/actions/")) {
+    return hasPerm("blog.approveActions") || hasPerm("blog.create") || hasPerm("blog.edit");
   }
   if (isApi && pathname.startsWith("/api/admin/blog")) {
     return hasPerm("blog.create") || hasPerm("blog.edit");

@@ -18,6 +18,16 @@ export default function BlogAdminPage() {
   });
   const perms: Record<string, boolean> = permData?.permissions || {};
 
+  const { data: actionsData } = useSWR(
+    "/api/admin/blog/actions?limit=50",
+    fetcher,
+    { refreshInterval: 5000 }
+  );
+
+  const pendingActions = (actionsData?.actions || []).filter(
+    (action: any) => action.status === "PENDING"
+  );
+
   const fetchPosts = async ({
     page,
     limit,
@@ -80,7 +90,34 @@ export default function BlogAdminPage() {
   );
 
   return (
-    <div className="p-6">
+    <div className="p-6 space-y-6">
+      {pendingActions.length > 0 && (
+        <div className="bg-amber-50/50 border border-amber-200 rounded-xl p-4 dark:bg-amber-950/20 dark:border-amber-900/50" dir="rtl">
+          <h3 className="text-sm font-bold text-amber-800 dark:text-amber-300 mb-3 flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-full bg-amber-500 animate-pulse" />
+            نوشته‌های در انتظار تایید مدیریت
+          </h3>
+          <div className="space-y-2">
+            {pendingActions.map((action: any) => {
+              const postData = action.data as any || {};
+              return (
+                <div key={action.id} className="flex justify-between items-center bg-white dark:bg-slate-900 p-3 rounded-lg border text-sm">
+                  <div className="text-right">
+                    <span className="font-semibold text-slate-800 dark:text-slate-200 block">{postData.title}</span>
+                    <span className="text-xs text-slate-400 block mt-0.5">
+                      نوع درخواست: {action.action === "CREATE" ? "ایجاد نوشته جدید" : "ویرایش نوشته"} | تاریخ ثبت: {new Date(action.createdAt).toLocaleDateString("fa-IR")}
+                    </span>
+                  </div>
+                  <span className="px-2.5 py-0.5 text-xs font-semibold bg-amber-100 text-amber-800 rounded-full dark:bg-amber-950 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                    در انتظار تایید
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       <DataTable
         key={refreshTrigger}
         title="Blog Posts"
