@@ -40,6 +40,8 @@ export async function proxy(request: NextRequest) {
   const isProtectedPage = protectedPaths.some((path) =>
     pathname.startsWith(path),
   );
+  
+  const isMediaApi = pathname.startsWith("/api/media");
 
   // 3. Check if the user is visiting a sign-out page
   const isSignOutPage =
@@ -53,6 +55,9 @@ export async function proxy(request: NextRequest) {
 
   // 5. If they are not logged in at all and try to access a protected page, redirect to login
   if (!token) {
+    if (isMediaApi) {
+      return new NextResponse("Unauthorized", { status: 401 });
+    }
     if (isProtectedPage) {
       const redirectUrl = encodeURIComponent(request.url);
       return NextResponse.redirect(
@@ -90,3 +95,4 @@ export const config = {
     "/((?!_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt).*)",
   ],
 };
+
