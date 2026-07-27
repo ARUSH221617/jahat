@@ -3,6 +3,7 @@
 import '@mdxeditor/editor/style.css';
 import { type FC } from 'react';
 import dynamic from 'next/dynamic';
+import { Sigma } from 'lucide-react';
 
 const MDXEditor = dynamic(
   () => import('@mdxeditor/editor').then((mod) => mod.MDXEditor),
@@ -31,11 +32,15 @@ import {
   diffSourcePlugin,
   InsertCodeBlock,
   DiffSourceToggleWrapper,
+  Button,
+  usePublisher,
+  insertMarkdown$,
   type CodeBlockEditorProps,
   useCodeBlockEditorContext
 } from '@mdxeditor/editor';
 
 import Mermaid from '@/components/mdx/Mermaid';
+import MathBlockEditor from '@/components/admin/MathBlockEditor';
 
 // Custom Mermaid editor component inside MDXEditor
 const MermaidEditor: FC<CodeBlockEditorProps> = ({ code }) => {
@@ -74,6 +79,25 @@ const MermaidEditor: FC<CodeBlockEditorProps> = ({ code }) => {
   );
 };
 
+// Toolbar button to insert a LaTeX math block
+const InsertMathBlock: FC = () => {
+  const insertMarkdown = usePublisher(insertMarkdown$);
+
+  return (
+    <Button
+      onClick={() => {
+        insertMarkdown('\n```math\nE = mc^2\n```\n');
+      }}
+      title="درج فرمول ریاضی (LaTeX)"
+    >
+      <span className="flex items-center gap-1 font-sans text-xs">
+        <Sigma className="h-4 w-4" />
+        <span>فرمول</span>
+      </span>
+    </Button>
+  );
+};
+
 interface EditorProps {
   value: string;
   onChange: (value: string) => void;
@@ -100,6 +124,11 @@ const Editor: FC<EditorProps> = ({ value, onChange }) => {
                 priority: 100,
                 match: (language) => language === 'mermaid',
                 Editor: MermaidEditor,
+              },
+              {
+                priority: 100,
+                match: (language) => language === 'math' || language === 'latex',
+                Editor: MathBlockEditor,
               }
             ]
           }),
@@ -112,6 +141,8 @@ const Editor: FC<EditorProps> = ({ value, onChange }) => {
               css: 'CSS',
               html: 'HTML',
               mermaid: 'Mermaid',
+              math: 'Math (LaTeX)',
+              latex: 'LaTeX',
             }
           }),
           diffSourcePlugin({
@@ -129,6 +160,7 @@ const Editor: FC<EditorProps> = ({ value, onChange }) => {
                 <InsertTable />
                 <CodeToggle />
                 <InsertCodeBlock />
+                <InsertMathBlock />
               </DiffSourceToggleWrapper>
             )
           })
