@@ -14,6 +14,11 @@ export const blogFields: FieldDefinition[] = [
     label: "Categories",
     type: "relation-badges",
     relationOptionsFetchUrl: "/api/admin/categories",
+    inlineCreation: {
+      title: "Category",
+      placeholderName: "e.g., Programming",
+      apiEndpoint: "/api/admin/categories",
+    },
   },
   { name: "tags", label: "Tags (comma separated)", type: "text", placeholder: "nextjs, react, seo" },
   { name: "metaTitle", label: "SEO Meta Title", type: "text", gridCols: 2, placeholder: "Custom Title for Search Engines" },

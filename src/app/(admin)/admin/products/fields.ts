@@ -98,6 +98,11 @@ export const productFields: FieldDefinition[] = [
     label: "Categories",
     type: "relation-badges",
     relationOptionsFetchUrl: "/api/admin/product-categories",
+    inlineCreation: {
+      title: "Category",
+      placeholderName: "e.g., Digital",
+      apiEndpoint: "/api/admin/product-categories",
+    },
   },
   {
     name: "tags",

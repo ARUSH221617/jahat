@@ -484,6 +484,7 @@ export function DynamicForm({
   const handleCreateInlineRelation = async (
     fieldName: string,
     apiEndpoint: string,
+    isBadgeRelation = false
   ) => {
     const name = inlineCreateName[fieldName] || "";
     const slug = inlineCreateSlug[fieldName] || "";
@@ -509,7 +510,17 @@ export function DynamicForm({
           [fieldName]: [...(prev[fieldName] || []), option],
         }));
 
-        setFormData((prev) => ({ ...prev, [fieldName]: newItem.id }));
+        if (isBadgeRelation) {
+          setFormData((prev) => {
+            const currentVals = Array.isArray(prev[fieldName]) ? prev[fieldName] : [];
+            return {
+              ...prev,
+              [fieldName]: [...currentVals, newItem.id],
+            };
+          });
+        } else {
+          setFormData((prev) => ({ ...prev, [fieldName]: newItem.id }));
+        }
         setInlineCreateName((prev) => ({ ...prev, [fieldName]: "" }));
         setInlineCreateSlug((prev) => ({ ...prev, [fieldName]: "" }));
       } else {
@@ -923,27 +934,93 @@ export function DynamicForm({
       case "relation-badges":
         const badgeOptions = dynamicOptions[field.name] || [];
         const selectedValues = Array.isArray(value) ? value : [];
+        const isCreatingBadge = isCreatingInline[field.name] || false;
+
         return (
           <div className="space-y-2">
-            <div className="flex flex-wrap gap-2 mb-2">
-              {badgeOptions.map((opt) => {
-                const isSelected = selectedValues.includes(opt.value);
-                return (
-                  <Badge
-                    key={opt.value}
-                    variant={isSelected ? "default" : "outline"}
-                    className="cursor-pointer select-none"
-                    onClick={() => {
-                      const newVals = isSelected
-                        ? selectedValues.filter((v: any) => v !== opt.value)
-                        : [...selectedValues, opt.value];
-                      setFormData({ ...formData, [field.name]: newVals });
-                    }}
-                  >
-                    {opt.label}
-                  </Badge>
-                );
-              })}
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-wrap gap-2">
+                {badgeOptions.map((opt) => {
+                  const isSelected = selectedValues.includes(opt.value);
+                  return (
+                    <Badge
+                      key={opt.value}
+                      variant={isSelected ? "default" : "outline"}
+                      className="cursor-pointer select-none"
+                      onClick={() => {
+                        const newVals = isSelected
+                          ? selectedValues.filter((v: any) => v !== opt.value)
+                          : [...selectedValues, opt.value];
+                        setFormData({ ...formData, [field.name]: newVals });
+                      }}
+                    >
+                      {opt.label}
+                    </Badge>
+                  );
+                })}
+              </div>
+              {field.inlineCreation && (
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button type="button" variant="outline" size="icon" className="shrink-0">
+                      <Plus className="h-4 w-4" />
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-64 p-3 space-y-2" align="end">
+                    <label className="text-xs font-semibold">
+                      New {field.inlineCreation.title}
+                    </label>
+                    <input
+                      type="text"
+                      className="w-full p-1 text-sm border rounded bg-background"
+                      value={inlineCreateName[field.name] || ""}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setInlineCreateName((prev) => ({
+                          ...prev,
+                          [field.name]: val,
+                        }));
+                        setInlineCreateSlug((prev) => ({
+                          ...prev,
+                          [field.name]: val
+                            .toLowerCase()
+                            .replace(/[^a-z0-9\u0600-\u06FF]+/gi, "-")
+                            .replace(/^-+|-+$/g, ""),
+                        }));
+                      }}
+                      placeholder={field.inlineCreation.placeholderName}
+                    />
+                    <input
+                      type="text"
+                      className="w-full p-1 text-xs border rounded bg-background font-mono"
+                      value={inlineCreateSlug[field.name] || ""}
+                      onChange={(e) =>
+                        setInlineCreateSlug((prev) => ({
+                          ...prev,
+                          [field.name]: e.target.value,
+                        }))
+                      }
+                      placeholder="Slug (e.g. url-slug)"
+                      dir="ltr"
+                    />
+                    <Button
+                      type="button"
+                      className="w-full text-xs h-7"
+                      size="sm"
+                      onClick={() =>
+                        handleCreateInlineRelation(
+                          field.name,
+                          field.inlineCreation!.apiEndpoint,
+                          true
+                        )
+                      }
+                      disabled={isCreatingBadge}
+                    >
+                      {isCreatingBadge ? "Creating..." : "Create"}
+                    </Button>
+                  </PopoverContent>
+                </Popover>
+              )}
             </div>
             {badgeOptions.length === 0 && (
               <p className="text-xs text-muted-foreground">
