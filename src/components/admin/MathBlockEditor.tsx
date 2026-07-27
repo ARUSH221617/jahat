@@ -41,6 +41,7 @@ export const MathBlockEditor: React.FC<CodeBlockEditorProps> = ({ code }) => {
   const { setCode } = useCodeBlockEditorContext();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [previewHtml, setPreviewHtml] = useState<string>('');
+  const [editing, setEditing] = useState(false);
 
   useEffect(() => {
     try {
@@ -62,12 +63,43 @@ export const MathBlockEditor: React.FC<CodeBlockEditorProps> = ({ code }) => {
     setTimeout(() => { ta.focus(); ta.setSelectionRange(s + val.length, s + val.length); }, 30);
   };
 
-  return (
-    <div className="inline-flex items-start gap-2 rounded border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-900 px-2 py-1.5 my-1 text-sm" dir="ltr">
-      {/* Preview */}
+  // When clicking the preview, switch to edit mode and focus the textarea
+  const openEditor = () => {
+    setEditing(true);
+    setTimeout(() => textareaRef.current?.focus(), 30);
+  };
+
+  // When the textarea loses focus (and symbols dropdown is not open), go back to preview
+  const closeEditor = (e: React.FocusEvent) => {
+    const related = e.relatedTarget as HTMLElement | null;
+    if (related?.closest('[data-math-toolbar]')) return;
+    setEditing(false);
+  };
+
+  // Preview-only mode: click the rendered formula to start editing
+  if (!editing) {
+    return (
       <div
-        className="min-w-[60px] flex items-center justify-center px-2 py-1 shrink-0"
+        className="inline-flex items-center gap-1 rounded border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-900 px-2 py-1 my-1 cursor-pointer hover:border-primary/50 transition-colors group"
+        dir="ltr"
+        onClick={openEditor}
+        title="برای ویرایش کلیک کنید"
+      >
+        <div dangerouslySetInnerHTML={{ __html: previewHtml }} />
+        <span className="text-[10px] text-neutral-400 group-hover:text-primary ml-1 select-none">✎</span>
+      </div>
+    );
+  }
+
+  // Edit mode: textarea + symbols + live preview
+  return (
+    <div className="inline-flex items-start gap-2 rounded border border-primary/40 bg-neutral-50 dark:bg-neutral-900 px-2 py-1.5 my-1 text-sm shadow-sm" dir="ltr" data-math-toolbar>
+      {/* Live preview */}
+      <div
+        className="min-w-[60px] flex items-center justify-center px-2 py-1 shrink-0 cursor-pointer opacity-70 hover:opacity-100"
         dangerouslySetInnerHTML={{ __html: previewHtml }}
+        onClick={() => setEditing(false)}
+        title="بستن ویرایشگر"
       />
 
       {/* Input */}
@@ -75,6 +107,8 @@ export const MathBlockEditor: React.FC<CodeBlockEditorProps> = ({ code }) => {
         ref={textareaRef}
         value={code}
         onChange={(e) => setCode(e.target.value)}
+        onBlur={closeEditor}
+        onKeyDown={(e) => { if (e.key === 'Escape') setEditing(false); }}
         rows={1}
         className="font-mono text-xs bg-transparent border-b border-neutral-300 dark:border-neutral-600 outline-none resize-none min-w-[120px] max-w-[300px] py-1 px-1 flex-1"
         placeholder="E = mc^2"
@@ -86,7 +120,7 @@ export const MathBlockEditor: React.FC<CodeBlockEditorProps> = ({ code }) => {
       />
 
       {/* Symbols dropdown */}
-      <details className="relative shrink-0">
+      <details className="relative shrink-0" data-math-toolbar>
         <summary className="cursor-pointer select-none px-1.5 py-0.5 rounded text-xs bg-neutral-200 dark:bg-neutral-700 hover:bg-neutral-300 dark:hover:bg-neutral-600 transition-colors" title="درج نماد">
           fx
         </summary>
