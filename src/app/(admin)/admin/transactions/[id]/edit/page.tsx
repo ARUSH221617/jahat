@@ -40,15 +40,15 @@ export default function EditTransactionPage({
 
   if (loading) {
     return (
-      <div className="p-6 text-center text-muted-foreground">
+      <div className="p-4 md:p-6 text-center text-muted-foreground">
         Loading transaction details...
       </div>
     );
   }
 
   return (
-    <div className="p-6">
-      <div className="bg-card text-card-foreground rounded-lg border shadow-sm p-6 max-w-2xl mx-auto">
+    <div className="p-4 md:p-6">
+      <div className="bg-card text-card-foreground rounded-lg border shadow-sm p-4 md:p-6 max-w-2xl mx-auto">
         <h2 className="text-xl font-semibold mb-6 border-b pb-4">
           Edit Transaction
         </h2>

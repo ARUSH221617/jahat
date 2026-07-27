@@ -45,6 +45,7 @@ export const columns: ColumnDef<User>[] = [
   {
     accessorKey: "createdAt",
     header: "Created At",
+    meta: { className: "hidden md:table-cell" },
     cell: ({ row }) => {
       return new Date(row.getValue("createdAt")).toLocaleDateString();
     },
@@ -85,6 +86,7 @@ export function getUsersColumns(
     {
       key: "createdAt",
       title: "Created At",
+      className: "hidden md:table-cell",
       render: (user: User) => new Date(user.createdAt).toLocaleDateString(),
     },
   ];

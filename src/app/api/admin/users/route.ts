@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { normalizeUserRole, userSchema, userUpdateSchema } from '@/lib/validations';
+import { userSchema, userUpdateSchema } from '@/lib/validations';
 
 export async function GET(request: NextRequest) {
   try {
@@ -102,7 +102,7 @@ export async function POST(request: NextRequest) {
       data: {
         name: name || null,
         mobile,
-        role: normalizeUserRole(role),
+        role,
       },
     });
 
@@ -146,7 +146,7 @@ export async function PUT(request: NextRequest) {
     const updateData: any = {};
     if (name !== undefined) updateData.name = name || null;
     if (mobile !== undefined) updateData.mobile = mobile;
-    if (role) updateData.role = normalizeUserRole(role);
+    if (role) updateData.role = role;
 
     // Update user
     const updatedUser = await db.user.update({

@@ -8,7 +8,7 @@ export default function NewPodcastPage() {
   const router = useRouter();
 
   return (
-    <div className="p-6">
+    <div className="p-4 md:p-6">
       <DynamicForm
         title="Podcast"
         icon={podcastIcon}

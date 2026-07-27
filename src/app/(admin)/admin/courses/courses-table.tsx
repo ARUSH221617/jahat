@@ -51,14 +51,17 @@ export const columns: ColumnDef<CourseWithInstructor>[] = [
   {
     accessorKey: "category",
     header: "Category",
+    meta: { className: "hidden md:table-cell" },
   },
   {
     accessorKey: "level",
     header: "Level",
+    meta: { className: "hidden md:table-cell" },
   },
   {
     accessorKey: "grade",
     header: "Grade",
+    meta: { className: "hidden md:table-cell" },
     cell: ({ row }) => row.original.grade || "N/A"
   },
   {
@@ -78,10 +81,12 @@ export const columns: ColumnDef<CourseWithInstructor>[] = [
   {
     accessorKey: "duration",
     header: "Duration",
+    meta: { className: "hidden md:table-cell" },
   },
   {
     accessorKey: "createdAt",
     header: "Created At",
+    meta: { className: "hidden md:table-cell" },
     cell: ({ row }) => {
       return new Date(row.getValue("createdAt")).toLocaleDateString();
     },
@@ -107,16 +112,19 @@ export function getCoursesColumns(onEdit?: (course: CourseWithInstructor) => voi
     {
       key: 'category',
       title: 'Category',
+      className: 'hidden md:table-cell',
       render: (course: CourseWithInstructor) => course.category
     },
     {
       key: 'level',
       title: 'Level',
+      className: 'hidden md:table-cell',
       render: (course: CourseWithInstructor) => course.level
     },
     {
       key: 'grade',
       title: 'Grade',
+      className: 'hidden md:table-cell',
       render: (course: CourseWithInstructor) => course.grade || "N/A"
     },
     {
@@ -136,11 +144,13 @@ export function getCoursesColumns(onEdit?: (course: CourseWithInstructor) => voi
     {
       key: 'duration',
       title: 'Duration',
+      className: 'hidden md:table-cell',
       render: (course: CourseWithInstructor) => course.duration
     },
     {
       key: 'createdAt',
       title: 'Created At',
+      className: 'hidden md:table-cell',
       render: (course: CourseWithInstructor) => new Date(course.createdAt).toLocaleDateString()
     }
   ];

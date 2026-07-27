@@ -10,7 +10,7 @@ export default async function AdminContactsPage() {
   });
   
   return (
-    <div className="p-6">
+    <div className="p-4 md:p-6">
       <Card>
         <CardHeader>
           <CardTitle>Manage Contacts</CardTitle>

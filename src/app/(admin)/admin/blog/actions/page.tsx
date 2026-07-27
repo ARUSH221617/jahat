@@ -136,7 +136,7 @@ export default function BlogActionsPage() {
   const postData = selectedAction?.data as any || {};
 
   return (
-    <div className="p-6">
+    <div className="p-4 md:p-6">
       <DataTable
         key={refreshTrigger}
         title="Writer Actions Log"
@@ -146,7 +146,7 @@ export default function BlogActionsPage() {
       />
 
       <Dialog open={isViewOpen} onOpenChange={setIsViewOpen}>
-        <DialogContent className="max-w-3xl max-h-[90vh] flex flex-col p-6" dir="rtl">
+        <DialogContent className="max-w-3xl max-h-[90vh] flex flex-col p-4 md:p-6" dir="rtl">
           <DialogHeader className="text-right">
             <DialogTitle>پیش‌نمایش نوشته پیشنهادی وبلاگ</DialogTitle>
             <DialogDescription>

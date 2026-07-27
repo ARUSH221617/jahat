@@ -17,7 +17,7 @@ export default function EditProductPage({ params }: EditProductPageProps) {
   const productData = { id } as any;
 
   return (
-    <div className="p-6">
+    <div className="p-4 md:p-6">
       <ProductForm
         initialData={productData}
         onSuccess={() => router.push("/admin/products")}

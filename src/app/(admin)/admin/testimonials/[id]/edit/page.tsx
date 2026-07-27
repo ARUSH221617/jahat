@@ -39,14 +39,14 @@ export default function EditTestimonialPage({ params }: EditTestimonialPageProps
 
   if (loading) {
     return (
-      <div className="p-6 text-center text-muted-foreground">
+      <div className="p-4 md:p-6 text-center text-muted-foreground">
         Loading testimonial details...
       </div>
     );
   }
 
   return (
-    <div className="p-6">
+    <div className="p-4 md:p-6">
       <DynamicForm
         title="Testimonial"
         icon={testimonialIcon}

@@ -39,11 +39,13 @@ export function getPodcastsColumns(
     {
       key: "category",
       title: "Category",
+      className: "hidden md:table-cell",
       render: (podcast: PodcastAdminData) => podcast.category,
     },
     {
       key: "episodes",
       title: "Episodes",
+      className: "hidden md:table-cell",
       render: (podcast: PodcastAdminData) => `${podcast.episodes} episodes`,
     },
     {
@@ -63,6 +65,7 @@ export function getPodcastsColumns(
     {
       key: "audioUrl",
       title: "Audio Link",
+      className: "hidden md:table-cell",
       render: (podcast: PodcastAdminData) => {
         if (!podcast.audioUrl) return <span className="text-slate-400 text-xs">No Audio</span>;
         return (
@@ -80,6 +83,7 @@ export function getPodcastsColumns(
     {
       key: "createdAt",
       title: "Created At",
+      className: "hidden md:table-cell",
       render: (podcast: PodcastAdminData) => new Date(podcast.createdAt).toLocaleDateString(),
     },
   ];

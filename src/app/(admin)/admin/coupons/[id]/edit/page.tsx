@@ -49,20 +49,21 @@ export default function EditCouponPage({ params }: EditCouponPageProps) {
 
   if (loading) {
     return (
-      <div className="p-6 text-center text-muted-foreground">
+      <div className="p-4 md:p-6 text-center text-muted-foreground">
         Loading coupon details...
       </div>
     );
   }
 
   return (
-    <div className="p-6">
+    <div className="p-4 md:p-6">
       <DynamicForm
         title="Coupon"
         icon={couponIcon}
         fields={couponFields}
         initialData={coupon}
         apiEndpoint="/api/admin/coupons"
+        appendIdToUrl={true}
         onSuccess={() => router.push("/admin/coupons")}
         onCancel={() => router.push("/admin/coupons")}
         transformData={transformData}

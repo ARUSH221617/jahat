@@ -40,14 +40,14 @@ export default function EditUserPage({ params }: EditUserPageProps) {
 
   if (loading) {
     return (
-      <div className="p-6 text-center text-muted-foreground">
+      <div className="p-4 md:p-6 text-center text-muted-foreground">
         Loading user details...
       </div>
     );
   }
 
   return (
-    <div className="p-6">
+    <div className="p-4 md:p-6">
       <DynamicForm
         title="User"
         icon={userIcon}

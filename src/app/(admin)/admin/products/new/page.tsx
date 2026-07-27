@@ -7,7 +7,7 @@ export default function NewProductPage() {
   const router = useRouter();
 
   return (
-    <div className="p-6">
+    <div className="p-4 md:p-6">
       <ProductForm
         initialData={null}
         onSuccess={() => router.push("/admin/products")}

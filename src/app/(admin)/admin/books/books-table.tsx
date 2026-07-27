@@ -39,11 +39,13 @@ export function getBooksColumns(
     {
       key: "category",
       title: "Category",
+      className: "hidden md:table-cell",
       render: (book: BookAdminData) => book.category,
     },
     {
       key: "pages",
       title: "Pages",
+      className: "hidden md:table-cell",
       render: (book: BookAdminData) => `${book.pages} pages`,
     },
     {
@@ -63,6 +65,7 @@ export function getBooksColumns(
     {
       key: "pdfUrl",
       title: "PDF File",
+      className: "hidden md:table-cell",
       render: (book: BookAdminData) => {
         if (!book.pdfUrl) return <span className="text-slate-400 text-xs">No PDF</span>;
         return (
@@ -80,6 +83,7 @@ export function getBooksColumns(
     {
       key: "createdAt",
       title: "Created At",
+      className: "hidden md:table-cell",
       render: (book: BookAdminData) => new Date(book.createdAt).toLocaleDateString(),
     },
   ];

@@ -65,7 +65,7 @@ export default function CoursesPage() {
   const columns = getCoursesColumns(handleEditCourse, handleDeleteCourse);
 
   return (
-    <div className="p-6">
+    <div className="p-4 md:p-6">
       <DataTable
         key={refreshTrigger}
         title="Courses"

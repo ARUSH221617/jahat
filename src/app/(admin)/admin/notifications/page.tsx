@@ -122,7 +122,7 @@ export default function NotificationsPage() {
   ];
 
   return (
-    <div className="p-6">
+    <div className="p-4 md:p-6">
       <DataTable
         key={refreshTrigger}
         title="Notification Logs"

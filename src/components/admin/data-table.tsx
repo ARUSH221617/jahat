@@ -302,7 +302,7 @@ function DataTableInner<T extends { id: string }>({
         ))}
       </div>
 
-      <div className="rounded-md border">
+      <div className="rounded-md border overflow-hidden max-w-full">
         <Table>
           <TableHeader>
             <TableRow>

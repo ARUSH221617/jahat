@@ -1,18 +1,5 @@
 import { z } from 'zod';
 
-export const normalizeUserRole = (role?: string) => {
-  switch (role?.toLowerCase()) {
-    case 'admin':
-      return 'ADMIN';
-    case 'writer':
-      return 'WRITER';
-    case 'agent':
-      return 'AGENT';
-    default:
-      return 'USER';
-  }
-};
-
 // User Schema
 export const userSchema = z.object({
   name: z.string().optional(),

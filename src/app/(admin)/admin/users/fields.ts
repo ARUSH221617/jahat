@@ -14,10 +14,11 @@ export const getUserFields = (isEdit: boolean): FieldDefinition[] => {
     label: "Role",
     type: "select",
     options: [
-      { label: "User", value: "user" },
-      { label: "Admin", value: "admin" },
-      { label: "Writer", value: "writer" },
-      { label: "Agent", value: "agent" },
+      { label: "User", value: "USER" },
+      { label: "Admin", value: "ADMIN" },
+      { label: "Writer", value: "WRITER" },
+      { label: "SUPER Writer", value: "SUPER_WRITER" },
+      { label: "Agent", value: "AGENT" },
     ],
   });
 

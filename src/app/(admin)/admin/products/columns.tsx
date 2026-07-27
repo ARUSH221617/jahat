@@ -55,7 +55,7 @@ export const getProductColumns = (
   {
     key: "categories",
     title: "Categories",
-    className: "w-[20%]",
+    className: "w-[20%] hidden md:table-cell",
     render: (product: AdminProduct) => (
       <div className="flex flex-wrap gap-1">
         {product.categories.slice(0, 2).map((cat) => (
@@ -72,7 +72,7 @@ export const getProductColumns = (
   {
     key: "createdAt",
     title: "Created Date",
-    className: "w-[15%]",
+    className: "w-[15%] hidden md:table-cell",
     render: (product: AdminProduct) =>
       product.createdAt ? format(new Date(product.createdAt), "MMM d, yyyy") : "-",
   },

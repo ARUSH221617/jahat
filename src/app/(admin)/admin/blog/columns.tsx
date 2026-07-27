@@ -40,7 +40,7 @@ export const getBlogColumns = (
   {
     key: "author",
     title: "Author",
-    className: "w-[15%]",
+    className: "w-[15%] hidden md:table-cell",
     render: (post: BlogPost) => post.author.name || "Unknown",
   },
   {
@@ -56,7 +56,7 @@ export const getBlogColumns = (
   {
     key: "categories",
     title: "Categories",
-    className: "w-[20%]",
+    className: "w-[20%] hidden md:table-cell",
     render: (post: BlogPost) => (
       <div className="flex flex-wrap gap-1">
         {post.categories.slice(0, 2).map((cat) => (
@@ -73,7 +73,7 @@ export const getBlogColumns = (
   {
     key: "publishedAt",
     title: "Date",
-    className: "w-[15%]",
+    className: "w-[15%] hidden md:table-cell",
     render: (post: BlogPost) =>
       post.publishedAt ? format(new Date(post.publishedAt), "d MMMM yyyy") : "-",
   },

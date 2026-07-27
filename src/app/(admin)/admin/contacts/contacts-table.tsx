@@ -18,14 +18,17 @@ export const columns: ColumnDef<Contact>[] = [
   {
     accessorKey: "phone",
     header: "Phone",
+    meta: { className: "hidden md:table-cell" },
   },
   {
     accessorKey: "subject",
     header: "Subject",
+    meta: { className: "hidden md:table-cell" },
   },
   {
     accessorKey: "createdAt",
     header: "Date",
+    meta: { className: "hidden md:table-cell" },
     cell: ({ row }) => {
       return new Date(row.getValue("createdAt")).toLocaleDateString();
     },

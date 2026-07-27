@@ -25,7 +25,7 @@ export function MobileNav() {
         </Button>
       </SheetTrigger>
       <SheetContent side="left" className="p-0">
-        <Sidebar className="border-none" />
+        <Sidebar className="border-none w-full" />
       </SheetContent>
     </Sheet>
   );

@@ -28,6 +28,7 @@ export const columns = [
   {
     key: "avatar",
     title: "Avatar",
+    className: "hidden md:table-cell",
     render: (testimonial: Testimonial) => (
       <Avatar>
         <AvatarImage src={testimonial.avatar} alt={testimonial.name} />
@@ -48,6 +49,7 @@ export const columns = [
   {
     key: "content",
     title: "Content",
+    className: "hidden md:table-cell",
     render: (testimonial: Testimonial) => (
       <div className="max-w-md truncate" title={testimonial.content}>
         {testimonial.content.length > 50
@@ -59,6 +61,7 @@ export const columns = [
   {
     key: "createdAt",
     title: "Date",
+    className: "hidden md:table-cell",
     render: (testimonial: Testimonial) =>
       new Date(testimonial.createdAt).toLocaleDateString(),
   },

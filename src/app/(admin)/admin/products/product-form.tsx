@@ -190,7 +190,7 @@ export function ProductForm({ initialData, onSuccess, onCancel }: ProductFormPro
   return (
     <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
       <div className="space-y-4">
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="space-y-2">
             <Label htmlFor="type">Product Type</Label>
             <Controller
@@ -258,7 +258,7 @@ export function ProductForm({ initialData, onSuccess, onCancel }: ProductFormPro
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="space-y-2">
             <Label htmlFor="price">Price (Rial)</Label>
             <Input
@@ -312,7 +312,7 @@ export function ProductForm({ initialData, onSuccess, onCancel }: ProductFormPro
         )}
 
         {selectedType === "BOOK" && (
-          <div className="grid grid-cols-2 gap-4 border p-4 rounded-lg bg-slate-50/50">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 border p-4 rounded-lg bg-slate-50/50">
             <div className="space-y-2">
               <Label htmlFor="author">Author</Label>
               <Input
@@ -334,7 +334,7 @@ export function ProductForm({ initialData, onSuccess, onCancel }: ProductFormPro
         )}
 
         {selectedType === "PODCAST" && (
-          <div className="grid grid-cols-2 gap-4 border p-4 rounded-lg bg-slate-50/50">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 border p-4 rounded-lg bg-slate-50/50">
             <div className="space-y-2">
               <Label htmlFor="host">Host</Label>
               <Input

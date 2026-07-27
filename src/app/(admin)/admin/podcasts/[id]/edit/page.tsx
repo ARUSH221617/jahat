@@ -39,14 +39,14 @@ export default function EditPodcastPage({ params }: EditPodcastPageProps) {
 
   if (loading) {
     return (
-      <div className="p-6 text-center text-muted-foreground">
+      <div className="p-4 md:p-6 text-center text-muted-foreground">
         Loading podcast details...
       </div>
     );
   }
 
   return (
-    <div className="p-6">
+    <div className="p-4 md:p-6">
       <DynamicForm
         title="Podcast"
         icon={podcastIcon}

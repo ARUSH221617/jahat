@@ -168,7 +168,7 @@ export default function AdminSettingsPage() {
 
   if (loading) {
     return (
-      <div className="p-6">
+      <div className="p-4 md:p-6">
         <div className="mb-8">
           <h1 className="text-3xl font-bold flex items-center gap-2">
             <Settings className="h-8 w-8 animate-spin" />
@@ -181,7 +181,7 @@ export default function AdminSettingsPage() {
   }
 
   return (
-    <div className="p-6 font-sans">
+    <div className="p-4 md:p-6 font-sans">
       {/* Header and Save Button */}
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-8 border-b pb-6">
         <div>

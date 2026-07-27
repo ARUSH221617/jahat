@@ -9,7 +9,7 @@ export default function NewUserPage() {
   const fields = getUserFields(false);
 
   return (
-    <div className="p-6">
+    <div className="p-4 md:p-6">
       <DynamicForm
         title="User"
         icon={userIcon}

@@ -79,6 +79,7 @@ interface DynamicFormProps {
   onSuccess: () => void;
   onCancel: () => void;
   transformData?: (data: any) => any;
+  appendIdToUrl?: boolean;
 }
 
 export function DynamicForm({
@@ -91,6 +92,7 @@ export function DynamicForm({
   onSuccess,
   onCancel,
   transformData,
+  appendIdToUrl = false,
 }: DynamicFormProps) {
   const [formData, setFormData] = useState<Record<string, any>>({});
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
@@ -551,7 +553,7 @@ export function DynamicForm({
       const defaultMethod = initialData ? "PUT" : "POST";
       const finalMethod = method || defaultMethod;
       const finalUrl =
-        initialData && finalMethod !== "PUT"
+        initialData && (finalMethod !== "PUT" || appendIdToUrl)
           ? `${apiEndpoint}/${initialData.id}`
           : apiEndpoint;
 
@@ -577,7 +579,11 @@ export function DynamicForm({
         body: JSON.stringify(payload),
       });
 
-      const result = await response.json();
+      let result: any = null;
+      const contentType = response.headers.get("content-type");
+      if (contentType && contentType.includes("application/json")) {
+        result = await response.json();
+      }
 
       if (response.ok) {
         if (result && result.pendingAction) {
@@ -587,7 +593,7 @@ export function DynamicForm({
         }
         onSuccess();
       } else {
-        toast.error(result.error || `Failed to save changes`);
+        toast.error(result?.error || result?.message || `Failed to save changes (Status: ${response.status})`);
       }
     } catch (error) {
       console.error("Error submitting dynamic form:", error);
@@ -933,7 +939,7 @@ export function DynamicForm({
         const galleryImages = Array.isArray(value) ? value : [];
         return (
           <div className="space-y-3">
-            <div className="grid grid-cols-4 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
               {galleryImages.map((imgUrl: string, idx: number) => (
                 <div key={idx} className="relative border rounded p-1 group">
                   <img src={imgUrl} className="w-full aspect-video object-cover rounded" alt={`Gallery ${idx}`} />
@@ -991,7 +997,7 @@ export function DynamicForm({
             <div className="space-y-2">
               {featuresList.map((feat: any, idx: number) => (
                 <div key={idx} className="flex gap-2 items-start border p-3 rounded bg-accent/20">
-                  <div className="flex-1 grid grid-cols-2 gap-2">
+                  <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <input
                       type="text"
                       placeholder="Icon URL / Name"
@@ -1297,7 +1303,7 @@ export function DynamicForm({
                                     </span>
                                   </div>
                                 </div>
-                                <p className="text-xs text-muted-foreground leading-relaxed break-words whitespace-pre-wrap">
+                                <p className="text-xs text-muted-foreground leading-relaxed wrap-break-word whitespace-pre-wrap">
                                   {comment.content}
                                 </p>
                               </div>

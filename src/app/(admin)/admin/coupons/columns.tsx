@@ -57,7 +57,7 @@ export const getCouponColumns = (
   {
     key: "uses",
     title: "Uses",
-    className: "w-[20%]",
+    className: "w-[20%] hidden md:table-cell",
     render: (coupon: Coupon) => (
       <div className="text-sm font-medium text-slate-650">
         <span>{coupon.uses}</span>
@@ -69,14 +69,14 @@ export const getCouponColumns = (
   {
     key: "expiresAt",
     title: "Expires At",
-    className: "w-[15%]",
+    className: "w-[15%] hidden md:table-cell",
     render: (coupon: Coupon) =>
       coupon.expiresAt ? format(new Date(coupon.expiresAt), "d MMMM yyyy") : "Never",
   },
   {
     key: "createdAt",
     title: "Created At",
-    className: "w-[15%]",
+    className: "w-[15%] hidden md:table-cell",
     render: (coupon: Coupon) =>
       format(new Date(coupon.createdAt), "d MMMM yyyy"),
   },

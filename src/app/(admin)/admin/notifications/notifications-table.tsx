@@ -25,6 +25,7 @@ export function getNotificationsColumns(
     {
       key: "image",
       title: "Image",
+      className: "hidden md:table-cell",
       render: (notif: NotificationAdminData) => (
         notif.image ? (
           <div className="w-10 h-10 rounded-lg overflow-hidden border bg-slate-50 relative shrink-0">
@@ -67,6 +68,7 @@ export function getNotificationsColumns(
     {
       key: "body",
       title: "Message",
+      className: "hidden md:table-cell",
       render: (notif: NotificationAdminData) => (
         <div className="text-sm text-slate-600 truncate max-w-xs text-right">{notif.body}</div>
       ),
@@ -92,6 +94,7 @@ export function getNotificationsColumns(
     {
       key: "createdAt",
       title: "Sent At",
+      className: "hidden md:table-cell",
       render: (notif: NotificationAdminData) => (
         <span className="text-xs text-slate-500 font-mono">
           {new Date(notif.createdAt).toLocaleString()}

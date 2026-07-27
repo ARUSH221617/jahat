@@ -94,7 +94,7 @@ export default function NewNotificationPage() {
   };
 
   return (
-    <div className="p-6 max-w-2xl mx-auto">
+    <div className="p-4 md:p-6 max-w-2xl mx-auto">
       <Card>
         <CardHeader>
           <CardTitle className="text-right">ارسال اعلان جدید</CardTitle>

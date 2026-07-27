@@ -90,7 +90,7 @@ export default function BlogAdminPage() {
   );
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="p-4 md:p-6 space-y-6">
       {pendingActions.length > 0 && (
         <div className="bg-amber-50/50 border border-amber-200 rounded-xl p-4 dark:bg-amber-950/20 dark:border-amber-900/50" dir="rtl">
           <h3 className="text-sm font-bold text-amber-800 dark:text-amber-300 mb-3 flex items-center gap-1.5">

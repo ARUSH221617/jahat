@@ -64,7 +64,7 @@ export default function PodcastsPage() {
   const columns = getPodcastsColumns(handleEditPodcast, handleDeletePodcast);
 
   return (
-    <div className="p-6">
+    <div className="p-4 md:p-6">
       <DataTable
         key={refreshTrigger}
         title="Podcasts"

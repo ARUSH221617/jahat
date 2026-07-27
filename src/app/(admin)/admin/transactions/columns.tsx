@@ -89,7 +89,7 @@ export const getTransactionColumns = (
   {
     key: "user",
     title: "User Account",
-    className: "w-[15%]",
+    className: "w-[15%] hidden md:table-cell",
     render: (order: Order) => (
       <div className="flex flex-col">
         <span className="text-xs font-medium text-slate-700">
@@ -104,7 +104,7 @@ export const getTransactionColumns = (
   {
     key: "gateway",
     title: "Gateway Ref",
-    className: "w-[15%]",
+    className: "w-[15%] hidden md:table-cell",
     render: (order: Order) => (
       <div className="flex flex-col gap-0.5">
         {order.paymentRefId ? (
@@ -134,7 +134,7 @@ export const getTransactionColumns = (
   {
     key: "items",
     title: "Purchased Items",
-    className: "w-[20%]",
+    className: "w-[20%] hidden md:table-cell",
     render: (order: Order) => (
       <div className="flex flex-wrap gap-1 max-w-62.5">
         {order.items?.map((item) => (
@@ -197,7 +197,7 @@ export const getTransactionColumns = (
   {
     key: "createdAt",
     title: "Date",
-    className: "w-[10%]",
+    className: "w-[10%] hidden md:table-cell",
     render: (order: Order) =>
       order.createdAt ? format(new Date(order.createdAt), "yyyy/MM/dd") : "-",
   },
