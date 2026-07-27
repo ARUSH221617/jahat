@@ -56,7 +56,8 @@ export interface FieldDefinition {
     | "gallery"
     | "features"
     | "syllabus"
-    | "comments-selector";
+    | "comments-selector"
+    | "combobox";
   placeholder?: string;
   sourceField?: string;
   gridCols?: 1 | 2;
@@ -67,6 +68,10 @@ export interface FieldDefinition {
     placeholderName: string;
     apiEndpoint: string;
   };
+  /** Show this field only when the predicate returns true. Evaluated against current form data. */
+  visibleWhen?: (formData: Record<string, any>) => boolean;
+  /** Whether this field is disabled (read-only) */
+  disabled?: boolean;
 }
 
 interface DynamicFormProps {
@@ -802,6 +807,19 @@ export function DynamicForm({
               </option>
             ))}
           </select>
+        );
+
+      case "combobox":
+        const comboboxOptions = field.options || dynamicOptions[field.name] || [];
+        return (
+          <Combobox
+            options={comboboxOptions}
+            value={value}
+            onChange={(val) =>
+              setFormData({ ...formData, [field.name]: val })
+            }
+            placeholder={field.placeholder || "Select option..."}
+          />
         );
 
       case "switch":
@@ -1584,6 +1602,10 @@ export function DynamicForm({
       <form onSubmit={handleSubmit} className="space-y-6">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {fields.map((field) => {
+            // Skip fields whose visibility condition is not met
+            if (field.visibleWhen && !field.visibleWhen(formData)) {
+              return null;
+            }
             const isFullWidth =
               field.gridCols !== 2 ||
               field.type === "editor" ||

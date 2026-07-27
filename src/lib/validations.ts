@@ -124,6 +124,14 @@ export const commentUpdateSchema = z.object({
   status: z.string().optional(),
 });
 
+
+/**
+ * Normalizes a user role string to uppercase for the database.
+ */
+export function normalizeUserRole(role: string): string {
+  return role.toUpperCase();
+}
+
 // Contact Schema
 export const contactSchema = z.object({
   name: z.string().min(1),
