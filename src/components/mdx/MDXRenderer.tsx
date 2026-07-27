@@ -41,6 +41,21 @@ const markdownComponents = {
     }
     return <code className={className} {...props}>{children}</code>;
   },
+  ul: ({ children, ...props }: any) => (
+    <ul className="list-disc list-outside ps-6 my-4 space-y-2 marker:text-primary/70" {...props}>
+      {children}
+    </ul>
+  ),
+  ol: ({ children, ...props }: any) => (
+    <ol className="list-decimal list-outside ps-6 my-4 space-y-2 marker:text-primary/70" {...props}>
+      {children}
+    </ol>
+  ),
+  li: ({ children, ...props }: any) => (
+    <li className="my-1.5 leading-relaxed" {...props}>
+      {children}
+    </li>
+  ),
 };
 
 export function MDXRenderer({ content }: MDXRendererProps) {
