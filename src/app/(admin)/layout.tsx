@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "@/app/globals.css";
+import "katex/dist/katex.min.css";
 import { Toaster } from "@/components/ui/toaster";
 import { AdminShell } from "@/components/admin/admin-shell";
 import { TooltipProvider } from "@/components/ui/tooltip";

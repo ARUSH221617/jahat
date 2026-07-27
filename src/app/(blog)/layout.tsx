@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "@/app/globals.css";
 import "@/app/(blog)/blog.css";
+import "katex/dist/katex.min.css";
 import { Toaster } from "@/components/ui/toaster";
 import BlogHeader from "@/components/blog/blog-header";
 import BlogFooter from "@/components/blog/blog-footer";

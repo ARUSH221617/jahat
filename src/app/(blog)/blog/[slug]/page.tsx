@@ -7,6 +7,7 @@ import { format } from "date-fns-jalali";
 import { Clock } from "lucide-react";
 import { BlogBreadcrumb } from "@/components/blog-breadcrumb";
 import { calcReadTime } from "@/lib/utils";
+import { MDXRenderer } from "@/components/mdx/MDXRenderer";
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -18,7 +19,9 @@ interface PageProps {
  * @param {PageProps} props - The component props.
  * @returns {Promise<Metadata>} The metadata object.
  */
-export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+export async function generateMetadata({
+  params,
+}: PageProps): Promise<Metadata> {
   const { slug } = await params;
   const post = await db.post.findUnique({
     where: { slug },
@@ -70,10 +73,12 @@ export default async function BlogPostPage({ params }: PageProps) {
     image: post.featuredImage ? [post.featuredImage] : [],
     datePublished: post.publishedAt?.toISOString(),
     dateModified: post.updatedAt.toISOString(),
-    author: [{
+    author: [
+      {
         "@type": "Person",
         name: post.author.name,
-    }],
+      },
+    ],
     description: post.excerpt,
     articleBody: post.content,
   };
@@ -85,66 +90,74 @@ export default async function BlogPostPage({ params }: PageProps) {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
 
-      <BlogBreadcrumb items={[{ label: "وبلاگ", href: "/blog" }, { label: post.title }]} />
-
+      <BlogBreadcrumb
+        items={[{ label: "وبلاگ", href: "/blog" }, { label: post.title }]}
+      />
 
       <header className="space-y-4">
         <div className="flex gap-2">
-          {post.categories.map(c => (
-             <Link key={c.id} href={`/blog?category=${c.slug}`}>
-               <Badge variant="secondary">{c.name}</Badge>
-             </Link>
+          {post.categories.map((c) => (
+            <Link key={c.id} href={`/blog?category=${c.slug}`}>
+              <Badge variant="secondary">{c.name}</Badge>
+            </Link>
           ))}
         </div>
         <h1 className="text-4xl font-extrabold tracking-tight lg:text-5xl">
           {post.title}
         </h1>
         <div className="flex items-center gap-4 text-muted-foreground">
-           <span>{post.author.name}</span>
-           <span>•</span>
-           <time dateTime={post.publishedAt?.toISOString()}>
-             {post.publishedAt ? format(post.publishedAt, "d MMMM yyyy") : ""}
-           </time>
-           <span>•</span>
-           <span className="flex items-center gap-1">
-             <Clock className="h-4 w-4" />
-             {calcReadTime(post.content)}
-           </span>
+          <span>{post.author.name}</span>
+          <span>•</span>
+          <time dateTime={post.publishedAt?.toISOString()}>
+            {post.publishedAt ? format(post.publishedAt, "d MMMM yyyy") : ""}
+          </time>
+          <span>•</span>
+          <span className="flex items-center gap-1">
+            <Clock className="h-4 w-4" />
+            {calcReadTime(post.content)}
+          </span>
         </div>
       </header>
 
       {/* GEO: Key Takeaways / Quick Summary */}
       {post.excerpt && (
         <section className="bg-muted/50 p-6 rounded-lg border border-primary/20">
-            <h2 className="text-lg font-semibold mb-2 flex items-center gap-2">
-                💡 نکات کلیدی
-            </h2>
-            <p className="text-lg leading-relaxed text-muted-foreground">
-                {post.excerpt}
-            </p>
+          <h2 className="text-lg font-semibold mb-2 flex items-center gap-2">
+            💡 نکات کلیدی
+          </h2>
+          <p className="text-lg leading-relaxed text-muted-foreground">
+            {post.excerpt}
+          </p>
         </section>
       )}
 
       {post.featuredImage && (
         <div className="aspect-video w-full overflow-hidden rounded-xl bg-muted">
-            <img src={post.featuredImage} alt={post.title} className="h-full w-full object-cover" />
+          <img
+            src={post.featuredImage}
+            alt={post.title}
+            className="h-full w-full object-cover"
+          />
         </div>
       )}
 
-      <div
-        className="prose prose-lg dark:prose-invert max-w-none"
-        dangerouslySetInnerHTML={{ __html: post.content }}
-      />
+      <div className="prose prose-lg dark:prose-invert max-w-none">
+        <MDXRenderer content={post.content} />
+      </div>
 
       {post.tags.length > 0 && (
-         <div className="pt-8 border-t mt-8">
-            <h3 className="text-sm font-medium text-muted-foreground mb-3">برچسب‌ها</h3>
-            <div className="flex flex-wrap gap-2">
-                {post.tags.map(tag => (
-                    <Badge key={tag.id} variant="outline">#{tag.name}</Badge>
-                ))}
-            </div>
-         </div>
+        <div className="pt-8 border-t mt-8">
+          <h3 className="text-sm font-medium text-muted-foreground mb-3">
+            برچسب‌ها
+          </h3>
+          <div className="flex flex-wrap gap-2">
+            {post.tags.map((tag) => (
+              <Badge key={tag.id} variant="outline">
+                #{tag.name}
+              </Badge>
+            ))}
+          </div>
+        </div>
       )}
     </article>
   );
