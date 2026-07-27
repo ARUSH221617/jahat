@@ -1,5 +1,5 @@
 import React from 'react';
-import { MDXRemote } from 'next-mdx-remote/rsc';
+import { compileMDX } from 'next-mdx-remote/rsc';
 import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
 import katex from 'katex';
@@ -13,12 +13,12 @@ const MathRenderer = ({ code }: { code: string }) => {
   try {
     const html = katex.renderToString(code, { displayMode: true, throwOnError: false });
     return <div dangerouslySetInnerHTML={{ __html: html }} className="my-6 overflow-auto text-center" />;
-  } catch (err) {
+  } catch {
     return <pre className="text-red-500">{code}</pre>;
   }
 };
 
-const components = {
+const mdxComponents = {
   pre: ({ children, ...props }: any) => {
     if (React.isValidElement(children)) {
       const childProps = children.props as any;
@@ -48,19 +48,29 @@ const components = {
   },
 };
 
-export function MDXRenderer({ content }: MDXRendererProps) {
-  return (
-    <MDXRemote
-      source={content}
-      components={components}
-      options={{
+/**
+ * Renders blog content with LaTeX and Mermaid support.
+ * Uses compileMDX to catch parse errors at compile time.
+ * Falls back to raw HTML rendering for legacy content that
+ * was stored as HTML and cannot be compiled as MDX.
+ */
+export async function MDXRenderer({ content }: MDXRendererProps) {
+  try {
+    const { content: compiled } = await compileMDX({
+      source: content,
+      components: mdxComponents,
+      options: {
         mdxOptions: {
           remarkPlugins: [remarkMath],
           rehypePlugins: [rehypeKatex],
         },
-      }}
-    />
-  );
+      },
+    });
+    return <>{compiled}</>;
+  } catch {
+    // Content could not be parsed as MDX (likely legacy HTML), render as-is
+    return <div dangerouslySetInnerHTML={{ __html: content }} />;
+  }
 }
 
 export default MDXRenderer;
