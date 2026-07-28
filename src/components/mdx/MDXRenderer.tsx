@@ -3,6 +3,7 @@ import ReactMarkdown from 'react-markdown';
 import remarkMath from 'remark-math';
 import remarkGfm from 'remark-gfm';
 import rehypeKatex from 'rehype-katex';
+import rehypeRaw from 'rehype-raw';
 import katex from 'katex';
 import Mermaid from './Mermaid';
 
@@ -92,7 +93,7 @@ export function MDXRenderer({ content }: MDXRendererProps) {
     return (
       <ReactMarkdown
         remarkPlugins={[remarkMath, remarkGfm]}
-        rehypePlugins={[rehypeKatex]}
+        rehypePlugins={[rehypeKatex, rehypeRaw]}
         components={markdownComponents}
       >
         {content}
