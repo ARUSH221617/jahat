@@ -226,7 +226,7 @@
 }
 
 @keyframes confettiFall {
-  0% {
+  0 {
     opacity: 1;
     transform: translateY(0) rotate(0deg);
   }
@@ -262,4 +262,41 @@
 .mdxeditor-root li {
   margin-block: 0.25rem !important;
   display: list-item !important;
+}
+
+/* MDXEditor Custom Styles & Toolbar Overrides */
+.my-editor-container .mdxeditor {
+  display: flex !important;
+  flex-direction: column !important;
+  height: 100% !important;
+}
+
+.my-editor-container [role="toolbar"] {
+  position: sticky !important;
+  top: 0 !important;
+  z-index: 20 !important;
+  background-color: var(--card) !important;
+  border-bottom: 1px solid var(--border) !important;
+  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05) !important;
+  flex-wrap: wrap !important;
+}
+
+.my-editor-container .mdxeditor-root-contenteditable {
+  flex: 1 !important;
+}
+
+.my-editor-fullscreen {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 50 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  background-color: var(--background) !important;
+  padding: 1rem !important;
+  border-radius: 0 !important;
+  border: none !important;
+}
+
+.my-editor-fullscreen .my-editor-container {
+  height: 100% !important;
 }

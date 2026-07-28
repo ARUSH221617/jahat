@@ -1,9 +1,13 @@
 'use client';
 
 import '@mdxeditor/editor/style.css';
-import { type FC } from 'react';
+import { type FC, useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
-import { Sigma } from 'lucide-react';
+import { Sigma, Palette, Highlighter, Maximize2, Minimize2 } from 'lucide-react';
+import { $getSelection, $isRangeSelection } from 'lexical';
+import { $patchStyleText, $getSelectionStyleValueForProperty } from '@lexical/selection';
+import { useCellValues } from '@mdxeditor/editor';
+import { activeEditor$ } from '@mdxeditor/editor';
 
 const MDXEditor = dynamic(
   () => import('@mdxeditor/editor').then((mod) => mod.MDXEditor),
@@ -32,104 +36,435 @@ import {
   diffSourcePlugin,
   InsertCodeBlock,
   DiffSourceToggleWrapper,
-  Button,
   usePublisher,
   insertMarkdown$,
 } from '@mdxeditor/editor';
 
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { cn } from '@/lib/utils';
+
 import MathBlockEditor from '@/components/admin/MathBlockEditor';
 import MermaidBlockEditor from '@/components/admin/MermaidBlockEditor';
+
+// Local colors & highlights presets
+const COLORS = [
+  { name: 'Default (مشکی)', value: '' },
+  { name: 'خاکستری', value: '#4b5563' },
+  { name: 'قرمز', value: '#dc2626' },
+  { name: 'آبی', value: '#2563eb' },
+  { name: 'سبز', value: '#16a34a' },
+  { name: 'زرد', value: '#ca8a04' },
+  { name: 'نارنجی', value: '#ea580c' },
+  { name: 'بنفش', value: '#9333ea' },
+];
+
+const HIGHLIGHTS = [
+  { name: 'No Highlight (بدون رنگ)', value: '' },
+  { name: 'زرد', value: '#fef08a' },
+  { name: 'سبز', value: '#bbf7d0' },
+  { name: 'آبی', value: '#bfdbfe' },
+  { name: 'صورتی', value: '#fbcfe8' },
+  { name: 'نارنجی', value: '#fed7aa' },
+];
+
+const FONTS = [
+  { label: 'Default (پیش‌فرض)', value: '' },
+  { label: 'ایران سنس', value: 'IRANSans' },
+  { label: 'Monospace (کد)', value: 'monospace' },
+  { label: 'Serif (کتابی)', value: 'serif' },
+  { label: 'Tahoma (تاهما)', value: 'Tahoma' },
+];
+
+const FONT_SIZES = [
+  { label: 'Default', value: '' },
+  { label: '12px', value: '12px' },
+  { label: '14px', value: '14px' },
+  { label: '16px', value: '16px' },
+  { label: '18px', value: '18px' },
+  { label: '20px', value: '20px' },
+  { label: '24px', value: '24px' },
+  { label: '28px', value: '28px' },
+  { label: '32px', value: '32px' },
+];
+
+// Helper to count words and characters
+const getCounts = (md: string) => {
+  if (!md) return { words: 0, chars: 0 };
+  const textWithoutMarkdown = md
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1') // replace links with anchor text
+    .replace(/[#*_\-`~>]/g, '') // strip simple md syntax
+    .trim();
+  const words = textWithoutMarkdown ? textWithoutMarkdown.split(/\s+/).filter(Boolean).length : 0;
+  const chars = md.length;
+  return { words, chars };
+};
+
+// Custom Text Color Picker Component
+const TextColorPicker: FC<{ activeEditor: any; currentColor: string }> = ({ activeEditor, currentColor }) => {
+  return (
+    <Popover>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <PopoverTrigger asChild>
+            <button
+              type="button"
+              className="flex items-center justify-center h-8 w-8 rounded text-gray-700 hover:bg-gray-100 active:bg-gray-200 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
+            >
+              <Palette className="h-4 w-4" style={{ color: currentColor || undefined }} />
+            </button>
+          </PopoverTrigger>
+        </TooltipTrigger>
+        <TooltipContent>رنگ متن</TooltipContent>
+      </Tooltip>
+      <PopoverContent className="w-48 p-2 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-md shadow-md z-50">
+        <span className="block text-[10px] text-neutral-400 mb-1.5 px-1">رنگ متن:</span>
+        <div className="flex flex-wrap gap-1">
+          {COLORS.map((c) => (
+            <button
+              key={c.value}
+              type="button"
+              className={cn(
+                "w-6 h-6 rounded-full border border-gray-200 dark:border-neutral-700 cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary flex items-center justify-center overflow-hidden",
+                c.value === '' && "bg-neutral-100 dark:bg-neutral-800"
+              )}
+              style={{ backgroundColor: c.value || undefined }}
+              title={c.name}
+              onClick={() => {
+                activeEditor?.update(() => {
+                  const selection = $getSelection();
+                  if ($isRangeSelection(selection)) {
+                    $patchStyleText(selection, { color: c.value });
+                  }
+                });
+              }}
+            >
+              {c.value === '' && <span className="text-[10px] text-gray-400">×</span>}
+            </button>
+          ))}
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+};
+
+// Custom Highlight/Background Picker Component
+const HighlightPicker: FC<{ activeEditor: any; currentBgColor: string }> = ({ activeEditor, currentBgColor }) => {
+  return (
+    <Popover>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <PopoverTrigger asChild>
+            <button
+              type="button"
+              className="flex items-center justify-center h-8 w-8 rounded text-gray-700 hover:bg-gray-100 active:bg-gray-200 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
+            >
+              <Highlighter className="h-4 w-4" style={{ backgroundColor: currentBgColor || undefined }} />
+            </button>
+          </PopoverTrigger>
+        </TooltipTrigger>
+        <TooltipContent>رنگ پس‌زمینه (هایلایت)</TooltipContent>
+      </Tooltip>
+      <PopoverContent className="w-48 p-2 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-md shadow-md z-50">
+        <span className="block text-[10px] text-neutral-400 mb-1.5 px-1">رنگ پس‌زمینه:</span>
+        <div className="flex flex-wrap gap-1">
+          {HIGHLIGHTS.map((c) => (
+            <button
+              key={c.value}
+              type="button"
+              className={cn(
+                "w-6 h-6 rounded-full border border-gray-200 dark:border-neutral-700 cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary flex items-center justify-center overflow-hidden",
+                c.value === '' && "bg-neutral-100 dark:bg-neutral-800"
+              )}
+              style={{ backgroundColor: c.value || undefined }}
+              title={c.name}
+              onClick={() => {
+                activeEditor?.update(() => {
+                  const selection = $getSelection();
+                  if ($isRangeSelection(selection)) {
+                    $patchStyleText(selection, { 'background-color': c.value });
+                  }
+                });
+              }}
+            >
+              {c.value === '' && <span className="text-[10px] text-gray-400">×</span>}
+            </button>
+          ))}
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+};
+
+// Custom Font Family Dropdown Component
+const FontFamilySelector: FC<{ activeEditor: any; currentFont: string }> = ({ activeEditor, currentFont }) => {
+  const value = FONTS.find(f => f.value === currentFont || (f.value && currentFont.includes(f.value)))?.value || '';
+
+  return (
+    <Select
+      value={value}
+      onValueChange={(val) => {
+        activeEditor?.update(() => {
+          const selection = $getSelection();
+          if ($isRangeSelection(selection)) {
+            $patchStyleText(selection, { 'font-family': val });
+          }
+        });
+      }}
+    >
+      <SelectTrigger size="sm" className="w-[110px] h-8 text-xs font-sans">
+        <SelectValue placeholder="قلم" />
+      </SelectTrigger>
+      <SelectContent>
+        {FONTS.map((f) => (
+          <SelectItem key={f.value} value={f.value} className="text-xs font-sans">
+            {f.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+};
+
+// Custom Font Size Dropdown Component
+const FontSizeSelector: FC<{ activeEditor: any; currentFontSize: string }> = ({ activeEditor, currentFontSize }) => {
+  const value = FONT_SIZES.find(f => f.value === currentFontSize)?.value || '';
+
+  return (
+    <Select
+      value={value}
+      onValueChange={(val) => {
+        activeEditor?.update(() => {
+          const selection = $getSelection();
+          if ($isRangeSelection(selection)) {
+            $patchStyleText(selection, { 'font-size': val });
+          }
+        });
+      }}
+    >
+      <SelectTrigger size="sm" className="w-[80px] h-8 text-xs font-sans">
+        <SelectValue placeholder="اندازه" />
+      </SelectTrigger>
+      <SelectContent>
+        {FONT_SIZES.map((f) => (
+          <SelectItem key={f.value} value={f.value} className="text-xs font-sans">
+            {f.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+};
 
 // Toolbar button to insert a LaTeX math block
 const InsertMathBlock: FC = () => {
   const insertMarkdown = usePublisher(insertMarkdown$);
 
   return (
-    <Button
-      onClick={() => {
-        insertMarkdown('\n```math\nE = mc^2\n```\n');
-      }}
-      title="درج فرمول ریاضی (LaTeX)"
-    >
-      <span className="flex items-center gap-1 font-sans text-xs">
-        <Sigma className="h-4 w-4" />
-        <span>فرمول</span>
-      </span>
-    </Button>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          onClick={() => {
+            insertMarkdown('\n```math\nE = mc^2\n```\n');
+          }}
+          className="flex items-center justify-center gap-1 h-8 px-2.5 rounded text-xs font-medium text-gray-700 hover:bg-gray-100 active:bg-gray-200 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
+        >
+          <Sigma className="h-4 w-4" />
+          <span>فرمول</span>
+        </button>
+      </TooltipTrigger>
+      <TooltipContent>درج فرمول ریاضی (LaTeX)</TooltipContent>
+    </Tooltip>
+  );
+};
+
+// Custom Fullscreen Toggle button component
+const FullscreenToggle: FC<{ isFullscreen: boolean; onToggle: () => void }> = ({ isFullscreen, onToggle }) => {
+  const Icon = isFullscreen ? Minimize2 : Maximize2;
+  const label = isFullscreen ? "خروج از تمام صفحه" : "تمام صفحه";
+
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          onClick={onToggle}
+          className="flex items-center justify-center h-8 w-8 rounded text-gray-700 hover:bg-gray-100 active:bg-gray-200 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
+        >
+          <Icon className="h-4 w-4" />
+        </button>
+      </TooltipTrigger>
+      <TooltipContent>
+        {label}
+      </TooltipContent>
+    </Tooltip>
+  );
+};
+
+// Consolidated custom toolbar contents wrapper to hook into Lexical selection updates
+const CustomToolbar: FC<{ isFullscreen: boolean; setIsFullscreen: (val: boolean) => void }> = ({ isFullscreen, setIsFullscreen }) => {
+  const [activeEditor] = useCellValues(activeEditor$);
+  const [currentColor, setCurrentColor] = useState<string>('');
+  const [currentBgColor, setCurrentBgColor] = useState<string>('');
+  const [currentFont, setCurrentFont] = useState<string>('');
+  const [currentFontSize, setCurrentFontSize] = useState<string>('');
+
+  useEffect(() => {
+    if (!activeEditor) return;
+    return activeEditor.registerUpdateListener(({ editorState }) => {
+      editorState.read(() => {
+        const selection = $getSelection();
+        if ($isRangeSelection(selection)) {
+          setCurrentColor($getSelectionStyleValueForProperty(selection, 'color', ''));
+          setCurrentBgColor($getSelectionStyleValueForProperty(selection, 'background-color', ''));
+          setCurrentFont($getSelectionStyleValueForProperty(selection, 'font-family', ''));
+          setCurrentFontSize($getSelectionStyleValueForProperty(selection, 'font-size', ''));
+        }
+      });
+    });
+  }, [activeEditor]);
+
+  return (
+    <DiffSourceToggleWrapper>
+      <UndoRedo />
+      <div className="h-4 w-px bg-gray-200 dark:bg-neutral-800 my-auto mx-1" />
+      <BlockTypeSelect />
+      <div className="h-4 w-px bg-gray-200 dark:bg-neutral-800 my-auto mx-1" />
+      <FontFamilySelector activeEditor={activeEditor} currentFont={currentFont} />
+      <FontSizeSelector activeEditor={activeEditor} currentFontSize={currentFontSize} />
+      <div className="h-4 w-px bg-gray-200 dark:bg-neutral-800 my-auto mx-1" />
+      <BoldItalicUnderlineToggles />
+      <TextColorPicker activeEditor={activeEditor} currentColor={currentColor} />
+      <HighlightPicker activeEditor={activeEditor} currentBgColor={currentBgColor} />
+      <div className="h-4 w-px bg-gray-200 dark:bg-neutral-800 my-auto mx-1" />
+      <ListsToggle />
+      <div className="h-4 w-px bg-gray-200 dark:bg-neutral-800 my-auto mx-1" />
+      <CreateLink />
+      <InsertTable />
+      <CodeToggle />
+      <InsertCodeBlock />
+      <InsertMathBlock />
+      <div className="h-4 w-px bg-gray-200 dark:bg-neutral-800 my-auto mx-1" />
+      <FullscreenToggle isFullscreen={isFullscreen} onToggle={() => setIsFullscreen(!isFullscreen)} />
+    </DiffSourceToggleWrapper>
   );
 };
 
 interface EditorProps {
   value: string;
   onChange: (value: string) => void;
+  placeholder?: string;
 }
 
-const Editor: FC<EditorProps> = ({ value, onChange }) => {
+const Editor: FC<EditorProps> = ({ value, onChange, placeholder = "شروع به نوشتن کنید یا از فرمول‌ها استفاده کنید..." }) => {
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const { words, chars } = getCounts(value);
+
   return (
-    <div className="border border-gray-300 rounded-md prose max-w-none">
-      <MDXEditor
-        markdown={value}
-        onChange={onChange}
-        plugins={[
-          headingsPlugin(),
-          listsPlugin(),
-          quotePlugin(),
-          thematicBreakPlugin(),
-          markdownShortcutPlugin(),
-          tablePlugin(),
-          linkPlugin(),
-          linkDialogPlugin(),
-          codeBlockPlugin({
-            codeBlockEditorDescriptors: [
-              {
-                priority: 100,
-                match: (language) => language === 'mermaid',
-                Editor: MermaidBlockEditor,
-              },
-              {
-                priority: 100,
-                match: (language) => language === 'math' || language === 'latex',
-                Editor: MathBlockEditor,
+    <div className={cn(
+      "border border-gray-300 dark:border-neutral-800 rounded-md prose max-w-none flex flex-col bg-background transition-shadow duration-150 focus-within:ring-2 focus-within:ring-primary/40 focus-within:border-primary/50",
+      isFullscreen ? "my-editor-fullscreen" : "relative"
+    )}>
+      <div className="my-editor-container flex flex-col flex-1 min-h-0">
+        <MDXEditor
+          markdown={value}
+          onChange={onChange}
+          placeholder={placeholder}
+          plugins={[
+            headingsPlugin(),
+            listsPlugin(),
+            quotePlugin(),
+            thematicBreakPlugin(),
+            markdownShortcutPlugin(),
+            tablePlugin(),
+            linkPlugin(),
+            linkDialogPlugin(),
+            codeBlockPlugin({
+              codeBlockEditorDescriptors: [
+                {
+                  priority: 100,
+                  match: (language) => language === 'mermaid',
+                  Editor: MermaidBlockEditor,
+                },
+                {
+                  priority: 100,
+                  match: (language) => language === 'math' || language === 'latex',
+                  Editor: MathBlockEditor,
+                }
+              ]
+            }),
+            codeMirrorPlugin({
+              codeBlockLanguages: {
+                js: 'JavaScript',
+                ts: 'TypeScript',
+                tsx: 'React TypeScript',
+                python: 'Python',
+                css: 'CSS',
+                html: 'HTML',
+                mermaid: 'Mermaid',
+                math: 'Math (LaTeX)',
+                latex: 'LaTeX',
               }
-            ]
-          }),
-          codeMirrorPlugin({
-            codeBlockLanguages: {
-              js: 'JavaScript',
-              ts: 'TypeScript',
-              tsx: 'React TypeScript',
-              python: 'Python',
-              css: 'CSS',
-              html: 'HTML',
-              mermaid: 'Mermaid',
-              math: 'Math (LaTeX)',
-              latex: 'LaTeX',
-            }
-          }),
-          diffSourcePlugin({
-            diffMarkdown: value,
-            viewMode: 'rich-text'
-          }),
-          toolbarPlugin({
-            toolbarContents: () => (
-              <DiffSourceToggleWrapper>
-                <UndoRedo />
-                <BlockTypeSelect />
-                <BoldItalicUnderlineToggles />
-                <ListsToggle />
-                <CreateLink />
-                <InsertTable />
-                <CodeToggle />
-                <InsertCodeBlock />
-                <InsertMathBlock />
-              </DiffSourceToggleWrapper>
-            )
-          })
-        ]}
-        contentEditableClassName="min-h-[200px] outline-none p-4"
-      />
+            }),
+            diffSourcePlugin({
+              diffMarkdown: value,
+              viewMode: 'rich-text'
+            }),
+            toolbarPlugin({
+              toolbarContents: () => (
+                <CustomToolbar isFullscreen={isFullscreen} setIsFullscreen={setIsFullscreen} />
+              )
+            })
+          ]}
+          contentEditableClassName={cn(
+            "outline-none p-4 font-sans text-neutral-800 dark:text-neutral-200",
+            isFullscreen ? "flex-1 overflow-y-auto" : "min-h-[200px]"
+          )}
+        />
+      </div>
+      
+      {/* Footer bar displaying word and character counts */}
+      <div className="flex items-center justify-between border-t border-gray-200 dark:border-neutral-800 px-4 py-2 text-[11px] text-muted-foreground bg-gray-50/50 dark:bg-neutral-900/50 rounded-b-md select-none font-sans">
+        <div className="flex gap-4">
+          <span>تعداد کلمات: {words}</span>
+          <span>تعداد کاراکترها: {chars}</span>
+        </div>
+        {isFullscreen && <span className="text-[10px] text-primary/70">حالت تمام صفحه فعال است (ESC برای خروج)</span>}
+      </div>
+      
+      {/* Escape key listener for exiting fullscreen */}
+      {isFullscreen && (
+        <FullscreenEscapeListener onEscape={() => setIsFullscreen(false)} />
+      )}
     </div>
   );
+};
+
+// Auxiliary component to register escape key listener when fullscreen is active
+const FullscreenEscapeListener: FC<{ onEscape: () => void }> = ({ onEscape }) => {
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onEscape();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onEscape]);
+
+  return null;
 };
 
 export default Editor;
