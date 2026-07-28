@@ -174,8 +174,8 @@ const markdownComponents = {
       return imageElement;
     }
 
-    const containerClass = `flex w-full ${alignContainerClasses[align] || 'justify-center'}`;
-    return <div className={containerClass}>{imageElement}</div>;
+    const containerClass = `flex w-full ${alignContainerClasses[align] || 'justify-center'} my-4`;
+    return <div className={containerClass} dir="ltr" style={{ display: 'flex' }}>{imageElement}</div>;
   },
 };
 
