@@ -25,12 +25,12 @@ const MathRenderer = ({ code, inline, align }: { code: string; inline?: boolean;
     const html = katex.renderToString(code, { displayMode: !inline, throwOnError: false });
     if (inline) {
       const alignClass = align === 'left' ? 'text-left justify-start' : align === 'right' ? 'text-right justify-end' : 'text-center justify-center';
-      return <span dangerouslySetInnerHTML={{ __html: html }} className={cn("inline-flex items-center my-1 mx-1", alignClass)} />;
+      return <span dir="ltr" dangerouslySetInnerHTML={{ __html: html }} className={cn("inline-flex items-center my-1 mx-1", alignClass)} />;
     }
     const alignClass = align === 'left' ? 'text-left justify-start' : align === 'right' ? 'text-right justify-end' : 'text-center justify-center';
-    return <div className={cn("my-6 overflow-auto w-full flex", alignClass)} dangerouslySetInnerHTML={{ __html: html }} />;
+    return <div dir="ltr" className={cn("my-6 overflow-auto w-full flex", alignClass)} dangerouslySetInnerHTML={{ __html: html }} />;
   } catch {
-    return <pre className="text-red-500">{code}</pre>;
+    return <pre dir="ltr" className="text-red-500">{code}</pre>;
   }
 };
 
