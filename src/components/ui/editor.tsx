@@ -429,8 +429,8 @@ const Editor: FC<EditorProps> = ({ value, onChange, placeholder = "شروع به
             })
           ]}
           contentEditableClassName={cn(
-            "outline-none p-4 font-sans text-neutral-800 dark:text-neutral-200",
-            isFullscreen ? "flex-1 overflow-y-auto" : "min-h-[200px]"
+            "outline-none p-4 font-sans text-neutral-800 dark:text-neutral-200 min-h-full",
+            !isFullscreen && "min-h-[200px]"
           )}
         />
       </div>
