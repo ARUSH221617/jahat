@@ -28,7 +28,7 @@ const MathRenderer = ({ code, inline, align }: { code: string; inline?: boolean;
       return <span dangerouslySetInnerHTML={{ __html: html }} className={cn("inline-flex items-center my-1 mx-1", alignClass)} />;
     }
     const alignClass = align === 'left' ? 'text-left justify-start' : align === 'right' ? 'text-right justify-end' : 'text-center justify-center';
-    return <div dangerouslySetInnerHTML={{ __html: html }} className={cn("my-6 overflow-auto w-full flex", alignClass)} />;
+    return <div className={cn("my-6 overflow-auto w-full flex", alignClass)} dangerouslySetInnerHTML={{ __html: html }} />;
   } catch {
     return <pre className="text-red-500">{code}</pre>;
   }
