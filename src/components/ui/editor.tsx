@@ -56,6 +56,16 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { cn } from '@/lib/utils';
 
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+
 import MathBlockEditor from '@/components/admin/MathBlockEditor';
 import MermaidBlockEditor from '@/components/admin/MermaidBlockEditor';
 import { MediaPicker } from '@/components/admin/media-picker';
@@ -242,6 +252,17 @@ const FontFamilySelector: FC<{ activeEditor: any; currentFont: string }> = ({ ac
 // Toolbar button to insert media/files/images from Media Library
 const InsertMediaButton: FC = () => {
   const [open, setOpen] = useState(false);
+  const [configOpen, setConfigOpen] = useState(false);
+  const [pendingUrl, setPendingUrl] = useState('');
+  const [pendingFilename, setPendingFilename] = useState('');
+  
+  // Image styling configuration states
+  const [align, setAlign] = useState<'left' | 'center' | 'right'>('center');
+  const [border, setBorder] = useState<'none' | 'thin' | 'medium' | 'thick'>('none');
+  const [rounded, setRounded] = useState<'none' | 'sm' | 'md' | 'lg' | 'full'>('none');
+  const [shadow, setShadow] = useState<'none' | 'sm' | 'md' | 'lg' | 'xl'>('none');
+  const [isInline, setIsInline] = useState<boolean>(false);
+
   const insertMarkdown = usePublisher(insertMarkdown$);
 
   const handleSelect = (url: string) => {
@@ -249,10 +270,37 @@ const InsertMediaButton: FC = () => {
     const isImg = /\.(jpg|jpeg|png|gif|webp|svg|bmp|tiff|ico)$/i.test(filename);
     
     if (isImg) {
-      insertMarkdown(`\n![${filename}](${url})\n`);
+      setPendingUrl(url);
+      setPendingFilename(filename);
+      // Reset image config defaults
+      setAlign('center');
+      setBorder('none');
+      setRounded('none');
+      setShadow('none');
+      setIsInline(false);
+      
+      setConfigOpen(true);
     } else {
       insertMarkdown(`\n[${filename}](${url})\n`);
     }
+  };
+
+  const handleInsertWithConfig = () => {
+    if (!pendingUrl) return;
+    
+    const params = new URLSearchParams();
+    params.set('align', align);
+    params.set('border', border);
+    params.set('rounded', rounded);
+    params.set('shadow', shadow);
+    params.set('inline', String(isInline));
+
+    const finalUrl = `${pendingUrl}?${params.toString()}`;
+    insertMarkdown(`\n![${pendingFilename}](${finalUrl})\n`);
+    
+    setConfigOpen(false);
+    setPendingUrl('');
+    setPendingFilename('');
   };
 
   return (
@@ -276,6 +324,109 @@ const InsertMediaButton: FC = () => {
         onOpenChange={setOpen}
         onSelect={handleSelect}
       />
+
+      <Dialog open={configOpen} onOpenChange={setConfigOpen}>
+        <DialogContent className="sm:max-w-md bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-lg p-6 shadow-lg z-50">
+          <DialogHeader className="mb-4">
+            <DialogTitle className="text-right text-base font-bold text-foreground">تنظیمات تصویر</DialogTitle>
+            <DialogDescription className="text-right text-xs text-muted-foreground mt-1">
+              تنظیمات نحوه نمایش و استایل تصویر انتخابی را مشخص کنید.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 text-right font-sans" dir="rtl">
+            {/* Inline Checkbox */}
+            <div className="flex items-center justify-between py-2 border-b border-gray-100 dark:border-neutral-800">
+              <label htmlFor="is-inline" className="text-xs font-medium text-muted-foreground">
+                نمایش درون‌خطی (Inline)
+              </label>
+              <input
+                id="is-inline"
+                type="checkbox"
+                checked={isInline}
+                onChange={(e) => setIsInline(e.target.checked)}
+                className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary accent-primary cursor-pointer"
+              />
+            </div>
+
+            {/* Alignment Select */}
+            {!isInline && (
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs font-medium text-muted-foreground">چینش تصویر</label>
+                <Select value={align} onValueChange={(val: any) => setAlign(val)}>
+                  <SelectTrigger className="w-full h-9 text-xs">
+                    <SelectValue placeholder="انتخاب چینش" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="right" className="text-xs">راست</SelectItem>
+                    <SelectItem value="center" className="text-xs">وسط</SelectItem>
+                    <SelectItem value="left" className="text-xs">چپ</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+
+            {/* Border Select */}
+            <div className="flex flex-col gap-1.5">
+              <label className="text-xs font-medium text-muted-foreground">حاشیه (Border)</label>
+              <Select value={border} onValueChange={(val: any) => setBorder(val)}>
+                <SelectTrigger className="w-full h-9 text-xs">
+                  <SelectValue placeholder="انتخاب حاشیه" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none" className="text-xs font-sans">بدون حاشیه</SelectItem>
+                  <SelectItem value="thin" className="text-xs font-sans">باریک (Thin)</SelectItem>
+                  <SelectItem value="medium" className="text-xs font-sans">متوسط (Medium)</SelectItem>
+                  <SelectItem value="thick" className="text-xs font-sans">ضخیم (Thick)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Border Radius Select */}
+            <div className="flex flex-col gap-1.5">
+              <label className="text-xs font-medium text-muted-foreground">گردی لبه‌ها (Border Radius)</label>
+              <Select value={rounded} onValueChange={(val: any) => setRounded(val)}>
+                <SelectTrigger className="w-full h-9 text-xs">
+                  <SelectValue placeholder="انتخاب گردی لبه" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none" className="text-xs font-sans">تیز (بدون گردی)</SelectItem>
+                  <SelectItem value="sm" className="text-xs font-sans">کم (Small)</SelectItem>
+                  <SelectItem value="md" className="text-xs font-sans">متوسط (Medium)</SelectItem>
+                  <SelectItem value="lg" className="text-xs font-sans">زیاد (Large)</SelectItem>
+                  <SelectItem value="full" className="text-xs font-sans">دایره کامل (Full)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Shadow Select */}
+            <div className="flex flex-col gap-1.5">
+              <label className="text-xs font-medium text-muted-foreground">سایه (Shadow)</label>
+              <Select value={shadow} onValueChange={(val: any) => setShadow(val)}>
+                <SelectTrigger className="w-full h-9 text-xs">
+                  <SelectValue placeholder="انتخاب سایه" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none" className="text-xs font-sans">بدون سایه</SelectItem>
+                  <SelectItem value="sm" className="text-xs font-sans">سایه خفیف (Small)</SelectItem>
+                  <SelectItem value="md" className="text-xs font-sans">سایه متوسط (Medium)</SelectItem>
+                  <SelectItem value="lg" className="text-xs font-sans">سایه مشخص (Large)</SelectItem>
+                  <SelectItem value="xl" className="text-xs font-sans">سایه بزرگ (Extra Large)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          <DialogFooter className="mt-6 flex gap-2 justify-end">
+            <Button variant="outline" onClick={() => setConfigOpen(false)} className="text-xs h-9">
+              انصراف
+            </Button>
+            <Button onClick={handleInsertWithConfig} className="text-xs h-9">
+              درج در متن
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   );
 };

@@ -104,6 +104,79 @@ const markdownComponents = {
     }
     return <input type={type} className={className} {...props} />;
   },
+  img: ({ src, alt, ...props }: any) => {
+    if (!src) return null;
+
+    let align = 'center';
+    let border = 'none';
+    let rounded = 'none';
+    let shadow = 'none';
+    let inline = false;
+
+    try {
+      const url = new URL(src, 'http://dummy.com');
+      align = url.searchParams.get('align') || 'center';
+      border = url.searchParams.get('border') || 'none';
+      rounded = url.searchParams.get('rounded') || 'none';
+      shadow = url.searchParams.get('shadow') || 'none';
+      inline = url.searchParams.get('inline') === 'true';
+    } catch (e) {
+      // Fallback
+    }
+
+    const borderClasses: Record<string, string> = {
+      none: '',
+      thin: 'border border-gray-200 dark:border-neutral-800',
+      medium: 'border-2 border-gray-300 dark:border-neutral-700',
+      thick: 'border-4 border-gray-400 dark:border-neutral-600',
+    };
+
+    const roundedClasses: Record<string, string> = {
+      none: '',
+      sm: 'rounded-sm',
+      md: 'rounded-md',
+      lg: 'rounded-lg',
+      full: 'rounded-full',
+    };
+
+    const shadowClasses: Record<string, string> = {
+      none: '',
+      sm: 'shadow-xs',
+      md: 'shadow-sm',
+      lg: 'shadow-md',
+      xl: 'shadow-lg',
+    };
+
+    const alignContainerClasses: Record<string, string> = {
+      left: 'justify-start',
+      center: 'justify-center',
+      right: 'justify-end',
+    };
+
+    const imgClass = [
+      borderClasses[border] || '',
+      roundedClasses[rounded] || '',
+      shadowClasses[shadow] || '',
+      inline ? 'inline-block my-0 mx-1' : 'block my-4',
+    ].filter(Boolean).join(' ');
+
+    const imageElement = (
+      <img
+        src={src}
+        alt={alt || ''}
+        className={imgClass}
+        style={{ maxWidth: '100%', height: 'auto' }}
+        {...props}
+      />
+    );
+
+    if (inline) {
+      return imageElement;
+    }
+
+    const containerClass = `flex w-full ${alignContainerClasses[align] || 'justify-center'}`;
+    return <div className={containerClass}>{imageElement}</div>;
+  },
 };
 
 export function MDXRenderer({ content }: MDXRendererProps) {
