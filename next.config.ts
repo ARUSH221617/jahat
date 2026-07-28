@@ -14,6 +14,13 @@ const nextConfig: NextConfig = {
         ignored: ["**/*"],
       };
     }
+    const path = require("path");
+    config.resolve.alias = {
+      ...config.resolve.alias,
+      "lexical": path.resolve("./node_modules/lexical"),
+      "@lexical/selection": path.resolve("./node_modules/@lexical/selection"),
+      "@lexical/utils": path.resolve("./node_modules/@lexical/utils"),
+    };
     return config;
   },
   images: {
