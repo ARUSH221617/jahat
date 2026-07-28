@@ -3,7 +3,7 @@
 import '@mdxeditor/editor/style.css';
 import { type FC, useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
-import { Sigma, Palette, Highlighter, Maximize2, Minimize2 } from 'lucide-react';
+import { Sigma, Palette, Highlighter, Maximize2, Minimize2, Image as ImageIcon } from 'lucide-react';
 import { $getSelection, $isRangeSelection } from 'lexical';
 import { $patchStyleText, $getSelectionStyleValueForProperty } from '@lexical/selection';
 import { useCellValues } from '@mdxeditor/editor';
@@ -57,6 +57,7 @@ import { cn } from '@/lib/utils';
 
 import MathBlockEditor from '@/components/admin/MathBlockEditor';
 import MermaidBlockEditor from '@/components/admin/MermaidBlockEditor';
+import { MediaPicker } from '@/components/admin/media-picker';
 
 // Local colors & highlights presets
 const COLORS = [
@@ -237,6 +238,47 @@ const FontFamilySelector: FC<{ activeEditor: any; currentFont: string }> = ({ ac
   );
 };
 
+// Toolbar button to insert media/files/images from Media Library
+const InsertMediaButton: FC = () => {
+  const [open, setOpen] = useState(false);
+  const insertMarkdown = usePublisher(insertMarkdown$);
+
+  const handleSelect = (url: string) => {
+    const filename = url.split('/').pop() || 'file';
+    const isImg = /\.(jpg|jpeg|png|gif|webp|svg|bmp|tiff|ico)$/i.test(filename);
+    
+    if (isImg) {
+      insertMarkdown(`\n![${filename}](${url})\n`);
+    } else {
+      insertMarkdown(`\n[${filename}](${url})\n`);
+    }
+  };
+
+  return (
+    <>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            className="flex items-center justify-center gap-1 h-8 px-2.5 rounded text-xs font-medium text-gray-700 hover:bg-gray-100 active:bg-gray-200 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
+          >
+            <ImageIcon className="h-4 w-4" />
+            <span>رسانه</span>
+          </button>
+        </TooltipTrigger>
+        <TooltipContent>درج تصویر یا فایل (رسانه)</TooltipContent>
+      </Tooltip>
+      
+      <MediaPicker
+        open={open}
+        onOpenChange={setOpen}
+        onSelect={handleSelect}
+      />
+    </>
+  );
+};
+
 // Custom Font Size Dropdown Component
 const FontSizeSelector: FC<{ activeEditor: any; currentFontSize: string }> = ({ activeEditor, currentFontSize }) => {
   const value = FONT_SIZES.find(f => f.value === currentFontSize)?.value || '';
@@ -356,6 +398,7 @@ const CustomToolbar: FC<{ isFullscreen: boolean; setIsFullscreen: (val: boolean)
       <CodeToggle />
       <InsertCodeBlock />
       <InsertMathBlock />
+      <InsertMediaButton />
       <div className="h-4 w-px bg-gray-200 dark:bg-neutral-800 my-auto mx-1" />
       <FullscreenToggle isFullscreen={isFullscreen} onToggle={() => setIsFullscreen(!isFullscreen)} />
     </DiffSourceToggleWrapper>
