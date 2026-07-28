@@ -52,8 +52,14 @@ const markdownComponents = {
         return <Mermaid chart={String(children).trim()} />;
       }
       if (match[1] === 'math' || match[1] === 'latex') {
-        // Retrieve the meta string from the markdown AST node via react-markdown components
-        const metaStr = node?.data?.meta || node?.meta || '';
+        // Retrieve the meta string from any potential location in the markdown AST node or component props
+        const metaStr = (node?.properties?.metastring as string) || 
+                        (node?.properties?.meta as string) || 
+                        (node?.data?.meta as string) || 
+                        (node?.meta as string) || 
+                        (props as any).metastring || 
+                        (props as any).meta || 
+                        '';
         const { isInline, align } = parseMeta(metaStr);
         return <MathRenderer code={String(children).trim()} inline={isInline} align={align} />;
       }
