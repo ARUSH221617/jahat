@@ -312,6 +312,11 @@
   flex: 1 !important;
 }
 
+/* Ensure all Radix portal overlays (select dropdowns, tooltips, popovers, dialogs) render above the fullscreen editor */
+[data-radix-portal] > * {
+  z-index: 9999 !important;
+}
+
 /* Custom Alignment overrides for KaTeX display blocks */
 .katex, .katex-display {
   direction: ltr !important;

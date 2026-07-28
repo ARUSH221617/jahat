@@ -445,3 +445,8 @@
   min-height: 0 !important;
   flex: 1 !important;
 }
+
+/* Ensure all Radix portal overlays (select dropdowns, tooltips, popovers, dialogs) render above the fullscreen editor */
+[data-radix-portal] > * {
+  z-index: 9999 !important;
+}
