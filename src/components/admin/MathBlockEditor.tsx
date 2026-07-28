@@ -3,6 +3,7 @@
 import React, { useRef, useState, useEffect } from 'react';
 import { type CodeBlockEditorProps, useCodeBlockEditorContext } from '@mdxeditor/editor';
 import katex from 'katex';
+import { cn } from '@/lib/utils';
 
 interface MathTemplate {
   label: string;
@@ -37,23 +38,38 @@ const MATH_TEMPLATES: MathTemplate[] = [
   { label: 'Arrow Right', symbol: '→', value: '\\to' },
 ];
 
-export const MathBlockEditor: React.FC<CodeBlockEditorProps> = ({ code }) => {
-  const { setCode } = useCodeBlockEditorContext();
+const parseMeta = (metaStr: string) => {
+  const isInline = (metaStr || '').includes('inline');
+  let align: 'left' | 'center' | 'right' = 'center';
+  if ((metaStr || '').includes('align-left')) align = 'left';
+  if ((metaStr || '').includes('align-right')) align = 'right';
+  return { isInline, align };
+};
+
+const serializeMeta = (isInline: boolean, align: 'left' | 'center' | 'right') => {
+  return `${isInline ? 'inline' : 'block'} align-${align}`;
+};
+
+export const MathBlockEditor: React.FC<CodeBlockEditorProps> = ({ code, meta }) => {
+  const context = useCodeBlockEditorContext();
+  const { setCode, setMeta } = context;
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [previewHtml, setPreviewHtml] = useState<string>('');
   const [editing, setEditing] = useState(false);
 
+  const { isInline, align } = parseMeta(meta);
+
   useEffect(() => {
     try {
       const rendered = katex.renderToString(code || '\\text{...}', {
-        displayMode: true,
+        displayMode: !isInline,
         throwOnError: false,
       });
       setPreviewHtml(rendered);
     } catch (err: any) {
       setPreviewHtml(`<span style="color:red;font-size:12px">${err?.message || 'Error'}</span>`);
     }
-  }, [code]);
+  }, [code, isInline]);
 
   const insertAt = (val: string) => {
     const ta = textareaRef.current;
@@ -69,7 +85,7 @@ export const MathBlockEditor: React.FC<CodeBlockEditorProps> = ({ code }) => {
     setTimeout(() => textareaRef.current?.focus(), 30);
   };
 
-  // When the textarea loses focus (and symbols dropdown is not open), go back to preview
+  // When the textarea loses focus (and controls dropdown is not open), go back to preview
   const closeEditor = (e: React.FocusEvent) => {
     const related = e.relatedTarget as HTMLElement | null;
     if (related?.closest('[data-math-toolbar]')) return;
@@ -80,64 +96,142 @@ export const MathBlockEditor: React.FC<CodeBlockEditorProps> = ({ code }) => {
   if (!editing) {
     return (
       <div
-        className="inline-flex items-center gap-1 rounded border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-900 px-2 py-1 my-1 cursor-pointer hover:border-primary/50 transition-colors group"
+        className={cn(
+          "rounded border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-900 px-2.5 py-1.5 my-1.5 cursor-pointer hover:border-primary/50 transition-colors group",
+          isInline ? "inline-flex items-center gap-1.5" : "flex flex-col w-full my-4",
+          align === 'left' && 'text-left justify-start',
+          align === 'center' && 'text-center justify-center',
+          align === 'right' && 'text-right justify-end'
+        )}
         dir="ltr"
         onClick={openEditor}
         title="برای ویرایش کلیک کنید"
       >
-        <div dangerouslySetInnerHTML={{ __html: previewHtml }} />
-        <span className="text-[10px] text-neutral-400 group-hover:text-primary ml-1 select-none">✎</span>
+        <div className={cn("w-full overflow-auto", isInline ? "inline-block" : "block")} dangerouslySetInnerHTML={{ __html: previewHtml }} />
+        {!isInline && (
+          <div className="text-[10px] text-neutral-400 select-none text-right px-2 border-t border-neutral-100 dark:border-neutral-800 pt-1 mt-1 font-sans">
+            فرمول ریاضی بلاک ({align === 'left' ? 'چپ‌چین' : align === 'right' ? 'راست‌چین' : 'وسط‌چین'}) - کلیک برای ویرایش
+          </div>
+        )}
       </div>
     );
   }
 
-  // Edit mode: textarea + symbols + live preview
+  // Edit mode: textarea + symbols + controls + live preview
   return (
-    <div className="inline-flex items-start gap-2 rounded border border-primary/40 bg-neutral-50 dark:bg-neutral-900 px-2 py-1.5 my-1 text-sm shadow-sm" dir="ltr" data-math-toolbar>
-      {/* Live preview */}
-      <div
-        className="min-w-[60px] flex items-center justify-center px-2 py-1 shrink-0 cursor-pointer opacity-70 hover:opacity-100"
-        dangerouslySetInnerHTML={{ __html: previewHtml }}
-        onClick={() => setEditing(false)}
-        title="بستن ویرایشگر"
-      />
+    <div className={cn(
+      "rounded border border-primary/40 bg-neutral-50 dark:bg-neutral-900 px-3 py-2.5 my-2 text-sm shadow-sm flex flex-col gap-2.5",
+      isInline ? "inline-flex w-auto" : "flex w-full"
+    )} dir="ltr" data-math-toolbar>
+      
+      {/* Header / Meta controls */}
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-neutral-200 dark:border-neutral-800 font-sans">
+        <div className="flex items-center gap-1.5">
+          <span className="text-[11px] font-semibold text-primary">فرمت نمایش:</span>
+          {/* Inline vs Block toggles */}
+          <button
+            type="button"
+            onClick={() => setMeta(serializeMeta(true, align))}
+            className={cn(
+              "px-2 py-0.5 text-[10px] rounded border cursor-pointer transition-colors",
+              isInline 
+                ? "bg-primary text-primary-foreground border-primary" 
+                : "bg-white dark:bg-neutral-800 border-neutral-200 dark:border-neutral-700 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-700"
+            )}
+          >
+            Inline (درون‌خطی)
+          </button>
+          <button
+            type="button"
+            onClick={() => setMeta(serializeMeta(false, align))}
+            className={cn(
+              "px-2 py-0.5 text-[10px] rounded border cursor-pointer transition-colors",
+              !isInline 
+                ? "bg-primary text-primary-foreground border-primary" 
+                : "bg-white dark:bg-neutral-800 border-neutral-200 dark:border-neutral-700 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-700"
+            )}
+          >
+            Block (بلاک)
+          </button>
+        </div>
 
-      {/* Input */}
-      <textarea
-        ref={textareaRef}
-        value={code}
-        onChange={(e) => setCode(e.target.value)}
-        onBlur={closeEditor}
-        onKeyDown={(e) => { if (e.key === 'Escape') setEditing(false); }}
-        rows={1}
-        className="font-mono text-xs bg-transparent border-b border-neutral-300 dark:border-neutral-600 outline-none resize-none min-w-[120px] max-w-[300px] py-1 px-1 flex-1"
-        placeholder="E = mc^2"
-        onInput={(e) => {
-          const t = e.currentTarget;
-          t.style.height = 'auto';
-          t.style.height = t.scrollHeight + 'px';
-        }}
-      />
-
-      {/* Symbols dropdown */}
-      <details className="relative shrink-0" data-math-toolbar>
-        <summary className="cursor-pointer select-none px-1.5 py-0.5 rounded text-xs bg-neutral-200 dark:bg-neutral-700 hover:bg-neutral-300 dark:hover:bg-neutral-600 transition-colors" title="درج نماد">
-          fx
-        </summary>
-        <div className="absolute top-full left-0 z-50 mt-1 grid grid-cols-6 gap-0.5 p-1.5 bg-white dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded shadow-lg w-[210px]">
-          {MATH_TEMPLATES.map((t, i) => (
+        <div className="flex items-center gap-1.5">
+          <span className="text-[11px] font-semibold text-primary">ترازبندی:</span>
+          {/* Alignment controls */}
+          {(['left', 'center', 'right'] as const).map((a) => (
             <button
-              key={i}
+              key={a}
               type="button"
-              onClick={() => { insertAt(t.value); }}
-              title={t.label}
-              className="w-8 h-8 flex items-center justify-center text-sm hover:bg-primary/10 hover:text-primary rounded transition-colors cursor-pointer"
+              onClick={() => setMeta(serializeMeta(isInline, a))}
+              className={cn(
+                "px-2 py-0.5 text-[10px] rounded border cursor-pointer transition-colors",
+                align === a 
+                  ? "bg-primary text-primary-foreground border-primary" 
+                  : "bg-white dark:bg-neutral-800 border-neutral-200 dark:border-neutral-700 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-700"
+              )}
             >
-              {t.symbol}
+              {a === 'left' ? 'چپ‌چین' : a === 'center' ? 'وسط‌چین' : 'راست‌چین'}
             </button>
           ))}
         </div>
-      </details>
+      </div>
+
+      <div className="flex items-start gap-2">
+        {/* Live preview */}
+        <div
+          className="min-w-[60px] max-w-[200px] flex items-center justify-center px-2 py-1 shrink-0 cursor-pointer opacity-70 hover:opacity-100 overflow-auto"
+          dangerouslySetInnerHTML={{ __html: previewHtml }}
+          onClick={() => setEditing(false)}
+          title="بستن ویرایشگر (تایید)"
+        />
+
+        {/* Input */}
+        <textarea
+          ref={textareaRef}
+          value={code}
+          onChange={(e) => setCode(e.target.value)}
+          onBlur={closeEditor}
+          onKeyDown={(e) => { if (e.key === 'Escape') setEditing(false); }}
+          rows={1}
+          className="font-mono text-xs bg-transparent border-b border-neutral-300 dark:border-neutral-600 outline-none resize-none min-w-[120px] py-1 px-1 flex-1"
+          placeholder="E = mc^2"
+          onInput={(e) => {
+            const t = e.currentTarget;
+            t.style.height = 'auto';
+            t.style.height = t.scrollHeight + 'px';
+          }}
+        />
+
+        {/* Symbols dropdown */}
+        <details className="relative shrink-0" data-math-toolbar>
+          <summary className="cursor-pointer select-none px-1.5 py-0.5 rounded text-xs bg-neutral-200 dark:bg-neutral-700 hover:bg-neutral-300 dark:hover:bg-neutral-600 transition-colors" title="درج نماد">
+            fx
+          </summary>
+          <div className="absolute top-full right-0 z-50 mt-1 grid grid-cols-6 gap-0.5 p-1.5 bg-white dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded shadow-lg w-[210px]">
+            {MATH_TEMPLATES.map((t, i) => (
+              <button
+                key={i}
+                type="button"
+                onClick={() => { insertAt(t.value); }}
+                title={t.label}
+                className="w-8 h-8 flex items-center justify-center text-sm hover:bg-primary/10 hover:text-primary rounded transition-colors cursor-pointer"
+              >
+                {t.symbol}
+              </button>
+            ))}
+          </div>
+        </details>
+      </div>
+
+      <div className="flex justify-end gap-1.5 pt-1.5 border-t border-neutral-100 dark:border-neutral-800 font-sans">
+        <button
+          type="button"
+          onClick={() => setEditing(false)}
+          className="px-2.5 py-1 text-[11px] font-medium bg-primary text-primary-foreground hover:bg-primary/90 rounded transition-colors cursor-pointer"
+        >
+          تایید و بستن
+        </button>
+      </div>
     </div>
   );
 };

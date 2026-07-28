@@ -300,3 +300,16 @@
 .my-editor-fullscreen .my-editor-container {
   height: 100% !important;
 }
+
+/* Custom Alignment overrides for KaTeX display blocks */
+.text-left .katex-display {
+  text-align: left !important;
+}
+
+.text-center .katex-display {
+  text-align: center !important;
+}
+
+.text-right .katex-display {
+  text-align: right !important;
+}

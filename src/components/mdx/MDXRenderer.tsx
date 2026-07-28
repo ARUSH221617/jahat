@@ -11,10 +11,24 @@ interface MDXRendererProps {
   content: string;
 }
 
-const MathRenderer = ({ code }: { code: string }) => {
+const parseMeta = (metaStr: string) => {
+  const isInline = (metaStr || '').includes('inline');
+  let align: 'left' | 'center' | 'right' = 'center';
+  if ((metaStr || '').includes('align-left')) align = 'left';
+  if ((metaStr || '').includes('align-right')) align = 'right';
+  return { isInline, align };
+};
+
+const MathRenderer = ({ code, inline, align }: { code: string; inline?: boolean; align?: 'left' | 'center' | 'right' }) => {
+  const cn = (...classes: any[]) => classes.filter(Boolean).join(' ');
   try {
-    const html = katex.renderToString(code, { displayMode: true, throwOnError: false });
-    return <div dangerouslySetInnerHTML={{ __html: html }} className="my-6 overflow-auto text-center" />;
+    const html = katex.renderToString(code, { displayMode: !inline, throwOnError: false });
+    if (inline) {
+      const alignClass = align === 'left' ? 'text-left justify-start' : align === 'right' ? 'text-right justify-end' : 'text-center justify-center';
+      return <span dangerouslySetInnerHTML={{ __html: html }} className={cn("inline-flex items-center my-1 mx-1", alignClass)} />;
+    }
+    const alignClass = align === 'left' ? 'text-left justify-start' : align === 'right' ? 'text-right justify-end' : 'text-center justify-center';
+    return <div dangerouslySetInnerHTML={{ __html: html }} className={cn("my-6 overflow-auto w-full flex", alignClass)} />;
   } catch {
     return <pre className="text-red-500">{code}</pre>;
   }
@@ -31,14 +45,17 @@ const markdownComponents = {
     }
     return <pre {...props}>{children}</pre>;
   },
-  code: ({ className, children, ...props }: any) => {
+  code: ({ className, children, node, ...props }: any) => {
     const match = /language-(\w+)/.exec(className || '');
     if (match) {
       if (match[1] === 'mermaid') {
         return <Mermaid chart={String(children).trim()} />;
       }
       if (match[1] === 'math' || match[1] === 'latex') {
-        return <MathRenderer code={String(children).trim()} />;
+        // Retrieve the meta string from the markdown AST node via react-markdown components
+        const metaStr = node?.data?.meta || node?.meta || '';
+        const { isInline, align } = parseMeta(metaStr);
+        return <MathRenderer code={String(children).trim()} inline={isInline} align={align} />;
       }
     }
     return <code className={className} {...props}>{children}</code>;
