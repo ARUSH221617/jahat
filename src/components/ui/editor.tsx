@@ -31,6 +31,7 @@ import {
   tablePlugin,
   linkPlugin,
   linkDialogPlugin,
+  imagePlugin,
   codeBlockPlugin,
   codeMirrorPlugin,
   diffSourcePlugin,
@@ -434,6 +435,7 @@ const Editor: FC<EditorProps> = ({ value, onChange, placeholder = "شروع به
             tablePlugin(),
             linkPlugin(),
             linkDialogPlugin(),
+            imagePlugin(),
             codeBlockPlugin({
               codeBlockEditorDescriptors: [
                 {
