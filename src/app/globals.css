@@ -307,9 +307,26 @@
 }
 
 .my-editor-fullscreen .mdxeditor-root-contenteditable {
+  flex: 1 !important;
   overflow-y: auto !important;
   min-height: 0 !important;
+  height: 100% !important;
+}
+
+.my-editor-fullscreen .mdxeditor-diff-source-wrapper {
   flex: 1 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  min-height: 0 !important;
+  height: 100% !important;
+}
+
+.my-editor-fullscreen .mdxeditor-diff-source-wrapper > div {
+  flex: 1 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  min-height: 0 !important;
+  height: 100% !important;
 }
 
 /* Ensure all Radix portal overlays (select dropdowns, tooltips, popovers, dialogs) render above the fullscreen editor */
