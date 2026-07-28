@@ -302,6 +302,11 @@
 }
 
 /* Custom Alignment overrides for KaTeX display blocks */
+.katex, .katex-display {
+  direction: ltr !important;
+  unicode-bidi: embed !important;
+}
+
 .text-left .katex-display {
   text-align: left !important;
 }

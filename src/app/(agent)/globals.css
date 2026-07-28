@@ -364,3 +364,36 @@
     @apply bg-background text-foreground font-sans;
   }
 }
+
+/* Force KaTeX blocks and alignment to be LTR */
+.katex, .katex-display {
+  direction: ltr !important;
+  unicode-bidi: embed !important;
+}
+
+.text-left .katex-display {
+  text-align: left !important;
+}
+.text-left .katex-display > .katex {
+  text-align: left !important;
+  margin-left: 0 !important;
+  margin-right: auto !important;
+}
+
+.text-center .katex-display {
+  text-align: center !important;
+}
+.text-center .katex-display > .katex {
+  text-align: center !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+}
+
+.text-right .katex-display {
+  text-align: right !important;
+}
+.text-right .katex-display > .katex {
+  text-align: right !important;
+  margin-right: 0 !important;
+  margin-left: auto !important;
+}
