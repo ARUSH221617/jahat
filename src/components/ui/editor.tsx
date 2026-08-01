@@ -3,7 +3,7 @@
 import '@mdxeditor/editor/style.css';
 import { type FC, useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
-import { Sigma, Palette, Highlighter, Maximize2, Minimize2, Image as ImageIcon } from 'lucide-react';
+import { Sigma, Palette, Highlighter, Maximize2, Minimize2, Image as ImageIcon, FileText, Code2 } from 'lucide-react';
 import { $getSelection, $isRangeSelection } from 'lexical';
 import { $patchStyleText, $getSelectionStyleValueForProperty } from '@lexical/selection';
 import { useCellValues } from '@mdxeditor/editor';
@@ -55,6 +55,7 @@ import {
 } from '@/components/ui/select';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { cn } from '@/lib/utils';
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 
 import {
   Dialog,
@@ -235,7 +236,7 @@ const FontFamilySelector: FC<{ activeEditor: any; currentFont: string }> = ({ ac
         });
       }}
     >
-      <SelectTrigger size="sm" className="w-[110px] h-8 text-xs font-sans">
+      <SelectTrigger size="sm" className="w-27.5 h-8 text-xs font-sans">
         <SelectValue placeholder="قلم" />
       </SelectTrigger>
       <SelectContent>
@@ -447,7 +448,7 @@ const FontSizeSelector: FC<{ activeEditor: any; currentFontSize: string }> = ({ 
         });
       }}
     >
-      <SelectTrigger size="sm" className="w-[80px] h-8 text-xs font-sans">
+      <SelectTrigger size="sm" className="w-20 h-8 text-xs font-sans">
         <SelectValue placeholder="اندازه" />
       </SelectTrigger>
       <SelectContent>
@@ -536,8 +537,22 @@ const CustomToolbar: FC<{ isFullscreen: boolean; setIsFullscreen: (val: boolean)
       <div className="h-4 w-px bg-gray-200 dark:bg-neutral-800 my-auto mx-1" />
       <BlockTypeSelect />
       <div className="h-4 w-px bg-gray-200 dark:bg-neutral-800 my-auto mx-1" />
-      <FontFamilySelector activeEditor={activeEditor} currentFont={currentFont} />
-      <FontSizeSelector activeEditor={activeEditor} currentFontSize={currentFontSize} />
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <div>
+            <FontFamilySelector activeEditor={activeEditor} currentFont={currentFont} />
+          </div>
+        </TooltipTrigger>
+        <TooltipContent>قلم (Font Family)</TooltipContent>
+      </Tooltip>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <div>
+            <FontSizeSelector activeEditor={activeEditor} currentFontSize={currentFontSize} />
+          </div>
+        </TooltipTrigger>
+        <TooltipContent>اندازه قلم (Font Size)</TooltipContent>
+      </Tooltip>
       <div className="h-4 w-px bg-gray-200 dark:bg-neutral-800 my-auto mx-1" />
       <BoldItalicUnderlineToggles />
       <TextColorPicker activeEditor={activeEditor} currentColor={currentColor} />
@@ -564,6 +579,7 @@ interface EditorProps {
 }
 
 const Editor: FC<EditorProps> = ({ value, onChange, placeholder = "شروع به نوشتن کنید یا از فرمول‌ها استفاده کنید..." }) => {
+  const [activeTab, setActiveTab] = useState<'markdown' | 'html'>('markdown');
   const [isFullscreen, setIsFullscreen] = useState(false);
   const { words, chars } = getCounts(value);
 
@@ -572,67 +588,99 @@ const Editor: FC<EditorProps> = ({ value, onChange, placeholder = "شروع به
       "border border-gray-300 dark:border-neutral-800 rounded-md prose max-w-none flex flex-col bg-background transition-shadow duration-150 focus-within:ring-2 focus-within:ring-primary/40 focus-within:border-primary/50",
       isFullscreen ? "my-editor-fullscreen" : "relative"
     )}>
-      <div className="my-editor-container flex flex-col flex-1 min-h-0">
-        <MDXEditor
-          markdown={value}
-          onChange={onChange}
-          placeholder={placeholder}
-          plugins={[
-            headingsPlugin(),
-            listsPlugin(),
-            quotePlugin(),
-            thematicBreakPlugin(),
-            markdownShortcutPlugin(),
-            tablePlugin(),
-            linkPlugin(),
-            linkDialogPlugin(),
-            imagePlugin(),
-            codeBlockPlugin({
-              codeBlockEditorDescriptors: [
-                {
-                  priority: 100,
-                  match: (language) => language === 'mermaid',
-                  Editor: MermaidBlockEditor,
-                },
-                {
-                  priority: 100,
-                  match: (language) => language === 'math' || language === 'latex',
-                  Editor: MathBlockEditor,
-                }
-              ]
-            }),
-            codeMirrorPlugin({
-              codeBlockLanguages: {
-                js: 'JavaScript',
-                ts: 'TypeScript',
-                tsx: 'React TypeScript',
-                python: 'Python',
-                css: 'CSS',
-                html: 'HTML',
-                mermaid: 'Mermaid',
-                math: 'Math (LaTeX)',
-                latex: 'LaTeX',
-              }
-            }),
-            diffSourcePlugin({
-              diffMarkdown: value,
-              viewMode: 'rich-text'
-            }),
-            toolbarPlugin({
-              toolbarContents: () => (
-                <CustomToolbar isFullscreen={isFullscreen} setIsFullscreen={setIsFullscreen} />
-              )
-            })
-          ]}
-          contentEditableClassName={cn(
-            "outline-none p-4 font-sans text-neutral-800 dark:text-neutral-200 min-h-full",
-            !isFullscreen && "min-h-[200px]"
-          )}
-        />
+      {/* Switcher header */}
+      <div className="flex items-center justify-between border-b border-gray-200 dark:border-neutral-800 px-4 py-2 bg-gray-50/50 dark:bg-neutral-900/50 select-none">
+        <Tabs value={activeTab} onValueChange={(val) => setActiveTab(val)} className="w-fit">
+          <TabsList className="h-8 p-0.5 bg-neutral-100 dark:bg-neutral-800">
+            <TabsTrigger value="markdown" className="text-xs px-3 py-1 flex items-center gap-1.5 font-sans">
+              <FileText className="h-3.5 w-3.5" />
+              <span>ویرایشگر پیشرفته (Markdown)</span>
+            </TabsTrigger>
+            <TabsTrigger value="html" className="text-xs px-3 py-1 flex items-center gap-1.5 font-sans">
+              <Code2 className="h-3.5 w-3.5" />
+              <span>ویرایشگر کد (HTML)</span>
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
       </div>
+
+      <Tabs value={activeTab} className="flex-1 flex flex-col min-h-0">
+        <TabsContent value="markdown" className="m-0 flex-1 flex flex-col min-h-0">
+          <div className="my-editor-container flex flex-col flex-1 min-h-0">
+            <MDXEditor
+              markdown={value}
+              onChange={onChange}
+              placeholder={placeholder}
+              plugins={[
+                headingsPlugin(),
+                listsPlugin(),
+                quotePlugin(),
+                thematicBreakPlugin(),
+                markdownShortcutPlugin(),
+                tablePlugin(),
+                linkPlugin(),
+                linkDialogPlugin(),
+                imagePlugin(),
+                codeBlockPlugin({
+                  codeBlockEditorDescriptors: [
+                    {
+                      priority: 100,
+                      match: (language) => language === 'mermaid',
+                      Editor: MermaidBlockEditor,
+                    },
+                    {
+                      priority: 100,
+                      match: (language) => language === 'math' || language === 'latex',
+                      Editor: MathBlockEditor,
+                    }
+                  ]
+                }),
+                codeMirrorPlugin({
+                  codeBlockLanguages: {
+                    js: 'JavaScript',
+                    ts: 'TypeScript',
+                    tsx: 'React TypeScript',
+                    python: 'Python',
+                    css: 'CSS',
+                    html: 'HTML',
+                    mermaid: 'Mermaid',
+                    math: 'Math (LaTeX)',
+                    latex: 'LaTeX',
+                  }
+                }),
+                diffSourcePlugin({
+                  diffMarkdown: value,
+                  viewMode: 'rich-text'
+                }),
+                toolbarPlugin({
+                  toolbarContents: () => (
+                    <CustomToolbar isFullscreen={isFullscreen} setIsFullscreen={setIsFullscreen} />
+                  )
+                })
+              ]}
+              contentEditableClassName={cn(
+                "outline-none p-4 font-sans text-neutral-800 dark:text-neutral-200 min-h-full",
+                !isFullscreen && "min-h-[200px]"
+              )}
+            />
+          </div>
+        </TabsContent>
+
+        <TabsContent value="html" className="m-0 flex-1 flex flex-col min-h-0">
+          <div className="flex-1 flex flex-col min-h-50">
+            <textarea
+              value={value}
+              onChange={(e) => onChange(e.target.value)}
+              placeholder="کد HTML خود را در اینجا وارد کنید..."
+              className="flex-1 w-full p-4 font-mono text-sm bg-neutral-50 dark:bg-neutral-900 border-none outline-none resize-none text-neutral-800 dark:text-neutral-200"
+              dir="ltr"
+            />
+          </div>
+        </TabsContent>
+      </Tabs>
       
       {/* Footer bar displaying word and character counts */}
-      <div className="flex items-center justify-between border-t border-gray-200 dark:border-neutral-800 px-4 py-2 text-[11px] text-muted-foreground bg-gray-50/50 dark:bg-neutral-900/50 rounded-b-md select-none font-sans">
+      <div className="flex items-center justify-between border-t border-gray-200 dark:border-neutral-800 px-4 py-2 text-[11px] text-muted-foreground bg-gray-50/50 dark:bg-neutral-900/50 rounded-b-md select-none font-sans mt-auto">
         <div className="flex gap-4">
           <span>تعداد کلمات: {words}</span>
           <span>تعداد کاراکترها: {chars}</span>
