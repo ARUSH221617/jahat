@@ -72,7 +72,7 @@ export function MediaPicker({
   const [hasMore, setHasMore] = useState(false);
   const [filterType, setFilterType] = useState("all");
   const [nextPageCursor, setNextPageCursor] = useState<string | undefined>(
-    undefined
+    undefined,
   );
   const [selectedUrl, setSelectedUrl] = useState<string | null>(null);
 
@@ -235,7 +235,7 @@ export function MediaPicker({
                 />
               </div>
               <Select value={filterType} onValueChange={setFilterType}>
-                <SelectTrigger className="w-[150px]">
+                <SelectTrigger className="w-37.5">
                   <SelectValue placeholder="Type" />
                 </SelectTrigger>
                 <SelectContent>
