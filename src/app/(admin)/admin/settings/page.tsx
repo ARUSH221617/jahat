@@ -2,11 +2,25 @@
 
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
-import { Settings, Coins, CreditCard, Save, Shield } from "lucide-react";
+import {
+  Settings,
+  Coins,
+  CreditCard,
+  Save,
+  Shield,
+  MessageSquare,
+  Send,
+} from "lucide-react";
 
 const PERMISSION_LABELS: Record<string, string> = {
   "blog.create": "Create Blog Posts",
@@ -34,9 +48,26 @@ type PermissionMap = Record<string, Record<string, boolean>>;
 
 export default function AdminSettingsPage() {
   const [currency, setCurrency] = useState("IRR");
+
+  // Zarinpal
   const [merchantId, setMerchantId] = useState("");
   const [zarinpalActive, setZarinpalActive] = useState(true);
   const [zarinpalSandbox, setZarinpalSandbox] = useState(false);
+
+  // Bale OTP
+  const [baleActive, setBaleActive] = useState(true);
+  const [baleUsername, setBaleUsername] = useState("");
+  const [balePassword, setBalePassword] = useState("");
+
+  // Melipayamak OTP
+  const [melipayamakActive, setMelipayamakActive] = useState(false);
+  const [melipayamakUsername, setMelipayamakUsername] = useState("");
+  const [melipayamakPassword, setMelipayamakPassword] = useState("");
+  const [melipayamakApiKey, setMelipayamakApiKey] = useState("");
+  const [melipayamakCallerNumber, setMelipayamakCallerNumber] = useState("");
+  const [melipayamakSmsPatternCode, setMelipayamakSmsPatternCode] =
+    useState("");
+
   const [permissions, setPermissions] = useState<PermissionMap>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -55,8 +86,30 @@ export default function AdminSettingsPage() {
           const data = await settingsRes.json();
           if (data.currency) setCurrency(data.currency);
           if (data.zarinpalMerchantId) setMerchantId(data.zarinpalMerchantId);
-          if (data.zarinpalActive !== undefined) setZarinpalActive(data.zarinpalActive !== "false");
-          if (data.zarinpalSandbox !== undefined) setZarinpalSandbox(data.zarinpalSandbox === "true");
+          if (data.zarinpalActive !== undefined)
+            setZarinpalActive(data.zarinpalActive !== "false");
+          if (data.zarinpalSandbox !== undefined)
+            setZarinpalSandbox(data.zarinpalSandbox === "true");
+
+          if (data.baleOtpActive !== undefined)
+            setBaleActive(data.baleOtpActive === "true");
+          if (data.baleGatewayUsername)
+            setBaleUsername(data.baleGatewayUsername);
+          if (data.baleGatewayPassword)
+            setBalePassword(data.baleGatewayPassword);
+
+          if (data.melipayamakOtpActive !== undefined)
+            setMelipayamakActive(data.melipayamakOtpActive === "true");
+          if (data.melipayamakUsername)
+            setMelipayamakUsername(data.melipayamakUsername);
+          if (data.melipayamakPassword)
+            setMelipayamakPassword(data.melipayamakPassword);
+          if (data.melipayamakApiKey)
+            setMelipayamakApiKey(data.melipayamakApiKey);
+          if (data.melipayamakCallerNumber)
+            setMelipayamakCallerNumber(data.melipayamakCallerNumber);
+          if (data.melipayamakSmsPatternCode)
+            setMelipayamakSmsPatternCode(data.melipayamakSmsPatternCode);
         }
 
         if (permsRes.ok) {
@@ -86,6 +139,17 @@ export default function AdminSettingsPage() {
             zarinpalMerchantId: merchantId,
             zarinpalActive: String(zarinpalActive),
             zarinpalSandbox: String(zarinpalSandbox),
+
+            baleOtpActive: String(baleActive),
+            baleGatewayUsername: baleUsername,
+            baleGatewayPassword: balePassword,
+
+            melipayamakOtpActive: String(melipayamakActive),
+            melipayamakUsername,
+            melipayamakPassword,
+            melipayamakApiKey,
+            melipayamakCallerNumber,
+            melipayamakSmsPatternCode,
           },
         }),
       });
@@ -189,7 +253,9 @@ export default function AdminSettingsPage() {
             <Settings className="h-8 w-8 text-[#004e75]" />
             Global Settings
           </h1>
-          <p className="text-gray-600">Configure global settings for your Jahat platform</p>
+          <p className="text-gray-600">
+            Configure global settings for your Jahat platform
+          </p>
         </div>
         <Button
           onClick={handleSave}
@@ -227,7 +293,9 @@ export default function AdminSettingsPage() {
                 <option value="IRT">IRT (Iranian Toman - تومان)</option>
               </select>
               <p className="text-xs text-gray-500 mt-1">
-                Note: Course prices in the database are stored in Rials (IRR). If set to Toman (IRT), values will be divided by 10 for display purposes.
+                Note: Course prices in the database are stored in Rials (IRR).
+                If set to Toman (IRT), values will be divided by 10 for display
+                purposes.
               </p>
             </div>
           </CardContent>
@@ -241,7 +309,8 @@ export default function AdminSettingsPage() {
               <CardTitle>ZarinPal Payment Gateway</CardTitle>
             </div>
             <CardDescription>
-              Configure the ZarinPal payment gateway credentials for processing student course orders.
+              Configure the ZarinPal payment gateway credentials for processing
+              student course orders.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
@@ -250,11 +319,15 @@ export default function AdminSettingsPage() {
               {/* Active Toggle */}
               <div className="flex items-center justify-between p-4 bg-slate-50 rounded-2xl border border-slate-100/50">
                 <div className="space-y-0.5">
-                  <Label htmlFor="gateway-status" className="font-bold text-slate-800 text-xs sm:text-sm">
+                  <Label
+                    htmlFor="gateway-status"
+                    className="font-bold text-slate-800 text-xs sm:text-sm"
+                  >
                     Payment Gateway Status
                   </Label>
                   <p className="text-[10px] sm:text-xs text-slate-500 font-medium">
-                    Toggle to enable or disable the ZarinPal payment gateway globally.
+                    Toggle to enable or disable the ZarinPal payment gateway
+                    globally.
                   </p>
                 </div>
                 <div className="flex items-center space-x-2">
@@ -263,7 +336,9 @@ export default function AdminSettingsPage() {
                     checked={zarinpalActive}
                     onCheckedChange={setZarinpalActive}
                   />
-                  <span className={`text-xs font-bold ${zarinpalActive ? "text-green-600" : "text-red-500"}`}>
+                  <span
+                    className={`text-xs font-bold ${zarinpalActive ? "text-green-600" : "text-red-500"}`}
+                  >
                     {zarinpalActive ? "Active" : "Inactive"}
                   </span>
                 </div>
@@ -272,11 +347,15 @@ export default function AdminSettingsPage() {
               {/* Sandbox Toggle */}
               <div className="flex items-center justify-between p-4 bg-slate-50 rounded-2xl border border-slate-100/50">
                 <div className="space-y-0.5">
-                  <Label htmlFor="sandbox-status" className="font-bold text-slate-800 text-xs sm:text-sm">
+                  <Label
+                    htmlFor="sandbox-status"
+                    className="font-bold text-slate-800 text-xs sm:text-sm"
+                  >
                     Sandbox Testing Mode
                   </Label>
                   <p className="text-[10px] sm:text-xs text-slate-500 font-medium">
-                    Toggle sandbox test environments (using sandbox.zarinpal.com endpoints).
+                    Toggle sandbox test environments (using sandbox.zarinpal.com
+                    endpoints).
                   </p>
                 </div>
                 <div className="flex items-center space-x-2">
@@ -285,7 +364,9 @@ export default function AdminSettingsPage() {
                     checked={zarinpalSandbox}
                     onCheckedChange={setZarinpalSandbox}
                   />
-                  <span className={`text-xs font-bold ${zarinpalSandbox ? "text-amber-500" : "text-slate-500"}`}>
+                  <span
+                    className={`text-xs font-bold ${zarinpalSandbox ? "text-amber-500" : "text-slate-500"}`}
+                  >
                     {zarinpalSandbox ? "Sandbox ON" : "Sandbox OFF"}
                   </span>
                 </div>
@@ -314,8 +395,187 @@ export default function AdminSettingsPage() {
                 </Button>
               </div>
               <p className="text-xs text-gray-500 mt-1">
-                Enter your 36-character ZarinPal Merchant ID. Leave empty or set to an invalid length to bypass with simulated mock transactions for local testing.
+                Enter your 36-character ZarinPal Merchant ID. Leave empty or set
+                to an invalid length to bypass with simulated mock transactions
+                for local testing.
               </p>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Bale OTP Gateway Settings */}
+        <Card>
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <Send className="h-5 w-5 text-emerald-600" />
+              <CardTitle>Bale OTP Service Settings</CardTitle>
+            </div>
+            <CardDescription>
+              Configure the Bale messenger gateway for delivering verification
+              OTP codes.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-6">
+            <div className="flex items-center justify-between p-4 bg-slate-50 rounded-2xl border border-slate-100/50">
+              <div className="space-y-0.5">
+                <Label
+                  htmlFor="bale-status"
+                  className="font-bold text-slate-800 text-xs sm:text-sm"
+                >
+                  Bale Service Status
+                </Label>
+                <p className="text-[10px] sm:text-xs text-slate-500 font-medium">
+                  Enable or disable OTP delivery via Bale.
+                </p>
+              </div>
+              <div className="flex items-center space-x-2">
+                <Switch
+                  id="bale-status"
+                  checked={baleActive}
+                  onCheckedChange={setBaleActive}
+                />
+                <span
+                  className={`text-xs font-bold ${baleActive ? "text-green-600" : "text-red-500"}`}
+                >
+                  {baleActive ? "Active" : "Inactive"}
+                </span>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <label className="block text-sm font-medium text-slate-700 dark:text-gray-300">
+                  Username (Client ID)
+                </label>
+                <input
+                  type="text"
+                  value={baleUsername}
+                  onChange={(e) => setBaleUsername(e.target.value)}
+                  placeholder="Enter Bale gateway username"
+                  className="w-full p-2 border border-gray-300 rounded-md bg-background focus:ring-2 focus:ring-blue-500 focus:border-blue-500 font-mono text-sm"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <label className="block text-sm font-medium text-slate-700 dark:text-gray-300">
+                  Password (Client Secret)
+                </label>
+                <input
+                  type="password"
+                  value={balePassword}
+                  onChange={(e) => setBalePassword(e.target.value)}
+                  placeholder="Enter Bale gateway password"
+                  className="w-full p-2 border border-gray-300 rounded-md bg-background focus:ring-2 focus:ring-blue-500 focus:border-blue-500 font-mono text-sm"
+                />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Melipayamak Gateway Settings */}
+        <Card>
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <MessageSquare className="h-5 w-5 text-indigo-600" />
+              <CardTitle>Melipayamak SMS Gateway Settings</CardTitle>
+            </div>
+            <CardDescription>
+              Configure Melipayamak web service credentials to send SMS OTP
+              codes via pattern code.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-6">
+            <div className="flex items-center justify-between p-4 bg-slate-50 rounded-2xl border border-slate-100/50">
+              <div className="space-y-0.5">
+                <Label
+                  htmlFor="melipayamak-status"
+                  className="font-bold text-slate-800 text-xs sm:text-sm"
+                >
+                  Melipayamak Service Status
+                </Label>
+                <p className="text-[10px] sm:text-xs text-slate-500 font-medium">
+                  Enable or disable OTP delivery via Melipayamak SMS.
+                </p>
+              </div>
+              <div className="flex items-center space-x-2">
+                <Switch
+                  id="melipayamak-status"
+                  checked={melipayamakActive}
+                  onCheckedChange={setMelipayamakActive}
+                />
+                <span
+                  className={`text-xs font-bold ${melipayamakActive ? "text-green-600" : "text-red-500"}`}
+                >
+                  {melipayamakActive ? "Active" : "Inactive"}
+                </span>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              <div className="space-y-2">
+                <label className="block text-sm font-medium text-slate-700 dark:text-gray-300">
+                  Username
+                </label>
+                <input
+                  type="text"
+                  value={melipayamakUsername}
+                  onChange={(e) => setMelipayamakUsername(e.target.value)}
+                  placeholder="Enter Username"
+                  className="w-full p-2 border border-gray-300 rounded-md bg-background focus:ring-2 focus:ring-blue-500 focus:border-blue-500 font-mono text-sm"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <label className="block text-sm font-medium text-slate-700 dark:text-gray-300">
+                  Password
+                </label>
+                <input
+                  type="password"
+                  value={melipayamakPassword}
+                  onChange={(e) => setMelipayamakPassword(e.target.value)}
+                  placeholder="Enter Password"
+                  className="w-full p-2 border border-gray-300 rounded-md bg-background focus:ring-2 focus:ring-blue-500 focus:border-blue-500 font-mono text-sm"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <label className="block text-sm font-medium text-slate-700 dark:text-gray-300">
+                  API Key
+                </label>
+                <input
+                  type="password"
+                  value={melipayamakApiKey}
+                  onChange={(e) => setMelipayamakApiKey(e.target.value)}
+                  placeholder="Enter API Key"
+                  className="w-full p-2 border border-gray-300 rounded-md bg-background focus:ring-2 focus:ring-blue-500 focus:border-blue-500 font-mono text-sm"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <label className="block text-sm font-medium text-slate-700 dark:text-gray-300">
+                  Caller Number (From)
+                </label>
+                <input
+                  type="text"
+                  value={melipayamakCallerNumber}
+                  onChange={(e) => setMelipayamakCallerNumber(e.target.value)}
+                  placeholder="e.g. 5000..."
+                  className="w-full p-2 border border-gray-300 rounded-md bg-background focus:ring-2 focus:ring-blue-500 focus:border-blue-500 font-mono text-sm"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <label className="block text-sm font-medium text-slate-700 dark:text-gray-300">
+                  SMS Pattern Code (BodyId)
+                </label>
+                <input
+                  type="text"
+                  value={melipayamakSmsPatternCode}
+                  onChange={(e) => setMelipayamakSmsPatternCode(e.target.value)}
+                  placeholder="e.g. 12345"
+                  className="w-full p-2 border border-gray-300 rounded-md bg-background focus:ring-2 focus:ring-blue-500 focus:border-blue-500 font-mono text-sm"
+                />
+              </div>
             </div>
           </CardContent>
         </Card>
@@ -339,7 +599,8 @@ export default function AdminSettingsPage() {
               </Button>
             </div>
             <CardDescription>
-              Configure what each role can do in the blog section. Admin always has full access.
+              Configure what each role can do in the blog section. Admin always
+              has full access.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -347,9 +608,14 @@ export default function AdminSettingsPage() {
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b">
-                    <th className="text-left py-3 px-2 font-semibold text-slate-700">Permission</th>
+                    <th className="text-left py-3 px-2 font-semibold text-slate-700">
+                      Permission
+                    </th>
                     {EDITABLE_ROLES.map((role) => (
-                      <th key={role} className="text-center py-3 px-4 font-semibold text-slate-700">
+                      <th
+                        key={role}
+                        className="text-center py-3 px-4 font-semibold text-slate-700"
+                      >
                         {role.replace("_", " ")}
                       </th>
                     ))}
@@ -357,10 +623,17 @@ export default function AdminSettingsPage() {
                 </thead>
                 <tbody>
                   {Object.entries(PERMISSION_LABELS).map(([perm, label]) => (
-                    <tr key={perm} className="border-b last:border-b-0 hover:bg-slate-50/50">
+                    <tr
+                      key={perm}
+                      className="border-b last:border-b-0 hover:bg-slate-50/50"
+                    >
                       <td className="py-3 px-2">
-                        <span className="font-medium text-slate-800">{label}</span>
-                        <span className="block text-xs text-slate-400 font-mono">{perm}</span>
+                        <span className="font-medium text-slate-800">
+                          {label}
+                        </span>
+                        <span className="block text-xs text-slate-400 font-mono">
+                          {perm}
+                        </span>
                       </td>
                       {EDITABLE_ROLES.map((role) => (
                         <td key={role} className="text-center py-3 px-4">
@@ -381,4 +654,3 @@ export default function AdminSettingsPage() {
     </div>
   );
 }
-

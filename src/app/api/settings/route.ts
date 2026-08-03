@@ -2,13 +2,20 @@ import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { NextResponse } from "next/server";
 
+const SECRET_SETTINGS = [
+  "zarinpalMerchantId",
+  "baleGatewayPassword",
+  "melipayamakApiKey",
+  "melipayamakPassword",
+];
+
 export async function GET() {
   const session = await auth();
   const isAdmin = session?.user?.role === "admin" || session?.user?.role === "ADMIN";
 
   const settings = await db.setting.findMany();
   const settingsMap = settings.reduce((acc, curr) => {
-    if (isAdmin || curr.key !== "zarinpalMerchantId") {
+    if (isAdmin || !SECRET_SETTINGS.includes(curr.key)) {
       acc[curr.key] = curr.value;
     }
     return acc;
@@ -27,26 +34,30 @@ export async function POST(request: Request) {
   const body = await request.json();
   const { key, value } = body;
 
-  if (key && value) {
-      await db.setting.upsert({
-        where: { key },
-        update: { value: String(value) },
-        create: { key, value: String(value) },
-      });
-      return NextResponse.json({ success: true });
+  if (key && value !== undefined) {
+    await db.setting.upsert({
+      where: { key },
+      update: { value: String(value) },
+      create: { key, value: String(value) },
+    });
+    return NextResponse.json({ success: true });
   }
 
   const { settings } = body;
   if (settings) {
-       const updates = Array.isArray(settings) ? settings : Object.entries(settings).map(([k, v]) => ({ key: k, value: v }));
-       for (const { key, value } of updates) {
+    const updates = Array.isArray(settings)
+      ? settings
+      : Object.entries(settings).map(([k, v]) => ({ key: k, value: v }));
+    for (const { key, value } of updates) {
+      if (value !== undefined) {
         await db.setting.upsert({
-            where: { key },
-            update: { value: String(value) },
-            create: { key, value: String(value) },
+          where: { key },
+          update: { value: String(value) },
+          create: { key, value: String(value) },
         });
-        }
-        return NextResponse.json({ success: true });
+      }
+    }
+    return NextResponse.json({ success: true });
   }
 
   return new NextResponse("Missing settings", { status: 400 });

@@ -1,5 +1,6 @@
 import { db } from "../lib/db";
 import BaleOTPService from "@/services/BaleOtp";
+import MelipayamakService from "@/services/Melipayamak";
 import { randomInt } from "crypto";
 
 const OTP_EXPIRY_MINUTES = 3;
@@ -7,7 +8,7 @@ const MAX_OTP_ATTEMPTS = 3;
 
 export class AuthService {
   /**
-   * Generates a 6-digit OTP, saves/updates it in the DB, and sends it via BaleOtp.
+   * Generates a 6-digit OTP, saves/updates it in the DB, and sends it via configured OTP services (BaleOtp and/or Melipayamak).
    */
   static async sendOtp(
     mobile: string,
@@ -41,12 +42,80 @@ export class AuthService {
       },
     });
 
-    try {
+    // Fetch OTP settings from Database
+    const dbSettings = await db.setting.findMany({
+      where: {
+        key: {
+          in: [
+            "baleOtpActive",
+            "baleGatewayUsername",
+            "baleGatewayPassword",
+            "melipayamakOtpActive",
+            "melipayamakUsername",
+            "melipayamakPassword",
+            "melipayamakApiKey",
+            "melipayamakCallerNumber",
+            "melipayamakSmsPatternCode",
+          ],
+        },
+      },
+    });
+
+    const settingsMap = dbSettings.reduce((acc, curr) => {
+      acc[curr.key] = curr.value;
+      return acc;
+    }, {} as Record<string, string>);
+
+    const baleActive = settingsMap["baleOtpActive"] !== undefined ? settingsMap["baleOtpActive"] === "true" : true;
+    const melipayamakActive = settingsMap["melipayamakOtpActive"] === "true";
+
+    const promises: Promise<unknown>[] = [];
+
+    if (baleActive) {
+      const baleOTP = new BaleOTPService({
+        client_id: settingsMap["baleGatewayUsername"] || process.env.BALE_GATEWAY_USERNAME,
+        client_secret: settingsMap["baleGatewayPassword"] || process.env.BALE_GATEWAY_PASSWORD,
+      });
+      promises.push(
+        baleOTP.sendOtp(mobile, code).catch((err) => {
+          console.error("Failed to send OTP via BaleOtp:", err);
+          return null;
+        })
+      );
+    }
+
+    if (melipayamakActive) {
+      const melipayamak = new MelipayamakService({
+        username: settingsMap["melipayamakUsername"] || process.env.MELIPAYAMAK_USERNAME,
+        password: settingsMap["melipayamakPassword"] || process.env.MELIPAYAMAK_PASSWORD,
+        apiKey: settingsMap["melipayamakApiKey"] || process.env.MELIPAYAMAK_API_KEY,
+        from: settingsMap["melipayamakCallerNumber"] || process.env.MELIPAYAMAK_CALLER_NUMBER,
+        patternCode: settingsMap["melipayamakSmsPatternCode"] || process.env.MELIPAYAMAK_SMS_PATTERN_CODE,
+      });
+      promises.push(
+        melipayamak.sendOtp(mobile, code).catch((err) => {
+          console.error("Failed to send OTP via Melipayamak:", err);
+          return null;
+        })
+      );
+    }
+
+    // If neither service is explicitly active, default to attempting BaleOtp as original behavior
+    if (!baleActive && !melipayamakActive) {
       const baleOTP = new BaleOTPService();
-      await baleOTP.sendOtp(mobile, code);
+      promises.push(
+        baleOTP.sendOtp(mobile, code).catch((err) => {
+          console.error("Failed to send OTP via default BaleOtp:", err);
+          return null;
+        })
+      );
+    }
+
+    try {
+      await Promise.all(promises);
       return { success: true, message: "OTP sent successfully." };
     } catch (error) {
-      console.error("Failed to send OTP via BaleOtp:", error);
+      console.error("Failed to send OTP:", error);
       throw new Error("Failed to send SMS. Please try again later.");
     }
   }
