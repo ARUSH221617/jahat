@@ -264,7 +264,24 @@
   display: list-item !important;
 }
 
-/* MDXEditor Custom Styles & Toolbar Overrides */
+/* MDXEditor Search Highlights */
+::highlight(MdxSearch) {
+  background-color: #fef08a;
+  color: #000000;
+}
+::highlight(MdxFocusSearch) {
+  background-color: #f472b6;
+  color: #ffffff;
+}
+
+.dark ::highlight(MdxSearch) {
+  background-color: #854d0e;
+  color: #fef08a;
+}
+.dark ::highlight(MdxFocusSearch) {
+  background-color: #be185d;
+  color: #ffffff;
+}
 .my-editor-container .mdxeditor {
   display: flex !important;
   flex-direction: column !important;
