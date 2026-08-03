@@ -62,6 +62,9 @@ importers:
       '@lexical/selection':
         specifier: 0.35.0
         version: 0.35.0
+      '@lexical/utils':
+        specifier: 0.35.0
+        version: 0.35.0
       '@libsql/client':
         specifier: ^0.17.4
         version: 0.17.4
