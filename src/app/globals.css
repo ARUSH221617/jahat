@@ -226,7 +226,7 @@
 }
 
 @keyframes confettiFall {
-  0 {
+  0% {
     opacity: 1;
     transform: translateY(0) rotate(0deg);
   }
@@ -240,110 +240,25 @@
   animation: confettiFall 3s ease-in forwards;
 }
 
-/* Custom list styles override for prose and MDXEditor editing areas */
+/* Custom list styles override for prose editing areas */
 .prose ul, 
-[contenteditable] ul, 
-.mdxeditor-root ul {
+[contenteditable] ul {
   list-style-type: disc !important;
   padding-inline-start: 1.5rem !important;
   margin-block: 0.75rem !important;
 }
 
 .prose ol, 
-[contenteditable] ol, 
-.mdxeditor-root ol {
+[contenteditable] ol {
   list-style-type: decimal !important;
   padding-inline-start: 1.5rem !important;
   margin-block: 0.75rem !important;
 }
 
 .prose li, 
-[contenteditable] li, 
-.mdxeditor-root li {
+[contenteditable] li {
   margin-block: 0.25rem !important;
   display: list-item !important;
-}
-
-/* MDXEditor Search Highlights */
-::highlight(MdxSearch) {
-  background-color: #fef08a;
-  color: #000000;
-}
-::highlight(MdxFocusSearch) {
-  background-color: #f472b6;
-  color: #ffffff;
-}
-
-.dark ::highlight(MdxSearch) {
-  background-color: #854d0e;
-  color: #fef08a;
-}
-.dark ::highlight(MdxFocusSearch) {
-  background-color: #be185d;
-  color: #ffffff;
-}
-.my-editor-container .mdxeditor {
-  display: flex !important;
-  flex-direction: column !important;
-  height: 100% !important;
-  min-height: 0 !important;
-}
-
-.my-editor-container [role="toolbar"] {
-  position: sticky !important;
-  top: 0 !important;
-  z-index: 20 !important;
-  background-color: var(--card) !important;
-  border-bottom: 1px solid var(--border) !important;
-  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05) !important;
-  flex-wrap: wrap !important;
-}
-
-.my-editor-container .mdxeditor-root-contenteditable {
-  flex: 1 !important;
-}
-
-.my-editor-fullscreen {
-  position: fixed !important;
-  inset: 0 !important;
-  z-index: 50 !important;
-  width: 100vw !important;
-  height: 100vh !important;
-  background-color: var(--background) !important;
-  padding: 1rem !important;
-  border-radius: 0 !important;
-  border: none !important;
-  overflow: hidden !important;
-}
-
-.my-editor-fullscreen .my-editor-container {
-  height: 100% !important;
-  display: flex !important;
-  flex-direction: column !important;
-  min-height: 0 !important;
-}
-
-.my-editor-fullscreen .mdxeditor-root-contenteditable {
-  flex: 1 !important;
-  overflow-y: auto !important;
-  min-height: 0 !important;
-  height: 100% !important;
-}
-
-.my-editor-fullscreen .mdxeditor-diff-source-wrapper {
-  flex: 1 !important;
-  display: flex !important;
-  flex-direction: column !important;
-  min-height: 0 !important;
-  height: 100% !important;
-}
-
-.my-editor-fullscreen .mdxeditor-diff-source-wrapper > div {
-  flex: 1 !important;
-  display: flex !important;
-  flex-direction: column !important;
-  min-height: 0 !important;
-  height: 100% !important;
 }
 
 /* Ensure all Radix portal overlays (select dropdowns, tooltips, popovers, dialogs) render above the fullscreen editor */

@@ -1012,7 +1012,10 @@ export const InitializedMDXEditor = forwardRef<
               directivesPlugin({
                 directiveDescriptors: [AdmonitionDirectiveDescriptor],
               }),
-              searchPlugin(),
+              searchPlugin({
+                searchHighlightClass: "bg-yellow-200 dark:bg-yellow-900/60 text-black dark:text-yellow-200",
+                focusSearchHighlightClass: "bg-pink-400 dark:bg-pink-700 text-white",
+              }),
               codeBlockPlugin({
                 codeBlockEditorDescriptors: [
                   {
