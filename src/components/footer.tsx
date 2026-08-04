@@ -8,6 +8,12 @@ import { Input } from "./ui/input";
 import { Label } from "./ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "./ui/button";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "./ui/tooltip";
 
 const Footer = () => {
   const [formData, setFormData] = useState({
@@ -325,21 +331,60 @@ const Footer = () => {
               </div>
             </address>
             <div className="flex gap-2.5 mt-2.5">
-              <a
-                referrerPolicy="origin"
-                target="_blank"
-                href="https://trustseal.enamad.ir/?id=656019&code=UUSU3faBse6rU7keosnMguPDLQ3v6RYh"
-              >
-                <Image
-                  referrerPolicy="origin"
-                  src="/images/enamad-jahat.png"
-                  alt="Enamad"
-                  width={75}
-                  height={75}
-                  className="w-22 h-auto object-contain"
-                />
-              </a>
-            </div>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <a
+                    href="https://trustseal.enamad.ir/?id=656019&code=UUSU3faBse6rU7keosnMguPDLQ3v6RYh"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    referrerPolicy="origin"
+                    aria-label="نماد اعتماد الکترونیکی"
+                  >
+                    <Image
+                      src="/images/enamad-jahat.png"
+                      alt="نماد اعتماد الکترونیکی"
+                      width={75}
+                      height={75}
+                      referrerPolicy="origin"
+                      className="h-auto w-20 object-contain"
+                    />
+                  </a>
+                </TooltipTrigger>
+
+                <TooltipContent side="top">
+                  <p>نماد اعتماد الکترونیکی (اینماد)</p>
+                </TooltipContent>
+              </Tooltip>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <a
+                    href="#"
+                    onClick={(e) => {
+                      e.preventDefault();
+
+                      window.open(
+                        `https://www.zarinpal.com/trustPage/${window.location.hostname}`,
+                        "_blank",
+                        "width=450,height=600,scrollbars=no,resizable=no",
+                      );
+                    }}
+                    aria-label="دروازه پرداخت معتبر"
+                  >
+                    <Image
+                      src="https://cdn.zarinpal.com/badges/trustLogo/1.png"
+                      alt="دروازه پرداخت معتبر"
+                      width={60}
+                      height={85}
+                      className="h-auto w-20 object-contain"
+                    />
+                  </a>
+                </TooltipTrigger>
+
+                <TooltipContent side="top">
+                  <p>دروازه پرداخت معتبر زرین‌پال</p>
+                </TooltipContent>
+              </Tooltip>
+            </div>{" "}
           </div>
         </div>
       </div>

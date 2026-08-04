@@ -38,6 +38,10 @@ const nextConfig: NextConfig = {
           protocol: "https" as const,
           hostname: "placehold.co",
         },
+        {
+          protocol: "https" as const,
+          hostname: "cdn.zarinpal.com",
+        },
       ];
 
       const s3Endpoint = process.env.S3_ENDPOINT;
