@@ -324,6 +324,22 @@ const Footer = () => {
                 </a>
               </div>
             </address>
+            <div className="flex gap-2.5 mt-2.5">
+              <a
+                referrerPolicy="origin"
+                target="_blank"
+                href="https://trustseal.enamad.ir/?id=656019&code=UUSU3faBse6rU7keosnMguPDLQ3v6RYh"
+              >
+                <Image
+                  referrerPolicy="origin"
+                  src="/images/enamad-jahat.png"
+                  alt="Enamad"
+                  width={75}
+                  height={75}
+                  className="w-22 h-auto object-contain"
+                />
+              </a>
+            </div>
           </div>
         </div>
       </div>
