@@ -3,6 +3,7 @@ import { z } from "zod";
 import { put } from "@vercel/blob";
 
 import { auth } from "@/lib/auth";
+import { getSettings } from "@/lib/settings";
 
 // Support images, audio, video, pdf, zip, text, etc.
 const FileSchema = z.object({
@@ -66,9 +67,19 @@ export async function POST(request: Request) {
 
     try {
       const fileBuffer = await file.arrayBuffer();
-      const data = await put(filename, fileBuffer, {
+      const settings = await getSettings(["BLOB_STORE_ID", "BLOB_READ_WRITE_TOKEN"]);
+      
+      const putOptions: any = {
         access: "public",
-      });
+      };
+      if (settings.BLOB_STORE_ID) {
+        putOptions.storeId = settings.BLOB_STORE_ID;
+      }
+      if (settings.BLOB_READ_WRITE_TOKEN) {
+        putOptions.token = settings.BLOB_READ_WRITE_TOKEN;
+      }
+
+      const data = await put(filename, fileBuffer, putOptions);
 
       // Maintain structure expected by chat client: { url, pathname, contentType }
       return NextResponse.json({

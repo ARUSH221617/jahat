@@ -1,5 +1,6 @@
 import { createClient } from "redis";
 import { ConnectionOptions } from "bullmq";
+import { getSetting } from "@/lib/settings";
 
 const redisUrl = process.env.REDIS_URL;
 
@@ -23,11 +24,19 @@ if (!redis.isOpen) {
   });
 }
 
+/**
+ * Get configured Redis URL asynchronously from DB or env.
+ */
+export async function getRedisUrl(): Promise<string | undefined> {
+  return await getSetting("REDIS_URL");
+}
+
 // Helper to parse REDIS_URL into ConnectionOptions for BullMQ (which uses ioredis internally)
-export const getBullMqConnection = (): ConnectionOptions => {
-  if (!redisUrl) return { host: "127.0.0.1", port: 6379 };
+export const getBullMqConnection = (customUrl?: string): ConnectionOptions => {
+  const urlToParse = customUrl || redisUrl;
+  if (!urlToParse) return { host: "127.0.0.1", port: 6379 };
   try {
-    const parsed = new URL(redisUrl);
+    const parsed = new URL(urlToParse);
     return {
       host: parsed.hostname,
       port: parseInt(parsed.port || "6379"),

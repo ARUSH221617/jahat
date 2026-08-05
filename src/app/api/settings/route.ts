@@ -1,13 +1,7 @@
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { SECRET_SETTINGS } from "@/lib/settings";
 import { NextResponse } from "next/server";
-
-const SECRET_SETTINGS = [
-  "zarinpalMerchantId",
-  "baleGatewayPassword",
-  "melipayamakApiKey",
-  "melipayamakPassword",
-];
 
 export async function GET() {
   const session = await auth();

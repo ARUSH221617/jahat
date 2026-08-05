@@ -20,6 +20,9 @@ import {
   Shield,
   MessageSquare,
   Send,
+  Bot,
+  Database,
+  Cloud,
 } from "lucide-react";
 
 const PERMISSION_LABELS: Record<string, string> = {
@@ -68,6 +71,24 @@ export default function AdminSettingsPage() {
   const [melipayamakSmsPatternCode, setMelipayamakSmsPatternCode] =
     useState("");
 
+  // OpenRouter
+  const [openrouterApiKey, setOpenrouterApiKey] = useState("");
+
+  // Vercel Blob
+  const [blobStoreId, setBlobStoreId] = useState("");
+  const [blobReadWriteToken, setBlobReadWriteToken] = useState("");
+
+  // S3 Storage
+  const [s3Endpoint, setS3Endpoint] = useState("");
+  const [s3AccessKeyId, setS3AccessKeyId] = useState("");
+  const [s3SecretAccessKey, setS3SecretAccessKey] = useState("");
+  const [s3BucketName, setS3BucketName] = useState("");
+  const [s3Region, setS3Region] = useState("us-east-1");
+  const [s3ForcePathStyle, setS3ForcePathStyle] = useState(true);
+
+  // Redis
+  const [redisUrl, setRedisUrl] = useState("");
+
   const [permissions, setPermissions] = useState<PermissionMap>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -110,6 +131,18 @@ export default function AdminSettingsPage() {
             setMelipayamakCallerNumber(data.melipayamakCallerNumber);
           if (data.melipayamakSmsPatternCode)
             setMelipayamakSmsPatternCode(data.melipayamakSmsPatternCode);
+
+          if (data.OPENROUTER_API_KEY) setOpenrouterApiKey(data.OPENROUTER_API_KEY);
+          if (data.BLOB_STORE_ID) setBlobStoreId(data.BLOB_STORE_ID);
+          if (data.BLOB_READ_WRITE_TOKEN) setBlobReadWriteToken(data.BLOB_READ_WRITE_TOKEN);
+          if (data.S3_ENDPOINT) setS3Endpoint(data.S3_ENDPOINT);
+          if (data.S3_ACCESS_KEY_ID) setS3AccessKeyId(data.S3_ACCESS_KEY_ID);
+          if (data.S3_SECRET_ACCESS_KEY) setS3SecretAccessKey(data.S3_SECRET_ACCESS_KEY);
+          if (data.S3_BUCKET_NAME) setS3BucketName(data.S3_BUCKET_NAME);
+          if (data.S3_REGION) setS3Region(data.S3_REGION);
+          if (data.S3_FORCE_PATH_STYLE !== undefined)
+            setS3ForcePathStyle(data.S3_FORCE_PATH_STYLE !== "false");
+          if (data.REDIS_URL) setRedisUrl(data.REDIS_URL);
         }
 
         if (permsRes.ok) {
@@ -150,6 +183,17 @@ export default function AdminSettingsPage() {
             melipayamakApiKey,
             melipayamakCallerNumber,
             melipayamakSmsPatternCode,
+
+            OPENROUTER_API_KEY: openrouterApiKey,
+            BLOB_STORE_ID: blobStoreId,
+            BLOB_READ_WRITE_TOKEN: blobReadWriteToken,
+            S3_ENDPOINT: s3Endpoint,
+            S3_ACCESS_KEY_ID: s3AccessKeyId,
+            S3_SECRET_ACCESS_KEY: s3SecretAccessKey,
+            S3_BUCKET_NAME: s3BucketName,
+            S3_REGION: s3Region,
+            S3_FORCE_PATH_STYLE: String(s3ForcePathStyle),
+            REDIS_URL: redisUrl,
           },
         }),
       });
@@ -297,6 +341,199 @@ export default function AdminSettingsPage() {
                 If set to Toman (IRT), values will be divided by 10 for display
                 purposes.
               </p>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* AI & OpenRouter Credentials */}
+        <Card>
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <Bot className="h-5 w-5 text-purple-600" />
+              <CardTitle>AI & OpenRouter Settings</CardTitle>
+            </div>
+            <CardDescription>
+              Configure API keys for AI assistants and OpenRouter model integrations. If left blank, system environment variables will be used as a fallback.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="space-y-2">
+              <label className="block text-sm font-medium text-slate-700 dark:text-gray-300">
+                OpenRouter API Key
+              </label>
+              <input
+                type="password"
+                value={openrouterApiKey}
+                onChange={(e) => setOpenrouterApiKey(e.target.value)}
+                placeholder="sk-or-v1-..."
+                className="w-full max-w-lg p-2 border border-gray-300 rounded-md bg-background focus:ring-2 focus:ring-blue-500 focus:border-blue-500 font-mono text-sm"
+              />
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Blob Storage Settings */}
+        <Card>
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <Cloud className="h-5 w-5 text-cyan-600" />
+              <CardTitle>Vercel Blob Storage Credentials</CardTitle>
+            </div>
+            <CardDescription>
+              Configure credentials for Vercel Blob store. If left blank, environment variables will be used.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <label className="block text-sm font-medium text-slate-700 dark:text-gray-300">
+                  Blob Store ID (BLOB_STORE_ID)
+                </label>
+                <input
+                  type="text"
+                  value={blobStoreId}
+                  onChange={(e) => setBlobStoreId(e.target.value)}
+                  placeholder="e.g. store_..."
+                  className="w-full p-2 border border-gray-300 rounded-md bg-background focus:ring-2 focus:ring-blue-500 focus:border-blue-500 font-mono text-sm"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <label className="block text-sm font-medium text-slate-700 dark:text-gray-300">
+                  Blob Read-Write Token (BLOB_READ_WRITE_TOKEN)
+                </label>
+                <input
+                  type="password"
+                  value={blobReadWriteToken}
+                  onChange={(e) => setBlobReadWriteToken(e.target.value)}
+                  placeholder="vercel_blob_rw_..."
+                  className="w-full p-2 border border-gray-300 rounded-md bg-background focus:ring-2 focus:ring-blue-500 focus:border-blue-500 font-mono text-sm"
+                />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* S3 Storage Settings */}
+        <Card>
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <Database className="h-5 w-5 text-blue-600" />
+              <CardTitle>S3 Storage Credentials</CardTitle>
+            </div>
+            <CardDescription>
+              Configure S3 or MinIO object storage parameters for media upload and storage. If left blank, environment variables will be used.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <label className="block text-sm font-medium text-slate-700 dark:text-gray-300">
+                  S3 Endpoint
+                </label>
+                <input
+                  type="text"
+                  value={s3Endpoint}
+                  onChange={(e) => setS3Endpoint(e.target.value)}
+                  placeholder="https://s3.amazonaws.com or https://minio.example.com"
+                  className="w-full p-2 border border-gray-300 rounded-md bg-background focus:ring-2 focus:ring-blue-500 focus:border-blue-500 font-mono text-sm"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <label className="block text-sm font-medium text-slate-700 dark:text-gray-300">
+                  Bucket Name
+                </label>
+                <input
+                  type="text"
+                  value={s3BucketName}
+                  onChange={(e) => setS3BucketName(e.target.value)}
+                  placeholder="my-bucket-name"
+                  className="w-full p-2 border border-gray-300 rounded-md bg-background focus:ring-2 focus:ring-blue-500 focus:border-blue-500 font-mono text-sm"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <label className="block text-sm font-medium text-slate-700 dark:text-gray-300">
+                  Access Key ID
+                </label>
+                <input
+                  type="text"
+                  value={s3AccessKeyId}
+                  onChange={(e) => setS3AccessKeyId(e.target.value)}
+                  placeholder="Access Key ID"
+                  className="w-full p-2 border border-gray-300 rounded-md bg-background focus:ring-2 focus:ring-blue-500 focus:border-blue-500 font-mono text-sm"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <label className="block text-sm font-medium text-slate-700 dark:text-gray-300">
+                  Secret Access Key
+                </label>
+                <input
+                  type="password"
+                  value={s3SecretAccessKey}
+                  onChange={(e) => setS3SecretAccessKey(e.target.value)}
+                  placeholder="Secret Access Key"
+                  className="w-full p-2 border border-gray-300 rounded-md bg-background focus:ring-2 focus:ring-blue-500 focus:border-blue-500 font-mono text-sm"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <label className="block text-sm font-medium text-slate-700 dark:text-gray-300">
+                  Region
+                </label>
+                <input
+                  type="text"
+                  value={s3Region}
+                  onChange={(e) => setS3Region(e.target.value)}
+                  placeholder="us-east-1"
+                  className="w-full p-2 border border-gray-300 rounded-md bg-background focus:ring-2 focus:ring-blue-500 focus:border-blue-500 font-mono text-sm"
+                />
+              </div>
+
+              <div className="flex items-center justify-between p-4 bg-slate-50 rounded-2xl border border-slate-100/50">
+                <div className="space-y-0.5">
+                  <Label htmlFor="s3-path-style" className="font-bold text-slate-800 text-xs sm:text-sm">
+                    Force Path Style
+                  </Label>
+                  <p className="text-[10px] sm:text-xs text-slate-500 font-medium">
+                    Required for MinIO / S3 compatible storage endpoints.
+                  </p>
+                </div>
+                <Switch
+                  id="s3-path-style"
+                  checked={s3ForcePathStyle}
+                  onCheckedChange={setS3ForcePathStyle}
+                />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Redis Settings */}
+        <Card>
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <Database className="h-5 w-5 text-red-600" />
+              <CardTitle>Redis Connection Settings</CardTitle>
+            </div>
+            <CardDescription>
+              Configure connection URL for Redis database caching and queues.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="space-y-2">
+              <label className="block text-sm font-medium text-slate-700 dark:text-gray-300">
+                Redis URL (REDIS_URL)
+              </label>
+              <input
+                type="password"
+                value={redisUrl}
+                onChange={(e) => setRedisUrl(e.target.value)}
+                placeholder="redis://:password@localhost:6379"
+                className="w-full max-w-lg p-2 border border-gray-300 rounded-md bg-background focus:ring-2 focus:ring-blue-500 focus:border-blue-500 font-mono text-sm"
+              />
             </div>
           </CardContent>
         </Card>

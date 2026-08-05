@@ -7,55 +7,65 @@ import {
 import { isTestEnvironment } from "../constants";
 import { db } from "@/lib/db";
 import { ChatSDKError } from "@/lib/errors";
+import { getSetting } from "@/lib/settings";
 
-const openrouter = createOpenAI({
-  baseURL: process.env.OPENROUTER_API_BASE_URL ?? "https://openrouter.ai/api/v1",
-  apiKey: process.env.OPENROUTER_API_KEY ?? "",
-  fetch: async (url, options) => {
-    if (options && options.body) {
-      try {
-        const body = JSON.parse(options.body as string);
-        if (body.messages) {
-          body.messages = body.messages.map((m: any) => {
-            if (m.role === "developer") return { ...m, role: "system" };
-            return m;
-          });
-          options.body = JSON.stringify(body);
+async function createOpenRouterClient() {
+  const apiKey = (await getSetting("OPENROUTER_API_KEY")) || "";
+  const baseURL = process.env.OPENROUTER_API_BASE_URL ?? "https://openrouter.ai/api/v1";
+
+  return createOpenAI({
+    baseURL,
+    apiKey,
+    fetch: async (url, options) => {
+      if (options && options.body) {
+        try {
+          const body = JSON.parse(options.body as string);
+          if (body.messages) {
+            body.messages = body.messages.map((m: any) => {
+              if (m.role === "developer") return { ...m, role: "system" };
+              return m;
+            });
+            options.body = JSON.stringify(body);
+          }
+        } catch (error) {
+          console.error("OpenRouter fetch interceptor failed to parse body", error);
         }
-      } catch (error) {
-        console.error("OpenRouter fetch interceptor failed to parse body", error);
       }
-    }
-    return fetch(url, options);
-  },
-});
+      return fetch(url, options);
+    },
+  });
+}
 
-const openai = createOpenAI({
-  baseURL: process.env.OPENAI_API_BASE_URL ?? "https://api.openai.com/v1",
-  apiKey: process.env.OPENAI_API_KEY ?? "",
-});
+function createOpenAIClient() {
+  return createOpenAI({
+    baseURL: process.env.OPENAI_API_BASE_URL ?? "https://api.openai.com/v1",
+    apiKey: process.env.OPENAI_API_KEY ?? "",
+  });
+}
 
-function getProviderSource() {
+async function getProviderSource() {
   const providerKey = (process.env.AI_PROVIDER || "openrouter").toLowerCase();
+  const openrouterKey = await getSetting("OPENROUTER_API_KEY");
+  const openaiKey = process.env.OPENAI_API_KEY;
 
   if (providerKey === "openai") {
-    if (!process.env.OPENAI_API_KEY) {
-      if (process.env.OPENROUTER_API_KEY) return openrouter;
+    if (!openaiKey) {
+      if (openrouterKey) return createOpenRouterClient();
       throw new ChatSDKError("bad_request:api", "OPENAI_API_KEY or OPENROUTER_API_KEY must be configured.");
     }
-    return openai;
+    return createOpenAIClient();
   }
 
   if (providerKey === "openrouter") {
-    if (!process.env.OPENROUTER_API_KEY) {
-      if (process.env.OPENAI_API_KEY) return openai;
+    if (!openrouterKey) {
+      if (openaiKey) return createOpenAIClient();
       throw new ChatSDKError("bad_request:api", "OPENROUTER_API_KEY or OPENAI_API_KEY must be configured.");
     }
-    return openrouter;
+    return createOpenRouterClient();
   }
 
-  if (process.env.OPENROUTER_API_KEY) return openrouter;
-  if (process.env.OPENAI_API_KEY) return openai;
+  if (openrouterKey) return createOpenRouterClient();
+  if (openaiKey) return createOpenAIClient();
 
   throw new ChatSDKError("bad_request:api", "No AI provider API key is configured.");
 }
@@ -85,7 +95,7 @@ export const getMyProvider = async () => {
   const titleModel = settingsMap["titleModel"] || agentModel;
   const artifactModel = settingsMap["artifactModel"] || agentModel;
 
-  const providerSource = getProviderSource();
+  const providerSource = await getProviderSource();
 
   return customProvider({
     languageModels: {

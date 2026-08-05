@@ -1,4 +1,5 @@
 import { auth } from "@/lib/auth";
+import { getSetting } from "@/lib/settings";
 import { NextResponse } from "next/server";
 
 export async function GET() {
@@ -9,9 +10,10 @@ export async function GET() {
   }
 
   try {
+    const apiKey = await getSetting("OPENROUTER_API_KEY");
     const response = await fetch("https://openrouter.ai/api/v1/models", {
       headers: {
-        "Authorization": `Bearer ${process.env.OPENROUTER_API_KEY}`,
+        "Authorization": `Bearer ${apiKey || ""}`,
       },
     });
 
