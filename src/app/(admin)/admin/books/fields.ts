@@ -19,7 +19,7 @@ export const bookFields: FieldDefinition[] = [
       apiEndpoint: "/api/admin/content-categories",
     },
   },
-  { name: "author", label: "Author", type: "text", gridCols: 2 },
+  { name: "author", label: "Author (نویسنده / استاد)", type: "instructor", gridCols: 2 },
   { name: "pages", label: "Pages", type: "number", gridCols: 2 },
   { name: "pdfUrl", label: "PDF File (کتاب الکترونیکی)", type: "file" },
   { name: "thumbnail", label: "Thumbnail", type: "image" },

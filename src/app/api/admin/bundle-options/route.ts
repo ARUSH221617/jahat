@@ -16,16 +16,15 @@ export async function GET(request: NextRequest) {
     if (type === "COURSE") {
       // Courses live in a separate table with a linked product record
       const courses = await db.course.findMany({
-        where: { productId: { not: null } },
-        select: { title: true, product: { select: { id: true } } },
-        orderBy: { title: "asc" },
+        include: { product: { select: { id: true, title: true } } },
+        orderBy: { product: { title: "asc" } },
       });
 
       const items = courses
         .filter((c) => c.product)
         .map((c) => ({
-          id: c.product!.id,
-          name: c.title,
+          id: c.product.id,
+          name: c.product.title,
         }));
 
       return NextResponse.json(items);

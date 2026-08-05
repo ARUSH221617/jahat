@@ -48,7 +48,7 @@ export const courseFields: FieldDefinition[] = [
   },
   { name: "thumbnail", label: "Thumbnail", type: "image" },
   { name: "targetAudience", label: "Target Audience (مناسب چه کسانی است؟)", type: "editor" },
-  { name: "videoUrl", label: "Hero Video URL", type: "text" },
+  { name: "videoUrl", label: "Hero Video URL (ویدیو معرفی)", type: "file" },
   { name: "gallery", label: "Gallery Images", type: "gallery" },
   { name: "features", label: "Features", type: "features" },
   { name: "chapters", label: "Syllabus (سرفصل‌ها)", type: "syllabus" },

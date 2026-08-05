@@ -13,6 +13,7 @@ interface FileUploadProps {
   accept?: string;
   placeholder?: string;
   disabled?: boolean;
+  onPageCount?: (count: number) => void;
 }
 
 export default function FileUpload({
@@ -20,10 +21,24 @@ export default function FileUpload({
   onChange,
   accept = "*/*",
   placeholder = "Paste file URL or upload...",
-  disabled
+  disabled,
+  onPageCount,
 }: FileUploadProps) {
   const [isLoading, setIsLoading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const countPages = async (file: File) => {
+    try {
+      const buffer = await file.arrayBuffer();
+      const text = new TextDecoder("latin1").decode(buffer);
+      const matches = text.match(/\/Type\s*\/Page\b/g);
+      if (matches && matches.length > 0 && onPageCount) {
+        onPageCount(matches.length);
+      }
+    } catch (e) {
+      console.error("Failed to count PDF pages:", e);
+    }
+  };
 
   const handleUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     if (!event.target.files || event.target.files.length === 0) {
@@ -31,6 +46,9 @@ export default function FileUpload({
     }
 
     const file = event.target.files[0];
+    if (file.type === "application/pdf" || file.name.endsWith(".pdf")) {
+      countPages(file);
+    }
     setIsLoading(true);
 
     try {

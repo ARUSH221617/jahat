@@ -2,12 +2,13 @@
 
 import React, { useState, useEffect } from "react";
 import { toast } from "sonner";
-import { Plus, Sparkles, Wand2, Loader2 } from "lucide-react";
+import { Plus, Sparkles, Wand2, Loader2, Image as ImageIcon } from "lucide-react";
 import ImageUpload from "@/components/ui/image-upload";
 import FileUpload from "@/components/ui/file-upload";
 import { InstructorSelect } from "@/components/ui/instructor-select";
 import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
+import { MediaPicker } from "@/components/admin/media-picker";
 import {
   Popover,
   PopoverContent,
@@ -465,13 +466,20 @@ export function DynamicForm({
         try {
           const response = await fetch(field.relationOptionsFetchUrl);
           if (response.ok) {
-            const data = await response.json();
-            const options = Array.isArray(data)
-              ? data.map((item: any) => ({
-                  label: item.name || item.title || item.code,
-                  value: item.id,
-                }))
-              : [];
+            const rawData = await response.json();
+            const items = Array.isArray(rawData)
+              ? rawData
+              : Array.isArray(rawData.categories)
+                ? rawData.categories
+                : Array.isArray(rawData.data)
+                  ? rawData.data
+                  : Array.isArray(rawData.users)
+                    ? rawData.users
+                    : [];
+            const options = items.map((item: any) => ({
+              label: item.name || item.title || item.code,
+              value: item.id,
+            }));
             setDynamicOptions((prev) => ({ ...prev, [field.name]: options }));
           }
         } catch (error) {
@@ -788,6 +796,11 @@ export function DynamicForm({
             value={value}
             onChange={(url) => setFormData({ ...formData, [field.name]: url })}
             accept={field.name === "pdfUrl" ? "application/pdf" : undefined}
+            onPageCount={
+              field.name === "pdfUrl"
+                ? (count) => setFormData((prev) => ({ ...prev, pages: count }))
+                : undefined
+            }
           />
         );
 
@@ -935,29 +948,26 @@ export function DynamicForm({
         const badgeOptions = dynamicOptions[field.name] || [];
         const selectedValues = Array.isArray(value) ? value : [];
         const isCreatingBadge = isCreatingInline[field.name] || false;
+        
+        // Combobox tag selector
+        const unselectedOptions = badgeOptions.filter((opt) => !selectedValues.includes(opt.value));
+        const selectedBadges = badgeOptions.filter((opt) => selectedValues.includes(opt.value));
 
         return (
-          <div className="space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex flex-wrap gap-2">
-                {badgeOptions.map((opt) => {
-                  const isSelected = selectedValues.includes(opt.value);
-                  return (
-                    <Badge
-                      key={opt.value}
-                      variant={isSelected ? "default" : "outline"}
-                      className="cursor-pointer select-none"
-                      onClick={() => {
-                        const newVals = isSelected
-                          ? selectedValues.filter((v: any) => v !== opt.value)
-                          : [...selectedValues, opt.value];
-                        setFormData({ ...formData, [field.name]: newVals });
-                      }}
-                    >
-                      {opt.label}
-                    </Badge>
-                  );
-                })}
+          <div className="space-y-3">
+            <div className="flex items-center gap-2">
+              <div className="flex-1">
+                <Combobox
+                  options={unselectedOptions}
+                  value=""
+                  onChange={(val) => {
+                    if (val && !selectedValues.includes(val)) {
+                      setFormData({ ...formData, [field.name]: [...selectedValues, val] });
+                    }
+                  }}
+                  placeholder={`Select ${field.label.toLowerCase()} to add...`}
+                  searchPlaceholder="Search options..."
+                />
               </div>
               {field.inlineCreation && (
                 <Popover>
@@ -1022,11 +1032,35 @@ export function DynamicForm({
                 </Popover>
               )}
             </div>
-            {badgeOptions.length === 0 && (
-              <p className="text-xs text-muted-foreground">
-                Loading options or no options available...
-              </p>
-            )}
+
+            {/* Render selected items as removable badges */}
+            <div className="flex flex-wrap gap-1.5 min-h-[32px] p-2 border rounded-lg bg-muted/20 items-center">
+              {selectedBadges.length > 0 ? (
+                selectedBadges.map((opt) => (
+                  <Badge
+                    key={opt.value}
+                    variant="secondary"
+                    className="flex items-center gap-1.5 px-2.5 py-1 text-xs"
+                  >
+                    <span>{opt.label}</span>
+                    <button
+                      type="button"
+                      className="hover:text-destructive text-muted-foreground ml-1"
+                      onClick={() => {
+                        const newVals = selectedValues.filter((v: any) => v !== opt.value);
+                        setFormData({ ...formData, [field.name]: newVals });
+                      }}
+                    >
+                      ✕
+                    </button>
+                  </Badge>
+                ))
+              ) : (
+                <span className="text-xs text-muted-foreground italic px-1">
+                  No items selected. Use the dropdown above to add items.
+                </span>
+              )}
+            </div>
           </div>
         );
 
