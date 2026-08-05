@@ -112,6 +112,13 @@ export function Sidebar({ className, isCollapsed = false, toggleCollapse }: Side
           perm: "podcasts.access",
         },
         {
+          label: "Categories",
+          icon: BookOpen,
+          href: "/admin/content-categories",
+          active: pathname.startsWith("/admin/content-categories"),
+          perm: "contentCategories.access",
+        },
+        {
           label: "Blog",
           icon: BookOpen,
           href: "/admin/blog",

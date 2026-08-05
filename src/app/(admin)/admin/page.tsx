@@ -15,7 +15,8 @@ import {
   UserPlus,
   FileText,
   BookOpen,
-  Headphones
+  Headphones,
+  Tag,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -240,6 +241,12 @@ export default function AdminDashboard() {
               <Button variant="outline" className="w-full h-auto py-6 flex flex-col items-center">
                 <Headphones className="h-6 w-6 mb-2 text-[#219ebc]" />
                 <span>Manage Podcasts</span>
+              </Button>
+            </Link>
+            <Link href="/admin/content-categories">
+              <Button variant="outline" className="w-full h-auto py-6 flex flex-col items-center">
+                <Tag className="h-6 w-6 mb-2 text-slate-700" />
+                <span>Manage Categories</span>
               </Button>
             </Link>
             <Link href="/admin/certificates">
