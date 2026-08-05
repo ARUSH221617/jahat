@@ -9,6 +9,8 @@ import { BlogToolbar } from "@/components/blog/blog-toolbar";
 import { cn, calcReadTime } from "@/lib/utils";
 import { Clock } from "lucide-react";
 
+export const dynamic = "force-dynamic";
+
 export const metadata = {
   title: "وبلاگ - انتقال دانش | جهت",
   description: "دیدگاه‌ها و مقالات درباره آموزش، فناوری و یادگیری در مؤسسه جهت.",

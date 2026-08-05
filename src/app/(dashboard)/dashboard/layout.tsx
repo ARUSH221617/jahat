@@ -5,6 +5,8 @@ import { User as UserIcon } from "lucide-react";
 import DashboardNav from "./dashboard-nav";
 import { DashboardFooter } from "@/components/dashboard-footer";
 
+export const dynamic = "force-dynamic";
+
 export default async function DashboardLayout({
   children,
 }: {

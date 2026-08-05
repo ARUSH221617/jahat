@@ -2,6 +2,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import ContactsTable from "./contacts-table";
 import { db } from "@/lib/db";
 
+export const dynamic = "force-dynamic";
+
 export default async function AdminContactsPage() {
   const contacts = await db.contact.findMany({
     orderBy: {

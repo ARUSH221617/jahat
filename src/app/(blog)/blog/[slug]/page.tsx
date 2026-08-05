@@ -9,6 +9,8 @@ import { BlogBreadcrumb } from "@/components/blog-breadcrumb";
 import { calcReadTime } from "@/lib/utils";
 import { MDXRenderer } from "@/components/mdx/MDXRenderer";
 
+export const dynamic = "force-dynamic";
+
 interface PageProps {
   params: Promise<{ slug: string }>;
 }
