@@ -95,12 +95,6 @@ const Navigation = ({ mode }: NavigationProps) => {
       icon: BookOpen,
       hasSubmenu: true,
     },
-    {
-      href: "/products",
-      label: "محصولات",
-      icon: ShoppingBag,
-      hasSubmenu: true,
-    },
     { href: "/blog", label: "آموزش رایگان", icon: FileText },
     { href: "/about", label: "درباره ما", icon: Users },
   ];

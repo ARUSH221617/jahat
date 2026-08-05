@@ -5,7 +5,7 @@ export async function GET(request: NextRequest) {
   try {
     
 
-    const categories = await db.courseCategory.findMany({
+    const categories = await db.contentCategory.findMany({
       orderBy: { name: "asc" },
     });
 
@@ -31,7 +31,7 @@ export async function POST(request: NextRequest) {
       ? rawSlug.toLowerCase().replace(/[^a-z0-9\u0600-\u06FF]+/gi, '-').replace(/^-+|-+$/g, '')
       : name.toLowerCase().replace(/[^a-z0-9\u0600-\u06FF]+/gi, '-').replace(/^-+|-+$/g, '');
 
-    const category = await db.courseCategory.create({
+    const category = await db.contentCategory.create({
       data: { name, slug },
     });
 

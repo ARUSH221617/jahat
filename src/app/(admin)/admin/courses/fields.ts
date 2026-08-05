@@ -27,11 +27,11 @@ export const courseFields: FieldDefinition[] = [
     label: "Category (دسته‌بندی)",
     type: "relation",
     gridCols: 2,
-    relationOptionsFetchUrl: "/api/admin/course-categories",
+    relationOptionsFetchUrl: "/api/admin/content-categories",
     inlineCreation: {
       title: "Category",
       placeholderName: "e.g., طراحی وب",
-      apiEndpoint: "/api/admin/course-categories",
+      apiEndpoint: "/api/admin/content-categories",
     },
   },
   {

@@ -45,7 +45,7 @@ export const createCourse = tool({
     try {
         // 1. Get or create CourseCategory
         const categorySlug = categoryName.toLowerCase().replace(/[^a-z0-9\u0600-\u06FF]+/gi, '-').replace(/^-+|-+$/g, '');
-        const categoryRecord = await db.courseCategory.upsert({
+        const categoryRecord = await db.contentCategory.upsert({
           where: { slug: categorySlug },
           update: {},
           create: { name: categoryName, slug: categorySlug }
@@ -150,7 +150,7 @@ export const updateCourse = tool({
         let categoryRecordId: string | undefined = undefined;
         if (categoryName) {
             const categorySlug = categoryName.toLowerCase().replace(/[^a-z0-9\u0600-\u06FF]+/gi, '-').replace(/^-+|-+$/g, '');
-            const categoryRecord = await db.courseCategory.upsert({
+            const categoryRecord = await db.contentCategory.upsert({
               where: { slug: categorySlug },
               update: {},
               create: { name: categoryName, slug: categorySlug }

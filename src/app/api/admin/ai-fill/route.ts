@@ -64,12 +64,32 @@ Requirements:
       });
 
       let jsonStr = result.text.trim();
+      if (!jsonStr) {
+        return Response.json(
+          { error: "AI returned an empty response. Please try again." },
+          { status: 500 },
+        );
+      }
+
       // Strip markdown code block wrappers if any
       if (jsonStr.startsWith("```")) {
         jsonStr = jsonStr.replace(/^```json\s*/, "").replace(/^```\s*/, "").replace(/\s*```$/, "");
       }
 
-      const data = JSON.parse(jsonStr);
+      let data;
+      try {
+        data = JSON.parse(jsonStr);
+      } catch (parseError) {
+        console.error("AI form fill parse error", parseError, { jsonStr });
+        return Response.json(
+          {
+            error:
+              "Unable to parse the AI response. Please try again or adjust the prompt.",
+            raw: jsonStr,
+          },
+          { status: 500 },
+        );
+      }
 
       // Persist as a chat thread in the database
       try {
@@ -134,6 +154,12 @@ Requirements:
       });
 
       let val: any = result.text.trim();
+      if (!val) {
+        return Response.json(
+          { error: "AI returned an empty response for the field. Please try again." },
+          { status: 500 },
+        );
+      }
       if (fieldType === "switch") {
         val = val.toLowerCase() === "true" || val === "1" || val === "yes";
       } else if (fieldType === "number") {

@@ -62,7 +62,7 @@ model Product {
   podcasts    Podcast[]
   bundleItems Product[]         @relation("ProductBundles")
   bundles     Product[]         @relation("ProductBundles")
-  categories  ProductCategory[] @relation("ProductToProductCategory")
+  categories  ContentCategory[] @relation("ProductToContentCategory")
   tags        ProductTag[]      @relation("ProductToProductTag")
 }
 
@@ -82,7 +82,7 @@ model Course {
   ratingMode       String          @default("approved_comments")
   manualRating     Float           @default(5.0)
   certificates     Certificate[]
-  category         CourseCategory? @relation(fields: [categoryId], references: [id])
+  category         ContentCategory? @relation(fields: [categoryId], references: [id])
   grade            CourseGrade?    @relation(fields: [gradeId], references: [id])
   instructor       User            @relation(fields: [instructorId], references: [id])
   level            CourseLevel     @relation(fields: [levelId], references: [id])
@@ -91,14 +91,14 @@ model Course {
 }
 
 model Book {
-  id         String        @id @default(cuid())
+  id         String         @id @default(cuid())
   author     String?
   pages      Int?
   pdfUrl     String?
   productId  String
   categoryId String?
-  category   BookCategory? @relation(fields: [categoryId], references: [id])
-  product    Product       @relation(fields: [productId], references: [id], onDelete: Cascade)
+  category   ContentCategory? @relation(fields: [categoryId], references: [id])
+  product    Product        @relation(fields: [productId], references: [id], onDelete: Cascade)
 }
 
 model Podcast {
@@ -108,16 +108,19 @@ model Podcast {
   audioUrl   String?
   productId  String
   categoryId String?
-  category   PodcastCategory? @relation(fields: [categoryId], references: [id])
+  category   ContentCategory? @relation(fields: [categoryId], references: [id])
   product    Product          @relation(fields: [productId], references: [id], onDelete: Cascade)
 }
 
-model ProductCategory {
+model ContentCategory {
   id          String    @id @default(cuid())
   name        String
   slug        String    @unique
   description String?
-  products    Product[] @relation("ProductToProductCategory")
+  products    Product[] @relation("ProductToContentCategory")
+  courses     Course[]
+  books       Book[]
+  podcasts    Podcast[]
 }
 
 model ProductTag {
@@ -340,29 +343,6 @@ model CourseGrade {
   courses     Course[]
 }
 
-model CourseCategory {
-  id          String   @id @default(cuid())
-  name        String
-  slug        String   @unique
-  description String?
-  courses     Course[]
-}
-
-model BookCategory {
-  id          String  @id @default(cuid())
-  name        String
-  slug        String  @unique
-  description String?
-  books       Book[]
-}
-
-model PodcastCategory {
-  id          String    @id @default(cuid())
-  name        String
-  slug        String    @unique
-  description String?
-  podcasts    Podcast[]
-}
 
 model Notification {
   id          String   @id @default(cuid())

@@ -179,7 +179,7 @@ function isRouteAllowed(
 
   // Courses
   if (pathname.startsWith("/api/admin/courses") || pathname.startsWith("/admin/courses") ||
-      pathname.startsWith("/api/admin/course-categories") ||
+      pathname.startsWith("/api/admin/content-categories") ||
       pathname.startsWith("/api/admin/course-grades") ||
       pathname.startsWith("/api/admin/course-levels")) {
     return hasPerm("courses.access");
@@ -187,19 +187,19 @@ function isRouteAllowed(
 
   // Books
   if (pathname.startsWith("/api/admin/books") || pathname.startsWith("/admin/books") ||
-      pathname.startsWith("/api/admin/book-categories")) {
+      pathname.startsWith("/api/admin/content-categories")) {
     return hasPerm("books.access");
   }
 
   // Podcasts
   if (pathname.startsWith("/api/admin/podcasts") || pathname.startsWith("/admin/podcasts") ||
-      pathname.startsWith("/api/admin/podcast-categories")) {
+      pathname.startsWith("/api/admin/content-categories")) {
     return hasPerm("podcasts.access");
   }
 
   // Products
   if (pathname.startsWith("/api/admin/products") || pathname.startsWith("/admin/products") ||
-      pathname.startsWith("/api/admin/product-categories") ||
+      pathname.startsWith("/api/admin/content-categories") ||
       pathname.startsWith("/api/admin/product-tags")) {
     return hasPerm("products.access");
   }

@@ -282,7 +282,7 @@ export default function CartPage() {
               )}
             </div>
           </div>
-          <Link href="/products">
+          <Link href="/courses">
             <Button
               variant="outline"
               className="border-2 border-slate-200 text-slate-600 hover:bg-primary hover:text-white hover:border-primary rounded-2xl font-bold transition-all duration-300 group"
@@ -330,13 +330,13 @@ export default function CartPage() {
                   مشاهده دوره‌ها
                 </Button>
               </Link>
-              <Link href="/products">
+              <Link href="/courses">
                 <Button
                   variant="outline"
                   className="border-2 border-primary/20 text-primary hover:bg-primary/5 hover:border-primary/40 font-bold px-8 py-6 rounded-2xl transition-all duration-300 hover:scale-105 group"
                 >
                   <ShoppingBag className="h-5 w-5 me-2 transition-transform group-hover:scale-110" />
-                  مشاهده محصولات
+                  مشاهده دوره‌ها
                 </Button>
               </Link>
             </div>

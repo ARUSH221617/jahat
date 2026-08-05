@@ -12,11 +12,11 @@ export const bookFields: FieldDefinition[] = [
     name: "categoryId",
     label: "Category (دسته‌بندی)",
     type: "relation",
-    relationOptionsFetchUrl: "/api/admin/book-categories",
+    relationOptionsFetchUrl: "/api/admin/content-categories",
     inlineCreation: {
       title: "Category",
       placeholderName: "e.g., کتاب دبیرستان",
-      apiEndpoint: "/api/admin/book-categories",
+      apiEndpoint: "/api/admin/content-categories",
     },
   },
   { name: "author", label: "Author", type: "text", gridCols: 2 },

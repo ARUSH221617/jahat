@@ -21,10 +21,7 @@ async function main() {
   await db.book.deleteMany({});
   await db.podcast.deleteMany({});
   await db.product.deleteMany({});
-  await db.productCategory.deleteMany({});
-  await db.courseCategory.deleteMany({});
-  await db.bookCategory.deleteMany({});
-  await db.podcastCategory.deleteMany({});
+  await db.contentCategory.deleteMany({});
   await db.courseLevel.deleteMany({});
   await db.courseGrade.deleteMany({});
   await db.notification.deleteMany({});
@@ -175,7 +172,7 @@ async function main() {
 
   for (const data of courseData) {
     const categorySlug = data.categorySlug || data.category.toLowerCase().replace(/[^a-z0-9]+/g, "-");
-    const category = await db.courseCategory.upsert({
+    const category = await db.contentCategory.upsert({
       where: { slug: categorySlug },
       update: {},
       create: { name: data.category, slug: categorySlug },
@@ -294,7 +291,7 @@ async function main() {
   console.log("Upserted sample courses with chapters, lessons and comments.");
 
   // Seed sample Books
-  const bookCategory = await db.bookCategory.upsert({
+  const bookCategory = await db.contentCategory.upsert({
     where: { slug: "educational-books" },
     update: {},
     create: { name: "کتاب‌های آموزشی", slug: "educational-books" }
@@ -319,7 +316,7 @@ async function main() {
   });
 
   // Seed sample Podcasts
-  const podcastCategory = await db.podcastCategory.upsert({
+  const podcastCategory = await db.contentCategory.upsert({
     where: { slug: "education-podcasts" },
     update: {},
     create: { name: "پادکست‌های آموزشی", slug: "education-podcasts" }

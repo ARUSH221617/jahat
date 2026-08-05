@@ -16,15 +16,24 @@ export const metadata: Metadata = {
 };
 
 export default async function CoursesPage() {
-  const rawCourses = await db.course.findMany({
-    orderBy: { product: { createdAt: "desc" } },
-    include: {
-      product: true,
-      instructor: { select: { name: true } },
-      level: true,
-      category: true,
-    }
-  });
+  const [rawCourses, categories, rawProducts] = await Promise.all([
+    db.course.findMany({
+      orderBy: { product: { createdAt: "desc" } },
+      include: {
+        product: true,
+        instructor: { select: { name: true } },
+        level: true,
+        category: true,
+        grade: true,
+      },
+    }),
+    db.contentCategory.findMany({ orderBy: { name: "asc" } }),
+    db.product.findMany({
+      where: { type: { not: "COURSE" } },
+      orderBy: { createdAt: "desc" },
+      include: { categories: true },
+    }),
+  ]);
 
   const currencySetting = await db.setting.findUnique({ where: { key: "currency" } });
   const currency = currencySetting?.value || "IRR";
@@ -43,30 +52,52 @@ export default async function CoursesPage() {
       instructor: c.instructor?.name || "مدرس جهت",
       category: c.category?.name || "مهارتی",
       level: c.level.name,
-      grade: c.grade,
+      grade: c.grade?.slug || null,
       rating,
       students,
       price: c.product.price,
       currency,
+      type: "COURSE",
     };
   });
 
-  // Schema.org structured data
+  const enrichedProducts = rawProducts.map((product) => ({
+    id: product.id,
+    title: product.title,
+    slug: product.slug,
+    description: product.description,
+    thumbnail: product.thumbnail,
+    duration: null,
+    instructor: "",
+    category: product.categories?.[0]?.name || "سایر",
+    level: "",
+    grade: null,
+    rating: 0,
+    students: 0,
+    price: product.price,
+    currency,
+    type: product.type,
+  }));
+
+  const enrichedItems = [...enrichedCourses, ...enrichedProducts];
+
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "ItemList",
-    itemListElement: enrichedCourses.map((course, index) => ({
-      "@type": "ListItem",
+    itemListElement: enrichedItems.map((item, index) => ({
+      "@type": item.type === "COURSE" ? "Course" : "Product",
       position: index + 1,
       item: {
-        "@type": "Course",
-        name: course.title,
-        description: course.description,
+        "@type": item.type === "COURSE" ? "Course" : "Product",
+        name: item.title,
+        description: item.description,
         provider: { "@type": "Organization", name: "Jahat", sameAs: "https://jahatintl.com" },
-        hasCourseInstance: { "@type": "CourseInstance", courseMode: "Online", courseWorkload: course.duration },
+        ...(item.type === "COURSE" && {
+          hasCourseInstance: { "@type": "CourseInstance", courseMode: "Online", courseWorkload: item.duration },
+        }),
         offers: {
           "@type": "Offer",
-          price: (currency === "IRT" ? course.price / 10 : course.price).toString(),
+          price: (currency === "IRT" ? item.price / 10 : item.price).toString(),
           priceCurrency: currency,
         },
       },
@@ -76,7 +107,11 @@ export default async function CoursesPage() {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
-      <CoursesListNew initialCourses={enrichedCourses} totalCourses={enrichedCourses.length} />
+      <CoursesListNew
+        initialItems={enrichedItems}
+        totalItems={enrichedItems.length}
+        categories={categories.map((category) => category.name)}
+      />
     </>
   );
 }

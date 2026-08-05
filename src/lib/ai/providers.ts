@@ -6,9 +6,10 @@ import {
 } from "ai";
 import { isTestEnvironment } from "../constants";
 import { db } from "@/lib/db";
+import { ChatSDKError } from "@/lib/errors";
 
 const openrouter = createOpenAI({
-  baseURL: "https://openrouter.ai/api/v1",
+  baseURL: process.env.OPENROUTER_API_BASE_URL ?? "https://openrouter.ai/api/v1",
   apiKey: process.env.OPENROUTER_API_KEY ?? "",
   fetch: async (url, options) => {
     if (options && options.body) {
@@ -29,14 +30,39 @@ const openrouter = createOpenAI({
   },
 });
 
+const openai = createOpenAI({
+  baseURL: process.env.OPENAI_API_BASE_URL ?? "https://api.openai.com/v1",
+  apiKey: process.env.OPENAI_API_KEY ?? "",
+});
+
+function getProviderSource() {
+  const providerKey = (process.env.AI_PROVIDER || "openrouter").toLowerCase();
+
+  if (providerKey === "openai") {
+    if (!process.env.OPENAI_API_KEY) {
+      if (process.env.OPENROUTER_API_KEY) return openrouter;
+      throw new ChatSDKError("bad_request:api", "OPENAI_API_KEY or OPENROUTER_API_KEY must be configured.");
+    }
+    return openai;
+  }
+
+  if (providerKey === "openrouter") {
+    if (!process.env.OPENROUTER_API_KEY) {
+      if (process.env.OPENAI_API_KEY) return openai;
+      throw new ChatSDKError("bad_request:api", "OPENROUTER_API_KEY or OPENAI_API_KEY must be configured.");
+    }
+    return openrouter;
+  }
+
+  if (process.env.OPENROUTER_API_KEY) return openrouter;
+  if (process.env.OPENAI_API_KEY) return openai;
+
+  throw new ChatSDKError("bad_request:api", "No AI provider API key is configured.");
+}
+
 export const getMyProvider = async () => {
   if (isTestEnvironment) {
-    const {
-      artifactModel,
-      chatModel,
-      reasoningModel,
-      titleModel,
-    } = require("./models.mock");
+    const { artifactModel, chatModel, reasoningModel, titleModel } = await import("./models.mock");
     return customProvider({
       languageModels: {
         "agent": chatModel,
@@ -56,19 +82,20 @@ export const getMyProvider = async () => {
   const defaultModel = "openai/gpt-oss-20b:free";
   const agentModel = settingsMap["agentModel"] || defaultModel;
   const reasoningModel = settingsMap["reasoningModel"] || defaultModel;
-  // We assume titleModel and artifactModel might be in settings, or default to agentModel or the hardcoded default
-  const titleModel = settingsMap["titleModel"] || defaultModel;
-  const artifactModel = settingsMap["artifactModel"] || defaultModel;
+  const titleModel = settingsMap["titleModel"] || agentModel;
+  const artifactModel = settingsMap["artifactModel"] || agentModel;
+
+  const providerSource = getProviderSource();
 
   return customProvider({
     languageModels: {
-      "agent": openrouter.chat(agentModel),
+      "agent": providerSource.chat(agentModel),
       "reasoning": wrapLanguageModel({
-        model: openrouter.chat(reasoningModel),
+        model: providerSource.chat(reasoningModel),
         middleware: extractReasoningMiddleware({ tagName: "think" }),
       }),
-      "title-model": openrouter.chat(titleModel),
-      "artifact-model": openrouter.chat(artifactModel),
+      "title-model": providerSource.chat(titleModel),
+      "artifact-model": providerSource.chat(artifactModel),
     },
   });
 };

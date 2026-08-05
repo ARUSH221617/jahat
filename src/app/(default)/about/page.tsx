@@ -690,33 +690,6 @@ export default function AboutPage() {
         </div>
       </section>
 
-      {/* Map Section */}
-      <section className="py-20 bg-white border-t border-slate-100">
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center max-w-3xl mx-auto space-y-4 mb-12">
-            <h2 className="text-3xl font-extrabold text-primary">
-              موقعیت ما روی نقشه
-            </h2>
-            <div className="h-1.5 w-24 bg-accent mx-auto rounded-full" />
-            <p className="text-slate-500 font-medium">
-              از پردیس ما در خرمشهر، خوزستان بازدید کنید
-            </p>
-          </div>
-          
-          <div className="rounded-3xl overflow-hidden shadow-2xl max-w-5xl mx-auto border border-slate-100 p-2.5 bg-white">
-            <iframe
-              src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3477.5!2d48.1!3d30.4!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x0%3A0x0!2zMzDCsDI0JzAwLjAiTiA0OMKwMDYnMDAuMCJF!5e0!3m2!1sen!2sir!4v1600000000000!5m2!1sen!2sir"
-              width="100%"
-              height="450"
-              style={{ border: 0 }}
-              allowFullScreen
-              loading="lazy"
-              referrerPolicy="no-referrer-when-downgrade"
-              className="w-full rounded-2xl"
-            />
-          </div>
-        </div>
-      </section>
 
       {/* Call to Action */}
       <section className="py-12">

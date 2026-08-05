@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
+import Image from "next/image";
 import { Button } from "@/components/ui/button";
 import {
   Search,
@@ -12,6 +13,7 @@ import {
   GraduationCap,
   ArrowLeft,
   TrendingUp,
+  FileText,
 } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -20,6 +22,7 @@ const COURSES_PER_PAGE = 9;
 
 interface Course {
   id: string;
+  slug?: string | null;
   title: string;
   description: string;
   category: string;
@@ -29,14 +32,16 @@ interface Course {
   price: number;
   currency?: string;
   thumbnail: string | null;
-  instructor: string;
+  instructor?: string;
   rating?: number;
   students?: number;
+  type: string;
 }
 
 interface CoursesListProps {
-  initialCourses: Course[];
-  totalCourses: number;
+  initialItems: Course[];
+  totalItems: number;
+  categories: string[];
 }
 
 const LEVEL_CONFIG: Record<
@@ -98,13 +103,15 @@ function FilterLink({
 }
 
 export default function CoursesList({
-  initialCourses,
-  totalCourses,
+  initialItems,
+  totalItems,
+  categories,
 }: CoursesListProps) {
   const searchParams = useSearchParams();
   const gradeParam = searchParams.get("grade");
 
   const [search, setSearch] = useState("");
+  const [selectedType, setSelectedType] = useState("All");
   const [selectedLevel, setSelectedLevel] = useState("All");
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [selectedGrade, setSelectedGrade] = useState("All");
@@ -118,22 +125,33 @@ export default function CoursesList({
     }
   }, [gradeParam]);
 
-  // Unique categories from data
-  const categories = useMemo(() => {
-    const all = initialCourses.map((c) => c.category).filter(Boolean);
-    return ["All", ...Array.from(new Set(all))];
-  }, [initialCourses]);
+  const categoriesList = useMemo(() => ["All", ...categories], [categories]);
 
   const levels = ["All", "Beginner", "Intermediate", "Advanced"];
+  const typeOptions = [
+    { id: "All", label: "همه" },
+    { id: "COURSE", label: "دوره" },
+    { id: "PRODUCT", label: "محصول" },
+    { id: "BOOK", label: "کتاب" },
+    { id: "PODCAST", label: "پادکست" },
+  ];
 
   const filtered = useMemo(() => {
-    let list = [...initialCourses];
+    let list = [...initialItems];
     if (search) {
       const q = search.toLowerCase();
       list = list.filter(
         (c) =>
           c.title.toLowerCase().includes(q) ||
-          c.instructor.toLowerCase().includes(q),
+          c.description.toLowerCase().includes(q) ||
+          (c.instructor?.toLowerCase().includes(q) ?? false),
+      );
+    }
+    if (selectedType !== "All") {
+      list = list.filter((c) =>
+        selectedType === "PRODUCT"
+          ? c.type !== "COURSE"
+          : c.type === selectedType,
       );
     }
     if (selectedLevel !== "All")
@@ -143,13 +161,14 @@ export default function CoursesList({
     if (selectedGrade !== "All")
       list = list.filter((c) => c.grade === selectedGrade);
     return list;
-  }, [initialCourses, search, selectedLevel, selectedCategory, selectedGrade]);
+  }, [initialItems, search, selectedType, selectedLevel, selectedCategory, selectedGrade]);
 
   const visible = filtered.slice(0, visibleCount);
   const hasMore = visibleCount < filtered.length;
 
   const clearFilters = () => {
     setSearch("");
+    setSelectedType("All");
     setSelectedLevel("All");
     setSelectedCategory("All");
     setSelectedGrade("All");
@@ -157,7 +176,7 @@ export default function CoursesList({
   };
 
   const isFiltered =
-    search || selectedLevel !== "All" || selectedCategory !== "All" || selectedGrade !== "All";
+    search || selectedType !== "All" || selectedLevel !== "All" || selectedCategory !== "All" || selectedGrade !== "All";
 
   return (
     <div
@@ -232,6 +251,27 @@ export default function CoursesList({
             <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
               <div className="px-5 py-4 border-b border-slate-50 flex items-center gap-2">
                 <SlidersHorizontal className="h-4 w-4 text-primary" />
+                <h3 className="font-bold text-slate-800 text-sm">نوع</h3>
+              </div>
+              <div className="p-3 space-y-1">
+                {typeOptions.map((typeOption) => (
+                  <FilterLink
+                    key={typeOption.id}
+                    active={selectedType === typeOption.id}
+                    onClick={() => {
+                      setSelectedType(typeOption.id);
+                      setVisibleCount(COURSES_PER_PAGE);
+                    }}
+                  >
+                    {typeOption.label}
+                  </FilterLink>
+                ))}
+              </div>
+            </div>
+
+            <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+              <div className="px-5 py-4 border-b border-slate-50 flex items-center gap-2">
+                <SlidersHorizontal className="h-4 w-4 text-primary" />
                 <h3 className="font-bold text-slate-800 text-sm">دسته‌بندی</h3>
               </div>
               <div className="p-3 space-y-1">
@@ -244,7 +284,7 @@ export default function CoursesList({
                 >
                   همه دسته‌بندی‌ها
                 </FilterLink>
-                {categories
+                {categoriesList
                   .filter((c) => c !== "All")
                   .map((cat) => (
                     <FilterLink
@@ -306,8 +346,8 @@ export default function CoursesList({
               </p>
               <div className="grid grid-cols-2 gap-3">
                 <div className="bg-white/10 rounded-xl p-3 text-center">
-                  <p className="text-2xl font-extrabold">{totalCourses}</p>
-                  <p className="text-[10px] text-blue-200 mt-0.5">دوره</p>
+                  <p className="text-2xl font-extrabold">{totalItems}</p>
+                  <p className="text-[10px] text-blue-200 mt-0.5">آیتم</p>
                 </div>
                 <div className="bg-white/10 rounded-xl p-3 text-center">
                   <p className="text-2xl font-extrabold">
@@ -365,27 +405,39 @@ export default function CoursesList({
             ) : (
               <>
                 <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-5">
-                  {visible.map((course) => {
-                    const levelCfg = getLevelCfg(course.level);
-                    const isIrt = course.currency === "IRT";
+                  {visible.map((item) => {
+                    const levelCfg = getLevelCfg(item.level);
+                    const isIrt = item.currency === "IRT";
                     const displayPrice = isIrt
-                      ? Math.floor(course.price / 10)
-                      : course.price;
+                      ? Math.floor(item.price / 10)
+                      : item.price;
                     const unit = isIrt ? "تومان" : "ریال";
+                    const typeLabel = {
+                      COURSE: "دوره",
+                      BOOK: "کتاب",
+                      PODCAST: "پادکست",
+                      BUNDLE: "پکیج",
+                    }[item.type] || item.type;
+                    const href =
+                      item.type === "COURSE"
+                        ? `/courses/${item.slug || item.id}`
+                        : `/products/${item.slug || item.id}`;
 
                     return (
                       <Link
-                        key={course.id}
-                        href={`/courses/${course.slug || course.id}`}
+                        key={item.slug || item.id}
+                        href={href}
                         className="group flex flex-col bg-white rounded-3xl border border-slate-100 shadow-sm overflow-hidden hover:shadow-xl hover:shadow-violet-100 hover:-translate-y-1 transition-all duration-300"
                       >
                         {/* Thumbnail */}
                         <div className="relative aspect-video overflow-hidden bg-slate-100">
-                          {course.thumbnail ? (
-                            <img
-                              src={course.thumbnail}
-                              alt={course.title}
-                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                          {item.thumbnail ? (
+                            <Image
+                              src={item.thumbnail}
+                              alt={item.title}
+                              fill
+                              sizes="(max-width: 640px) 100vw, (max-width: 1280px) 50vw, 33vw"
+                              className="object-cover group-hover:scale-105 transition-transform duration-500"
                             />
                           ) : (
                             <div className="w-full h-full flex items-center justify-center bg-linear-to-br from-violet-50 to-blue-50">
@@ -402,27 +454,25 @@ export default function CoursesList({
                             </span>
                           </div>
 
-                          {/* Grade badge */}
-                          {course.grade && (
-                            <div className="absolute top-3 left-3">
-                              <span className="inline-flex items-center text-[11px] font-bold px-2.5 py-1 rounded-full bg-blue-600 text-white shadow-sm">
-                                {
-                                  {
+                          {/* Type / Grade badge */}
+                          <div className="absolute top-3 left-3">
+                            <span className="inline-flex items-center text-[11px] font-bold px-2.5 py-1 rounded-full bg-blue-600 text-white shadow-sm">
+                              {item.type === "COURSE"
+                                ? {
                                     "grade-7": "پایه هفتم",
                                     "grade-8": "پایه هشتم",
                                     "grade-9": "پایه نهم",
                                     "grade-10": "پایه دهم",
                                     "grade-11": "پایه یازدهم",
                                     "grade-12": "پایه دوازدهم",
-                                  }[course.grade] || course.grade
-                                }
-                              </span>
-                            </div>
-                          )}
+                                  }[item.grade || ""] || typeLabel
+                                : typeLabel}
+                            </span>
+                          </div>
 
                           {/* Price badge */}
                           <div className="absolute bottom-3 left-3">
-                            {course.price === 0 ? (
+                            {item.price === 0 ? (
                               <span className="inline-flex items-center text-[11px] font-bold px-2.5 py-1 rounded-full bg-green-500 text-white shadow-sm">
                                 رایگان
                               </span>
@@ -437,29 +487,35 @@ export default function CoursesList({
                         {/* Body */}
                         <div className="flex flex-col flex-1 p-4 space-y-3">
                           {/* Category */}
-                          {course.category && (
+                          {item.category && (
                             <span className="text-[10px] text-slate-500 bg-slate-100 rounded-full px-2 py-0.5 self-start">
-                              {course.category}
+                              {item.category}
                             </span>
                           )}
 
                           {/* Title */}
                           <h2 className="font-bold text-slate-800 text-sm leading-snug line-clamp-2 group-hover:text-primary transition-colors">
-                            {course.title}
+                            {item.title}
                           </h2>
 
                           {/* Meta row */}
                           <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500">
-                            <span className="flex items-center gap-1">
-                              <Users className="h-3 w-3" />
-                              {course.instructor}
-                            </span>
-                            {course.duration && (
+                            {item.instructor ? (
+                              <span className="flex items-center gap-1">
+                                <Users className="h-3 w-3" />
+                                {item.instructor}
+                              </span>
+                            ) : null}
+                            {item.duration && (
                               <span className="flex items-center gap-1">
                                 <Clock className="h-3 w-3" />
-                                {course.duration}
+                                {item.duration}
                               </span>
                             )}
+                            <span className="flex items-center gap-1">
+                              <FileText className="h-3 w-3" />
+                              {typeLabel}
+                            </span>
                           </div>
 
                           {/* Rating */}
@@ -467,11 +523,11 @@ export default function CoursesList({
                             {Array.from({ length: 5 }).map((_, i) => (
                               <Star
                                 key={i}
-                                className={`h-3 w-3 ${i < Math.round(course.rating || 0) ? "fill-amber-400 text-amber-400" : "text-slate-200"}`}
+                                className={`h-3 w-3 ${i < Math.round(item.rating || 0) ? "fill-amber-400 text-amber-400" : "text-slate-200"}`}
                               />
                             ))}
                             <span className="text-[10px] text-slate-500 mr-1">
-                              {course.rating?.toFixed(1)} · {course.students}{" "}
+                              {item.rating?.toFixed(1)} · {item.students}{" "}
                               دانشجو
                             </span>
                           </div>

@@ -12,11 +12,11 @@ export const podcastFields: FieldDefinition[] = [
     name: "categoryId",
     label: "Category (دسته‌بندی)",
     type: "relation",
-    relationOptionsFetchUrl: "/api/admin/podcast-categories",
+    relationOptionsFetchUrl: "/api/admin/content-categories",
     inlineCreation: {
       title: "Category",
       placeholderName: "e.g., پادکست مهارتی",
-      apiEndpoint: "/api/admin/podcast-categories",
+      apiEndpoint: "/api/admin/content-categories",
     },
   },
   { name: "host", label: "Host / Speaker", type: "text", gridCols: 2 },

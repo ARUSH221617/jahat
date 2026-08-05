@@ -63,8 +63,18 @@ export async function fetchWithErrorHandlers(
     const response = await fetch(input, init);
 
     if (!response.ok) {
-      const { code, cause } = await response.json();
-      throw new ChatSDKError(code as ErrorCode, cause);
+      let code: ErrorCode = "bad_request:api";
+      let cause: string | undefined;
+
+      try {
+        const parsed = await response.json();
+        code = (parsed?.code as ErrorCode) || code;
+        cause = parsed?.cause;
+      } catch {
+        cause = "Invalid error response from server.";
+      }
+
+      throw new ChatSDKError(code, cause);
     }
 
     return response;

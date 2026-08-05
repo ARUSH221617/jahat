@@ -99,9 +99,9 @@ export interface Testimonial {
 }
 
 /**
- * Represents a ProductCategory.
+ * Represents a shared content category for courses, books, podcasts, and products.
  */
-export interface ProductCategory {
+export interface ContentCategory {
   id: string;
   name: string;
   slug: string;
@@ -140,7 +140,7 @@ export interface Product {
   popularity: number;
   createdAt: string;
   updatedAt: string;
-  categories?: ProductCategory[];
+  categories?: ContentCategory[];
   tags?: ProductTag[];
 }
 
