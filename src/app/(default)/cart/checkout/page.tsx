@@ -274,9 +274,6 @@ export default function CheckoutPage() {
     if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
       newErrors.email = "ایمیل معتبر نیست";
     }
-    if (hasProducts && !form.address.trim()) {
-      newErrors.address = "آدرس برای ارسال محصولات الزامی است";
-    }
 
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
