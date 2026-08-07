@@ -49,17 +49,26 @@ interface MediaBlob {
   };
 }
 
-interface MediaPickerProps {
+export type MediaPickerProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSelect: (url: string) => void;
-}
+  mediaType?: "all" | "image" | "video" | "document";
+  accept?: string;
+} & (
+  | {
+      multiple?: false;
+      onSelect: (url: string) => void;
+    }
+  | {
+      multiple: true;
+      onSelect: (urls: string[]) => void;
+    }
+);
 
-export function MediaPicker({
-  open,
-  onOpenChange,
-  onSelect,
-}: MediaPickerProps) {
+export function MediaPicker(props: MediaPickerProps) {
+  const { open, onOpenChange, mediaType = "all", accept } = props;
+  const isMultiple = props.multiple === true;
+
   const [blobs, setBlobs] = useState<MediaBlob[]>([]);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
@@ -70,11 +79,11 @@ export function MediaPicker({
   const [cursor, setCursor] = useState<string | undefined>(undefined);
   const [history, setHistory] = useState<string[]>([]);
   const [hasMore, setHasMore] = useState(false);
-  const [filterType, setFilterType] = useState("all");
+  const [filterType, setFilterType] = useState<string>(mediaType);
   const [nextPageCursor, setNextPageCursor] = useState<string | undefined>(
     undefined,
   );
-  const [selectedUrl, setSelectedUrl] = useState<string | null>(null);
+  const [selectedUrls, setSelectedUrls] = useState<string[]>([]);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -88,12 +97,13 @@ export function MediaPicker({
     return () => clearTimeout(timer);
   }, [search]);
 
-  // Load media when dialog opens or params change
+  // Reset filter/selections when opened or mediaType prop changes
   useEffect(() => {
     if (open) {
-      fetchMedia();
+      setFilterType(mediaType);
+      setSelectedUrls([]);
     }
-  }, [open, cursor, debouncedSearch]);
+  }, [open, mediaType]);
 
   const fetchMedia = async () => {
     try {
@@ -134,25 +144,31 @@ export function MediaPicker({
   };
 
   const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
 
     try {
       setUploading(true);
-      const newBlob = await uploadFile(file);
+      const uploadedUrls: string[] = [];
 
-      toast.success("File uploaded successfully");
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        const newBlob = await uploadFile(file);
+        uploadedUrls.push(newBlob.url);
+      }
 
-      // Refresh list and select the new file
-      setSelectedUrl(newBlob.url);
+      toast.success(`${uploadedUrls.length} file(s) uploaded successfully`);
+
       fetchMedia();
-      // Switch back to library tab if using tabs, but we are inside the picker
-      // Maybe immediately select it?
-      onSelect(newBlob.url);
+      if (isMultiple) {
+        (props.onSelect as (urls: string[]) => void)(uploadedUrls);
+      } else {
+        (props.onSelect as (url: string) => void)(uploadedUrls[0]);
+      }
       onOpenChange(false);
     } catch (error) {
       console.error(error);
-      toast.error("Error uploading file");
+      toast.error("Error uploading file(s)");
     } finally {
       setUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
@@ -182,12 +198,50 @@ export function MediaPicker({
     ].includes(ext || "");
   };
 
+  const isVideo = (pathname: string) => {
+    const ext = pathname.split(".").pop()?.toLowerCase();
+    return [
+      "mp4",
+      "webm",
+      "ogg",
+      "mov",
+      "avi",
+      "mkv",
+      "flv",
+      "m4v",
+    ].includes(ext || "");
+  };
+
   const filteredBlobs = blobs.filter((blob) => {
     if (filterType === "all") return true;
     if (filterType === "image") return isImage(blob.pathname);
-    if (filterType === "document") return !isImage(blob.pathname);
+    if (filterType === "video") return isVideo(blob.pathname);
+    if (filterType === "document")
+      return !isImage(blob.pathname) && !isVideo(blob.pathname);
     return true;
   });
+
+  const toggleSelectUrl = (url: string) => {
+    if (isMultiple) {
+      if (selectedUrls.includes(url)) {
+        setSelectedUrls((prev) => prev.filter((u) => u !== url));
+      } else {
+        setSelectedUrls((prev) => [...prev, url]);
+      }
+    } else {
+      setSelectedUrls([url]);
+    }
+  };
+
+  const handleConfirmSelection = () => {
+    if (selectedUrls.length === 0) return;
+    if (isMultiple) {
+      (props.onSelect as (urls: string[]) => void)(selectedUrls);
+    } else {
+      (props.onSelect as (url: string) => void)(selectedUrls[0]);
+    }
+    onOpenChange(false);
+  };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -241,6 +295,7 @@ export function MediaPicker({
                 <SelectContent>
                   <SelectItem value="all">All Files</SelectItem>
                   <SelectItem value="image">Images</SelectItem>
+                  <SelectItem value="video">Videos</SelectItem>
                   <SelectItem value="document">Documents</SelectItem>
                 </SelectContent>
               </Select>
@@ -258,43 +313,53 @@ export function MediaPicker({
                 </div>
               ) : (
                 <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-                  {filteredBlobs.map((blob) => (
-                    <div
-                      key={blob.url}
-                      className={`group relative aspect-4/3 rounded-lg border overflow-hidden cursor-pointer transition-all hover:shadow-md ${
-                        selectedUrl === blob.url
-                          ? "ring-2 ring-primary ring-offset-2 border-primary"
-                          : "border-gray-200 hover:border-gray-300"
-                      }`}
-                      onClick={() => setSelectedUrl(blob.url)}
-                    >
-                      {isImage(blob.pathname) ? (
-                        <Image
-                          src={blob.url}
-                          alt={blob.pathname}
-                          fill
-                          className="object-cover w-full h-full"
-                          loading="lazy"
-                        />
-                      ) : (
-                        <div className="flex items-center justify-center h-full w-full bg-white">
-                          <FileText className="h-10 w-10 text-slate-300" />
-                        </div>
-                      )}
+                  {filteredBlobs.map((blob) => {
+                    const isSelected = selectedUrls.includes(blob.url);
+                    return (
+                      <div
+                        key={blob.url}
+                        className={`group relative aspect-4/3 rounded-lg border overflow-hidden cursor-pointer transition-all hover:shadow-md ${
+                          isSelected
+                            ? "ring-2 ring-primary ring-offset-2 border-primary"
+                            : "border-gray-200 hover:border-gray-300"
+                        }`}
+                        onClick={() => toggleSelectUrl(blob.url)}
+                      >
+                        {isImage(blob.pathname) ? (
+                          <Image
+                            src={blob.url}
+                            alt={blob.pathname}
+                            fill
+                            className="object-cover w-full h-full"
+                            loading="lazy"
+                          />
+                        ) : isVideo(blob.pathname) ? (
+                          <div className="flex flex-col items-center justify-center h-full w-full bg-slate-900 text-white">
+                            <span className="text-xs font-semibold uppercase">Video</span>
+                            <span className="text-[10px] text-slate-300 truncate max-w-full px-2 mt-1">
+                              {blob.pathname.split("/").pop()}
+                            </span>
+                          </div>
+                        ) : (
+                          <div className="flex items-center justify-center h-full w-full bg-white">
+                            <FileText className="h-10 w-10 text-slate-300" />
+                          </div>
+                        )}
 
-                      <div className="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/60 to-transparent p-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                        <p className="text-white text-xs truncate">
-                          {blob.pathname}
-                        </p>
+                        <div className="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/60 to-transparent p-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                          <p className="text-white text-xs truncate">
+                            {blob.pathname}
+                          </p>
+                        </div>
+
+                        {isSelected && (
+                          <div className="absolute top-2 right-2 bg-primary text-primary-foreground rounded-full p-1 shadow-sm">
+                            <Check className="h-3 w-3" />
+                          </div>
+                        )}
                       </div>
-
-                      {selectedUrl === blob.url && (
-                        <div className="absolute top-2 right-2 bg-primary text-primary-foreground rounded-full p-1 shadow-sm">
-                          <Check className="h-3 w-3" />
-                        </div>
-                      )}
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -323,15 +388,10 @@ export function MediaPicker({
                   Cancel
                 </Button>
                 <Button
-                  disabled={!selectedUrl}
-                  onClick={() => {
-                    if (selectedUrl) {
-                      onSelect(selectedUrl);
-                      onOpenChange(false);
-                    }
-                  }}
+                  disabled={selectedUrls.length === 0}
+                  onClick={handleConfirmSelection}
                 >
-                  Select Media
+                  Select Media {selectedUrls.length > 0 ? `(${selectedUrls.length})` : ""}
                 </Button>
               </div>
             </div>
@@ -346,7 +406,8 @@ export function MediaPicker({
               ref={fileInputRef}
               className="hidden"
               onChange={handleUpload}
-              accept="image/*" // Restrict to images for now as it's mostly for thumbnails/avatars
+              multiple={isMultiple}
+              accept={accept || (mediaType === "image" ? "image/*" : mediaType === "video" ? "video/*" : mediaType === "document" ? "application/pdf,.doc,.docx" : "*/*")}
             />
             <div
               className="w-full max-w-md aspect-video border-2 border-dashed rounded-lg flex flex-col items-center justify-center cursor-pointer hover:bg-slate-50 transition-colors"

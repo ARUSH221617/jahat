@@ -26,6 +26,8 @@ export async function GET(request: NextRequest) {
     const rawCourses = await db.course.findMany({
       select: {
         id: true,
+        videoUrl: true,
+        gallery: true,
         product: {
           select: {
             title: true,
@@ -41,7 +43,21 @@ export async function GET(request: NextRequest) {
       title: c.product.title,
       thumbnail: c.product.thumbnail,
       description: c.product.description,
+      videoUrl: c.videoUrl,
+      gallery: Array.isArray(c.gallery) ? (c.gallery as string[]) : [],
     }));
+
+    const books = await db.book.findMany({
+      select: {
+        id: true,
+        pdfUrl: true,
+        product: {
+          select: {
+            title: true,
+          },
+        },
+      },
+    });
 
     const testimonials = await db.testimonial.findMany({
       select: {
@@ -77,6 +93,22 @@ export async function GET(request: NextRequest) {
         if (course.description?.includes(blobUrl)) {
           usage.count++;
           usage.locations.push(`Course Description: ${course.title}`);
+        }
+        if (course.videoUrl === blobUrl) {
+          usage.count++;
+          usage.locations.push(`Course Hero Video: ${course.title}`);
+        }
+        if (course.gallery.includes(blobUrl)) {
+          usage.count++;
+          usage.locations.push(`Course Gallery: ${course.title}`);
+        }
+      });
+
+      // Check Books
+      books.forEach((book) => {
+        if (book.pdfUrl === blobUrl) {
+          usage.count++;
+          usage.locations.push(`Book PDF: ${book.product.title}`);
         }
       });
 

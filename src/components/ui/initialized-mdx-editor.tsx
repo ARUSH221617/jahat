@@ -17,6 +17,7 @@ import {
   X,
   Replace,
   ReplaceAll,
+  FileUp,
 } from "lucide-react";
 import {
   $getSelection,
@@ -112,9 +113,11 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 
+import { toast } from "sonner";
 import MathBlockEditor from "@/components/admin/MathBlockEditor";
 import MermaidBlockEditor from "@/components/admin/MermaidBlockEditor";
 import { MediaPicker } from "@/components/admin/media-picker";
+import * as mammoth from "mammoth";
 
 // Local colors & highlights presets
 const COLORS = [
@@ -325,6 +328,146 @@ const FontFamilySelector: FC<{ activeEditor: any; currentFont: string }> = ({
         ))}
       </SelectContent>
     </Select>
+  );
+};
+
+// Toolbar button to insert media/files/images from Media Library
+const ImportWordButton: FC = () => {
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [pendingMarkdown, setPendingMarkdown] = useState("");
+  const [warnings, setWarnings] = useState<string[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
+
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const insertMarkdown = usePublisher(insertMarkdown$);
+  const [activeEditor] = useCellValues(activeEditor$);
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!file.name.endsWith(".docx")) {
+      toast.error("فرمت فایل باید DOCX باشد (.docx)");
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      return;
+    }
+
+    try {
+      setIsLoading(true);
+      const arrayBuffer = await file.arrayBuffer();
+      const result = await (mammoth as any).convertToMarkdown({ arrayBuffer });
+
+      const convertedMd = result.value || "";
+      const msgs = result.messages?.map((m) => m.message) || [];
+      setWarnings(msgs);
+
+      if (msgs.length > 0) {
+        console.warn("Mammoth conversion warnings:", msgs);
+      }
+
+      // Check current editor markdown content
+      let currentMd = "";
+      if (activeEditor) {
+        activeEditor.getEditorState().read(() => {
+          const root = $getRoot();
+          currentMd = root.getTextContent().trim();
+        });
+      }
+
+      if (currentMd) {
+        setPendingMarkdown(convertedMd);
+        setConfirmOpen(true);
+      } else {
+        insertMarkdown(convertedMd);
+        toast.success("فایل Word با موفقیت وارد شد.");
+      }
+    } catch (err: any) {
+      console.error("Failed to import Word document:", err);
+      toast.error("خطا در تبدیل فایل Word. لطفا فایل دیگری را امتحان کنید.");
+    } finally {
+      setIsLoading(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  };
+
+  const handleConfirmReplace = () => {
+    if (activeEditor) {
+      activeEditor.update(() => {
+        const root = $getRoot();
+        root.clear();
+      });
+    }
+    insertMarkdown(pendingMarkdown);
+    setConfirmOpen(false);
+    setPendingMarkdown("");
+    toast.success("محتوای ویرایشگر با فایل Word جایگزین شد.");
+  };
+
+  return (
+    <>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <button
+            type="button"
+            disabled={isLoading}
+            onClick={() => fileInputRef.current?.click()}
+            className="flex items-center justify-center gap-1 h-8 px-2.5 rounded text-xs font-medium text-gray-700 hover:bg-gray-100 active:bg-gray-200 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary disabled:opacity-50"
+          >
+            <FileUp className="h-4 w-4" />
+            <span>Word</span>
+          </button>
+        </TooltipTrigger>
+        <TooltipContent>وارد کردن فایل Word (.docx)</TooltipContent>
+      </Tooltip>
+
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        className="hidden"
+        onChange={handleFileChange}
+      />
+
+      <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <DialogContent className="sm:max-w-md bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-lg p-6 shadow-lg z-50">
+          <DialogHeader className="mb-2">
+            <DialogTitle className="text-right text-base font-bold text-foreground">
+              تایید جایگزینی محتوا
+            </DialogTitle>
+            <DialogDescription className="text-right text-xs text-muted-foreground mt-1">
+              ویرایشگر در حال حاضر دارای محتوا است. آیا می‌خواهید محتوای موجود با فایل Word جایگزین شود؟
+            </DialogDescription>
+          </DialogHeader>
+
+          {warnings.length > 0 && (
+            <div className="bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 rounded p-2.5 text-xs text-amber-800 dark:text-amber-300 text-right space-y-1">
+              <span className="font-semibold block">هشدارهای تبدیل:</span>
+              <ul className="list-disc list-inside space-y-0.5 max-h-24 overflow-y-auto">
+                {warnings.map((w, idx) => (
+                  <li key={idx}>{w}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <DialogFooter className="mt-4 flex gap-2 justify-end">
+            <Button
+              variant="outline"
+              onClick={() => {
+                setConfirmOpen(false);
+                setPendingMarkdown("");
+              }}
+              className="text-xs h-9"
+            >
+              انصراف
+            </Button>
+            <Button onClick={handleConfirmReplace} className="text-xs h-9">
+              جایگزینی محتوا
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 };
 
@@ -952,6 +1095,7 @@ const CustomToolbar: FC<{
       <InsertCodeBlock />
       <InsertMathBlock />
       <InsertMediaButton />
+      <ImportWordButton />
       <div className="h-4 w-px bg-gray-200 dark:bg-neutral-800 my-auto mx-1" />
       <HTMLModeToggle />
       <SearchToggle />
@@ -984,6 +1128,17 @@ export const InitializedMDXEditor = forwardRef<
   ) => {
     const [isFullscreen, setIsFullscreen] = useState(false);
     const { words, chars } = getCounts(value);
+
+    useEffect(() => {
+      if (isFullscreen) {
+        document.body.classList.add("editor-fullscreen-active");
+      } else {
+        document.body.classList.remove("editor-fullscreen-active");
+      }
+      return () => {
+        document.body.classList.remove("editor-fullscreen-active");
+      };
+    }, [isFullscreen]);
 
     return (
       <div

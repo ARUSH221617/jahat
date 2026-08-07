@@ -261,9 +261,87 @@
   display: list-item !important;
 }
 
+/* Sticky toolbar for MDXEditor */
+.my-editor-container .mdxeditor-toolbar {
+  position: sticky !important;
+  top: 0 !important;
+  z-index: 20 !important;
+  background-color: var(--background) !important;
+  border-bottom: 1px solid var(--border) !important;
+  border-top-left-radius: 0.375rem !important;
+  border-top-right-radius: 0.375rem !important;
+  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05) !important;
+  flex-wrap: wrap !important;
+}
+
+/* Fix z-index for MDXEditor dropdown contents and tooltips */
+.mdxeditor-popup-container,
+[class*="_selectContainer_"],
+[class*="_toolbarNodeKindSelectContainer_"],
+[class*="_toolbarButtonDropdownContainer_"],
+[class*="_toolbarCodeBlockLanguageSelectContent_"],
+[class*="_tooltipContent_"] {
+  z-index: 99999 !important;
+}
+
+.my-editor-container .mdxeditor-root-contenteditable {
+  flex: 1 !important;
+}
+
+.my-editor-fullscreen {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 50 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  background-color: var(--background) !important;
+  padding: 1rem !important;
+  border-radius: 0 !important;
+  border: none !important;
+  overflow: hidden !important;
+}
+
+.my-editor-fullscreen .my-editor-container {
+  height: 100% !important;
+  display: flex !important;
+  flex-direction: column !important;
+  min-height: 0 !important;
+}
+
+.my-editor-fullscreen .mdxeditor-root-contenteditable {
+  flex: 1 !important;
+  overflow-y: auto !important;
+  min-height: 0 !important;
+  height: 100% !important;
+}
+
+.my-editor-fullscreen .mdxeditor-diff-source-wrapper {
+  flex: 1 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  min-height: 0 !important;
+  height: 100% !important;
+}
+
+.my-editor-fullscreen .mdxeditor-diff-source-wrapper > div {
+  flex: 1 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  min-height: 0 !important;
+  height: 100% !important;
+}
+
+/* Body lock class when editor is fullscreen */
+body.editor-fullscreen-active {
+  overflow: hidden !important;
+}
+
 /* Ensure all Radix portal overlays (select dropdowns, tooltips, popovers, dialogs) render above the fullscreen editor */
+[data-radix-portal] {
+  z-index: 99999 !important;
+}
 [data-radix-portal] > * {
-  z-index: 9999 !important;
+  z-index: 99999 !important;
 }
 
 /* Custom Alignment overrides for KaTeX display blocks */

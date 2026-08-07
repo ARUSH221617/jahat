@@ -167,6 +167,35 @@ async function updateDatabaseReferences(oldUrl: string, newUrl: string) {
     data: { thumbnail: newUrl },
   });
 
+  // Update Book pdfUrl
+  await db.book.updateMany({
+    where: { pdfUrl: oldUrl },
+    data: { pdfUrl: newUrl },
+  });
+
+  // Update Course videoUrl
+  await db.course.updateMany({
+    where: { videoUrl: oldUrl },
+    data: { videoUrl: newUrl },
+  });
+
+  // Update Course gallery JSON arrays
+  const coursesWithGallery = await db.course.findMany({
+    where: { gallery: { path: [], array_contains: oldUrl } },
+  });
+
+  for (const course of coursesWithGallery) {
+    if (Array.isArray(course.gallery)) {
+      const updatedGallery = (course.gallery as string[]).map((url) =>
+        url === oldUrl ? newUrl : url,
+      );
+      await db.course.update({
+        where: { id: course.id },
+        data: { gallery: updatedGallery },
+      });
+    }
+  }
+
   // Update Testimonial Avatars
   await db.testimonial.updateMany({
     where: { avatar: oldUrl },

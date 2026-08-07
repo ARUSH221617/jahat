@@ -798,7 +798,7 @@ export function DynamicForm({
             accept={field.name === "pdfUrl" ? "application/pdf" : undefined}
             onPageCount={
               field.name === "pdfUrl"
-                ? (count) => setFormData((prev) => ({ ...prev, pages: count }))
+                ? (count) => setFormData((prev) => ({ ...prev, pages: count ?? "" }))
                 : undefined
             }
           />
@@ -1067,114 +1067,183 @@ export function DynamicForm({
       case "gallery":
         const galleryImages = Array.isArray(value) ? value : [];
         return (
-          <div className="space-y-3">
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
-              {galleryImages.map((imgUrl: string, idx: number) => (
-                <div key={idx} className="relative border rounded p-1 group">
-                  <img src={imgUrl} className="w-full aspect-video object-cover rounded" alt={`Gallery ${idx}`} />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const updated = [...galleryImages];
-                      updated.splice(idx, 1);
-                      setFormData({ ...formData, [field.name]: updated });
-                    }}
-                    className="absolute top-1 right-1 bg-red-500 text-white rounded-full p-1 opacity-0 group-hover:opacity-100 transition-opacity"
-                  >
-                    ✕
-                  </button>
-                </div>
-              ))}
-            </div>
-            <div className="flex gap-2">
-              <input
-                type="text"
-                placeholder="Add Image URL"
-                className="flex-1 p-2 border rounded bg-background"
-                id={`new-gallery-image-${field.name}`}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    const input = e.currentTarget;
-                    if (input.value.trim()) {
-                      setFormData({ ...formData, [field.name]: [...galleryImages, input.value.trim()] });
-                      input.value = "";
-                    }
-                  }
-                }}
-              />
-              <Button
-                type="button"
-                onClick={() => {
-                  const input = document.getElementById(`new-gallery-image-${field.name}`) as HTMLInputElement;
-                  if (input && input.value.trim()) {
-                    setFormData({ ...formData, [field.name]: [...galleryImages, input.value.trim()] });
-                    input.value = "";
-                  }
-                }}
-              >
-                Add
-              </Button>
-            </div>
-          </div>
+          <GalleryFieldInput
+            value={galleryImages}
+            onChange={(newGallery) =>
+              setFormData({ ...formData, [field.name]: newGallery })
+            }
+          />
         );
 
       case "features":
         const featuresList = Array.isArray(value) ? value : [];
+        const isValidHex = (hex?: string) =>
+          !hex || /^#([0-9A-F]{3}){1,2}$/i.test(hex);
+
         return (
           <div className="space-y-4">
             <div className="space-y-2">
-              {featuresList.map((feat: any, idx: number) => (
-                <div key={idx} className="flex gap-2 items-start border p-3 rounded bg-accent/20">
-                  <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <input
-                      type="text"
-                      placeholder="Icon URL / Name"
-                      value={feat.icon || ""}
-                      onChange={(e) => {
-                        const updated = [...featuresList];
-                        updated[idx] = { ...updated[idx], icon: e.target.value };
-                        setFormData({ ...formData, [field.name]: updated });
-                      }}
-                      className="p-1.5 border rounded bg-background text-sm"
-                    />
-                    <input
-                      type="text"
-                      placeholder="Title"
-                      value={feat.title || ""}
-                      onChange={(e) => {
-                        const updated = [...featuresList];
-                        updated[idx] = { ...updated[idx], title: e.target.value };
-                        setFormData({ ...formData, [field.name]: updated });
-                      }}
-                      className="p-1.5 border rounded bg-background text-sm"
-                    />
-                    <input
-                      type="text"
-                      placeholder="Description"
-                      value={feat.description || ""}
-                      onChange={(e) => {
-                        const updated = [...featuresList];
-                        updated[idx] = { ...updated[idx], description: e.target.value };
-                        setFormData({ ...formData, [field.name]: updated });
-                      }}
-                      className="p-1.5 border rounded bg-background text-sm col-span-2"
-                    />
-                  </div>
-                  <Button
-                    type="button"
-                    variant="destructive"
-                    size="sm"
-                    onClick={() => {
-                      const updated = [...featuresList];
-                      updated.splice(idx, 1);
-                      setFormData({ ...formData, [field.name]: updated });
-                    }}
+              {featuresList.map((feat: any, idx: number) => {
+                const bgValid = isValidHex(feat.backgroundColor);
+                const textValid = isValidHex(feat.textColor);
+
+                return (
+                  <div
+                    key={idx}
+                    className="flex gap-2 items-start border p-3 rounded bg-accent/20"
                   >
-                    ✕
-                  </Button>
-                </div>
-              ))}
+                    <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <input
+                        type="text"
+                        placeholder="Icon URL / Name"
+                        value={feat.icon || ""}
+                        onChange={(e) => {
+                          const updated = [...featuresList];
+                          updated[idx] = {
+                            ...updated[idx],
+                            icon: e.target.value,
+                          };
+                          setFormData({ ...formData, [field.name]: updated });
+                        }}
+                        className="p-1.5 border rounded bg-background text-sm"
+                      />
+                      <input
+                        type="text"
+                        placeholder="Title"
+                        value={feat.title || ""}
+                        onChange={(e) => {
+                          const updated = [...featuresList];
+                          updated[idx] = {
+                            ...updated[idx],
+                            title: e.target.value,
+                          };
+                          setFormData({ ...formData, [field.name]: updated });
+                        }}
+                        className="p-1.5 border rounded bg-background text-sm"
+                      />
+                      <input
+                        type="text"
+                        placeholder="Description"
+                        value={feat.description || ""}
+                        onChange={(e) => {
+                          const updated = [...featuresList];
+                          updated[idx] = {
+                            ...updated[idx],
+                            description: e.target.value,
+                          };
+                          setFormData({ ...formData, [field.name]: updated });
+                        }}
+                        className="p-1.5 border rounded bg-background text-sm col-span-2"
+                      />
+
+                      {/* Custom Background Color Input & Picker */}
+                      <div className="flex items-center gap-1.5">
+                        <label className="text-xs text-muted-foreground whitespace-nowrap">
+                          Bg Color:
+                        </label>
+                        <input
+                          type="color"
+                          value={
+                            isValidHex(feat.backgroundColor) &&
+                            feat.backgroundColor
+                              ? feat.backgroundColor
+                              : "#ff7675"
+                          }
+                          onChange={(e) => {
+                            const updated = [...featuresList];
+                            updated[idx] = {
+                              ...updated[idx],
+                              backgroundColor: e.target.value,
+                            };
+                            setFormData({
+                              ...formData,
+                              [field.name]: updated,
+                            });
+                          }}
+                          className="w-7 h-7 p-0 border-0 rounded cursor-pointer shrink-0"
+                        />
+                        <input
+                          type="text"
+                          placeholder="#ff7675"
+                          value={feat.backgroundColor || ""}
+                          onChange={(e) => {
+                            const updated = [...featuresList];
+                            updated[idx] = {
+                              ...updated[idx],
+                              backgroundColor: e.target.value,
+                            };
+                            setFormData({
+                              ...formData,
+                              [field.name]: updated,
+                            });
+                          }}
+                          className={`p-1 text-xs border rounded bg-background font-mono flex-1 ${
+                            !bgValid ? "border-red-500" : ""
+                          }`}
+                        />
+                      </div>
+
+                      {/* Custom Text Color Input & Picker */}
+                      <div className="flex items-center gap-1.5">
+                        <label className="text-xs text-muted-foreground whitespace-nowrap">
+                          Text Color:
+                        </label>
+                        <input
+                          type="color"
+                          value={
+                            isValidHex(feat.textColor) && feat.textColor
+                              ? feat.textColor
+                              : "#ffffff"
+                          }
+                          onChange={(e) => {
+                            const updated = [...featuresList];
+                            updated[idx] = {
+                              ...updated[idx],
+                              textColor: e.target.value,
+                            };
+                            setFormData({
+                              ...formData,
+                              [field.name]: updated,
+                            });
+                          }}
+                          className="w-7 h-7 p-0 border-0 rounded cursor-pointer shrink-0"
+                        />
+                        <input
+                          type="text"
+                          placeholder="#ffffff"
+                          value={feat.textColor || ""}
+                          onChange={(e) => {
+                            const updated = [...featuresList];
+                            updated[idx] = {
+                              ...updated[idx],
+                              textColor: e.target.value,
+                            };
+                            setFormData({
+                              ...formData,
+                              [field.name]: updated,
+                            });
+                          }}
+                          className={`p-1 text-xs border rounded bg-background font-mono flex-1 ${
+                            !textValid ? "border-red-500" : ""
+                          }`}
+                        />
+                      </div>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      size="sm"
+                      onClick={() => {
+                        const updated = [...featuresList];
+                        updated.splice(idx, 1);
+                        setFormData({ ...formData, [field.name]: updated });
+                      }}
+                    >
+                      ✕
+                    </Button>
+                  </div>
+                );
+              })}
             </div>
             <Button
               type="button"
@@ -1183,7 +1252,10 @@ export function DynamicForm({
               onClick={() => {
                 setFormData({
                   ...formData,
-                  [field.name]: [...featuresList, { icon: "", title: "", description: "" }],
+                  [field.name]: [
+                    ...featuresList,
+                    { icon: "", title: "", description: "" },
+                  ],
                 });
               }}
             >
@@ -1824,6 +1896,106 @@ export function DynamicForm({
           </Button>
         </div>
       </form>
+    </div>
+  );
+}
+
+function GalleryFieldInput({
+  value,
+  onChange,
+}: {
+  value: string[];
+  onChange: (val: string[]) => void;
+}) {
+  const [showMediaPicker, setShowMediaPicker] = useState(false);
+  const [inputUrl, setInputUrl] = useState("");
+
+  const handleAddUrl = (urlToAdd: string) => {
+    const trimmed = urlToAdd.trim();
+    if (!trimmed) return;
+    if (value.includes(trimmed)) {
+      toast.warning("This image URL is already in the gallery.");
+      return;
+    }
+    onChange([...value, trimmed]);
+    setInputUrl("");
+  };
+
+  const handleSelectFromMedia = (urls: string[]) => {
+    const newUrls = urls.filter((u) => !value.includes(u));
+    if (newUrls.length < urls.length) {
+      toast.info("Duplicate image(s) skipped.");
+    }
+    if (newUrls.length > 0) {
+      onChange([...value, ...newUrls]);
+    }
+  };
+
+  return (
+    <div className="space-y-3">
+      {value.length > 0 && (
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+          {value.map((imgUrl: string, idx: number) => (
+            <div key={idx} className="relative border rounded p-1 group">
+              <img
+                src={imgUrl}
+                className="w-full aspect-video object-cover rounded"
+                alt={`Gallery ${idx}`}
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  const updated = [...value];
+                  updated.splice(idx, 1);
+                  onChange(updated);
+                }}
+                className="absolute top-1 right-1 bg-red-500 text-white rounded-full p-1 opacity-0 group-hover:opacity-100 transition-opacity"
+              >
+                ✕
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className="flex gap-2">
+        <input
+          type="text"
+          placeholder="Add Image URL"
+          className="flex-1 p-2 border rounded bg-background text-sm"
+          value={inputUrl}
+          onChange={(e) => setInputUrl(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              handleAddUrl(inputUrl);
+            }
+          }}
+        />
+        <Button
+          type="button"
+          onClick={() => handleAddUrl(inputUrl)}
+        >
+          Add URL
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => setShowMediaPicker(true)}
+          className="gap-1.5"
+        >
+          <ImageIcon className="h-4 w-4" />
+          <span>Select from Library</span>
+        </Button>
+      </div>
+
+      <MediaPicker
+        open={showMediaPicker}
+        onOpenChange={setShowMediaPicker}
+        mediaType="image"
+        multiple={true}
+        onSelect={handleSelectFromMedia}
+      />
     </div>
   );
 }

@@ -383,6 +383,9 @@ function LoginForm() {
             </form>
           ) : (
             <form onSubmit={handleOtpSubmit} className="space-y-4" noValidate>
+              <p className="text-xs text-muted-foreground bg-accent/40 p-2.5 rounded-lg border border-accent/60 leading-relaxed text-right">
+                کد تایید برای شما پیامک شد، همچنین در بله هم برای شما ارسال شد.
+              </p>
               <div className="space-y-2">
                 <label
                   htmlFor="otp"

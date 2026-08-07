@@ -49,6 +49,8 @@ interface Feature {
   icon?: string;
   title: string;
   description: string;
+  backgroundColor?: string;
+  textColor?: string;
 }
 
 interface CommentUser {
@@ -559,10 +561,26 @@ export default function CourseDetailsPage() {
                 "bg-[#74b9ff]",
                 "bg-[#a29bfe]",
               ];
+              const isValidHex = (hex?: string) =>
+                hex && /^#([0-9A-F]{3}){1,2}$/i.test(hex);
+
+              const hasCustomBg = isValidHex(feat.backgroundColor);
+              const hasCustomText = isValidHex(feat.textColor);
+
+              const customStyle: React.CSSProperties = {};
+              if (hasCustomBg) customStyle.backgroundColor = feat.backgroundColor;
+              if (hasCustomText) customStyle.color = feat.textColor;
+
+              const bgClass = hasCustomBg
+                ? ""
+                : bgColors[idx % bgColors.length];
+              const textClass = hasCustomText ? "" : "text-white";
+
               return (
                 <div
                   key={idx}
-                  className={`${bgColors[idx % bgColors.length]} text-white p-4 rounded-2xl flex flex-col items-center text-center justify-center gap-2 aspect-square shadow-sm`}
+                  style={customStyle}
+                  className={`${bgClass} ${textClass} p-4 rounded-2xl flex flex-col items-center text-center justify-center gap-2 aspect-square shadow-sm`}
                 >
                   {feat.icon ? (
                     <img

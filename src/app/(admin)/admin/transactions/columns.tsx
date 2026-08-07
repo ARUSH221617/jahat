@@ -15,7 +15,40 @@ export type OrderItem = {
   quantity: number;
   price: number;
   product: {
+    id: string;
     title: string;
+    type: string;
+    price: number;
+    description?: string;
+    thumbnail?: string;
+    books?: Array<{
+      id: string;
+      author?: string | null;
+      pages?: number | null;
+      pdfUrl?: string | null;
+      category?: { name: string } | null;
+    }>;
+    courses?: Array<{
+      id: string;
+      duration?: string | null;
+      instructor?: { name?: string | null; mobile?: string | null } | null;
+      level?: { name: string } | null;
+      grade?: { name: string } | null;
+      category?: { name: string } | null;
+    }>;
+    podcasts?: Array<{
+      id: string;
+      host?: string | null;
+      episodes?: number | null;
+      audioUrl?: string | null;
+      category?: { name: string } | null;
+    }>;
+    bundleItems?: Array<{
+      id: string;
+      title: string;
+      type: string;
+      price: number;
+    }>;
   };
 };
 
@@ -46,6 +79,7 @@ export type Order = {
 export const getTransactionColumns = (
   onEdit: (order: Order) => void,
   onDelete: (order: Order) => Promise<void>,
+  onViewItem?: (item: OrderItem, order: Order) => void,
 ) => [
   {
     key: "orderId",
@@ -138,13 +172,22 @@ export const getTransactionColumns = (
     render: (order: Order) => (
       <div className="flex flex-wrap gap-1 max-w-62.5">
         {order.items?.map((item) => (
-          <Badge
+          <button
             key={item.id}
-            variant="outline"
-            className="text-[11px] truncate max-w-50"
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              if (onViewItem) onViewItem(item, order);
+            }}
+            className="text-left focus:outline-none focus:ring-1 focus:ring-primary rounded"
           >
-            {item.product?.title} ({item.quantity.toLocaleString("fa-IR")})
-          </Badge>
+            <Badge
+              variant="outline"
+              className="text-[11px] truncate max-w-50 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+            >
+              {item.product?.title} ({item.quantity.toLocaleString("fa-IR")})
+            </Badge>
+          </button>
         ))}
       </div>
     ),

@@ -416,6 +416,16 @@
   flex-wrap: wrap !important;
 }
 
+/* Fix z-index for MDXEditor dropdown contents and tooltips */
+.mdxeditor-popup-container,
+[class*="_selectContainer_"],
+[class*="_toolbarNodeKindSelectContainer_"],
+[class*="_toolbarButtonDropdownContainer_"],
+[class*="_toolbarCodeBlockLanguageSelectContent_"],
+[class*="_tooltipContent_"] {
+  z-index: 99999 !important;
+}
+
 .my-editor-container .mdxeditor-root-contenteditable {
   flex: 1 !important;
 }
@@ -464,6 +474,9 @@
 }
 
 /* Ensure all Radix portal overlays (select dropdowns, tooltips, popovers, dialogs) render above the fullscreen editor */
+[data-radix-portal] {
+  z-index: 99999 !important;
+}
 [data-radix-portal] > * {
-  z-index: 9999 !important;
+  z-index: 99999 !important;
 }

@@ -18,10 +18,32 @@ export async function GET(
         user: true,
         items: {
           include: {
-            product: true,
-          }
-        }
-      }
+            product: {
+              include: {
+                books: {
+                  include: {
+                    category: true,
+                  },
+                },
+                courses: {
+                  include: {
+                    instructor: true,
+                    level: true,
+                    grade: true,
+                    category: true,
+                  },
+                },
+                podcasts: {
+                  include: {
+                    category: true,
+                  },
+                },
+                bundleItems: true,
+              },
+            },
+          },
+        },
+      },
     });
 
     if (!order) {
