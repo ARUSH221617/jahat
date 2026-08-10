@@ -9,7 +9,10 @@ This is a Next.js App Router application written primarily in TypeScript. Keep a
 - `src/lib/`, `src/services/`, `src/hooks/`, and `src/types/` hold shared logic, integrations, hooks, and type declarations.
 - `prisma/` contains the Prisma schema and migrations; `db/` contains seed and legacy database artifacts.
 - `tests/` contains Jest tests plus Playwright `e2e/` and `routes/` suites.
-- `public/` holds static images and service-worker assets; `docs/` contains project documentation.
+- `public/` holds static images and service-worker assets; `docs/` contains project documentation:
+
+- [Project Design Architecture](docs/design.md)
+- [Project Structure & Overview](docs/structure.md)
 
 Use `@/` for imports from `src/`, for example `@/lib/utils`.
 
