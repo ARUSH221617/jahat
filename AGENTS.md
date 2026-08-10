@@ -1,45 +1,49 @@
 # Repository Guidelines
 
-## Project Structure & Module Organization
+## Overview
 
-This is a Next.js App Router application written primarily in TypeScript. Keep application code under `src/`:
+This is **jahat** (`package.json` name), a Next.js App Router (Next 16, React 19) application written in TypeScript for the "جهت" educational institute. It is a RTL Persian platform: course catalog and sales, blog with a rich text editor (Lexical/ProseMirror), an admin panel, user dashboard, chat with AI agents, and an artifacts system. Styling is Tailwind CSS 4 with shadcn/ui primitives. Data lives in PostgreSQL (Prisma ORM), with Redis (BullMQ) for queues and Vercel Blob for file storage. Use `pnpm` — the repo has `pnpm-lock.yaml` and a `pnpm-workspace.yaml` (pnpm 10; do not run `npm install`).
 
-- `src/app/` contains route groups, pages, layouts, and API endpoints.
-- `src/components/` contains reusable UI, feature, admin, blog, and agent components.
-- `src/lib/`, `src/services/`, `src/hooks/`, and `src/types/` hold shared logic, integrations, hooks, and type declarations.
-- `prisma/` contains the Prisma schema and migrations; `db/` contains seed and legacy database artifacts.
-- `tests/` contains Jest tests plus Playwright `e2e/` and `routes/` suites.
-- `public/` holds static images and service-worker assets; `docs/` contains project documentation:
+## Project Structure
 
-- [Project Design Architecture](docs/design.md)
-- [Project Structure & Overview](docs/structure.md)
+- `src/app/` — App Router route groups `(admin)`, `(agent)`, `(auth)`, `(blog)`, `(dashboard)`, `(default)`, plus `api/` endpoints.
+- `src/components/` — reusable UI, feature, admin, blog, and agent components; primitives live in `src/components/ui/`.
+- `src/lib/` — shared logic (auth, db, redis, queue, s3-storage, validations, settings, zarinpal).
+- `src/services/` — third-party integrations (AuthService, BaleOtp, Melipayamak).
+- `src/hooks/`, `src/types/`, `src/artifacts/` — hooks, type declarations, artifact definitions.
+- `prisma/` — `schema.prisma` plus migrations; `db/` — seed (`db/seed.ts`) and legacy artifacts.
+- `tests/` — Jest tests; `tests/e2e/` and `tests/routes/` are Playwright suites (see `playwright.config.ts`).
+- `docs/` — `design.md` (architecture), `structure.md`, and `v1/`, `v2/`, `v3/` plans, PRDs, and tasks.
 
-Use `@/` for imports from `src/`, for example `@/lib/utils`.
+Use `@/` imports for `src/` (mapped in `tsconfig.json` and `jest.config.js`).
+
+## Dev Environment
+
+- Node + pnpm are required. The project targets PostgreSQL and expects the `.env` file to hold real secrets: `DATABASE_URL`, `NEXTAUTH_SECRET`, `JWT_SECRET`, `NEXTAUTH_URL`, `NEXT_PUBLIC_BASE_URL`, `OPENROUTER_API_KEY`, `BLOB_STORE_ID`, `BLOB_READ_WRITE_TOKEN`, `ZARINPAL_MERCHANT_ID`, `BALE_GATEWAY_USERNAME`, `BALE_GATEWAY_PASSWORD`, `REDIS_URL`, `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`. The committed `.env.example` only lists a subset — treat `.env` / `.env.local` (both gitignored) as the source of truth.
+- For a local database, `docker-compose.yml` runs `postgres:16-alpine` on port 5432 (`jahat-postgres`, user/pass/db all `postgres`). `.env` (not the compose file) sets `DATABASE_URL`.
 
 ## Build, Test, and Development Commands
 
-Use `pnpm` (the repository includes `pnpm-lock.yaml`).
+- `pnpm dev` — starts Next.js on port 3000.
+- `pnpm build` — runs `prisma generate` then `next build --webpack` and copies static assets into `.next/standalone` (the app runs as a standalone server).
+- `pnpm start` — runs `.next/standalone/server.js` (only valid after `pnpm build`).
+- `pnpm lint` — runs `next lint`.
+- `pnpm test` — runs Jest, which ignores `tests/e2e/` and `tests/routes/`.
+- `pnpm exec playwright test` — runs the Playwright `e2e` and `routes` projects. `playwright.config.ts` starts `pnpm dev` automatically via `webServer` and reads `.env.local`. Route and page tests use `NEXT_PUBLIC_BASE_URL` for absolute URLs.
+- `pnpm db:generate`, `pnpm db:migrate`, `pnpm db:push`, `pnpm db:seed`, `pnpm db:studio`, `pnpm db:reset` — Prisma operations (`prisma.config.ts` points `seed` at `tsx db/seed.ts`; `db:seed` is run as `prisma db seed`).
 
-- `pnpm dev` starts the local Next.js server on port 3000.
-- `pnpm build` generates Prisma client code and creates the production build.
-- `pnpm start` runs the standalone production server after a build.
-- `pnpm lint` runs the Next.js ESLint configuration.
-- `pnpm test` runs Jest unit and integration tests, excluding `tests/e2e/` and `tests/routes/`.
-- `pnpm exec playwright test` runs browser and route suites, starting `pnpm dev` when needed.
-- `pnpm db:generate`, `pnpm db:migrate`, and `pnpm db:seed` manage Prisma client generation, schema migrations, and seed data.
+## Conventions
 
-Copy `.env.example` to `.env.local` and supply required local secrets before running database-backed or browser tests.
+- Two-space indentation; double quotes; semicolons; named exports. PascalCase component files (`CourseCard.tsx`), camelCase functions/variables, `use-*.ts(x)` hooks, Next.js route files (`page.tsx`, `layout.tsx`, `route.ts`).
+- ESLint config disables many rules (`no-explicit-any`, `no-unused-vars`, `react-hooks/exhaustive-deps`, `no-console`, `no-debugger`, …) and `next.config.ts` sets `ignoreBuildErrors: true`, so lint and type errors are not a hard gate.
+- API routes live under `src/app/api/<domain>/route.ts`; database access is centralized in `src/lib/db.ts` (avoid raw Prisma calls elsewhere).
+- Dates and UI copy are Persian/RTL (`date-fns-jalali`, `next-intl`); the README is written in Persian.
+- Commits use the Conventional Commit style seen in git history: `feat(admin): …`, `fix: …`, `docs: …`. Keep them focused; no auto-commit without asking.
 
-## Coding Style & Naming Conventions
+## Pitfalls
 
-Follow the existing TypeScript and React patterns: two-space indentation, double quotes, semicolons, and named exports where already established. Use PascalCase for React component files and components (for example, `CourseCard.tsx`), camelCase for functions and variables, and `use-*.ts(x)` for hooks. Keep route files in Next.js conventions such as `page.tsx`, `layout.tsx`, and `route.ts`.
-
-Tailwind CSS is the primary styling approach. Reuse components from `src/components/ui/` before creating new primitives. Run `pnpm lint` before requesting review.
-
-## Testing Guidelines
-
-Place Jest tests in `tests/` and name them `*.test.ts` or `*.test.tsx`. Use React Testing Library for component behavior and mock external services. Put browser workflows in `tests/e2e/` and route-focused Playwright coverage in `tests/routes/`. Add or update tests for behavior changes.
-
-## Commit & Pull Request Guidelines
-
-Use concise, imperative commits following the existing Conventional Commit style: `feat(admin): add course filter` or `fix: handle missing upload`. Keep each commit focused. Pull requests should describe user-visible changes, identify database or environment changes, link related issues, and include screenshots for UI changes. Confirm linting and relevant test suites pass before review.
+- `.env` and `.env.local` hold real credentials (Redis, Blob, Zarinpal, Bale gateway) — never print or commit them; only the placeholder `.env.example` is tracked.
+- Prisma uses `engineType = "binary"` with a PostgreSQL datasource. Migrations must be created with `pnpm db:migrate`; do not hand-edit migration files, and `db/` SQLite files (`dev.db`) are legacy and gitignored.
+- `next.config.ts` has `watchOptions.ignored = ["**/*"]` in dev, so webpack does not hot-reload changed files — restart `pnpm dev` after edits.
+- The root contains untracked local-only files (`IDEA.md`, `-p/`, `scratch/`) that are not part of the project; leave them alone.
+- `pnpm build` is heavy (Prisma generate + webpack + standalone copy); prefer `pnpm dev` for iteration.
