@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
 import "@/app/globals.css";
 import "@/app/(blog)/blog.css";
 import "katex/dist/katex.min.css";
@@ -7,16 +6,6 @@ import { Toaster } from "@/components/ui/toaster";
 import BlogHeader from "@/components/blog/blog-header";
 import BlogFooter from "@/components/blog/blog-footer";
 import { ThemeProvider } from "@/components/agent/theme-provider";
-
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_BASE_URL || "https://jahat.ir"),
@@ -36,7 +25,7 @@ export default function BlogLayout({
   return (
     <html lang="fa" dir="rtl" suppressHydrationWarning>
       <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased bg-background text-foreground min-h-screen flex flex-col`}
+        className={`antialiased bg-background text-foreground min-h-screen flex flex-col`}
       >
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
           <BlogHeader />

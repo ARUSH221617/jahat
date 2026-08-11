@@ -138,7 +138,6 @@
 /* define theme */
 @theme {
   --font-sans: 'IRANSans', sans-serif;
-  --font-mono: var(--font-geist-mono);
 
   --breakpoint-toast-mobile: 600px;
 

@@ -9,7 +9,7 @@ This document describes the design system, aesthetics, typography, styling confi
 The project leverages **Tailwind CSS v4** utilizing **OKLCH** color values. The OKLCH color space provides uniform perceptual brightness control and richer colors.
 
 ### 1.1 Color Palette Mapping
-CSS custom variables are defined inside [globals.css](file:///D:/arush/jahat/src/app/globals.css) and exposed under `@theme inline` mapping to standard Tailwind utility classes:
+CSS custom variables are defined inside [globals.css](../src/app/globals.css) and exposed under `@theme inline` mapping to standard Tailwind utility classes:
 
 | Color Token | Light Mode Value (OKLCH) | Dark Mode Value (OKLCH) | Description |
 | :--- | :--- | :--- | :--- |
@@ -35,9 +35,9 @@ CSS custom variables are defined inside [globals.css](file:///D:/arush/jahat/src
 
 ## 2. Typography
 
-The layout relies on **IRANSans** (for regular texts and Persian typography) and **Geist Mono** (for monospace elements) font families:
+The layout relies on the **IRANSans** font family for all text and Persian typography:
 *   **Sans font**: `'IRANSans'` used for titles, paragraphs, navigation, and regular interface controls.
-*   **Mono font**: `var(--font-geist-mono)` used for syntax-highlighted code blocks, spreadsheets, logs, and technical variables.
+*   **Mono font**: uses the system default monospace stack (via Tailwind's `font-mono`) for syntax-highlighted code blocks, spreadsheets, logs, and technical variables.
 
 ---
 
@@ -46,7 +46,7 @@ The layout relies on **IRANSans** (for regular texts and Persian typography) and
 The user interface implements several high-end interactive visual styles:
 
 ### 3.1 Custom Animations
-Animations are defined natively inside [globals.css](file:///D:/arush/jahat/src/app/globals.css) layer utilities:
+Animations are defined natively inside [globals.css](../src/app/globals.css) layer utilities:
 *   **Fade In (`.animate-fade-in`)**: Animates opacity from 0 to 1 and moves content upwards by `20px` over `0.8s`.
 *   **Fade In Delay (`.animate-fade-in-delay`)**: Introduces a `0.3s` staggered delay for multi-step content reveals, providing a smooth entry transition.
 
