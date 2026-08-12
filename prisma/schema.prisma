@@ -1,10 +1,12 @@
 generator client {
-  provider = "prisma-client-js"
-  engineType = "binary"
+  provider        = "prisma-client-js"
+  engineType      = "binary"
+  previewFeatures = ["postgresqlExtensions"]
 }
 
 datasource db {
-  provider = "postgresql"
+  provider   = "postgresql"
+  extensions = [vector]
 }
 
 enum UserRole {
@@ -16,24 +18,26 @@ enum UserRole {
 }
 
 model User {
-  id           String        @id @default(cuid())
-  name         String?
-  avatar       String?
-  mobile       String        @unique
-  role         UserRole      @default(USER)
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
-  certificates Certificate[]
-  chats        Chat[]
-  courses      Course[]
-  documents    Document[]
-  orders       Order[]
-  posts        Post[]
-  suggestions  Suggestion[]
-  notifications      Notification[]
-  pushSubscriptions  PushSubscription[]
-  comments     Comment[]
-  postActions  PostAction[]
+  id                String             @id @default(cuid())
+  name              String?
+  avatar            String?
+  mobile            String             @unique
+  role              UserRole           @default(USER)
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  certificates      Certificate[]
+  chats             Chat[]
+  courses           Course[]
+  documents         Document[]
+  orders            Order[]
+  posts             Post[]
+  suggestions       Suggestion[]
+  notifications     Notification[]
+  pushSubscriptions PushSubscription[]
+  comments          Comment[]
+  postActions       PostAction[]
+  devices           Device[]
+  lessonProgress    LessonProgress[]
 }
 
 model Otp {
@@ -67,7 +71,7 @@ model Product {
 }
 
 model Course {
-  id               String          @id @default(cuid())
+  id               String           @id @default(cuid())
   duration         String
   instructorId     String
   levelId          String
@@ -79,26 +83,26 @@ model Course {
   videoUrl         String?
   gallery          Json?
   selectedComments Json?
-  ratingMode       String          @default("approved_comments")
-  manualRating     Float           @default(5.0)
+  ratingMode       String           @default("approved_comments")
+  manualRating     Float            @default(5.0)
   certificates     Certificate[]
   category         ContentCategory? @relation(fields: [categoryId], references: [id])
-  grade            CourseGrade?    @relation(fields: [gradeId], references: [id])
-  instructor       User            @relation(fields: [instructorId], references: [id])
-  level            CourseLevel     @relation(fields: [levelId], references: [id])
-  product          Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  grade            CourseGrade?     @relation(fields: [gradeId], references: [id])
+  instructor       User             @relation(fields: [instructorId], references: [id])
+  level            CourseLevel      @relation(fields: [levelId], references: [id])
+  product          Product          @relation(fields: [productId], references: [id], onDelete: Cascade)
   chapters         CourseChapter[]
 }
 
 model Book {
-  id         String         @id @default(cuid())
+  id         String           @id @default(cuid())
   author     String?
   pages      Int?
   pdfUrl     String?
   productId  String
   categoryId String?
   category   ContentCategory? @relation(fields: [categoryId], references: [id])
-  product    Product        @relation(fields: [productId], references: [id], onDelete: Cascade)
+  product    Product          @relation(fields: [productId], references: [id], onDelete: Cascade)
 }
 
 model Podcast {
@@ -251,11 +255,10 @@ model Post {
   tags            Tag[]      @relation("PostToTag")
 }
 
-
 model PostAction {
   id        String   @id @default(cuid())
   postId    String?
-  action    String   // "CREATE", "EDIT"
+  action    String // "CREATE", "EDIT"
   data      Json
   status    String   @default("PENDING") // PENDING, APPROVED, REJECTED
   userId    String
@@ -343,7 +346,6 @@ model CourseGrade {
   courses     Course[]
 }
 
-
 model Notification {
   id          String   @id @default(cuid())
   userId      String
@@ -363,7 +365,7 @@ model PushSubscription {
   id        String   @id @default(cuid())
   userId    String
   endpoint  String   @unique
-  keys      Json     // contains { p256dh: string, auth: string }
+  keys      Json // contains { p256dh: string, auth: string }
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -382,15 +384,17 @@ model CourseChapter {
 }
 
 model CourseLesson {
-  id             String        @id @default(cuid())
-  title          String
-  description    String?
-  thumbnailImage String?       @map("thumbnail_image")
-  videoUrl       String?       @map("video_url")
-  duration       Int           @default(0) // in minutes
-  order          Int           @default(0)
-  chapterId      String
-  chapter        CourseChapter @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+  id               String            @id @default(cuid())
+  title            String
+  description      String?
+  thumbnailImage   String?           @map("thumbnail_image")
+  videoUrl         String?           @map("video_url")
+  duration         Int               @default(0) // in minutes
+  order            Int               @default(0)
+  chapterId        String
+  chapter          CourseChapter     @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+  progress         LessonProgress[]
+  transcriptChunks TranscriptChunk[]
 }
 
 model Comment {
@@ -398,8 +402,8 @@ model Comment {
   content   String
   userId    String
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  type      String    // "course", "product", "post", etc.
-  connectId String    // courseId, productId, postId, etc.
+  type      String // "course", "product", "post", etc.
+  connectId String // courseId, productId, postId, etc.
   parentId  String?
   parent    Comment?  @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
   replies   Comment[] @relation("CommentReplies")
@@ -407,4 +411,63 @@ model Comment {
   rating    Int?
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
+}
+
+model Device {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fingerprint String
+  name        String?
+  lastSeenAt  DateTime @updatedAt
+  createdAt   DateTime @default(now())
+
+  sessions DeviceSession[]
+
+  @@unique([userId, fingerprint])
+  @@index([userId])
+}
+
+model DeviceSession {
+  id           String   @id @default(cuid())
+  deviceId     String
+  device       Device   @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  userId       String
+  sessionToken String   @unique
+  startedAt    DateTime @default(now())
+  lastActiveAt DateTime @updatedAt
+  expiresAt    DateTime
+
+  @@index([userId])
+  @@index([deviceId])
+}
+
+model LessonProgress {
+  id            String       @id @default(cuid())
+  userId        String
+  user          User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lessonId      String
+  lesson        CourseLesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  progress      Int          @default(0) // 0-100
+  currentTime   Int          @default(0) // seconds
+  completed     Boolean      @default(false)
+  lastWatchedAt DateTime     @updatedAt
+  updatedAt     DateTime     @updatedAt
+
+  @@unique([userId, lessonId])
+  @@index([lessonId])
+}
+
+model TranscriptChunk {
+  id          String                       @id @default(cuid())
+  lessonId    String
+  lesson      CourseLesson                 @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  text        String
+  startSecond Int                          @default(0)
+  endSecond   Int?
+  embedding   Unsupported("vector(1536)")?
+  createdAt   DateTime                     @default(now())
+
+  @@index([lessonId])
+  @@index([startSecond])
 }

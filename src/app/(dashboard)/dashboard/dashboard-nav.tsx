@@ -11,6 +11,7 @@ import {
   Settings,
   LogOut,
   Bell,
+  MonitorSmartphone,
 } from "lucide-react";
 
 export default function DashboardNav() {
@@ -22,6 +23,7 @@ export default function DashboardNav() {
     { href: "/dashboard/certificates", label: "گواهی‌نامه‌ها / مدارک", icon: Award },
     { href: "/dashboard/orders", label: "تاریخچه سفارشات", icon: CreditCard },
     { href: "/dashboard/notifications", label: "پیام‌ها و اطلاعیه‌ها", icon: Bell },
+    { href: "/dashboard/devices", label: "مدیریت دستگاه‌ها", icon: MonitorSmartphone },
     { href: "/dashboard/settings", label: "تنظیمات پروفایل", icon: Settings },
   ];
 
