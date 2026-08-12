@@ -59,3 +59,5 @@ export async function GET(request: Request) {
     return NextResponse.json({ status: 'error', message: error.message }, { status: 500 });
   }
 }
+
+export const dynamic = 'force-dynamic';

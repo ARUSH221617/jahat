@@ -2,7 +2,7 @@ import OpenAI from 'openai';
 
 export const nineRouter = new OpenAI({
   baseURL: process.env.NINEROUTER_BASE_URL || 'https://9router.ai/v1',
-  apiKey: process.env.NINEROUTER_API_KEY || '',
+  apiKey: process.env.NINEROUTER_API_KEY || 'dummy',
 });
 
 export type TaskType =
