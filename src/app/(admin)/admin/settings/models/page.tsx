@@ -1,9 +1,7 @@
 import { db } from "@/lib/db";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { revalidatePath } from "next/cache";
+import { ModelMatrixForm } from "./components/ModelMatrixForm";
 
 const defaultTasks = [
   { id: 'agentic_planner', name: 'Topic Research & Planning' },
@@ -16,75 +14,66 @@ const defaultTasks = [
 export default async function ModelsPage() {
   const configs = await db.modelRoutingConfig.findMany();
 
-  const getConfig = (taskId: string) => configs.find(c => c.taskName === taskId) || {
-    primaryModelName: '9router/gemini-3.6-flash',
-    fallback1ModelName: 'gemini-3.6-flash',
-    fallback2ModelName: 'gpt-4o-mini'
-  };
-
-  async function saveConfig(formData: FormData) {
+  async function saveAllConfigs(newConfigs: Record<string, { primary: string, fallbacks: string[] }>) {
     'use server';
-    const taskId = formData.get('taskId') as string;
-    await db.modelRoutingConfig.upsert({
-      where: { taskName: taskId },
-      update: {
-        primaryModelName: formData.get('primary') as string,
-        fallback1ModelName: formData.get('fallback1') as string,
-        fallback2ModelName: formData.get('fallback2') as string,
-      },
-      create: {
-        taskName: taskId,
-        primaryModelName: formData.get('primary') as string,
-        fallback1ModelName: formData.get('fallback1') as string,
-        fallback2ModelName: formData.get('fallback2') as string,
-      }
-    });
+
+    for (const [taskId, config] of Object.entries(newConfigs)) {
+       await db.modelRoutingConfig.upsert({
+         where: { taskName: taskId },
+         update: {
+           primaryModelName: config.primary || '',
+           fallback1ModelName: config.fallbacks[0] || '',
+           fallback2ModelName: config.fallbacks[1] || '',
+         },
+         create: {
+           taskName: taskId,
+           primaryModelName: config.primary || '',
+           fallback1ModelName: config.fallbacks[0] || '',
+           fallback2ModelName: config.fallbacks[1] || '',
+         }
+       });
+    }
+
     revalidatePath('/admin/settings/models');
   }
+
+  // Calculate provider configuration status
+  const providerConfig = {
+    NineRouter: !!process.env.NINEROUTER_API_KEY,
+    OpenAI: !!process.env.OPENAI_API_KEY,
+    OpenRouter: !!process.env.OPENROUTER_API_KEY,
+  };
 
   return (
     <div className="p-6 max-w-5xl mx-auto space-y-6">
       <div className="flex justify-between items-center bg-white p-4 rounded-lg shadow-sm">
-        <h1 className="text-2xl font-bold flex items-center gap-2">
-          ⚙️ Model Routing & Provider Matrix
-        </h1>
+        <div>
+           <h1 className="text-2xl font-bold flex items-center gap-2">
+             ⚙️ Model Routing & Provider Matrix
+           </h1>
+           <div className="flex gap-4 mt-2 text-sm">
+             <span className="flex items-center gap-1">
+               <div className={`w-2 h-2 rounded-full ${providerConfig.NineRouter ? 'bg-green-500' : 'bg-red-500'}`}></div>
+               9Router
+             </span>
+             <span className="flex items-center gap-1">
+               <div className={`w-2 h-2 rounded-full ${providerConfig.OpenAI ? 'bg-green-500' : 'bg-red-500'}`}></div>
+               OpenAI
+             </span>
+             <span className="flex items-center gap-1">
+               <div className={`w-2 h-2 rounded-full ${providerConfig.OpenRouter ? 'bg-green-500' : 'bg-red-500'}`}></div>
+               OpenRouter
+             </span>
+           </div>
+        </div>
         <Button variant="outline">Test Connections</Button>
       </div>
 
-      <div className="space-y-4">
-        {defaultTasks.map(task => {
-          const config = getConfig(task.id);
-          return (
-            <Card key={task.id}>
-              <CardHeader className="bg-gray-50 border-b py-3">
-                <CardTitle className="text-lg">{task.name}</CardTitle>
-              </CardHeader>
-              <CardContent className="pt-4">
-                <form action={saveConfig} className="grid grid-cols-4 gap-4 items-end">
-                  <input type="hidden" name="taskId" value={task.id} />
-
-                  <div className="space-y-1">
-                    <label className="text-sm font-medium">Primary Route</label>
-                    <Input name="primary" defaultValue={config.primaryModelName} />
-                  </div>
-
-                  <div className="space-y-1">
-                    <label className="text-sm font-medium">Fallback 1</label>
-                    <Input name="fallback1" defaultValue={config.fallback1ModelName} />
-                  </div>
-
-                  <div className="space-y-1">
-                    <label className="text-sm font-medium">Fallback 2</label>
-                    <Input name="fallback2" defaultValue={config.fallback2ModelName} />
-                  </div>
-
-                  <Button type="submit">Save Changes</Button>
-                </form>
-              </CardContent>
-            </Card>
-          );
-        })}
-      </div>
+      <ModelMatrixForm
+        defaultTasks={defaultTasks}
+        initialConfigs={configs}
+        saveAllConfigs={saveAllConfigs}
+      />
     </div>
   );
 }
