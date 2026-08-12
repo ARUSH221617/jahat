@@ -408,3 +408,23 @@ model Comment {
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
 }
+
+model ModelRoutingConfig {
+  taskName           String @id @map("task_name")
+  primaryModelName   String @map("primary_model_name")
+  fallback1ModelName String @map("fallback_1_model_name")
+  fallback2ModelName String @map("fallback_2_model_name")
+
+  @@map("model_routing_config")
+}
+
+model ScheduledPost {
+  id             String   @id @default(cuid())
+  topic          String
+  title          String
+  primaryKeyword String
+  status         String   @default("PENDING") // PENDING, PUBLISHED
+  scheduledFor   DateTime
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
