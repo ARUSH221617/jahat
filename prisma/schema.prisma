@@ -447,3 +447,13 @@ model BrandMemory {
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 }
+
+model AIProvider {
+  id        String   @id @default(cuid())
+  name      String   @unique // e.g., '9Router', 'OpenAI', 'Google', 'OpenRouter'
+  baseUrl   String?
+  apiKey    String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}

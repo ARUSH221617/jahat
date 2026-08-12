@@ -1,26 +1,44 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, useTransition } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Plus, X, Save } from "lucide-react";
+import { Plus, X, Save, RefreshCw } from "lucide-react";
 import { Combobox } from "@/components/ui/combobox";
+import { getDynamicModels } from "../actions";
 
-// Common model options for combobox
-const AVAILABLE_MODELS = [
+// Default fallback options if dynamic fetching fails or is slow
+const FALLBACK_MODELS = [
   { value: "9router/gemini-3.6-flash", label: "9router/gemini-3.6-flash" },
   { value: "9router/deepseek-v4-flash", label: "9router/deepseek-v4-flash" },
   { value: "9router/gemini-3.1-pro", label: "9router/gemini-3.1-pro" },
-  { value: "9router/gemini-3.1-flash-image", label: "9router/gemini-3.1-flash-image" },
   { value: "gemini-3.6-flash", label: "Google / gemini-3.6-flash" },
-  { value: "gemini-3.1-pro", label: "Google / gemini-3.1-pro" },
-  { value: "gemini-3.1-flash-image-preview", label: "Google / gemini-3.1-flash-image-preview" },
   { value: "gpt-4o-mini", label: "OpenAI / gpt-4o-mini" },
-  { value: "dall-e-3", label: "OpenAI / dall-e-3" },
   { value: "anthropic/claude-3.5-sonnet", label: "OpenRouter / claude-3.5-sonnet" },
 ];
 
 export function ModelMatrixForm({ defaultTasks, initialConfigs, saveAllConfigs }: any) {
+  const [isPending, startTransition] = useTransition();
+  const [availableModels, setAvailableModels] = useState<{value: string, label: string}[]>(FALLBACK_MODELS);
+  const [isFetchingModels, setIsFetchingModels] = useState(true);
+
+  useEffect(() => {
+    async function fetchModels() {
+       setIsFetchingModels(true);
+       try {
+         const dynModels = await getDynamicModels();
+         if (dynModels && dynModels.length > 0) {
+            setAvailableModels(dynModels);
+         }
+       } catch (e) {
+         console.error("Failed to dynamically fetch models", e);
+       } finally {
+         setIsFetchingModels(false);
+       }
+    }
+    fetchModels();
+  }, []);
+
   const [configs, setConfigs] = useState(() => {
     const state: any = {};
     defaultTasks.forEach((task: any) => {
@@ -82,14 +100,21 @@ export function ModelMatrixForm({ defaultTasks, initialConfigs, saveAllConfigs }
   };
 
   const handleSaveAll = () => {
-    saveAllConfigs(configs);
+    startTransition(async () => {
+      await saveAllConfigs(configs);
+    });
   };
 
   return (
     <div className="space-y-4">
-      <div className="flex justify-end mb-4">
-        <Button onClick={handleSaveAll} className="flex items-center gap-2">
-          <Save className="w-4 h-4" /> Save All Configuration
+      <div className="flex justify-between items-center mb-4">
+        <div className="text-sm text-gray-500 flex items-center gap-2">
+           {isFetchingModels && <RefreshCw className="w-4 h-4 animate-spin" />}
+           {isFetchingModels ? "Fetching active models..." : `${availableModels.length} models available`}
+        </div>
+        <Button onClick={handleSaveAll} disabled={isPending} className="flex items-center gap-2">
+          {isPending ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+          {isPending ? "Saving..." : "Save All Configuration"}
         </Button>
       </div>
       {defaultTasks.map((task: any) => {
@@ -106,7 +131,7 @@ export function ModelMatrixForm({ defaultTasks, initialConfigs, saveAllConfigs }
                 </div>
                 <div className="flex-1">
                   <Combobox
-                    options={AVAILABLE_MODELS}
+                    options={availableModels}
                     value={taskConfig.primary}
                     onChange={(val) => updatePrimary(task.id, val)}
                     placeholder="Select model..."
@@ -122,7 +147,7 @@ export function ModelMatrixForm({ defaultTasks, initialConfigs, saveAllConfigs }
                   <div className="flex-1 flex gap-2">
                     <div className="flex-1">
                       <Combobox
-                        options={AVAILABLE_MODELS}
+                        options={availableModels}
                         value={fb}
                         onChange={(val) => updateFallback(task.id, index, val)}
                         placeholder="Select fallback model..."

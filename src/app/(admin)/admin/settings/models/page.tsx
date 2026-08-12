@@ -1,7 +1,7 @@
 import { db } from "@/lib/db";
-import { Button } from "@/components/ui/button";
 import { revalidatePath } from "next/cache";
 import { ModelMatrixForm } from "./components/ModelMatrixForm";
+import { ProviderConfigForm } from "./components/ProviderConfigForm";
 
 const defaultTasks = [
   { id: 'agentic_planner', name: 'Topic Research & Planning' },
@@ -13,6 +13,9 @@ const defaultTasks = [
 
 export default async function ModelsPage() {
   const configs = await db.modelRoutingConfig.findMany();
+  const providers = await db.aIProvider.findMany({
+    orderBy: { createdAt: 'asc' }
+  });
 
   async function saveAllConfigs(newConfigs: Record<string, { primary: string, fallbacks: string[] }>) {
     'use server';
@@ -37,37 +40,15 @@ export default async function ModelsPage() {
     revalidatePath('/admin/settings/models');
   }
 
-  // Calculate provider configuration status
-  const providerConfig = {
-    NineRouter: !!process.env.NINEROUTER_API_KEY,
-    OpenAI: !!process.env.OPENAI_API_KEY,
-    OpenRouter: !!process.env.OPENROUTER_API_KEY,
-  };
-
   return (
     <div className="p-6 max-w-5xl mx-auto space-y-6">
       <div className="flex justify-between items-center bg-white p-4 rounded-lg shadow-sm">
-        <div>
-           <h1 className="text-2xl font-bold flex items-center gap-2">
-             ⚙️ Model Routing & Provider Matrix
-           </h1>
-           <div className="flex gap-4 mt-2 text-sm">
-             <span className="flex items-center gap-1">
-               <div className={`w-2 h-2 rounded-full ${providerConfig.NineRouter ? 'bg-green-500' : 'bg-red-500'}`}></div>
-               9Router
-             </span>
-             <span className="flex items-center gap-1">
-               <div className={`w-2 h-2 rounded-full ${providerConfig.OpenAI ? 'bg-green-500' : 'bg-red-500'}`}></div>
-               OpenAI
-             </span>
-             <span className="flex items-center gap-1">
-               <div className={`w-2 h-2 rounded-full ${providerConfig.OpenRouter ? 'bg-green-500' : 'bg-red-500'}`}></div>
-               OpenRouter
-             </span>
-           </div>
-        </div>
-        <Button variant="outline">Test Connections</Button>
+        <h1 className="text-2xl font-bold flex items-center gap-2">
+          ⚙️ Model Routing & Provider Matrix
+        </h1>
       </div>
+
+      <ProviderConfigForm initialProviders={providers} />
 
       <ModelMatrixForm
         defaultTasks={defaultTasks}
