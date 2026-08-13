@@ -12,7 +12,7 @@ export const {
 } = NextAuth({
   ...authConfig,
   adapter: PrismaAdapter(db),
-  session: { strategy: "jwt" },
+  session: { strategy: "jwt", maxAge: 24 * 60 * 60 },
   secret: process.env.JWT_SECRET,
   callbacks: {
     ...authConfig.callbacks,

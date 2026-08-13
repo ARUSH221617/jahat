@@ -55,7 +55,16 @@ export async function PUT(request: Request) {
         mobile,
         avatar,
       },
+    }).catch((err) => {
+      if (err?.code === "P2025") {
+        return null;
+      }
+      throw err;
     });
+
+    if (!updatedUser) {
+      return NextResponse.json({ error: "کاربر یافت نشد" }, { status: 401 });
+    }
 
     return NextResponse.json({
       success: true,

@@ -5,6 +5,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { AdminShell } from "@/components/admin/admin-shell";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { SessionProvider } from "next-auth/react";
+import { SessionMonitor } from "@/components/auth/session-monitor";
 
 export const metadata: Metadata = {
   title: "Jahat - Educational Institute",
@@ -49,6 +50,7 @@ export default function RootLayout({
       >
         <SessionProvider>
           <TooltipProvider>
+            <SessionMonitor />
             <AdminShell>
                 {children}
             </AdminShell>

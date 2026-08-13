@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { CheckCircle, AlertCircle, Camera, Loader2 } from "lucide-react";
 import Image from "next/image";
-import { uploadFile } from "@/lib/upload-client";
+import { apiFetch } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 
@@ -31,7 +31,7 @@ export default function SettingsClient({ initialData }: { initialData: InitialPr
     setIsUpdating(true);
 
     try {
-      const res = await fetch("/api/user/profile", {
+      const res = await apiFetch("/api/user/profile", {
         method: "PUT",
         headers: {
           "Content-Type": "application/json",
