@@ -90,10 +90,85 @@ export async function testProviderConnection(name: string, baseUrl?: string | nu
   }
 }
 
-export async function getDynamicModels() {
+export interface ModelCapabilities {
+  vision?: boolean;
+  pdf?: boolean;
+  audioInput?: boolean;
+  videoInput?: boolean;
+  imageOutput?: boolean;
+  audioOutput?: boolean;
+  search?: boolean;
+  tools?: boolean;
+  reasoning?: boolean;
+  thinkingFormat?: string | null;
+  thinkingCanDisable?: boolean;
+  thinkingRange?: { min: number; max: number } | null;
+  contextWindow?: number;
+  maxOutput?: number;
+}
+
+export interface ModelOption {
+  value: string;
+  label: string;
+  provider: string;
+  capabilities?: ModelCapabilities;
+}
+
+const KNOWN_IMAGE_MODELS: ModelOption[] = [
+  {
+    value: "ag/gemini-3.1-flash-image",
+    label: "9Router / ag/gemini-3.1-flash-image",
+    provider: "9Router",
+    capabilities: { imageOutput: true, vision: true, tools: false }
+  },
+  {
+    value: "ag/imagen-3",
+    label: "9Router / ag/imagen-3",
+    provider: "9Router",
+    capabilities: { imageOutput: true, vision: false, tools: false }
+  },
+  {
+    value: "ag/flux-1-schnell",
+    label: "9Router / ag/flux-1-schnell",
+    provider: "9Router",
+    capabilities: { imageOutput: true, vision: false, tools: false }
+  },
+  {
+    value: "ag/dall-e-3",
+    label: "9Router / ag/dall-e-3",
+    provider: "9Router",
+    capabilities: { imageOutput: true, vision: false, tools: false }
+  },
+  {
+    value: "dall-e-3",
+    label: "OpenAI / dall-e-3",
+    provider: "OpenAI",
+    capabilities: { imageOutput: true, vision: false, tools: false }
+  },
+  {
+    value: "dall-e-2",
+    label: "OpenAI / dall-e-2",
+    provider: "OpenAI",
+    capabilities: { imageOutput: true, vision: false, tools: false }
+  },
+  {
+    value: "black-forest-labs/flux-1-schnell",
+    label: "OpenRouter / flux-1-schnell",
+    provider: "OpenRouter",
+    capabilities: { imageOutput: true, vision: false, tools: false }
+  },
+  {
+    value: "black-forest-labs/flux-1-dev",
+    label: "OpenRouter / flux-1-dev",
+    provider: "OpenRouter",
+    capabilities: { imageOutput: true, vision: false, tools: false }
+  }
+];
+
+export async function getDynamicModels(): Promise<ModelOption[]> {
   const providers = await db.aIProvider.findMany({ where: { isActive: true } });
 
-  let models: { value: string, label: string }[] = [];
+  let models: ModelOption[] = [...KNOWN_IMAGE_MODELS];
 
   for (const provider of providers) {
      try {
@@ -112,13 +187,28 @@ export async function getDynamicModels() {
                 const data = await res.json();
                 if (data.data && Array.isArray(data.data)) {
                    data.data.forEach((m: any) => {
-                      models.push({ value: m.id, label: `${provider.name} / ${m.id}` });
+                      models.push({
+                         value: m.id,
+                         label: `${provider.name} / ${m.id}`,
+                         provider: provider.name,
+                         capabilities: m.capabilities ?? undefined,
+                      });
                    });
                 }
              }
            } else if (provider.name.toLowerCase().includes('google')) {
-              models.push({ value: 'gemini-3.6-flash', label: 'Google / gemini-3.6-flash' });
-              models.push({ value: 'gemini-3.1-pro', label: 'Google / gemini-3.1-pro' });
+              models.push({
+                value: 'gemini-3.6-flash',
+                label: 'Google / gemini-3.6-flash',
+                provider: 'Google',
+                capabilities: { reasoning: true, tools: true, contextWindow: 1048576 }
+              });
+              models.push({
+                value: 'gemini-3.1-pro',
+                label: 'Google / gemini-3.1-pro',
+                provider: 'Google',
+                capabilities: { reasoning: true, tools: true, contextWindow: 1048576 }
+              });
            }
         }
      } catch (e) {

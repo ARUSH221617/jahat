@@ -1,101 +1,437 @@
 "use client";
 
 import { useState, useEffect, useTransition } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import * as React from "react";
 import { Button } from "@/components/ui/button";
-import { Plus, X, Save, RefreshCw } from "lucide-react";
-import { Combobox } from "@/components/ui/combobox";
-import { getDynamicModels } from "../actions";
+import { Badge } from "@/components/ui/badge";
+import { Plus, X, Save, RefreshCw, GitBranch, Check, ChevronsUpDown, Sliders, Zap, Wrench, Box } from "lucide-react";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "@/components/ui/command";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
+import { cn } from "@/lib/utils";
+import { getDynamicModels, ModelOption, ModelCapabilities } from "../actions";
 
-// Default fallback options if dynamic fetching fails or is slow
-const FALLBACK_MODELS = [
-  { value: "9router/gemini-3.6-flash", label: "9router/gemini-3.6-flash" },
-  { value: "9router/deepseek-v4-flash", label: "9router/deepseek-v4-flash" },
-  { value: "9router/gemini-3.1-pro", label: "9router/gemini-3.1-pro" },
-  { value: "gemini-3.6-flash", label: "Google / gemini-3.6-flash" },
-  { value: "gpt-4o-mini", label: "OpenAI / gpt-4o-mini" },
-  { value: "anthropic/claude-3.5-sonnet", label: "OpenRouter / claude-3.5-sonnet" },
+// Models that have reasoning capability fallback check
+const REASONING_MODELS = new Set([
+  "o1",
+  "o1-mini",
+  "o1-preview",
+  "o3",
+  "o3-mini",
+  "o4-mini",
+  "deepseek-r1",
+  "deepseek-r1-distill-llama-70b",
+  "deepseek-r1-distill-qwen-32b",
+  "deepseek-v3",
+  "qwq-32b",
+  "qwq-32b-preview",
+  "gemini-2.0-flash-thinking-exp",
+  "claude-3-7-sonnet",
+  "claude-3-7-sonnet-20250219",
+  "claude-opus-4.6",
+  "claude-opus-4",
+  "claude-sonnet-4.5",
+  "claude-sonnet-4",
+  "opus-4.6",
+  "opus-4",
+]);
+
+function isReasoningModel(value: string, caps?: ModelCapabilities): boolean {
+  if (caps?.reasoning !== undefined) return caps.reasoning;
+  const lower = value.toLowerCase();
+  return (
+    REASONING_MODELS.has(lower) ||
+    lower.includes("thinking") ||
+    lower.includes("-r1") ||
+    lower.includes("qwq") ||
+    lower.includes("o1") ||
+    lower.includes("o3") ||
+    lower.includes("o4-mini") ||
+    lower.includes("reasoning") ||
+    lower.includes("opus") ||
+    lower.includes("sonnet-4") ||
+    lower.includes("sonnet-3.7") ||
+    lower.includes("sonnet-3-7")
+  );
+}
+
+function isImageModel(value: string, caps?: ModelCapabilities): boolean {
+  if (caps?.imageOutput !== undefined) return caps.imageOutput;
+  const lower = value.toLowerCase();
+  return (
+    lower.includes("image") ||
+    lower.includes("dall-e") ||
+    lower.includes("flux") ||
+    lower.includes("imagen") ||
+    lower.includes("stable-diffusion") ||
+    lower.includes("sdxl") ||
+    lower.includes("recraft") ||
+    lower.includes("midjourney")
+  );
+}
+
+function formatContextWindow(tokens?: number): string | null {
+  if (!tokens) return null;
+  if (tokens >= 1_000_000) return `${(tokens / 1_000_000).toFixed(tokens % 1_000_000 === 0 ? 0 : 1)}M ctx`;
+  if (tokens >= 1_000) return `${Math.round(tokens / 1_000)}k ctx`;
+  return `${tokens} ctx`;
+}
+
+// Flat model list → grouped by provider
+interface GroupedModel {
+  provider: string;
+  models: (ModelOption & { displayName: string })[];
+}
+
+function groupModels(flat: ModelOption[]): GroupedModel[] {
+  const map = new Map<string, (ModelOption & { displayName: string })[]>();
+
+  for (const item of flat) {
+    const slashIdx = item.label.indexOf(" / ");
+    let provider: string;
+    let displayName: string;
+
+    if (slashIdx !== -1) {
+      provider = item.label.slice(0, slashIdx).trim();
+      displayName = item.label.slice(slashIdx + 3).trim();
+    } else {
+      const valueSlash = item.value.indexOf("/");
+      if (valueSlash !== -1) {
+        provider = item.value.slice(0, valueSlash);
+        displayName = item.value.slice(valueSlash + 1);
+      } else {
+        provider = "Other";
+        displayName = item.label;
+      }
+    }
+
+    if (!map.has(provider)) map.set(provider, []);
+    map.get(provider)!.push({ ...item, displayName });
+  }
+
+  return Array.from(map.entries()).map(([provider, models]) => ({
+    provider,
+    models,
+  }));
+}
+
+// ─── ModelSelect ─────────────────────────────────────────────────────────────
+
+interface ModelSelectProps {
+  groups: GroupedModel[];
+  value: string;
+  onChange: (value: string, caps?: ModelCapabilities) => void;
+  placeholder?: string;
+  disabled?: boolean;
+}
+
+function ModelSelect({
+  groups,
+  value,
+  onChange,
+  placeholder = "Select model…",
+  disabled,
+}: ModelSelectProps) {
+  const [open, setOpen] = React.useState(false);
+
+  const selectedModel = React.useMemo(() => {
+    for (const group of groups) {
+      const found = group.models.find((m) => m.value === value);
+      if (found) return found;
+    }
+    return null;
+  }, [groups, value]);
+
+  const ctxFormatted = selectedModel?.capabilities?.contextWindow
+    ? formatContextWindow(selectedModel.capabilities.contextWindow)
+    : null;
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button
+          variant="outline"
+          role="combobox"
+          aria-expanded={open}
+          disabled={disabled}
+          className={cn(
+            "w-full justify-between h-9 px-3 text-xs font-normal border-border/60 gap-2",
+            !selectedModel && "text-muted-foreground"
+          )}
+        >
+          <span className="truncate flex-1 text-left">
+            {selectedModel ? selectedModel.displayName : placeholder}
+          </span>
+
+          {/* Context window & capabilities indicators on trigger */}
+          {selectedModel && (
+            <div className="flex items-center gap-1 shrink-0">
+              {selectedModel.capabilities?.tools && (
+                <Wrench className="w-3 h-3 text-sky-500" title="Supports Tools" />
+              )}
+              {ctxFormatted && (
+                <Badge
+                  variant="outline"
+                  className="text-[9px] h-4 px-1 font-mono text-muted-foreground border-border/60 bg-muted/30"
+                >
+                  {ctxFormatted}
+                </Badge>
+              )}
+            </div>
+          )}
+
+          <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 opacity-50 ml-1" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent
+        className="w-[--radix-popover-trigger-width] p-0 min-w-70"
+        align="start"
+      >
+        <Command>
+          <CommandInput placeholder="Search models…" className="h-8 text-xs" />
+          <CommandList className="max-h-64">
+            <CommandEmpty className="py-4 text-xs text-center text-muted-foreground">
+              No models found.
+            </CommandEmpty>
+            {groups.map((group) => (
+              <CommandGroup
+                key={group.provider}
+                heading={group.provider}
+                className="**:[[cmdk-group-heading]]:text-[10px] **:[[cmdk-group-heading]]:font-semibold **:[[cmdk-group-heading]]:uppercase **:[[cmdk-group-heading]]:tracking-wide **:[[cmdk-group-heading]]:text-muted-foreground **:[[cmdk-group-heading]]:px-2 **:[[cmdk-group-heading]]:py-1.5"
+              >
+                {group.models.map((model) => {
+                  const reasoning = isReasoningModel(model.value, model.capabilities);
+                  const tools = model.capabilities?.tools;
+                  const ctx = formatContextWindow(model.capabilities?.contextWindow);
+
+                  return (
+                    <CommandItem
+                      key={model.value}
+                      value={model.value}
+                      onSelect={(currentValue) => {
+                        const nextVal = currentValue === value ? "" : currentValue;
+                        onChange(nextVal, model.capabilities);
+                        setOpen(false);
+                      }}
+                      className="flex items-center gap-2 text-xs py-1.5 px-2"
+                    >
+                      <Check
+                        className={cn(
+                          "h-3.5 w-3.5 shrink-0",
+                          value === model.value ? "opacity-100" : "opacity-0"
+                        )}
+                      />
+                      <span className="flex-1 truncate">{model.displayName}</span>
+
+                      {/* Capabilities badges */}
+                      <div className="flex items-center gap-1 shrink-0">
+                        {tools && (
+                          <Badge
+                            variant="secondary"
+                            className="text-[9px] h-4 px-1 font-medium bg-sky-500/10 text-sky-600 border border-sky-500/20"
+                            title="Tools support"
+                          >
+                            tools
+                          </Badge>
+                        )}
+                        {reasoning && (
+                          <Badge
+                            variant="secondary"
+                            className="text-[9px] h-4 px-1.5 font-medium bg-violet-500/10 text-violet-600 border border-violet-500/20"
+                          >
+                            reasoning
+                          </Badge>
+                        )}
+                        {ctx && (
+                          <span className="text-[9px] font-mono text-muted-foreground/80">
+                            {ctx}
+                          </span>
+                        )}
+                      </div>
+                    </CommandItem>
+                  );
+                })}
+              </CommandGroup>
+            ))}
+          </CommandList>
+        </Command>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+// ─── Static fallback model list ───────────────────────────────────────────────
+
+const FALLBACK_MODELS: ModelOption[] = [
+  { value: "9router/gemini-2.5-flash", label: "9Router / gemini-2.5-flash", provider: "9Router", capabilities: { reasoning: true, tools: true, contextWindow: 1048576 } },
+  { value: "9router/deepseek-r1", label: "9Router / deepseek-r1", provider: "9Router", capabilities: { reasoning: true, tools: true, contextWindow: 128000 } },
+  { value: "9router/gemini-2.0-pro", label: "9Router / gemini-2.0-pro", provider: "9Router", capabilities: { reasoning: true, tools: true, contextWindow: 1048576 } },
+  { value: "gemini-2.5-flash", label: "Google / gemini-2.5-flash", provider: "Google", capabilities: { reasoning: true, tools: true, contextWindow: 1048576 } },
+  { value: "gemini-2.0-pro", label: "Google / gemini-2.0-pro", provider: "Google", capabilities: { reasoning: true, tools: true, contextWindow: 1048576 } },
+  { value: "gpt-4o-mini", label: "OpenAI / gpt-4o-mini", provider: "OpenAI", capabilities: { reasoning: false, tools: true, contextWindow: 128000 } },
+  { value: "gpt-4o", label: "OpenAI / gpt-4o", provider: "OpenAI", capabilities: { reasoning: false, tools: true, contextWindow: 128000 } },
+  { value: "o4-mini", label: "OpenAI / o4-mini", provider: "OpenAI", capabilities: { reasoning: true, tools: true, contextWindow: 128000 } },
+  { value: "anthropic/claude-3.5-sonnet", label: "OpenRouter / claude-3.5-sonnet", provider: "OpenRouter", capabilities: { reasoning: true, tools: true, contextWindow: 200000 } },
+  { value: "anthropic/claude-3-7-sonnet", label: "OpenRouter / claude-3-7-sonnet", provider: "OpenRouter", capabilities: { reasoning: true, tools: true, contextWindow: 200000 } },
+  { value: "anthropic/claude-opus-4.6", label: "OpenRouter / claude-opus-4.6", provider: "OpenRouter", capabilities: { reasoning: true, tools: true, contextWindow: 1000000 } },
+  { value: "deepseek/deepseek-r1", label: "OpenRouter / deepseek-r1", provider: "OpenRouter", capabilities: { reasoning: true, tools: true, contextWindow: 128000 } },
 ];
+
+const TASK_ICONS: Record<string, string> = {
+  agentic_planner: "🔍",
+  lightweight_outline: "📝",
+  content_expansion: "✍️",
+  seo_audit: "📊",
+  image_gen: "🖼️",
+};
+
+// Tasks that explicitly require or benefit from tools (e.g. Topic Research & Planning)
+const TASK_TOOL_REQUIREMENTS: Record<string, boolean> = {
+  agentic_planner: true,
+  seo_audit: true,
+};
+
+// ─── ModelMatrixForm ──────────────────────────────────────────────────────────
 
 export function ModelMatrixForm({ defaultTasks, initialConfigs, saveAllConfigs }: any) {
   const [isPending, startTransition] = useTransition();
-  const [availableModels, setAvailableModels] = useState<{value: string, label: string}[]>(FALLBACK_MODELS);
+  const [flatModels, setFlatModels] = useState<ModelOption[]>(FALLBACK_MODELS);
   const [isFetchingModels, setIsFetchingModels] = useState(true);
 
   useEffect(() => {
     async function fetchModels() {
-       setIsFetchingModels(true);
-       try {
-         const dynModels = await getDynamicModels();
-         if (dynModels && dynModels.length > 0) {
-            setAvailableModels(dynModels);
-         }
-       } catch (e) {
-         console.error("Failed to dynamically fetch models", e);
-       } finally {
-         setIsFetchingModels(false);
-       }
+      setIsFetchingModels(true);
+      try {
+        const dynModels = await getDynamicModels();
+        if (dynModels && dynModels.length > 0) {
+          setFlatModels(dynModels);
+        }
+      } catch (e) {
+        console.error("Failed to dynamically fetch models", e);
+      } finally {
+        setIsFetchingModels(false);
+      }
     }
     fetchModels();
   }, []);
 
+  const filterModelsForTask = (models: ModelOption[], taskId: string): ModelOption[] => {
+    if (taskId === "image_gen") {
+      return models.filter((m) => isImageModel(m.value, m.capabilities));
+    }
+    return models;
+  };
+
+  const groupedModels = React.useMemo(() => groupModels(flatModels), [flatModels]);
+
   const [configs, setConfigs] = useState(() => {
     const state: any = {};
     defaultTasks.forEach((task: any) => {
+      const isImgTask = task.id === "image_gen";
       const config = initialConfigs.find((c: any) => c.taskName === task.id) || {
-        primaryModelName: '9router/gemini-3.6-flash',
-        fallback1ModelName: 'gemini-3.6-flash',
-        fallback2ModelName: 'gpt-4o-mini'
+        primaryModelName: isImgTask ? "ag/gemini-3.1-flash-image" : "9router/gemini-2.5-flash",
+        fallbackModels: isImgTask ? ["ag/imagen-3"] : ["gemini-2.5-flash", "gpt-4o-mini"],
       };
+      let fallbacks: string[] = [];
+      if (Array.isArray(config.fallbackModels)) {
+        fallbacks = [...config.fallbackModels];
+      } else {
+        if (config.fallback1ModelName) fallbacks.push(config.fallback1ModelName);
+        if (config.fallback2ModelName) fallbacks.push(config.fallback2ModelName);
+      }
 
-      const fallbacks = [];
-      if (config.fallback1ModelName) fallbacks.push(config.fallback1ModelName);
-      if (config.fallback2ModelName) fallbacks.push(config.fallback2ModelName);
+      let parsedConfig: any = {};
+      if (config.config) {
+        try {
+          parsedConfig = typeof config.config === "string" ? JSON.parse(config.config) : config.config;
+        } catch (e) {}
+      }
 
       state[task.id] = {
         primary: config.primaryModelName,
-        fallbacks: fallbacks
+        fallbacks,
+        effort: parsedConfig.effort || "medium",
+        enableThinking: parsedConfig.enableThinking ?? true,
+        capabilities: parsedConfig.capabilities,
       };
     });
     return state;
   });
 
-  const updatePrimary = (taskId: string, val: string) => {
+  const updatePrimary = (taskId: string, val: string, caps?: ModelCapabilities) => {
     setConfigs((prev: any) => ({
       ...prev,
-      [taskId]: { ...prev[taskId], primary: val }
+      [taskId]: {
+        ...prev[taskId],
+        primary: val,
+        capabilities: caps ?? prev[taskId].capabilities,
+      },
     }));
+  };
+
+  const setGlobalPrimaryModel = (val: string, caps?: ModelCapabilities) => {
+    if (!val) return;
+    setConfigs((prev: any) => {
+      const next = { ...prev };
+      Object.keys(next).forEach((taskId) => {
+        next[taskId] = { ...next[taskId], primary: val, capabilities: caps ?? next[taskId].capabilities };
+      });
+      return next;
+    });
   };
 
   const updateFallback = (taskId: string, index: number, val: string) => {
     setConfigs((prev: any) => {
       const newFallbacks = [...prev[taskId].fallbacks];
       newFallbacks[index] = val;
-      return {
-        ...prev,
-        [taskId]: { ...prev[taskId], fallbacks: newFallbacks }
-      };
+      return { ...prev, [taskId]: { ...prev[taskId], fallbacks: newFallbacks } };
     });
   };
 
+  const updateEffort = (taskId: string, val: string) => {
+    setConfigs((prev: any) => ({
+      ...prev,
+      [taskId]: { ...prev[taskId], effort: val },
+    }));
+  };
+
+  const updateEnableThinking = (taskId: string, val: boolean) => {
+    setConfigs((prev: any) => ({
+      ...prev,
+      [taskId]: { ...prev[taskId], enableThinking: val },
+    }));
+  };
+
   const addFallback = (taskId: string) => {
-    setConfigs((prev: any) => {
-      if (prev[taskId].fallbacks.length >= 2) return prev;
-      return {
-        ...prev,
-        [taskId]: { ...prev[taskId], fallbacks: [...prev[taskId].fallbacks, ""] }
-      };
-    });
+    setConfigs((prev: any) => ({
+      ...prev,
+      [taskId]: { ...prev[taskId], fallbacks: [...prev[taskId].fallbacks, ""] },
+    }));
   };
 
   const removeFallback = (taskId: string, index: number) => {
     setConfigs((prev: any) => {
       const newFallbacks = [...prev[taskId].fallbacks];
       newFallbacks.splice(index, 1);
-      return {
-        ...prev,
-        [taskId]: { ...prev[taskId], fallbacks: newFallbacks }
-      };
+      return { ...prev, [taskId]: { ...prev[taskId], fallbacks: newFallbacks } };
     });
   };
 
@@ -107,71 +443,215 @@ export function ModelMatrixForm({ defaultTasks, initialConfigs, saveAllConfigs }
 
   return (
     <div className="space-y-4">
-      <div className="flex justify-between items-center mb-4">
-        <div className="text-sm text-gray-500 flex items-center gap-2">
-           {isFetchingModels && <RefreshCw className="w-4 h-4 animate-spin" />}
-           {isFetchingModels ? "Fetching active models..." : `${availableModels.length} models available`}
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="text-base font-semibold text-foreground">Model Routing Matrix</h2>
+          <p className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1.5">
+            {isFetchingModels ? (
+              <>
+                <RefreshCw className="w-3 h-3 animate-spin" />
+                Fetching available models…
+              </>
+            ) : (
+              <>
+                <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                {flatModels.length} models available
+              </>
+            )}
+          </p>
         </div>
-        <Button onClick={handleSaveAll} disabled={isPending} className="flex items-center gap-2">
-          {isPending ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-          {isPending ? "Saving..." : "Save All Configuration"}
+        <Button
+          onClick={handleSaveAll}
+          disabled={isPending}
+          size="sm"
+          className="h-8 gap-1.5 text-xs font-medium"
+        >
+          {isPending ? (
+            <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+          ) : (
+            <Save className="w-3.5 h-3.5" />
+          )}
+          {isPending ? "Saving…" : "Save All"}
         </Button>
       </div>
-      {defaultTasks.map((task: any) => {
-        const taskConfig = configs[task.id];
-        return (
-          <Card key={task.id}>
-            <CardHeader className="bg-gray-50 border-b py-3">
-              <CardTitle className="text-lg">{task.name}</CardTitle>
-            </CardHeader>
-            <CardContent className="pt-4 space-y-4">
-              <div className="flex items-center gap-4">
-                <div className="w-1/4">
-                  <label className="text-sm font-medium text-primary">Primary Route</label>
-                </div>
-                <div className="flex-1">
-                  <Combobox
-                    options={availableModels}
-                    value={taskConfig.primary}
-                    onChange={(val) => updatePrimary(task.id, val)}
-                    placeholder="Select model..."
-                  />
-                </div>
+
+      {/* Global Model Switcher */}
+      <div className="bg-muted/40 border border-border/80 rounded-xl p-3.5 flex items-center gap-3">
+        <div className="flex items-center gap-2 shrink-0">
+          <Zap className="w-4 h-4 text-amber-500" />
+          <span className="text-xs font-semibold text-foreground">Set Primary Model for All Tasks:</span>
+        </div>
+        <div className="flex-1 max-w-sm">
+          <ModelSelect
+            groups={groupedModels}
+            value=""
+            onChange={(val, caps) => setGlobalPrimaryModel(val, caps)}
+            placeholder="Select model to apply globally…"
+            disabled={isFetchingModels}
+          />
+        </div>
+      </div>
+
+      {/* Task cards */}
+      <div className="space-y-2.5">
+        {defaultTasks.map((task: any) => {
+          const taskConfig = configs[task.id];
+          const icon = TASK_ICONS[task.id] ?? "⚡";
+          const modelCount = taskConfig.fallbacks.length + 1;
+
+          // Find current primary model option
+          const primaryModelOpt = flatModels.find((m) => m.value === taskConfig.primary);
+          const isPrimaryReasoning = isReasoningModel(taskConfig.primary, primaryModelOpt?.capabilities);
+          const requiresTools = TASK_TOOL_REQUIREMENTS[task.id];
+          const hasToolsSupport = primaryModelOpt?.capabilities?.tools;
+          const ctxWindow = primaryModelOpt?.capabilities?.contextWindow;
+
+          return (
+            <div
+              key={task.id}
+              className="bg-card border border-border rounded-xl p-4 hover:border-primary/30 transition-colors"
+            >
+              {/* Task header */}
+              <div className="flex items-center gap-2 mb-3">
+                <span className="text-base leading-none">{icon}</span>
+                <span className="text-sm font-semibold text-foreground">{task.name}</span>
+
+                {/* Requirement badge for research/tools */}
+                {requiresTools && (
+                  <Badge
+                    variant="outline"
+                    className={cn(
+                      "text-[9px] h-4 px-1.5 gap-1 border",
+                      hasToolsSupport
+                        ? "bg-sky-500/10 text-sky-600 border-sky-500/20"
+                        : "bg-amber-500/10 text-amber-600 border-amber-500/20"
+                    )}
+                  >
+                    <Wrench className="w-2.5 h-2.5" />
+                    {hasToolsSupport ? "Tools Ready" : "Tools Needed"}
+                  </Badge>
+                )}
+
+                {/* Context Window Info */}
+                {ctxWindow && (
+                  <Badge
+                    variant="secondary"
+                    className="text-[9px] h-4 px-1.5 font-mono bg-muted/60 text-muted-foreground font-normal"
+                  >
+                    <Box className="w-2.5 h-2.5 mr-1" />
+                    {formatContextWindow(ctxWindow)}
+                  </Badge>
+                )}
+
+                <Badge
+                  variant="secondary"
+                  className="text-[10px] h-4 px-1.5 bg-muted/60 text-muted-foreground font-normal ml-auto"
+                >
+                  {modelCount} model{modelCount !== 1 ? "s" : ""}
+                </Badge>
               </div>
 
-              {taskConfig.fallbacks.map((fb: string, index: number) => (
-                <div key={index} className="flex items-center gap-4">
-                  <div className="w-1/4">
-                    <label className="text-sm font-medium text-gray-500">Fallback {index + 1}</label>
+              {/* Model rows */}
+              <div className="space-y-2">
+                {/* Primary */}
+                <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1.5 w-24 shrink-0">
+                    <span className="inline-block w-2 h-2 rounded-full bg-primary shrink-0" />
+                    <span className="text-[11px] font-semibold text-foreground">Primary</span>
                   </div>
-                  <div className="flex-1 flex gap-2">
-                    <div className="flex-1">
-                      <Combobox
-                        options={availableModels}
-                        value={fb}
-                        onChange={(val) => updateFallback(task.id, index, val)}
-                        placeholder="Select fallback model..."
+                  <div className="flex-1">
+                    <ModelSelect
+                      groups={groupModels(filterModelsForTask(flatModels, task.id))}
+                      value={taskConfig.primary}
+                      onChange={(val, caps) => updatePrimary(task.id, val, caps)}
+                      placeholder="Select model…"
+                      disabled={isFetchingModels}
+                    />
+                  </div>
+                </div>
+
+                {/* Reasoning Controls (effort / thinking toggle) */}
+                {isPrimaryReasoning && (
+                  <div className="flex items-center gap-4 pl-24 pt-1 pb-1 text-xs border-l-2 border-violet-500/30 ml-3.5 my-1">
+                    <div className="flex items-center gap-2">
+                      <Sliders className="w-3.5 h-3.5 text-violet-500 shrink-0" />
+                      <span className="text-[11px] font-medium text-muted-foreground">Reasoning Effort:</span>
+                      <Select
+                        value={taskConfig.effort || "medium"}
+                        onValueChange={(val) => updateEffort(task.id, val)}
+                      >
+                        <SelectTrigger className="h-7 text-xs w-28 border-border/60">
+                          <SelectValue placeholder="Effort" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="low" className="text-xs">Low</SelectItem>
+                          <SelectItem value="medium" className="text-xs">Medium</SelectItem>
+                          <SelectItem value="high" className="text-xs">High</SelectItem>
+                          <SelectItem value="max" className="text-xs">Max</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <div className="flex items-center gap-2 border-l border-border/50 pl-4">
+                      <span className="text-[11px] font-medium text-muted-foreground">Enable Thinking:</span>
+                      <Switch
+                        checked={taskConfig.enableThinking ?? true}
+                        onCheckedChange={(checked) => updateEnableThinking(task.id, checked)}
                       />
                     </div>
-                    <Button variant="ghost" size="icon" onClick={() => removeFallback(task.id, index)} className="text-red-500 shrink-0">
-                      <X className="h-4 w-4" />
-                    </Button>
                   </div>
-                </div>
-              ))}
+                )}
 
-              {taskConfig.fallbacks.length < 2 && (
-                <div className="flex items-center gap-4 mt-2">
-                  <div className="w-1/4"></div>
-                  <Button variant="outline" size="sm" onClick={() => addFallback(task.id)} className="flex items-center gap-1 text-xs h-7">
-                    <Plus className="h-3 w-3" /> Add Fallback
+                {/* Fallback rows */}
+                {taskConfig.fallbacks.map((fb: string, index: number) => (
+                  <div key={index} className="flex items-center gap-2">
+                    <div className="flex items-center gap-1.5 w-24 shrink-0">
+                      <GitBranch className="w-3 h-3 text-muted-foreground shrink-0" />
+                      <span className="text-[11px] font-medium text-muted-foreground">
+                        Fallback {index + 1}
+                      </span>
+                    </div>
+                    <div className="flex-1 flex gap-1.5">
+                      <div className="flex-1">
+                        <ModelSelect
+                          groups={groupModels(filterModelsForTask(flatModels, task.id))}
+                          value={fb}
+                          onChange={(val) => updateFallback(task.id, index, val)}
+                          placeholder="Select fallback…"
+                          disabled={isFetchingModels}
+                        />
+                      </div>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-9 w-9 shrink-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                        onClick={() => removeFallback(task.id, index)}
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+
+                {/* Add fallback */}
+                <div className="flex items-center gap-2 pt-0.5">
+                  <div className="w-24 shrink-0" />
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 text-xs text-muted-foreground hover:text-foreground gap-1 px-2"
+                    onClick={() => addFallback(task.id)}
+                  >
+                    <Plus className="h-3 w-3" />
+                    Add fallback
                   </Button>
                 </div>
-              )}
-            </CardContent>
-          </Card>
-        );
-      })}
+              </div>
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }

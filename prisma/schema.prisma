@@ -410,10 +410,10 @@ model Comment {
 }
 
 model ModelRoutingConfig {
-  taskName           String @id @map("task_name")
-  primaryModelName   String @map("primary_model_name")
-  fallback1ModelName String @map("fallback_1_model_name")
-  fallback2ModelName String @map("fallback_2_model_name")
+  taskName         String   @id @map("task_name")
+  primaryModelName String   @map("primary_model_name")
+  fallbackModels   String[] @default([]) @map("fallback_models")
+  config           Json?
 
   @@map("model_routing_config")
 }
