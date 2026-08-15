@@ -14,7 +14,7 @@ const postUpdateSchema = z.object({
   metaTitle: z.string().optional(),
   metaDescription: z.string().optional(),
   categoryIds: z.array(z.string()).optional(),
-  tags: z.string().optional(),
+  tags: z.array(z.string()).optional(),
 });
 
 export async function GET(
@@ -73,9 +73,7 @@ export async function PUT(
       return NextResponse.json({ pendingAction: true, actionId: action.id });
     }
 
-    const tagNames = body.tags
-      ? body.tags.split(",").map((t) => t.trim()).filter((t) => t.length > 0)
-      : [];
+    const tagNames = Array.isArray(body.tags) ? body.tags : [];
 
     const tagsConnect: { where: { slug: string }; create: { name: string; slug: string } }[] = [];
     for (const name of tagNames) {

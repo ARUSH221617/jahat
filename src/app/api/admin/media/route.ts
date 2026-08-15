@@ -75,6 +75,16 @@ export async function GET(request: NextRequest) {
       },
     });
 
+    const posts = await db.post.findMany({
+      select: {
+        id: true,
+        title: true,
+        excerpt: true,
+        content: true,
+        featuredImage: true,
+      },
+    });
+
     // 3. Check usage for each blob
     const blobsWithUsage = blobs.map((blob) => {
       const usage: { count: number; locations: string[] } = {
@@ -129,6 +139,22 @@ export async function GET(request: NextRequest) {
         if (contact.message?.includes(blobUrl)) {
           usage.count++;
           usage.locations.push(`Contact Message: ${contact.id}`);
+        }
+      });
+
+      // Check Posts/Blog
+      posts.forEach((post) => {
+        if (post.featuredImage === blobUrl) {
+          usage.count++;
+          usage.locations.push(`Blog Featured Image: ${post.title}`);
+        }
+        if (post.content?.includes(blobUrl)) {
+          usage.count++;
+          usage.locations.push(`Blog Content: ${post.title}`);
+        }
+        if (post.excerpt?.includes(blobUrl)) {
+          usage.count++;
+          usage.locations.push(`Blog Excerpt: ${post.title}`);
         }
       });
 
