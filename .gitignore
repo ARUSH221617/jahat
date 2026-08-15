@@ -31,6 +31,7 @@ venv/
 
 # Logs
 *.log
+*.tmp
 
 # Coverage
 coverage/
