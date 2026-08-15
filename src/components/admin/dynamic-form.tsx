@@ -86,6 +86,7 @@ interface DynamicFormProps {
   onCancel: () => void;
   transformData?: (data: any) => any;
   appendIdToUrl?: boolean;
+  onFormDataChange?: (field: string, value: any) => void;
 }
 
 export function DynamicForm({
@@ -99,6 +100,7 @@ export function DynamicForm({
   onCancel,
   transformData,
   appendIdToUrl = false,
+  onFormDataChange,
 }: DynamicFormProps) {
   const [formData, setFormData] = useState<Record<string, any>>({});
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
@@ -107,6 +109,15 @@ export function DynamicForm({
   >({});
   const [loading, setLoading] = useState(false);
   const [globalCurrency, setGlobalCurrency] = useState("IRR");
+
+  // Notify parent of form data changes
+  useEffect(() => {
+    if (onFormDataChange) {
+      Object.keys(formData).forEach((key) => {
+        onFormDataChange(key, formData[key]);
+      });
+    }
+  }, [formData, onFormDataChange]);
 
   // Store relation options and load them
   const [dynamicOptions, setDynamicOptions] = useState<
