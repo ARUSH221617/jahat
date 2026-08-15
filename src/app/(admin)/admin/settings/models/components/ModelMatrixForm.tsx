@@ -27,7 +27,11 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
-import { getDynamicModels, ModelOption, ModelCapabilities } from "../actions";
+import { getDynamicModels } from "../actions";
+import type {
+  ModelCapabilities,
+  ModelOption,
+} from "@/lib/ai/model-discovery";
 
 // Models that have reasoning capability fallback check
 const REASONING_MODELS = new Set([
@@ -278,23 +282,6 @@ function ModelSelect({
   );
 }
 
-// ─── Static fallback model list ───────────────────────────────────────────────
-
-const FALLBACK_MODELS: ModelOption[] = [
-  { value: "9router/gemini-2.5-flash", label: "9Router / gemini-2.5-flash", provider: "9Router", capabilities: { reasoning: true, tools: true, contextWindow: 1048576 } },
-  { value: "9router/deepseek-r1", label: "9Router / deepseek-r1", provider: "9Router", capabilities: { reasoning: true, tools: true, contextWindow: 128000 } },
-  { value: "9router/gemini-2.0-pro", label: "9Router / gemini-2.0-pro", provider: "9Router", capabilities: { reasoning: true, tools: true, contextWindow: 1048576 } },
-  { value: "gemini-2.5-flash", label: "Google / gemini-2.5-flash", provider: "Google", capabilities: { reasoning: true, tools: true, contextWindow: 1048576 } },
-  { value: "gemini-2.0-pro", label: "Google / gemini-2.0-pro", provider: "Google", capabilities: { reasoning: true, tools: true, contextWindow: 1048576 } },
-  { value: "gpt-4o-mini", label: "OpenAI / gpt-4o-mini", provider: "OpenAI", capabilities: { reasoning: false, tools: true, contextWindow: 128000 } },
-  { value: "gpt-4o", label: "OpenAI / gpt-4o", provider: "OpenAI", capabilities: { reasoning: false, tools: true, contextWindow: 128000 } },
-  { value: "o4-mini", label: "OpenAI / o4-mini", provider: "OpenAI", capabilities: { reasoning: true, tools: true, contextWindow: 128000 } },
-  { value: "anthropic/claude-3.5-sonnet", label: "OpenRouter / claude-3.5-sonnet", provider: "OpenRouter", capabilities: { reasoning: true, tools: true, contextWindow: 200000 } },
-  { value: "anthropic/claude-3-7-sonnet", label: "OpenRouter / claude-3-7-sonnet", provider: "OpenRouter", capabilities: { reasoning: true, tools: true, contextWindow: 200000 } },
-  { value: "anthropic/claude-opus-4.6", label: "OpenRouter / claude-opus-4.6", provider: "OpenRouter", capabilities: { reasoning: true, tools: true, contextWindow: 1000000 } },
-  { value: "deepseek/deepseek-r1", label: "OpenRouter / deepseek-r1", provider: "OpenRouter", capabilities: { reasoning: true, tools: true, contextWindow: 128000 } },
-];
-
 const TASK_ICONS: Record<string, string> = {
   agentic_planner: "🔍",
   lightweight_outline: "📝",
@@ -313,7 +300,7 @@ const TASK_TOOL_REQUIREMENTS: Record<string, boolean> = {
 
 export function ModelMatrixForm({ defaultTasks, initialConfigs, saveAllConfigs }: any) {
   const [isPending, startTransition] = useTransition();
-  const [flatModels, setFlatModels] = useState<ModelOption[]>(FALLBACK_MODELS);
+  const [flatModels, setFlatModels] = useState<ModelOption[]>([]);
   const [isFetchingModels, setIsFetchingModels] = useState(true);
 
   useEffect(() => {
@@ -321,9 +308,7 @@ export function ModelMatrixForm({ defaultTasks, initialConfigs, saveAllConfigs }
       setIsFetchingModels(true);
       try {
         const dynModels = await getDynamicModels();
-        if (dynModels && dynModels.length > 0) {
-          setFlatModels(dynModels);
-        }
+        setFlatModels(dynModels || []);
       } catch (e) {
         console.error("Failed to dynamically fetch models", e);
       } finally {
@@ -337,18 +322,20 @@ export function ModelMatrixForm({ defaultTasks, initialConfigs, saveAllConfigs }
     if (taskId === "image_gen") {
       return models.filter((m) => isImageModel(m.value, m.capabilities));
     }
-    return models;
+    return models.filter((m) => !isImageModel(m.value, m.capabilities));
   };
 
-  const groupedModels = React.useMemo(() => groupModels(flatModels), [flatModels]);
+  const groupedTextModels = React.useMemo(
+    () => groupModels(filterModelsForTask(flatModels, "text")),
+    [flatModels]
+  );
 
   const [configs, setConfigs] = useState(() => {
     const state: any = {};
     defaultTasks.forEach((task: any) => {
-      const isImgTask = task.id === "image_gen";
       const config = initialConfigs.find((c: any) => c.taskName === task.id) || {
-        primaryModelName: isImgTask ? "ag/gemini-3.1-flash-image" : "9router/gemini-2.5-flash",
-        fallbackModels: isImgTask ? ["ag/imagen-3"] : ["gemini-2.5-flash", "gpt-4o-mini"],
+        primaryModelName: "",
+        fallbackModels: [],
       };
       let fallbacks: string[] = [];
       if (Array.isArray(config.fallbackModels)) {
@@ -392,6 +379,7 @@ export function ModelMatrixForm({ defaultTasks, initialConfigs, saveAllConfigs }
     setConfigs((prev: any) => {
       const next = { ...prev };
       Object.keys(next).forEach((taskId) => {
+        if (taskId === "image_gen") return;
         next[taskId] = { ...next[taskId], primary: val, capabilities: caps ?? next[taskId].capabilities };
       });
       return next;
@@ -455,7 +443,11 @@ export function ModelMatrixForm({ defaultTasks, initialConfigs, saveAllConfigs }
               </>
             ) : (
               <>
-                <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                <span
+                  className={`inline-block w-1.5 h-1.5 rounded-full ${
+                    flatModels.length > 0 ? "bg-emerald-500" : "bg-destructive"
+                  }`}
+                />
                 {flatModels.length} models available
               </>
             )}
@@ -480,11 +472,11 @@ export function ModelMatrixForm({ defaultTasks, initialConfigs, saveAllConfigs }
       <div className="bg-muted/40 border border-border/80 rounded-xl p-3.5 flex items-center gap-3">
         <div className="flex items-center gap-2 shrink-0">
           <Zap className="w-4 h-4 text-amber-500" />
-          <span className="text-xs font-semibold text-foreground">Set Primary Model for All Tasks:</span>
+          <span className="text-xs font-semibold text-foreground">Set Primary Model for All Text Tasks:</span>
         </div>
         <div className="flex-1 max-w-sm">
           <ModelSelect
-            groups={groupedModels}
+            groups={groupedTextModels}
             value=""
             onChange={(val, caps) => setGlobalPrimaryModel(val, caps)}
             placeholder="Select model to apply globally…"

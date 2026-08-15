@@ -1,8 +1,10 @@
 import { db } from "@/lib/db";
+import { auth } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
 import { ModelMatrixForm } from "./components/ModelMatrixForm";
 import { ProviderConfigForm } from "./components/ProviderConfigForm";
 import { Separator } from "@/components/ui/separator";
+import { redirect } from "next/navigation";
 
 const defaultTasks = [
   { id: "agentic_planner", name: "Topic Research & Planning" },
@@ -13,6 +15,12 @@ const defaultTasks = [
 ];
 
 export default async function ModelsPage() {
+  const session = await auth();
+  const role = session?.user?.role;
+  if (!session?.user || (role !== "admin" && role !== "ADMIN")) {
+    redirect("/login");
+  }
+
   const configs = await db.modelRoutingConfig.findMany();
   const providers = await db.aIProvider.findMany({
     orderBy: { createdAt: "asc" },
@@ -22,6 +30,12 @@ export default async function ModelsPage() {
     newConfigs: Record<string, { primary: string; fallbacks: string[]; effort?: string; enableThinking?: boolean; capabilities?: any }>
   ) {
     "use server";
+
+    const session = await auth();
+    const role = session?.user?.role;
+    if (!session?.user || (role !== "admin" && role !== "ADMIN")) {
+      throw new Error("Unauthorized: Admin access required");
+    }
 
     for (const [taskId, config] of Object.entries(newConfigs)) {
       await db.modelRoutingConfig.upsert({

@@ -18,7 +18,7 @@ const PRESET_PROVIDERS = [
   { name: "OpenAI", baseUrl: "https://api.openai.com/v1", color: "bg-emerald-500" },
   { name: "Google", baseUrl: "https://generativelanguage.googleapis.com/v1beta", color: "bg-blue-500" },
   { name: "OpenRouter", baseUrl: "https://openrouter.ai/api/v1", color: "bg-violet-500" },
-  { name: "9Router", baseUrl: "https://9router.ai/v1", color: "bg-orange-500" },
+  { name: "9Router", baseUrl: "http://localhost:20128/v1", color: "bg-orange-500" },
   { name: "Custom", baseUrl: "", color: "bg-gray-500" },
 ];
 
