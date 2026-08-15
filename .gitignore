@@ -1,28 +1,21 @@
 ```
+# Backup files
+*.bak
+
 # Dependencies
 node_modules/
 
-# Build outputs
-dist/
-build/
-.next/
-out/
-
-# Environment variables
+# Environment
 .env
 .env.local
 .env.*
 
-# IDE files
+# Editors
 .vscode/
 .idea/
-*.swp
-*.swo
 
-# Logs
+# Logs and temp files
 *.log
-
-# Temporary files
 *.tmp
 
 # Python
@@ -30,51 +23,27 @@ __pycache__/
 *.pyc
 *.pyo
 *.pyd
-.Python
-env/
-venv/
-.venv/
-pip-log.txt
-pip-delete-this-directory.txt
-.tox/
-.coverage
-.coverage.*
-.cache
-nosetests.xml
-coverage.xml
-*.cover
-*.log
-.git/modules/
-.DS_Store
-*.swp
-*~
-.pytest_cache/
-.mypy_cache/
-.hypothesis/
 
-# Node.js
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-node_modules/
+# Build artifacts
 dist/
 build/
-.nyc_output
+*.o
+*.obj
+*.so
+*.a
+*.dll
+*.exe
+
+# Coverage
 coverage/
-.nyc_output/
-coverage/
+htmlcov/
+.coverage
 
-# Next.js
-.next/
-out/
-.next/cache/
+# Testing
+.pytest_cache/
+.mypy_cache/
 
-# TypeScript
-*.tsbuildinfo
-.next/
-out/
-
-# General
+# System
 .DS_Store
 Thumbs.db
 ```
