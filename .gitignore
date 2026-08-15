@@ -1,6 +1,11 @@
 ```
 # Dependencies
 node_modules/
+.pnpm-store/
+
+# Logs and temp files
+*.log
+*.tmp
 
 # Environment
 .env
@@ -9,7 +14,17 @@ node_modules/
 
 # Editors
 .vscode/
+.idea/
 
-# Logs
-*.log
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+venv/
+.venv/
+.env
+.env.local
+.env.*
 ```

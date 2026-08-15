@@ -1,3 +1,6 @@
+packages:
+  - '.'
+
 allowBuilds:
   '@parcel/watcher': true
   '@prisma/engines': true
@@ -9,6 +12,7 @@ allowBuilds:
   prisma: true
   sharp: true
   unrs-resolver: true
+
 onlyBuiltDependencies:
   - '@parcel/watcher'
   - '@prisma/engines'
