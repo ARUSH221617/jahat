@@ -19,6 +19,7 @@ export default async function PlannerPage() {
 
   return (
     <PlannerClient
+      currentDate={new Date().toISOString()}
       posts={posts.map((post) => ({
         id: post.id,
         topic: post.topic,

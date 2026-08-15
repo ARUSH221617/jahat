@@ -2,7 +2,7 @@
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -12,17 +12,28 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import {
-  Calendar,
-  Clock,
+  parseJalaliDateTime,
+  toJalaliDateInput,
+  toTimeInput,
+} from "@/lib/jalali-date";
+import {
+  AlertTriangle,
+  CalendarDays,
+  CheckCircle2,
+  CircleDashed,
+  Clock3,
   Edit3,
+  FileText,
   Loader2,
   RefreshCw,
   Rocket,
   Sparkles,
   Tag,
+  WandSparkles,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -45,75 +56,105 @@ export interface PlannerPost {
 
 interface PlannerClientProps {
   posts: PlannerPost[];
+  currentDate: string;
 }
 
 type TopAction = "research" | "publish-today" | null;
 type PostAction = "edit" | "rebuild" | "publish" | null;
 
+const jalaliDateFormatter = new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
+  timeZone: "Asia/Tehran",
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+});
+const jalaliShortDateFormatter = new Intl.DateTimeFormat(
+  "fa-IR-u-ca-persian",
+  { timeZone: "Asia/Tehran", day: "2-digit", month: "long" }
+);
+const timeFormatter = new Intl.DateTimeFormat("fa-IR", {
+  timeZone: "Asia/Tehran",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
 function getErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : "خطای پیش‌بینی‌نشده‌ای رخ داد.";
 }
 
-function toDateTimeLocal(isoDate: string): string {
-  const date = new Date(isoDate);
-  const localDate = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
-  return localDate.toISOString().slice(0, 16);
-}
-
-function StatusBadge({ status }: { status: string }) {
+function getStatusMeta(status: string) {
   switch (status) {
     case "PUBLISHED":
-      return (
-        <Badge className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20 hover:bg-emerald-500/20">
-          منتشر شده
-        </Badge>
-      );
+      return {
+        label: "منتشر شده",
+        icon: CheckCircle2,
+        badgeClass:
+          "border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
+        accentClass: "bg-emerald-500",
+      };
     case "GENERATING":
-      return (
-        <Badge className="bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20 hover:bg-amber-500/20 animate-pulse">
-          در حال تولید...
-        </Badge>
-      );
+      return {
+        label: "در حال تولید",
+        icon: Loader2,
+        badgeClass:
+          "border-amber-500/20 bg-amber-500/10 text-amber-700 dark:text-amber-300",
+        accentClass: "bg-amber-500",
+      };
     case "FAILED":
-      return (
-        <Badge className="bg-destructive/10 text-destructive border-destructive/20">
-          عملیات ناموفق
-        </Badge>
-      );
+      return {
+        label: "نیازمند بررسی",
+        icon: AlertTriangle,
+        badgeClass: "border-destructive/20 bg-destructive/10 text-destructive",
+        accentClass: "bg-destructive",
+      };
     default:
-      return (
-        <Badge variant="secondary" className="bg-muted text-muted-foreground">
-          برنامه‌ریزی شده
-        </Badge>
-      );
+      return {
+        label: "در صف انتشار",
+        icon: CircleDashed,
+        badgeClass: "border-primary/20 bg-primary/10 text-primary",
+        accentClass: "bg-primary",
+      };
   }
 }
 
-function PlannerPostCard({ post }: { post: PlannerPost }) {
+function StatusBadge({ status }: { status: string }) {
+  const meta = getStatusMeta(status);
+  const Icon = meta.icon;
+
+  return (
+    <Badge
+      variant="outline"
+      className={`h-7 gap-1.5 rounded-full px-2.5 font-medium ${meta.badgeClass}`}
+    >
+      <Icon
+        className={`h-3.5 w-3.5 ${status === "GENERATING" ? "animate-spin" : ""}`}
+      />
+      {meta.label}
+    </Badge>
+  );
+}
+
+function PlannerPostCard({ post, index }: { post: PlannerPost; index: number }) {
   const router = useRouter();
   const { toast } = useToast();
   const [loadingAction, setLoadingAction] = useState<PostAction>(null);
   const [editOpen, setEditOpen] = useState(false);
+  const [rebuildOpen, setRebuildOpen] = useState(false);
+  const [rebuildPrompt, setRebuildPrompt] = useState("");
   const [editValues, setEditValues] = useState(() => ({
     title: post.title,
     topic: post.topic,
     primaryKeyword: post.primaryKeyword,
-    scheduledFor: toDateTimeLocal(post.scheduledFor),
+    scheduledDate: toJalaliDateInput(post.scheduledFor),
+    scheduledTime: toTimeInput(post.scheduledFor),
   }));
 
   const scheduledDate = new Date(post.scheduledFor);
-  const formattedDate = scheduledDate.toLocaleDateString("fa-IR", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-  });
-  const formattedTime = scheduledDate.toLocaleTimeString("fa-IR", {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
   const isPublished = post.status === "PUBLISHED";
   const isGenerating = post.status === "GENERATING";
   const isBusy = loadingAction !== null || isGenerating;
+  const statusMeta = getStatusMeta(post.status);
 
   const showResult = (success: boolean, message: string) => {
     toast({
@@ -124,29 +165,45 @@ function PlannerPostCard({ post }: { post: PlannerPost }) {
   };
 
   const handleEditOpenChange = (open: boolean) => {
+    if (loadingAction === "edit") return;
     setEditOpen(open);
     if (open) {
       setEditValues({
         title: post.title,
         topic: post.topic,
         primaryKeyword: post.primaryKeyword,
-        scheduledFor: toDateTimeLocal(post.scheduledFor),
+        scheduledDate: toJalaliDateInput(post.scheduledFor),
+        scheduledTime: toTimeInput(post.scheduledFor),
       });
     }
   };
 
+  const handleRebuildOpenChange = (open: boolean) => {
+    if (loadingAction === "rebuild") return;
+    setRebuildOpen(open);
+    if (open) setRebuildPrompt("");
+  };
+
   const handleEdit = async () => {
+    const scheduledFor = parseJalaliDateTime(
+      editValues.scheduledDate,
+      editValues.scheduledTime
+    );
+    if (!scheduledFor) {
+      showResult(
+        false,
+        "تاریخ شمسی یا ساعت معتبر نیست. تاریخ را مانند ۱۴۰۵/۰۵/۲۴ وارد کنید."
+      );
+      return;
+    }
+
     setLoadingAction("edit");
     try {
-      const scheduledFor = new Date(editValues.scheduledFor);
-      if (Number.isNaN(scheduledFor.getTime())) {
-        showResult(false, "تاریخ و زمان انتخاب‌شده معتبر نیست.");
-        return;
-      }
-
       const result = await editScheduledPostAction({
         id: post.id,
-        ...editValues,
+        title: editValues.title,
+        topic: editValues.topic,
+        primaryKeyword: editValues.primaryKeyword,
         scheduledFor: scheduledFor.toISOString(),
       });
       showResult(result.success, result.message);
@@ -164,9 +221,12 @@ function PlannerPostCard({ post }: { post: PlannerPost }) {
   const handleRebuild = async () => {
     setLoadingAction("rebuild");
     try {
-      const result = await rebuildScheduledPostAction(post.id);
+      const result = await rebuildScheduledPostAction(post.id, rebuildPrompt);
       showResult(result.success, result.message);
-      if (result.success) router.refresh();
+      if (result.success) {
+        setRebuildOpen(false);
+        router.refresh();
+      }
     } catch (error) {
       showResult(false, getErrorMessage(error));
     } finally {
@@ -189,93 +249,111 @@ function PlannerPostCard({ post }: { post: PlannerPost }) {
 
   return (
     <>
-      <Card className="overflow-hidden border border-border/60 shadow-sm hover:shadow-md transition-shadow">
-        <CardHeader className="bg-muted/30 pb-4 border-b border-border/40">
-          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-            <div className="space-y-1">
-              <div className="flex items-center gap-2 text-xs font-mono text-muted-foreground">
-                <Clock className="h-3.5 w-3.5 text-primary" />
-                <span>{formattedDate} - ساعت {formattedTime}</span>
+      <Card className="group relative overflow-hidden border-border/60 bg-card/80 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/20 hover:shadow-lg hover:shadow-primary/5">
+        <span
+          aria-hidden="true"
+          className={`absolute inset-y-0 right-0 w-1 ${statusMeta.accentClass}`}
+        />
+        <CardContent className="p-0">
+          <div className="grid gap-0 lg:grid-cols-[150px_minmax(0,1fr)_auto]">
+            <div className="flex items-center gap-3 border-b border-border/50 bg-muted/25 px-5 py-4 lg:flex-col lg:items-start lg:justify-center lg:border-b-0 lg:border-l">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-background text-sm font-black text-primary shadow-sm ring-1 ring-border/60">
+                {(index + 1).toLocaleString("fa-IR", {
+                  minimumIntegerDigits: 2,
+                })}
               </div>
-              <CardTitle className="text-base font-semibold text-foreground pt-1">
-                موضوع: «{post.topic}»
-              </CardTitle>
-              <p className="text-xs text-muted-foreground">{post.title}</p>
+              <div className="min-w-0">
+                <p className="text-sm font-bold text-foreground">
+                  {jalaliShortDateFormatter.format(scheduledDate)}
+                </p>
+                <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <Clock3 className="h-3.5 w-3.5" />
+                  ساعت {timeFormatter.format(scheduledDate)}
+                </p>
+              </div>
             </div>
 
-            <StatusBadge status={post.status} />
-          </div>
-        </CardHeader>
+            <div className="min-w-0 space-y-3 px-5 py-5 sm:px-6">
+              <div className="flex flex-wrap items-center gap-2">
+                <StatusBadge status={post.status} />
+                <span className="text-xs text-muted-foreground">
+                  {jalaliDateFormatter.format(scheduledDate)}
+                </span>
+              </div>
+              <div className="space-y-1.5">
+                <h2 className="text-base font-bold leading-7 text-foreground sm:text-lg">
+                  {post.title}
+                </h2>
+                <p className="line-clamp-2 text-sm leading-6 text-muted-foreground">
+                  {post.topic}
+                </p>
+              </div>
+              <div className="flex w-fit max-w-full items-center gap-2 rounded-lg bg-primary/5 px-3 py-1.5 text-xs text-muted-foreground ring-1 ring-primary/10">
+                <Tag className="h-3.5 w-3.5 shrink-0 text-primary" />
+                <span className="shrink-0">کلیدواژه:</span>
+                <span className="truncate font-semibold text-primary">
+                  {post.primaryKeyword}
+                </span>
+              </div>
+            </div>
 
-        <CardContent className="pt-4 pb-4 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 text-xs">
-          <div className="flex items-center gap-1.5 bg-background px-3 py-1.5 rounded-md border border-border/50 text-muted-foreground">
-            <Tag className="h-3.5 w-3.5 text-primary" />
-            <span className="font-medium text-foreground">کلیدواژه اصلی:</span>
-            <code className="font-mono text-primary font-semibold">
-              {post.primaryKeyword}
-            </code>
-          </div>
-
-          <div className="flex items-center gap-2 w-full md:w-auto justify-end pt-2 md:pt-0 border-t md:border-t-0 border-border/40">
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-8 text-xs gap-1 hover:bg-muted"
-              onClick={() => handleEditOpenChange(true)}
-              disabled={isBusy}
-            >
-              <Edit3 className="h-3.5 w-3.5" />
-              ویرایش
-            </Button>
-
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-8 text-xs gap-1 border-border/60"
-              onClick={handleRebuild}
-              disabled={isBusy || isPublished}
-            >
-              {loadingAction === "rebuild" ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
+            <div className="flex items-center gap-2 border-t border-border/50 bg-muted/10 px-5 py-4 lg:w-44 lg:flex-col lg:justify-center lg:border-t-0 lg:border-r">
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-9 flex-1 gap-1.5 lg:w-full lg:flex-none"
+                onClick={() => handleEditOpenChange(true)}
+                disabled={isBusy}
+              >
+                <Edit3 className="h-3.5 w-3.5" />
+                ویرایش
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-9 flex-1 gap-1.5 lg:w-full lg:flex-none"
+                onClick={() => handleRebuildOpenChange(true)}
+                disabled={isBusy || isPublished}
+              >
                 <RefreshCw className="h-3.5 w-3.5" />
-              )}
-              {loadingAction === "rebuild" ? "در حال بازتولید..." : "بازتولید"}
-            </Button>
-
-            <Button
-              size="sm"
-              className="h-8 text-xs gap-1 bg-primary text-primary-foreground hover:bg-primary/90"
-              onClick={handlePublish}
-              disabled={isBusy || isPublished}
-            >
-              {loadingAction === "publish" || isGenerating ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <Rocket className="h-3.5 w-3.5" />
-              )}
-              {loadingAction === "publish" || isGenerating
-                ? "در حال انتشار..."
-                : "انتشار فوری"}
-            </Button>
+                بازتولید
+              </Button>
+              <Button
+                size="sm"
+                className="h-9 flex-1 gap-1.5 lg:w-full lg:flex-none"
+                onClick={handlePublish}
+                disabled={isBusy || isPublished}
+              >
+                {loadingAction === "publish" || isGenerating ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Rocket className="h-3.5 w-3.5" />
+                )}
+                {loadingAction === "publish" || isGenerating
+                  ? "در حال انتشار"
+                  : "انتشار فوری"}
+              </Button>
+            </div>
           </div>
         </CardContent>
       </Card>
 
       <Dialog open={editOpen} onOpenChange={handleEditOpenChange}>
-        <DialogContent dir="rtl" className="text-right sm:max-w-xl">
+        <DialogContent dir="rtl" className="text-right sm:max-w-2xl">
           <DialogHeader className="text-right sm:text-right">
+            <div className="mb-2 flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
+              <Edit3 className="h-5 w-5" />
+            </div>
             <DialogTitle>ویرایش پست برنامه‌ریزی‌شده</DialogTitle>
             <DialogDescription>
-              اطلاعات موضوع، کلیدواژه و زمان انتشار را ویرایش کنید.
+              اطلاعات محتوا و زمان انتشار را ویرایش کنید. تاریخ انتشار بر اساس
+              تقویم شمسی است.
             </DialogDescription>
           </DialogHeader>
 
-          <div className="grid gap-4 py-2">
-            <div className="space-y-1.5">
-              <label htmlFor={`title-${post.id}`} className="text-xs font-medium">
-                عنوان
-              </label>
+          <div className="grid gap-5 py-2">
+            <div className="space-y-2">
+              <Label htmlFor={`title-${post.id}`}>عنوان مقاله</Label>
               <Input
                 id={`title-${post.id}`}
                 value={editValues.title}
@@ -289,12 +367,11 @@ function PlannerPostCard({ post }: { post: PlannerPost }) {
               />
             </div>
 
-            <div className="space-y-1.5">
-              <label htmlFor={`topic-${post.id}`} className="text-xs font-medium">
-                موضوع
-              </label>
+            <div className="space-y-2">
+              <Label htmlFor={`topic-${post.id}`}>شرح موضوع</Label>
               <Textarea
                 id={`topic-${post.id}`}
+                rows={4}
                 value={editValues.topic}
                 onChange={(event) =>
                   setEditValues((current) => ({
@@ -306,39 +383,55 @@ function PlannerPostCard({ post }: { post: PlannerPost }) {
               />
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <label
-                  htmlFor={`keyword-${post.id}`}
-                  className="text-xs font-medium"
-                >
-                  کلیدواژه اصلی
-                </label>
-                <Input
-                  id={`keyword-${post.id}`}
-                  value={editValues.primaryKeyword}
-                  onChange={(event) =>
-                    setEditValues((current) => ({
-                      ...current,
-                      primaryKeyword: event.target.value,
-                    }))
-                  }
-                  disabled={loadingAction === "edit"}
-                />
-              </div>
+            <div className="space-y-2">
+              <Label htmlFor={`keyword-${post.id}`}>کلیدواژه اصلی</Label>
+              <Input
+                id={`keyword-${post.id}`}
+                value={editValues.primaryKeyword}
+                onChange={(event) =>
+                  setEditValues((current) => ({
+                    ...current,
+                    primaryKeyword: event.target.value,
+                  }))
+                }
+                disabled={loadingAction === "edit"}
+              />
+            </div>
 
-              <div className="space-y-1.5">
-                <label htmlFor={`date-${post.id}`} className="text-xs font-medium">
-                  تاریخ و زمان انتشار
-                </label>
+            <div className="grid grid-cols-[minmax(0,1fr)_110px] gap-3">
+              <div className="space-y-2">
+                <Label htmlFor={`date-${post.id}`}>تاریخ شمسی (جلالی)</Label>
+                <div className="relative">
+                  <CalendarDays className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    id={`date-${post.id}`}
+                    dir="ltr"
+                    inputMode="numeric"
+                    className="pr-9 text-left tabular-nums"
+                    placeholder="۱۴۰۵/۰۵/۲۴"
+                    value={editValues.scheduledDate}
+                    onChange={(event) =>
+                      setEditValues((current) => ({
+                        ...current,
+                        scheduledDate: event.target.value,
+                      }))
+                    }
+                    disabled={loadingAction === "edit"}
+                  />
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor={`time-${post.id}`}>ساعت</Label>
                 <Input
-                  id={`date-${post.id}`}
-                  type="datetime-local"
-                  value={editValues.scheduledFor}
+                  id={`time-${post.id}`}
+                  type="time"
+                  dir="ltr"
+                  className="text-left tabular-nums"
+                  value={editValues.scheduledTime}
                   onChange={(event) =>
                     setEditValues((current) => ({
                       ...current,
-                      scheduledFor: event.target.value,
+                      scheduledTime: event.target.value,
                     }))
                   }
                   disabled={loadingAction === "edit"}
@@ -349,15 +442,73 @@ function PlannerPostCard({ post }: { post: PlannerPost }) {
 
           <DialogFooter className="gap-2 sm:justify-start">
             <Button onClick={handleEdit} disabled={loadingAction === "edit"}>
-              {loadingAction === "edit" && (
+              {loadingAction === "edit" ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <CheckCircle2 className="h-4 w-4" />
               )}
               {loadingAction === "edit" ? "در حال ذخیره..." : "ذخیره تغییرات"}
             </Button>
             <Button
               variant="outline"
-              onClick={() => setEditOpen(false)}
+              onClick={() => handleEditOpenChange(false)}
               disabled={loadingAction === "edit"}
+            >
+              انصراف
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={rebuildOpen} onOpenChange={handleRebuildOpenChange}>
+        <DialogContent dir="rtl" className="text-right sm:max-w-xl">
+          <DialogHeader className="text-right sm:text-right">
+            <div className="mb-2 flex h-11 w-11 items-center justify-center rounded-xl bg-violet-500/10 text-violet-600 dark:text-violet-300">
+              <WandSparkles className="h-5 w-5" />
+            </div>
+            <DialogTitle>بازتولید برنامه این پست</DialogTitle>
+            <DialogDescription>
+              در صورت نیاز، راهنمای بیشتری برای مدل بنویسید. خالی گذاشتن این
+              بخش باعث بازتولید خودکار بر اساس اطلاعات فعلی می‌شود.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-2 py-2">
+            <div className="flex items-center justify-between gap-3">
+              <Label htmlFor={`rebuild-prompt-${post.id}`}>پرامپت اختیاری</Label>
+              <span className="text-xs text-muted-foreground" aria-live="polite">
+                {rebuildPrompt.length.toLocaleString("fa-IR")} / ۴۰۰۰
+              </span>
+            </div>
+            <Textarea
+              id={`rebuild-prompt-${post.id}`}
+              rows={6}
+              maxLength={4000}
+              placeholder="مثلاً: عنوان رسمی‌تر باشد و کلیدواژه روی کنکور ریاضی تمرکز کند..."
+              value={rebuildPrompt}
+              onChange={(event) => setRebuildPrompt(event.target.value)}
+              disabled={loadingAction === "rebuild"}
+              autoFocus
+            />
+            <p className="text-xs leading-5 text-muted-foreground">
+              عنوان، موضوع و کلیدواژه فعلی به‌صورت خودکار همراه این پرامپت برای
+              مدل ارسال می‌شوند.
+            </p>
+          </div>
+
+          <DialogFooter className="gap-2 sm:justify-start">
+            <Button onClick={handleRebuild} disabled={loadingAction === "rebuild"}>
+              {loadingAction === "rebuild" ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <RefreshCw className="h-4 w-4" />
+              )}
+              {loadingAction === "rebuild" ? "در حال بازتولید..." : "شروع بازتولید"}
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => handleRebuildOpenChange(false)}
+              disabled={loadingAction === "rebuild"}
             >
               انصراف
             </Button>
@@ -368,10 +519,21 @@ function PlannerPostCard({ post }: { post: PlannerPost }) {
   );
 }
 
-export function PlannerClient({ posts }: PlannerClientProps) {
+export function PlannerClient({ posts, currentDate }: PlannerClientProps) {
   const router = useRouter();
   const { toast } = useToast();
   const [loadingAction, setLoadingAction] = useState<TopAction>(null);
+  const stats = posts.reduce(
+    (result, post) => {
+      result.total += 1;
+      if (post.status === "PUBLISHED") result.published += 1;
+      else if (post.status === "GENERATING") result.generating += 1;
+      else if (post.status === "FAILED") result.failed += 1;
+      else result.pending += 1;
+      return result;
+    },
+    { total: 0, pending: 0, published: 0, generating: 0, failed: 0 }
+  );
 
   const runTopAction = async (
     action: Exclude<TopAction, null>,
@@ -400,72 +562,178 @@ export function PlannerClient({ posts }: PlannerClientProps) {
   const isTopActionRunning = loadingAction !== null;
 
   return (
-    <div className="p-6 max-w-6xl mx-auto space-y-8 font-sans text-right" dir="rtl">
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-card p-6 rounded-xl border border-border/60 shadow-sm">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <span className="p-2 bg-primary/10 text-primary rounded-lg">
-              <Calendar className="h-5 w-5" />
-            </span>
-            <h1 className="text-2xl font-bold tracking-tight text-foreground">
-              برنامه‌ریزی و تقویم محتوایی
-            </h1>
-          </div>
-          <p className="text-sm text-muted-foreground pr-9">
-            مدیریت برنامه‌ریزی هوشمند، تحقیق ترندها و زمان‌بندی خودکار انتشار مقالات آموزشی
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3 self-end md:self-auto">
-          <Button
-            variant="outline"
-            className="gap-2 border-border/80 hover:bg-muted/50 text-xs"
-            onClick={() => runTopAction("research", researchWeeklyPlanAction)}
-            disabled={isTopActionRunning}
-          >
-            {loadingAction === "research" ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Sparkles className="h-4 w-4 text-accent" />
-            )}
-            {loadingAction === "research"
-              ? "در حال تحقیق و برنامه‌ریزی..."
-              : "تحقیق ترندها و تولید هفتگی"}
-          </Button>
-
-          <Button
-            className="gap-2 bg-primary text-primary-foreground hover:bg-primary/90 text-xs font-medium"
-            onClick={() => runTopAction("publish-today", publishTodayAction)}
-            disabled={isTopActionRunning}
-          >
-            {loadingAction === "publish-today" ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Rocket className="h-4 w-4" />
-            )}
-            {loadingAction === "publish-today"
-              ? "در حال انتشار پست امروز..."
-              : "انتشار خودکار پست امروز"}
-          </Button>
-        </div>
-      </div>
-
-      <div className="space-y-4">
-        {posts.length === 0 ? (
-          <Card className="p-12 text-center border-dashed border-2 border-border/60 bg-card/50">
-            <div className="max-w-md mx-auto space-y-4">
-              <div className="p-4 bg-muted inline-block rounded-full">
-                <Calendar className="h-8 w-8 text-muted-foreground" />
-              </div>
-              <h3 className="text-lg font-semibold">هیچ پستی برنامه‌ریزی نشده است</h3>
-              <p className="text-sm text-muted-foreground">
-                برای تحلیل ترندهای آموزشی روز و ایجاد خودکار جدول محتوایی ۷ روز آینده، روی دکمه «تحقیق ترندها» کلیک کنید.
+    <main
+      className="mx-auto max-w-7xl space-y-6 p-4 text-right font-sans sm:p-6 lg:p-8"
+      dir="rtl"
+    >
+      <section className="relative overflow-hidden rounded-2xl border border-primary/15 bg-gradient-to-bl from-primary/10 via-card to-card p-5 shadow-sm sm:p-7">
+        <div
+          aria-hidden="true"
+          className="absolute -left-16 -top-20 h-52 w-52 rounded-full bg-primary/10 blur-3xl"
+        />
+        <div className="relative flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
+          <div className="max-w-2xl space-y-3">
+            <div className="flex items-center gap-2 text-xs font-semibold text-primary">
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-sm">
+                <CalendarDays className="h-4 w-4" />
+              </span>
+              مرکز فرمان محتوای جهت
+            </div>
+            <div>
+              <h1 className="text-2xl font-black tracking-tight text-foreground sm:text-3xl">
+                تقویم محتوایی
+              </h1>
+              <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">
+                از تحقیق ترند تا انتشار، برنامه هفتگی مقالات را در یک نمای شفاف
+                مدیریت کنید.
               </p>
             </div>
+            <p className="flex items-center gap-2 text-xs text-muted-foreground">
+              <CalendarDays className="h-3.5 w-3.5" />
+              امروز {jalaliDateFormatter.format(new Date(currentDate))}
+            </p>
+          </div>
+
+          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+            <Button
+              variant="outline"
+              className="h-11 gap-2 bg-background/70 px-4 backdrop-blur-sm"
+              onClick={() => runTopAction("research", researchWeeklyPlanAction)}
+              disabled={isTopActionRunning}
+            >
+              {loadingAction === "research" ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Sparkles className="h-4 w-4 text-violet-500" />
+              )}
+              {loadingAction === "research"
+                ? "در حال تحقیق و برنامه‌ریزی..."
+                : "تحقیق و تولید برنامه هفتگی"}
+            </Button>
+            <Button
+              className="h-11 gap-2 px-4 shadow-sm shadow-primary/20"
+              onClick={() => runTopAction("publish-today", publishTodayAction)}
+              disabled={isTopActionRunning}
+            >
+              {loadingAction === "publish-today" ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Rocket className="h-4 w-4" />
+              )}
+              {loadingAction === "publish-today"
+                ? "در حال انتشار پست امروز..."
+                : "انتشار پست امروز"}
+            </Button>
+          </div>
+        </div>
+      </section>
+
+      <section
+        aria-label="خلاصه وضعیت برنامه"
+        className="grid grid-cols-2 gap-3 lg:grid-cols-4"
+      >
+        <SummaryCard label="کل برنامه" value={stats.total} icon={FileText} />
+        <SummaryCard
+          label="در صف انتشار"
+          value={stats.pending}
+          icon={CircleDashed}
+          iconClass="text-blue-500"
+        />
+        <SummaryCard
+          label="در حال پردازش"
+          value={stats.generating}
+          icon={Loader2}
+          iconClass={
+            stats.generating
+              ? "animate-spin text-amber-500"
+              : "text-amber-500"
+          }
+        />
+        <SummaryCard
+          label="منتشرشده"
+          value={stats.published}
+          icon={CheckCircle2}
+          iconClass="text-emerald-500"
+          note={
+            stats.failed > 0
+              ? `${stats.failed.toLocaleString("fa-IR")} ناموفق`
+              : undefined
+          }
+        />
+      </section>
+
+      <section className="space-y-4">
+        <div className="flex items-end justify-between gap-4 px-1">
+          <div>
+            <h2 className="text-lg font-bold text-foreground">برنامه انتشار</h2>
+            <p className="mt-1 text-xs text-muted-foreground">
+              زمان‌ها بر اساس تقویم جلالی نمایش داده می‌شوند.
+            </p>
+          </div>
+          <Badge variant="secondary" className="rounded-full px-3 py-1">
+            {stats.total.toLocaleString("fa-IR")} پست
+          </Badge>
+        </div>
+
+        {posts.length === 0 ? (
+          <Card className="border-2 border-dashed border-border/70 bg-card/50">
+            <CardContent className="flex flex-col items-center px-6 py-16 text-center">
+              <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-muted text-muted-foreground">
+                <CalendarDays className="h-8 w-8" />
+              </div>
+              <h3 className="mt-5 text-lg font-bold">تقویم هنوز خالی است</h3>
+              <p className="mt-2 max-w-md text-sm leading-6 text-muted-foreground">
+                با تحقیق ترندها، یک برنامه محتوایی هفت‌روزه بسازید و سپس هر پست
+                را پیش از انتشار بازبینی کنید.
+              </p>
+              <Button
+                className="mt-6 gap-2"
+                onClick={() => runTopAction("research", researchWeeklyPlanAction)}
+                disabled={isTopActionRunning}
+              >
+                {loadingAction === "research" ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Sparkles className="h-4 w-4" />
+                )}
+                ساخت برنامه هفتگی
+              </Button>
+            </CardContent>
           </Card>
         ) : (
-          posts.map((post) => <PlannerPostCard key={post.id} post={post} />)
+          <div className="space-y-3">
+            {posts.map((post, index) => (
+              <PlannerPostCard key={post.id} post={post} index={index} />
+            ))}
+          </div>
         )}
+      </section>
+    </main>
+  );
+}
+
+function SummaryCard({
+  label,
+  value,
+  icon: Icon,
+  iconClass = "text-primary",
+  note,
+}: {
+  label: string;
+  value: number;
+  icon: typeof FileText;
+  iconClass?: string;
+  note?: string;
+}) {
+  return (
+    <div className="rounded-xl border border-border/60 bg-card p-4 shadow-sm">
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-xs font-medium text-muted-foreground">{label}</p>
+        <Icon className={`h-4 w-4 ${iconClass}`} />
+      </div>
+      <div className="mt-2 flex items-end justify-between gap-2">
+        <p className="text-2xl font-black">{value.toLocaleString("fa-IR")}</p>
+        {note ? <span className="text-xs text-destructive">{note}</span> : null}
       </div>
     </div>
   );

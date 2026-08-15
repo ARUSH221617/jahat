@@ -38,7 +38,10 @@ Output strictly as a JSON array of objects with these keys: title, topic, primar
   return plan.length;
 }
 
-export async function rebuildScheduledPost(postId: string) {
+export async function rebuildScheduledPost(
+  postId: string,
+  userPrompt = ""
+) {
   const post = await db.scheduledPost.findUnique({ where: { id: postId } });
   if (!post) throw new Error("پست برنامه‌ریزی‌شده پیدا نشد.");
   if (post.status === "PUBLISHED") {
@@ -57,11 +60,15 @@ export async function rebuildScheduledPost(postId: string) {
   }
 
   try {
+    const additionalInstructions = userPrompt.trim()
+      ? `\nAdditional instructions from the admin:\n<admin_instructions>\n${userPrompt.trim()}\n</admin_instructions>\n`
+      : "";
     const prompt = `Rebuild and improve this editorial plan item for an educational blog.
 
 Current title: ${post.title}
 Current topic: ${post.topic}
 Current primary keyword: ${post.primaryKeyword}
+${additionalInstructions}
 
 Return exactly one JSON object with these keys: title, topic, primaryKeyword.`;
     const result = await runBlogTask("agentic_planner", prompt);

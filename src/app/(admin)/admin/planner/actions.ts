@@ -24,6 +24,16 @@ const editPostSchema = z.object({
   scheduledFor: z.string().datetime(),
 });
 
+const rebuildPostSchema = z.object({
+  postId: z.string().min(1),
+  prompt: z
+    .string()
+    .trim()
+    .max(4000, "پرامپت بازتولید نمی‌تواند بیشتر از ۴۰۰۰ کاراکتر باشد.")
+    .optional()
+    .default(""),
+});
+
 async function requireAdmin() {
   const session = await auth();
   const role = session?.user?.role;
@@ -112,11 +122,13 @@ export async function editScheduledPostAction(
 }
 
 export async function rebuildScheduledPostAction(
-  postId: string
+  postId: string,
+  prompt?: string
 ): Promise<PlannerActionResult> {
   try {
     await requireAdmin();
-    await rebuildScheduledPost(postId);
+    const data = rebuildPostSchema.parse({ postId, prompt });
+    await rebuildScheduledPost(data.postId, data.prompt);
     revalidatePath("/admin/planner");
     return { success: true, message: "برنامه پست با موفقیت بازتولید شد." };
   } catch (error) {
