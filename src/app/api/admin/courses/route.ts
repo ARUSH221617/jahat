@@ -1,0 +1,530 @@
+import { NextRequest, NextResponse } from "next/server";
+import { db } from "@/lib/db";
+import { courseSchema, courseUpdateSchema } from "@/lib/validations";
+import { generateSlug } from "@/lib/utils";
+
+export async function GET(request: NextRequest) {
+  try {
+    // Verify admin session
+    const userRole = request.headers.get("x-user-role");
+
+    if (!userRole) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const { searchParams } = new URL(request.url);
+    const id = searchParams.get("id");
+    if (id) {
+      const course = await db.course.findUnique({
+        where: { id },
+        include: {
+          product: true,
+          instructor: true,
+          level: true,
+          grade: true,
+          category: true,
+          chapters: {
+            include: {
+              lessons: {
+                orderBy: { order: "asc" }
+              }
+            },
+            orderBy: { order: "asc" }
+          }
+        },
+      });
+      if (!course) {
+        return NextResponse.json({ error: "Course not found" }, { status: 404 });
+      }
+      const currencySetting = await db.setting.findUnique({
+        where: { key: "currency" }
+      });
+      const currency = currencySetting?.value || "IRR";
+      return NextResponse.json({
+        id: course.id,
+        productId: course.productId,
+        title: course.product.title,
+        slug: course.product.slug,
+        description: course.product.description,
+        price: course.product.price,
+        thumbnail: course.product.thumbnail,
+        duration: course.duration,
+        grade: course.grade?.name || null,
+        gradeId: course.gradeId || "",
+        instructorId: course.instructorId,
+        instructor: course.instructor,
+        category: course.category?.name || "Unknown",
+        categoryId: course.categoryId || "",
+        level: course.level.name,
+        levelId: course.level.id,
+        targetAudience: course.targetAudience,
+        features: course.features,
+        videoUrl: course.videoUrl,
+        gallery: course.gallery,
+        selectedComments: course.selectedComments,
+        ratingMode: course.ratingMode,
+        manualRating: course.manualRating,
+        chapters: course.chapters,
+        currency,
+        createdAt: course.product.createdAt,
+        updatedAt: course.product.updatedAt,
+      });
+    }
+
+    const page = parseInt(searchParams.get("page") || "1");
+    const limit = parseInt(searchParams.get("limit") || "10");
+    const search = searchParams.get("search") || "";
+
+    const skip = (page - 1) * limit;
+
+    // Get courses with optional search on the product parent
+    const courses = await db.course.findMany({
+      where: {
+        product: {
+          OR: [
+            { title: { contains: search } },
+            { description: { contains: search } },
+          ],
+        }
+      },
+      skip,
+      take: limit,
+      orderBy: { product: { createdAt: "desc" } },
+      include: {
+        product: true,
+        instructor: true,
+        level: true,
+        grade: true,
+        category: true,
+      },
+    });
+
+    // Get total count for pagination
+    const totalCount = await db.course.count({
+      where: {
+        product: {
+          OR: [
+            { title: { contains: search } },
+            { description: { contains: search } },
+          ],
+        }
+      },
+    });
+
+    const currencySetting = await db.setting.findUnique({
+      where: { key: "currency" }
+    });
+    const currency = currencySetting?.value || "IRR";
+
+    const mappedCourses = courses.map(c => ({
+      id: c.id,
+      productId: c.productId,
+      title: c.product.title,
+      slug: c.product.slug,
+      description: c.product.description,
+      price: c.product.price,
+      thumbnail: c.product.thumbnail,
+      duration: c.duration,
+      grade: c.grade?.name || null,
+      gradeId: c.gradeId || "",
+      instructorId: c.instructorId,
+      instructor: c.instructor,
+      category: c.category?.name || "Unknown",
+      categoryId: c.categoryId || "",
+      level: c.level.name,
+      levelId: c.level.id,
+      currency,
+      createdAt: c.product.createdAt,
+      updatedAt: c.product.updatedAt,
+    }));
+
+    return NextResponse.json({
+      courses: mappedCourses,
+      pagination: {
+        page,
+        limit,
+        totalCount,
+        totalPages: Math.ceil(totalCount / limit),
+      },
+    });
+  } catch (error) {
+    console.error("Error fetching courses:", error);
+    return NextResponse.json({ error: "Failed to fetch courses" }, { status: 500 });
+  }
+}
+
+export async function POST(request: NextRequest) {
+  try {
+    // Verify admin session
+    const userRole = request.headers.get("x-user-role");
+
+    if (!userRole) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const body = await request.json();
+
+    const result = courseSchema.safeParse(body);
+    if (!result.success) {
+      return new Response(
+        JSON.stringify({ error: "Validation failed", details: result.error.format() }),
+        {
+          status: 400,
+          headers: { "Content-Type": "application/json" },
+        }
+      );
+    }
+
+    const {
+      title,
+      description,
+      slug: rawSlug,
+      instructorId,
+      price,
+      categoryId,
+      levelId,
+      duration,
+      gradeId,
+      thumbnail,
+      targetAudience,
+      features,
+      videoUrl,
+      gallery,
+      selectedComments,
+      ratingMode,
+      manualRating,
+      chapters
+    } = result.data;
+
+    // Generate slug from title if not provided
+    const slug = rawSlug?.trim()
+      ? rawSlug.trim()
+      : generateSlug(title);
+
+    // 1. Create parent Product
+    const product = await db.product.create({
+      data: {
+        title,
+        slug,
+        description,
+        price,
+        thumbnail: thumbnail || "",
+        type: "COURSE",
+      }
+    });
+
+    // 2. Create Course subtype record
+    const course = await db.course.create({
+      data: {
+        duration,
+        instructorId,
+        levelId,
+        productId: product.id,
+        gradeId: gradeId || null,
+        categoryId: categoryId || null,
+        targetAudience: targetAudience || null,
+        features: features ? JSON.parse(JSON.stringify(features)) : null,
+        videoUrl: videoUrl || null,
+        gallery: gallery ? JSON.parse(JSON.stringify(gallery)) : null,
+        selectedComments: selectedComments ? JSON.parse(JSON.stringify(selectedComments)) : null,
+        ratingMode: ratingMode || "approved_comments",
+        manualRating: manualRating !== undefined ? manualRating : 5.0,
+      },
+      include: {
+        product: true,
+        instructor: true,
+        level: true,
+        grade: true,
+        category: true,
+      }
+    });
+
+    // 3. Create Chapters and Lessons if provided
+    if (chapters && Array.isArray(chapters)) {
+      for (const ch of chapters) {
+        const createdChapter = await db.courseChapter.create({
+          data: {
+            title: ch.title,
+            description: ch.description || null,
+            order: ch.order || 0,
+            courseId: course.id,
+          }
+        });
+
+        if (ch.lessons && Array.isArray(ch.lessons)) {
+          for (const les of ch.lessons) {
+            await db.courseLesson.create({
+              data: {
+                title: les.title,
+                description: les.description || null,
+                thumbnailImage: les.thumbnailImage || null,
+                videoUrl: les.videoUrl || null,
+                duration: les.duration || 0,
+                order: les.order || 0,
+                chapterId: createdChapter.id,
+              }
+            });
+          }
+        }
+      }
+    }
+
+    const currencySetting = await db.setting.findUnique({ where: { key: "currency" } });
+    const currency = currencySetting?.value || "IRR";
+
+    const mappedCourse = {
+      id: course.id,
+      title: course.product.title,
+      slug: course.product.slug,
+      description: course.product.description,
+      price: course.product.price,
+      thumbnail: course.product.thumbnail,
+      duration: course.duration,
+      grade: course.grade?.name || null,
+      gradeId: course.gradeId || "",
+      instructorId: course.instructorId,
+      instructor: course.instructor,
+      category: course.category?.name || "Unknown",
+      categoryId: course.categoryId || "",
+      level: course.level.name,
+      levelId: course.level.id,
+      currency,
+      createdAt: course.product.createdAt,
+      updatedAt: course.product.updatedAt,
+    };
+
+    return new Response(JSON.stringify(mappedCourse), {
+      status: 201,
+      headers: { "Content-Type": "application/json" },
+    });
+  } catch (error) {
+    console.error("Error creating course:", error);
+    return new Response(JSON.stringify({ error: "Failed to create course" }), {
+      status: 500,
+      headers: { "Content-Type": "application/json" },
+    });
+  }
+}
+
+export async function PUT(request: NextRequest) {
+  try {
+    // Verify admin session
+    const userRole = request.headers.get("x-user-role");
+
+    if (!userRole) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const body = await request.json();
+
+    const result = courseUpdateSchema.safeParse(body);
+    if (!result.success) {
+       return new Response(
+        JSON.stringify({ error: "Validation failed", details: result.error.format() }),
+        {
+          status: 400,
+          headers: { "Content-Type": "application/json" },
+        }
+      );
+    }
+
+    const {
+      id,
+      title,
+      description,
+      slug: rawSlug,
+      instructorId,
+      price,
+      categoryId,
+      levelId,
+      duration,
+      gradeId,
+      thumbnail,
+      targetAudience,
+      features,
+      videoUrl,
+      gallery,
+      selectedComments,
+      ratingMode,
+      manualRating,
+      chapters
+    } = result.data;
+
+    // Fetch existing course to get productId and current product details
+    const existingCourse = await db.course.findUnique({
+      where: { id },
+      include: { product: true }
+    });
+
+    if (!existingCourse) {
+      return new Response(JSON.stringify({ error: "Course not found" }), {
+        status: 404,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+
+    // Generate slug if empty or missing, using new title or existing title
+    const slug = rawSlug?.trim()
+      ? rawSlug.trim()
+      : generateSlug(title || existingCourse.product.title);
+
+    // 1. Update parent Product
+    await db.product.update({
+      where: { id: existingCourse.productId },
+      data: {
+        title: title || undefined,
+        slug: slug || undefined,
+        description: description || undefined,
+        price: price !== undefined ? price : undefined,
+        thumbnail: thumbnail || undefined,
+      }
+    });
+
+    // 2. Update Course subtype
+    const updatedCourse = await db.course.update({
+      where: { id },
+      data: {
+        instructorId: instructorId || undefined,
+        levelId: levelId || undefined,
+        duration: duration || undefined,
+        gradeId: gradeId !== undefined ? (gradeId || null) : undefined,
+        categoryId: categoryId !== undefined ? (categoryId || null) : undefined,
+        targetAudience: targetAudience !== undefined ? targetAudience : undefined,
+        features: features !== undefined ? (features ? JSON.parse(JSON.stringify(features)) : null) : undefined,
+        videoUrl: videoUrl !== undefined ? videoUrl : undefined,
+        gallery: gallery !== undefined ? (gallery ? JSON.parse(JSON.stringify(gallery)) : null) : undefined,
+        selectedComments: selectedComments !== undefined ? (selectedComments ? JSON.parse(JSON.stringify(selectedComments)) : null) : undefined,
+        ratingMode: ratingMode !== undefined ? ratingMode : undefined,
+        manualRating: manualRating !== undefined ? manualRating : undefined,
+      },
+      include: {
+        product: true,
+        instructor: true,
+        level: true,
+        grade: true,
+        category: true,
+      }
+    });
+
+    // 3. Update Chapters and Lessons if provided
+    if (chapters !== undefined && Array.isArray(chapters)) {
+      // Delete existing chapters (which cascade deletes lessons)
+      await db.courseChapter.deleteMany({
+        where: { courseId: id }
+      });
+
+      // Re-create chapters and lessons
+      for (const ch of chapters) {
+        const createdChapter = await db.courseChapter.create({
+          data: {
+            title: ch.title,
+            description: ch.description || null,
+            order: ch.order || 0,
+            courseId: id,
+          }
+        });
+
+        if (ch.lessons && Array.isArray(ch.lessons)) {
+          for (const les of ch.lessons) {
+            await db.courseLesson.create({
+              data: {
+                title: les.title,
+                description: les.description || null,
+                thumbnailImage: les.thumbnailImage || null,
+                videoUrl: les.videoUrl || null,
+                duration: les.duration || 0,
+                order: les.order || 0,
+                chapterId: createdChapter.id,
+              }
+            });
+          }
+        }
+      }
+    }
+
+    const currencySetting = await db.setting.findUnique({ where: { key: "currency" } });
+    const currency = currencySetting?.value || "IRR";
+
+    const mappedCourse = {
+      id: updatedCourse.id,
+      title: updatedCourse.product.title,
+      slug: updatedCourse.product.slug,
+      description: updatedCourse.product.description,
+      price: updatedCourse.product.price,
+      thumbnail: updatedCourse.product.thumbnail,
+      duration: updatedCourse.duration,
+      grade: updatedCourse.grade?.name || null,
+      gradeId: updatedCourse.gradeId || "",
+      instructorId: updatedCourse.instructorId,
+      instructor: updatedCourse.instructor,
+      category: updatedCourse.category?.name || "Unknown",
+      categoryId: updatedCourse.categoryId || "",
+      level: updatedCourse.level.name,
+      levelId: updatedCourse.level.id,
+      currency,
+      createdAt: updatedCourse.product.createdAt,
+      updatedAt: updatedCourse.product.updatedAt,
+    };
+
+    return new Response(JSON.stringify(mappedCourse), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    });
+  } catch (error) {
+    console.error("Error updating course:", error);
+    return new Response(JSON.stringify({ error: "Failed to update course" }), {
+      status: 500,
+      headers: { "Content-Type": "application/json" },
+    });
+  }
+}
+
+export async function DELETE(request: NextRequest) {
+  try {
+    // Verify admin session
+    const userRole = request.headers.get("x-user-role");
+
+    if (!userRole) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const { searchParams } = new URL(request.url);
+    const id = searchParams.get("id");
+
+    if (!id) {
+      return new Response(JSON.stringify({ error: "Course ID is required" }), {
+        status: 400,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+
+    // Fetch course to get productId
+    const course = await db.course.findUnique({
+      where: { id }
+    });
+
+    if (course) {
+      // Deleting the parent product will cascade delete the Course record
+      await db.product.delete({
+        where: { id: course.productId },
+      });
+    }
+
+    return new Response(
+      JSON.stringify({ message: "Course deleted successfully" }),
+      {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }
+    );
+  } catch (error) {
+    console.error("Error deleting course:", error);
+    return new Response(JSON.stringify({ error: "Failed to delete course" }), {
+      status: 500,
+      headers: { "Content-Type": "application/json" },
+    });
+  }
+}
+
+
+

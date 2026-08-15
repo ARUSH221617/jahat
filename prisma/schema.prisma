@@ -1,0 +1,522 @@
+generator client {
+  provider        = "prisma-client-js"
+  engineType      = "binary"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  extensions = [vector]
+}
+
+enum UserRole {
+  USER
+  WRITER
+  SUPER_WRITER
+  ADMIN
+  AGENT
+}
+
+model User {
+  id                String             @id @default(cuid())
+  name              String?
+  avatar            String?
+  mobile            String             @unique
+  role              UserRole           @default(USER)
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  certificates      Certificate[]
+  chats             Chat[]
+  courses           Course[]
+  documents         Document[]
+  orders            Order[]
+  posts             Post[]
+  suggestions       Suggestion[]
+  notifications     Notification[]
+  pushSubscriptions PushSubscription[]
+  comments          Comment[]
+  postActions       PostAction[]
+  devices           Device[]
+  lessonProgress    LessonProgress[]
+}
+
+model Otp {
+  id        String   @id @default(uuid())
+  mobile    String   @unique
+  code      Int
+  attempts  Int      @default(0)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+}
+
+model Product {
+  id          String            @id @default(cuid())
+  title       String
+  slug        String?           @unique
+  description String
+  price       Float             @default(0)
+  thumbnail   String
+  type        String
+  popularity  Int               @default(0)
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  books       Book[]
+  courses     Course[]
+  orderItems  OrderItem[]
+  podcasts    Podcast[]
+  bundleItems Product[]         @relation("ProductBundles")
+  bundles     Product[]         @relation("ProductBundles")
+  categories  ContentCategory[] @relation("ProductToContentCategory")
+  tags        ProductTag[]      @relation("ProductToProductTag")
+}
+
+model Course {
+  id               String           @id @default(cuid())
+  duration         String
+  instructorId     String
+  levelId          String
+  productId        String
+  gradeId          String?
+  categoryId       String?
+  targetAudience   String?
+  features         Json?
+  videoUrl         String?
+  gallery          Json?
+  selectedComments Json?
+  ratingMode       String           @default("approved_comments")
+  manualRating     Float            @default(5.0)
+  certificates     Certificate[]
+  category         ContentCategory? @relation(fields: [categoryId], references: [id])
+  grade            CourseGrade?     @relation(fields: [gradeId], references: [id])
+  instructor       User             @relation(fields: [instructorId], references: [id])
+  level            CourseLevel      @relation(fields: [levelId], references: [id])
+  product          Product          @relation(fields: [productId], references: [id], onDelete: Cascade)
+  chapters         CourseChapter[]
+}
+
+model Book {
+  id         String           @id @default(cuid())
+  author     String?
+  pages      Int?
+  pdfUrl     String?
+  productId  String
+  categoryId String?
+  category   ContentCategory? @relation(fields: [categoryId], references: [id])
+  product    Product          @relation(fields: [productId], references: [id], onDelete: Cascade)
+}
+
+model Podcast {
+  id         String           @id @default(cuid())
+  host       String?
+  episodes   Int?
+  audioUrl   String?
+  productId  String
+  categoryId String?
+  category   ContentCategory? @relation(fields: [categoryId], references: [id])
+  product    Product          @relation(fields: [productId], references: [id], onDelete: Cascade)
+}
+
+model ContentCategory {
+  id          String    @id @default(cuid())
+  name        String
+  slug        String    @unique
+  description String?
+  products    Product[] @relation("ProductToContentCategory")
+  courses     Course[]
+  books       Book[]
+  podcasts    Podcast[]
+}
+
+model ProductTag {
+  id       String    @id @default(cuid())
+  name     String
+  slug     String    @unique
+  products Product[] @relation("ProductToProductTag")
+}
+
+model CourseLevel {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique
+  description String?
+  courses     Course[]
+}
+
+model Testimonial {
+  id        String   @id @default(cuid())
+  name      String
+  role      String
+  content   String
+  avatar    String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Contact {
+  id        String   @id @default(cuid())
+  name      String
+  email     String?
+  phone     String?
+  message   String
+  subject   String   @default("No Subject")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Chat {
+  id          String    @id @default(uuid())
+  createdAt   DateTime  @default(now())
+  title       String
+  userId      String
+  visibility  String    @default("private")
+  lastContext Json?
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages    Message[]
+  streams     Stream[]
+  votes       Vote[]
+}
+
+model Message {
+  id          String   @id @default(uuid())
+  chatId      String
+  role        String
+  parts       Json
+  attachments Json?
+  createdAt   DateTime @default(now())
+  chat        Chat     @relation(fields: [chatId], references: [id], onDelete: Cascade)
+  votes       Vote[]
+}
+
+model Vote {
+  chatId    String
+  messageId String
+  isUpvoted Boolean
+  chat      Chat    @relation(fields: [chatId], references: [id], onDelete: Cascade)
+  message   Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@id([chatId, messageId])
+}
+
+model Document {
+  id          String       @default(uuid())
+  createdAt   DateTime     @default(now())
+  title       String
+  content     String?
+  kind        String       @default("text")
+  userId      String
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  suggestions Suggestion[]
+
+  @@id([id, createdAt])
+}
+
+model Suggestion {
+  id                String   @id @default(uuid())
+  documentId        String
+  documentCreatedAt DateTime
+  originalText      String
+  suggestedText     String
+  description       String?
+  isResolved        Boolean  @default(false)
+  userId            String
+  createdAt         DateTime @default(now())
+  document          Document @relation(fields: [documentId, documentCreatedAt], references: [id, createdAt], onDelete: Cascade)
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Stream {
+  id        String   @id @default(uuid())
+  chatId    String
+  createdAt DateTime @default(now())
+  chat      Chat     @relation(fields: [chatId], references: [id], onDelete: Cascade)
+}
+
+model Setting {
+  key   String @id
+  value String
+}
+
+model Post {
+  id              String     @id @default(cuid())
+  title           String
+  slug            String     @unique
+  excerpt         String?
+  content         String
+  featuredImage   String?
+  published       Boolean    @default(false)
+  publishedAt     DateTime?
+  metaTitle       String?
+  metaDescription String?
+  authorId        String
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+  author          User       @relation(fields: [authorId], references: [id])
+  categories      Category[] @relation("CategoryToPost")
+  tags            Tag[]      @relation("PostToTag")
+}
+
+model PostAction {
+  id        String   @id @default(cuid())
+  postId    String?
+  action    String // "CREATE", "EDIT"
+  data      Json
+  status    String   @default("PENDING") // PENDING, APPROVED, REJECTED
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Category {
+  id          String  @id @default(cuid())
+  name        String
+  slug        String? @unique
+  description String?
+  posts       Post[]  @relation("CategoryToPost")
+}
+
+model Tag {
+  id    String @id @default(cuid())
+  name  String
+  slug  String @unique
+  posts Post[] @relation("PostToTag")
+}
+
+model Coupon {
+  id              String    @id @default(cuid())
+  code            String    @unique
+  discountPercent Float
+  active          Boolean   @default(true)
+  maxUses         Int?
+  uses            Int       @default(0)
+  expiresAt       DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+}
+
+model Order {
+  id                 String      @id @default(cuid())
+  userId             String
+  totalPrice         Float
+  discountAmount     Float       @default(0)
+  priceAfterDiscount Float
+  couponCode         String?
+  status             String      @default("PENDING")
+  firstName          String
+  lastName           String
+  phone              String
+  email              String?
+  address            String?
+  authority          String?
+  paymentRefId       String?
+  trackingCode       String      @unique @default(cuid())
+  createdAt          DateTime    @default(now())
+  updatedAt          DateTime    @updatedAt
+  user               User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items              OrderItem[]
+}
+
+model OrderItem {
+  id        String  @id @default(cuid())
+  orderId   String
+  productId String
+  quantity  Int
+  price     Float
+  order     Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product   Product @relation(fields: [productId], references: [id])
+}
+
+model Certificate {
+  id            String   @id @default(cuid())
+  certificateNo String   @default(cuid())
+  userId        String
+  courseId      String
+  status        String   @default("valid")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  course        Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model CourseGrade {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique
+  description String?
+  courses     Course[]
+}
+
+model Notification {
+  id          String   @id @default(cuid())
+  userId      String
+  title       String
+  body        String
+  image       String?
+  broadcastId String?
+  url         String?
+  read        Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model PushSubscription {
+  id        String   @id @default(cuid())
+  userId    String
+  endpoint  String   @unique
+  keys      Json // contains { p256dh: string, auth: string }
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model CourseChapter {
+  id          String         @id @default(cuid())
+  title       String
+  description String?
+  order       Int            @default(0)
+  courseId    String
+  course      Course         @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  lessons     CourseLesson[]
+}
+
+model CourseLesson {
+  id               String            @id @default(cuid())
+  title            String
+  description      String?
+  thumbnailImage   String?           @map("thumbnail_image")
+  videoUrl         String?           @map("video_url")
+  duration         Int               @default(0) // in minutes
+  order            Int               @default(0)
+  chapterId        String
+  chapter          CourseChapter     @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+  progress         LessonProgress[]
+  transcriptChunks TranscriptChunk[]
+}
+
+model Comment {
+  id        String    @id @default(cuid())
+  content   String
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String // "course", "product", "post", etc.
+  connectId String // courseId, productId, postId, etc.
+  parentId  String?
+  parent    Comment?  @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies   Comment[] @relation("CommentReplies")
+  status    String    @default("PENDING") // PENDING, APPROVED, REJECTED
+  rating    Int?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+
+model ModelRoutingConfig {
+  taskName         String   @id @map("task_name")
+  primaryModelName String   @map("primary_model_name")
+  fallbackModels   String[] @default([]) @map("fallback_models")
+  config           Json?
+
+  @@map("model_routing_config")
+}
+
+model ScheduledPost {
+  id             String   @id @default(cuid())
+  topic          String
+  title          String
+  primaryKeyword String
+  status         String   @default("PENDING") // PENDING, PUBLISHED
+  scheduledFor   DateTime
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model PromptPreset {
+  id               String   @id @default(cuid())
+  pattern          String   @unique
+  systemPrompt     String
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+}
+
+model BrandMemory {
+  id               String   @id @default(cuid())
+  title            String
+  url              String?
+  content          String
+  tags             String
+  vectorStatus     String   @default("PENDING")
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+}
+
+model AIProvider {
+  id        String   @id @default(cuid())
+  name      String   @unique // e.g., '9Router', 'OpenAI', 'Google', 'OpenRouter'
+  baseUrl   String?
+  apiKey    String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Device {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fingerprint String
+  name        String?
+  lastSeenAt  DateTime @updatedAt
+  createdAt   DateTime @default(now())
+
+  sessions DeviceSession[]
+
+  @@unique([userId, fingerprint])
+  @@index([userId])
+}
+
+model DeviceSession {
+  id           String   @id @default(cuid())
+  deviceId     String
+  device       Device   @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  userId       String
+  sessionToken String   @unique
+  startedAt    DateTime @default(now())
+  lastActiveAt DateTime @updatedAt
+  expiresAt    DateTime
+
+  @@index([userId])
+  @@index([deviceId])
+}
+
+model LessonProgress {
+  id            String       @id @default(cuid())
+  userId        String
+  user          User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lessonId      String
+  lesson        CourseLesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  progress      Int          @default(0) // 0-100
+  currentTime   Int          @default(0) // seconds
+  completed     Boolean      @default(false)
+  lastWatchedAt DateTime     @updatedAt
+  updatedAt     DateTime     @updatedAt
+
+  @@unique([userId, lessonId])
+  @@index([lessonId])
+}
+
+model TranscriptChunk {
+  id          String                       @id @default(cuid())
+  lessonId    String
+  lesson      CourseLesson                 @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  text        String
+  startSecond Int                          @default(0)
+  endSecond   Int?
+  embedding   Unsupported("vector(1536)")?
+  createdAt   DateTime                     @default(now())
+
+  @@index([lessonId])
+  @@index([startSecond])
+}

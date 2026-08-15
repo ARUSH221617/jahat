@@ -1,0 +1,63 @@
+import { s3Get } from "@/lib/s3-storage";
+import { NextRequest, NextResponse } from "next/server";
+export async function GET(
+  request: NextRequest,
+  props: { params: Promise<{ key: string[] }> },
+) {
+  try {
+    const params = await props.params;
+    if (!params.key || params.key.length === 0) {
+      return new NextResponse("Key is required", { status: 400 });
+    }
+
+    const key = params.key.join("/");
+    console.log("[Media API] Requested key: ", key);
+
+    try {
+      const s3Response = await s3Get(key);
+      console.log("[Media API] S3 response: ContentType=", s3Response.ContentType, "ContentLength=", s3Response.ContentLength);
+
+      if (!s3Response.Body) {
+        return new NextResponse("Not Found", { status: 404 });
+      }
+
+      const responseHeaders = new Headers();
+      responseHeaders.set(
+        "Content-Type",
+        s3Response.ContentType || "application/octet-stream",
+      );
+      if (s3Response.ContentLength) {
+        responseHeaders.set(
+          "Content-Length",
+          s3Response.ContentLength.toString(),
+        );
+      }
+      responseHeaders.set(
+        "Cache-Control",
+        "public, max-age=31536000, immutable",
+      );
+
+      
+      // For Next.js image proxy to work, we must pass a standard web-compatible body.
+      // Easiest and most compatible way without version-specific stream quirks:
+      const bodyBytes = await s3Response.Body.transformToByteArray();
+      const buffer = Buffer.from(bodyBytes);
+      return new Response(buffer, {
+        status: 200,
+        headers: responseHeaders,
+      });
+    } catch (s3Error: any) {
+      if (
+        s3Error.name === "NoSuchKey" ||
+        s3Error.$metadata?.httpStatusCode === 404
+      ) {
+        return new NextResponse("Not Found", { status: 404 });
+      }
+      console.error("Error fetching object from S3:", s3Error);
+      return new NextResponse("Internal Server Error", { status: 500 });
+    }
+  } catch (error) {
+    console.error("Error processing media request:", error);
+    return new NextResponse("Internal Server Error", { status: 500 });
+  }
+}

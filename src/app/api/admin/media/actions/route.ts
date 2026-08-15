@@ -1,0 +1,249 @@
+import { auth } from '@/lib/auth';
+import { NextResponse } from 'next/server';
+import { s3Delete, s3Put, s3Get, getKeyFromUrl } from '@/lib/s3-storage';
+import { db } from '@/lib/db';
+import sharp from 'sharp';
+
+async function downloadFile(url: string): Promise<{ buffer: Buffer; contentType: string }> {
+  // If it's a media URL, try reading directly from S3 first to avoid self-requests
+  if (url.includes('/api/media/') || !url.startsWith('http')) {
+    try {
+      const key = getKeyFromUrl(url);
+      const s3Response = await s3Get(key);
+      if (s3Response.Body) {
+        let buffer: Buffer;
+        if (typeof s3Response.Body === 'string') {
+          buffer = Buffer.from(s3Response.Body);
+        } else if (Buffer.isBuffer(s3Response.Body)) {
+          buffer = s3Response.Body;
+        } else if (typeof (s3Response.Body as any).transformToByteArray === 'function') {
+          buffer = Buffer.from(await (s3Response.Body as any).transformToByteArray());
+        } else {
+          const chunks: any[] = [];
+          for await (const chunk of s3Response.Body as any) {
+            chunks.push(chunk);
+          }
+          buffer = Buffer.concat(chunks);
+        }
+        const contentType = s3Response.ContentType || 'application/octet-stream';
+        return { buffer, contentType };
+      }
+    } catch (s3Error) {
+      console.warn('Failed to fetch direct from S3, falling back to fetch HTTP:', s3Error);
+    }
+  }
+
+  // Fallback to fetch HTTP request
+  let targetUrl = url;
+  if (url.startsWith('/')) {
+    const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000';
+    targetUrl = new URL(url, baseUrl).toString();
+  }
+
+  const response = await fetch(targetUrl);
+  if (!response.ok) throw new Error(`Failed to fetch: ${response.statusText}`);
+  const buffer = Buffer.from(await response.arrayBuffer());
+  const contentType = response.headers.get('content-type') || 'application/octet-stream';
+  return { buffer, contentType };
+}
+
+export async function DELETE(request: Request) {
+  try {
+    const session = await auth();
+
+    if (!session?.user?.id || !['ADMIN', 'admin', 'WRITER', 'SUPER_WRITER'].includes(session.user.role)) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const { url } = await request.json();
+
+    if (!url) {
+      return NextResponse.json({ error: 'URL is required' }, { status: 400 });
+    }
+
+    await s3Delete(url);
+
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    console.error('Error deleting media:', error);
+    return NextResponse.json(
+      { error: 'Internal Server Error' },
+      { status: 500 }
+    );
+  }
+}
+
+export async function POST(request: Request) {
+  try {
+    const session = await auth();
+
+    if (!session?.user?.id || (session.user.role !== 'admin' && session.user.role !== 'ADMIN')) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const body = await request.json();
+    const { action } = body;
+
+    if (action === 'replace_confirm') {
+      const { oldUrl, newUrl } = body;
+      if (!oldUrl || !newUrl) {
+        return NextResponse.json({ error: 'Missing URLs' }, { status: 400 });
+      }
+
+      // Update DB references
+      await updateDatabaseReferences(oldUrl, newUrl);
+
+      // Delete old blob
+      await s3Delete(oldUrl);
+
+      return NextResponse.json({ success: true });
+
+    } else if (action === 'optimize') {
+      const { url } = body;
+      if (!url) {
+        return NextResponse.json({ error: 'URL is required' }, { status: 400 });
+      }
+
+      // 1. Download image
+      const { buffer } = await downloadFile(url);
+
+      // 2. Convert to WebP
+      const optimizedBuffer = await sharp(buffer)
+        .webp({ quality: 80 })
+        .toBuffer();
+
+      // 3. Upload new blob
+      // Preserve filename but change extension
+      const filename = url.split('/').pop()?.split('.')[0] + '.webp' || 'optimized.webp';
+      const { url: newUrl } = await s3Put(filename, optimizedBuffer, {
+        contentType: 'image/webp',
+      });
+
+      // 4. Update DB references
+      await updateDatabaseReferences(url, newUrl);
+
+      // 5. Delete old blob
+      await s3Delete(url);
+
+      return NextResponse.json({ success: true, newUrl });
+    } else if (action === 'rename') {
+      const { url, newFilename } = body;
+      if (!url || !newFilename) {
+        return NextResponse.json({ error: 'URL and new filename are required' }, { status: 400 });
+      }
+
+      // 1. Download file
+      const { buffer, contentType } = await downloadFile(url);
+
+      // 2. Upload with new name
+      const { url: newUrl } = await s3Put(newFilename, buffer, {
+        contentType,
+      });
+
+      // 3. Update DB references
+      await updateDatabaseReferences(url, newUrl);
+
+      // 4. Delete old blob
+      await s3Delete(url);
+
+      return NextResponse.json({ success: true, newUrl });
+    } else {
+      return NextResponse.json({ error: 'Invalid action' }, { status: 400 });
+    }
+
+  } catch (error) {
+    console.error('Error processing media action:', error);
+    return NextResponse.json(
+      { error: 'Internal Server Error' },
+      { status: 500 }
+    );
+  }
+}
+
+async function updateDatabaseReferences(oldUrl: string, newUrl: string) {
+  // Update Product Thumbnails (covers courses and other products)
+  await db.product.updateMany({
+    where: { thumbnail: oldUrl },
+    data: { thumbnail: newUrl },
+  });
+
+  // Update Book pdfUrl
+  await db.book.updateMany({
+    where: { pdfUrl: oldUrl },
+    data: { pdfUrl: newUrl },
+  });
+
+  // Update Course videoUrl
+  await db.course.updateMany({
+    where: { videoUrl: oldUrl },
+    data: { videoUrl: newUrl },
+  });
+
+  // Update Course gallery JSON arrays
+  const coursesWithGallery = await db.course.findMany({
+    where: { gallery: { path: [], array_contains: oldUrl } },
+  });
+
+  for (const course of coursesWithGallery) {
+    if (Array.isArray(course.gallery)) {
+      const updatedGallery = (course.gallery as string[]).map((url) =>
+        url === oldUrl ? newUrl : url,
+      );
+      await db.course.update({
+        where: { id: course.id },
+        data: { gallery: updatedGallery },
+      });
+    }
+  }
+
+  // Update Testimonial Avatars
+  await db.testimonial.updateMany({
+    where: { avatar: oldUrl },
+    data: { avatar: newUrl },
+  });
+
+  // For rich text fields, we need to fetch, replace, and update.
+  // This is potentially slow but necessary for exact replacement.
+
+  // Products Description (covers courses and other products)
+  const productsWithDesc = await db.product.findMany({
+    where: { description: { contains: oldUrl } },
+  });
+
+  for (const product of productsWithDesc) {
+    const newDesc = product.description.replaceAll(oldUrl, newUrl);
+    await db.product.update({
+      where: { id: product.id },
+      data: { description: newDesc },
+    });
+  }
+
+  // Testimonials Content
+  const testimonialsWithContent = await db.testimonial.findMany({
+    where: { content: { contains: oldUrl } },
+  });
+
+  for (const testimonial of testimonialsWithContent) {
+    const newContent = testimonial.content.replaceAll(oldUrl, newUrl);
+    await db.testimonial.update({
+      where: { id: testimonial.id },
+      data: { content: newContent },
+    });
+  }
+
+    // Contact Messages
+    const contactsWithMessage = await db.contact.findMany({
+        where: { message: { contains: oldUrl } }
+    });
+
+    for (const contact of contactsWithMessage) {
+        const newMessage = contact.message.replaceAll(oldUrl, newUrl);
+        await db.contact.update({
+            where: { id: contact.id },
+            data: { message: newMessage }
+        })
+    }
+}
+
+
+

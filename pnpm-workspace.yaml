@@ -1,0 +1,22 @@
+allowBuilds:
+  '@parcel/watcher': true
+  '@prisma/engines': true
+  '@swc/core': true
+  es5-ext: true
+  esbuild: true
+  msgpackr-extract: true
+  msw: true
+  prisma: true
+  sharp: true
+  unrs-resolver: true
+onlyBuiltDependencies:
+  - '@parcel/watcher'
+  - '@prisma/engines'
+  - '@swc/core'
+  - es5-ext
+  - esbuild
+  - msgpackr-extract
+  - msw
+  - prisma
+  - sharp
+  - unrs-resolver

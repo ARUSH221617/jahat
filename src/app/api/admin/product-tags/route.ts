@@ -1,0 +1,46 @@
+import { db } from "@/lib/db";
+import { NextRequest, NextResponse } from "next/server";
+
+export async function GET(request: NextRequest) {
+  try {
+    
+
+    const tags = await db.productTag.findMany({
+      orderBy: { name: "asc" },
+    });
+
+    return NextResponse.json(tags);
+  } catch (error) {
+    console.error("[PRODUCT_TAGS_GET]", error);
+    return new NextResponse("Internal Error", { status: 500 });
+  }
+}
+
+export async function POST(request: NextRequest) {
+  try {
+    
+
+    const body = await request.json();
+    const { name, slug: rawSlug } = body;
+
+    if (!name || name.trim() === "") {
+      return NextResponse.json({ error: "Name is required" }, { status: 400 });
+    }
+
+    const slug = rawSlug && rawSlug.trim() !== ""
+      ? rawSlug.toLowerCase().replace(/[^a-z0-9\u0600-\u06FF]+/gi, '-').replace(/^-+|-+$/g, '')
+      : name.toLowerCase().replace(/[^a-z0-9\u0600-\u06FF]+/gi, '-').replace(/^-+|-+$/g, '');
+
+    const tag = await db.productTag.create({
+      data: { name, slug },
+    });
+
+    return NextResponse.json(tag);
+  } catch (error) {
+    console.error("[PRODUCT_TAGS_POST]", error);
+    return new NextResponse("Internal Error", { status: 500 });
+  }
+}
+
+
+

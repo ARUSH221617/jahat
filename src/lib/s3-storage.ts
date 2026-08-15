@@ -1,0 +1,230 @@
+import {
+  S3Client,
+  PutObjectCommand,
+  DeleteObjectCommand,
+  ListObjectsV2Command,
+  GetObjectCommand,
+} from '@aws-sdk/client-s3';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import { randomUUID } from 'crypto';
+import { getSettings } from '@/lib/settings';
+
+export interface S3Config {
+  endpoint?: string;
+  accessKeyId: string;
+  secretAccessKey: string;
+  bucketName: string;
+  region: string;
+  forcePathStyle: boolean;
+}
+
+export async function getS3Config(): Promise<S3Config> {
+  const settings = await getSettings([
+    'S3_ENDPOINT',
+    'S3_ACCESS_KEY_ID',
+    'S3_SECRET_ACCESS_KEY',
+    'S3_BUCKET_NAME',
+    'S3_REGION',
+    'S3_FORCE_PATH_STYLE',
+  ]);
+
+  return {
+    endpoint: settings.S3_ENDPOINT || undefined,
+    accessKeyId: settings.S3_ACCESS_KEY_ID || '',
+    secretAccessKey: settings.S3_SECRET_ACCESS_KEY || '',
+    bucketName: settings.S3_BUCKET_NAME || '',
+    region: settings.S3_REGION || 'us-east-1',
+    forcePathStyle: settings.S3_FORCE_PATH_STYLE === 'true',
+  };
+}
+
+export async function getS3Client(config?: S3Config): Promise<{ client: S3Client; bucketName: string; forcePathStyle: boolean }> {
+  const cfg = config || (await getS3Config());
+  const client = new S3Client({
+    endpoint: cfg.endpoint,
+    credentials: {
+      accessKeyId: cfg.accessKeyId,
+      secretAccessKey: cfg.secretAccessKey,
+    },
+    region: cfg.region,
+    forcePathStyle: cfg.forcePathStyle,
+  });
+
+  return { client, bucketName: cfg.bucketName, forcePathStyle: cfg.forcePathStyle };
+}
+
+function sanitizeFilename(filename: string): string {
+  return filename
+    .replace(/[^a-zA-Z0-9.-]/g, '_')
+    .replace(/_{2,}/g, '_');
+}
+
+export function generateS3Key(filename: string): string {
+  const sanitized = sanitizeFilename(filename);
+  const uniqueId = randomUUID();
+  return `${uniqueId}-${sanitized}`;
+}
+
+export function getPublicUrl(key: string): string {
+  const publicUrlBase = process.env.S3_PUBLIC_URL || process.env.NEXT_PUBLIC_S3_PUBLIC_URL;
+  if (publicUrlBase) {
+    const base = publicUrlBase.endsWith('/') ? publicUrlBase.slice(0, -1) : publicUrlBase;
+    return `${base}/api/media/${key}`;
+  }
+  return `/api/media/${key}`;
+}
+
+export function getKeyFromUrl(url: string, forcePathStyle: boolean = true, s3BucketName: string = ''): string {
+  if (url.includes('/api/media/')) {
+    const parts = url.split('/api/media/');
+    return parts[parts.length - 1];
+  }
+
+  try {
+    const parsedUrl = new URL(url);
+    const pathname = decodeURIComponent(parsedUrl.pathname);
+
+    const publicUrlBase = process.env.S3_PUBLIC_URL || process.env.NEXT_PUBLIC_S3_PUBLIC_URL;
+    if (publicUrlBase) {
+      const publicBaseUrl = new URL(publicUrlBase);
+      if (parsedUrl.origin === publicBaseUrl.origin) {
+        let basePrefix = publicBaseUrl.pathname;
+        if (!basePrefix.endsWith('/')) basePrefix += '/';
+        if (pathname.startsWith(basePrefix)) {
+          return pathname.slice(basePrefix.length);
+        }
+        return pathname.startsWith('/') ? pathname.slice(1) : pathname;
+      }
+    }
+
+    if (forcePathStyle && s3BucketName && pathname.startsWith(`/${s3BucketName}/`)) {
+      return pathname.slice(s3BucketName.length + 2);
+    }
+
+    return pathname.startsWith('/') ? pathname.slice(1) : pathname;
+  } catch (error) {
+    return url.startsWith('/') ? url.slice(1) : url;
+  }
+}
+
+export async function s3Put(
+  filename: string,
+  body: Buffer | ArrayBuffer | Blob,
+  options?: { contentType?: string }
+): Promise<{ url: string; pathname: string; size: number; uploadedAt: string }> {
+  const key = generateS3Key(filename);
+  const { client, bucketName } = await getS3Client();
+
+  let buffer: Buffer;
+  if (body instanceof Buffer) {
+    buffer = body;
+  } else if (body instanceof Blob) {
+    buffer = Buffer.from(await body.arrayBuffer());
+  } else {
+    buffer = Buffer.from(body as ArrayBuffer);
+  }
+
+  const command = new PutObjectCommand({
+    Bucket: bucketName,
+    Key: key,
+    Body: buffer,
+    ContentType: options?.contentType || 'application/octet-stream',
+  });
+
+  await client.send(command);
+
+  return {
+    url: getPublicUrl(key),
+    pathname: key,
+    size: buffer.byteLength,
+    uploadedAt: new Date().toISOString(),
+  };
+}
+
+export async function s3Get(key: string) {
+  const { client, bucketName } = await getS3Client();
+  const command = new GetObjectCommand({
+    Bucket: bucketName,
+    Key: key,
+  });
+  return client.send(command);
+}
+
+export async function s3Delete(urlOrKey: string): Promise<void> {
+  const { client, bucketName, forcePathStyle } = await getS3Client();
+  const key = getKeyFromUrl(urlOrKey, forcePathStyle, bucketName);
+  const command = new DeleteObjectCommand({
+    Bucket: bucketName,
+    Key: key,
+  });
+
+  await client.send(command);
+}
+
+export async function s3List(options: {
+  limit?: number;
+  cursor?: string;
+  prefix?: string;
+}): Promise<{
+  blobs: Array<{
+    url: string;
+    pathname: string;
+    size: number;
+    uploadedAt: string;
+  }>;
+  hasMore: boolean;
+  nextCursor?: string;
+}> {
+  const limit = options.limit || 50;
+  const { client, bucketName } = await getS3Client();
+
+  const command = new ListObjectsV2Command({
+    Bucket: bucketName,
+    MaxKeys: limit,
+    ContinuationToken: options.cursor || undefined,
+    Prefix: options.prefix || undefined,
+  });
+
+  const response = await client.send(command);
+
+  const blobs = (response.Contents || []).map((item) => ({
+    url: getPublicUrl(item.Key || ''),
+    pathname: item.Key || '',
+    size: item.Size || 0,
+    uploadedAt: item.LastModified ? item.LastModified.toISOString() : new Date().toISOString(),
+  }));
+
+  return {
+    blobs,
+    hasMore: !!response.IsTruncated,
+    nextCursor: response.NextContinuationToken,
+  };
+}
+
+export async function s3GetPresignedUploadUrl(
+  filename: string,
+  contentType: string,
+  userPrefix?: string
+): Promise<{ uploadUrl: string; fileUrl: string; pathname: string }> {
+  let key = generateS3Key(filename);
+  if (userPrefix) {
+    key = `${userPrefix}/${key}`;
+  }
+
+  const { client, bucketName } = await getS3Client();
+
+  const command = new PutObjectCommand({
+    Bucket: bucketName,
+    Key: key,
+    ContentType: contentType,
+  });
+
+  const uploadUrl = await getSignedUrl(client, command, { expiresIn: 900 });
+  const fileUrl = getPublicUrl(key);
+
+  return {
+    uploadUrl,
+    fileUrl,
+    pathname: key,
+  };
+}

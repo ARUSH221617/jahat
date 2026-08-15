@@ -1,0 +1,179 @@
+import { NextRequest, NextResponse } from "next/server";
+import { s3List } from "@/lib/s3-storage";
+import { db } from "@/lib/db";
+
+export async function GET(request: NextRequest) {
+  try {
+    const searchParams = request.nextUrl.searchParams;
+    const limit = parseInt(searchParams.get("limit") || "50");
+    const cursor = searchParams.get("cursor") || undefined;
+    const search = searchParams.get("search") || undefined;
+
+    // 1. List blobs with pagination and prefix search
+    const {
+      blobs,
+      hasMore,
+      nextCursor,
+    } = await s3List({
+      limit,
+      cursor,
+      prefix: search,
+    });
+
+    // 2. Fetch all DB data relevant to media usage
+    // Note: We fetch all because we need to check if ANY record uses the blobs on THIS page.
+    // In a massive system, we would have a 'Media' table with relations, but here we scan.
+    const rawCourses = await db.course.findMany({
+      select: {
+        id: true,
+        videoUrl: true,
+        gallery: true,
+        product: {
+          select: {
+            title: true,
+            thumbnail: true,
+            description: true,
+          },
+        },
+      },
+    });
+
+    const courses = rawCourses.map((c) => ({
+      id: c.id,
+      title: c.product.title,
+      thumbnail: c.product.thumbnail,
+      description: c.product.description,
+      videoUrl: c.videoUrl,
+      gallery: Array.isArray(c.gallery) ? (c.gallery as string[]) : [],
+    }));
+
+    const books = await db.book.findMany({
+      select: {
+        id: true,
+        pdfUrl: true,
+        product: {
+          select: {
+            title: true,
+          },
+        },
+      },
+    });
+
+    const testimonials = await db.testimonial.findMany({
+      select: {
+        id: true,
+        name: true,
+        avatar: true,
+        content: true,
+      },
+    });
+
+    const contacts = await db.contact.findMany({
+      select: {
+        id: true,
+        message: true,
+      },
+    });
+
+    const posts = await db.post.findMany({
+      select: {
+        id: true,
+        title: true,
+        excerpt: true,
+        content: true,
+        featuredImage: true,
+      },
+    });
+
+    // 3. Check usage for each blob
+    const blobsWithUsage = blobs.map((blob) => {
+      const usage: { count: number; locations: string[] } = {
+        count: 0,
+        locations: [],
+      };
+
+      const blobUrl = blob.url;
+
+      // Check Courses
+      courses.forEach((course) => {
+        if (course.thumbnail === blobUrl) {
+          usage.count++;
+          usage.locations.push(`Course Thumbnail: ${course.title}`);
+        }
+        if (course.description?.includes(blobUrl)) {
+          usage.count++;
+          usage.locations.push(`Course Description: ${course.title}`);
+        }
+        if (course.videoUrl === blobUrl) {
+          usage.count++;
+          usage.locations.push(`Course Hero Video: ${course.title}`);
+        }
+        if (course.gallery.includes(blobUrl)) {
+          usage.count++;
+          usage.locations.push(`Course Gallery: ${course.title}`);
+        }
+      });
+
+      // Check Books
+      books.forEach((book) => {
+        if (book.pdfUrl === blobUrl) {
+          usage.count++;
+          usage.locations.push(`Book PDF: ${book.product.title}`);
+        }
+      });
+
+      // Check Testimonials
+      testimonials.forEach((testimonial) => {
+        if (testimonial.avatar === blobUrl) {
+          usage.count++;
+          usage.locations.push(`Testimonial Avatar: ${testimonial.name}`);
+        }
+        if (testimonial.content?.includes(blobUrl)) {
+          usage.count++;
+          usage.locations.push(`Testimonial Content: ${testimonial.name}`);
+        }
+      });
+
+      // Check Contacts
+      contacts.forEach((contact) => {
+        if (contact.message?.includes(blobUrl)) {
+          usage.count++;
+          usage.locations.push(`Contact Message: ${contact.id}`);
+        }
+      });
+
+      // Check Posts/Blog
+      posts.forEach((post) => {
+        if (post.featuredImage === blobUrl) {
+          usage.count++;
+          usage.locations.push(`Blog Featured Image: ${post.title}`);
+        }
+        if (post.content?.includes(blobUrl)) {
+          usage.count++;
+          usage.locations.push(`Blog Content: ${post.title}`);
+        }
+        if (post.excerpt?.includes(blobUrl)) {
+          usage.count++;
+          usage.locations.push(`Blog Excerpt: ${post.title}`);
+        }
+      });
+
+      return {
+        ...blob,
+        usage,
+      };
+    });
+
+    return NextResponse.json({
+      blobs: blobsWithUsage,
+      hasMore,
+      nextCursor,
+    });
+  } catch (error) {
+    console.error("Error fetching media:", error);
+    return NextResponse.json(
+      { error: "Internal Server Error" },
+      { status: 500 },
+    );
+  }
+}

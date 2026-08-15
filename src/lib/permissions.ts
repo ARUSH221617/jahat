@@ -1,0 +1,122 @@
+import { db } from "@/lib/db";
+
+export type PermissionKey =
+  | "blog.create"
+  | "blog.edit"
+  | "blog.delete"
+  | "blog.needsApproval"
+  | "blog.approveActions"
+  | "media.access"
+  | "courses.access"
+  | "books.access"
+  | "podcasts.access"
+  | "products.access"
+  | "coupons.access"
+  | "transactions.access"
+  | "users.access"
+  | "notifications.access"
+  | "contacts.access"
+  | "testimonials.access"
+  | "settings.access";
+
+export type RolePermissions = Record<PermissionKey, boolean>;
+export type PermissionMap = Record<string, RolePermissions>;
+
+const DEFAULT_PERMISSIONS: PermissionMap = {
+  ADMIN: {
+    "blog.create": true,
+    "blog.edit": true,
+    "blog.delete": true,
+    "blog.needsApproval": false,
+    "blog.approveActions": true,
+    "media.access": true,
+    "courses.access": true,
+    "books.access": true,
+    "podcasts.access": true,
+    "products.access": true,
+    "coupons.access": true,
+    "transactions.access": true,
+    "users.access": true,
+    "notifications.access": true,
+    "contacts.access": true,
+    "testimonials.access": true,
+    "settings.access": true,
+  },
+  SUPER_WRITER: {
+    "blog.create": true,
+    "blog.edit": true,
+    "blog.delete": false,
+    "blog.needsApproval": false,
+    "blog.approveActions": true,
+    "media.access": true,
+    "courses.access": true,
+    "books.access": true,
+    "podcasts.access": true,
+    "products.access": true,
+    "coupons.access": false,
+    "transactions.access": false,
+    "users.access": false,
+    "notifications.access": true,
+    "contacts.access": true,
+    "testimonials.access": true,
+    "settings.access": false,
+  },
+  WRITER: {
+    "blog.create": true,
+    "blog.edit": true,
+    "blog.delete": false,
+    "blog.needsApproval": true,
+    "blog.approveActions": false,
+    "media.access": true,
+    "courses.access": true,
+    "books.access": true,
+    "podcasts.access": true,
+    "products.access": false,
+    "coupons.access": false,
+    "transactions.access": false,
+    "users.access": false,
+    "notifications.access": false,
+    "contacts.access": false,
+    "testimonials.access": true,
+    "settings.access": false,
+  },
+};
+
+export function getDefaultPermissions(): PermissionMap {
+  return JSON.parse(JSON.stringify(DEFAULT_PERMISSIONS));
+}
+
+export async function getPermissions(): Promise<PermissionMap> {
+  const defaults = getDefaultPermissions();
+  try {
+    const row = await db.setting.findUnique({ where: { key: "permissions" } });
+    if (!row) return defaults;
+    const stored: Partial<PermissionMap> = JSON.parse(row.value);
+    for (const role of Object.keys(defaults)) {
+      if (stored[role]) {
+        defaults[role] = { ...defaults[role], ...stored[role] };
+      }
+    }
+    return defaults;
+  } catch {
+    return defaults;
+  }
+}
+
+export async function hasPermission(
+  role: string,
+  permission: PermissionKey
+): Promise<boolean> {
+  const upper = role.toUpperCase();
+  if (upper === "ADMIN") return true;
+  const perms = await getPermissions();
+  return perms[upper]?.[permission] ?? false;
+}
+
+export async function savePermissions(perms: PermissionMap): Promise<void> {
+  await db.setting.upsert({
+    where: { key: "permissions" },
+    update: { value: JSON.stringify(perms) },
+    create: { key: "permissions", value: JSON.stringify(perms) },
+  });
+}
