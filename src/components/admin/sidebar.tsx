@@ -17,6 +17,10 @@ import {
   MessageSquare,
   LogOut,
   Settings,
+  Calendar,
+  Server,
+  FileText,
+  BrainCircuit,
   Image,
   ChevronLeft,
   ChevronRight,
@@ -203,6 +207,34 @@ export function Sidebar({ className, isCollapsed = false, toggleCollapse }: Side
     {
       groupLabel: "System",
       items: [
+        {
+          label: "Planner",
+          icon: Calendar,
+          href: "/admin/planner",
+          active: pathname.startsWith("/admin/planner"),
+          perm: null as string | null,
+        },
+        {
+          label: "Model Matrix",
+          icon: Server,
+          href: "/admin/settings/models",
+          active: pathname.startsWith("/admin/settings/models"),
+          perm: null as string | null,
+        },
+        {
+          label: "Prompt Presets",
+          icon: FileText,
+          href: "/admin/presets",
+          active: pathname.startsWith("/admin/presets"),
+          perm: null as string | null,
+        },
+        {
+          label: "Brand RAG",
+          icon: BrainCircuit,
+          href: "/admin/memory",
+          active: pathname.startsWith("/admin/memory"),
+          perm: null as string | null,
+        },
         {
           label: "Settings",
           icon: Settings,

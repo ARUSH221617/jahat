@@ -413,6 +413,55 @@ model Comment {
   updatedAt DateTime  @updatedAt
 }
 
+model ModelRoutingConfig {
+  taskName         String   @id @map("task_name")
+  primaryModelName String   @map("primary_model_name")
+  fallbackModels   String[] @default([]) @map("fallback_models")
+  config           Json?
+
+  @@map("model_routing_config")
+}
+
+model ScheduledPost {
+  id             String   @id @default(cuid())
+  topic          String
+  title          String
+  primaryKeyword String
+  status         String   @default("PENDING") // PENDING, PUBLISHED
+  scheduledFor   DateTime
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model PromptPreset {
+  id               String   @id @default(cuid())
+  pattern          String   @unique
+  systemPrompt     String
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+}
+
+model BrandMemory {
+  id               String   @id @default(cuid())
+  title            String
+  url              String?
+  content          String
+  tags             String
+  vectorStatus     String   @default("PENDING")
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+}
+
+model AIProvider {
+  id        String   @id @default(cuid())
+  name      String   @unique // e.g., '9Router', 'OpenAI', 'Google', 'OpenRouter'
+  baseUrl   String?
+  apiKey    String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
 model Device {
   id          String   @id @default(cuid())
   userId      String
