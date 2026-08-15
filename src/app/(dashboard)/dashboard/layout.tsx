@@ -1,4 +1,5 @@
 import { auth } from "@/lib/auth";
+import { redirect } from "next/navigation";
 import Image from "next/image";
 import { db } from "@/lib/db";
 import { User as UserIcon } from "lucide-react";
@@ -26,6 +27,10 @@ export default async function DashboardLayout({
         },
       })
     : null;
+
+  if (userId && !user) {
+    redirect("/api/auth/signout");
+  }
 
   // Load counts directly from DB on the server
   const certsCount = userId

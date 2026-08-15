@@ -4,6 +4,7 @@ import { ThemeProvider } from "@/components/agent/theme-provider";
 
 import "./globals.css";
 import { SessionProvider } from "next-auth/react";
+import { SessionMonitor } from "@/components/auth/session-monitor";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://www.jahatintl.com/"),
@@ -66,7 +67,10 @@ export default function RootLayout({
           enableSystem
         >
           <Toaster position="top-center" />
-          <SessionProvider>{children}</SessionProvider>
+          <SessionProvider>
+            <SessionMonitor />
+            {children}
+          </SessionProvider>
         </ThemeProvider>
       </body>
     </html>

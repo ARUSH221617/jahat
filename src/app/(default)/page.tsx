@@ -433,6 +433,13 @@ export default function HomePage() {
                 "پرفروش‌ترین",
                 "دوره جدید",
               ];
+              const thumbnail =
+                c.thumbnail &&
+                !c.thumbnail.startsWith("//") &&
+                !/^(https?:)?\/\//.test(c.thumbnail) &&
+                !c.thumbnail.startsWith("/")
+                  ? "/images/math_course_card.jpg"
+                  : c.thumbnail || "/images/math_course_card.jpg";
               return {
                 id: c.id,
                 slug: c.slug,
@@ -443,7 +450,7 @@ export default function HomePage() {
                 duration: c.duration || "آموزش جامع",
                 level: c.level || "متوسطه",
                 badge: badges[index % badges.length],
-                thumbnail: c.thumbnail || "/images/math_course_card.jpg",
+                thumbnail,
               };
             });
           setCourses(mappedCourses);

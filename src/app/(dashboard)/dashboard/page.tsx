@@ -29,6 +29,15 @@ export default async function OverviewPage() {
     redirect("/login");
   }
 
+  const userExists = await db.user.findUnique({
+    where: { id: userId },
+    select: { id: true },
+  });
+
+  if (!userExists) {
+    redirect("/api/auth/signout");
+  }
+
   // Fetch courses directly from DB on the server
   const dbOrders = await db.order.findMany({
     where: {

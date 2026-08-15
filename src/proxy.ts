@@ -63,8 +63,11 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL("/login", request.url));
   }
 
-  // 5. If they are not logged in at all and try to access a protected page, redirect to login
+  // 5. If they are not logged in at all and try to access a protected page or API, reject/redirect
   if (!token) {
+    if (pathname.startsWith("/api/protected") || pathname.startsWith("/api/user") || pathname.startsWith("/api/admin")) {
+      return new NextResponse("Unauthorized", { status: 401 });
+    }
     if (isMediaApi && request.method !== "GET") {
       return new NextResponse("Unauthorized", { status: 401 });
     }
