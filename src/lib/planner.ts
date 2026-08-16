@@ -4,14 +4,47 @@ import { publishToCms } from "@/lib/cms/publisher";
 import { db } from "@/lib/db";
 import { parseEditorialPlan } from "@/lib/planner-parser";
 
+/**
+ * Helper to get custom system prompt from PromptPreset table or fallback to default
+ */
+async function getPresetPrompt(patternName: string, fallbackPrompt: string): Promise<string> {
+  try {
+    const preset = await db.promptPreset.findUnique({
+      where: { pattern: patternName },
+    });
+    return preset?.systemPrompt?.trim() || fallbackPrompt;
+  } catch (e) {
+    return fallbackPrompt;
+  }
+}
+
+/**
+ * Helper to compile prompt with {{variable}} placeholders
+ */
+function compileTemplate(template: string, vars: Record<string, string>): string {
+  let result = template;
+  for (const [key, value] of Object.entries(vars)) {
+    const regex = new RegExp(`{{\\s*${key}\\s*}}`, "g");
+    result = result.replace(regex, value || "");
+  }
+  return result;
+}
+
 export async function generateWeeklyEditorialPlan(): Promise<number> {
-  const prompt = `Act as an expert content strategist. Generate a 7-day editorial calendar with 1 blog post per day for the coming week.
+  const defaultPlannerPrompt = `Act as an expert content strategist. Generate a 7-day editorial calendar with 1 blog post per day for the coming week.
 For each post provide:
 - title
 - topic (a brief description of what it covers)
 - primaryKeyword (the main SEO keyword)
 
 Output strictly as a JSON array of objects with these keys: title, topic, primaryKeyword.`;
+
+  const preset = await getPresetPrompt("Planner-Editorial", defaultPlannerPrompt);
+  const prompt = compileTemplate(preset, {
+    days_count: "7",
+    platform_focus: "آموزش و توسعه مهارت‌های فردی و تخصصی",
+    target_audience: "دانش‌پذیران، دانش‌آموزان و والدین",
+  });
 
   const result = await runBlogTask("agentic_planner", prompt);
   if (!result) throw new Error("مدل تحقیق، برنامه خالی برگرداند.");
@@ -60,17 +93,23 @@ export async function rebuildScheduledPost(
   }
 
   try {
-    const additionalInstructions = userPrompt.trim()
-      ? `\nAdditional instructions from the admin:\n<admin_instructions>\n${userPrompt.trim()}\n</admin_instructions>\n`
-      : "";
-    const prompt = `Rebuild and improve this editorial plan item for an educational blog.
+    const defaultRebuildPrompt = `Rebuild and improve this editorial plan item for an educational blog.
 
-Current title: ${post.title}
-Current topic: ${post.topic}
-Current primary keyword: ${post.primaryKeyword}
-${additionalInstructions}
+Current title: {{title}}
+Current topic: {{topic}}
+Current primary keyword: {{primary_keyword}}
+Admin Instructions: {{admin_instructions}}
 
 Return exactly one JSON object with these keys: title, topic, primaryKeyword.`;
+
+    const preset = await getPresetPrompt("Planner-Rebuild", defaultRebuildPrompt);
+    const prompt = compileTemplate(preset, {
+      title: post.title,
+      topic: post.topic,
+      primary_keyword: post.primaryKeyword,
+      admin_instructions: userPrompt.trim() ? userPrompt.trim() : "بهینه‌سازی جذابیت و سئو",
+    });
+
     const result = await runBlogTask("agentic_planner", prompt);
     if (!result) throw new Error("مدل تحقیق نتیجه‌ای برنگرداند.");
 
@@ -110,26 +149,95 @@ export async function publishScheduledPost(postId: string) {
   }
 
   try {
-    const outline = await runBlogTask(
-      "lightweight_outline",
-      `Create outline for topic: ${post.topic}`
-    );
+    // 1. Fetch Outline Preset & Generate Outline
+    const defaultOutlinePrompt = `Create a structured, engaging outline for blog topic: {{topic}}
+Primary Keyword: {{primary_keyword}}`;
+    const outlinePreset = await getPresetPrompt("Outline-Generator", defaultOutlinePrompt);
+    const outlinePrompt = compileTemplate(outlinePreset, {
+      topic: post.topic,
+      primary_keyword: post.primaryKeyword,
+      target_audience: "دانش‌آموزان و فراگیران",
+      brand_voice: "حرفه‌ای، آموزشی، صمیمی و انگیزشی",
+    });
+
+    const outline = await runBlogTask("lightweight_outline", outlinePrompt);
     if (!outline) throw new Error("تولید ساختار مقاله ناموفق بود.");
 
-    const draftContent = await runBlogTask(
-      "content_expansion",
-      `Write long-form blog post based on outline: ${outline}`
-    );
+    // 2. Fetch Brand Memory Context (RAG)
+    let brandContext = "";
+    try {
+      const memories = await db.brandMemory.findMany({
+        take: 3,
+        orderBy: { updatedAt: "desc" },
+      });
+      brandContext = memories.map((m) => `[${m.title}]: ${m.content}`).join("\n");
+    } catch (e) {}
+
+    // 3. Fetch Content Expansion Preset & Generate Draft
+    const defaultExpansionPrompt = `Write long-form blog post based on outline:
+{{outline}}
+
+Topic: {{topic}}
+Primary Keyword: {{primary_keyword}}`;
+    const expansionPreset = await getPresetPrompt("Content-Expansion", defaultExpansionPrompt);
+    const expansionPrompt = compileTemplate(expansionPreset, {
+      outline,
+      topic: post.topic,
+      primary_keyword: post.primaryKeyword,
+      secondary_keywords: `${post.primaryKeyword} جامع, راهنمای ${post.primaryKeyword}`,
+      brand_voice: "روان، فارسی اصیل و جذاب",
+      brand_memory_context: brandContext || "لحن آموزشی استاندارد جهت",
+    });
+
+    let draftContent = await runBlogTask("content_expansion", expansionPrompt);
     if (!draftContent) throw new Error("تولید محتوای مقاله ناموفق بود.");
 
-    const seoResult = await runSeoAuditLoop(
-      draftContent,
-      post.primaryKeyword
-    );
-    const imageUrl = await runBlogTask(
-      "image_gen",
-      `Professional blog hero graphic for: ${post.topic}`
-    );
+    // 4. Auto-Mention & Internal Linker Agent
+    try {
+      const courses = await db.course.findMany({
+        select: { id: true, title: true, slug: true, shortDescription: true },
+        take: 8,
+      });
+
+      if (courses.length > 0) {
+        const defaultMentionPrompt = `Integrate relevant course recommendations and links naturally into this article if relevant.
+Courses Catalog:
+{{courses_catalog}}
+
+Article Content:
+{{content}}`;
+        const mentionPreset = await getPresetPrompt("Auto-Mention-Linker", defaultMentionPrompt);
+        const catalogStr = courses
+          .map((c) => `- ${c.title} (slug: /courses/${c.slug}): ${c.shortDescription || ""}`)
+          .join("\n");
+
+        const mentionPrompt = compileTemplate(mentionPreset, {
+          courses_catalog: catalogStr,
+          content: draftContent,
+        });
+
+        const linkedContent = await runBlogTask("content_expansion", mentionPrompt);
+        if (linkedContent && linkedContent.length > 100) {
+          draftContent = linkedContent;
+        }
+      }
+    } catch (mentionErr) {
+      console.warn("Auto-mention step skipped or failed:", mentionErr);
+    }
+
+    // 5. SEO Audit Loop
+    const seoResult = await runSeoAuditLoop(draftContent, post.primaryKeyword);
+
+    // 6. Image Generation with custom preset prompt
+    const defaultImagePrompt = `Professional blog hero graphic for: {{topic}}, primary keyword: {{primary_keyword}}`;
+    const imagePreset = await getPresetPrompt("Image-Gen-Prompt", defaultImagePrompt);
+    const imagePrompt = compileTemplate(imagePreset, {
+      topic: post.topic,
+      primary_keyword: post.primaryKeyword,
+    });
+
+    const imageUrl = await runBlogTask("image_gen", imagePrompt);
+
     const finalContent = seoResult.jsonLd
       ? `<script type="application/ld+json">\n${seoResult.jsonLd}\n</script>\n\n${seoResult.refinedContent}`
       : seoResult.refinedContent;
