@@ -6,6 +6,8 @@ import rehypeKatex from 'rehype-katex';
 import rehypeRaw from 'rehype-raw';
 import katex from 'katex';
 import Mermaid from './Mermaid';
+import AdmonitionCallout from './AdmonitionCallout';
+import { normalizeMarkdown } from '@/lib/markdown/normalize-markdown';
 
 interface MDXRendererProps {
   content: string;
@@ -52,13 +54,12 @@ const markdownComponents = {
         return <Mermaid chart={String(children).trim()} />;
       }
       if (match[1] === 'math' || match[1] === 'latex') {
-        // Retrieve the meta string from any potential location in the markdown AST node or component props
-        const metaStr = (node?.properties?.metastring as string) || 
-                        (node?.properties?.meta as string) || 
-                        (node?.data?.meta as string) || 
-                        (node?.meta as string) || 
-                        (props as any).metastring || 
-                        (props as any).meta || 
+        const metaStr = (node?.properties?.metastring as string) ||
+                        (node?.properties?.meta as string) ||
+                        (node?.data?.meta as string) ||
+                        (node?.meta as string) ||
+                        (props as any).metastring ||
+                        (props as any).meta ||
                         '';
         const { isInline, align } = parseMeta(metaStr);
         return <MathRenderer code={String(children).trim()} inline={isInline} align={align} />;
@@ -66,6 +67,41 @@ const markdownComponents = {
     }
     return <code className={className} {...props}>{children}</code>;
   },
+  div: ({ className, children, ...props }: any) => {
+    if (
+      className === 'admonition-callout' ||
+      (props['data-type'] && ['tip', 'note', 'info', 'warning', 'danger', 'caution'].includes(String(props['data-type']).toLowerCase()))
+    ) {
+      return (
+        <AdmonitionCallout type={props['data-type']} title={props['data-title']}>
+          {children}
+        </AdmonitionCallout>
+      );
+    }
+    return <div className={className} {...props}>{children}</div>;
+  },
+  table: ({ children, ...props }: any) => (
+    <div className="overflow-x-auto my-6 rounded-lg border border-neutral-200 dark:border-neutral-800 shadow-xs">
+      <table className="w-full text-sm text-right border-collapse" {...props}>
+        {children}
+      </table>
+    </div>
+  ),
+  thead: ({ children, ...props }: any) => (
+    <thead className="bg-neutral-100/80 dark:bg-neutral-800/80 text-foreground font-semibold border-b border-neutral-200 dark:border-neutral-700" {...props}>
+      {children}
+    </thead>
+  ),
+  th: ({ children, ...props }: any) => (
+    <th className="px-4 py-3 font-bold border-x first:border-r-0 last:border-l-0 border-neutral-200/60 dark:border-neutral-700/60" {...props}>
+      {children}
+    </th>
+  ),
+  td: ({ children, ...props }: any) => (
+    <td className="px-4 py-2.5 border-t border-x first:border-r-0 last:border-l-0 border-neutral-200/60 dark:border-neutral-700/60 text-foreground/90" {...props}>
+      {children}
+    </td>
+  ),
   ul: ({ children, ...props }: any) => (
     <ul className="list-disc list-outside ps-6 my-4 space-y-2 marker:text-primary/70" {...props}>
       {children}
@@ -77,12 +113,12 @@ const markdownComponents = {
     </ol>
   ),
   li: ({ className, children, ...props }: any) => {
-    const isTask = className?.includes('task-list-item') || 
+    const isTask = className?.includes('task-list-item') ||
       (React.isValidElement(children) && (children as any).props?.type === 'checkbox') ||
       (Array.isArray(children) && children.some(c => React.isValidElement(c) && (c as any).props?.type === 'checkbox'));
     return (
-      <li 
-        className={isTask ? 'list-none -ms-4 my-1.5 flex items-center gap-2' : 'my-1.5 leading-relaxed'} 
+      <li
+        className={isTask ? 'list-none -ms-4 my-1.5 flex items-center gap-2' : 'my-1.5 leading-relaxed'}
         {...props}
       >
         {children}
@@ -181,10 +217,21 @@ const markdownComponents = {
 
 export function MDXRenderer({ content }: MDXRendererProps) {
   try {
+    if (!content || typeof content !== 'string') {
+      return null;
+    }
+
     const trimmed = content.trim();
-    if (trimmed.startsWith('<') && trimmed.endsWith('>')) {
+    // Only bypass ReactMarkdown if the entire content is an explicit full HTML document
+    if (
+      (trimmed.startsWith('<!DOCTYPE') || trimmed.startsWith('<html')) &&
+      trimmed.endsWith('</html>')
+    ) {
       return <div dangerouslySetInnerHTML={{ __html: content }} />;
     }
+
+    // Normalize markdown to heal bare diagrams, unescape syntax and format admonitions
+    const normalizedContent = normalizeMarkdown(content, { transformAdmonitions: true });
 
     return (
       <ReactMarkdown
@@ -192,7 +239,7 @@ export function MDXRenderer({ content }: MDXRendererProps) {
         rehypePlugins={[rehypeKatex, rehypeRaw]}
         components={markdownComponents}
       >
-        {content}
+        {normalizedContent}
       </ReactMarkdown>
     );
   } catch {

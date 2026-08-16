@@ -49,11 +49,11 @@ Output strictly a valid JSON array of objects with no markdown code blocks:
   }
 ]`;
 
-function compileTemplate(template: string, vars: Record<string, string>): string {
+export function compileTemplate(template: string, vars: Record<string, string>): string {
   let result = template;
   for (const [key, value] of Object.entries(vars)) {
     const regex = new RegExp(`{{\\s*${key}\\s*}}`, "g");
-    result = result.replace(regex, value || "");
+    result = result.replace(regex, () => value ?? "");
   }
   return result;
 }

@@ -3,8 +3,19 @@
  */
 
 import { parseEditorialPlan } from "@/lib/planner-parser";
+import { compileTemplate } from "@/lib/planner";
 
-describe("planner response parsing", () => {
+describe("planner response parsing and template compilation", () => {
+  it("compiles template with $ in replacement values safely without corruption", () => {
+    const template = "Topic: {{topic}}, Value: {{val}}";
+    const compiled = compileTemplate(template, {
+      topic: "Math formula $V_{\\text{Content}}$ and price $100",
+      val: "Code variable $1 $&",
+    });
+
+    expect(compiled).toBe("Topic: Math formula $V_{\\text{Content}}$ and price $100, Value: Code variable $1 $&");
+  });
+
   it("parses a fenced weekly plan", () => {
     const result = parseEditorialPlan(`\`\`\`json
       [{

@@ -22,11 +22,11 @@ async function getPresetPrompt(patternName: string, fallbackPrompt: string): Pro
 /**
  * Helper to compile prompt with {{variable}} placeholders
  */
-function compileTemplate(template: string, vars: Record<string, string>): string {
+export function compileTemplate(template: string, vars: Record<string, string>): string {
   let result = template;
   for (const [key, value] of Object.entries(vars)) {
     const regex = new RegExp(`{{\\s*${key}\\s*}}`, "g");
-    result = result.replace(regex, value || "");
+    result = result.replace(regex, () => value ?? "");
   }
   return result;
 }
@@ -185,13 +185,13 @@ Secondary Keywords: {{secondary_keywords}}
 Brand Voice: {{brand_voice}}
 Brand Memory Context: {{brand_memory_context}}
 
-MANDATORY RICH MDX WIDGET RULES:
-1. Mermaid Diagrams: Include 1-2 Mermaid diagrams (\`\`\`mermaid) using graph TD/LR, sequenceDiagram, or mindmap to visualize core concepts and flows.
-2. Admonition Callouts: Use :::tip, :::note, :::info, :::warning, :::danger for tips, notes, and warnings.
-3. GFM Tables: Use standard markdown tables (| :--- | :---: | ---: |) for comparisons, feature sets, and tradeoff matrices.
-4. Checklists: Use interactive task lists (- [ ] item) for prerequisites or action steps.
-5. KaTeX Math: Use \`\`\`math blocks or $...$ for equations and complexity metrics.
-6. Syntax-highlighted Code Blocks: Multi-language snippets with clean comments.
+CRITICAL MDX WIDGET & SYNTAX RULES:
+1. Mermaid Diagrams: ALWAYS enclose diagrams in triple backticks with 'mermaid' tag (\`\`\`mermaid ... \`\`\`). NEVER output bare 'mermaid'. Use graph TD/LR, sequenceDiagram, or mindmap.
+2. KaTeX Math: ALWAYS enclose equations in triple backticks with 'math' tag (\`\`\`math ... \`\`\`) or inline $...$. NEVER output bare 'math'.
+3. Admonition Callouts: Use :::tip[Title], :::note[Title], :::info[Title], :::warning[Title], :::danger[Title] with exact opening ':::type[Title]' and closing ':::' on single lines.
+4. GFM Markdown Tables: For all tables and comparisons, strictly use standard markdown pipes (| Col 1 | Col 2 |). NEVER use ASCII border boxes (┌, ─, │, └).
+5. Checklists: Use interactive task lists (- [ ] item or - [x] completed).
+6. NO BACKSLASH ESCAPING: Do NOT backslash-escape brackets (\\[, \\]), colons (\\:::), underscores (\\_), or equals (\\=). Write natural markdown.
 
 Ensure fluent, natural Persian prose with proper RTL alignment while keeping diagrams, math, and code blocks strictly LTR.`;
     const expansionPreset = await getPresetPrompt("Content-Expansion", defaultExpansionPrompt);

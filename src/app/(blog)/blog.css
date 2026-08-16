@@ -43,3 +43,27 @@
 .dark ::-webkit-scrollbar-thumb:hover {
   background: oklch(0.55 0.18 270.30 / 75%);
 }
+
+/* ─── Rich MDX Widgets & Admonitions ─────────────────────────────────────── */
+
+.admonition-callout {
+  margin-top: 1.5rem;
+  margin-bottom: 1.5rem;
+  transition: all 0.2s ease-in-out;
+}
+
+.admonition-callout p {
+  margin-top: 0.375rem;
+  margin-bottom: 0.375rem;
+}
+
+.admonition-callout ul {
+  margin-top: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.admonition-callout li {
+  margin-top: 0.25rem;
+  margin-bottom: 0.25rem;
+}
+
