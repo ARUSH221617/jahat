@@ -250,20 +250,20 @@ function DataTableInner<T extends { id: string }>({
         <div>
           <h2 className="text-2xl font-bold tracking-tight">{title}</h2>
           <p className="text-muted-foreground">
-            Manage and view your {title.toLowerCase()}
+            مدیریت و مشاهده لیست {title}
           </p>
         </div>
         <div className="flex flex-col sm:flex-row gap-2">
           {exportData && (
             <Button variant="outline" onClick={exportData}>
-              <Download className="h-4 w-4 mr-2" />
-              Export
+              <Download className="h-4 w-4 ml-2" />
+              خروجی اکسل
             </Button>
           )}
           {onAdd && (
             <Button onClick={onAdd}>
-              <Plus className="h-4 w-4 mr-2" />
-              {addButtonLabel}
+              <Plus className="h-4 w-4 ml-2" />
+              {addButtonLabel || "افزودن جدید"}
             </Button>
           )}
         </div>
@@ -271,10 +271,10 @@ function DataTableInner<T extends { id: string }>({
 
       <div className="flex flex-col sm:flex-row gap-4">
         <div className="relative flex-1">
-          <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+          <Search className="absolute right-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
           <Input
-            placeholder={searchPlaceholder}
-            className="pl-8"
+            placeholder={searchPlaceholder || "جستجو..."}
+            className="pr-8 text-xs"
             value={search}
             onChange={(e) => handleSearch(e.target.value)}
           />
@@ -286,11 +286,11 @@ function DataTableInner<T extends { id: string }>({
               value={selectedFilters[filter.key] || ''}
               onValueChange={(value) => handleFilterChange(filter.key, value)}
             >
-              <SelectTrigger className="w-full sm:w-45">
-                <SelectValue placeholder={`Filter by ${filter.title}`} />
+              <SelectTrigger className="w-full sm:w-45 text-xs">
+                <SelectValue placeholder={`فیلتر بر اساس ${filter.title}`} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="">All {filter.title}s</SelectItem>
+                <SelectItem value="">همه {filter.title}ها</SelectItem>
                 {filter.options.map((option) => (
                   <SelectItem key={option.value} value={option.value}>
                     {option.label}
@@ -312,14 +312,14 @@ function DataTableInner<T extends { id: string }>({
                   {column.title}
                 </TableHead>
               ))}
-              {hasActions && <TableHead className="w-25">Actions</TableHead>}
+              {hasActions && <TableHead className="w-25 text-left">عملیات</TableHead>}
             </TableRow>
           </TableHeader>
           <TableBody>
             {loading ? (
               <TableRow>
                 <TableCell colSpan={columns.length + (hasActions ? 1 : 0)} className="h-24 text-center">
-                  Loading...
+                  در حال بارگذاری اطلاعات...
                 </TableCell>
               </TableRow>
             ) : data && data.length > 0 ? (
@@ -358,7 +358,7 @@ function DataTableInner<T extends { id: string }>({
                         </TableCell>
                       ))}
                       {hasActions && (
-                        <TableCell className="text-right">
+                        <TableCell className="text-left">
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
                               <Button variant="ghost" className="h-8 w-8 p-0">
@@ -368,23 +368,23 @@ function DataTableInner<T extends { id: string }>({
                             <DropdownMenuContent align="end">
                               {onView && (
                                 <DropdownMenuItem onClick={() => onView(item)}>
-                                  <Eye className="h-4 w-4 mr-2" />
-                                  View
+                                  <Eye className="h-4 w-4 ml-2" />
+                                  مشاهده
                                 </DropdownMenuItem>
                               )}
                               {onEdit && (
                                 <DropdownMenuItem onClick={() => onEdit(item)}>
-                                  <Edit className="h-4 w-4 mr-2" />
-                                  Edit
+                                  <Edit className="h-4 w-4 ml-2" />
+                                  ویرایش
                                 </DropdownMenuItem>
                               )}
                               {onDelete && (
-                                <DropdownMenuItem 
+                                <DropdownMenuItem
                                   onClick={() => handleDeleteItem(item)}
                                   className="text-red-600"
                                 >
-                                  <Trash2 className="h-4 w-4 mr-2" />
-                                  Delete
+                                  <Trash2 className="h-4 w-4 ml-2" />
+                                  حذف
                                 </DropdownMenuItem>
                               )}
                             </DropdownMenuContent>
@@ -408,7 +408,7 @@ function DataTableInner<T extends { id: string }>({
             ) : (
               <TableRow>
                 <TableCell colSpan={columns.length + (hasActions ? 1 : 0)} className="h-24 text-center">
-                  No data found
+                  داده‌ای برای نمایش یافت نشد.
                 </TableCell>
               </TableRow>
             )}
@@ -419,9 +419,9 @@ function DataTableInner<T extends { id: string }>({
       {pagination && pagination.totalPages > 1 && (
         <div className="flex flex-col sm:flex-row items-center justify-between">
           <div className="text-sm text-muted-foreground mb-2 sm:mb-0">
-            Showing {((pagination.page - 1) * pagination.limit) + 1} to{' '}
-            {Math.min(pagination.page * pagination.limit, pagination.totalCount)} of{' '}
-            {pagination.totalCount} entries
+            نمایش {((pagination.page - 1) * pagination.limit) + 1} تا{' '}
+            {Math.min(pagination.page * pagination.limit, pagination.totalCount)} از{' '}
+            {pagination.totalCount} مورد
           </div>
           <Pagination>
             <PaginationContent>
@@ -507,17 +507,17 @@ function DataTableInner<T extends { id: string }>({
       <Dialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Confirm Delete</DialogTitle>
+            <DialogTitle>تایید حذف آیتم</DialogTitle>
             <DialogDescription>
-              Are you sure you want to delete this item? This action cannot be undone.
+              آیا از حذف این آیتم اطمینان دارید؟ این عملیات غیرقابل بازگشت است.
             </DialogDescription>
           </DialogHeader>
-          <DialogFooter>
+          <DialogFooter className="gap-2">
             <Button variant="outline" onClick={() => setShowDeleteDialog(false)}>
-              Cancel
+              انصراف
             </Button>
             <Button variant="destructive" onClick={confirmDelete}>
-              Delete
+              تایید و حذف
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -528,7 +528,7 @@ function DataTableInner<T extends { id: string }>({
 
 export function DataTable<T extends { id: string }>(props: DataTableProps<T>) {
   return (
-    <React.Suspense fallback={<div>Loading table...</div>}>
+    <React.Suspense fallback={<div>در حال بارگذاری جدول...</div>}>
       <DataTableInner {...props} />
     </React.Suspense>
   );

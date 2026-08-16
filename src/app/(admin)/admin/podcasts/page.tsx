@@ -67,14 +67,14 @@ export default function PodcastsPage() {
     <div className="p-4 md:p-6">
       <DataTable
         key={refreshTrigger}
-        title="Podcasts"
+        title="پادکست‌های صوتی"
         columns={columns}
         fetchData={fetchPodcasts}
         onAdd={handleAddPodcast}
         onEdit={handleEditPodcast}
         onDelete={handleDeletePodcast}
-        addButtonLabel="Add Podcast"
-        searchPlaceholder="Search podcasts..."
+        addButtonLabel="افزودن پادکست جدید"
+        searchPlaceholder="جستجوی پادکست‌ها..."
       />
     </div>
   );

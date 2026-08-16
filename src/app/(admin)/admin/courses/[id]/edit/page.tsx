@@ -39,8 +39,8 @@ export default function EditCoursePage({ params }: EditCoursePageProps) {
 
   if (loading) {
     return (
-      <div className="p-4 md:p-6 text-center text-muted-foreground">
-        Loading course details...
+      <div className="p-4 md:p-6 text-center text-muted-foreground text-xs">
+        در حال بارگذاری اطلاعات دوره...
       </div>
     );
   }
@@ -48,7 +48,7 @@ export default function EditCoursePage({ params }: EditCoursePageProps) {
   return (
     <div className="p-4 md:p-6">
       <DynamicForm
-        title="Course"
+        title="دوره آموزشی"
         icon={courseIcon}
         fields={courseFields}
         initialData={course}

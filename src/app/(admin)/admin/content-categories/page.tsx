@@ -58,14 +58,14 @@ export default function ContentCategoriesPage() {
     <div className="p-4 md:p-6">
       <DataTable
         key={refreshTrigger}
-        title="Content Categories"
+        title="دسته‌بندی‌های محتوا"
         columns={columns}
         fetchData={fetchCategories}
         onAdd={handleAddCategory}
         onEdit={handleEditCategory}
         onDelete={handleDeleteCategory}
-        addButtonLabel="Add Category"
-        searchPlaceholder="Search categories..."
+        addButtonLabel="افزودن دسته‌بندی جدید"
+        searchPlaceholder="جستجوی دسته‌بندی‌ها..."
       />
     </div>
   );

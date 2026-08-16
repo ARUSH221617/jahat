@@ -20,27 +20,27 @@ export const getCouponColumns = (
 ) => [
   {
     key: "code",
-    title: "Coupon Code",
+    title: "کد تخفیف",
     className: "w-[20%]",
     render: (coupon: Coupon) => (
-      <span className="font-extrabold text-[#004e75] tracking-wider select-all">
+      <span className="font-extrabold text-primary font-mono tracking-wider select-all">
         {coupon.code}
       </span>
     ),
   },
   {
     key: "discountPercent",
-    title: "Discount",
+    title: "درصد تخفیف",
     className: "w-[15%]",
     render: (coupon: Coupon) => (
       <span className="font-bold text-emerald-600">
-        {coupon.discountPercent}%
+        {coupon.discountPercent}٪
       </span>
     ),
   },
   {
     key: "status",
-    title: "Status",
+    title: "وضعیت",
     className: "w-[15%]",
     render: (coupon: Coupon) => {
       const isExpired = coupon.expiresAt && new Date(coupon.expiresAt) < new Date();
@@ -49,33 +49,33 @@ export const getCouponColumns = (
 
       return (
         <Badge variant={isActive ? "default" : "secondary"}>
-          {isActive ? "Active" : isExpired ? "Expired" : isLimitReached ? "Limit Reached" : "Inactive"}
+          {isActive ? "فعال" : isExpired ? "منقضی شده" : isLimitReached ? "تکمیل سقف" : "غیرفعال"}
         </Badge>
       );
     },
   },
   {
     key: "uses",
-    title: "Uses",
+    title: "تعداد استفاده",
     className: "w-[20%] hidden md:table-cell",
     render: (coupon: Coupon) => (
-      <div className="text-sm font-medium text-slate-650">
+      <div className="text-sm font-medium">
         <span>{coupon.uses}</span>
-        <span className="text-slate-400 mx-1">/</span>
-        <span>{coupon.maxUses !== null ? coupon.maxUses : "∞"}</span>
+        <span className="text-muted-foreground mx-1">/</span>
+        <span>{coupon.maxUses !== null ? coupon.maxUses : "نامحدود"}</span>
       </div>
     ),
   },
   {
     key: "expiresAt",
-    title: "Expires At",
+    title: "تاریخ انقضا",
     className: "w-[15%] hidden md:table-cell",
     render: (coupon: Coupon) =>
-      coupon.expiresAt ? format(new Date(coupon.expiresAt), "d MMMM yyyy") : "Never",
+      coupon.expiresAt ? format(new Date(coupon.expiresAt), "d MMMM yyyy") : "همیشگی",
   },
   {
     key: "createdAt",
-    title: "Created At",
+    title: "تاریخ ایجاد",
     className: "w-[15%] hidden md:table-cell",
     render: (coupon: Coupon) =>
       format(new Date(coupon.createdAt), "d MMMM yyyy"),

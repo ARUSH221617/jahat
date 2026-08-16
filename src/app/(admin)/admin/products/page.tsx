@@ -68,14 +68,14 @@ export default function ProductsAdminPage() {
     <div className="p-4 md:p-6">
       <DataTable
         key={refreshTrigger}
-        title="Products Shop"
+        title="محصولات فروشگاه"
         columns={columns}
         fetchData={fetchProducts}
         onAdd={handleAddProduct}
         onEdit={handleEditProduct}
         onDelete={handleDeleteProduct}
-        addButtonLabel="Add Product"
-        searchPlaceholder="Search products..."
+        addButtonLabel="افزودن محصول جدید"
+        searchPlaceholder="جستجوی محصولات..."
       />
     </div>
   );

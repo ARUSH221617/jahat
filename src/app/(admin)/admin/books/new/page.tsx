@@ -10,7 +10,7 @@ export default function NewBookPage() {
   return (
     <div className="p-4 md:p-6">
       <DynamicForm
-        title="Book"
+        title="کتاب الکترونیکی"
         icon={bookIcon}
         fields={bookFields}
         initialData={null}

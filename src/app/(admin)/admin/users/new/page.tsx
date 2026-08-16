@@ -11,7 +11,7 @@ export default function NewUserPage() {
   return (
     <div className="p-4 md:p-6">
       <DynamicForm
-        title="User"
+        title="کاربر"
         icon={userIcon}
         fields={fields}
         initialData={null}

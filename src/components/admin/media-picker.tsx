@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState, useRef } from "react";
-import { format } from "date-fns";
 import {
   Loader2,
   Image as ImageIcon,
@@ -105,28 +104,35 @@ export function MediaPicker(props: MediaPickerProps) {
     }
   }, [open, mediaType]);
 
-  const fetchMedia = async () => {
+  const fetchBlobs = async (currentCursor?: string, searchPrefix?: string) => {
     try {
       setLoading(true);
       const params = new URLSearchParams();
-      if (cursor) params.append("cursor", cursor);
-      if (debouncedSearch) params.append("search", debouncedSearch);
-      params.append("limit", "12"); // Smaller grid for modal
+      if (currentCursor) params.append("cursor", currentCursor);
+      if (searchPrefix) params.append("search", searchPrefix);
+      params.append("limit", "24");
 
-      const res = await fetch(`/api/admin/media?${params.toString()}`);
-      if (!res.ok) throw new Error("Failed to fetch media");
-
-      const data = await res.json();
+      const response = await fetch(`/api/admin/media?${params.toString()}`);
+      if (!response.ok) {
+        throw new Error("Failed to fetch media");
+      }
+      const data = await response.json();
       setBlobs(data.blobs);
       setHasMore(data.hasMore);
       setNextPageCursor(data.nextCursor);
     } catch (error) {
-      toast.error("Error fetching media files");
       console.error(error);
+      toast.error("خطا در بارگذاری رسانه‌ها");
     } finally {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    if (open) {
+      fetchBlobs(cursor, debouncedSearch);
+    }
+  }, [cursor, debouncedSearch, open]);
 
   const handleNextPage = () => {
     if (nextPageCursor) {
@@ -149,26 +155,26 @@ export function MediaPicker(props: MediaPickerProps) {
 
     try {
       setUploading(true);
-      const uploadedUrls: string[] = [];
+      toast.info("در حال آپلود فایل...");
 
-      for (let i = 0; i < files.length; i++) {
-        const file = files[i];
-        const newBlob = await uploadFile(file);
-        uploadedUrls.push(newBlob.url);
-      }
-
-      toast.success(`${uploadedUrls.length} file(s) uploaded successfully`);
-
-      fetchMedia();
       if (isMultiple) {
+        const uploadedUrls: string[] = [];
+        for (let i = 0; i < files.length; i++) {
+          const res = await uploadFile(files[i]);
+          uploadedUrls.push(res.url);
+        }
+        toast.success("تمام فایل‌ها با موفقیت آپلود شدند");
         (props.onSelect as (urls: string[]) => void)(uploadedUrls);
       } else {
-        (props.onSelect as (url: string) => void)(uploadedUrls[0]);
+        const res = await uploadFile(files[0]);
+        toast.success("فایل با موفقیت آپلود شد");
+        (props.onSelect as (url: string) => void)(res.url);
       }
+
       onOpenChange(false);
     } catch (error) {
       console.error(error);
-      toast.error("Error uploading file(s)");
+      toast.error("خطا در آپلود فایل");
     } finally {
       setUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
@@ -247,9 +253,9 @@ export function MediaPicker(props: MediaPickerProps) {
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-4xl h-[80vh] flex flex-col p-0 gap-0">
         <DialogHeader className="p-6 pb-2">
-          <DialogTitle>Media Library</DialogTitle>
+          <DialogTitle>انتخاب از کتابخانه رسانه‌ها</DialogTitle>
           <DialogDescription>
-            Select an image from the library or upload a new one.
+            یک فایل یا تصویر از آرشیو انتخاب کنید یا فایل جدیدی آپلود نمایید.
           </DialogDescription>
         </DialogHeader>
 
@@ -257,19 +263,19 @@ export function MediaPicker(props: MediaPickerProps) {
           defaultValue="library"
           className="flex-1 flex flex-col overflow-hidden"
         >
-          <div className="px-6 border-b flex items-center justify-between bg-gray-50/50">
+          <div className="px-6 border-b flex items-center justify-between bg-muted/30">
             <TabsList className="bg-transparent p-0 gap-4">
               <TabsTrigger
                 value="library"
-                className="data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:shadow-none rounded-none px-0 pb-2"
+                className="data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:shadow-none rounded-none px-0 pb-2 text-xs"
               >
-                Library
+                آرشیو رسانه‌ها
               </TabsTrigger>
               <TabsTrigger
                 value="upload"
-                className="data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:shadow-none rounded-none px-0 pb-2"
+                className="data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:shadow-none rounded-none px-0 pb-2 text-xs"
               >
-                Upload New
+                آپلود فایل جدید
               </TabsTrigger>
             </TabsList>
           </div>
@@ -278,30 +284,30 @@ export function MediaPicker(props: MediaPickerProps) {
             value="library"
             className="flex-1 flex flex-col overflow-hidden p-0 m-0 data-[state=inactive]:hidden"
           >
-            <div className="p-4 border-b flex gap-4 bg-white">
+            <div className="p-4 border-b flex gap-4 bg-white dark:bg-neutral-900">
               <div className="relative flex-1">
-                <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                <Search className="absolute right-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                 <Input
-                  placeholder="Search files..."
-                  className="pl-9"
+                  placeholder="جستجوی فایل‌ها..."
+                  className="pr-9 text-xs"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                 />
               </div>
               <Select value={filterType} onValueChange={setFilterType}>
-                <SelectTrigger className="w-37.5">
-                  <SelectValue placeholder="Type" />
+                <SelectTrigger className="w-37.5 text-xs">
+                  <SelectValue placeholder="نوع فایل" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All Files</SelectItem>
-                  <SelectItem value="image">Images</SelectItem>
-                  <SelectItem value="video">Videos</SelectItem>
-                  <SelectItem value="document">Documents</SelectItem>
+                  <SelectItem value="all">همه فایل‌ها</SelectItem>
+                  <SelectItem value="image">تصاویر</SelectItem>
+                  <SelectItem value="video">ویدیوها</SelectItem>
+                  <SelectItem value="document">اسناد</SelectItem>
                 </SelectContent>
               </Select>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-4 bg-slate-50/50">
+            <div className="flex-1 overflow-y-auto p-4 bg-muted/20">
               {loading ? (
                 <div className="flex h-full w-full items-center justify-center">
                   <Loader2 className="h-8 w-8 animate-spin text-primary" />
@@ -309,7 +315,7 @@ export function MediaPicker(props: MediaPickerProps) {
               ) : filteredBlobs.length === 0 ? (
                 <div className="flex flex-col items-center justify-center h-full text-muted-foreground">
                   <ImageIcon className="h-12 w-12 mb-4 opacity-20" />
-                  <p>No media files found.</p>
+                  <p className="text-xs">هیچ فایلی یافت نشد.</p>
                 </div>
               ) : (
                 <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
@@ -321,7 +327,7 @@ export function MediaPicker(props: MediaPickerProps) {
                         className={`group relative aspect-4/3 rounded-lg border overflow-hidden cursor-pointer transition-all hover:shadow-md ${
                           isSelected
                             ? "ring-2 ring-primary ring-offset-2 border-primary"
-                            : "border-gray-200 hover:border-gray-300"
+                            : "border-gray-200 hover:border-gray-300 dark:border-neutral-800"
                         }`}
                         onClick={() => toggleSelectUrl(blob.url)}
                       >
@@ -335,19 +341,19 @@ export function MediaPicker(props: MediaPickerProps) {
                           />
                         ) : isVideo(blob.pathname) ? (
                           <div className="flex flex-col items-center justify-center h-full w-full bg-slate-900 text-white">
-                            <span className="text-xs font-semibold uppercase">Video</span>
+                            <span className="text-xs font-semibold uppercase">ویدیو</span>
                             <span className="text-[10px] text-slate-300 truncate max-w-full px-2 mt-1">
                               {blob.pathname.split("/").pop()}
                             </span>
                           </div>
                         ) : (
-                          <div className="flex items-center justify-center h-full w-full bg-white">
+                          <div className="flex items-center justify-center h-full w-full bg-white dark:bg-neutral-900">
                             <FileText className="h-10 w-10 text-slate-300" />
                           </div>
                         )}
 
                         <div className="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/60 to-transparent p-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                          <p className="text-white text-xs truncate">
+                          <p className="text-white text-xs truncate font-mono">
                             {blob.pathname}
                           </p>
                         </div>
@@ -364,34 +370,37 @@ export function MediaPicker(props: MediaPickerProps) {
               )}
             </div>
 
-            <div className="p-4 border-t bg-white flex justify-between items-center">
+            <div className="p-4 border-t bg-white dark:bg-neutral-900 flex justify-between items-center">
               <div className="flex gap-2">
                 <Button
                   variant="outline"
                   size="sm"
                   onClick={handlePrevPage}
                   disabled={history.length === 0 || loading}
+                  className="text-xs"
                 >
-                  <ChevronLeft className="h-4 w-4 mr-1" /> Prev
+                  <ChevronRight className="h-4 w-4 ml-1" /> قبلی
                 </Button>
                 <Button
                   variant="outline"
                   size="sm"
                   onClick={handleNextPage}
                   disabled={!hasMore || loading}
+                  className="text-xs"
                 >
-                  Next <ChevronRight className="h-4 w-4 ml-1" />
+                  بعدی <ChevronLeft className="h-4 w-4 mr-1" />
                 </Button>
               </div>
               <div className="flex gap-2">
-                <Button variant="outline" onClick={() => onOpenChange(false)}>
-                  Cancel
+                <Button variant="outline" onClick={() => onOpenChange(false)} size="sm">
+                  انصراف
                 </Button>
                 <Button
                   disabled={selectedUrls.length === 0}
                   onClick={handleConfirmSelection}
+                  size="sm"
                 >
-                  Select Media {selectedUrls.length > 0 ? `(${selectedUrls.length})` : ""}
+                  انتخاب فایل {selectedUrls.length > 0 ? `(${selectedUrls.length})` : ""}
                 </Button>
               </div>
             </div>
@@ -410,22 +419,22 @@ export function MediaPicker(props: MediaPickerProps) {
               accept={accept || (mediaType === "image" ? "image/*" : mediaType === "video" ? "video/*" : mediaType === "document" ? "application/pdf,.doc,.docx" : "*/*")}
             />
             <div
-              className="w-full max-w-md aspect-video border-2 border-dashed rounded-lg flex flex-col items-center justify-center cursor-pointer hover:bg-slate-50 transition-colors"
+              className="w-full max-w-md aspect-video border-2 border-dashed rounded-lg flex flex-col items-center justify-center cursor-pointer hover:bg-muted/40 transition-colors"
               onClick={() => fileInputRef.current?.click()}
             >
               {uploading ? (
                 <div className="flex flex-col items-center gap-4">
                   <Loader2 className="h-10 w-10 animate-spin text-primary" />
-                  <p className="text-sm text-muted-foreground">Uploading...</p>
+                  <p className="text-sm text-muted-foreground">در حال بارگذاری و ذخیره فایل...</p>
                 </div>
               ) : (
                 <div className="flex flex-col items-center gap-4 text-muted-foreground">
                   <Upload className="h-12 w-12 opacity-20" />
                   <div className="text-center">
                     <p className="font-medium text-foreground">
-                      Click to upload
+                      برای آپلود کلیک کنید
                     </p>
-                    <p className="text-sm">or drag and drop</p>
+                    <p className="text-xs text-muted-foreground mt-1">یا فایل را به اینجا بکشید و رها کنید</p>
                   </div>
                 </div>
               )}

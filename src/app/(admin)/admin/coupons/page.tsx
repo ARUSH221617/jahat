@@ -68,14 +68,14 @@ export default function CouponsAdminPage() {
     <div className="p-4 md:p-6">
       <DataTable
         key={refreshTrigger}
-        title="Coupons"
+        title="کدهای تخفیف"
         columns={columns}
         fetchData={fetchCoupons}
         onAdd={handleAddCoupon}
         onEdit={handleEditCoupon}
         onDelete={handleDeleteCoupon}
-        addButtonLabel="Add Coupon"
-        searchPlaceholder="Search coupons..."
+        addButtonLabel="افزودن کد تخفیف جدید"
+        searchPlaceholder="جستجوی کدهای تخفیف..."
       />
     </div>
   );

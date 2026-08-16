@@ -68,14 +68,14 @@ export default function UsersPage() {
     <div className="p-4 md:p-6">
       <DataTable
         key={refreshTrigger}
-        title="Users"
+        title="کاربران سامانه"
         columns={columns}
         fetchData={fetchUsers}
         onAdd={handleAddUser}
         onEdit={handleEditUser}
         onDelete={handleDeleteUser}
-        addButtonLabel="Add User"
-        searchPlaceholder="Search users..."
+        addButtonLabel="افزودن کاربر جدید"
+        searchPlaceholder="جستجوی کاربران..."
       />
     </div>
   );

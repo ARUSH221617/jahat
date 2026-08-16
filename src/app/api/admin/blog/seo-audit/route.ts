@@ -1,6 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 import { runBlogTask } from "@/lib/ai/task-router";
 import { auth } from "@/lib/auth";
+import { db } from "@/lib/db";
+
+const DEFAULT_SEO_SYSTEM_PROMPT = `You are an expert SEO auditor and copywriter.
+Analyze the provided blog post draft against a 100-point rubric considering search intent, keyword prominence, readability, heading structure, and meta tags.
+Return strictly a valid JSON object without markdown fences, with these exact keys:
+{
+  "score": number, // 0-100
+  "critique": ["point 1", "point 2", "point 3"], // array of specific critique strings
+  "jsonLd": "string containing schema.org JSON-LD Article snippet",
+  "suggestions": ["actionable fix 1", "actionable fix 2"]
+}`;
 
 export async function POST(request: NextRequest) {
   try {
@@ -25,15 +36,12 @@ export async function POST(request: NextRequest) {
 
     const keyword = primaryKeyword || title || "educational guide";
 
-    const systemPrompt = `You are an expert SEO auditor and copywriter.
-Analyze the provided blog post draft against a 100-point rubric considering search intent, keyword prominence, readability, heading structure, and meta tags.
-Return strictly a valid JSON object without markdown fences, with these exact keys:
-{
-  "score": number, // 0-100
-  "critique": ["point 1", "point 2", "point 3"], // array of specific critique strings
-  "jsonLd": "string containing schema.org JSON-LD Article snippet",
-  "suggestions": ["actionable fix 1", "actionable fix 2"]
-}`;
+    // Read custom preset from PromptPreset table if configured
+    const customPreset = await db.promptPreset.findUnique({
+      where: { pattern: "SEO-Audit" },
+    });
+
+    const systemPrompt = customPreset?.systemPrompt || DEFAULT_SEO_SYSTEM_PROMPT;
 
     const userPrompt = `Target Primary Keyword: ${keyword}
 Post Title: ${title || "Untitled"}

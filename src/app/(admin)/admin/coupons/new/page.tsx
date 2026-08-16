@@ -20,7 +20,7 @@ export default function NewCouponPage() {
   return (
     <div className="p-4 md:p-6">
       <DynamicForm
-        title="Coupon"
+        title="کد تخفیف"
         icon={couponIcon}
         fields={couponFields}
         initialData={null}

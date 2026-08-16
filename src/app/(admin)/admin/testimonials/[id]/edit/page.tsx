@@ -39,8 +39,8 @@ export default function EditTestimonialPage({ params }: EditTestimonialPageProps
 
   if (loading) {
     return (
-      <div className="p-4 md:p-6 text-center text-muted-foreground">
-        Loading testimonial details...
+      <div className="p-4 md:p-6 text-center text-muted-foreground text-xs">
+        در حال بارگذاری اطلاعات نظر...
       </div>
     );
   }
@@ -48,7 +48,7 @@ export default function EditTestimonialPage({ params }: EditTestimonialPageProps
   return (
     <div className="p-4 md:p-6">
       <DynamicForm
-        title="Testimonial"
+        title="نظر و رضایت‌نامه"
         icon={testimonialIcon}
         fields={testimonialFields}
         initialData={testimonial}

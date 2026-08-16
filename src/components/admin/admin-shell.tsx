@@ -17,11 +17,11 @@ export function AdminShell({ children }: AdminShellProps) {
   }
 
   return (
-    <div className="flex min-h-screen relative">
-      {/* Desktop Sidebar */}
+    <div className="flex min-h-screen relative" dir="rtl">
+      {/* Desktop Sidebar (RTL: right side) */}
       <div
         className={cn(
-          "hidden md:flex flex-col fixed inset-y-0 z-50 transition-all duration-300",
+          "hidden md:flex flex-col fixed inset-y-0 right-0 z-50 transition-all duration-300",
           isCollapsed ? "w-[80px]" : "w-64"
         )}
       >
@@ -31,16 +31,18 @@ export function AdminShell({ children }: AdminShellProps) {
         />
       </div>
 
-      {/* Main Content */}
+      {/* Main Content (RTL: padding on right side for sidebar) */}
       <div
         className={cn(
           "flex-1 flex flex-col transition-all duration-300",
-          isCollapsed ? "md:pl-[80px]" : "md:pl-64"
+          isCollapsed ? "md:pr-[80px]" : "md:pr-64"
         )}
       >
-        <header className="md:hidden flex items-center h-16 border-b px-4 shrink-0 bg-background">
-          <MobileNav />
-          <div className="ml-4 font-semibold">Jahat Admin</div>
+        <header className="md:hidden flex items-center justify-between h-16 border-b px-4 shrink-0 bg-background">
+          <div className="flex items-center gap-3">
+            <MobileNav />
+            <div className="font-bold text-base">پنل مدیریت جهت</div>
+          </div>
         </header>
         <main className="flex-1 overflow-y-auto">
             {children}

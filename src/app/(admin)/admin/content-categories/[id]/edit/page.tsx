@@ -39,8 +39,8 @@ export default function EditContentCategoryPage({ params }: EditContentCategoryP
 
   if (loading) {
     return (
-      <div className="p-4 md:p-6 text-center text-muted-foreground">
-        Loading category details...
+      <div className="p-4 md:p-6 text-center text-muted-foreground text-xs">
+        در حال بارگذاری اطلاعات دسته‌بندی...
       </div>
     );
   }
@@ -48,7 +48,7 @@ export default function EditContentCategoryPage({ params }: EditContentCategoryP
   return (
     <div className="p-4 md:p-6">
       <DynamicForm
-        title="Content Category"
+        title="دسته‌بندی محتوا"
         icon={contentCategoryIcon}
         fields={contentCategoryFields}
         initialData={category}

@@ -28,63 +28,63 @@ export function getPodcastsColumns(
   return [
     {
       key: "title",
-      title: "Title",
+      title: "عنوان پادکست",
       render: (podcast: PodcastAdminData) => <div className="font-medium">{podcast.title}</div>,
     },
     {
       key: "host",
-      title: "Host",
-      render: (podcast: PodcastAdminData) => podcast.host || "N/A",
+      title: "میزبان / گوینده",
+      render: (podcast: PodcastAdminData) => podcast.host || "-",
     },
     {
       key: "category",
-      title: "Category",
+      title: "دسته‌بندی",
       className: "hidden md:table-cell",
       render: (podcast: PodcastAdminData) => podcast.category,
     },
     {
       key: "episodes",
-      title: "Episodes",
+      title: "تعداد قسمت‌ها",
       className: "hidden md:table-cell",
-      render: (podcast: PodcastAdminData) => `${podcast.episodes} episodes`,
+      render: (podcast: PodcastAdminData) => `${podcast.episodes} قسمت`,
     },
     {
       key: "price",
-      title: "Price",
+      title: "قیمت",
       render: (podcast: PodcastAdminData) => {
         const price = podcast.price || 0;
-        const currency = podcast.currency || "IRR";
+        const currency = podcast.currency || "ریال";
         const displayPrice = currency === "IRT" ? price / 10 : price;
         return (
           <div className="font-medium">
-            {displayPrice.toLocaleString()} {currency}
+            {displayPrice.toLocaleString("fa-IR")} {currency}
           </div>
         );
       },
     },
     {
       key: "audioUrl",
-      title: "Audio Link",
+      title: "فایل صوتی",
       className: "hidden md:table-cell",
       render: (podcast: PodcastAdminData) => {
-        if (!podcast.audioUrl) return <span className="text-slate-400 text-xs">No Audio</span>;
+        if (!podcast.audioUrl) return <span className="text-muted-foreground text-xs">بدون فایل</span>;
         return (
           <a
             href={podcast.audioUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 text-xs text-[#219ebc] hover:underline decoration-accent decoration-2 underline-offset-4"
+            className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
           >
-            Play Audio <ExternalLink className="h-3 w-3" />
+            پخش صوت <ExternalLink className="h-3 w-3" />
           </a>
         );
       },
     },
     {
       key: "createdAt",
-      title: "Created At",
+      title: "تاریخ ثبت",
       className: "hidden md:table-cell",
-      render: (podcast: PodcastAdminData) => new Date(podcast.createdAt).toLocaleDateString(),
+      render: (podcast: PodcastAdminData) => new Date(podcast.createdAt).toLocaleDateString("fa-IR"),
     },
   ];
 }

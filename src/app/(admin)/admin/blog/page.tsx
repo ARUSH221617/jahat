@@ -120,14 +120,14 @@ export default function BlogAdminPage() {
 
       <DataTable
         key={refreshTrigger}
-        title="Blog Posts"
+        title="وبلاگ و مقالات"
         columns={columns}
         fetchData={fetchPosts}
         onAdd={canCreate ? handleAddPost : undefined}
         onEdit={canEdit ? handleEditPost : undefined}
         onDelete={canDelete ? handleDeletePost : undefined}
-        addButtonLabel="Add Post"
-        searchPlaceholder="Search posts..."
+        addButtonLabel="افزودن نوشته جدید"
+        searchPlaceholder="جستجوی مقالات..."
       />
     </div>
   );

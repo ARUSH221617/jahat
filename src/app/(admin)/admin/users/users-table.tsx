@@ -20,34 +20,43 @@ interface UsersTableProps {
   onDelete?: (user: User) => void;
 }
 
+const roleMap: Record<string, { label: string; variant: "default" | "destructive" | "secondary" | "outline" }> = {
+  ADMIN: { label: "مدیر کل", variant: "destructive" },
+  USER: { label: "کاربر عادی", variant: "secondary" },
+  WRITER: { label: "نویسنده", variant: "default" },
+  SUPER_WRITER: { label: "نویسنده ارشد", variant: "default" },
+  AGENT: { label: "ایجنت هوش مصنوعی", variant: "outline" },
+};
+
 // Define the columns for the users table
 export const columns: ColumnDef<User>[] = [
   {
     accessorKey: "name",
-    header: "Name",
+    header: "نام و نام خانوادگی",
   },
   {
     accessorKey: "mobile",
-    header: "Mobile",
+    header: "شماره موبایل",
   },
   {
     accessorKey: "role",
-    header: "Role",
+    header: "نقش",
     cell: ({ row }) => {
-      const userRole = row.original.role || "user";
+      const userRole = (row.original.role || "USER").toUpperCase();
+      const info = roleMap[userRole] || { label: userRole, variant: "secondary" };
       return (
-        <Badge variant={userRole === "admin" ? "destructive" : "default"}>
-          {userRole}
+        <Badge variant={info.variant}>
+          {info.label}
         </Badge>
       );
     },
   },
   {
     accessorKey: "createdAt",
-    header: "Created At",
+    header: "تاریخ عضویت",
     meta: { className: "hidden md:table-cell" },
     cell: ({ row }) => {
-      return new Date(row.getValue("createdAt")).toLocaleDateString();
+      return new Date(row.getValue("createdAt")).toLocaleDateString("fa-IR");
     },
   },
 ];
@@ -57,41 +66,40 @@ export function getUsersColumns(
   onEdit?: (user: User) => void,
   onDelete?: (user: User) => void,
 ) {
-  // Base columns
   const baseColumns = [
     {
       key: "name",
-      title: "Name",
-      render: (user: User) => user.name || "N/A",
+      title: "نام و نام خانوادگی",
+      render: (user: User) => user.name || "-",
     },
     {
       key: "mobile",
-      title: "Mobile",
+      title: "شماره موبایل",
       render: (user: User) => (
-        <span className="text-blue-600">{user.mobile || "-"}</span>
+        <span className="text-primary font-mono">{user.mobile || "-"}</span>
       ),
     },
     {
       key: "role",
-      title: "Role",
+      title: "نقش و دسترسی",
       render: (user: User) => {
-        const userRole = user.role || "user";
+        const userRole = (user.role || "USER").toUpperCase();
+        const info = roleMap[userRole] || { label: userRole, variant: "secondary" };
         return (
-          <Badge variant={userRole === "admin" ? "destructive" : "default"}>
-            {userRole}
+          <Badge variant={info.variant}>
+            {info.label}
           </Badge>
         );
       },
     },
     {
       key: "createdAt",
-      title: "Created At",
+      title: "تاریخ عضویت",
       className: "hidden md:table-cell",
-      render: (user: User) => new Date(user.createdAt).toLocaleDateString(),
+      render: (user: User) => new Date(user.createdAt).toLocaleDateString("fa-IR"),
     },
   ];
 
-  // No need to add actions column manually as DataTable component handles it
   return baseColumns;
 }
 
@@ -101,14 +109,13 @@ export default function UsersTable({
   onEdit,
   onDelete,
 }: UsersTableProps) {
-  // Add actions column if callbacks are provided
   const tableColumns =
     onDelete || onEdit
       ? [
           ...columns,
           {
             id: "actions",
-            header: "Actions",
+            header: "عملیات",
             cell: ({ row }: { row: any }) => {
               const user = row.original;
               return (
@@ -121,8 +128,8 @@ export default function UsersTable({
                   <DropdownMenuContent align="end">
                     {onEdit && (
                       <DropdownMenuItem onClick={() => onEdit(user)}>
-                        <Edit className="h-4 w-4 mr-2" />
-                        Edit
+                        <Edit className="h-4 w-4 ml-2" />
+                        ویرایش
                       </DropdownMenuItem>
                     )}
                     {onDelete && (
@@ -130,8 +137,8 @@ export default function UsersTable({
                         onClick={() => onDelete(user)}
                         className="text-red-600"
                       >
-                        <Trash2 className="h-4 w-4 mr-2" />
-                        Delete
+                        <Trash2 className="h-4 w-4 ml-2" />
+                        حذف
                       </DropdownMenuItem>
                     )}
                   </DropdownMenuContent>
@@ -147,7 +154,7 @@ export default function UsersTable({
       columns={tableColumns}
       data={initialData}
       searchKey="name"
-      searchPlaceholder="Search users..."
+      searchPlaceholder="جستجوی کاربران..."
     />
   );
 }

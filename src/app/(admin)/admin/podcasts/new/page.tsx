@@ -10,7 +10,7 @@ export default function NewPodcastPage() {
   return (
     <div className="p-4 md:p-6">
       <DynamicForm
-        title="Podcast"
+        title="پادکست صوتی"
         icon={podcastIcon}
         fields={podcastFields}
         initialData={null}

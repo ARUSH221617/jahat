@@ -4,9 +4,9 @@ import { FieldDefinition } from "@/components/admin/dynamic-form";
 export const couponIcon = Ticket;
 
 export const couponFields: FieldDefinition[] = [
-  { name: "code", label: "Coupon Code", type: "text", gridCols: 2, placeholder: "e.g., SUMMER50" },
-  { name: "discountPercent", label: "Discount Percent", type: "number", gridCols: 2, placeholder: "e.g., 50" },
-  { name: "maxUses", label: "Maximum Uses", type: "number", gridCols: 2, placeholder: "Leave blank for unlimited" },
-  { name: "expiresAt", label: "Expiration Date", type: "date", gridCols: 2 },
-  { name: "active", label: "Active Status", type: "switch", placeholder: "Is coupon active?" },
+  { name: "code", label: "کد تخفیف", type: "text", gridCols: 2, placeholder: "مثلاً: NOROOZ1405" },
+  { name: "discountPercent", label: "درصد تخفیف", type: "number", gridCols: 2, placeholder: "مثلاً: 25" },
+  { name: "maxUses", label: "حداکثر تعداد دفعات استفاده", type: "number", gridCols: 2, placeholder: "برای نامحدود خالی بگذارید" },
+  { name: "expiresAt", label: "تاریخ انقضا", type: "date", gridCols: 2 },
+  { name: "active", label: "وضعیت فعال بودن", type: "switch", placeholder: "آیا کد تخفیف فعال است؟" },
 ];

@@ -1,13 +1,7 @@
 import { runBlogTask } from '../ai/task-router';
+import { db } from '../db';
 
-export async function runSeoAuditLoop(draftContent: string, primaryKeyword: string) {
-  let currentContent = draftContent;
-  let iterations = 0;
-  const MAX_ITERATIONS = 3;
-  let finalScore = 0;
-  let currentJsonLd = '';
-
-  const systemPrompt = `You are an expert SEO auditor and optimizer.
+const DEFAULT_SEO_SYSTEM_PROMPT = `You are an expert SEO auditor and optimizer.
 Given a draft blog post and a primary keyword, evaluate it against a 100-point rubric considering:
 - Readability
 - Search intent
@@ -21,6 +15,20 @@ Return a JSON object in this exact format:
   "jsonLd": "The JSON-LD schema for this article (Article / FAQPage) as a string",
   "optimizedContent": "The rewritten content based on the critique, if score < 88. Otherwise, the original content."
 }`;
+
+export async function runSeoAuditLoop(draftContent: string, primaryKeyword: string) {
+  let currentContent = draftContent;
+  let iterations = 0;
+  const MAX_ITERATIONS = 3;
+  let finalScore = 0;
+  let currentJsonLd = '';
+
+  // Check if custom preset is configured in database
+  const customPreset = await db.promptPreset.findUnique({
+    where: { pattern: "SEO-Audit" },
+  });
+
+  const systemPrompt = customPreset?.systemPrompt || DEFAULT_SEO_SYSTEM_PROMPT;
 
   while (iterations < MAX_ITERATIONS) {
     const prompt = `Primary Keyword: ${primaryKeyword}\n\nDraft Content:\n${currentContent}`;

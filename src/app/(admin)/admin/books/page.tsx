@@ -67,14 +67,14 @@ export default function BooksPage() {
     <div className="p-4 md:p-6">
       <DataTable
         key={refreshTrigger}
-        title="Books"
+        title="کتاب‌های الکترونیکی"
         columns={columns}
         fetchData={fetchBooks}
         onAdd={handleAddBook}
         onEdit={handleEditBook}
         onDelete={handleDeleteBook}
-        addButtonLabel="Add Book"
-        searchPlaceholder="Search books..."
+        addButtonLabel="افزودن کتاب جدید"
+        searchPlaceholder="جستجوی کتاب‌ها..."
       />
     </div>
   );

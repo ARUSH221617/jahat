@@ -6,7 +6,7 @@ import { Testimonial } from "@/types";
 export const columns = [
   {
     key: "avatar",
-    title: "Avatar",
+    title: "تصویر",
     className: "w-[10%]",
     render: (testimonial: Testimonial) => (
       <Avatar>
@@ -17,19 +17,19 @@ export const columns = [
   },
   {
     key: "name",
-    title: "Name",
+    title: "نام و نام خانوادگی",
     className: "w-[20%]",
     render: (testimonial: Testimonial) => testimonial.name,
   },
   {
     key: "role",
-    title: "Role",
+    title: "نقش / سمت",
     className: "w-[20%]",
     render: (testimonial: Testimonial) => testimonial.role,
   },
   {
     key: "content",
-    title: "Content",
+    title: "متن نظر و رضایت",
     className: "w-[40%]",
     render: (testimonial: Testimonial) => (
       <div className="max-w-md truncate" title={testimonial.content}>
@@ -39,9 +39,9 @@ export const columns = [
   },
   {
     key: "createdAt",
-    title: "Date",
+    title: "تاریخ ثبت",
     className: "w-[10%]",
     render: (testimonial: Testimonial) =>
-      new Date(testimonial.createdAt).toLocaleDateString(),
+      new Date(testimonial.createdAt).toLocaleDateString("fa-IR"),
   },
 ];

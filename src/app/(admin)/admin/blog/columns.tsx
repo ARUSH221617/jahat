@@ -28,34 +28,34 @@ export const getBlogColumns = (
 ) => [
   {
     key: "title",
-    title: "Title",
+    title: "عنوان مقاله",
     className: "w-[30%]",
     render: (post: BlogPost) => (
       <div className="flex flex-col">
         <span className="font-medium line-clamp-1">{post.title}</span>
-        <span className="text-xs text-muted-foreground line-clamp-1">{post.slug}</span>
+        <span className="text-xs text-muted-foreground line-clamp-1 font-mono">{post.slug}</span>
       </div>
     ),
   },
   {
     key: "author",
-    title: "Author",
+    title: "نویسنده",
     className: "w-[15%] hidden md:table-cell",
-    render: (post: BlogPost) => post.author.name || "Unknown",
+    render: (post: BlogPost) => post.author.name || "نامشخص",
   },
   {
     key: "status",
-    title: "Status",
+    title: "وضعیت",
     className: "w-[10%]",
     render: (post: BlogPost) => (
       <Badge variant={post.published ? "default" : "secondary"}>
-        {post.published ? "Published" : "Draft"}
+        {post.published ? "منتشر شده" : "پیش‌نویس"}
       </Badge>
     ),
   },
   {
     key: "categories",
-    title: "Categories",
+    title: "دسته‌بندی‌ها",
     className: "w-[20%] hidden md:table-cell",
     render: (post: BlogPost) => (
       <div className="flex flex-wrap gap-1">
@@ -72,7 +72,7 @@ export const getBlogColumns = (
   },
   {
     key: "publishedAt",
-    title: "Date",
+    title: "تاریخ انتشار",
     className: "w-[15%] hidden md:table-cell",
     render: (post: BlogPost) =>
       post.publishedAt ? format(new Date(post.publishedAt), "d MMMM yyyy") : "-",

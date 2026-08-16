@@ -69,14 +69,14 @@ export default function TestimonialsPage() {
     <div className="p-4 md:p-6">
       <DataTable
         key={refreshTrigger}
-        title="Testimonials"
+        title="نظرات و رضایت کاربران"
         columns={columns}
         fetchData={fetchTestimonials}
         onAdd={handleAddTestimonial}
         onEdit={handleEditTestimonial}
         onDelete={handleDeleteTestimonial}
-        addButtonLabel="Add Testimonial"
-        searchPlaceholder="Search testimonials..."
+        addButtonLabel="افزودن نظر جدید"
+        searchPlaceholder="جستجوی نظرات..."
       />
     </div>
   );

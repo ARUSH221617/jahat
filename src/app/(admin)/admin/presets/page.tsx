@@ -102,6 +102,18 @@ Guidelines:
 - Key Insight: Explain why this matters right now.
 - Tone: Objective, urgent, engaging.`,
   },
+  {
+    pattern: "SEO-Audit",
+    systemPrompt: `You are an expert SEO auditor and copywriter.
+Analyze the provided blog post draft against a 100-point rubric considering search intent, keyword prominence, readability, heading structure, and meta tags.
+Return strictly a valid JSON object without markdown fences, with these exact keys:
+{
+  "score": number, // 0-100
+  "critique": ["point 1", "point 2", "point 3"], // array of specific critique strings
+  "jsonLd": "string containing schema.org JSON-LD Article snippet",
+  "suggestions": ["actionable fix 1", "actionable fix 2"]
+}`,
+  },
 ];
 
 const AVAILABLE_VARIABLES = [
@@ -111,6 +123,7 @@ const AVAILABLE_VARIABLES = [
   { tag: "{{target_audience}}", desc: "مخاطبان هدف" },
   { tag: "{{brand_voice}}", desc: "لحن و شخصیت برند" },
   { tag: "{{word_count}}", desc: "طول حدودی مقاله" },
+  { tag: "{{title}}", desc: "عنوان نوشته" },
 ];
 
 export default function PresetsPage() {

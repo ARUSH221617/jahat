@@ -49,8 +49,8 @@ export default function EditCouponPage({ params }: EditCouponPageProps) {
 
   if (loading) {
     return (
-      <div className="p-4 md:p-6 text-center text-muted-foreground">
-        Loading coupon details...
+      <div className="p-4 md:p-6 text-center text-muted-foreground text-xs">
+        در حال بارگذاری اطلاعات کد تخفیف...
       </div>
     );
   }
@@ -58,7 +58,7 @@ export default function EditCouponPage({ params }: EditCouponPageProps) {
   return (
     <div className="p-4 md:p-6">
       <DynamicForm
-        title="Coupon"
+        title="کد تخفیف"
         icon={couponIcon}
         fields={couponFields}
         initialData={coupon}

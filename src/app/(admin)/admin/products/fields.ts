@@ -6,37 +6,37 @@ export const productIcon = ShoppingBag;
 export const productFields: FieldDefinition[] = [
   {
     name: "type",
-    label: "Product Type",
+    label: "نوع محصول",
     type: "select",
     gridCols: 2,
     options: [
-      { label: "Book", value: "BOOK" },
-      { label: "Podcast", value: "PODCAST" },
-      { label: "Bundle", value: "BUNDLE" },
+      { label: "کتاب الکترونیکی (Book)", value: "BOOK" },
+      { label: "پادکست صوتی (Podcast)", value: "PODCAST" },
+      { label: "بسته جامع (Bundle)", value: "BUNDLE" },
     ],
   },
-  { name: "title", label: "Title", type: "text", gridCols: 2 },
+  { name: "title", label: "عنوان محصول", type: "text", gridCols: 2 },
   {
     name: "slug",
-    label: "Slug (URL)",
+    label: "پیوند یکتا (Slug)",
     type: "slug",
     sourceField: "title",
     gridCols: 2,
   },
-  { name: "price", label: "Price (IRR / ریال)", type: "number" },
-  { name: "thumbnail", label: "Thumbnail Image", type: "image" },
+  { name: "price", label: "قیمت (ریال)", type: "number" },
+  { name: "thumbnail", label: "تصویر کاور محصول", type: "image" },
 
   // ── Book-specific fields ──
   {
     name: "author",
-    label: "Author",
+    label: "نویسنده / مولف",
     type: "text",
     gridCols: 2,
     visibleWhen: (formData) => formData.type === "BOOK",
   },
   {
     name: "pages",
-    label: "Number of Pages",
+    label: "تعداد صفحات",
     type: "number",
     gridCols: 2,
     visibleWhen: (formData) => formData.type === "BOOK",
@@ -45,14 +45,14 @@ export const productFields: FieldDefinition[] = [
   // ── Podcast-specific fields ──
   {
     name: "host",
-    label: "Host",
+    label: "میزبان / گوینده",
     type: "text",
     gridCols: 2,
     visibleWhen: (formData) => formData.type === "PODCAST",
   },
   {
     name: "episodes",
-    label: "Number of Episodes",
+    label: "تعداد اپیزودها",
     type: "number",
     gridCols: 2,
     visibleWhen: (formData) => formData.type === "PODCAST",
@@ -61,9 +61,9 @@ export const productFields: FieldDefinition[] = [
   // ── Course-specific fields ──
   {
     name: "courseId",
-    label: "Connect to Course",
+    label: "اتصال به دوره آموزشی",
     type: "relation",
-    placeholder: "Select a course to link...",
+    placeholder: "دوره آموزشی مورد نظر را انتخاب کنید...",
     relationOptionsFetchUrl: "/api/admin/bundle-options?type=COURSE",
     visibleWhen: (formData) => formData.type === "COURSE",
   },
@@ -71,43 +71,43 @@ export const productFields: FieldDefinition[] = [
   // ── Bundle-specific fields ──
   {
     name: "courseIds",
-    label: "Bundle Courses",
+    label: "دوره‌های موجود در بسته",
     type: "relation-badges",
     relationOptionsFetchUrl: "/api/admin/bundle-options?type=COURSE",
     visibleWhen: (formData) => formData.type === "BUNDLE",
   },
   {
     name: "bookIds",
-    label: "Bundle Books",
+    label: "کتاب‌های موجود در بسته",
     type: "relation-badges",
     relationOptionsFetchUrl: "/api/admin/bundle-options?type=BOOK",
     visibleWhen: (formData) => formData.type === "BUNDLE",
   },
   {
     name: "podcastIds",
-    label: "Bundle Podcasts",
+    label: "پادکست‌های موجود در بسته",
     type: "relation-badges",
     relationOptionsFetchUrl: "/api/admin/bundle-options?type=PODCAST",
     visibleWhen: (formData) => formData.type === "BUNDLE",
   },
 
   // ── Common fields (always visible) ──
-  { name: "description", label: "Description", type: "editor" },
+  { name: "description", label: "توضیحات و معرفی محصول", type: "editor" },
   {
     name: "categoryIds",
-    label: "Categories",
+    label: "دسته‌بندی‌ها",
     type: "relation-badges",
     relationOptionsFetchUrl: "/api/admin/content-categories",
     inlineCreation: {
-      title: "Category",
-      placeholderName: "e.g., Digital",
+      title: "دسته‌بندی",
+      placeholderName: "مثلاً: دیجیتال",
       apiEndpoint: "/api/admin/content-categories",
     },
   },
   {
     name: "tags",
-    label: "Tags (comma separated)",
+    label: "برچسب‌ها (با کاما جدا کنید)",
     type: "text",
-    placeholder: "math, tutorial, freebie",
+    placeholder: "ریاضی، آموزش، رایگان",
   },
 ];

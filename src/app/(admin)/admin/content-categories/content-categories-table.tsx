@@ -19,29 +19,29 @@ export function getContentCategoryColumns(
   const baseColumns = [
     {
       key: "name",
-      title: "Name",
+      title: "نام دسته‌بندی",
       render: (category: ContentCategoryAdminData) => (
-        <span className="font-semibold text-slate-900">{category.name}</span>
+        <span className="font-semibold">{category.name}</span>
       ),
     },
     {
       key: "slug",
-      title: "Slug",
-      className: "hidden md:table-cell",
+      title: "پیوند یکتا (Slug)",
+      className: "hidden md:table-cell font-mono text-xs",
       render: (category: ContentCategoryAdminData) => category.slug || "-",
     },
     {
       key: "description",
-      title: "Description",
+      title: "توضیحات",
       className: "hidden lg:table-cell",
       render: (category: ContentCategoryAdminData) => category.description || "-",
     },
     {
       key: "createdAt",
-      title: "Created At",
+      title: "تاریخ ایجاد",
       className: "hidden xl:table-cell",
       render: (category: ContentCategoryAdminData) =>
-        new Date(category.createdAt).toLocaleDateString(),
+        new Date(category.createdAt).toLocaleDateString("fa-IR"),
     },
   ];
 

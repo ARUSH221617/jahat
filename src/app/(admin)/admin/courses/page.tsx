@@ -68,14 +68,14 @@ export default function CoursesPage() {
     <div className="p-4 md:p-6">
       <DataTable
         key={refreshTrigger}
-        title="Courses"
+        title="دوره‌های آموزشی"
         columns={columns}
         fetchData={fetchCourses}
         onAdd={handleAddCourse}
         onEdit={handleEditCourse}
         onDelete={handleDeleteCourse}
-        addButtonLabel="Add Course"
-        searchPlaceholder="Search courses..."
+        addButtonLabel="افزودن دوره جدید"
+        searchPlaceholder="جستجوی دوره‌ها..."
       />
     </div>
   );

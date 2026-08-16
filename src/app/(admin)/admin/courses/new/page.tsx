@@ -10,7 +10,7 @@ export default function NewCoursePage() {
   return (
     <div className="p-4 md:p-6">
       <DynamicForm
-        title="Course"
+        title="دوره آموزشی"
         icon={courseIcon}
         fields={courseFields}
         initialData={null}

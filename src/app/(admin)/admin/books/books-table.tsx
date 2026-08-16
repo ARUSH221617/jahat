@@ -28,63 +28,63 @@ export function getBooksColumns(
   return [
     {
       key: "title",
-      title: "Title",
+      title: "عنوان کتاب",
       render: (book: BookAdminData) => <div className="font-medium">{book.title}</div>,
     },
     {
       key: "author",
-      title: "Author",
-      render: (book: BookAdminData) => book.author || "N/A",
+      title: "نویسنده",
+      render: (book: BookAdminData) => book.author || "-",
     },
     {
       key: "category",
-      title: "Category",
+      title: "دسته‌بندی",
       className: "hidden md:table-cell",
       render: (book: BookAdminData) => book.category,
     },
     {
       key: "pages",
-      title: "Pages",
+      title: "تعداد صفحات",
       className: "hidden md:table-cell",
-      render: (book: BookAdminData) => `${book.pages} pages`,
+      render: (book: BookAdminData) => `${book.pages} صفحه`,
     },
     {
       key: "price",
-      title: "Price",
+      title: "قیمت",
       render: (book: BookAdminData) => {
         const price = book.price || 0;
-        const currency = book.currency || "IRR";
+        const currency = book.currency || "ریال";
         const displayPrice = currency === "IRT" ? price / 10 : price;
         return (
           <div className="font-medium">
-            {displayPrice.toLocaleString()} {currency}
+            {displayPrice.toLocaleString("fa-IR")} {currency}
           </div>
         );
       },
     },
     {
       key: "pdfUrl",
-      title: "PDF File",
+      title: "فایل کتاب",
       className: "hidden md:table-cell",
       render: (book: BookAdminData) => {
-        if (!book.pdfUrl) return <span className="text-slate-400 text-xs">No PDF</span>;
+        if (!book.pdfUrl) return <span className="text-muted-foreground text-xs">بدون فایل</span>;
         return (
           <a
             href={book.pdfUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 text-xs text-[#219ebc] hover:underline decoration-accent decoration-2 underline-offset-4"
+            className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
           >
-            Open File <ExternalLink className="h-3 w-3" />
+            مشاهده PDF <ExternalLink className="h-3 w-3" />
           </a>
         );
       },
     },
     {
       key: "createdAt",
-      title: "Created At",
+      title: "تاریخ ثبت",
       className: "hidden md:table-cell",
-      render: (book: BookAdminData) => new Date(book.createdAt).toLocaleDateString(),
+      render: (book: BookAdminData) => new Date(book.createdAt).toLocaleDateString("fa-IR"),
     },
   ];
 }

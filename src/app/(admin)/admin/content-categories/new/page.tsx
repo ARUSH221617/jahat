@@ -10,7 +10,7 @@ export default function NewContentCategoryPage() {
   return (
     <div className="p-4 md:p-6">
       <DynamicForm
-        title="Content Category"
+        title="دسته‌بندی محتوا"
         icon={contentCategoryIcon}
         fields={contentCategoryFields}
         initialData={null}

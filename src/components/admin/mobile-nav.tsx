@@ -21,10 +21,10 @@ export function MobileNav() {
       <SheetTrigger asChild>
         <Button variant="ghost" className="md:hidden" size="icon">
           <Menu className="h-5 w-5" />
-          <span className="sr-only">Toggle Menu</span>
+          <span className="sr-only">باز کردن منو</span>
         </Button>
       </SheetTrigger>
-      <SheetContent side="left" className="p-0">
+      <SheetContent side="right" className="p-0">
         <Sidebar className="border-none w-full" />
       </SheetContent>
     </Sheet>

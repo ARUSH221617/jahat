@@ -7,12 +7,12 @@ import { Separator } from "@/components/ui/separator";
 import { redirect } from "next/navigation";
 
 const defaultTasks = [
-  { id: "chat", name: "Global Chat Assistant (/chat)" },
-  { id: "agentic_planner", name: "Topic Research & Planning" },
-  { id: "lightweight_outline", name: "Outline & Metadata Generation" },
-  { id: "content_expansion", name: "Deep Creative Writing" },
-  { id: "seo_audit", name: "Pre-Publication SEO Audit" },
-  { id: "image_gen", name: "Featured Image Generation" },
+  { id: "chat", name: "دستیار چت و مکالمه عمومی (/chat)" },
+  { id: "agentic_planner", name: "تحقیق موضوعی و تقویم تولید محتوا" },
+  { id: "lightweight_outline", name: "تولید سرفصل و ساختار اولیه مقاله" },
+  { id: "content_expansion", name: "نگارش عمیق و خلاقانه محتوای متنی" },
+  { id: "seo_audit", name: "ممیزی، آنالیز و بهینه‌سازی سئو قبل از انتشار" },
+  { id: "image_gen", name: "تولید تصویر شاخص با هوش مصنوعی" },
 ];
 
 export default async function ModelsPage() {
@@ -70,9 +70,9 @@ export default async function ModelsPage() {
     <div className="max-w-4xl mx-auto px-6 py-8 space-y-8">
       {/* Page header */}
       <div>
-        <h1 className="text-xl font-bold text-foreground">Model Routing</h1>
+        <h1 className="text-xl font-bold text-foreground">ماتریس و مسیریابی مدل‌های هوش مصنوعی</h1>
         <p className="text-sm text-muted-foreground mt-1">
-          Manage AI providers and configure model routing for each pipeline task.
+          مدیریت ارائه‌دهندگان هوش مصنوعی (API Providers) و تخصیص مدل به هر وظیفه در سیستم
         </p>
       </div>
 

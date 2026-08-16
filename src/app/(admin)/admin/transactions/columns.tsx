@@ -83,7 +83,7 @@ export const getTransactionColumns = (
 ) => [
   {
     key: "orderId",
-    title: "Order ID",
+    title: "شناسه سفارش",
     className: "w-[10%]",
     render: (order: Order) => (
       <div className="flex flex-col gap-0.5">
@@ -109,51 +109,51 @@ export const getTransactionColumns = (
   },
   {
     key: "buyer",
-    title: "Customer",
+    title: "نام خریدار",
     className: "w-[15%]",
     render: (order: Order) => (
       <div className="flex flex-col">
-        <span className="font-semibold text-slate-800">
+        <span className="font-semibold text-slate-800 dark:text-slate-200">
           {order.firstName} {order.lastName}
         </span>
-        <span className="text-xs text-muted-foreground">{order.phone}</span>
+        <span className="text-xs text-muted-foreground font-mono">{order.phone}</span>
       </div>
     ),
   },
   {
     key: "user",
-    title: "User Account",
+    title: "حساب کاربری",
     className: "w-[15%] hidden md:table-cell",
     render: (order: Order) => (
       <div className="flex flex-col">
-        <span className="text-xs font-medium text-slate-700">
-          {order.user?.name || "No Name"}
+        <span className="text-xs font-medium">
+          {order.user?.name || "بدون نام"}
         </span>
-        <span className="text-xs text-muted-foreground">
-          {order.user?.mobile || "No Mobile"}
+        <span className="text-xs text-muted-foreground font-mono">
+          {order.user?.mobile || "-"}
         </span>
       </div>
     ),
   },
   {
     key: "gateway",
-    title: "Gateway Ref",
+    title: "رسید پرداخت / درگاه",
     className: "w-[15%] hidden md:table-cell",
     render: (order: Order) => (
       <div className="flex flex-col gap-0.5">
         {order.paymentRefId ? (
-          <span className="text-xs font-semibold text-slate-700 font-mono">
+          <span className="text-xs font-semibold font-mono">
             {order.paymentRefId}
           </span>
         ) : (
-          <span className="text-xs text-slate-400">-</span>
+          <span className="text-xs text-muted-foreground">-</span>
         )}
         {order.authority && (
           <TooltipProvider>
             <Tooltip>
               <TooltipTrigger asChild>
                 <span className="text-[10px] text-muted-foreground font-mono truncate max-w-30">
-                  Auth: {order.authority.slice(0, 10)}...
+                  کد: {order.authority.slice(0, 10)}...
                 </span>
               </TooltipTrigger>
               <TooltipContent>
@@ -167,7 +167,7 @@ export const getTransactionColumns = (
   },
   {
     key: "items",
-    title: "Purchased Items",
+    title: "اقلام خریداری شده",
     className: "w-[20%] hidden md:table-cell",
     render: (order: Order) => (
       <div className="flex flex-wrap gap-1 max-w-62.5">
@@ -179,7 +179,7 @@ export const getTransactionColumns = (
               e.stopPropagation();
               if (onViewItem) onViewItem(item, order);
             }}
-            className="text-left focus:outline-none focus:ring-1 focus:ring-primary rounded"
+            className="text-right focus:outline-none focus:ring-1 focus:ring-primary rounded"
           >
             <Badge
               variant="outline"
@@ -194,21 +194,21 @@ export const getTransactionColumns = (
   },
   {
     key: "price",
-    title: "Total Paid",
+    title: "مبلغ پرداختی",
     className: "w-[15%]",
     render: (order: Order) => (
       <div className="flex flex-col">
-        <span className="font-bold text-[#004e75]">
+        <span className="font-bold text-primary">
           {(order.priceAfterDiscount / 10).toLocaleString("fa-IR")} تومان
         </span>
         {order.discountAmount > 0 && (
-          <span className="text-[10px] text-red-500 font-medium line-through">
+          <span className="text-[10px] text-rose-500 font-medium line-through">
             {(order.totalPrice / 10).toLocaleString("fa-IR")} تومان
           </span>
         )}
         {order.couponCode && (
           <span className="text-[10px] text-emerald-600 font-bold">
-            کد: {order.couponCode}
+            کد تخفیف: {order.couponCode}
           </span>
         )}
       </div>
@@ -216,7 +216,7 @@ export const getTransactionColumns = (
   },
   {
     key: "status",
-    title: "Status",
+    title: "وضعیت",
     className: "w-[10%]",
     render: (order: Order) => {
       const variants: Record<string, "default" | "secondary" | "destructive"> =
@@ -226,9 +226,9 @@ export const getTransactionColumns = (
           FAILED: "destructive",
         };
       const labels = {
-        SUCCESS: "Completed",
-        PENDING: "Pending",
-        FAILED: "Failed",
+        SUCCESS: "موفق",
+        PENDING: "در انتظار",
+        FAILED: "ناموفق",
       };
       return (
         <Badge variant={variants[order.status] || "secondary"}>
@@ -239,7 +239,7 @@ export const getTransactionColumns = (
   },
   {
     key: "createdAt",
-    title: "Date",
+    title: "تاریخ تراکنش",
     className: "w-[10%] hidden md:table-cell",
     render: (order: Order) =>
       order.createdAt ? format(new Date(order.createdAt), "yyyy/MM/dd") : "-",

@@ -73,17 +73,17 @@ export function Sidebar({ className, isCollapsed = false, toggleCollapse }: Side
 
   const groups = [
     {
-      groupLabel: "Overview",
+      groupLabel: "نمای کلی",
       items: [
         {
-          label: "Dashboard",
+          label: "داشبورد",
           icon: LayoutDashboard,
           href: "/admin",
           active: pathname === "/admin",
           perm: null,
         },
         {
-          label: "AI Agent",
+          label: "دستیار هوش مصنوعی",
           icon: MessageSquare,
           href: "/chat",
           active: pathname.startsWith("/chat"),
@@ -92,52 +92,52 @@ export function Sidebar({ className, isCollapsed = false, toggleCollapse }: Side
       ],
     },
     {
-      groupLabel: "Content",
+      groupLabel: "محتوا و آموزش",
       items: [
         {
-          label: "Courses",
+          label: "دوره‌های آموزشی",
           icon: GraduationCap,
           href: "/admin/courses",
           active: pathname.startsWith("/admin/courses"),
           perm: "courses.access",
         },
         {
-          label: "Books",
+          label: "کتاب‌ها",
           icon: BookOpen,
           href: "/admin/books",
           active: pathname.startsWith("/admin/books"),
           perm: "books.access",
         },
         {
-          label: "Podcasts",
+          label: "پادکست‌ها",
           icon: Headphones,
           href: "/admin/podcasts",
           active: pathname.startsWith("/admin/podcasts"),
           perm: "podcasts.access",
         },
         {
-          label: "Categories",
+          label: "دسته‌بندی‌ها",
           icon: BookOpen,
           href: "/admin/content-categories",
           active: pathname.startsWith("/admin/content-categories"),
           perm: "contentCategories.access",
         },
         {
-          label: "Blog",
+          label: "وبلاگ و مقالات",
           icon: BookOpen,
           href: "/admin/blog",
           active: pathname === "/admin/blog" || pathname.startsWith("/admin/blog/new") || !!pathname.match(/^\/admin\/blog\/[^/]+\/edit$/),
           perm: "blog.create",
         },
         {
-          label: "Blog Actions",
+          label: "درخواست‌های انتشار",
           icon: BookOpen,
           href: "/admin/blog/actions",
           active: pathname.startsWith("/admin/blog/actions"),
           perm: "blog.approveActions",
         },
         {
-          label: "Media",
+          label: "کتابخانه رسانه‌ها",
           icon: Image,
           href: "/admin/media",
           active: pathname.startsWith("/admin/media"),
@@ -146,24 +146,24 @@ export function Sidebar({ className, isCollapsed = false, toggleCollapse }: Side
       ],
     },
     {
-      groupLabel: "Sales",
+      groupLabel: "فروش و مالی",
       items: [
         {
-          label: "Products",
+          label: "محصولات",
           icon: ShoppingBag,
           href: "/admin/products",
           active: pathname.startsWith("/admin/products"),
           perm: "products.access",
         },
         {
-          label: "Coupons",
+          label: "کدهای تخفیف",
           icon: Award,
           href: "/admin/coupons",
           active: pathname.startsWith("/admin/coupons"),
           perm: "coupons.access",
         },
         {
-          label: "Transactions",
+          label: "تراکنش‌ها و سفارشات",
           icon: CreditCard,
           href: "/admin/transactions",
           active: pathname.startsWith("/admin/transactions"),
@@ -172,31 +172,31 @@ export function Sidebar({ className, isCollapsed = false, toggleCollapse }: Side
       ],
     },
     {
-      groupLabel: "Management",
+      groupLabel: "مدیریت کاربران",
       items: [
         {
-          label: "Users",
+          label: "کاربران",
           icon: Users,
           href: "/admin/users",
           active: pathname.startsWith("/admin/users"),
           perm: "users.access",
         },
         {
-          label: "Notifications",
+          label: "اعلان‌ها و پیام‌ها",
           icon: Bell,
           href: "/admin/notifications",
           active: pathname.startsWith("/admin/notifications"),
           perm: "notifications.access",
         },
         {
-          label: "Contacts",
+          label: "پیام‌های تماس با ما",
           icon: Mail,
           href: "/admin/contacts",
           active: pathname.startsWith("/admin/contacts"),
           perm: "contacts.access",
         },
         {
-          label: "Testimonials",
+          label: "نظرات و رضایت‌ها",
           icon: MessageSquare,
           href: "/admin/testimonials",
           active: pathname.startsWith("/admin/testimonials"),
@@ -205,45 +205,45 @@ export function Sidebar({ className, isCollapsed = false, toggleCollapse }: Side
       ],
     },
     {
-      groupLabel: "System",
+      groupLabel: "سیستم و هوش مصنوعی",
       items: [
         {
-          label: "Planner",
+          label: "پلنر تولید محتوا",
           icon: Calendar,
           href: "/admin/planner",
           active: pathname.startsWith("/admin/planner"),
           perm: null as string | null,
         },
         {
-          label: "Model Matrix",
+          label: "ماتریس مدل‌های AI",
           icon: Server,
           href: "/admin/settings/models",
           active: pathname.startsWith("/admin/settings/models"),
           perm: null as string | null,
         },
         {
-          label: "Prompt Presets",
+          label: "استودیو الگوها (پرامپت)",
           icon: FileText,
           href: "/admin/presets",
           active: pathname.startsWith("/admin/presets"),
           perm: null as string | null,
         },
         {
-          label: "Brand RAG",
+          label: "حافظه و RAG برند",
           icon: BrainCircuit,
           href: "/admin/memory",
           active: pathname.startsWith("/admin/memory"),
           perm: null as string | null,
         },
         {
-          label: "MCP Servers",
+          label: "سرورهای MCP",
           icon: Server,
           href: "/admin/settings/mcp",
           active: pathname.startsWith("/admin/settings/mcp"),
           perm: "settings.access",
         },
         {
-          label: "Settings",
+          label: "تنظیمات عمومی",
           icon: Settings,
           href: "/admin/settings",
           active: pathname.startsWith("/admin/settings"),
@@ -265,21 +265,21 @@ export function Sidebar({ className, isCollapsed = false, toggleCollapse }: Side
   }).filter(group => group.items.length > 0);
 
   return (
-    <div className={cn("h-full border-r bg-background flex flex-col justify-between", className)}>
+    <div className={cn("h-full border-l bg-background flex flex-col justify-between", className)}>
       <div className={cn("py-4 flex items-center justify-between border-b shrink-0 transition-all", isCollapsed ? "px-2" : "px-4")}>
         {!isCollapsed && (
-          <h2 className="text-lg font-semibold tracking-tight whitespace-nowrap overflow-hidden px-1">
-            Jahat Admin
+          <h2 className="text-lg font-bold tracking-tight whitespace-nowrap overflow-hidden px-1">
+            پنل مدیریت جهت
           </h2>
         )}
         {toggleCollapse && (
           <Button
             variant="ghost"
             size="icon"
-            className={cn("h-6 w-6", isCollapsed ? "mx-auto" : "ml-auto")}
+            className={cn("h-6 w-6", isCollapsed ? "mx-auto" : "mr-auto")}
             onClick={toggleCollapse}
           >
-            {isCollapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
+            {isCollapsed ? <ChevronLeft className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
           </Button>
         )}
       </div>

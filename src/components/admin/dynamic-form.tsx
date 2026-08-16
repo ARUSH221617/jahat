@@ -613,15 +613,15 @@ export function DynamicForm({
         if (result && result.pendingAction) {
           toast.success("درخواست شما ثبت شد و در انتظار تایید مدیریت است.");
         } else {
-          toast.success(`Saved successfully`);
+          toast.success("اطلاعات با موفقیت ذخیره شد");
         }
         onSuccess();
       } else {
-        toast.error(result?.error || result?.message || `Failed to save changes (Status: ${response.status})`);
+        toast.error(result?.error || result?.message || `خطا در ذخیره‌سازی اطلاعات (وضعیت: ${response.status})`);
       }
     } catch (error) {
       console.error("Error submitting dynamic form:", error);
-      toast.error("An error occurred");
+      toast.error("خطایی رخ داد");
     } finally {
       setLoading(false);
     }

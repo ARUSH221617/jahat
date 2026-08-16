@@ -44,9 +44,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" dir="ltr" suppressHydrationWarning>
+    <html lang="fa" dir="rtl" suppressHydrationWarning>
       <body
-        className={`antialiased bg-background text-foreground min-h-screen flex flex-col`}
+        className={`antialiased bg-background text-foreground min-h-screen flex flex-col font-sans`}
       >
         <SessionProvider>
           <TooltipProvider>

@@ -9,36 +9,36 @@ import React from "react";
 export const columns: ColumnDef<Contact>[] = [
   {
     accessorKey: "name",
-    header: "Name",
+    header: "نام فرستنده",
   },
   {
     accessorKey: "email",
-    header: "Email",
+    header: "ایمیل",
   },
   {
     accessorKey: "phone",
-    header: "Phone",
+    header: "شماره تماس",
     meta: { className: "hidden md:table-cell" },
   },
   {
     accessorKey: "subject",
-    header: "Subject",
+    header: "موضوع پیام",
     meta: { className: "hidden md:table-cell" },
   },
   {
     accessorKey: "createdAt",
-    header: "Date",
+    header: "تاریخ دریافت",
     meta: { className: "hidden md:table-cell" },
     cell: ({ row }) => {
-      return new Date(row.getValue("createdAt")).toLocaleDateString();
+      return new Date(row.getValue("createdAt")).toLocaleDateString("fa-IR");
     },
   },
 ];
 
-export default function ContactsTable({ 
-  initialData 
-}: { 
-  initialData: Contact[] 
+export default function ContactsTable({
+  initialData
+}: {
+  initialData: Contact[]
 }) {
-  return <DataTable columns={columns} data={initialData} searchKey="name" searchPlaceholder="Search contacts..." />;
+  return <DataTable columns={columns} data={initialData} searchKey="name" searchPlaceholder="جستجوی پیام‌ها..." />;
 }

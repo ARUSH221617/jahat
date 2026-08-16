@@ -4,7 +4,7 @@ import { FieldDefinition } from "@/components/admin/dynamic-form";
 export const contentCategoryIcon = Tag;
 
 export const contentCategoryFields: FieldDefinition[] = [
-  { name: "name", label: "Name", type: "text", gridCols: 2 },
-  { name: "slug", label: "Slug (URL)", type: "slug", sourceField: "name", gridCols: 2 },
-  { name: "description", label: "Description", type: "textarea" },
+  { name: "name", label: "نام دسته‌بندی", type: "text", gridCols: 2 },
+  { name: "slug", label: "پیوند یکتا (Slug)", type: "slug", sourceField: "name", gridCols: 2 },
+  { name: "description", label: "توضیحات دسته‌بندی", type: "textarea" },
 ];

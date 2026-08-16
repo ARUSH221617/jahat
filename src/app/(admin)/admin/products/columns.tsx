@@ -1,7 +1,7 @@
 "use client";
 
 import { Badge } from "@/components/ui/badge";
-import { format } from "date-fns";
+import { format } from "date-fns-jalali";
 
 export type AdminProduct = {
   id: string;
@@ -22,7 +22,7 @@ export const getProductColumns = (
 ) => [
   {
     key: "title",
-    title: "Title",
+    title: "عنوان محصول",
     className: "w-[35%]",
     render: (product: AdminProduct) => (
       <div className="flex flex-col">
@@ -32,20 +32,28 @@ export const getProductColumns = (
   },
   {
     key: "type",
-    title: "Type",
+    title: "نوع محصول",
     className: "w-[15%]",
-    render: (product: AdminProduct) => (
-      <Badge variant="outline" className="capitalize">
-        {product.type.toLowerCase()}
-      </Badge>
-    ),
+    render: (product: AdminProduct) => {
+      const typeMap: Record<string, string> = {
+        BOOK: "کتاب الکترونیکی",
+        PODCAST: "پادکست صوتی",
+        BUNDLE: "بسته جامع",
+        COURSE: "دوره آموزشی",
+      };
+      return (
+        <Badge variant="outline" className="text-xs">
+          {typeMap[product.type] || product.type}
+        </Badge>
+      );
+    },
   },
   {
     key: "price",
-    title: "Price",
+    title: "قیمت",
     className: "w-[15%]",
     render: (product: AdminProduct) => {
-      if (product.price === 0) return <span className="text-green-600 font-medium">رایگان</span>;
+      if (product.price === 0) return <span className="text-emerald-600 font-medium">رایگان</span>;
       const isIrt = product.currency === "IRT";
       const displayPrice = isIrt ? Math.floor(product.price / 10) : product.price;
       const unit = isIrt ? "تومان" : "ریال";
@@ -54,7 +62,7 @@ export const getProductColumns = (
   },
   {
     key: "categories",
-    title: "Categories",
+    title: "دسته‌بندی‌ها",
     className: "w-[20%] hidden md:table-cell",
     render: (product: AdminProduct) => (
       <div className="flex flex-wrap gap-1">
@@ -71,9 +79,9 @@ export const getProductColumns = (
   },
   {
     key: "createdAt",
-    title: "Created Date",
+    title: "تاریخ ثبت",
     className: "w-[15%] hidden md:table-cell",
     render: (product: AdminProduct) =>
-      product.createdAt ? format(new Date(product.createdAt), "MMM d, yyyy") : "-",
+      product.createdAt ? format(new Date(product.createdAt), "d MMMM yyyy") : "-",
   },
 ];

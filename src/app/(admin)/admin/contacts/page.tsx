@@ -15,10 +15,10 @@ export default async function AdminContactsPage() {
     <div className="p-4 md:p-6">
       <Card>
         <CardHeader>
-          <CardTitle>Manage Contacts</CardTitle>
+          <CardTitle>پیام‌های تماس با ما</CardTitle>
         </CardHeader>
         <CardContent>
-          <ContactsTable initialData={contacts} />
+          <ContactsTable initialData={contacts as any} />
         </CardContent>
       </Card>
     </div>

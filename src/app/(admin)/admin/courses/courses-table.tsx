@@ -38,57 +38,57 @@ interface CoursesTableProps {
 export const columns: ColumnDef<CourseWithInstructor>[] = [
   {
     accessorKey: "title",
-    header: "Title",
+    header: "عنوان دوره",
     cell: ({ row }) => (
       <div className="font-medium">{row.original.title}</div>
     )
   },
   {
     accessorKey: "instructor",
-    header: "Instructor",
-    cell: ({ row }) => row.original.instructor?.name || "N/A"
+    header: "مدرس",
+    cell: ({ row }) => row.original.instructor?.name || "-"
   },
   {
     accessorKey: "category",
-    header: "Category",
+    header: "دسته‌بندی",
     meta: { className: "hidden md:table-cell" },
   },
   {
     accessorKey: "level",
-    header: "Level",
+    header: "سطح",
     meta: { className: "hidden md:table-cell" },
   },
   {
     accessorKey: "grade",
-    header: "Grade",
+    header: "پایه تحصیلی",
     meta: { className: "hidden md:table-cell" },
-    cell: ({ row }) => row.original.grade || "N/A"
+    cell: ({ row }) => row.original.grade || "-"
   },
   {
     accessorKey: "price",
-    header: "Price",
+    header: "قیمت",
     cell: ({ row }) => {
       const price = row.original.price || 0;
-      const currency = row.original.currency || "IRR";
+      const currency = row.original.currency || "ریال";
       const displayPrice = currency === "IRT" ? price / 10 : price;
       return (
         <div className="font-medium">
-          {displayPrice.toLocaleString()} {currency}
+          {displayPrice.toLocaleString("fa-IR")} {currency}
         </div>
       );
     }
   },
   {
     accessorKey: "duration",
-    header: "Duration",
+    header: "مدت زمان",
     meta: { className: "hidden md:table-cell" },
   },
   {
     accessorKey: "createdAt",
-    header: "Created At",
+    header: "تاریخ ثبت",
     meta: { className: "hidden md:table-cell" },
     cell: ({ row }) => {
-      return new Date(row.getValue("createdAt")).toLocaleDateString();
+      return new Date(row.getValue("createdAt")).toLocaleDateString("fa-IR");
     },
   },
 ];
@@ -99,75 +99,73 @@ export function getCoursesColumns(onEdit?: (course: CourseWithInstructor) => voi
   const baseColumns = [
     {
       key: 'title',
-      title: 'Title',
+      title: 'عنوان دوره',
       render: (course: CourseWithInstructor) => (
         <div className="font-medium">{course.title}</div>
       )
     },
     {
       key: 'instructor',
-      title: 'Instructor',
-      render: (course: CourseWithInstructor) => course.instructor?.name || "N/A"
+      title: 'مدرس',
+      render: (course: CourseWithInstructor) => course.instructor?.name || "-"
     },
     {
       key: 'category',
-      title: 'Category',
+      title: 'دسته‌بندی',
       className: 'hidden md:table-cell',
       render: (course: CourseWithInstructor) => course.category
     },
     {
       key: 'level',
-      title: 'Level',
+      title: 'سطح',
       className: 'hidden md:table-cell',
       render: (course: CourseWithInstructor) => course.level
     },
     {
       key: 'grade',
-      title: 'Grade',
+      title: 'پایه تحصیلی',
       className: 'hidden md:table-cell',
-      render: (course: CourseWithInstructor) => course.grade || "N/A"
+      render: (course: CourseWithInstructor) => course.grade || "-"
     },
     {
       key: 'price',
-      title: 'Price',
+      title: 'قیمت',
       render: (course: CourseWithInstructor) => {
         const price = course.price || 0;
-        const currency = course.currency || "IRR";
+        const currency = course.currency || "ریال";
         const displayPrice = currency === "IRT" ? price / 10 : price;
         return (
           <div className="font-medium">
-            {displayPrice.toLocaleString()} {currency}
+            {displayPrice.toLocaleString("fa-IR")} {currency}
           </div>
         );
       }
     },
     {
       key: 'duration',
-      title: 'Duration',
+      title: 'مدت زمان',
       className: 'hidden md:table-cell',
       render: (course: CourseWithInstructor) => course.duration
     },
     {
       key: 'createdAt',
-      title: 'Created At',
+      title: 'تاریخ ثبت',
       className: 'hidden md:table-cell',
-      render: (course: CourseWithInstructor) => new Date(course.createdAt).toLocaleDateString()
+      render: (course: CourseWithInstructor) => new Date(course.createdAt).toLocaleDateString("fa-IR")
     }
   ];
 
-  // No need to add actions column manually as DataTable component handles it
   return baseColumns;
 }
 
 // Keep the original component for compatibility with client-side operations
 export default function CoursesTable({ initialData, onEdit, onDelete }: CoursesTableProps) {
-  // Add actions column if callbacks are provided
   const tableColumns = onDelete || onEdit
     ? [
         ...columns,
         {
           id: "actions",
-          header: "Actions",
+          header: "عملیات",
           cell: ({ row }: { row: any }) => {
             const course = row.original;
             return (
@@ -180,8 +178,8 @@ export default function CoursesTable({ initialData, onEdit, onDelete }: CoursesT
                 <DropdownMenuContent align="end">
                   {onEdit && (
                     <DropdownMenuItem onClick={() => onEdit(course)}>
-                      <Edit className="h-4 w-4 mr-2" />
-                      Edit
+                      <Edit className="h-4 w-4 ml-2" />
+                      ویرایش
                     </DropdownMenuItem>
                   )}
                   {onDelete && (
@@ -189,8 +187,8 @@ export default function CoursesTable({ initialData, onEdit, onDelete }: CoursesT
                       onClick={() => onDelete(course)}
                       className="text-red-600"
                     >
-                      <Trash2 className="h-4 w-4 mr-2" />
-                      Delete
+                      <Trash2 className="h-4 w-4 ml-2" />
+                      حذف
                     </DropdownMenuItem>
                   )}
                 </DropdownMenuContent>
@@ -201,5 +199,5 @@ export default function CoursesTable({ initialData, onEdit, onDelete }: CoursesT
       ]
     : columns;
 
-  return <DataTable columns={tableColumns} data={initialData} searchKey="title" searchPlaceholder="Search courses..." />;
+  return <DataTable columns={tableColumns} data={initialData} searchKey="title" searchPlaceholder="جستجوی دوره‌ها..." />;
 }

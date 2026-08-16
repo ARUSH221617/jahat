@@ -20,6 +20,11 @@ import {
   Search,
   Plus,
   Trash2,
+  Check,
+  X,
+  Eye,
+  GitCompare,
+  ArrowRight,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -31,6 +36,8 @@ import { Label } from "@/components/ui/label";
 import { MediaPicker } from "@/components/admin/media-picker";
 import { generateSlug } from "@/lib/utils";
 import { analyzePostSeo, SeoCheck } from "@/lib/seo/client-analyzer";
+import { TextDiff } from "@/components/admin/text-diff";
+import { HTMLDiffView } from "@/components/admin/html-diff-view";
 import dynamic from "next/dynamic";
 
 const Editor = dynamic(() => import("@/components/ui/editor"), {
@@ -57,14 +64,26 @@ export interface BlogPostData {
   tags?: string | string[];
 }
 
+export interface ActionReviewMeta {
+  actionId: string;
+  actionType: "CREATE" | "EDIT";
+  status: "PENDING" | "APPROVED" | "REJECTED";
+  user?: { id?: string; name?: string | null; mobile?: string; role?: string };
+  createdAt?: string;
+  isAiGenerated?: boolean;
+  originalPost?: BlogPostData | null;
+}
+
 interface BlogPostEditorProps {
   initialPost?: BlogPostData | null;
   isNew?: boolean;
+  actionReview?: ActionReviewMeta | null;
 }
 
 export function BlogPostEditor({
   initialPost,
   isNew = true,
+  actionReview = null,
 }: BlogPostEditorProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -101,12 +120,18 @@ export function BlogPostEditor({
   const [newCategoryName, setNewCategoryName] = useState("");
   const [isAddingCategory, setIsAddingCategory] = useState(false);
 
+  // Review Diff View Mode (Diff vs Live Editor)
+  const [viewDiffMode, setViewDiffMode] = useState(!!actionReview && actionReview.actionType === "EDIT");
+
   // Media Picker Dialog open state
   const [isMediaPickerOpen, setIsMediaPickerOpen] = useState(false);
   const [isAuditingSeo, setIsAuditingSeo] = useState(false);
   const [aiCritique, setAiCritique] = useState<string[] | null>(null);
   const [isGeneratingImage, setIsGeneratingImage] = useState(false);
   const [showCritiqueBreakdown, setShowCritiqueBreakdown] = useState(true);
+
+  // Action review processing state
+  const [isProcessingAction, setIsProcessingAction] = useState(false);
 
   // Load available categories
   useEffect(() => {
@@ -216,6 +241,31 @@ export function BlogPostEditor({
     );
   };
 
+  // Handle Approve/Reject for Action Review
+  const handleActionDecision = async (decision: "APPROVE" | "REJECT") => {
+    if (!actionReview?.actionId) return;
+    setIsProcessingAction(true);
+    try {
+      const res = await fetch(`/api/admin/blog/actions/${actionReview.actionId}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: decision }),
+      });
+
+      if (res.ok) {
+        toast.success(decision === "APPROVE" ? "درخواست با موفقیت تایید و منتشر شد" : "درخواست رد شد");
+        router.push("/admin/blog/actions");
+      } else {
+        const errText = await res.text();
+        toast.error(errText || "خطا در پردازش درخواست");
+      }
+    } catch (e: any) {
+      toast.error("خطا در برقراری ارتباط با سرور");
+    } finally {
+      setIsProcessingAction(false);
+    }
+  };
+
   // Save / Update Handler
   const handleSave = async (shouldPublish?: boolean) => {
     if (!title.trim()) {
@@ -268,13 +318,130 @@ export function BlogPostEditor({
     });
   };
 
+  const orig = actionReview?.originalPost;
+
   return (
-    <div className="p-4 md:p-6 max-w-7xl mx-auto">
+    <div className="p-4 md:p-6 max-w-7xl mx-auto space-y-6">
+      {/* Top Action Review Banner (if reviewing an action) */}
+      {actionReview && (
+        <div className="bg-amber-500/10 border-2 border-amber-500/30 dark:bg-amber-950/20 dark:border-amber-900 rounded-xl p-4 md:p-5 shadow-sm space-y-4">
+          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-amber-500/20 pb-3">
+            <div className="flex items-center gap-2.5">
+              <span className="text-xl">
+                {actionReview.isAiGenerated ? "🤖" : "✍️"}
+              </span>
+              <div>
+                <h3 className="font-bold text-sm text-foreground flex items-center gap-2">
+                  بررسی درخواست انتشار نویسنده
+                  {actionReview.isAiGenerated && (
+                    <Badge variant="outline" className="text-[10px] bg-purple-50 text-purple-700 border-purple-200">
+                      تولید شده توسط پلنر AI
+                    </Badge>
+                  )}
+                </h3>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  ارسال شده توسط: <span className="font-semibold">{actionReview.user?.name || "ناشناس"} ({actionReview.user?.mobile || "-"})</span> | نوع عملیات: <span className="font-mono">{actionReview.actionType === "CREATE" ? "نوشته جدید" : "ویرایش نوشته موجود"}</span>
+                </p>
+              </div>
+            </div>
+
+            {/* Quick Action Decision Buttons */}
+            <div className="flex items-center gap-2 shrink-0">
+              {actionReview.actionType === "EDIT" && orig && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setViewDiffMode(!viewDiffMode)}
+                  className="gap-1.5 text-xs h-8 border-primary/30 text-primary"
+                >
+                  <GitCompare className="w-3.5 h-3.5" />
+                  {viewDiffMode ? "مشاهده در ویرایشگر" : "مشاهده هایلایت تغییرات (Diff)"}
+                </Button>
+              )}
+              <Button
+                size="sm"
+                variant="destructive"
+                className="h-8 gap-1.5 text-xs"
+                onClick={() => handleActionDecision("REJECT")}
+                disabled={isProcessingAction}
+              >
+                <X className="w-3.5 h-3.5" />
+                رد درخواست
+              </Button>
+              <Button
+                size="sm"
+                className="h-8 gap-1.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
+                onClick={() => handleActionDecision("APPROVE")}
+                disabled={isProcessingAction}
+              >
+                <Check className="w-3.5 h-3.5" />
+                تایید و انتشار نهایی
+              </Button>
+            </div>
+          </div>
+
+          {/* Highlight Diff Comparison Preview if in Diff Mode */}
+          {viewDiffMode && orig && (
+            <div className="space-y-4 pt-1">
+              <div className="p-3.5 bg-white dark:bg-neutral-900 rounded-lg border space-y-1.5">
+                <span className="text-xs font-bold text-muted-foreground block">تغییرات عنوان نوشته:</span>
+                <TextDiff oldText={orig.title || ""} newText={title || ""} className="text-base font-bold" />
+              </div>
+
+              {orig.slug !== slug && (
+                <div className="p-3 bg-white dark:bg-neutral-900 rounded-lg border space-y-1">
+                  <span className="text-xs font-bold text-muted-foreground block">پیوند یکتا (Slug):</span>
+                  <div className="font-mono text-xs" dir="ltr">
+                    <TextDiff oldText={orig.slug || ""} newText={slug || ""} />
+                  </div>
+                </div>
+              )}
+
+              {orig.excerpt !== excerpt && (
+                <div className="p-3 bg-white dark:bg-neutral-900 rounded-lg border space-y-1">
+                  <span className="text-xs font-bold text-muted-foreground block">تغییرات چکیده:</span>
+                  <TextDiff oldText={orig.excerpt || ""} newText={excerpt || ""} className="text-xs" />
+                </div>
+              )}
+
+              {orig.featuredImage !== featuredImage && (
+                <div className="p-3 bg-white dark:bg-neutral-900 rounded-lg border space-y-2">
+                  <span className="text-xs font-bold text-muted-foreground block">تصویر شاخص تغییر یافته:</span>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    {orig.featuredImage && (
+                      <div className="space-y-1 border p-2 rounded bg-rose-50/20 border-rose-200">
+                        <span className="text-[11px] font-bold text-rose-600 block">تصویر قبلی:</span>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={orig.featuredImage} alt="Original" className="w-full h-32 object-cover rounded" />
+                      </div>
+                    )}
+                    {featuredImage && (
+                      <div className="space-y-1 border p-2 rounded bg-emerald-50/20 border-emerald-200">
+                        <span className="text-[11px] font-bold text-emerald-600 block">تصویر جدید پیشنهادی:</span>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={featuredImage} alt="Proposed" className="w-full h-32 object-cover rounded" />
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              <div className="p-4 bg-white dark:bg-neutral-900 rounded-lg border space-y-2">
+                <span className="text-xs font-bold text-muted-foreground block">تغییرات متن اصلی مقاله (سبز: اضافات / قرمز: حذفیات):</span>
+                <div className="p-3 bg-muted/20 rounded border min-h-48 text-xs leading-relaxed">
+                  <HTMLDiffView oldHtml={orig.content || ""} newHtml={content || ""} />
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Top Header Bar */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6 pb-4 border-b">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 pb-4 border-b">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">
-            {isNew ? "ایجاد نوشته جدید" : `ویرایش نوشته: ${initialPost?.title}`}
+            {actionReview ? `بررسی و ویرایش: ${title || initialPost?.title}` : isNew ? "ایجاد نوشته جدید" : `ویرایش نوشته: ${initialPost?.title}`}
           </h1>
           <p className="text-sm text-muted-foreground mt-0.5">
             محیط مدیریت و تولید محتوا به سبک وردپرس همراه با موتور آنالیز سئو
@@ -283,23 +450,27 @@ export function BlogPostEditor({
         <div className="flex items-center gap-2">
           <Button
             variant="outline"
-            onClick={() => router.push("/admin/blog")}
+            onClick={() => router.push(actionReview ? "/admin/blog/actions" : "/admin/blog")}
             disabled={isPending}
           >
             انصراف
           </Button>
-          <Button
-            variant="secondary"
-            onClick={() => handleSave(false)}
-            disabled={isPending}
-          >
-            {isPending && <Loader2 className="w-4 h-4 animate-spin ml-2" />}
-            ذخیره پیش‌نویس
-          </Button>
-          <Button onClick={() => handleSave(true)} disabled={isPending}>
-            {isPending && <Loader2 className="w-4 h-4 animate-spin ml-2" />}
-            {isNew ? "انتشار مقاله" : "به‌روزرسانی و انتشار"}
-          </Button>
+          {!actionReview && (
+            <>
+              <Button
+                variant="secondary"
+                onClick={() => handleSave(false)}
+                disabled={isPending}
+              >
+                {isPending && <Loader2 className="w-4 h-4 animate-spin ml-2" />}
+                ذخیره پیش‌نویس
+              </Button>
+              <Button onClick={() => handleSave(true)} disabled={isPending}>
+                {isPending && <Loader2 className="w-4 h-4 animate-spin ml-2" />}
+                {isNew ? "انتشار مقاله" : "به‌روزرسانی و انتشار"}
+              </Button>
+            </>
+          )}
         </div>
       </div>
 

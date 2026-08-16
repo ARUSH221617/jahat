@@ -150,9 +150,9 @@ export default function TransactionsAdminPage() {
   );
 
   const statusLabels = {
-    SUCCESS: "Paid / Completed",
-    PENDING: "Pending / Unpaid",
-    FAILED: "Failed / Cancelled",
+    SUCCESS: "موفق / پرداخت شده",
+    PENDING: "در انتظار پرداخت",
+    FAILED: "ناموفق / لغو شده",
   };
 
   const statusBadgeVariants: Record<
@@ -168,61 +168,61 @@ export default function TransactionsAdminPage() {
     <div className="p-4 md:p-6">
       <DataTable
         key={refreshTrigger}
-        title="Transactions & Purchases"
+        title="تراکنش‌ها و سفارشات مالی"
         columns={columns}
         fetchData={fetchTransactions}
         onView={handleViewOrder}
         onEdit={handleEditOrder}
         onDelete={handleDeleteOrder}
-        searchPlaceholder="Search transactions by buyer, coupon, phone, or tracking code..."
+        searchPlaceholder="جستجوی سفارشات بر اساس خریدار، کد رهگیری، شماره یا تخفیف..."
       />
 
       {/* View Details Dialog */}
       <Dialog open={showViewDialog} onOpenChange={handleViewDialogOpenChange}>
-        <DialogContent className="max-w-2xl w-full">
-          <DialogHeader>
-            <DialogTitle className="text-xl font-bold flex items-center gap-2 text-slate-800">
-              <CreditCard className="h-5 w-5 text-[#219ebc]" />
-              Order Details
+        <DialogContent className="max-w-2xl w-full" dir="rtl">
+          <DialogHeader className="text-right">
+            <DialogTitle className="text-xl font-bold flex items-center gap-2">
+              <CreditCard className="h-5 w-5 text-primary" />
+              جزئیات کامل سفارش و فاکتور
             </DialogTitle>
             <DialogDescription className="font-mono text-xs">
-              ID: {viewingOrder?.id}
+              شناسه سفارش: {viewingOrder?.id}
             </DialogDescription>
           </DialogHeader>
 
           {viewingOrder && (
-            <div className="space-y-6 text-sm">
+            <div className="space-y-6 text-sm text-right">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                 {/* Customer Details */}
-                <div className="space-y-3 bg-slate-50/50 p-4 rounded-2xl border border-slate-100">
-                  <h4 className="font-bold text-[#004e75] flex items-center gap-1.5 border-b pb-1.5 border-slate-200">
-                    <User className="h-4 w-4 text-[#219ebc]" />
-                    Customer Profile
+                <div className="space-y-3 bg-muted/30 p-4 rounded-2xl border">
+                  <h4 className="font-bold text-primary flex items-center gap-1.5 border-b pb-1.5">
+                    <User className="h-4 w-4" />
+                    مشخصات خریدار
                   </h4>
                   <div className="space-y-2 text-xs">
                     <div className="flex justify-between">
-                      <span className="text-slate-400 font-medium">Buyer:</span>
-                      <span className="font-bold text-slate-800">
+                      <span className="text-muted-foreground font-medium">نام خریدار:</span>
+                      <span className="font-bold">
                         {viewingOrder.firstName} {viewingOrder.lastName}
                       </span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-slate-400 font-medium">Phone:</span>
-                      <span className="font-bold text-slate-800 font-mono">
+                      <span className="text-muted-foreground font-medium">تلفن تماس:</span>
+                      <span className="font-bold font-mono">
                         {viewingOrder.phone}
                       </span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-slate-400 font-medium">Email:</span>
-                      <span className="font-bold text-slate-800 font-mono">
+                      <span className="text-muted-foreground font-medium">ایمیل:</span>
+                      <span className="font-bold font-mono">
                         {viewingOrder.email || "-"}
                       </span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-slate-400 font-medium">
-                        User Account:
+                      <span className="text-muted-foreground font-medium">
+                        حساب کاربری:
                       </span>
-                      <span className="font-bold text-slate-800">
+                      <span className="font-bold">
                         {viewingOrder.user?.name || "-"} (
                         {viewingOrder.user?.mobile})
                       </span>
@@ -231,15 +231,15 @@ export default function TransactionsAdminPage() {
                 </div>
 
                 {/* Transaction status */}
-                <div className="space-y-3 bg-slate-50/50 p-4 rounded-2xl border border-slate-100">
-                  <h4 className="font-bold text-[#004e75] flex items-center gap-1.5 border-b pb-1.5 border-slate-200">
-                    <Hash className="h-4 w-4 text-[#219ebc]" />
-                    Gateway Status
+                <div className="space-y-3 bg-muted/30 p-4 rounded-2xl border">
+                  <h4 className="font-bold text-primary flex items-center gap-1.5 border-b pb-1.5">
+                    <Hash className="h-4 w-4" />
+                    وضعیت تراکنش بانکی
                   </h4>
                   <div className="space-y-2 text-xs">
                     <div className="flex justify-between items-center">
-                      <span className="text-slate-400 font-medium">
-                        Status:
+                      <span className="text-muted-foreground font-medium">
+                        وضعیت:
                       </span>
                       <Badge
                         variant={
@@ -252,32 +252,32 @@ export default function TransactionsAdminPage() {
                       </Badge>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-slate-400 font-medium">
-                        ZarinPal Authority:
+                      <span className="text-muted-foreground font-medium">
+                        کد رهگیری زرین‌پال (Authority):
                       </span>
-                      <span className="font-bold text-slate-800 font-mono text-[10px] break-all">
+                      <span className="font-bold font-mono text-[10px] break-all">
                         {viewingOrder.authority || "-"}
                       </span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-slate-400 font-medium">
-                        Reference ID (RefID):
+                      <span className="text-muted-foreground font-medium">
+                        کد مرجع تراکنش (RefID):
                       </span>
-                      <span className="font-bold text-slate-800 font-mono">
+                      <span className="font-bold font-mono">
                         {viewingOrder.paymentRefId || "-"}
                       </span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-slate-400 font-medium">
-                        Tracking Code:
+                      <span className="text-muted-foreground font-medium">
+                        کد پیگیری سیستمی:
                       </span>
-                      <span className="font-bold text-slate-800 font-mono">
+                      <span className="font-bold font-mono">
                         {viewingOrder.trackingCode || "-"}
                       </span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-slate-400 font-medium">Date:</span>
-                      <span className="font-bold text-slate-800">
+                      <span className="text-muted-foreground font-medium">تاریخ و زمان:</span>
+                      <span className="font-bold font-mono">
                         {viewingOrder.createdAt
                           ? format(
                               new Date(viewingOrder.createdAt),
@@ -292,12 +292,12 @@ export default function TransactionsAdminPage() {
 
               {/* Shipping Address */}
               {viewingOrder.address && (
-                <div className="space-y-2 bg-slate-50/50 p-4 rounded-2xl border border-slate-100">
-                  <h4 className="font-bold text-[#004e75] flex items-center gap-1.5 border-b pb-1.5 border-slate-200">
-                    <MapPin className="h-4 w-4 text-[#219ebc]" />
-                    Shipping Address
+                <div className="space-y-2 bg-muted/30 p-4 rounded-2xl border">
+                  <h4 className="font-bold text-primary flex items-center gap-1.5 border-b pb-1.5">
+                    <MapPin className="h-4 w-4" />
+                    آدرس پستی
                   </h4>
-                  <p className="text-xs text-slate-700 leading-relaxed">
+                  <p className="text-xs leading-relaxed">
                     {viewingOrder.address}
                   </p>
                 </div>
@@ -305,29 +305,29 @@ export default function TransactionsAdminPage() {
 
               {/* Purchased items list */}
               <div className="space-y-3">
-                <h4 className="font-bold text-[#004e75] flex items-center gap-1.5 border-b pb-1.5 border-slate-200">
-                  <ShoppingBag className="h-4 w-4 text-[#219ebc]" />
-                  Purchased Items
+                <h4 className="font-bold text-primary flex items-center gap-1.5 border-b pb-1.5">
+                  <ShoppingBag className="h-4 w-4" />
+                  اقلام خریداری شده
                 </h4>
-                <div className="space-y-2 max-h-40 overflow-y-auto pr-1">
+                <div className="space-y-2 max-h-40 overflow-y-auto pl-1">
                   {viewingOrder.items?.map((item) => (
                     <button
                       key={item.id}
                       type="button"
                       onClick={() => handleViewItem(item, viewingOrder)}
-                      className="w-full text-left flex justify-between items-center text-xs p-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 transition-colors cursor-pointer focus:outline-none focus:ring-1 focus:ring-primary"
+                      className="w-full text-right flex justify-between items-center text-xs p-2.5 rounded-xl border bg-white dark:bg-neutral-900 hover:bg-muted/50 transition-colors cursor-pointer"
                     >
                       <div>
-                        <p className="font-bold text-slate-800 flex items-center gap-1">
+                        <p className="font-bold flex items-center gap-1">
                           {item.product?.title}
-                          <ExternalLink className="h-3 w-3 text-slate-400 inline" />
+                          <ExternalLink className="h-3 w-3 text-muted-foreground inline" />
                         </p>
-                        <p className="text-[10px] text-slate-400 mt-0.5">
-                          Quantity: {item.quantity.toLocaleString("fa-IR")} ×{" "}
+                        <p className="text-[10px] text-muted-foreground mt-0.5">
+                          تعداد: {item.quantity.toLocaleString("fa-IR")} ×{" "}
                           {(item.price / 10).toLocaleString("fa-IR")} تومان
                         </p>
                       </div>
-                      <span className="font-bold text-slate-800">
+                      <span className="font-bold">
                         {((item.price * item.quantity) / 10).toLocaleString(
                           "fa-IR",
                         )}{" "}
@@ -339,12 +339,12 @@ export default function TransactionsAdminPage() {
               </div>
 
               {/* Total Financials Summary */}
-              <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100 flex flex-col gap-2 text-xs">
+              <div className="bg-muted/30 p-4 rounded-2xl border flex flex-col gap-2 text-xs">
                 <div className="flex justify-between">
-                  <span className="text-slate-500 font-medium">
-                    Subtotal Amount:
+                  <span className="text-muted-foreground font-medium">
+                    مبلغ کل سفارش:
                   </span>
-                  <span className="font-bold text-slate-700 font-mono">
+                  <span className="font-bold font-mono">
                     {(viewingOrder.totalPrice / 10).toLocaleString("fa-IR")}{" "}
                     تومان
                   </span>
@@ -353,9 +353,9 @@ export default function TransactionsAdminPage() {
                   <div className="flex justify-between text-emerald-600 font-semibold">
                     <span className="flex items-center gap-1">
                       <Percent className="h-3 w-3" />
-                      Discount Applied{" "}
+                      تخفیف اعمال شده{" "}
                       {viewingOrder.couponCode
-                        ? `(Code: ${viewingOrder.couponCode})`
+                        ? `(کد: ${viewingOrder.couponCode})`
                         : ""}
                       :
                     </span>
@@ -368,9 +368,9 @@ export default function TransactionsAdminPage() {
                     </span>
                   </div>
                 )}
-                <div className="flex justify-between border-t border-slate-200 pt-2 text-sm">
-                  <span className="font-bold text-[#004e75]">Total Paid:</span>
-                  <span className="font-extrabold text-[#004e75] font-mono">
+                <div className="flex justify-between border-t pt-2 text-sm">
+                  <span className="font-bold text-primary">مبلغ نهایی پرداخت شده:</span>
+                  <span className="font-extrabold text-primary font-mono">
                     {(viewingOrder.priceAfterDiscount / 10).toLocaleString(
                       "fa-IR",
                     )}{" "}

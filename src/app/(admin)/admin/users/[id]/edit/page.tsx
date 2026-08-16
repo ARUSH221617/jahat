@@ -40,8 +40,8 @@ export default function EditUserPage({ params }: EditUserPageProps) {
 
   if (loading) {
     return (
-      <div className="p-4 md:p-6 text-center text-muted-foreground">
-        Loading user details...
+      <div className="p-4 md:p-6 text-center text-muted-foreground text-xs">
+        در حال بارگذاری اطلاعات کاربر...
       </div>
     );
   }
@@ -49,7 +49,7 @@ export default function EditUserPage({ params }: EditUserPageProps) {
   return (
     <div className="p-4 md:p-6">
       <DynamicForm
-        title="User"
+        title="کاربر"
         icon={userIcon}
         fields={fields}
         initialData={user}

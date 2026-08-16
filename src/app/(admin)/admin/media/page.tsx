@@ -377,20 +377,20 @@ export default function MediaPage() {
     <div className="p-4 md:p-6 space-y-6">
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
-            <h1 className="text-3xl font-bold tracking-tight">Media Library</h1>
-            <p className="text-muted-foreground text-sm mt-1">Manage your files and media assets</p>
+            <h1 className="text-3xl font-bold tracking-tight">کتابخانه رسانه‌ها</h1>
+            <p className="text-muted-foreground text-sm mt-1">مدیریت فایل‌ها، تصاویر و اسناد آپلود شده</p>
         </div>
         <div className="flex items-center gap-2">
-             <Badge variant="outline" className="text-base px-3 py-1">{filteredBlobs.length} shown</Badge>
+             <Badge variant="outline" className="text-base px-3 py-1 font-mono">{filteredBlobs.length} فایل</Badge>
         </div>
       </div>
 
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-4 bg-white p-4 rounded-lg border shadow-sm">
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-4 bg-white dark:bg-neutral-900 p-4 rounded-lg border shadow-sm">
           <div className="relative w-full sm:w-96">
-              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+              <Search className="absolute right-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
               <Input
-                  placeholder="Search files..."
-                  className="pl-9"
+                  placeholder="جستجوی فایل‌ها..."
+                  className="pr-9 text-xs"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   suppressHydrationWarning
@@ -400,13 +400,13 @@ export default function MediaPage() {
           <div className="flex items-center gap-2 w-full sm:w-auto">
               <Filter className="h-4 w-4 text-muted-foreground" />
               <Select value={filterType} onValueChange={setFilterType}>
-                  <SelectTrigger className="w-45">
-                      <SelectValue placeholder="Filter by type" />
+                  <SelectTrigger className="w-45 text-xs">
+                      <SelectValue placeholder="فیلتر بر اساس نوع" />
                   </SelectTrigger>
                   <SelectContent>
-                      <SelectItem value="all">All Files</SelectItem>
-                      <SelectItem value="image">Images</SelectItem>
-                      <SelectItem value="document">Documents</SelectItem>
+                      <SelectItem value="all">همه فایل‌ها</SelectItem>
+                      <SelectItem value="image">تصاویر</SelectItem>
+                      <SelectItem value="document">اسناد و فایل‌ها</SelectItem>
                   </SelectContent>
               </Select>
           </div>
@@ -450,16 +450,16 @@ export default function MediaPage() {
                                 <TooltipProvider>
                                     <Tooltip>
                                         <TooltipTrigger>
-                                            <Badge variant="secondary" className="bg-white/90 backdrop-blur-sm text-green-700 hover:bg-white border-green-200 shadow-sm">
-                                                Used {blob.usage.count}x
+                                            <Badge variant="secondary" className="bg-white/90 dark:bg-neutral-900/90 backdrop-blur-sm text-emerald-700 dark:text-emerald-300 hover:bg-white border-emerald-200 shadow-sm text-xs">
+                                                استفاده شده ({blob.usage.count})
                                             </Badge>
                                         </TooltipTrigger>
-                                        <TooltipContent side="left">
-                                            <ul className="list-disc pl-4 text-xs">
+                                        <TooltipContent side="left" className="text-right text-xs">
+                                            <ul className="list-disc pr-4 space-y-1">
                                                 {blob.usage.locations.slice(0, 5).map((loc, i) => (
                                                     <li key={i}>{loc}</li>
                                                 ))}
-                                                {blob.usage.locations.length > 5 && <li>...and more</li>}
+                                                {blob.usage.locations.length > 5 && <li>و {blob.usage.locations.length - 5} مورد دیگر...</li>}
                                             </ul>
                                         </TooltipContent>
                                     </Tooltip>
@@ -470,7 +470,7 @@ export default function MediaPage() {
 
                     <CardContent className="px-3 py-1.5 flex-1 flex flex-col gap-1">
                     <div className="flex items-start justify-between gap-2">
-                        <div className="truncate font-medium text-sm text-gray-900 leading-tight" title={blob.pathname}>
+                        <div className="truncate font-medium text-xs leading-tight font-mono" title={blob.pathname}>
                             {blob.pathname}
                         </div>
                         <TooltipProvider>
@@ -486,17 +486,17 @@ export default function MediaPage() {
                                         <Pencil className="h-3 w-3" />
                                     </Button>
                                 </TooltipTrigger>
-                                <TooltipContent>Rename</TooltipContent>
+                                <TooltipContent>تغییر نام فایل</TooltipContent>
                             </Tooltip>
                         </TooltipProvider>
                     </div>
-                    <div className="flex justify-between items-center text-xs text-muted-foreground mt-auto pt-2">
+                    <div className="flex justify-between items-center text-[11px] text-muted-foreground mt-auto pt-2 font-mono">
                         <span>{formatSize(blob.size)}</span>
-                        <span>{format(new Date(blob.uploadedAt), "MMM d, yyyy")}</span>
+                        <span>{new Date(blob.uploadedAt).toLocaleDateString("fa-IR")}</span>
                     </div>
                     </CardContent>
 
-                    <CardFooter className="p-3 pt-0 flex justify-between items-center gap-2 mt-auto border-t border-gray-50 bg-gray-50/50">
+                    <CardFooter className="p-3 pt-0 flex justify-between items-center gap-2 mt-auto border-t bg-muted/20">
                         <div className="flex gap-1 items-center">
                             {/* Download Button */}
                             <TooltipProvider>
@@ -505,15 +505,15 @@ export default function MediaPage() {
                                         <Button
                                             size="icon"
                                             variant="ghost"
-                                            className="h-8 w-8 text-gray-500 hover:text-blue-600 hover:bg-blue-50"
+                                            className="h-7 w-7 text-muted-foreground hover:text-primary"
                                             asChild
                                         >
                                             <a href={blob.url} download target="_blank" rel="noopener noreferrer">
-                                                <Download className="h-4 w-4" />
+                                                <Download className="h-3.5 w-3.5" />
                                             </a>
                                         </Button>
                                     </TooltipTrigger>
-                                    <TooltipContent>Download</TooltipContent>
+                                    <TooltipContent>دانلود فایل</TooltipContent>
                                 </Tooltip>
                             </TooltipProvider>
 
@@ -526,12 +526,12 @@ export default function MediaPage() {
                                             variant="ghost"
                                             onClick={() => triggerReplace(blob.url)}
                                             disabled={!!processing}
-                                            className="h-8 w-8 text-gray-500 hover:text-orange-600 hover:bg-orange-50"
+                                            className="h-7 w-7 text-muted-foreground hover:text-amber-600"
                                         >
-                                            <RefreshCw className="h-4 w-4" />
+                                            <RefreshCw className="h-3.5 w-3.5" />
                                         </Button>
                                     </TooltipTrigger>
-                                    <TooltipContent>Replace File</TooltipContent>
+                                    <TooltipContent>جایگزینی فایل (به‌روزرسانی همه ارجاعات)</TooltipContent>
                                 </Tooltip>
                             </TooltipProvider>
 
@@ -545,16 +545,16 @@ export default function MediaPage() {
                                                 variant="ghost"
                                                 onClick={() => handleOptimize(blob.url)}
                                                 disabled={!!processing}
-                                                className="h-8 w-8 text-gray-500 hover:text-purple-600 hover:bg-purple-50"
+                                                className="h-7 w-7 text-muted-foreground hover:text-purple-600"
                                             >
                                                 {processing === blob.url ? (
-                                                    <Loader2 className="h-4 w-4 animate-spin" />
+                                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
                                                 ) : (
-                                                    <Zap className="h-4 w-4" />
+                                                    <Zap className="h-3.5 w-3.5" />
                                                 )}
                                             </Button>
                                         </TooltipTrigger>
-                                        <TooltipContent>Convert to WebP</TooltipContent>
+                                        <TooltipContent>بهینه‌سازی و تبدیل به WebP</TooltipContent>
                                     </Tooltip>
                                 </TooltipProvider>
                             )}
@@ -567,31 +567,31 @@ export default function MediaPage() {
                                     size="icon"
                                     variant="ghost"
                                     disabled={!!processing}
-                                    className="h-8 w-8 text-gray-400 hover:text-red-600 hover:bg-red-50"
+                                    className="h-7 w-7 text-muted-foreground hover:text-rose-600"
                                 >
-                                    <Trash2 className="h-4 w-4" />
+                                    <Trash2 className="h-3.5 w-3.5" />
                                 </Button>
                             </AlertDialogTrigger>
                             <AlertDialogContent>
                                 <AlertDialogHeader>
-                                    <AlertDialogTitle>Delete File?</AlertDialogTitle>
+                                    <AlertDialogTitle>حذف فایل رسانه؟</AlertDialogTitle>
                                     <AlertDialogDescription>
-                                        This action cannot be undone.
+                                        این عملیات غیرقابل بازگشت است و فایل از حافظه حذف خواهد شد.
                                         {blob.usage.count > 0 && (
-                                            <div className="mt-2 p-2 bg-destructive/10 text-destructive rounded-md flex items-center gap-2 font-semibold">
-                                                <AlertCircle className="h-4 w-4" />
-                                                Warning: This file is used in {blob.usage.count} place(s)!
+                                            <div className="mt-2 p-2 bg-destructive/10 text-destructive rounded-md flex items-center gap-2 font-semibold text-xs">
+                                                <AlertCircle className="h-4 w-4 shrink-0" />
+                                                هشدار: این فایل در {blob.usage.count} بخش از سایت در حال استفاده است!
                                             </div>
                                         )}
                                     </AlertDialogDescription>
                                 </AlertDialogHeader>
-                                <AlertDialogFooter>
-                                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                <AlertDialogFooter className="gap-2">
+                                    <AlertDialogCancel>انصراف</AlertDialogCancel>
                                     <AlertDialogAction
                                         onClick={() => handleDelete(blob.url)}
                                         className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                                     >
-                                        Delete
+                                        تایید و حذف
                                     </AlertDialogAction>
                                 </AlertDialogFooter>
                             </AlertDialogContent>
@@ -604,7 +604,7 @@ export default function MediaPage() {
             {filteredBlobs.length === 0 && !loading && (
                 <div className="flex flex-col items-center justify-center p-12 text-muted-foreground border-2 border-dashed rounded-lg bg-muted/30">
                     <ImageIcon className="h-12 w-12 mb-4 opacity-20" />
-                    <p>No media files found.</p>
+                    <p className="text-xs">هیچ فایل رسانه‌ای یافت نشد.</p>
                 </div>
             )}
 
@@ -614,51 +614,49 @@ export default function MediaPage() {
                     variant="outline"
                     onClick={handlePrevPage}
                     disabled={history.length === 0 || loading}
-                    className="gap-2"
+                    className="gap-2 text-xs"
                 >
-                    <ChevronLeft className="h-4 w-4" /> Previous
+                    <ChevronRight className="h-4 w-4" /> صفحه قبلی
                 </Button>
-                <div className="text-sm text-muted-foreground">
-                    {/* Optional: Show page number if we track it, but simpler to just show navigation */}
+                <div className="text-xs text-muted-foreground">
+                    صفحه جاری
                 </div>
                 <Button
                     variant="outline"
                     onClick={handleNextPage}
                     disabled={!hasMore || loading}
-                    className="gap-2"
+                    className="gap-2 text-xs"
                 >
-                    Next <ChevronRight className="h-4 w-4" />
+                    صفحه بعدی <ChevronLeft className="h-4 w-4" />
                 </Button>
             </div>
         </>
       )}
 
       <Dialog open={!!renamingBlob} onOpenChange={(open) => !open && setRenamingBlob(null)}>
-        <DialogContent className="sm:max-w-106.25">
+        <DialogContent className="sm:max-w-md">
             <DialogHeader>
-                <DialogTitle>Rename File</DialogTitle>
+                <DialogTitle>تغییر نام فایل</DialogTitle>
                 <DialogDescription>
-                    Enter a new name for the file. This will update all references to this file.
+                    نام جدید برای فایل را وارد نمایید. تمام ارجاعات به این فایل در دیتابیس خودکار به‌روز می‌شوند.
                 </DialogDescription>
             </DialogHeader>
-            <div className="grid gap-4 py-4">
-                <div className="grid grid-cols-4 items-center gap-4">
-                    <Label htmlFor="filename" className="text-right">
-                        Name
-                    </Label>
-                    <Input
-                        id="filename"
-                        value={newFilename}
-                        onChange={(e) => setNewFilename(e.target.value)}
-                        className="col-span-3"
-                        suppressHydrationWarning
-                    />
-                </div>
+            <div className="py-2">
+                <Label htmlFor="filename" className="text-xs font-semibold mb-1 block">
+                    نام فایل (با پسوند)
+                </Label>
+                <Input
+                    id="filename"
+                    value={newFilename}
+                    onChange={(e) => setNewFilename(e.target.value)}
+                    className="font-mono text-xs"
+                    suppressHydrationWarning
+                />
             </div>
-            <DialogFooter>
-                <Button variant="outline" onClick={() => setRenamingBlob(null)}>Cancel</Button>
+            <DialogFooter className="gap-2">
+                <Button variant="outline" onClick={() => setRenamingBlob(null)}>انصراف</Button>
                 <Button onClick={handleRenameSubmit} disabled={!newFilename.trim() || newFilename === renamingBlob?.pathname}>
-                    Save changes
+                    ذخیره تغییر نام
                 </Button>
             </DialogFooter>
         </DialogContent>

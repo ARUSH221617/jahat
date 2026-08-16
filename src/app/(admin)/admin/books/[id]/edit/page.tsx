@@ -39,8 +39,8 @@ export default function EditBookPage({ params }: EditBookPageProps) {
 
   if (loading) {
     return (
-      <div className="p-4 md:p-6 text-center text-muted-foreground">
-        Loading book details...
+      <div className="p-4 md:p-6 text-center text-muted-foreground text-xs">
+        در حال بارگذاری اطلاعات کتاب...
       </div>
     );
   }
@@ -48,7 +48,7 @@ export default function EditBookPage({ params }: EditBookPageProps) {
   return (
     <div className="p-4 md:p-6">
       <DynamicForm
-        title="Book"
+        title="کتاب الکترونیکی"
         icon={bookIcon}
         fields={bookFields}
         initialData={book}

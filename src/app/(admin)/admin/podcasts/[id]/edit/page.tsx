@@ -39,8 +39,8 @@ export default function EditPodcastPage({ params }: EditPodcastPageProps) {
 
   if (loading) {
     return (
-      <div className="p-4 md:p-6 text-center text-muted-foreground">
-        Loading podcast details...
+      <div className="p-4 md:p-6 text-center text-muted-foreground text-xs">
+        در حال بارگذاری اطلاعات پادکست...
       </div>
     );
   }
@@ -48,7 +48,7 @@ export default function EditPodcastPage({ params }: EditPodcastPageProps) {
   return (
     <div className="p-4 md:p-6">
       <DynamicForm
-        title="Podcast"
+        title="پادکست صوتی"
         icon={podcastIcon}
         fields={podcastFields}
         initialData={podcast}

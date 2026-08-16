@@ -113,10 +113,10 @@ export default function NotificationsPage() {
   const filters = [
     {
       key: "targeting",
-      title: "Targeting",
+      title: "نوع ارسال",
       options: [
-        { label: "All Users (Broadcasts)", value: "all" },
-        { label: "Individual Users", value: "individual" },
+        { label: "ارسال همگانی (همه کاربران)", value: "all" },
+        { label: "ارسال تکی به کاربران", value: "individual" },
       ],
     },
   ];
@@ -125,14 +125,14 @@ export default function NotificationsPage() {
     <div className="p-4 md:p-6">
       <DataTable
         key={refreshTrigger}
-        title="Notification Logs"
+        title="اعلان‌ها و پیام‌ها"
         columns={columns}
         filters={filters}
         fetchData={fetchNotifications}
         onAdd={handleAddNotification}
         onDelete={handleDeleteNotification}
-        addButtonLabel="Send Notification"
-        searchPlaceholder="Search notifications..."
+        addButtonLabel="ارسال اعلان جدید"
+        searchPlaceholder="جستجوی اعلان‌ها..."
         expandableRowRender={renderCollapsibleGroup}
       />
     </div>

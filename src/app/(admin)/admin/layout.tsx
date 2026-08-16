@@ -5,10 +5,8 @@ export default async function AdminLayout({
 }: {
   children: React.ReactNode;
 }) {
-
-
   return (
-    <div className="min-h-screen relative bg-gray-50">
+    <div className="min-h-screen relative bg-muted/20" dir="rtl">
       {children}
     </div>
   );

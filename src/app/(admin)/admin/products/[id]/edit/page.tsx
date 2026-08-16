@@ -64,8 +64,8 @@ export default function EditProductPage({ params }: EditProductPageProps) {
 
   if (loading) {
     return (
-      <div className="p-4 md:p-6 text-center text-muted-foreground">
-        Loading product details...
+      <div className="p-4 md:p-6 text-center text-muted-foreground text-xs">
+        در حال بارگذاری اطلاعات محصول...
       </div>
     );
   }
@@ -73,7 +73,7 @@ export default function EditProductPage({ params }: EditProductPageProps) {
   return (
     <div className="p-4 md:p-6">
       <DynamicForm
-        title="Product"
+        title="محصول"
         icon={productIcon}
         fields={productFields}
         initialData={product}
