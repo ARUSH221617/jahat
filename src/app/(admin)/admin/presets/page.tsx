@@ -364,12 +364,13 @@ export default function PresetsPage() {
             <Play className="w-4 h-4 text-emerald-500 fill-emerald-500" />
             تست زنده در محیط ایزوله (Sandbox)
           </Button>
-          <Button onClick={handleSavePreset} disabled={isSaving} className="gap-1.5">
-            {isSaving ? (
-              <Loader2 className="w-4 h-4 animate-spin ml-2" />
-            ) : (
-              <Save className="w-4 h-4" />
-            )}
+          <Button
+            onClick={handleSavePreset}
+            loading={isSaving}
+            loadingText="در حال ذخیره الگو..."
+            className="gap-1.5"
+          >
+            <Save className="w-4 h-4" />
             ذخیره تغییرات الگو
           </Button>
         </div>
@@ -506,10 +507,19 @@ export default function PresetsPage() {
             />
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setIsNewPatternOpen(false)}>
+            <Button
+              variant="outline"
+              onClick={() => setIsNewPatternOpen(false)}
+              disabled={isSaving}
+            >
               انصراف
             </Button>
-            <Button onClick={handleCreatePattern} disabled={!newPatternName.trim()}>
+            <Button
+              onClick={handleCreatePattern}
+              loading={isSaving}
+              loadingText="در حال ایجاد الگو..."
+              disabled={!newPatternName.trim()}
+            >
               ایجاد الگو
             </Button>
           </DialogFooter>
@@ -554,14 +564,11 @@ export default function PresetsPage() {
             <div className="flex justify-end">
               <Button
                 onClick={handleRunSandboxTest}
-                disabled={isRunningTest}
+                loading={isRunningTest}
+                loadingText="در حال اجرای آزمایشی..."
                 className="gap-1.5"
               >
-                {isRunningTest ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : (
-                  <Sparkles className="w-4 h-4 text-amber-300" />
-                )}
+                <Sparkles className="w-4 h-4 text-amber-300" />
                 اجرای آزمایشی پرامپت
               </Button>
             </div>

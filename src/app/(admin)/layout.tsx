@@ -6,6 +6,8 @@ import { AdminShell } from "@/components/admin/admin-shell";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { SessionProvider } from "next-auth/react";
 import { SessionMonitor } from "@/components/auth/session-monitor";
+import { AdminTopLoader } from "@/components/admin/admin-top-loader";
+import { Suspense } from "react";
 
 export const metadata: Metadata = {
   title: "Jahat - Educational Institute",
@@ -50,6 +52,9 @@ export default function RootLayout({
       >
         <SessionProvider>
           <TooltipProvider>
+            <Suspense fallback={null}>
+              <AdminTopLoader />
+            </Suspense>
             <SessionMonitor />
             <AdminShell>
                 {children}

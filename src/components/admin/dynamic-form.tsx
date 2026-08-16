@@ -934,9 +934,10 @@ export function DynamicForm({
                         field.inlineCreation!.apiEndpoint,
                       )
                     }
-                    disabled={isCreating}
+                    loading={isCreating}
+                    loadingText="در حال ایجاد..."
                   >
-                    {isCreating ? "Creating..." : "Create"}
+                    ایجاد
                   </Button>
                 </PopoverContent>
               </Popover>
@@ -1024,9 +1025,10 @@ export function DynamicForm({
                           true
                         )
                       }
-                      disabled={isCreatingBadge}
+                      loading={isCreatingBadge}
+                      loadingText="در حال ایجاد..."
                     >
-                      {isCreatingBadge ? "Creating..." : "Create"}
+                      ایجاد
                     </Button>
                   </PopoverContent>
                 </Popover>
@@ -1885,14 +1887,16 @@ export function DynamicForm({
             onClick={onCancel}
             disabled={loading}
           >
-            Cancel
+            انصراف
           </Button>
-          <Button type="submit" disabled={loading}>
-            {loading
-              ? "Saving..."
-              : initialData
-                ? `Update ${title}`
-                : `Create ${title}`}
+          <Button
+            type="submit"
+            loading={loading}
+            loadingText={initialData ? `در حال به‌روزرسانی ${title}...` : `در حال ایجاد ${title}...`}
+          >
+            {initialData
+              ? `ذخیره تغییرات ${title}`
+              : `ایجاد ${title}`}
           </Button>
         </div>
       </form>

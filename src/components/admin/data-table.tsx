@@ -40,17 +40,19 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { 
-  MoreHorizontal, 
+import {
+  MoreHorizontal,
   Search,
   Plus,
   Download,
-  Trash2, 
+  Trash2,
   Edit,
   Eye,
   ChevronDown,
-  ChevronRight
+  ChevronRight,
+  Loader2
 } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
 import { useRouter, useSearchParams } from "next/navigation";
 
@@ -143,6 +145,7 @@ function DataTableInner<T extends { id: string }>({
   const [selectedFilters, setSelectedFilters] = useState<Record<string, string>>({});
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [itemToDelete, setItemToDelete] = useState<T | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
   const [expandedRows, setExpandedRows] = useState<Record<string, boolean>>({});
 
   // Initial load
@@ -214,18 +217,21 @@ function DataTableInner<T extends { id: string }>({
    */
   const confirmDelete = async () => {
     if (itemToDelete && onDelete) {
+      setIsDeleting(true);
       try {
         await onDelete(itemToDelete);
-        toast.success('Item deleted successfully');
+        toast.success('آیتم با موفقیت حذف شد');
         // Reload data after deletion
-        loadData();
+        await loadData();
       } catch (error) {
         console.error('Error deleting item:', error);
-        toast.error('Failed to delete item');
+        toast.error('خطا در حذف آیتم');
+      } finally {
+        setIsDeleting(false);
+        setShowDeleteDialog(false);
+        setItemToDelete(null);
       }
     }
-    setShowDeleteDialog(false);
-    setItemToDelete(null);
   };
 
   /**
@@ -317,11 +323,30 @@ function DataTableInner<T extends { id: string }>({
           </TableHeader>
           <TableBody>
             {loading ? (
-              <TableRow>
-                <TableCell colSpan={columns.length + (hasActions ? 1 : 0)} className="h-24 text-center">
-                  در حال بارگذاری اطلاعات...
-                </TableCell>
-              </TableRow>
+              Array.from({ length: Math.min(limit, 5) }).map((_, rIdx) => (
+                <TableRow key={`skeleton-row-${rIdx}`}>
+                  {expandableRowRender && (
+                    <TableCell className="w-10">
+                      <Skeleton className="h-6 w-6 rounded" />
+                    </TableCell>
+                  )}
+                  {columns.map((column, cIdx) => (
+                    <TableCell key={`skeleton-col-${rIdx}-${cIdx}`} className={column.className}>
+                      <Skeleton
+                        className="h-5 rounded"
+                        style={{
+                          width: `${Math.max(40, 90 - (cIdx * 15) - (rIdx * 5))}%`,
+                        }}
+                      />
+                    </TableCell>
+                  ))}
+                  {hasActions && (
+                    <TableCell className="text-left">
+                      <Skeleton className="h-8 w-8 rounded-md ml-auto" />
+                    </TableCell>
+                  )}
+                </TableRow>
+              ))
             ) : data && data.length > 0 ? (
               data.map((item: any, index) => {
                 const isExpanded = !!expandedRows[item.id];
@@ -513,10 +538,19 @@ function DataTableInner<T extends { id: string }>({
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="gap-2">
-            <Button variant="outline" onClick={() => setShowDeleteDialog(false)}>
+            <Button
+              variant="outline"
+              onClick={() => setShowDeleteDialog(false)}
+              disabled={isDeleting}
+            >
               انصراف
             </Button>
-            <Button variant="destructive" onClick={confirmDelete}>
+            <Button
+              variant="destructive"
+              onClick={confirmDelete}
+              loading={isDeleting}
+              loadingText="در حال حذف..."
+            >
               تایید و حذف
             </Button>
           </DialogFooter>

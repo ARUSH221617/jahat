@@ -189,7 +189,9 @@ function ModelSelect({
           {selectedModel && (
             <div className="flex items-center gap-1 shrink-0">
               {selectedModel.capabilities?.tools && (
-                <Wrench className="w-3 h-3 text-sky-500" title="Supports Tools" />
+                <span title="Supports Tools">
+                  <Wrench className="w-3 h-3 text-sky-500" />
+                </span>
               )}
               {ctxFormatted && (
                 <Badge

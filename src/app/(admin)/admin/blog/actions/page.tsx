@@ -9,6 +9,10 @@ import { Button } from "@/components/ui/button";
 export default function BlogActionsPage() {
   const router = useRouter();
   const [refreshTrigger, setRefreshTrigger] = useState(0);
+  const [processingAction, setProcessingAction] = useState<{
+    id: string;
+    action: "APPROVE" | "REJECT";
+  } | null>(null);
 
   const fetchActions = async ({
     page,
@@ -38,6 +42,7 @@ export default function BlogActionsPage() {
   };
 
   const handleAction = async (id: string, action: "APPROVE" | "REJECT") => {
+    setProcessingAction({ id, action });
     try {
       const response = await fetch("/api/admin/blog/actions/" + id, {
         method: "POST",
@@ -59,6 +64,8 @@ export default function BlogActionsPage() {
     } catch (error) {
       console.error("Error processing action:", error);
       toast.error("خطایی رخ داد");
+    } finally {
+      setProcessingAction(null);
     }
   };
 
@@ -139,6 +146,8 @@ export default function BlogActionsPage() {
                   size="sm"
                   className="bg-emerald-600 hover:bg-emerald-700 text-white"
                   onClick={() => handleAction(data.id, "APPROVE")}
+                  loading={processingAction?.id === data.id && processingAction?.action === "APPROVE"}
+                  disabled={Boolean(processingAction)}
                 >
                   تایید
                 </Button>
@@ -146,6 +155,8 @@ export default function BlogActionsPage() {
                   size="sm"
                   variant="destructive"
                   onClick={() => handleAction(data.id, "REJECT")}
+                  loading={processingAction?.id === data.id && processingAction?.action === "REJECT"}
+                  disabled={Boolean(processingAction)}
                 >
                   رد
                 </Button>

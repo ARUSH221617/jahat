@@ -283,11 +283,12 @@ export default function AdminSettingsPage() {
         </div>
         <Button
           onClick={handleSave}
-          disabled={saving}
+          loading={saving}
+          loadingText="در حال ذخیره‌سازی..."
           className="font-bold py-5 px-6 rounded-xl shadow-md transition-all flex items-center gap-2"
         >
           <Save className="h-4.5 w-4.5" />
-          {saving ? "در حال ذخیره..." : "ذخیره تمام تنظیمات"}
+          ذخیره تمام تنظیمات
         </Button>
       </div>
 
@@ -477,8 +478,13 @@ export default function AdminSettingsPage() {
                   placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
                   className="w-full max-w-lg p-2 border rounded-md bg-background font-mono text-sm"
                 />
-                <Button variant="outline" onClick={handleCheckMerchantId} disabled={checking}>
-                  {checking ? "در حال بررسی..." : "تست اعتبار"}
+                <Button
+                  variant="outline"
+                  onClick={handleCheckMerchantId}
+                  loading={checking}
+                  loadingText="در حال بررسی..."
+                >
+                  تست اعتبار
                 </Button>
               </div>
             </div>
@@ -563,12 +569,13 @@ export default function AdminSettingsPage() {
               </div>
               <Button
                 onClick={handleSavePermissions}
-                disabled={savingPerms}
+                loading={savingPerms}
+                loadingText="در حال ذخیره..."
                 size="sm"
                 className="font-bold gap-1.5"
               >
                 <Save className="h-4 w-4" />
-                {savingPerms ? "در حال ذخیره..." : "ذخیره دسترسی‌ها"}
+                ذخیره دسترسی‌ها
               </Button>
             </div>
             <CardDescription>

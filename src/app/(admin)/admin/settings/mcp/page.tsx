@@ -70,6 +70,7 @@ export default function McpSettingsPage() {
   const [headersJson, setHeadersJson] = useState("");
   const [isEnabled, setIsEnabled] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const loadServers = async () => {
     setIsLoading(true);
@@ -178,12 +179,15 @@ export default function McpSettingsPage() {
   };
 
   const handleDelete = async (id: string) => {
+    setDeletingId(id);
     try {
       await fetch(`/api/admin/mcp/${id}`, { method: "DELETE" });
       toast.success("سرور MCP حذف شد.");
-      loadServers();
+      await loadServers();
     } catch (e) {
       toast.error("خطا در حذف سرور");
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -311,6 +315,8 @@ export default function McpSettingsPage() {
                       size="sm"
                       className="h-7 w-7 p-0 text-rose-500 hover:text-rose-600"
                       onClick={() => handleDelete(server.id)}
+                      loading={deletingId === server.id}
+                      disabled={Boolean(deletingId)}
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </Button>

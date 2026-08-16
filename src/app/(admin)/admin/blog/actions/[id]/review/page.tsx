@@ -20,7 +20,7 @@ export default async function BlogActionReviewPage(props: {
 
   const actionData: any = postAction.data || {};
 
-  let originalPost = null;
+  let originalPost: any = null;
   if (postAction.postId) {
     const orig = await db.post.findUnique({
       where: { id: postAction.postId },

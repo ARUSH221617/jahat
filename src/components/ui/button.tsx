@@ -1,6 +1,7 @@
 import * as React from "react"
 import { Slot } from "@radix-ui/react-slot"
 import { cva, type VariantProps } from "class-variance-authority"
+import { Loader2 } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 
@@ -39,14 +40,19 @@ const buttonVariants = cva(
   }
 )
 
+export interface ButtonProps
+  extends React.ComponentProps<"button">,
+    VariantProps<typeof buttonVariants> {
+  asChild?: boolean
+  loading?: boolean
+  isLoading?: boolean
+  loadingText?: React.ReactNode
+}
+
 /**
- * Standard button component.
+ * Standard button component with built-in loading state support.
  *
- * @param {object} props - The component props.
- * @param {string} props.className - Additional class names.
- * @param {string} props.variant - The visual style of the button.
- * @param {string} props.size - The size of the button.
- * @param {boolean} props.asChild - Whether to render as a child component.
+ * @param {ButtonProps} props - The component props.
  * @returns {JSX.Element} The rendered Button.
  */
 function Button({
@@ -54,19 +60,34 @@ function Button({
   variant,
   size,
   asChild = false,
+  loading = false,
+  isLoading = false,
+  loadingText,
+  disabled,
+  children,
   ...props
-}: React.ComponentProps<"button"> &
-  VariantProps<typeof buttonVariants> & {
-    asChild?: boolean
-  }) {
-  const Comp = asChild ? Slot : "button"
+}: ButtonProps) {
+  const isButtonLoading = Boolean(loading || isLoading)
+  const Comp = asChild && !isButtonLoading ? Slot : "button"
 
   return (
     <Comp
       data-slot="button"
       className={cn(buttonVariants({ variant, size, className }))}
+      disabled={disabled || isButtonLoading}
+      aria-busy={isButtonLoading || undefined}
+      aria-disabled={disabled || isButtonLoading || undefined}
       {...props}
-    />
+    >
+      {isButtonLoading ? (
+        <>
+          <Loader2 className={cn("animate-spin shrink-0", size === "sm" ? "size-3.5" : size === "lg" ? "size-5" : "size-4")} />
+          {loadingText !== undefined ? loadingText : children}
+        </>
+      ) : (
+        children
+      )}
+    </Comp>
   )
 }
 

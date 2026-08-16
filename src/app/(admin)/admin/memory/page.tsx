@@ -58,7 +58,9 @@ export default function MemoryPage() {
   const [editingMemory, setEditingMemory] = useState<BrandMemory | null>(null);
   const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
   const [isTestModalOpen, setIsTestModalOpen] = useState(false);
+  const [isTestingRecall, setIsTestingRecall] = useState(false);
 
   // Form states
   const [title, setTitle] = useState("");
@@ -187,6 +189,7 @@ export default function MemoryPage() {
   // Delete Memory
   const handleDeleteConfirm = async () => {
     if (!deletingId) return;
+    setIsDeleting(true);
     try {
       const res = await fetch(`/api/admin/memory/${deletingId}`, {
         method: "DELETE",
@@ -195,28 +198,34 @@ export default function MemoryPage() {
       toast.success("حافظه برند با موفقیت حذف شد.");
       setIsDeleteConfirmOpen(false);
       setDeletingId(null);
-      loadMemories();
+      await loadMemories();
     } catch (err: any) {
       toast.error(err.message || "حذف ناموفق بود");
+    } finally {
+      setIsDeleting(false);
     }
   };
 
   // Run Semantic Recall Sandbox Simulation
   const handleTestRecall = () => {
     if (!testQuery.trim()) return;
-    const queryLower = testQuery.toLowerCase();
-    const scored = memories.map((m) => {
-      let matchScore = 0;
-      if (m.tags.toLowerCase().includes(queryLower)) matchScore += 50;
-      if (m.title.toLowerCase().includes(queryLower)) matchScore += 40;
-      if (m.content.toLowerCase().includes(queryLower)) matchScore += 30;
-      // random realistic cosine similarity variance for mock preview
-      const similarity = matchScore > 0 ? (0.75 + (matchScore / 200) * 0.2).toFixed(2) : (0.45).toFixed(2);
-      return { ...m, similarity: parseFloat(similarity) };
-    });
+    setIsTestingRecall(true);
+    setTimeout(() => {
+      const queryLower = testQuery.toLowerCase();
+      const scored = memories.map((m) => {
+        let matchScore = 0;
+        if (m.tags.toLowerCase().includes(queryLower)) matchScore += 50;
+        if (m.title.toLowerCase().includes(queryLower)) matchScore += 40;
+        if (m.content.toLowerCase().includes(queryLower)) matchScore += 30;
+        // random realistic cosine similarity variance for mock preview
+        const similarity = matchScore > 0 ? (0.75 + (matchScore / 200) * 0.2).toFixed(2) : (0.45).toFixed(2);
+        return { ...m, similarity: parseFloat(similarity) };
+      });
 
-    scored.sort((a, b) => b.similarity - a.similarity);
-    setTestResults(scored.slice(0, 3));
+      scored.sort((a, b) => b.similarity - a.similarity);
+      setTestResults(scored.slice(0, 3));
+      setIsTestingRecall(false);
+    }, 400);
   };
 
   return (
@@ -547,8 +556,11 @@ export default function MemoryPage() {
             >
               انصراف
             </Button>
-            <Button onClick={handleSaveMemory} disabled={isSubmitting}>
-              {isSubmitting && <Loader2 className="w-4 h-4 animate-spin ml-2" />}
+            <Button
+              onClick={handleSaveMemory}
+              loading={isSubmitting}
+              loadingText="در حال ذخیره در حافظه..."
+            >
               ذخیره در پایگاه حافظه
             </Button>
           </DialogFooter>
@@ -568,10 +580,16 @@ export default function MemoryPage() {
             <Button
               variant="outline"
               onClick={() => setIsDeleteConfirmOpen(false)}
+              disabled={isDeleting}
             >
               انصراف
             </Button>
-            <Button variant="destructive" onClick={handleDeleteConfirm}>
+            <Button
+              variant="destructive"
+              onClick={handleDeleteConfirm}
+              loading={isDeleting}
+              loadingText="در حال حذف..."
+            >
               تایید و حذف
             </Button>
           </DialogFooter>
@@ -598,7 +616,12 @@ export default function MemoryPage() {
                 onChange={(e) => setTestQuery(e.target.value)}
                 placeholder="مثلاً: در مواجهه با خطای کاربر چگونه لحنی داشته باشیم؟"
               />
-              <Button onClick={handleTestRecall} className="shrink-0">
+              <Button
+                onClick={handleTestRecall}
+                loading={isTestingRecall}
+                loadingText="در حال بررسی..."
+                className="shrink-0"
+              >
                 بررسی تطابق
               </Button>
             </div>

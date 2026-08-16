@@ -363,7 +363,8 @@ export function BlogPostEditor({
                 variant="destructive"
                 className="h-8 gap-1.5 text-xs"
                 onClick={() => handleActionDecision("REJECT")}
-                disabled={isProcessingAction}
+                loading={isProcessingAction}
+                loadingText="در حال پردازش..."
               >
                 <X className="w-3.5 h-3.5" />
                 رد درخواست
@@ -372,7 +373,8 @@ export function BlogPostEditor({
                 size="sm"
                 className="h-8 gap-1.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
                 onClick={() => handleActionDecision("APPROVE")}
-                disabled={isProcessingAction}
+                loading={isProcessingAction}
+                loadingText="در حال تایید و انتشار..."
               >
                 <Check className="w-3.5 h-3.5" />
                 تایید و انتشار نهایی
@@ -460,13 +462,16 @@ export function BlogPostEditor({
               <Button
                 variant="secondary"
                 onClick={() => handleSave(false)}
-                disabled={isPending}
+                loading={isPending}
+                loadingText="در حال ذخیره پیش‌نویس..."
               >
-                {isPending && <Loader2 className="w-4 h-4 animate-spin ml-2" />}
                 ذخیره پیش‌نویس
               </Button>
-              <Button onClick={() => handleSave(true)} disabled={isPending}>
-                {isPending && <Loader2 className="w-4 h-4 animate-spin ml-2" />}
+              <Button
+                onClick={() => handleSave(true)}
+                loading={isPending}
+                loadingText={isNew ? "در حال انتشار..." : "در حال به‌روزرسانی..."}
+              >
                 {isNew ? "انتشار مقاله" : "به‌روزرسانی و انتشار"}
               </Button>
             </>
@@ -623,13 +628,10 @@ export function BlogPostEditor({
                     size="sm"
                     className="h-7 text-xs gap-1.5 text-primary border-primary/30"
                     onClick={handleRunAiAudit}
-                    disabled={isAuditingSeo}
+                    loading={isAuditingSeo}
+                    loadingText="در حال آنالیز..."
                   >
-                    {isAuditingSeo ? (
-                      <Loader2 className="w-3 h-3 animate-spin" />
-                    ) : (
-                      <RefreshCw className="w-3 h-3" />
-                    )}
+                    <RefreshCw className="w-3 h-3" />
                     آنالیز هوش مصنوعی
                   </Button>
                 </div>
@@ -806,13 +808,10 @@ export function BlogPostEditor({
                   variant="outline"
                   className="h-8 text-xs shrink-0"
                   onClick={handleAddCategory}
-                  disabled={isAddingCategory || !newCategoryName.trim()}
+                  loading={isAddingCategory}
+                  disabled={!newCategoryName.trim()}
                 >
-                  {isAddingCategory ? (
-                    <Loader2 className="w-3 h-3 animate-spin" />
-                  ) : (
-                    <Plus className="w-3 h-3" />
-                  )}
+                  <Plus className="w-3 h-3" />
                 </Button>
               </div>
             </CardContent>

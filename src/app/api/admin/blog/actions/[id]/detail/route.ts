@@ -19,7 +19,7 @@ export async function GET(
       return NextResponse.json({ error: "Action not found" }, { status: 404 });
     }
 
-    let originalPost = null;
+    let originalPost: any = null;
     if (postAction.postId) {
       originalPost = await db.post.findUnique({
         where: { id: postAction.postId },

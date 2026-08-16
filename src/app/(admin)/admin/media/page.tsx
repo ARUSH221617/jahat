@@ -92,6 +92,7 @@ export default function MediaPage() {
   // Rename state
   const [renamingBlob, setRenamingBlob] = useState<MediaBlob | null>(null);
   const [newFilename, setNewFilename] = useState("");
+  const [isRenaming, setIsRenaming] = useState(false);
 
   // Debounce search input
   useEffect(() => {
@@ -313,8 +314,8 @@ export default function MediaPage() {
     }
 
     try {
+        setIsRenaming(true);
         setProcessing(renamingBlob.url);
-        setRenamingBlob(null);
 
         const res = await fetch("/api/admin/media/actions", {
             method: "POST",
@@ -331,6 +332,7 @@ export default function MediaPage() {
         const data = await res.json();
 
         toast.success("File renamed successfully");
+        setRenamingBlob(null);
         // Refresh
         const params = new URLSearchParams();
         if (cursor) params.append("cursor", cursor);
@@ -347,6 +349,7 @@ export default function MediaPage() {
         console.error(error);
         toast.error("Error renaming file");
     } finally {
+        setIsRenaming(false);
         setProcessing(null);
     }
   };
@@ -654,8 +657,13 @@ export default function MediaPage() {
                 />
             </div>
             <DialogFooter className="gap-2">
-                <Button variant="outline" onClick={() => setRenamingBlob(null)}>انصراف</Button>
-                <Button onClick={handleRenameSubmit} disabled={!newFilename.trim() || newFilename === renamingBlob?.pathname}>
+                <Button variant="outline" onClick={() => setRenamingBlob(null)} disabled={isRenaming}>انصراف</Button>
+                <Button
+                    onClick={handleRenameSubmit}
+                    loading={isRenaming}
+                    loadingText="در حال تغییر نام..."
+                    disabled={!newFilename.trim() || newFilename === renamingBlob?.pathname}
+                >
                     ذخیره تغییر نام
                 </Button>
             </DialogFooter>
