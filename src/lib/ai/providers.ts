@@ -83,6 +83,11 @@ export const getMyProvider = async () => {
     });
   }
 
+  // First check if there is a ModelRoutingConfig for "chat"
+  const chatRoutingConfig = await db.modelRoutingConfig.findUnique({
+    where: { taskName: "chat" },
+  });
+
   const settings = await db.setting.findMany();
   const settingsMap = settings.reduce((acc, curr) => {
     acc[curr.key] = curr.value;
@@ -90,7 +95,8 @@ export const getMyProvider = async () => {
   }, {} as Record<string, string>);
 
   const defaultModel = "openai/gpt-oss-20b:free";
-  const agentModel = settingsMap["agentModel"] || defaultModel;
+  const configuredChatModel = chatRoutingConfig?.primaryModelName || settingsMap["agentModel"] || defaultModel;
+  const agentModel = configuredChatModel;
   const reasoningModel = settingsMap["reasoningModel"] || defaultModel;
   const titleModel = settingsMap["titleModel"] || agentModel;
   const artifactModel = settingsMap["artifactModel"] || agentModel;

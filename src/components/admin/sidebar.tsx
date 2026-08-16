@@ -236,6 +236,13 @@ export function Sidebar({ className, isCollapsed = false, toggleCollapse }: Side
           perm: null as string | null,
         },
         {
+          label: "MCP Servers",
+          icon: Server,
+          href: "/admin/settings/mcp",
+          active: pathname.startsWith("/admin/settings/mcp"),
+          perm: "settings.access",
+        },
+        {
           label: "Settings",
           icon: Settings,
           href: "/admin/settings",

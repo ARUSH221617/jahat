@@ -110,8 +110,20 @@ export default function BlogActionsPage() {
   const columns = [
     {
       key: "user_name",
-      title: "Writer",
-      render: (item: any) => item?.user?.name || "Unknown",
+      title: "Writer / Origin",
+      render: (item: any) => {
+        const isAi = item?.data?.isAiGenerated;
+        return (
+          <div className="flex items-center gap-2">
+            <span>{item?.user?.name || "Unknown"}</span>
+            {isAi && (
+              <span className="px-2 py-0.5 text-[11px] font-semibold bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-300 rounded-full border border-purple-200 dark:border-purple-800">
+                🤖 AI Planner
+              </span>
+            )}
+          </div>
+        );
+      },
     },
     {
       key: "action",

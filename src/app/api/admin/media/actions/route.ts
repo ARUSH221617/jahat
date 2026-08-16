@@ -179,6 +179,40 @@ async function updateDatabaseReferences(oldUrl: string, newUrl: string) {
     data: { videoUrl: newUrl },
   });
 
+  // Update Blog Post featuredImage
+  await db.post.updateMany({
+    where: { featuredImage: oldUrl },
+    data: { featuredImage: newUrl },
+  });
+
+  // Update Podcast audioUrl
+  await db.podcast.updateMany({
+    where: { audioUrl: oldUrl },
+    data: { audioUrl: newUrl },
+  });
+
+  // Update User avatar
+  await db.user.updateMany({
+    where: { avatar: oldUrl },
+    data: { avatar: newUrl },
+  });
+
+  // Update Notification image
+  await db.notification.updateMany({
+    where: { image: oldUrl },
+    data: { image: newUrl },
+  });
+
+  // Update CourseLesson thumbnailImage & videoUrl
+  await db.courseLesson.updateMany({
+    where: { thumbnailImage: oldUrl },
+    data: { thumbnailImage: newUrl },
+  });
+  await db.courseLesson.updateMany({
+    where: { videoUrl: oldUrl },
+    data: { videoUrl: newUrl },
+  });
+
   // Update Course gallery JSON arrays
   const coursesWithGallery = await db.course.findMany({
     where: { gallery: { path: [], array_contains: oldUrl } },
@@ -202,10 +236,7 @@ async function updateDatabaseReferences(oldUrl: string, newUrl: string) {
     data: { avatar: newUrl },
   });
 
-  // For rich text fields, we need to fetch, replace, and update.
-  // This is potentially slow but necessary for exact replacement.
-
-  // Products Description (covers courses and other products)
+  // Products Description (rich text replacement)
   const productsWithDesc = await db.product.findMany({
     where: { description: { contains: oldUrl } },
   });
@@ -215,6 +246,19 @@ async function updateDatabaseReferences(oldUrl: string, newUrl: string) {
     await db.product.update({
       where: { id: product.id },
       data: { description: newDesc },
+    });
+  }
+
+  // Blog Posts Content (rich text replacement)
+  const postsWithContent = await db.post.findMany({
+    where: { content: { contains: oldUrl } },
+  });
+
+  for (const post of postsWithContent) {
+    const newContent = post.content.replaceAll(oldUrl, newUrl);
+    await db.post.update({
+      where: { id: post.id },
+      data: { content: newContent },
     });
   }
 
@@ -231,19 +275,16 @@ async function updateDatabaseReferences(oldUrl: string, newUrl: string) {
     });
   }
 
-    // Contact Messages
-    const contactsWithMessage = await db.contact.findMany({
-        where: { message: { contains: oldUrl } }
+  // Contact Messages
+  const contactsWithMessage = await db.contact.findMany({
+    where: { message: { contains: oldUrl } },
+  });
+
+  for (const contact of contactsWithMessage) {
+    const newMessage = contact.message.replaceAll(oldUrl, newUrl);
+    await db.contact.update({
+      where: { id: contact.id },
+      data: { message: newMessage },
     });
-
-    for (const contact of contactsWithMessage) {
-        const newMessage = contact.message.replaceAll(oldUrl, newUrl);
-        await db.contact.update({
-            where: { id: contact.id },
-            data: { message: newMessage }
-        })
-    }
+  }
 }
-
-
-

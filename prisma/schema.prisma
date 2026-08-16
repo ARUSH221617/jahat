@@ -520,3 +520,17 @@ model TranscriptChunk {
   @@index([lessonId])
   @@index([startSecond])
 }
+
+model McpServer {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  type        String   @default("sse") // "sse", "stdio", "http"
+  url         String?
+  command     String?
+  args        Json?    // string[]
+  env         Json?    // Record<string, string>
+  headers     Json?    // Record<string, string>
+  isEnabled   Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}

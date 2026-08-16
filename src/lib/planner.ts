@@ -52,7 +52,7 @@ export async function rebuildScheduledPost(
   }
 
   const claim = await db.scheduledPost.updateMany({
-    where: { id: postId, status: { in: ["PENDING", "FAILED"] } },
+    where: { id: postId, status: { in: ["PENDING", "FAILED", "WAITING_APPROVAL"] } },
     data: { status: "GENERATING" },
   });
   if (claim.count === 0) {
@@ -102,7 +102,7 @@ export async function publishScheduledPost(postId: string) {
   }
 
   const claim = await db.scheduledPost.updateMany({
-    where: { id: postId, status: { in: ["PENDING", "FAILED"] } },
+    where: { id: postId, status: { in: ["PENDING", "FAILED", "WAITING_APPROVAL"] } },
     data: { status: "GENERATING" },
   });
   if (claim.count === 0) {
@@ -134,19 +134,22 @@ export async function publishScheduledPost(postId: string) {
       ? `<script type="application/ld+json">\n${seoResult.jsonLd}\n</script>\n\n${seoResult.refinedContent}`
       : seoResult.refinedContent;
 
+    // Creates a pending PostAction for admin review
     await publishToCms({
       title: post.title,
       content: finalContent,
       imageUrl: imageUrl || "",
       jsonLd: seoResult.jsonLd || "",
+      scheduledPostId: postId,
     });
 
+    // Update status to WAITING_APPROVAL
     await db.scheduledPost.update({
       where: { id: postId },
-      data: { status: "PUBLISHED" },
+      data: { status: "WAITING_APPROVAL" },
     });
 
-    return { postId, seoScore: seoResult.finalScore };
+    return { postId, status: "WAITING_APPROVAL", seoScore: seoResult.finalScore };
   } catch (error) {
     await db.scheduledPost
       .update({

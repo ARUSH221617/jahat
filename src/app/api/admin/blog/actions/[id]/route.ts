@@ -33,22 +33,36 @@ export async function POST(
       return new NextResponse("Already processed", { status: 400 });
     }
 
+    const body: any = postAction.data;
+
     if (action === "REJECT") {
       await db.postAction.update({
         where: { id: params.id },
         data: { status: "REJECTED" },
       });
+
+      // If tied to a scheduled post, mark it rejected or failed
+      if (body?.scheduledPostId) {
+        await db.scheduledPost
+          .update({
+            where: { id: body.scheduledPostId },
+            data: { status: "REJECTED" },
+          })
+          .catch(() => {});
+      }
+
       return new NextResponse(null, { status: 200 });
     }
 
-    const body: any = postAction.data;
-
     const tagNames = body.tags
-      ? body.tags.split(",").map((t: string) => t.trim()).filter((t: string) => t.length > 0)
+      ? body.tags
+          .split(",")
+          .map((t: string) => t.trim())
+          .filter((t: string) => t.length > 0)
       : [];
     const tagsConnect: any[] = [];
     for (const name of tagNames) {
-      const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+      const slug = name.toLowerCase().replace(/[^a-z0-9؀-ۿ]+/g, "-");
       tagsConnect.push({
         where: { slug },
         create: { name, slug },
@@ -56,7 +70,9 @@ export async function POST(
     }
 
     if (postAction.action === "CREATE") {
-      const slug = body.slug?.trim() ? body.slug.trim() : generateSlug(body.title);
+      const slug = body.slug?.trim()
+        ? body.slug.trim()
+        : generateSlug(body.title);
       await db.post.create({
         data: {
           title: body.title,
@@ -64,8 +80,8 @@ export async function POST(
           excerpt: body.excerpt,
           content: body.content,
           featuredImage: body.featuredImage,
-          published: body.published || false,
-          publishedAt: body.published ? new Date() : null,
+          published: true, // Approved posts are published
+          publishedAt: new Date(),
           metaTitle: body.metaTitle,
           metaDescription: body.metaDescription,
           authorId: postAction.userId,
@@ -77,16 +93,23 @@ export async function POST(
           },
         },
       });
+
+      // Update ScheduledPost if linked
+      if (body?.scheduledPostId) {
+        await db.scheduledPost
+          .update({
+            where: { id: body.scheduledPostId },
+            data: { status: "PUBLISHED" },
+          })
+          .catch(() => {});
+      }
     } else if (postAction.action === "EDIT" && postAction.postId) {
       const currentPost = await db.post.findUnique({
         where: { id: postAction.postId },
         select: { title: true, publishedAt: true },
       });
 
-      let publishedAt = currentPost?.publishedAt;
-      if (body.published && !publishedAt) {
-        publishedAt = new Date();
-      }
+      let publishedAt = currentPost?.publishedAt || new Date();
 
       const slug = body.slug?.trim()
         ? body.slug.trim()
@@ -100,7 +123,7 @@ export async function POST(
           excerpt: body.excerpt,
           content: body.content,
           featuredImage: body.featuredImage,
-          published: body.published,
+          published: body.published !== undefined ? body.published : true,
           publishedAt: publishedAt,
           metaTitle: body.metaTitle,
           metaDescription: body.metaDescription,

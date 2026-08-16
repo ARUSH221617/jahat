@@ -29,6 +29,7 @@ import * as userTools from "@/lib/ai/tools/admin/users";
 import * as courseTools from "@/lib/ai/tools/admin/courses";
 import * as contentTools from "@/lib/ai/tools/admin/content";
 import * as settingsTools from "@/lib/ai/tools/admin/settings";
+import { getMcpAiTools } from "@/lib/ai/mcp/ai-sdk-adapter";
 import { isProductionEnvironment } from "@/lib/constants";
 import {
   createStreamId,
@@ -224,11 +225,16 @@ export async function POST(request: Request) {
           updateSetting: settingsTools.updateSetting,
         };
 
-        const activeTools: (keyof typeof tools)[] = [
+        // Load Dynamic MCP tools from enabled MCP servers
+        const mcpTools = await getMcpAiTools();
+        const allTools = { ...tools, ...mcpTools };
+
+        const activeTools: string[] = [
           "getWeather",
           "createDocument",
           "updateDocument",
           "requestSuggestions",
+          ...Object.keys(mcpTools),
         ];
 
         if (isAdmin) {
@@ -259,9 +265,9 @@ export async function POST(request: Request) {
           messages: modelMessages,
           stopWhen: stepCountIs(5),
           experimental_activeTools:
-            selectedChatModel === "reasoning" ? [] : activeTools,
+            selectedChatModel === "reasoning" ? [] : (activeTools as any),
           experimental_transform: smoothStream({ chunking: "word" }),
-          tools,
+          tools: allTools as any,
           experimental_telemetry: {
             isEnabled: isProductionEnvironment,
             functionId: "stream-text",

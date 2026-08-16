@@ -20,23 +20,109 @@ export async function GET(request: NextRequest) {
       prefix: search,
     });
 
-    // 2. Fetch all DB data relevant to media usage
-    // Note: We fetch all because we need to check if ANY record uses the blobs on THIS page.
-    // In a massive system, we would have a 'Media' table with relations, but here we scan.
-    const rawCourses = await db.course.findMany({
-      select: {
-        id: true,
-        videoUrl: true,
-        gallery: true,
-        product: {
-          select: {
-            title: true,
-            thumbnail: true,
-            description: true,
+    // 2. Fetch all DB data relevant to media usage across all models
+    const [
+      rawCourses,
+      books,
+      testimonials,
+      contacts,
+      posts,
+      podcasts,
+      users,
+      notifications,
+      lessons,
+      products,
+    ] = await Promise.all([
+      db.course.findMany({
+        select: {
+          id: true,
+          videoUrl: true,
+          gallery: true,
+          product: {
+            select: {
+              title: true,
+              thumbnail: true,
+              description: true,
+            },
           },
         },
-      },
-    });
+      }),
+      db.book.findMany({
+        select: {
+          id: true,
+          pdfUrl: true,
+          product: {
+            select: {
+              title: true,
+            },
+          },
+        },
+      }),
+      db.testimonial.findMany({
+        select: {
+          id: true,
+          name: true,
+          avatar: true,
+          content: true,
+        },
+      }),
+      db.contact.findMany({
+        select: {
+          id: true,
+          message: true,
+        },
+      }),
+      db.post.findMany({
+        select: {
+          id: true,
+          title: true,
+          featuredImage: true,
+          content: true,
+        },
+      }),
+      db.podcast.findMany({
+        select: {
+          id: true,
+          audioUrl: true,
+          product: {
+            select: {
+              title: true,
+            },
+          },
+        },
+      }),
+      db.user.findMany({
+        select: {
+          id: true,
+          name: true,
+          mobile: true,
+          avatar: true,
+        },
+      }),
+      db.notification.findMany({
+        select: {
+          id: true,
+          title: true,
+          image: true,
+        },
+      }),
+      db.courseLesson.findMany({
+        select: {
+          id: true,
+          title: true,
+          thumbnailImage: true,
+          videoUrl: true,
+        },
+      }),
+      db.product.findMany({
+        select: {
+          id: true,
+          title: true,
+          thumbnail: true,
+          description: true,
+        },
+      }),
+    ]);
 
     const courses = rawCourses.map((c) => ({
       id: c.id,
@@ -46,34 +132,6 @@ export async function GET(request: NextRequest) {
       videoUrl: c.videoUrl,
       gallery: Array.isArray(c.gallery) ? (c.gallery as string[]) : [],
     }));
-
-    const books = await db.book.findMany({
-      select: {
-        id: true,
-        pdfUrl: true,
-        product: {
-          select: {
-            title: true,
-          },
-        },
-      },
-    });
-
-    const testimonials = await db.testimonial.findMany({
-      select: {
-        id: true,
-        name: true,
-        avatar: true,
-        content: true,
-      },
-    });
-
-    const contacts = await db.contact.findMany({
-      select: {
-        id: true,
-        message: true,
-      },
-    });
 
     // 3. Check usage for each blob
     const blobsWithUsage = blobs.map((blob) => {
@@ -104,11 +162,82 @@ export async function GET(request: NextRequest) {
         }
       });
 
+      // Check Products (standalone or courses/books)
+      products.forEach((product) => {
+        if (product.thumbnail === blobUrl) {
+          // Avoid duplicate count if already reported under Course
+          const alreadyCourse = courses.some(
+            (c) => c.title === product.title && c.thumbnail === blobUrl
+          );
+          if (!alreadyCourse) {
+            usage.count++;
+            usage.locations.push(`Product Thumbnail: ${product.title}`);
+          }
+        }
+        if (product.description?.includes(blobUrl)) {
+          const alreadyCourse = courses.some(
+            (c) => c.title === product.title && c.description?.includes(blobUrl)
+          );
+          if (!alreadyCourse) {
+            usage.count++;
+            usage.locations.push(`Product Description: ${product.title}`);
+          }
+        }
+      });
+
       // Check Books
       books.forEach((book) => {
         if (book.pdfUrl === blobUrl) {
           usage.count++;
           usage.locations.push(`Book PDF: ${book.product.title}`);
+        }
+      });
+
+      // Check Posts (Blog)
+      posts.forEach((post) => {
+        if (post.featuredImage === blobUrl) {
+          usage.count++;
+          usage.locations.push(`Blog Featured Image: ${post.title}`);
+        }
+        if (post.content?.includes(blobUrl)) {
+          usage.count++;
+          usage.locations.push(`Blog Content: ${post.title}`);
+        }
+      });
+
+      // Check Podcasts
+      podcasts.forEach((podcast) => {
+        if (podcast.audioUrl === blobUrl) {
+          usage.count++;
+          usage.locations.push(`Podcast Audio: ${podcast.product.title}`);
+        }
+      });
+
+      // Check Users
+      users.forEach((user) => {
+        if (user.avatar === blobUrl) {
+          usage.count++;
+          usage.locations.push(`User Avatar: ${user.name || user.mobile}`);
+        }
+      });
+
+      // Check Notifications
+      notifications.forEach((notif) => {
+        if (notif.image === blobUrl) {
+          usage.count++;
+          usage.locations.push(`Notification Image: ${notif.title}`);
+        }
+      });
+
+      // Check Course Lessons
+      lessons.forEach((lesson) => {
+        if (lesson.thumbnailImage === blobUrl) {
+          usage.count++;
+          usage.locations.push(`Lesson Thumbnail: ${lesson.title}`);
+        }
+        if (lesson.videoUrl === blobUrl) {
+          usage.count++;
+          usage.locations.push(`Lesson Video: ${lesson.title}`);
         }
       });
 

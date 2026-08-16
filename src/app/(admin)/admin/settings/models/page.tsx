@@ -7,6 +7,7 @@ import { Separator } from "@/components/ui/separator";
 import { redirect } from "next/navigation";
 
 const defaultTasks = [
+  { id: "chat", name: "Global Chat Assistant (/chat)" },
   { id: "agentic_planner", name: "Topic Research & Planning" },
   { id: "lightweight_outline", name: "Outline & Metadata Generation" },
   { id: "content_expansion", name: "Deep Creative Writing" },

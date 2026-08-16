@@ -1,29 +1,66 @@
-import { db } from '../db';
+import { db } from "../db";
 
-export async function publishToCms({ title, content, imageUrl, jsonLd }: { title: string, content: string, imageUrl: string, jsonLd: string }) {
-  // Try to find a default user (e.g. first user in the DB) to author the post
-  const defaultUser = await db.user.findFirst();
-
-  if (!defaultUser) {
-    console.warn("No user found to publish the post. Creating a default user.");
-    // In a real scenario you'd want to handle this better, but for now we need an author
-  }
-
-  const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, '');
-
-  await db.post.create({
-    data: {
-      title,
-      slug: `${slug}-${Date.now()}`, // Ensure unique slug
-      content,
-      featuredImage: imageUrl,
-      published: true,
-      publishedAt: new Date(),
-      authorId: defaultUser?.id || '', // Note: This will fail if defaultUser is null and no author provided.
-      // Store jsonLd somewhere, for now we will just prepend it to content inside a script tag
-      // Or if there was a dedicated field for meta we'd put it there.
-    }
+export async function publishToCms({
+  title,
+  content,
+  imageUrl,
+  jsonLd,
+  scheduledPostId,
+}: {
+  title: string;
+  content: string;
+  imageUrl: string;
+  jsonLd: string;
+  scheduledPostId?: string;
+}) {
+  // Find or use an agent user or fallback admin user
+  let authorUser = await db.user.findFirst({
+    where: {
+      OR: [{ role: "AGENT" }, { role: "ADMIN" }, { role: "SUPER_WRITER" }],
+    },
   });
 
-  console.log(`Published post: ${title}`);
+  if (!authorUser) {
+    authorUser = await db.user.findFirst();
+  }
+
+  if (!authorUser) {
+    throw new Error("No user found to author the blog action.");
+  }
+
+  const slug = title
+    .toLowerCase()
+    .replace(/[^a-z0-9؀-ۿ]+/g, "-")
+    .replace(/(^-|-$)+/g, "");
+
+  // Instead of directly publishing, create a PostAction in PENDING status for admin review
+  const postAction = await db.postAction.create({
+    data: {
+      action: "CREATE",
+      status: "PENDING",
+      userId: authorUser.id,
+      data: {
+        title,
+        slug: `${slug || "post"}-${Date.now()}`,
+        content,
+        featuredImage: imageUrl || "",
+        excerpt: content
+          .replace(/<[^>]*>/g, " ")
+          .replace(/[#*`_\[\]()]/g, " ")
+          .slice(0, 160)
+          .trim(),
+        metaTitle: title,
+        metaDescription: title,
+        published: false,
+        isAiGenerated: true,
+        scheduledPostId: scheduledPostId || null,
+        jsonLd: jsonLd || "",
+      },
+    },
+  });
+
+  console.log(
+    `Created pending PostAction #${postAction.id} for AI generated post: ${title}`
+  );
+  return postAction;
 }

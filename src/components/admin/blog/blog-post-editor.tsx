@@ -1,0 +1,708 @@
+"use client";
+
+import React, { useState, useEffect, useTransition, useMemo } from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import {
+  Sparkles,
+  Loader2,
+  Image as ImageIcon,
+  CheckCircle2,
+  AlertTriangle,
+  XCircle,
+  RefreshCw,
+  ExternalLink,
+  ChevronDown,
+  ChevronUp,
+  Tag as TagIcon,
+  FolderTree,
+  FileText,
+  Search,
+  Plus,
+  Trash2,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
+import { MediaPicker } from "@/components/admin/media-picker";
+import { generateSlug } from "@/lib/utils";
+import { analyzePostSeo, SeoCheck } from "@/lib/seo/client-analyzer";
+import dynamic from "next/dynamic";
+
+const Editor = dynamic(() => import("@/components/ui/editor"), {
+  ssr: false,
+  loading: () => (
+    <div className="border rounded-md h-96 bg-neutral-50 dark:bg-neutral-900 animate-pulse flex items-center justify-center text-xs text-muted-foreground">
+      در حال بارگذاری ویرایشگر...
+    </div>
+  ),
+});
+
+export interface BlogPostData {
+  id?: string;
+  title: string;
+  slug: string;
+  excerpt?: string | null;
+  content: string;
+  featuredImage?: string | null;
+  metaTitle?: string | null;
+  metaDescription?: string | null;
+  published: boolean;
+  publishedAt?: Date | string | null;
+  categoryIds?: string[];
+  tags?: string | string[];
+}
+
+interface BlogPostEditorProps {
+  initialPost?: BlogPostData | null;
+  isNew?: boolean;
+}
+
+export function BlogPostEditor({
+  initialPost,
+  isNew = true,
+}: BlogPostEditorProps) {
+  const router = useRouter();
+  const [isPending, startTransition] = useTransition();
+
+  // Form State
+  const [title, setTitle] = useState(initialPost?.title || "");
+  const [slug, setSlug] = useState(initialPost?.slug || "");
+  const [isSlugManual, setIsSlugManual] = useState(!isNew);
+  const [content, setContent] = useState(initialPost?.content || "");
+  const [excerpt, setExcerpt] = useState(initialPost?.excerpt || "");
+  const [featuredImage, setFeaturedImage] = useState(
+    initialPost?.featuredImage || ""
+  );
+  const [metaTitle, setMetaTitle] = useState(initialPost?.metaTitle || "");
+  const [metaDescription, setMetaDescription] = useState(
+    initialPost?.metaDescription || ""
+  );
+  const [published, setPublished] = useState(initialPost?.published || false);
+  const [selectedCategoryIds, setSelectedCategoryIds] = useState<string[]>(
+    initialPost?.categoryIds || []
+  );
+  const [tagsInput, setTagsInput] = useState(
+    Array.isArray(initialPost?.tags)
+      ? initialPost.tags.join(", ")
+      : initialPost?.tags || ""
+  );
+  const [focusKeyword, setFocusKeyword] = useState("");
+
+  // Categories & UI Data
+  const [availableCategories, setAvailableCategories] = useState<
+    { id: string; name: string }[]
+  >([]);
+  const [isLoadingCategories, setIsLoadingCategories] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState("");
+  const [isAddingCategory, setIsAddingCategory] = useState(false);
+
+  // Media Picker Dialog open state
+  const [isMediaPickerOpen, setIsMediaPickerOpen] = useState(false);
+  const [isAuditingSeo, setIsAuditingSeo] = useState(false);
+  const [aiCritique, setAiCritique] = useState<string[] | null>(null);
+  const [isGeneratingImage, setIsGeneratingImage] = useState(false);
+  const [showCritiqueBreakdown, setShowCritiqueBreakdown] = useState(true);
+
+  // Load available categories
+  useEffect(() => {
+    setIsLoadingCategories(true);
+    fetch("/api/admin/categories")
+      .then((res) => res.json())
+      .then((data) => {
+        if (Array.isArray(data)) {
+          setAvailableCategories(data);
+        }
+      })
+      .catch((err) => console.error("Error loading categories:", err))
+      .finally(() => setIsLoadingCategories(false));
+  }, []);
+
+  // Sync auto slug when title changes in new mode
+  const handleTitleChange = (val: string) => {
+    setTitle(val);
+    if (!isSlugManual) {
+      setSlug(generateSlug(val));
+    }
+  };
+
+  // Live Client SEO Scoring
+  const clientSeo = useMemo(() => {
+    return analyzePostSeo({
+      title,
+      content,
+      slug,
+      excerpt,
+      metaTitle,
+      metaDescription,
+      featuredImage,
+      keyword: focusKeyword,
+    });
+  }, [
+    title,
+    content,
+    slug,
+    excerpt,
+    metaTitle,
+    metaDescription,
+    featuredImage,
+    focusKeyword,
+  ]);
+
+  // AI SEO Deep Audit Trigger
+  const handleRunAiAudit = async () => {
+    if (!content.trim()) {
+      toast.error("ابتدا محتوای مقاله را وارد کنید.");
+      return;
+    }
+    setIsAuditingSeo(true);
+    try {
+      const res = await fetch("/api/admin/blog/seo-audit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title,
+          content,
+          primaryKeyword: focusKeyword || title,
+        }),
+      });
+
+      if (!res.ok) {
+        throw new Error("خطا در ارزیابی هوش مصنوعی");
+      }
+
+      const result = await res.json();
+      setAiCritique(result.critique || []);
+      toast.success(`ارزیابی هوش مصنوعی انجام شد (امتیاز: ${result.score || 85})`);
+    } catch (err: any) {
+      toast.error(err.message || "ارزیابی ناموفق بود");
+    } finally {
+      setIsAuditingSeo(false);
+    }
+  };
+
+  // Add Inline Category
+  const handleAddCategory = async () => {
+    if (!newCategoryName.trim()) return;
+    setIsAddingCategory(true);
+    try {
+      const res = await fetch("/api/admin/categories", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: newCategoryName.trim() }),
+      });
+      if (res.ok) {
+        const created = await res.json();
+        setAvailableCategories((prev) => [...prev, created]);
+        setSelectedCategoryIds((prev) => [...prev, created.id]);
+        setNewCategoryName("");
+        toast.success("دسته‌بندی افزوده شد.");
+      }
+    } catch (e) {
+      toast.error("خطا در ایجاد دسته‌بندی");
+    } finally {
+      setIsAddingCategory(false);
+    }
+  };
+
+  // Toggle Category selection
+  const toggleCategory = (id: string) => {
+    setSelectedCategoryIds((prev) =>
+      prev.includes(id) ? prev.filter((catId) => catId !== id) : [...prev, id]
+    );
+  };
+
+  // Save / Update Handler
+  const handleSave = async (shouldPublish?: boolean) => {
+    if (!title.trim()) {
+      toast.error("عنوان مقاله الزامی است.");
+      return;
+    }
+
+    const isPub = shouldPublish !== undefined ? shouldPublish : published;
+
+    const payload = {
+      title: title.trim(),
+      slug: slug.trim() || generateSlug(title),
+      content,
+      excerpt,
+      featuredImage,
+      metaTitle: metaTitle || title,
+      metaDescription: metaDescription || excerpt,
+      published: isPub,
+      categoryIds: selectedCategoryIds,
+      tags: tagsInput,
+    };
+
+    startTransition(async () => {
+      try {
+        const endpoint = isNew
+          ? "/api/admin/blog"
+          : `/api/admin/blog/${initialPost?.id}`;
+        const method = isNew ? "POST" : "PATCH";
+
+        const res = await fetch(endpoint, {
+          method,
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+
+        if (!res.ok) {
+          const errData = await res.json();
+          throw new Error(errData.error || "خطا در ذخیره‌سازی مقاله");
+        }
+
+        toast.success(
+          isNew
+            ? "مقاله با موفقیت ایجاد شد."
+            : "مقاله با موفقیت به‌روزرسانی شد."
+        );
+        router.push("/admin/blog");
+      } catch (err: any) {
+        toast.error(err.message || "عملیات ناموفق بود");
+      }
+    });
+  };
+
+  return (
+    <div className="p-4 md:p-6 max-w-7xl mx-auto">
+      {/* Top Header Bar */}
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6 pb-4 border-b">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">
+            {isNew ? "ایجاد نوشته جدید" : `ویرایش نوشته: ${initialPost?.title}`}
+          </h1>
+          <p className="text-sm text-muted-foreground mt-0.5">
+            محیط مدیریت و تولید محتوا به سبک وردپرس همراه با موتور آنالیز سئو
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            onClick={() => router.push("/admin/blog")}
+            disabled={isPending}
+          >
+            انصراف
+          </Button>
+          <Button
+            variant="secondary"
+            onClick={() => handleSave(false)}
+            disabled={isPending}
+          >
+            {isPending && <Loader2 className="w-4 h-4 animate-spin ml-2" />}
+            ذخیره پیش‌نویس
+          </Button>
+          <Button onClick={() => handleSave(true)} disabled={isPending}>
+            {isPending && <Loader2 className="w-4 h-4 animate-spin ml-2" />}
+            {isNew ? "انتشار مقاله" : "به‌روزرسانی و انتشار"}
+          </Button>
+        </div>
+      </div>
+
+      {/* Main 2-Column WordPress Layout */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        {/* LEFT COLUMN: Main Editor Area (8 Cols) */}
+        <div className="lg:col-span-8 space-y-6">
+          {/* Post Title */}
+          <div className="space-y-2">
+            <Input
+              value={title}
+              onChange={(e) => handleTitleChange(e.target.value)}
+              placeholder="عنوان مقاله خود را اینجا وارد کنید..."
+              className="text-xl md:text-2xl font-bold py-6 px-4 bg-white dark:bg-neutral-900 border-2 focus-visible:ring-primary"
+            />
+
+            {/* Permalink Slug Bar */}
+            <div className="flex items-center gap-2 text-xs text-muted-foreground bg-muted/40 p-2 rounded-md border font-mono">
+              <span className="font-sans font-semibold">پیوند یکتا:</span>
+              <span>/blog/</span>
+              <input
+                type="text"
+                value={slug}
+                onChange={(e) => {
+                  setSlug(e.target.value);
+                  setIsSlugManual(true);
+                }}
+                className="bg-transparent border-b border-dashed border-primary/50 focus:border-primary outline-none px-1 text-foreground"
+                placeholder="post-slug"
+              />
+            </div>
+          </div>
+
+          {/* MDX Rich Text Editor */}
+          <div className="bg-white dark:bg-neutral-900 rounded-lg border shadow-sm p-4 space-y-2">
+            <Label className="text-sm font-semibold flex items-center gap-2 mb-2">
+              <FileText className="w-4 h-4 text-primary" />
+              محتوای اصلی مقاله
+            </Label>
+            <div className="min-h-[500px]">
+              <Editor
+                value={content}
+                onChange={(md) => setContent(md)}
+                placeholder="متن مقاله خود را همراه با تیترها، فرمول‌ها و تصاویر بنویسید..."
+              />
+            </div>
+          </div>
+
+          {/* Excerpt */}
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-sm font-semibold">
+                چکیده (خلاصه کوتاه برای پیش‌نمایش و کارت‌ها)
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <Textarea
+                value={excerpt}
+                onChange={(e) => setExcerpt(e.target.value)}
+                placeholder="خلاصه ۲-۳ جمله‌ای از نکات کلیدی مقاله..."
+                rows={3}
+              />
+              <p className="text-xs text-muted-foreground mt-1.5">
+                تعداد کاراکتر: {excerpt.length} (توصیه: ۱۰۰ تا ۱۶۰ کاراکتر)
+              </p>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* RIGHT COLUMN: Sidebar Panels (4 Cols) */}
+        <div className="lg:col-span-4 space-y-6">
+          {/* Status & Publish Card */}
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-sm font-semibold">
+                وضعیت و انتشار
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="flex items-center justify-between">
+                <Label htmlFor="published-switch" className="text-sm">
+                  وضعیت انتشار عمومی
+                </Label>
+                <Switch
+                  id="published-switch"
+                  checked={published}
+                  onCheckedChange={setPublished}
+                />
+              </div>
+              <div className="pt-2 border-t flex flex-col gap-2">
+                <div className="text-xs text-muted-foreground flex justify-between">
+                  <span>وضعیت:</span>
+                  <Badge variant={published ? "default" : "secondary"}>
+                    {published ? "منتشر شده" : "پیش‌نویس"}
+                  </Badge>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Real-time SEO Score & Critique Card */}
+          <Card className="border-primary/20 shadow-sm">
+            <CardHeader className="pb-2 flex flex-row items-center justify-between">
+              <CardTitle className="text-sm font-bold flex items-center gap-1.5">
+                <Sparkles className="w-4 h-4 text-amber-500" />
+                آنالیز و امتیاز سئو (SEO)
+              </CardTitle>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-7 text-xs"
+                onClick={() => setShowCritiqueBreakdown(!showCritiqueBreakdown)}
+              >
+                {showCritiqueBreakdown ? (
+                  <ChevronUp className="w-4 h-4" />
+                ) : (
+                  <ChevronDown className="w-4 h-4" />
+                )}
+              </Button>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {/* Score Circular Gauge */}
+              <div className="flex items-center justify-around py-2">
+                <div className="relative flex items-center justify-center">
+                  <div
+                    className={`w-20 h-20 rounded-full border-4 flex flex-col items-center justify-center font-bold ${
+                      clientSeo.score >= 80
+                        ? "border-emerald-500 text-emerald-600 bg-emerald-50/50"
+                        : clientSeo.score >= 50
+                        ? "border-amber-500 text-amber-600 bg-amber-50/50"
+                        : "border-rose-500 text-rose-600 bg-rose-50/50"
+                    }`}
+                  >
+                    <span className="text-2xl leading-none">{clientSeo.score}</span>
+                    <span className="text-[10px] text-muted-foreground font-normal">
+                      از ۱۰۰
+                    </span>
+                  </div>
+                </div>
+                <div className="space-y-1 text-right">
+                  <p className="text-xs font-semibold">
+                    {clientSeo.score >= 80
+                      ? "عالی و بهینه"
+                      : clientSeo.score >= 50
+                      ? "متوسط (نیاز به بهبود)"
+                      : "ضعیف"}
+                  </p>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-7 text-xs gap-1.5 text-primary border-primary/30"
+                    onClick={handleRunAiAudit}
+                    disabled={isAuditingSeo}
+                  >
+                    {isAuditingSeo ? (
+                      <Loader2 className="w-3 h-3 animate-spin" />
+                    ) : (
+                      <RefreshCw className="w-3 h-3" />
+                    )}
+                    آنالیز هوش مصنوعی
+                  </Button>
+                </div>
+              </div>
+
+              {/* Target Keyword Input */}
+              <div className="space-y-1">
+                <Label className="text-xs text-muted-foreground font-semibold">
+                  کلمه کلیدی هدف (Focus Keyword)
+                </Label>
+                <Input
+                  value={focusKeyword}
+                  onChange={(e) => setFocusKeyword(e.target.value)}
+                  placeholder="مثلاً: آموزش برنامه نویسی"
+                  className="h-8 text-xs"
+                />
+              </div>
+
+              {/* Checklist Breakdown */}
+              {showCritiqueBreakdown && (
+                <div className="space-y-2 pt-2 border-t">
+                  <p className="text-xs font-semibold text-muted-foreground">
+                    فهرست ارزیابی محتوا:
+                  </p>
+                  <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
+                    {clientSeo.checks.map((check) => (
+                      <div
+                        key={check.id}
+                        className="flex items-start gap-2 text-xs p-1.5 rounded bg-muted/40"
+                      >
+                        {check.status === "pass" && (
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0 mt-0.5" />
+                        )}
+                        {check.status === "warn" && (
+                          <AlertTriangle className="w-3.5 h-3.5 text-amber-500 shrink-0 mt-0.5" />
+                        )}
+                        {check.status === "fail" && (
+                          <XCircle className="w-3.5 h-3.5 text-rose-500 shrink-0 mt-0.5" />
+                        )}
+                        <div className="flex-1">
+                          <span className="font-medium">{check.label}</span>
+                          <p className="text-[11px] text-muted-foreground">
+                            {check.details}
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* AI Critique Feedback */}
+                  {aiCritique && aiCritique.length > 0 && (
+                    <div className="mt-3 p-2 rounded-md bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/50 space-y-1">
+                      <p className="text-[11px] font-bold text-amber-800 dark:text-amber-300 flex items-center gap-1">
+                        <Sparkles className="w-3 h-3" />
+                        توصیه‌های هوش مصنوعی:
+                      </p>
+                      <ul className="list-disc list-inside text-[11px] text-amber-900/90 dark:text-amber-200/90 space-y-0.5">
+                        {aiCritique.map((c, i) => (
+                          <li key={i}>{c}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Featured Image Card */}
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-sm font-semibold flex items-center justify-between">
+                تصویر شاخص (Featured Image)
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {featuredImage ? (
+                <div className="relative group rounded-md overflow-hidden border">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={featuredImage}
+                    alt="Featured"
+                    className="w-full h-40 object-cover"
+                  />
+                  <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      className="h-8"
+                      onClick={() => setIsMediaPickerOpen(true)}
+                    >
+                      تغییر تصویر
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="destructive"
+                      className="h-8"
+                      onClick={() => setFeaturedImage("")}
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <div className="border-2 border-dashed rounded-md p-6 flex flex-col items-center justify-center gap-2 bg-muted/20">
+                  <ImageIcon className="w-8 h-8 text-muted-foreground/60" />
+                  <p className="text-xs text-muted-foreground">
+                    تصویری انتخاب نشده است
+                  </p>
+                  <div className="flex gap-2 mt-1">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="text-xs"
+                      onClick={() => setIsMediaPickerOpen(true)}
+                    >
+                      انتخاب از رسانه‌ها
+                    </Button>
+                  </div>
+                </div>
+              )}
+
+              <MediaPicker
+                open={isMediaPickerOpen}
+                onOpenChange={setIsMediaPickerOpen}
+                mediaType="image"
+                onSelect={(url) => setFeaturedImage(url)}
+              />
+            </CardContent>
+          </Card>
+
+          {/* Categories Card */}
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-sm font-semibold flex items-center gap-1.5">
+                <FolderTree className="w-4 h-4 text-primary" />
+                دسته‌بندی‌ها
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {isLoadingCategories ? (
+                <div className="text-xs text-muted-foreground flex items-center gap-2">
+                  <Loader2 className="w-3 h-3 animate-spin" />
+                  در حال بارگذاری دسته‌ها...
+                </div>
+              ) : (
+                <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto">
+                  {availableCategories.map((cat) => {
+                    const isSelected = selectedCategoryIds.includes(cat.id);
+                    return (
+                      <Badge
+                        key={cat.id}
+                        variant={isSelected ? "default" : "outline"}
+                        className="cursor-pointer text-xs py-1"
+                        onClick={() => toggleCategory(cat.id)}
+                      >
+                        {cat.name}
+                      </Badge>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Add category inline */}
+              <div className="flex gap-2 pt-2 border-t">
+                <Input
+                  value={newCategoryName}
+                  onChange={(e) => setNewCategoryName(e.target.value)}
+                  placeholder="نام دسته جدید..."
+                  className="h-8 text-xs"
+                />
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-8 text-xs shrink-0"
+                  onClick={handleAddCategory}
+                  disabled={isAddingCategory || !newCategoryName.trim()}
+                >
+                  {isAddingCategory ? (
+                    <Loader2 className="w-3 h-3 animate-spin" />
+                  ) : (
+                    <Plus className="w-3 h-3" />
+                  )}
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Tags Card */}
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-sm font-semibold flex items-center gap-1.5">
+                <TagIcon className="w-4 h-4 text-primary" />
+                برچسب‌ها (Tags)
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <Input
+                value={tagsInput}
+                onChange={(e) => setTagsInput(e.target.value)}
+                placeholder="برچسب‌ها را با کاما جدا کنید..."
+                className="text-xs"
+              />
+              <p className="text-[11px] text-muted-foreground mt-1">
+                مثال: برنامه نویسی، نکست جی اس، آموزش هوش مصنوعی
+              </p>
+            </CardContent>
+          </Card>
+
+          {/* Metadata & Schema Card */}
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-sm font-semibold">
+                اطلاعات متاتگ و سئو (Meta Tags)
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <div className="space-y-1">
+                <Label className="text-xs text-muted-foreground font-semibold">
+                  Meta Title
+                </Label>
+                <Input
+                  value={metaTitle}
+                  onChange={(e) => setMetaTitle(e.target.value)}
+                  placeholder={title || "عنوان متاتگ..."}
+                  className="h-8 text-xs"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs text-muted-foreground font-semibold">
+                  Meta Description
+                </Label>
+                <Textarea
+                  value={metaDescription}
+                  onChange={(e) => setMetaDescription(e.target.value)}
+                  placeholder={excerpt || "توضیحات متاتگ برای گوگل..."}
+                  className="text-xs"
+                  rows={2}
+                />
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    </div>
+  );
+}
