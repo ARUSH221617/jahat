@@ -1,5 +1,6 @@
 import { runBlogTask } from "@/lib/ai/task-router";
 import { runSeoAuditLoop } from "@/lib/agents/seo-agent";
+import { runContentVisualEnhancer } from "@/lib/agents/content-visual-agent";
 import { publishToCms } from "@/lib/cms/publisher";
 import { db } from "@/lib/db";
 import { parseEditorialPlan } from "@/lib/planner-parser";
@@ -174,11 +175,25 @@ Primary Keyword: {{primary_keyword}}`;
     } catch (e) {}
 
     // 3. Fetch Content Expansion Preset & Generate Draft
-    const defaultExpansionPrompt = `Write long-form blog post based on outline:
+    const defaultExpansionPrompt = `You are an elite Persian technical educator and copywriter for Jahat.
+Write an in-depth, authoritative, and engaging long-form article based on this outline:
 {{outline}}
 
 Topic: {{topic}}
-Primary Keyword: {{primary_keyword}}`;
+Primary Keyword: {{primary_keyword}}
+Secondary Keywords: {{secondary_keywords}}
+Brand Voice: {{brand_voice}}
+Brand Memory Context: {{brand_memory_context}}
+
+MANDATORY RICH MDX WIDGET RULES:
+1. Mermaid Diagrams: Include 1-2 Mermaid diagrams (\`\`\`mermaid) using graph TD/LR, sequenceDiagram, or mindmap to visualize core concepts and flows.
+2. Admonition Callouts: Use :::tip, :::note, :::info, :::warning, :::danger for tips, notes, and warnings.
+3. GFM Tables: Use standard markdown tables (| :--- | :---: | ---: |) for comparisons, feature sets, and tradeoff matrices.
+4. Checklists: Use interactive task lists (- [ ] item) for prerequisites or action steps.
+5. KaTeX Math: Use \`\`\`math blocks or $...$ for equations and complexity metrics.
+6. Syntax-highlighted Code Blocks: Multi-language snippets with clean comments.
+
+Ensure fluent, natural Persian prose with proper RTL alignment while keeping diagrams, math, and code blocks strictly LTR.`;
     const expansionPreset = await getPresetPrompt("Content-Expansion", defaultExpansionPrompt);
     const expansionPrompt = compileTemplate(expansionPreset, {
       outline,
@@ -227,8 +242,23 @@ Article Content:
 
     // 5. SEO Audit Loop
     const seoResult = await runSeoAuditLoop(draftContent, post.primaryKeyword);
+    let postContent = seoResult.refinedContent;
 
-    // 6. Image Generation with custom preset prompt
+    // 6. Content Visual Enhancer Agent (dynamically detects sections requiring visuals and injects in-content diagrams)
+    try {
+      const visualResult = await runContentVisualEnhancer({
+        content: postContent,
+        topic: post.topic,
+        primaryKeyword: post.primaryKeyword,
+      });
+      if (visualResult?.enhancedContent) {
+        postContent = visualResult.enhancedContent;
+      }
+    } catch (visualErr) {
+      console.warn("Content visual enhancer step skipped or failed:", visualErr);
+    }
+
+    // 7. Hero Image Generation with custom preset prompt
     const defaultImagePrompt = `Professional blog hero graphic for: {{topic}}, primary keyword: {{primary_keyword}}`;
     const imagePreset = await getPresetPrompt("Image-Gen-Prompt", defaultImagePrompt);
     const imagePrompt = compileTemplate(imagePreset, {
@@ -239,8 +269,8 @@ Article Content:
     const imageUrl = await runBlogTask("image_gen", imagePrompt);
 
     const finalContent = seoResult.jsonLd
-      ? `<script type="application/ld+json">\n${seoResult.jsonLd}\n</script>\n\n${seoResult.refinedContent}`
-      : seoResult.refinedContent;
+      ? `<script type="application/ld+json">\n${seoResult.jsonLd}\n</script>\n\n${postContent}`
+      : postContent;
 
     // Creates a pending PostAction for admin review
     await publishToCms({

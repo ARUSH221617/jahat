@@ -7,6 +7,7 @@ export type TaskType =
   | 'lightweight_outline'
   | 'content_expansion'
   | 'seo_audit'
+  | 'content_visual_enhancer'
   | 'image_gen';
 
 const DEFAULT_TASK_MODEL_MAP: Record<TaskType, string> = {
@@ -14,6 +15,7 @@ const DEFAULT_TASK_MODEL_MAP: Record<TaskType, string> = {
   lightweight_outline: 'ag/deepseek-v4-flash',
   content_expansion: 'ag/gemini-3.1-pro',
   seo_audit: 'ag/gemini-3.6-flash',
+  content_visual_enhancer: 'ag/gemini-3.6-flash',
   image_gen: 'ag/gemini-3.1-flash-image',
 };
 

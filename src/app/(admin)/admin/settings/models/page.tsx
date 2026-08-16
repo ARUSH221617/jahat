@@ -12,6 +12,7 @@ const defaultTasks = [
   { id: "lightweight_outline", name: "تولید سرفصل و ساختار اولیه مقاله" },
   { id: "content_expansion", name: "نگارش عمیق و خلاقانه محتوای متنی" },
   { id: "seo_audit", name: "ممیزی، آنالیز و بهینه‌سازی سئو قبل از انتشار" },
+  { id: "content_visual_enhancer", name: "عامل هوشمند تشخیص بخش‌های نیازمند تصویر و تولید تصاویر درون‌متنی (Content Visual Enhancer)" },
   { id: "image_gen", name: "تولید تصویر شاخص با هوش مصنوعی" },
 ];
 
