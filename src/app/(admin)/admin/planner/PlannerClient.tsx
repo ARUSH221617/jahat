@@ -1,7 +1,17 @@
 "use client";
 
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   Dialog,
@@ -33,11 +43,13 @@ import {
   Rocket,
   Sparkles,
   Tag,
+  Trash2,
   WandSparkles,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
+  deleteScheduledPostAction,
   editScheduledPostAction,
   publishScheduledPostAction,
   publishTodayAction,
@@ -60,7 +72,7 @@ interface PlannerClientProps {
 }
 
 type TopAction = "research" | "publish-today" | null;
-type PostAction = "edit" | "rebuild" | "publish" | null;
+type PostAction = "edit" | "rebuild" | "publish" | "delete" | null;
 
 const jalaliDateFormatter = new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
   timeZone: "Asia/Tehran",
@@ -141,6 +153,7 @@ function PlannerPostCard({ post, index }: { post: PlannerPost; index: number }) 
   const [loadingAction, setLoadingAction] = useState<PostAction>(null);
   const [editOpen, setEditOpen] = useState(false);
   const [rebuildOpen, setRebuildOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const [rebuildPrompt, setRebuildPrompt] = useState("");
   const [editValues, setEditValues] = useState(() => ({
     title: post.title,
@@ -247,6 +260,22 @@ function PlannerPostCard({ post, index }: { post: PlannerPost; index: number }) 
     }
   };
 
+  const handleDelete = async () => {
+    setLoadingAction("delete");
+    try {
+      const result = await deleteScheduledPostAction(post.id);
+      showResult(result.success, result.message);
+      if (result.success) {
+        setDeleteOpen(false);
+        router.refresh();
+      }
+    } catch (error) {
+      showResult(false, getErrorMessage(error));
+    } finally {
+      setLoadingAction(null);
+    }
+  };
+
   return (
     <>
       <Card className="group relative overflow-hidden border-border/60 bg-card/80 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/20 hover:shadow-lg hover:shadow-primary/5">
@@ -332,6 +361,16 @@ function PlannerPostCard({ post, index }: { post: PlannerPost; index: number }) 
                 {loadingAction === "publish" || isGenerating
                   ? "در حال انتشار"
                   : "انتشار فوری"}
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-9 flex-1 gap-1.5 text-destructive hover:bg-destructive/10 hover:text-destructive lg:w-full lg:flex-none"
+                onClick={() => setDeleteOpen(true)}
+                disabled={isBusy}
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                حذف
               </Button>
             </div>
           </div>
@@ -515,6 +554,38 @@ function PlannerPostCard({ post, index }: { post: PlannerPost; index: number }) 
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+        <AlertDialogContent dir="rtl" className="text-right sm:max-w-md">
+          <AlertDialogHeader className="text-right sm:text-right">
+            <div className="mb-2 flex h-11 w-11 items-center justify-center rounded-xl bg-destructive/10 text-destructive">
+              <Trash2 className="h-5 w-5" />
+            </div>
+            <AlertDialogTitle>حذف پست برنامه‌ریزی‌شده</AlertDialogTitle>
+            <AlertDialogDescription>
+              آیا از حذف پست «{post.title}» از تقویم محتوایی اطمینان دارید؟ این
+              عملیات غیرقابل بازگشت است.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="gap-2 sm:justify-start">
+            <AlertDialogAction
+              className={buttonVariants({ variant: "destructive" })}
+              onClick={handleDelete}
+              disabled={loadingAction === "delete"}
+            >
+              {loadingAction === "delete" ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Trash2 className="h-4 w-4" />
+              )}
+              {loadingAction === "delete" ? "در حال حذف..." : "حذف پست"}
+            </AlertDialogAction>
+            <AlertDialogCancel disabled={loadingAction === "delete"}>
+              انصراف
+            </AlertDialogCancel>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }

@@ -34,6 +34,10 @@ const rebuildPostSchema = z.object({
     .default(""),
 });
 
+const deletePostSchema = z.object({
+  postId: z.string().min(1),
+});
+
 async function requireAdmin() {
   const session = await auth();
   const role = session?.user?.role;
@@ -151,6 +155,37 @@ export async function publishScheduledPostAction(
   } catch (error) {
     console.error("Publish scheduled post action failed:", error);
     revalidatePath("/admin/planner");
+    return { success: false, message: errorMessage(error) };
+  }
+}
+
+export async function deleteScheduledPostAction(
+  postId: string
+): Promise<PlannerActionResult> {
+  try {
+    await requireAdmin();
+    const data = deletePostSchema.parse({ postId });
+
+    const deleted = await db.scheduledPost.deleteMany({
+      where: {
+        id: data.postId,
+        status: { notIn: ["GENERATING", "WAITING_APPROVAL"] },
+      },
+    });
+
+    if (deleted.count === 0) {
+      throw new Error(
+        "امکان حذف این پست وجود ندارد؛ پست در حال تولید است یا یافت نشد."
+      );
+    }
+
+    revalidatePath("/admin/planner");
+    return {
+      success: true,
+      message: "پست برنامه‌ریزی‌شده با موفقیت حذف شد.",
+    };
+  } catch (error) {
+    console.error("Delete scheduled post action failed:", error);
     return { success: false, message: errorMessage(error) };
   }
 }

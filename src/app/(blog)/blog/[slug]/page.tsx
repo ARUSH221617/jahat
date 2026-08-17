@@ -15,6 +15,14 @@ interface PageProps {
   params: Promise<{ slug: string }>;
 }
 
+function safeDecodeSlug(rawSlug: string): string {
+  try {
+    return decodeURIComponent(rawSlug);
+  } catch {
+    return rawSlug;
+  }
+}
+
 /**
  * Generates metadata for the blog post page.
  *
@@ -24,7 +32,8 @@ interface PageProps {
 export async function generateMetadata({
   params,
 }: PageProps): Promise<Metadata> {
-  const { slug } = await params;
+  const { slug: rawSlug } = await params;
+  const slug = safeDecodeSlug(rawSlug);
   const post = await db.post.findUnique({
     where: { slug },
   });
@@ -53,7 +62,8 @@ export async function generateMetadata({
  * @param {PageProps} props - The component props.
  */
 export default async function BlogPostPage({ params }: PageProps) {
-  const { slug } = await params;
+  const { slug: rawSlug } = await params;
+  const slug = safeDecodeSlug(rawSlug);
   const post = await db.post.findUnique({
     where: { slug },
     include: {
@@ -134,11 +144,11 @@ export default async function BlogPostPage({ params }: PageProps) {
       )}
 
       {post.featuredImage && (
-        <div className="aspect-video w-full overflow-hidden rounded-xl bg-muted">
+        <div className="w-full overflow-hidden rounded-xl bg-muted">
           <img
             src={post.featuredImage}
             alt={post.title}
-            className="h-full w-full object-cover"
+            className="w-full h-auto max-h-[70vh] object-contain mx-auto"
           />
         </div>
       )}
