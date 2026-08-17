@@ -38,6 +38,10 @@ const deletePostSchema = z.object({
   postId: z.string().min(1),
 });
 
+const batchDeletePostsSchema = z.object({
+  postIds: z.array(z.string().min(1)).min(1),
+});
+
 async function requireAdmin() {
   const session = await auth();
   const role = session?.user?.role;
@@ -137,6 +141,7 @@ export async function rebuildScheduledPostAction(
     return { success: true, message: "برنامه پست با موفقیت بازتولید شد." };
   } catch (error) {
     console.error("Rebuild scheduled post action failed:", error);
+    revalidatePath("/admin/planner");
     return { success: false, message: errorMessage(error) };
   }
 }
@@ -169,13 +174,13 @@ export async function deleteScheduledPostAction(
     const deleted = await db.scheduledPost.deleteMany({
       where: {
         id: data.postId,
-        status: { notIn: ["GENERATING", "WAITING_APPROVAL"] },
+        status: { notIn: ["GENERATING", "PUBLISHED"] },
       },
     });
 
     if (deleted.count === 0) {
       throw new Error(
-        "امکان حذف این پست وجود ندارد؛ پست در حال تولید است یا یافت نشد."
+        "امکان حذف این پست وجود ندارد؛ پست در حال تولید است، قبلاً منتشر شده یا یافت نشد."
       );
     }
 
@@ -186,6 +191,64 @@ export async function deleteScheduledPostAction(
     };
   } catch (error) {
     console.error("Delete scheduled post action failed:", error);
+    return { success: false, message: errorMessage(error) };
+  }
+}
+
+export async function batchDeleteScheduledPostsAction(
+  postIds: string[]
+): Promise<PlannerActionResult> {
+  try {
+    await requireAdmin();
+    const data = batchDeletePostsSchema.parse({ postIds });
+
+    const deleted = await db.scheduledPost.deleteMany({
+      where: {
+        id: { in: data.postIds },
+        status: { notIn: ["GENERATING", "PUBLISHED"] },
+      },
+    });
+
+    if (deleted.count === 0) {
+      throw new Error(
+        "هیچ پستی حذف نشد؛ ممکن است پست‌ها در حال تولید، منتشرشده یا ناموجود باشند."
+      );
+    }
+
+    revalidatePath("/admin/planner");
+    return {
+      success: true,
+      message: `${deleted.count} پست برنامه‌ریزی‌شده با موفقیت حذف شد.`,
+    };
+  } catch (error) {
+    console.error("Batch delete scheduled posts action failed:", error);
+    return { success: false, message: errorMessage(error) };
+  }
+}
+
+export async function deleteAllPendingScheduledPostsAction(): Promise<PlannerActionResult> {
+  try {
+    await requireAdmin();
+    const deleted = await db.scheduledPost.deleteMany({
+      where: {
+        status: { notIn: ["GENERATING", "PUBLISHED"] },
+      },
+    });
+
+    if (deleted.count === 0) {
+      return {
+        success: false,
+        message: "هیچ پست در صف انتشاری برای حذف یافت نشد.",
+      };
+    }
+
+    revalidatePath("/admin/planner");
+    return {
+      success: true,
+      message: `تمامی ${deleted.count} پست در صف انتشار با موفقیت حذف شدند.`,
+    };
+  } catch (error) {
+    console.error("Delete all pending scheduled posts action failed:", error);
     return { success: false, message: errorMessage(error) };
   }
 }

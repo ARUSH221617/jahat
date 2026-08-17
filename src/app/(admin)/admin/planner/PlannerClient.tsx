@@ -2,7 +2,6 @@
 
 import {
   AlertDialog,
-  AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
@@ -11,8 +10,9 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -34,6 +34,7 @@ import {
   AlertTriangle,
   CalendarDays,
   CheckCircle2,
+  CheckSquare,
   CircleDashed,
   Clock3,
   Edit3,
@@ -42,13 +43,17 @@ import {
   RefreshCw,
   Rocket,
   Sparkles,
+  Square,
   Tag,
   Trash2,
   WandSparkles,
+  X,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
+  batchDeleteScheduledPostsAction,
+  deleteAllPendingScheduledPostsAction,
   deleteScheduledPostAction,
   editScheduledPostAction,
   publishScheduledPostAction,
@@ -147,7 +152,19 @@ function StatusBadge({ status }: { status: string }) {
   );
 }
 
-function PlannerPostCard({ post, index }: { post: PlannerPost; index: number }) {
+function PlannerPostCard({
+  post,
+  index,
+  isSelected = false,
+  onToggleSelect,
+  onDeleteSuccess,
+}: {
+  post: PlannerPost;
+  index: number;
+  isSelected?: boolean;
+  onToggleSelect?: (id: string) => void;
+  onDeleteSuccess?: (id: string) => void;
+}) {
   const router = useRouter();
   const { toast } = useToast();
   const [loadingAction, setLoadingAction] = useState<PostAction>(null);
@@ -267,6 +284,7 @@ function PlannerPostCard({ post, index }: { post: PlannerPost; index: number }) 
       showResult(result.success, result.message);
       if (result.success) {
         setDeleteOpen(false);
+        onDeleteSuccess?.(post.id);
         router.refresh();
       }
     } catch (error) {
@@ -278,18 +296,32 @@ function PlannerPostCard({ post, index }: { post: PlannerPost; index: number }) 
 
   return (
     <>
-      <Card className="group relative overflow-hidden border-border/60 bg-card/80 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/20 hover:shadow-lg hover:shadow-primary/5">
+      <Card
+        className={`group relative overflow-hidden border-border/60 bg-card/80 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/20 hover:shadow-lg hover:shadow-primary/5 ${
+          isSelected ? "ring-2 ring-primary/40 bg-primary/[0.02]" : ""
+        }`}
+      >
         <span
           aria-hidden="true"
           className={`absolute inset-y-0 right-0 w-1 ${statusMeta.accentClass}`}
         />
         <CardContent className="p-0">
-          <div className="grid gap-0 lg:grid-cols-[150px_minmax(0,1fr)_auto]">
-            <div className="flex items-center gap-3 border-b border-border/50 bg-muted/25 px-5 py-4 lg:flex-col lg:items-start lg:justify-center lg:border-b-0 lg:border-l">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-background text-sm font-black text-primary shadow-sm ring-1 ring-border/60">
-                {(index + 1).toLocaleString("fa-IR", {
-                  minimumIntegerDigits: 2,
-                })}
+          <div className="grid gap-0 lg:grid-cols-[170px_minmax(0,1fr)_auto]">
+            <div className="flex items-center gap-3 border-b border-border/50 bg-muted/25 px-4 py-4 lg:flex-col lg:items-start lg:justify-center lg:border-b-0 lg:border-l">
+              <div className="flex items-center gap-2">
+                {onToggleSelect && !isGenerating && !isPublished ? (
+                  <Checkbox
+                    checked={isSelected}
+                    onCheckedChange={() => onToggleSelect(post.id)}
+                    aria-label={`انتخاب پست ${post.title}`}
+                    className="h-4 w-4 rounded"
+                  />
+                ) : null}
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-background text-sm font-black text-primary shadow-sm ring-1 ring-border/60">
+                  {(index + 1).toLocaleString("fa-IR", {
+                    minimumIntegerDigits: 2,
+                  })}
+                </div>
               </div>
               <div className="min-w-0">
                 <p className="text-sm font-bold text-foreground">
@@ -367,7 +399,7 @@ function PlannerPostCard({ post, index }: { post: PlannerPost; index: number }) 
                 size="sm"
                 className="h-9 flex-1 gap-1.5 text-destructive hover:bg-destructive/10 hover:text-destructive lg:w-full lg:flex-none"
                 onClick={() => setDeleteOpen(true)}
-                disabled={isBusy}
+                disabled={isBusy || isPublished}
               >
                 <Trash2 className="h-3.5 w-3.5" />
                 حذف
@@ -568,8 +600,8 @@ function PlannerPostCard({ post, index }: { post: PlannerPost; index: number }) 
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter className="gap-2 sm:justify-start">
-            <AlertDialogAction
-              className={buttonVariants({ variant: "destructive" })}
+            <Button
+              variant="destructive"
               onClick={handleDelete}
               disabled={loadingAction === "delete"}
             >
@@ -579,7 +611,7 @@ function PlannerPostCard({ post, index }: { post: PlannerPost; index: number }) 
                 <Trash2 className="h-4 w-4" />
               )}
               {loadingAction === "delete" ? "در حال حذف..." : "حذف پست"}
-            </AlertDialogAction>
+            </Button>
             <AlertDialogCancel disabled={loadingAction === "delete"}>
               انصراف
             </AlertDialogCancel>
@@ -593,8 +625,25 @@ function PlannerPostCard({ post, index }: { post: PlannerPost; index: number }) 
 export function PlannerClient({ posts, currentDate }: PlannerClientProps) {
   const router = useRouter();
   const { toast } = useToast();
+  const [postsList, setPostsList] = useState<PlannerPost[]>(posts);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [batchDeleteOpen, setBatchDeleteOpen] = useState(false);
+  const [clearAllOpen, setClearAllOpen] = useState(false);
+  const [isBatchDeleting, setIsBatchDeleting] = useState(false);
   const [loadingAction, setLoadingAction] = useState<TopAction>(null);
-  const stats = posts.reduce(
+
+  useEffect(() => {
+    setPostsList(posts);
+    setSelectedIds((prev) =>
+      prev.filter((id) =>
+        posts.some(
+          (p) => p.id === id && p.status !== "GENERATING" && p.status !== "PUBLISHED"
+        )
+      )
+    );
+  }, [posts]);
+
+  const stats = postsList.reduce(
     (result, post) => {
       result.total += 1;
       if (post.status === "PUBLISHED") result.published += 1;
@@ -605,6 +654,94 @@ export function PlannerClient({ posts, currentDate }: PlannerClientProps) {
     },
     { total: 0, pending: 0, published: 0, generating: 0, failed: 0 }
   );
+
+  const selectablePosts = postsList.filter(
+    (p) => p.status !== "GENERATING" && p.status !== "PUBLISHED"
+  );
+  const isAllSelected =
+    selectablePosts.length > 0 &&
+    selectablePosts.every((p) => selectedIds.includes(p.id));
+  const hasPendingTasks = postsList.some(
+    (p) =>
+      p.status === "PENDING" ||
+      p.status === "FAILED" ||
+      p.status === "WAITING_APPROVAL"
+  );
+
+  const handleToggleSelect = (id: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  const handleSelectAll = () => {
+    if (isAllSelected) {
+      setSelectedIds([]);
+    } else {
+      setSelectedIds(selectablePosts.map((p) => p.id));
+    }
+  };
+
+  const handleDeleteSuccess = (deletedId: string) => {
+    setPostsList((prev) => prev.filter((p) => p.id !== deletedId));
+    setSelectedIds((prev) => prev.filter((id) => id !== deletedId));
+  };
+
+  const handleBatchDelete = async () => {
+    if (selectedIds.length === 0) return;
+    setIsBatchDeleting(true);
+    try {
+      const result = await batchDeleteScheduledPostsAction(selectedIds);
+      toast({
+        title: result.success ? "عملیات موفق" : "عملیات ناموفق",
+        description: result.message,
+        variant: result.success ? "default" : "destructive",
+      });
+      if (result.success) {
+        const removed = new Set(selectedIds);
+        setPostsList((prev) => prev.filter((p) => !removed.has(p.id)));
+        setSelectedIds([]);
+        setBatchDeleteOpen(false);
+        router.refresh();
+      }
+    } catch (error) {
+      toast({
+        title: "عملیات ناموفق",
+        description: getErrorMessage(error),
+        variant: "destructive",
+      });
+    } finally {
+      setIsBatchDeleting(false);
+    }
+  };
+
+  const handleClearAllPending = async () => {
+    setIsBatchDeleting(true);
+    try {
+      const result = await deleteAllPendingScheduledPostsAction();
+      toast({
+        title: result.success ? "عملیات موفق" : "عملیات ناموفق",
+        description: result.message,
+        variant: result.success ? "default" : "destructive",
+      });
+      if (result.success) {
+        setPostsList((prev) =>
+          prev.filter((p) => p.status === "GENERATING" || p.status === "PUBLISHED")
+        );
+        setSelectedIds([]);
+        setClearAllOpen(false);
+        router.refresh();
+      }
+    } catch (error) {
+      toast({
+        title: "عملیات ناموفق",
+        description: getErrorMessage(error),
+        variant: "destructive",
+      });
+    } finally {
+      setIsBatchDeleting(false);
+    }
+  };
 
   const runTopAction = async (
     action: Exclude<TopAction, null>,
@@ -734,19 +871,85 @@ export function PlannerClient({ posts, currentDate }: PlannerClientProps) {
       </section>
 
       <section className="space-y-4">
-        <div className="flex items-end justify-between gap-4 px-1">
+        <div className="flex flex-col gap-3 px-1 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h2 className="text-lg font-bold text-foreground">برنامه انتشار</h2>
             <p className="mt-1 text-xs text-muted-foreground">
               زمان‌ها بر اساس تقویم جلالی نمایش داده می‌شوند.
             </p>
           </div>
-          <Badge variant="secondary" className="rounded-full px-3 py-1">
-            {stats.total.toLocaleString("fa-IR")} پست
-          </Badge>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {hasPendingTasks && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-8 gap-1.5 text-xs text-muted-foreground hover:text-destructive"
+                onClick={() => setClearAllOpen(true)}
+                disabled={isBatchDeleting}
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                لغو کل وظایف در صف
+              </Button>
+            )}
+            <Badge variant="secondary" className="rounded-full px-3 py-1">
+              {stats.total.toLocaleString("fa-IR")} پست
+            </Badge>
+          </div>
         </div>
 
-        {posts.length === 0 ? (
+        {/* Selection & Batch Action Toolbar */}
+        {selectablePosts.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/60 bg-muted/30 px-4 py-2.5">
+            <div className="flex items-center gap-3">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={handleSelectAll}
+                className="h-8 gap-2 text-xs font-medium text-muted-foreground hover:text-foreground"
+              >
+                {isAllSelected ? (
+                  <CheckSquare className="h-4 w-4 text-primary" />
+                ) : (
+                  <Square className="h-4 w-4" />
+                )}
+                {isAllSelected ? "لغو انتخاب همه" : "انتخاب همه"}
+              </Button>
+              {selectedIds.length > 0 && (
+                <span className="text-xs font-semibold text-primary">
+                  {selectedIds.length.toLocaleString("fa-IR")} مورد انتخاب شده
+                </span>
+              )}
+            </div>
+
+            {selectedIds.length > 0 && (
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  className="h-8 gap-1.5 text-xs shadow-sm"
+                  onClick={() => setBatchDeleteOpen(true)}
+                  disabled={isBatchDeleting}
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  حذف انتخاب‌شده‌ها ({selectedIds.length.toLocaleString("fa-IR")})
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-8 gap-1 text-xs text-muted-foreground"
+                  onClick={() => setSelectedIds([])}
+                  disabled={isBatchDeleting}
+                >
+                  <X className="h-3.5 w-3.5" />
+                  انصراف
+                </Button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {postsList.length === 0 ? (
           <Card className="border-2 border-dashed border-border/70 bg-card/50">
             <CardContent className="flex flex-col items-center px-6 py-16 text-center">
               <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-muted text-muted-foreground">
@@ -773,12 +976,86 @@ export function PlannerClient({ posts, currentDate }: PlannerClientProps) {
           </Card>
         ) : (
           <div className="space-y-3">
-            {posts.map((post, index) => (
-              <PlannerPostCard key={post.id} post={post} index={index} />
+            {postsList.map((post, index) => (
+              <PlannerPostCard
+                key={post.id}
+                post={post}
+                index={index}
+                isSelected={selectedIds.includes(post.id)}
+                onToggleSelect={handleToggleSelect}
+                onDeleteSuccess={handleDeleteSuccess}
+              />
             ))}
           </div>
         )}
       </section>
+
+      {/* Batch Delete Confirmation Dialog */}
+      <AlertDialog open={batchDeleteOpen} onOpenChange={setBatchDeleteOpen}>
+        <AlertDialogContent dir="rtl" className="text-right sm:max-w-md">
+          <AlertDialogHeader className="text-right sm:text-right">
+            <div className="mb-2 flex h-11 w-11 items-center justify-center rounded-xl bg-destructive/10 text-destructive">
+              <Trash2 className="h-5 w-5" />
+            </div>
+            <AlertDialogTitle>حذف گروهی پست‌ها</AlertDialogTitle>
+            <AlertDialogDescription>
+              آیا از حذف {selectedIds.length.toLocaleString("fa-IR")} پست
+              انتخاب‌شده از تقویم محتوایی اطمینان دارید؟ این عملیات غیرقابل بازگشت
+              است.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="gap-2 sm:justify-start">
+            <Button
+              variant="destructive"
+              onClick={handleBatchDelete}
+              disabled={isBatchDeleting}
+            >
+              {isBatchDeleting ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Trash2 className="h-4 w-4" />
+              )}
+              {isBatchDeleting ? "در حال حذف..." : "حذف پست‌های انتخاب‌شده"}
+            </Button>
+            <AlertDialogCancel disabled={isBatchDeleting}>
+              انصراف
+            </AlertDialogCancel>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Clear All Pending Confirmation Dialog */}
+      <AlertDialog open={clearAllOpen} onOpenChange={setClearAllOpen}>
+        <AlertDialogContent dir="rtl" className="text-right sm:max-w-md">
+          <AlertDialogHeader className="text-right sm:text-right">
+            <div className="mb-2 flex h-11 w-11 items-center justify-center rounded-xl bg-destructive/10 text-destructive">
+              <Trash2 className="h-5 w-5" />
+            </div>
+            <AlertDialogTitle>لغو و پاکسازی کل وظایف در صف</AlertDialogTitle>
+            <AlertDialogDescription>
+              آیا مطمئن هستید که می‌خواهید تمامی پست‌های برنامه‌ریزی‌شده در صف را
+              حذف کنید؟ پست‌های منتشرشده یا در حال تولید حذف نخواهند شد.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="gap-2 sm:justify-start">
+            <Button
+              variant="destructive"
+              onClick={handleClearAllPending}
+              disabled={isBatchDeleting}
+            >
+              {isBatchDeleting ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Trash2 className="h-4 w-4" />
+              )}
+              {isBatchDeleting ? "در حال حذف..." : "تأیید و پاکسازی تقویم"}
+            </Button>
+            <AlertDialogCancel disabled={isBatchDeleting}>
+              انصراف
+            </AlertDialogCancel>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </main>
   );
 }

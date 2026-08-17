@@ -8,6 +8,7 @@ import { Clock } from "lucide-react";
 import { BlogBreadcrumb } from "@/components/blog-breadcrumb";
 import { calcReadTime } from "@/lib/utils";
 import { MDXRenderer } from "@/components/mdx/MDXRenderer";
+import { cache } from "react";
 
 export const dynamic = "force-dynamic";
 
@@ -23,6 +24,18 @@ function safeDecodeSlug(rawSlug: string): string {
   }
 }
 
+const getCachedPost = cache(async (rawSlug: string) => {
+  const slug = safeDecodeSlug(rawSlug);
+  return db.post.findUnique({
+    where: { slug },
+    include: {
+      author: true,
+      categories: true,
+      tags: true,
+    },
+  });
+});
+
 /**
  * Generates metadata for the blog post page.
  *
@@ -33,12 +46,9 @@ export async function generateMetadata({
   params,
 }: PageProps): Promise<Metadata> {
   const { slug: rawSlug } = await params;
-  const slug = safeDecodeSlug(rawSlug);
-  const post = await db.post.findUnique({
-    where: { slug },
-  });
+  const post = await getCachedPost(rawSlug);
 
-  if (!post) {
+  if (!post || !post.published) {
     return { title: "مطلب یافت نشد" };
   }
 
@@ -50,7 +60,7 @@ export async function generateMetadata({
       description: post.metaDescription || post.excerpt || undefined,
       type: "article",
       publishedTime: post.publishedAt?.toISOString(),
-      authors: [post.authorId],
+      authors: post.author?.name ? [post.author.name] : undefined,
     },
   };
 }
@@ -63,15 +73,7 @@ export async function generateMetadata({
  */
 export default async function BlogPostPage({ params }: PageProps) {
   const { slug: rawSlug } = await params;
-  const slug = safeDecodeSlug(rawSlug);
-  const post = await db.post.findUnique({
-    where: { slug },
-    include: {
-      author: true,
-      categories: true,
-      tags: true,
-    },
-  });
+  const post = await getCachedPost(rawSlug);
 
   if (!post || !post.published) {
     notFound();

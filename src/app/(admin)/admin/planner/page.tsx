@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { redirect } from "next/navigation";
 import { PlannerClient } from "./PlannerClient";
 
+export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
 export default async function PlannerPage() {
@@ -14,7 +15,7 @@ export default async function PlannerPage() {
 
   const posts = await db.scheduledPost.findMany({
     orderBy: { scheduledFor: "asc" },
-    take: 7,
+    take: 50,
   });
 
   return (
