@@ -3,11 +3,13 @@
  * Handles:
  * 1. Bare `mermaid` keyword without backtick code fences -> ```mermaid ... ```
  * 2. Bare `math` keyword without backtick code fences -> ```math ... ```
- * 3. Escaped directives (`\:::warning` -> `:::warning`)
- * 4. Missing bracketed titles in admonitions (`:::warning Title` -> `:::warning[Title]`)
- * 5. Accidental backslash escaping (`\=`, `\:::`)
- * 6. ASCII box-drawing tables (`┌─...─┐` ... `└─...─┘`) -> GFM pipe tables
- * 7. Admonition directive transformations for rehype-raw compatibility
+ * 3. Heals invalid Mermaid syntax (subgraph naming with Persian/spaces, unbracketed titles, etc.)
+ * 4. Converts raw ASCII/Unicode arrow step chains ([...] \n ↓ \n [...]) to Mermaid flowcharts
+ * 5. Escaped directives (`\:::warning` -> `:::warning`)
+ * 6. Missing bracketed titles in admonitions (`:::warning Title` -> `:::warning[Title]`)
+ * 7. Accidental backslash escaping (`\=`, `\:::`)
+ * 8. ASCII box-drawing tables (`┌─...─┐` ... `└─...─┘`) -> GFM pipe tables
+ * 9. Admonition directive transformations for rehype-raw compatibility
  */
 
 const MERMAID_KEYWORDS = [
@@ -40,6 +42,83 @@ function escapeHtmlAttribute(str: string): string {
     .replace(/'/g, '&#39;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;');
+}
+
+/**
+ * Heals Mermaid syntax errors common in LLM outputs, especially with Persian text,
+ * unquoted subgraph titles, and special characters.
+ */
+export function healMermaidSyntax(mermaidCode: string): string {
+  let healed = mermaidCode;
+  let subCounter = 1;
+
+  // 1. Fix subgraphs with Persian, spaces, colons, or unbracketed/unquoted titles
+  // e.g. `subgraph مرحله ۱: اطلاعاتی` -> `subgraph sub_1 ["مرحله ۱: اطلاعاتی"]`
+  // e.g. `subgraph Step 1: Info` -> `subgraph sub_1 ["Step 1: Info"]`
+  healed = healed.replace(
+    /^[ \t]*subgraph[ \t]+([^\r\n\[\"\'\(\)]+)[ \t]*$/gm,
+    (_match, rawTitle) => {
+      const trimmed = rawTitle.trim();
+      // If it's a pure ASCII identifier with no spaces or special symbols (e.g. `subgraph sub1`), keep it
+      if (/^[A-Za-z0-9_]+$/.test(trimmed)) {
+        return `subgraph ${trimmed}`;
+      }
+      const safeTitle = trimmed.replace(/"/g, "'");
+      const subId = `sub_${subCounter++}`;
+      return `subgraph ${subId} ["${safeTitle}"]`;
+    }
+  );
+
+  // 2. Fix `subgraph id [Unquoted Title With Special Chars]` -> `subgraph id ["Unquoted Title With Special Chars"]`
+  healed = healed.replace(
+    /^[ \t]*subgraph[ \t]+([A-Za-z0-9_]+)[ \t]+\[([^\"\]]+)\][ \t]*$/gm,
+    (_match, id, title) => {
+      const safeTitle = title.trim().replace(/"/g, "'");
+      return `subgraph ${id} ["${safeTitle}"]`;
+    }
+  );
+
+  return healed;
+}
+
+/**
+ * Converts ASCII / Unicode arrow step sequences (e.g. `[Step 1] \n ↓ \n [Step 2]`)
+ * into interactive Mermaid flowchart blocks.
+ */
+export function convertAsciiArrowFlowsToMermaid(text: string): string {
+  // Regex to detect 2 or more steps separated by ↓, ⬇, -->, or -> with bracketed or bulleted text
+  const arrowBlockRegex = /(?:(?:\[[^\]]+\]|\([^\)]+\)|[^\r\n↓⬇]+)\s*\r?\n\s*(?:↓|⬇|\|\s*v|-->|->)\s*\r?\n)+(?:\[[^\]]+\]|\([^\)]+\)|[^\r\n]+)/g;
+
+  return text.replace(arrowBlockRegex, (match) => {
+    // Split by lines and filter out empty ones
+    const rawLines = match.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    const arrowSymbols = /^(?:↓|⬇|\|\s*v|-->|->|v)$/;
+
+    const steps: string[] = [];
+    for (const line of rawLines) {
+      if (arrowSymbols.test(line)) continue;
+      // Strip outer brackets if present: [Title] -> Title
+      let stepContent = line.replace(/^\[\s*|\s*\]$/g, '').replace(/^\(\s*|\s*\)$/g, '').trim();
+      if (stepContent && !arrowSymbols.test(stepContent)) {
+        steps.push(stepContent);
+      }
+    }
+
+    // Only convert if we have at least 2 distinct meaningful steps
+    if (steps.length < 2) return match;
+
+    const nodeLines = steps.map((step, idx) => {
+      const safeText = step.replace(/"/g, "'");
+      return `    step_${idx + 1}["${safeText}"]`;
+    });
+
+    const edgeLines: string[] = [];
+    for (let i = 0; i < steps.length - 1; i++) {
+      edgeLines.push(`    step_${i + 1} --> step_${i + 2}`);
+    }
+
+    return `\`\`\`mermaid\nflowchart TD\n${nodeLines.join('\n')}\n\n${edgeLines.join('\n')}\n\`\`\``;
+  });
 }
 
 /**
@@ -195,8 +274,25 @@ export function normalizeMarkdown(rawMarkdown: string, options: { transformAdmon
   const segments = rawMarkdown.split(/(```[\s\S]*?```)/g);
 
   const processedSegments = segments.map((segment, index) => {
-    // Odd index is a fenced code block - leave verbatim!
+    // Odd index is a fenced code block
     if (index % 2 === 1) {
+      // If it's a Mermaid code block, run syntax healer on it
+      if (segment.startsWith('```mermaid')) {
+        const innerCode = segment.replace(/^```mermaid\s*\r?\n/, '').replace(/\r?\n```\s*$/, '');
+        const healedCode = healMermaidSyntax(innerCode);
+        return `\`\`\`mermaid\n${healedCode}\n\`\`\``;
+      }
+      // If it's a raw un-tagged or tagged code block with ASCII arrow flows, convert to Mermaid
+      if (
+        (segment.startsWith('```\n') || segment.startsWith('```\r\n') || segment.startsWith('```text')) &&
+        (segment.includes('↓') || segment.includes('⬇'))
+      ) {
+        const inner = segment.replace(/^```[a-z0-9_-]*\s*\r?\n/i, '').replace(/\r?\n```\s*$/, '');
+        const converted = convertAsciiArrowFlowsToMermaid(inner);
+        if (converted.startsWith('```mermaid')) {
+          return converted;
+        }
+      }
       return segment;
     }
 
@@ -205,16 +301,19 @@ export function normalizeMarkdown(rawMarkdown: string, options: { transformAdmon
     // 1. Clean accidental backslash escapes from AI outputs
     text = cleanAccidentalEscapes(text);
 
-    // 2. Heal unfenced Mermaid and Math code blocks
+    // 2. Convert raw ASCII / Unicode arrow step sequences to Mermaid flowcharts
+    text = convertAsciiArrowFlowsToMermaid(text);
+
+    // 3. Heal unfenced Mermaid and Math code blocks
     text = healUnfencedCodeBlocks(text);
 
-    // 3. Normalize Admonitions colons and bracketed titles
+    // 4. Normalize Admonitions colons and bracketed titles
     text = normalizeAdmonitionSyntax(text);
 
-    // 4. Convert ASCII box tables to GFM pipe tables
+    // 5. Convert ASCII box tables to GFM pipe tables
     text = convertAsciiTablesToGfm(text);
 
-    // 5. Optionally transform admonitions to HTML divs for rehypeRaw
+    // 6. Optionally transform admonitions to HTML divs for rehypeRaw
     if (options.transformAdmonitions !== false) {
       text = transformAdmonitionsToHtml(text);
     }

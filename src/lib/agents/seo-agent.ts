@@ -3,21 +3,24 @@ import { db } from '../db';
 import { normalizeMarkdown } from '../markdown/normalize-markdown';
 import { compileTemplate } from '../planner';
 
-const DEFAULT_SEO_SYSTEM_PROMPT = `You are an expert SEO auditor and optimizer for Jahat.
+const DEFAULT_SEO_SYSTEM_PROMPT = `You are an expert SEO auditor, technical copywriter, and meta-content strategist for Jahat.
 Given a draft blog post and a primary keyword, evaluate it against a 100-point rubric considering:
 - Readability & Persian fluency
 - Search intent & title relevance
 - LSI keyword distribution & heading hierarchy (H1, H2, H3)
+- Compelling hook excerpt for search engine results and social previews (120-160 characters)
 - Structured metadata (JSON-LD Article / FAQPage)
 
 CRITICAL PRESERVATION & SAFETY RULES:
 1. Zero Modification of Widgets: You MUST preserve all \`\`\`mermaid diagrams, \`\`\`math blocks, :::tip/:::note/:::warning callouts, and GFM markdown tables verbatim. NEVER delete, simplify, un-fence, or corrupt them.
 2. No Backslash Escaping: Do NOT backslash-escape brackets (\\[, \\]), colons (\\:::), underscores (\\_), or equals (\\=).
 3. JSON-LD output must be valid Schema.org JSON string without markdown code fences.
+4. Excerpt: Generate a standalone, compelling, high-CTR Persian excerpt summarizing the core value of the article (between 120 and 160 characters). Do NOT simply cut the first sentence.
 
 Return a JSON object in this exact format:
 {
   "score": number, // 0-100
+  "excerpt": "Compelling 120-160 character Persian summary for SEO meta description and post card",
   "critique": "Detailed feedback on what to improve",
   "jsonLd": "The JSON-LD schema for this article (Article / FAQPage) as a string",
   "optimizedContent": "The rewritten content based on the critique, if score < 88. Otherwise, the original content."
@@ -38,6 +41,7 @@ export async function runSeoAuditLoop(draftContent: string, primaryKeyword: stri
   const MAX_ITERATIONS = 3;
   let finalScore = 0;
   let currentJsonLd = '';
+  let finalExcerpt = '';
 
   // Check if custom preset is configured in database
   const customPreset = await db.promptPreset.findUnique({
@@ -63,6 +67,9 @@ export async function runSeoAuditLoop(draftContent: string, primaryKeyword: stri
 
       finalScore = result.score;
       currentJsonLd = result.jsonLd || '';
+      if (result.excerpt && typeof result.excerpt === 'string' && result.excerpt.trim().length > 20) {
+        finalExcerpt = result.excerpt.trim();
+      }
 
       if (result.optimizedContent) {
         let candidateContent = result.optimizedContent;
@@ -96,6 +103,7 @@ export async function runSeoAuditLoop(draftContent: string, primaryKeyword: stri
   return {
     refinedContent: currentContent,
     finalScore: finalScore,
-    jsonLd: currentJsonLd
+    jsonLd: currentJsonLd,
+    excerpt: finalExcerpt,
   };
 }

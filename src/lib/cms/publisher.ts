@@ -5,12 +5,14 @@ export async function publishToCms({
   content,
   imageUrl,
   jsonLd,
+  excerpt,
   scheduledPostId,
 }: {
   title: string;
   content: string;
   imageUrl: string;
   jsonLd: string;
+  excerpt?: string;
   scheduledPostId?: string;
 }) {
   // Find or use an agent user or fallback admin user
@@ -33,6 +35,19 @@ export async function publishToCms({
     .replace(/[^a-z0-9؀-ۿ]+/g, "-")
     .replace(/(^-|-$)+/g, "");
 
+  // High quality AI excerpt or fallback to clean content summary
+  const cleanExcerpt =
+    excerpt && excerpt.trim().length >= 30
+      ? excerpt.trim()
+      : content
+          .replace(/<[^>]*>/g, " ")
+          .replace(/```[\s\S]*?```/g, " ")
+          .replace(/:::[^:]*:::/g, " ")
+          .replace(/[#*`_\[\]()|]/g, " ")
+          .replace(/\s+/g, " ")
+          .slice(0, 160)
+          .trim();
+
   // Instead of directly publishing, create a PostAction in PENDING status for admin review
   const postAction = await db.postAction.create({
     data: {
@@ -44,13 +59,9 @@ export async function publishToCms({
         slug: `${slug || "post"}-${Date.now()}`,
         content,
         featuredImage: imageUrl || "",
-        excerpt: content
-          .replace(/<[^>]*>/g, " ")
-          .replace(/[#*`_\[\]()]/g, " ")
-          .slice(0, 160)
-          .trim(),
+        excerpt: cleanExcerpt,
         metaTitle: title,
-        metaDescription: title,
+        metaDescription: cleanExcerpt || title,
         published: false,
         isAiGenerated: true,
         scheduledPostId: scheduledPostId || null,

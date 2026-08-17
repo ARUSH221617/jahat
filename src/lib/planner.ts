@@ -175,7 +175,7 @@ Primary Keyword: {{primary_keyword}}`;
     } catch (e) {}
 
     // 3. Fetch Content Expansion Preset & Generate Draft
-    const defaultExpansionPrompt = `You are an elite Persian technical educator and copywriter for Jahat.
+    const defaultExpansionPrompt = `You are an elite Persian technical educator, instructional designer, and copywriter for Jahat.
 Write an in-depth, authoritative, and engaging long-form article based on this outline:
 {{outline}}
 
@@ -186,7 +186,10 @@ Brand Voice: {{brand_voice}}
 Brand Memory Context: {{brand_memory_context}}
 
 CRITICAL MDX WIDGET & SYNTAX RULES:
-1. Mermaid Diagrams: ALWAYS enclose diagrams in triple backticks with 'mermaid' tag (\`\`\`mermaid ... \`\`\`). NEVER output bare 'mermaid'. Use graph TD/LR, sequenceDiagram, or mindmap.
+1. Mermaid Diagrams: ALWAYS enclose diagrams in triple backticks with 'mermaid' tag (\`\`\`mermaid ... \`\`\`). NEVER output bare 'mermaid'.
+   - Use 'graph TD' / 'flowchart TD' for workflows, conversion funnels, and step-by-step journeys.
+   - SUBGRAPH SYNTAX RULE: Subgraphs MUST have an alphanumeric ID followed by a quoted label in square brackets: \`subgraph step1 ["عنوان فارسی"]\` ... \`end\`. NEVER use spaces or raw Persian text directly after \`subgraph\` without ID and quotes.
+   - NO ASCII/TEXT ARROW FLOWS: NEVER use raw text arrows or code blocks with arrows (e.g. \`[گام ۱] \\n ↓ \\n [گام ۲]\` or \`->\`). Any sequence, funnel, or step-by-step path MUST be formatted as a valid Mermaid flowchart.
 2. KaTeX Math: ALWAYS enclose equations in triple backticks with 'math' tag (\`\`\`math ... \`\`\`) or inline $...$. NEVER output bare 'math'.
 3. Admonition Callouts: Use :::tip[Title], :::note[Title], :::info[Title], :::warning[Title], :::danger[Title] with exact opening ':::type[Title]' and closing ':::' on single lines.
 4. GFM Markdown Tables: For all tables and comparisons, strictly use standard markdown pipes (| Col 1 | Col 2 |). NEVER use ASCII border boxes (┌, ─, │, └).
@@ -278,6 +281,7 @@ Article Content:
       content: finalContent,
       imageUrl: imageUrl || "",
       jsonLd: seoResult.jsonLd || "",
+      excerpt: seoResult.excerpt || "",
       scheduledPostId: postId,
     });
 

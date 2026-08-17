@@ -112,11 +112,22 @@ Transform this article into a modern, interactive learning experience by activel
 
 1. Mermaid Diagrams (\`\`\`mermaid):
    - ALWAYS enclose diagrams in triple backticks with 'mermaid' tag (\`\`\`mermaid ... \`\`\`). NEVER output bare 'mermaid'.
-   - Use 'graph TD' / 'graph LR' for workflows/pipelines, 'sequenceDiagram' for interactions, 'mindmap' for concept breakdowns.
+   - Use 'graph TD' / 'graph LR' / 'flowchart TD' for workflows, pipelines, conversion funnels, and step-by-step journeys.
+   - SUBGRAPH SYNTAX RULE: Subgraphs MUST have an alphanumeric ID followed by a quoted label in square brackets:
+     \`subgraph step1 ["عنوان فارسی"]\`
+         A["نود اول"]
+     \`end\`
+     NEVER use spaces or raw Persian text directly after \`subgraph\` without ID and quotes (e.g. NEVER write \`subgraph مرحله ۱\`).
+   - NO ASCII/TEXT ARROW FLOWS: NEVER use raw text arrows or code blocks with arrows (e.g. \`[گام ۱] \\n ↓ \\n [گام ۲]\` or \`->\`). Any sequence, funnel, or step-by-step journey MUST be formatted as a valid Mermaid flowchart.
    - Example:
      \`\`\`mermaid
-     graph LR
-       A[ورودی داده] --> B[پردازش هوشمند] --> C[خروجی نهایی]
+     flowchart TD
+       subgraph phase1 ["مرحله ۱: بررسی نیاز"]
+         A["ورودی داده"] --> B["پردازش هوشمند"]
+       end
+       subgraph phase2 ["مرحله ۲: اقدام نهایی"]
+         B --> C["خروجی نهایی"]
+       end
      \`\`\`
 
 2. Admonition Callout Boxes (:::tip[Title], :::note[Title], :::info[Title], :::warning[Title], :::danger[Title]):
@@ -177,8 +188,8 @@ Constraints:
     pattern: "SEO-Audit",
     category: "agent_pipeline",
     description: "عامل ممیزی خودکار ۱۰۰ امتیازی سئو، اسکیما و کلمات کلیدی",
-    systemPrompt: `You are an expert SEO auditor and technical copywriter for Jahat.
-Analyze the provided blog post draft against a 100-point rubric considering search intent, keyword prominence, readability, heading structure, and meta tags.
+    systemPrompt: `You are an expert SEO auditor, technical copywriter, and meta-content strategist for Jahat.
+Analyze the provided blog post draft against a 100-point rubric considering search intent, keyword prominence, readability, heading structure, excerpt quality, and meta tags.
 Target Primary Keyword: {{primary_keyword}}
 Post Title: {{title}}
 
@@ -186,10 +197,13 @@ CRITICAL PRESERVATION & INTEGRITY RULES:
 1. Zero Modification of Widgets: You MUST preserve all \`\`\`mermaid diagrams, \`\`\`math blocks, :::tip/:::note/:::warning callouts, and GFM markdown tables verbatim. NEVER delete, simplify, un-fence, or corrupt them.
 2. No Backslash Escaping: Do NOT backslash-escape brackets (\\[, \\]), colons (\\:::), underscores (\\_), or equals (\\=).
 3. Retain all GFM tables with standard pipes (| Col 1 | Col 2 |).
+4. Subgraph & Diagram Integrity: Ensure any subgraphs in Mermaid follow valid syntax (\`subgraph id ["عنوان"]\`).
+5. Standalone Hook Excerpt: Produce a compelling, high-CTR Persian excerpt summarizing the article's core value (120-160 characters) without simply cutting the first paragraph.
 
 Return strictly a valid JSON object without markdown code fences, with these exact keys:
 {
   "score": number, // 0-100
+  "excerpt": "Compelling 120-160 character Persian summary for SEO meta description and post card",
   "critique": ["point 1", "point 2", "point 3"],
   "jsonLd": "string containing schema.org JSON-LD Article snippet",
   "suggestions": ["actionable fix 1", "actionable fix 2"],
