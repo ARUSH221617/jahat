@@ -4,6 +4,26 @@ import { runContentVisualEnhancer } from "@/lib/agents/content-visual-agent";
 import { publishToCms } from "@/lib/cms/publisher";
 import { db } from "@/lib/db";
 import { parseEditorialPlan } from "@/lib/planner-parser";
+import { getSetting } from "@/lib/settings";
+import { DEFAULT_AI_LANGUAGE, getLanguageByCode } from "@/lib/languages";
+
+/**
+ * Helper to fetch configured AI Output Language and build formatting directive
+ */
+export async function getAiOutputLanguageInfo() {
+  const langCode = await getSetting("aiOutputLanguage");
+  const langItem = getLanguageByCode(langCode || DEFAULT_AI_LANGUAGE);
+  const isRtl = ["fa", "ar", "ku", "ur", "he"].includes(langItem.code);
+
+  return {
+    langCode: langItem.code,
+    langName: langItem.name,
+    nativeName: langItem.nativeName,
+    isRtl,
+    direction: isRtl ? "RTL" : "LTR",
+    instruction: `\n\n**CRITICAL LANGUAGE REQUIREMENT:** Write ALL content, headings, titles, descriptions, analysis, and text exclusively in ${langItem.name} (${langItem.nativeName}). The text direction is ${isRtl ? "RTL" : "LTR"}. Do NOT output or mix other languages unless for universal technical terms or programming keywords.`,
+  };
+}
 
 /**
  * Helper to get custom system prompt from PromptPreset table or fallback to default
@@ -32,6 +52,8 @@ export function compileTemplate(template: string, vars: Record<string, string>):
 }
 
 export async function generateWeeklyEditorialPlan(): Promise<number> {
+  const langInfo = await getAiOutputLanguageInfo();
+
   const defaultPlannerPrompt = `Act as an expert content strategist. Generate a 7-day editorial calendar with 1 blog post per day for the coming week.
 For each post provide:
 - title
@@ -41,11 +63,20 @@ For each post provide:
 Output strictly as a JSON array of objects with these keys: title, topic, primaryKeyword.`;
 
   const preset = await getPresetPrompt("Planner-Editorial", defaultPlannerPrompt);
-  const prompt = compileTemplate(preset, {
-    days_count: "7",
-    platform_focus: "آموزش و توسعه مهارت‌های فردی و تخصصی",
-    target_audience: "دانش‌پذیران، دانش‌آموزان و والدین",
-  });
+  const isPersian = langInfo.langCode === "fa";
+  const prompt =
+    compileTemplate(preset, {
+      days_count: "7",
+      platform_focus: isPersian
+        ? "آموزش و توسعه مهارت‌های فردی و تخصصی"
+        : `Education and professional skills development in ${langInfo.langName}`,
+      target_audience: isPersian
+        ? "دانش‌پذیران، دانش‌آموزان و والدین"
+        : `Students, learners, and professionals seeking ${langInfo.langName} educational content`,
+      output_language: langInfo.langName,
+      output_language_native: langInfo.nativeName,
+      output_language_code: langInfo.langCode,
+    }) + langInfo.instruction;
 
   const result = await runBlogTask("agentic_planner", prompt);
   if (!result) throw new Error("مدل تحقیق، برنامه خالی برگرداند.");
@@ -94,6 +125,8 @@ export async function rebuildScheduledPost(
   }
 
   try {
+    const langInfo = await getAiOutputLanguageInfo();
+
     const defaultRebuildPrompt = `Rebuild and improve this editorial plan item for an educational blog.
 
 Current title: {{title}}
@@ -104,12 +137,16 @@ Admin Instructions: {{admin_instructions}}
 Return exactly one JSON object with these keys: title, topic, primaryKeyword.`;
 
     const preset = await getPresetPrompt("Planner-Rebuild", defaultRebuildPrompt);
-    const prompt = compileTemplate(preset, {
-      title: post.title,
-      topic: post.topic,
-      primary_keyword: post.primaryKeyword,
-      admin_instructions: userPrompt.trim() ? userPrompt.trim() : "بهینه‌سازی جذابیت و سئو",
-    });
+    const prompt =
+      compileTemplate(preset, {
+        title: post.title,
+        topic: post.topic,
+        primary_keyword: post.primaryKeyword,
+        admin_instructions: userPrompt.trim() ? userPrompt.trim() : "بهینه‌سازی جذابیت و سئو",
+        output_language: langInfo.langName,
+        output_language_native: langInfo.nativeName,
+        output_language_code: langInfo.langCode,
+      }) + langInfo.instruction;
 
     const result = await runBlogTask("agentic_planner", prompt);
     if (!result) throw new Error("مدل تحقیق نتیجه‌ای برنگرداند.");
@@ -150,16 +187,27 @@ export async function publishScheduledPost(postId: string) {
   }
 
   try {
+    const langInfo = await getAiOutputLanguageInfo();
+
     // 1. Fetch Outline Preset & Generate Outline
     const defaultOutlinePrompt = `Create a structured, engaging outline for blog topic: {{topic}}
 Primary Keyword: {{primary_keyword}}`;
     const outlinePreset = await getPresetPrompt("Outline-Generator", defaultOutlinePrompt);
-    const outlinePrompt = compileTemplate(outlinePreset, {
-      topic: post.topic,
-      primary_keyword: post.primaryKeyword,
-      target_audience: "دانش‌آموزان و فراگیران",
-      brand_voice: "حرفه‌ای، آموزشی، صمیمی و انگیزشی",
-    });
+    const isPersian = langInfo.langCode === "fa";
+    const outlinePrompt =
+      compileTemplate(outlinePreset, {
+        topic: post.topic,
+        primary_keyword: post.primaryKeyword,
+        target_audience: isPersian
+          ? "دانش‌آموزان و فراگیران"
+          : `Students, learners, and readers interested in ${langInfo.langName} educational content`,
+        brand_voice: isPersian
+          ? "حرفه‌ای، آموزشی، صمیمی و انگیزشی"
+          : "Professional, educational, engaging, and motivating",
+        output_language: langInfo.langName,
+        output_language_native: langInfo.nativeName,
+        output_language_code: langInfo.langCode,
+      }) + langInfo.instruction;
 
     const outline = await runBlogTask("lightweight_outline", outlinePrompt);
     if (!outline) throw new Error("تولید ساختار مقاله ناموفق بود.");
@@ -175,7 +223,7 @@ Primary Keyword: {{primary_keyword}}`;
     } catch (e) {}
 
     // 3. Fetch Content Expansion Preset & Generate Draft
-    const defaultExpansionPrompt = `You are an elite Persian technical educator, instructional designer, and copywriter for Jahat.
+    const defaultExpansionPrompt = `You are an elite technical educator, instructional designer, and copywriter for Jahat.
 Write an in-depth, authoritative, and engaging long-form article based on this outline:
 {{outline}}
 
@@ -188,24 +236,30 @@ Brand Memory Context: {{brand_memory_context}}
 CRITICAL MDX WIDGET & SYNTAX RULES:
 1. Mermaid Diagrams: ALWAYS enclose diagrams in triple backticks with 'mermaid' tag (\`\`\`mermaid ... \`\`\`). NEVER output bare 'mermaid'.
    - Use 'graph TD' / 'flowchart TD' for workflows, conversion funnels, and step-by-step journeys.
-   - SUBGRAPH SYNTAX RULE: Subgraphs MUST have an alphanumeric ID followed by a quoted label in square brackets: \`subgraph step1 ["عنوان فارسی"]\` ... \`end\`. NEVER use spaces or raw Persian text directly after \`subgraph\` without ID and quotes.
-   - NO ASCII/TEXT ARROW FLOWS: NEVER use raw text arrows or code blocks with arrows (e.g. \`[گام ۱] \\n ↓ \\n [گام ۲]\` or \`->\`). Any sequence, funnel, or step-by-step path MUST be formatted as a valid Mermaid flowchart.
+   - SUBGRAPH SYNTAX RULE: Subgraphs MUST have an alphanumeric ID followed by a quoted label in square brackets: \`subgraph step1 ["Label Text"]\` ... \`end\`. NEVER use spaces or raw non-ASCII text directly after \`subgraph\` without ID and quotes.
+   - NO ASCII/TEXT ARROW FLOWS: NEVER use raw text arrows or code blocks with arrows (e.g. \`[Step 1] \\n ↓ \\n [Step 2]\` or \`->\`). Any sequence, funnel, or step-by-step path MUST be formatted as a valid Mermaid flowchart.
 2. KaTeX Math: ALWAYS enclose equations in triple backticks with 'math' tag (\`\`\`math ... \`\`\`) or inline $...$. NEVER output bare 'math'.
 3. Admonition Callouts: Use :::tip[Title], :::note[Title], :::info[Title], :::warning[Title], :::danger[Title] with exact opening ':::type[Title]' and closing ':::' on single lines.
 4. GFM Markdown Tables: For all tables and comparisons, strictly use standard markdown pipes (| Col 1 | Col 2 |). NEVER use ASCII border boxes (┌, ─, │, └).
 5. Checklists: Use interactive task lists (- [ ] item or - [x] completed).
 6. NO BACKSLASH ESCAPING: Do NOT backslash-escape brackets (\\[, \\]), colons (\\:::), underscores (\\_), or equals (\\=). Write natural markdown.
 
-Ensure fluent, natural Persian prose with proper RTL alignment while keeping diagrams, math, and code blocks strictly LTR.`;
+Ensure fluent, natural prose in the requested language with proper text alignment while keeping diagrams, math, and code blocks strictly LTR.`;
     const expansionPreset = await getPresetPrompt("Content-Expansion", defaultExpansionPrompt);
-    const expansionPrompt = compileTemplate(expansionPreset, {
-      outline,
-      topic: post.topic,
-      primary_keyword: post.primaryKeyword,
-      secondary_keywords: `${post.primaryKeyword} جامع, راهنمای ${post.primaryKeyword}`,
-      brand_voice: "روان، فارسی اصیل و جذاب",
-      brand_memory_context: brandContext || "لحن آموزشی استاندارد جهت",
-    });
+    const expansionPrompt =
+      compileTemplate(expansionPreset, {
+        outline,
+        topic: post.topic,
+        primary_keyword: post.primaryKeyword,
+        secondary_keywords: `${post.primaryKeyword}, guide ${post.primaryKeyword}`,
+        brand_voice: isPersian
+          ? "آموزشی، جذاب، شیوا و عمیق"
+          : "Educational, engaging, eloquent, and comprehensive",
+        brand_memory_context: brandContext || (isPersian ? "لحن آموزشی استاندارد جهت" : "Jahat standard educational tone"),
+        output_language: langInfo.langName,
+        output_language_native: langInfo.nativeName,
+        output_language_code: langInfo.langCode,
+      }) + langInfo.instruction;
 
     let draftContent = await runBlogTask("content_expansion", expansionPrompt);
     if (!draftContent) throw new Error("تولید محتوای مقاله ناموفق بود.");
@@ -229,10 +283,14 @@ Article Content:
           .map((c) => `- ${c.title} (slug: /courses/${c.slug}): ${c.shortDescription || ""}`)
           .join("\n");
 
-        const mentionPrompt = compileTemplate(mentionPreset, {
-          courses_catalog: catalogStr,
-          content: draftContent,
-        });
+        const mentionPrompt =
+          compileTemplate(mentionPreset, {
+            courses_catalog: catalogStr,
+            content: draftContent,
+            output_language: langInfo.langName,
+            output_language_native: langInfo.nativeName,
+            output_language_code: langInfo.langCode,
+          }) + langInfo.instruction;
 
         const linkedContent = await runBlogTask("content_expansion", mentionPrompt);
         if (linkedContent && linkedContent.length > 100) {

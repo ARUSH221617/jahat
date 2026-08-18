@@ -23,7 +23,29 @@ import {
   Bot,
   Database,
   Cloud,
+  Globe,
+  Check,
+  ChevronsUpDown,
 } from "lucide-react";
+import {
+  LANGUAGES,
+  DEFAULT_AI_LANGUAGE,
+  getLanguageByCode,
+} from "@/lib/languages";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "@/components/ui/command";
+import { cn } from "@/lib/utils";
 
 const PERMISSION_LABELS: Record<string, string> = {
   "blog.create": "ایجاد و انتشار مقاله",
@@ -89,6 +111,10 @@ export default function AdminSettingsPage() {
   // Redis
   const [redisUrl, setRedisUrl] = useState("");
 
+  // AI Output Language
+  const [aiOutputLanguage, setAiOutputLanguage] = useState(DEFAULT_AI_LANGUAGE);
+  const [langComboboxOpen, setLangComboboxOpen] = useState(false);
+
   const [permissions, setPermissions] = useState<PermissionMap>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -99,35 +125,36 @@ export default function AdminSettingsPage() {
     const fetchAll = async () => {
       try {
         const [settingsRes, permsRes] = await Promise.all([
-          fetch("/api/admin/settings"),
+          fetch("/api/settings"),
           fetch("/api/admin/permissions"),
         ]);
 
         if (settingsRes.ok) {
           const data = await settingsRes.json();
           setCurrency(data.currency || "IRR");
-          setMerchantId(data.merchantId || "");
-          setZarinpalActive(data.zarinpalActive ?? true);
-          setZarinpalSandbox(data.zarinpalSandbox ?? false);
-          setBaleActive(data.baleActive ?? true);
+          setMerchantId(data.merchantId || data.zarinpalMerchantId || "");
+          setZarinpalActive(data.zarinpalActive === undefined ? true : String(data.zarinpalActive) === "true");
+          setZarinpalSandbox(String(data.zarinpalSandbox) === "true");
+          setBaleActive(data.baleActive === undefined ? true : String(data.baleActive) === "true");
           setBaleUsername(data.baleUsername || "");
-          setBalePassword(data.balePassword || "");
-          setMelipayamakActive(data.melipayamakActive ?? false);
+          setBalePassword(data.balePassword || data.baleGatewayPassword || "");
+          setMelipayamakActive(String(data.melipayamakActive) === "true");
           setMelipayamakUsername(data.melipayamakUsername || "");
           setMelipayamakPassword(data.melipayamakPassword || "");
           setMelipayamakApiKey(data.melipayamakApiKey || "");
           setMelipayamakCallerNumber(data.melipayamakCallerNumber || "");
           setMelipayamakSmsPatternCode(data.melipayamakSmsPatternCode || "");
-          setOpenrouterApiKey(data.openrouterApiKey || "");
-          setBlobStoreId(data.blobStoreId || "");
-          setBlobReadWriteToken(data.blobReadWriteToken || "");
-          setS3Endpoint(data.s3Endpoint || "");
-          setS3AccessKeyId(data.s3AccessKeyId || "");
-          setS3SecretAccessKey(data.s3SecretAccessKey || "");
-          setS3BucketName(data.s3BucketName || "");
-          setS3Region(data.s3Region || "us-east-1");
-          setS3ForcePathStyle(data.s3ForcePathStyle ?? true);
-          setRedisUrl(data.redisUrl || "");
+          setOpenrouterApiKey(data.openrouterApiKey || data.OPENROUTER_API_KEY || "");
+          setBlobStoreId(data.blobStoreId || data.BLOB_STORE_ID || "");
+          setBlobReadWriteToken(data.blobReadWriteToken || data.BLOB_READ_WRITE_TOKEN || "");
+          setS3Endpoint(data.s3Endpoint || data.S3_ENDPOINT || "");
+          setS3AccessKeyId(data.s3AccessKeyId || data.S3_ACCESS_KEY_ID || "");
+          setS3SecretAccessKey(data.s3SecretAccessKey || data.S3_SECRET_ACCESS_KEY || "");
+          setS3BucketName(data.s3BucketName || data.S3_BUCKET_NAME || "");
+          setS3Region(data.s3Region || data.S3_REGION || "us-east-1");
+          setS3ForcePathStyle(data.s3ForcePathStyle === undefined && data.S3_FORCE_PATH_STYLE === undefined ? true : String(data.s3ForcePathStyle ?? data.S3_FORCE_PATH_STYLE) !== "false");
+          setRedisUrl(data.redisUrl || data.REDIS_URL || "");
+          setAiOutputLanguage(data.aiOutputLanguage || DEFAULT_AI_LANGUAGE);
         }
 
         if (permsRes.ok) {
@@ -148,33 +175,48 @@ export default function AdminSettingsPage() {
   const handleSave = async () => {
     setSaving(true);
     try {
-      const response = await fetch("/api/admin/settings", {
+      const response = await fetch("/api/settings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          currency,
-          merchantId,
-          zarinpalActive,
-          zarinpalSandbox,
-          baleActive,
-          baleUsername,
-          balePassword,
-          melipayamakActive,
-          melipayamakUsername,
-          melipayamakPassword,
-          melipayamakApiKey,
-          melipayamakCallerNumber,
-          melipayamakSmsPatternCode,
-          openrouterApiKey,
-          blobStoreId,
-          blobReadWriteToken,
-          s3Endpoint,
-          s3AccessKeyId,
-          s3SecretAccessKey,
-          s3BucketName,
-          s3Region,
-          s3ForcePathStyle,
-          redisUrl,
+          settings: {
+            currency,
+            merchantId,
+            zarinpalMerchantId: merchantId,
+            zarinpalActive: String(zarinpalActive),
+            zarinpalSandbox: String(zarinpalSandbox),
+            baleActive: String(baleActive),
+            baleUsername,
+            balePassword,
+            baleGatewayPassword: balePassword,
+            melipayamakActive: String(melipayamakActive),
+            melipayamakUsername,
+            melipayamakPassword,
+            melipayamakApiKey,
+            melipayamakCallerNumber,
+            melipayamakSmsPatternCode,
+            openrouterApiKey,
+            OPENROUTER_API_KEY: openrouterApiKey,
+            blobStoreId,
+            BLOB_STORE_ID: blobStoreId,
+            blobReadWriteToken,
+            BLOB_READ_WRITE_TOKEN: blobReadWriteToken,
+            s3Endpoint,
+            S3_ENDPOINT: s3Endpoint,
+            s3AccessKeyId,
+            S3_ACCESS_KEY_ID: s3AccessKeyId,
+            s3SecretAccessKey,
+            S3_SECRET_ACCESS_KEY: s3SecretAccessKey,
+            s3BucketName,
+            S3_BUCKET_NAME: s3BucketName,
+            s3Region,
+            S3_REGION: s3Region,
+            s3ForcePathStyle: String(s3ForcePathStyle),
+            S3_FORCE_PATH_STYLE: String(s3ForcePathStyle),
+            redisUrl,
+            REDIS_URL: redisUrl,
+            aiOutputLanguage,
+          },
         }),
       });
 
@@ -329,14 +371,91 @@ export default function AdminSettingsPage() {
           <CardHeader>
             <div className="flex items-center gap-2">
               <Bot className="h-5 w-5 text-purple-600" />
-              <CardTitle>تنظیمات هوش مصنوعی و OpenRouter</CardTitle>
+              <CardTitle>تنظیمات هوش مصنوعی و تولید خودکار محتوا</CardTitle>
             </div>
             <CardDescription>
-              کلیدهای API برای چت‌بات و پلنر هوش مصنوعی. در صورت خالی بودن از متغیرهای محیطی سیستم استفاده می‌شود.
+              پیکربندی زبان خروجی ایجنت‌های هوش مصنوعی (پلنر، تولید محتوا، سئو و ویزوال) و کلیدهای API.
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
+          <CardContent className="space-y-6">
+            {/* AI Output Language Selection */}
             <div className="space-y-2">
+              <div className="flex items-center gap-2">
+                <Globe className="h-4 w-4 text-purple-500" />
+                <label className="block text-sm font-medium">
+                  زبان خروجی سیستم خودکارسازی و ایجنت‌های هوش مصنوعی (AI Agents Language)
+                </label>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                تمام ایجنت‌های هوش مصنوعی (پلنر هفته، تولید مقاله، ساختار، سئو و پرامپت‌ها) خروجی خود را طبق این زبان تولید خواهند کرد.
+              </p>
+              <div className="max-w-lg">
+                <Popover open={langComboboxOpen} onOpenChange={setLangComboboxOpen}>
+                  <PopoverTrigger asChild>
+                    <Button
+                      variant="outline"
+                      role="combobox"
+                      aria-expanded={langComboboxOpen}
+                      className="w-full justify-between bg-background font-normal"
+                    >
+                      {(() => {
+                        const currentLang = getLanguageByCode(aiOutputLanguage);
+                        return (
+                          <span className="flex items-center gap-2 text-sm">
+                            <span className="text-base">{currentLang.flag}</span>
+                            <span className="font-medium">{currentLang.nativeName}</span>
+                            <span className="text-muted-foreground text-xs">({currentLang.name})</span>
+                          </span>
+                        );
+                      })()}
+                      <ChevronsUpDown className="mr-2 h-4 w-4 shrink-0 opacity-50" />
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
+                    <Command
+                      filter={(value, search) => {
+                        const lang = LANGUAGES.find((l) => l.code === value);
+                        if (!lang) return 0;
+                        const matchStr = `${lang.name} ${lang.nativeName} ${lang.code}`.toLowerCase();
+                        return matchStr.includes(search.toLowerCase()) ? 1 : 0;
+                      }}
+                    >
+                      <CommandInput placeholder="جستجوی زبان بر اساس نام یا کد..." className="h-9" />
+                      <CommandList className="max-h-60">
+                        <CommandEmpty>زبانی با این مشخصات یافت نشد.</CommandEmpty>
+                        <CommandGroup>
+                          {LANGUAGES.map((lang) => (
+                            <CommandItem
+                              key={lang.code}
+                              value={lang.code}
+                              onSelect={(currentValue) => {
+                                setAiOutputLanguage(currentValue || DEFAULT_AI_LANGUAGE);
+                                setLangComboboxOpen(false);
+                              }}
+                              className="flex items-center justify-between cursor-pointer py-2"
+                            >
+                              <div className="flex items-center gap-2">
+                                <span className="text-base">{lang.flag}</span>
+                                <span className="font-medium text-sm">{lang.nativeName}</span>
+                                <span className="text-xs text-muted-foreground">({lang.name})</span>
+                              </div>
+                              <Check
+                                className={cn(
+                                  "h-4 w-4 text-purple-600",
+                                  aiOutputLanguage === lang.code ? "opacity-100" : "opacity-0"
+                                )}
+                              />
+                            </CommandItem>
+                          ))}
+                        </CommandGroup>
+                      </CommandList>
+                    </Command>
+                  </PopoverContent>
+                </Popover>
+              </div>
+            </div>
+
+            <div className="border-t pt-4 space-y-2">
               <label className="block text-sm font-medium">
                 OpenRouter API Key
               </label>

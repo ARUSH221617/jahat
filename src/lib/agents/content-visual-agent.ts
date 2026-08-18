@@ -1,5 +1,6 @@
 import { runBlogTask } from "@/lib/ai/task-router";
 import { db } from "@/lib/db";
+import { compileTemplate, getAiOutputLanguageInfo } from "@/lib/planner";
 
 export interface SectionImageSelection {
   targetSection: string; // The exact heading text (H2, H3, etc.) or distinct anchor paragraph/line in the section
@@ -25,6 +26,7 @@ Your mission is to analyze the complete article content and dynamically identify
 
 Target Topic: {{topic}}
 Primary Keyword: {{primary_keyword}}
+Target Language: {{output_language}} ({{output_language_native}})
 
 Complete Article Content:
 {{content}}
@@ -38,24 +40,25 @@ CRITICAL SELECTION & RESTRAINT RULES:
 Style Guidelines for "imagePrompt":
 - Jahat Brand Color Palette: Deep Blue (#023047), Sky Cyan (#219ebc), Amber Gold (#ffb703)
 - Style: Ultra-clean modern 3D isometric or vector technical diagram, high contrast, clean minimalist background, no distorted text or illegible typography.
+- Language: ALWAYS write "imagePrompt" in detailed ENGLISH so image generation models understand it accurately.
 
 Output strictly a valid JSON array of objects with no markdown code blocks:
 [
   {
     "targetSection": "Exact heading or distinctive anchor text from the article",
-    "reason": "Clear justification of why this specific section critically needs a visual diagram",
-    "imagePrompt": "Detailed English image generation prompt following Jahat style guidelines",
-    "altText": "Descriptive Persian alt text for SEO and accessibility"
+    "reason": "Clear justification in {{output_language}} of why this specific section critically needs a visual diagram",
+    "imagePrompt": "Detailed English image generation prompt following Jahat style guidelines (MUST be in English)",
+    "altText": "Descriptive alt text in {{output_language}} for SEO and accessibility"
   }
 ]`;
 
-export function compileTemplate(template: string, vars: Record<string, string>): string {
-  let result = template;
-  for (const [key, value] of Object.entries(vars)) {
-    const regex = new RegExp(`{{\\s*${key}\\s*}}`, "g");
-    result = result.replace(regex, () => value ?? "");
-  }
-  return result;
+function escapeHtmlAttr(str: string): string {
+  return str
+    .replace(/&/g, "&amp;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
 }
 
 /**
@@ -85,22 +88,32 @@ export async function runContentVisualEnhancer({
     console.warn("Failed to query Content-Visual-Enhancer preset, using default fallback:", e);
   }
 
-  // 2. Compile prompt with all content and variables
-  const compiledPrompt = compileTemplate(systemPrompt, {
-    topic,
-    primary_keyword: primaryKeyword,
-    content,
-  });
+  // 2. Load configured AI Output Language and compile prompt
+  const langInfo = await getAiOutputLanguageInfo();
+
+  const compiledPrompt =
+    compileTemplate(systemPrompt, {
+      topic,
+      primary_keyword: primaryKeyword,
+      content,
+      output_language: langInfo.langName,
+      output_language_native: langInfo.nativeName,
+      output_language_code: langInfo.langCode,
+    }) +
+    `\n\n**LANGUAGE INSTRUCTION:** Write the "reason" and "altText" in ${langInfo.langName} (${langInfo.nativeName}). However, write "imagePrompt" strictly in ENGLISH for AI image diffusion models.`;
 
   // 3. Run LLM Agent to dynamically detect sections needing visuals and craft prompts
   let selectedItems: SectionImageSelection[] = [];
   try {
     const rawResult = await runBlogTask("content_visual_enhancer", compiledPrompt);
     if (rawResult) {
-      const cleanJson = rawResult
-        .replace(/```json/gi, "")
-        .replace(/```/g, "")
-        .trim();
+      let cleanJson = rawResult.trim();
+      if (cleanJson.startsWith("```")) {
+        cleanJson = cleanJson
+          .replace(/^```(?:json)?\s*\n?/i, "")
+          .replace(/\n?```\s*$/i, "")
+          .trim();
+      }
       const parsed = JSON.parse(cleanJson);
       if (Array.isArray(parsed)) {
         selectedItems = parsed;
@@ -117,23 +130,33 @@ export async function runContentVisualEnhancer({
     return { enhancedContent: content, insertedCount: 0, selectedSections: [] };
   }
 
-  // 4. Generate Images for Dynamically Identified Sections
-  const successfulImages: Array<{ targetSection: string; imageUrl: string; altText: string }> = [];
+  // 4. Generate Images for Dynamically Identified Sections (in parallel for efficiency)
+  const validItems = selectedItems
+    .map((item) => ({
+      target: (item.targetSection || (item as any).h2 || (item as any).section || "").trim(),
+      imagePrompt: item.imagePrompt?.trim() || "",
+      altText: (item.altText?.trim() || item.targetSection || "").trim(),
+    }))
+    .filter((item) => item.target && item.imagePrompt);
 
-  for (const item of selectedItems) {
-    const target = item.targetSection || (item as any).h2 || (item as any).section;
-    if (!target || !item.imagePrompt) continue;
-    try {
+  const imageResults = await Promise.allSettled(
+    validItems.map(async (item) => {
       const imageUrl = await runBlogTask("image_gen", item.imagePrompt);
-      if (imageUrl) {
-        successfulImages.push({
-          targetSection: target.trim(),
-          imageUrl,
-          altText: item.altText?.trim() || target.trim(),
-        });
-      }
-    } catch (imgError) {
-      console.warn(`[ContentVisualEnhancer] Image generation failed for section "${target}":`, imgError);
+      if (!imageUrl) throw new Error("Image generation returned empty URL");
+      return {
+        targetSection: item.target,
+        imageUrl,
+        altText: item.altText,
+      };
+    })
+  );
+
+  const successfulImages: Array<{ targetSection: string; imageUrl: string; altText: string }> = [];
+  for (const res of imageResults) {
+    if (res.status === "fulfilled" && res.value) {
+      successfulImages.push(res.value);
+    } else if (res.status === "rejected") {
+      console.warn("[ContentVisualEnhancer] Image generation failed for a section:", res.reason);
     }
   }
 
@@ -147,27 +170,30 @@ export async function runContentVisualEnhancer({
 
   for (const item of successfulImages) {
     const cleanTargetText = item.targetSection.replace(/[#*`_\[\]()]/g, "").trim();
-    const figureHtml = `\n\n<figure class="my-6 text-center">\n  <img src="${item.imageUrl}" alt="${item.altText}" class="rounded-xl mx-auto shadow-md max-h-96 w-full object-cover" />\n  <figcaption class="text-xs text-muted-foreground mt-2">${item.altText}</figcaption>\n</figure>\n`;
+    const safeAlt = escapeHtmlAttr(item.altText);
+    const figureHtml = `\n\n<figure class="my-6 text-center">\n  <img src="${item.imageUrl}" alt="${safeAlt}" class="rounded-xl mx-auto shadow-md max-h-96 w-full object-cover" />\n  <figcaption class="text-xs text-muted-foreground mt-2">${safeAlt}</figcaption>\n</figure>\n`;
 
     // Attempt 1: Match Markdown Heading (#, ##, ###, ####)
-    const mdRegex = new RegExp(`(^#{1,6}\\s+.*${escapeRegExp(cleanTargetText)}.*$)`, "gim");
-    if (mdRegex.test(modifiedContent)) {
-      modifiedContent = modifiedContent.replace(mdRegex, `$1${figureHtml}`);
+    const mdRegex = new RegExp(`(^#{1,6}\\s+.*${escapeRegExp(cleanTargetText)}.*$)`, "im");
+    const match = modifiedContent.match(mdRegex);
+    if (match) {
+      modifiedContent = modifiedContent.replace(mdRegex, () => `${match[0]}${figureHtml}`);
       insertedSections.push(item.targetSection);
       continue;
     }
 
     // Attempt 2: Match HTML Heading (<h1>, <h2>, <h3>, <h4>)
-    const htmlRegex = new RegExp(`(<h[1-6][^>]*>.*${escapeRegExp(cleanTargetText)}.*<\\/h[1-6]>)`, "gim");
-    if (htmlRegex.test(modifiedContent)) {
-      modifiedContent = modifiedContent.replace(htmlRegex, `$1${figureHtml}`);
+    const htmlRegex = new RegExp(`(<h[1-6][^>]*>.*${escapeRegExp(cleanTargetText)}.*<\\/h[1-6]>)`, "im");
+    const htmlMatch = modifiedContent.match(htmlRegex);
+    if (htmlMatch) {
+      modifiedContent = modifiedContent.replace(htmlRegex, () => `${htmlMatch[0]}${figureHtml}`);
       insertedSections.push(item.targetSection);
       continue;
     }
 
     // Attempt 3: Match Exact Target Paragraph or Anchor Text
     if (modifiedContent.includes(item.targetSection)) {
-      modifiedContent = modifiedContent.replace(item.targetSection, `${item.targetSection}${figureHtml}`);
+      modifiedContent = modifiedContent.replace(item.targetSection, () => `${item.targetSection}${figureHtml}`);
       insertedSections.push(item.targetSection);
     }
   }

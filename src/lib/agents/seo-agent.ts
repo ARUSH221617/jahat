@@ -1,29 +1,29 @@
 import { runBlogTask } from '../ai/task-router';
 import { db } from '../db';
 import { normalizeMarkdown } from '../markdown/normalize-markdown';
-import { compileTemplate } from '../planner';
+import { compileTemplate, getAiOutputLanguageInfo } from '../planner';
 
 const DEFAULT_SEO_SYSTEM_PROMPT = `You are an expert SEO auditor, technical copywriter, and meta-content strategist for Jahat.
 Given a draft blog post and a primary keyword, evaluate it against a 100-point rubric considering:
-- Readability & Persian fluency
+- Readability, grammar, and natural fluency in the target language ({{output_language}})
 - Search intent & title relevance
 - LSI keyword distribution & heading hierarchy (H1, H2, H3)
-- Compelling hook excerpt for search engine results and social previews (120-160 characters)
+- Compelling hook excerpt for search engine results and social previews (120-160 characters) in {{output_language}}
 - Structured metadata (JSON-LD Article / FAQPage)
 
 CRITICAL PRESERVATION & SAFETY RULES:
 1. Zero Modification of Widgets: You MUST preserve all \`\`\`mermaid diagrams, \`\`\`math blocks, :::tip/:::note/:::warning callouts, and GFM markdown tables verbatim. NEVER delete, simplify, un-fence, or corrupt them.
 2. No Backslash Escaping: Do NOT backslash-escape brackets (\\[, \\]), colons (\\:::), underscores (\\_), or equals (\\=).
 3. JSON-LD output must be valid Schema.org JSON string without markdown code fences.
-4. Excerpt: Generate a standalone, compelling, high-CTR Persian excerpt summarizing the core value of the article (between 120 and 160 characters). Do NOT simply cut the first sentence.
+4. Excerpt: Generate a standalone, compelling, high-CTR excerpt in {{output_language}} summarizing the core value of the article (between 120 and 160 characters). Do NOT simply cut the first sentence.
 
 Return a JSON object in this exact format:
 {
   "score": number, // 0-100
-  "excerpt": "Compelling 120-160 character Persian summary for SEO meta description and post card",
-  "critique": "Detailed feedback on what to improve",
+  "excerpt": "Compelling 120-160 character summary in {{output_language}} for SEO meta description and post card",
+  "critique": "Detailed feedback on what to improve in {{output_language}}",
   "jsonLd": "The JSON-LD schema for this article (Article / FAQPage) as a string",
-  "optimizedContent": "The rewritten content based on the critique, if score < 88. Otherwise, the original content."
+  "optimizedContent": "The rewritten content in {{output_language}} based on the critique, if score < 88. Otherwise, the original content."
 }`;
 
 function cleanJsonResponse(raw: string): string {
@@ -43,15 +43,21 @@ export async function runSeoAuditLoop(draftContent: string, primaryKeyword: stri
   let currentJsonLd = '';
   let finalExcerpt = '';
 
+  const langInfo = await getAiOutputLanguageInfo();
+
   // Check if custom preset is configured in database
   const customPreset = await db.promptPreset.findUnique({
     where: { pattern: "SEO-Audit" },
   });
 
   const rawSystemPrompt = customPreset?.systemPrompt || DEFAULT_SEO_SYSTEM_PROMPT;
-  const systemPrompt = compileTemplate(rawSystemPrompt, {
-    primary_keyword: primaryKeyword,
-  });
+  const systemPrompt =
+    compileTemplate(rawSystemPrompt, {
+      primary_keyword: primaryKeyword,
+      output_language: langInfo.langName,
+      output_language_native: langInfo.nativeName,
+      output_language_code: langInfo.langCode,
+    }) + langInfo.instruction;
 
   while (iterations < MAX_ITERATIONS) {
     const prompt = `Primary Keyword: ${primaryKeyword}\n\nDraft Content:\n${currentContent}`;

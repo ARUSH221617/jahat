@@ -2,6 +2,7 @@ import { getMyProvider } from "@/lib/ai/providers";
 import { generateText } from "ai";
 import { saveChat, saveMessages } from "@/lib/db/queries";
 import { generateUUID } from "@/lib/utils";
+import { getAiOutputLanguageInfo } from "@/lib/planner";
 
 export async function POST(req: Request) {
   const userRole = (req.headers.get("x-user-role") || "").toUpperCase();
@@ -32,6 +33,7 @@ export async function POST(req: Request) {
   try {
     const provider = await getMyProvider();
     const model = provider.languageModel("agent");
+    const langInfo = await getAiOutputLanguageInfo();
 
     if (type === "form") {
       if (!fields || !Array.isArray(fields)) {
@@ -49,8 +51,8 @@ ${JSON.stringify(currentValues || {}, null, 2)}
 
 Return a JSON object containing keys corresponding to the field names.
 Requirements:
-1. All generated text content (such as title, description, excerpt, content, role, name, subject, etc.) MUST be in Persian (fa) unless explicitly asked otherwise, because the website target language is Persian.
-2. Slugs must be valid URL slugs (using lowercase English letters, numbers, and dashes. Persian characters in slugs are also fine, but standard slugs are preferred).
+1. All generated text content (such as title, description, excerpt, content, role, name, subject, etc.) MUST be in ${langInfo.langName} (${langInfo.nativeName}, code: ${langInfo.langCode}) unless explicitly asked otherwise.
+2. Slugs must be valid URL slugs (using lowercase English letters, numbers, and dashes. Native characters in slugs are also fine, but standard slugs are preferred).
 3. Number fields must be numbers or numerical strings.
 4. Switch fields must be booleans.
 5. Relation fields (relation, relation-badges, select): If options are available in the field definitions, select one or more appropriate option IDs/values from them. If no options are specified, return an empty string or array.
@@ -143,7 +145,7 @@ ${JSON.stringify(currentValues || {}, null, 2)}
 
 Return ONLY the generated value for this field.
 Requirements:
-1. The generated text must be in Persian (fa) unless explicitly asked otherwise.
+1. The generated text must be in ${langInfo.langName} (${langInfo.nativeName}, code: ${langInfo.langCode}) unless explicitly asked otherwise.
 2. For image fields, output a detailed, clear prompt description of what the image should be (e.g. "A professional photo of a computer science teacher at a whiteboard, realistic style").
 3. Do not wrap the response in quotes or additional explanation. Return the raw value directly (e.g. if it is a number, return the number; if text, return the raw text; if switch, return true or false).`;
 
