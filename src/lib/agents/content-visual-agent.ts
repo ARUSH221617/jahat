@@ -38,16 +38,17 @@ CRITICAL SELECTION & RESTRAINT RULES:
 4. TARGET IDENTIFICATION: In "targetSection", provide the exact heading (H2, H3, etc.) or prominent opening sentence of the section where the visual must be placed.
 
 Style Guidelines for "imagePrompt":
+- Aspect Ratio & Composition: STRICT 16:9 widescreen horizontal format (e.g. "16:9 widescreen layout, horizontal composition"). NEVER request square (1:1) or vertical (9:16) aspect ratios.
 - Jahat Brand Color Palette: Deep Blue (#023047), Sky Cyan (#219ebc), Amber Gold (#ffb703)
 - Style: Ultra-clean modern 3D isometric or vector technical diagram, high contrast, clean minimalist background, no distorted text or illegible typography.
-- Language: ALWAYS write "imagePrompt" in detailed ENGLISH so image generation models understand it accurately.
+- Language: ALWAYS write "imagePrompt" in detailed ENGLISH so image generation models understand it accurately. Include "16:9 widescreen ratio" in every prompt.
 
 Output strictly a valid JSON array of objects with no markdown code blocks:
 [
   {
     "targetSection": "Exact heading or distinctive anchor text from the article",
     "reason": "Clear justification in {{output_language}} of why this specific section critically needs a visual diagram",
-    "imagePrompt": "Detailed English image generation prompt following Jahat style guidelines (MUST be in English)",
+    "imagePrompt": "Detailed English image generation prompt following Jahat style guidelines with 16:9 widescreen aspect ratio (MUST be in English)",
     "altText": "Descriptive alt text in {{output_language}} for SEO and accessibility"
   }
 ]`;
@@ -100,7 +101,7 @@ export async function runContentVisualEnhancer({
       output_language_native: langInfo.nativeName,
       output_language_code: langInfo.langCode,
     }) +
-    `\n\n**LANGUAGE INSTRUCTION:** Write the "reason" and "altText" in ${langInfo.langName} (${langInfo.nativeName}). However, write "imagePrompt" strictly in ENGLISH for AI image diffusion models.`;
+    `\n\n**CRITICAL INSTRUCTIONS:**\n1. Write the "reason" and "altText" in ${langInfo.langName} (${langInfo.nativeName}).\n2. Write "imagePrompt" strictly in ENGLISH for AI image diffusion models.\n3. Every "imagePrompt" MUST enforce a 16:9 widescreen horizontal aspect ratio (include "16:9 widescreen ratio, horizontal composition").`;
 
   // 3. Run LLM Agent to dynamically detect sections needing visuals and craft prompts
   let selectedItems: SectionImageSelection[] = [];
@@ -130,13 +131,19 @@ export async function runContentVisualEnhancer({
     return { enhancedContent: content, insertedCount: 0, selectedSections: [] };
   }
 
-  // 4. Generate Images for Dynamically Identified Sections (in parallel for efficiency)
+  // 4. Generate Images for Dynamically Identified Sections (in parallel for efficiency with 16:9 aspect ratio)
   const validItems = selectedItems
-    .map((item) => ({
-      target: (item.targetSection || (item as any).h2 || (item as any).section || "").trim(),
-      imagePrompt: item.imagePrompt?.trim() || "",
-      altText: (item.altText?.trim() || item.targetSection || "").trim(),
-    }))
+    .map((item) => {
+      let promptText = item.imagePrompt?.trim() || "";
+      if (promptText && !promptText.toLowerCase().includes("16:9") && !promptText.toLowerCase().includes("widescreen")) {
+        promptText += ", 16:9 widescreen aspect ratio, horizontal composition";
+      }
+      return {
+        target: (item.targetSection || (item as any).h2 || (item as any).section || "").trim(),
+        imagePrompt: promptText,
+        altText: (item.altText?.trim() || item.targetSection || "").trim(),
+      };
+    })
     .filter((item) => item.target && item.imagePrompt);
 
   const imageResults = await Promise.allSettled(

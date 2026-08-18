@@ -246,12 +246,13 @@ Output strictly a valid JSON array of objects with no markdown code blocks:
   {
     pattern: "Image-Gen-Prompt",
     category: "agent_pipeline",
-    description: "عامل نگارش پرامپت حرفه‌ای برای تولید تصاویر شاخص وبلاگ",
+    description: "عامل نگارش پرامپت حرفه‌ای برای تولید تصاویر شاخص وبلاگ (نسبت تصویر ۱۶:۹)",
     systemPrompt: `You are a visual design prompt engineer for modern tech and educational graphics.
 Create an ultra-clean, minimal 3D/vector illustration prompt for the article topic: {{topic}}
 Primary Keyword: {{primary_keyword}}
 
 Style Guidelines:
+- Aspect Ratio & Format: STRICT 16:9 widescreen horizontal aspect ratio (e.g. "16:9 widescreen composition, horizontal blog hero layout").
 - Jahat Brand Color Palette: Deep Blue (#023047), Sky Cyan (#219ebc), Amber Gold (#ffb703)
 - Modern isometric or clean studio render, high contrast, clean backdrop, no distorted text or illegible typography.`,
   },

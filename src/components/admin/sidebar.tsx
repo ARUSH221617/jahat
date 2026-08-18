@@ -208,6 +208,20 @@ export function Sidebar({ className, isCollapsed = false, toggleCollapse }: Side
       groupLabel: "سیستم و هوش مصنوعی",
       items: [
         {
+          label: "رصدخانه فرایندها",
+          icon: BrainCircuit,
+          href: "/admin/ai/runs",
+          active: pathname.startsWith("/admin/ai/runs"),
+          perm: null as string | null,
+        },
+        {
+          label: "هوش و استراتژی محتوا",
+          icon: LayoutDashboard,
+          href: "/admin/blog/intelligence",
+          active: pathname.startsWith("/admin/blog/intelligence"),
+          perm: null as string | null,
+        },
+        {
           label: "پلنر تولید محتوا",
           icon: Calendar,
           href: "/admin/planner",

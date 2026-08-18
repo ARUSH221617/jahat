@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import { notFound } from "next/navigation";
 import { BlogPostEditor } from "@/components/admin/blog/blog-post-editor";
+import { AiReviewCockpitHeader } from "@/components/admin/blog/ai-review-cockpit-header";
 
 export default async function BlogActionReviewPage(props: {
   params: Promise<{ id: string }>;
@@ -19,6 +20,52 @@ export default async function BlogActionReviewPage(props: {
   }
 
   const actionData: any = postAction.data || {};
+
+  // Fetch AI Generation Run if linked
+  let aiData: any = null;
+  const generationRunId = actionData.generationRunId;
+  const scheduledPostId = actionData.scheduledPostId;
+
+  if (generationRunId || scheduledPostId) {
+    const run = await db.generationRun.findFirst({
+      where: generationRunId
+        ? { id: generationRunId }
+        : { scheduledPostId },
+      include: {
+        sources: true,
+        claimVerifications: true,
+        qualityEvaluations: { orderBy: { createdAt: "desc" }, take: 1 },
+      },
+    });
+
+    if (run) {
+      const q = run.qualityEvaluations[0];
+      aiData = {
+        runId: run.id,
+        quality: q
+          ? {
+              overall: Math.round(q.overall),
+              accuracy: Math.round(q.accuracy),
+              searchIntent: Math.round(q.searchIntent),
+              brandCompliance: Math.round(q.brandCompliance),
+              citationQuality: Math.round(q.citationQuality),
+              originality: Math.round(q.originality),
+              semanticCoverage: Math.round(q.semanticCoverage),
+            }
+          : null,
+        sourcesCount: run.sources.length,
+        claimsCount: run.claimVerifications.length,
+        unverifiedClaimsCount: run.claimVerifications.filter(
+          (c) => c.status === "UNVERIFIED"
+        ).length,
+        contradictedClaimsCount: run.claimVerifications.filter(
+          (c) => c.status === "CONTRADICTED"
+        ).length,
+        totalCost: run.totalCost,
+        totalTokens: run.inputTokens + run.outputTokens,
+      };
+    }
+  }
 
   let originalPost: any = null;
   if (postAction.postId) {
@@ -64,18 +111,26 @@ export default async function BlogActionReviewPage(props: {
   };
 
   return (
-    <BlogPostEditor
-      initialPost={formattedProposedPost}
-      isNew={false}
-      actionReview={{
-        actionId: postAction.id,
-        actionType: postAction.action as "CREATE" | "EDIT",
-        status: postAction.status as "PENDING" | "APPROVED" | "REJECTED",
-        user: postAction.user,
-        createdAt: postAction.createdAt.toISOString(),
-        isAiGenerated: !!actionData.isAiGenerated,
-        originalPost: originalPost,
-      }}
-    />
+    <div className="space-y-6">
+      {aiData && (
+        <div className="p-4 md:p-6 pb-0 max-w-7xl mx-auto">
+          <AiReviewCockpitHeader aiData={aiData} />
+        </div>
+      )}
+
+      <BlogPostEditor
+        initialPost={formattedProposedPost}
+        isNew={false}
+        actionReview={{
+          actionId: postAction.id,
+          actionType: postAction.action as "CREATE" | "EDIT",
+          status: postAction.status as "PENDING" | "APPROVED" | "REJECTED",
+          user: postAction.user,
+          createdAt: postAction.createdAt.toISOString(),
+          isAiGenerated: !!actionData.isAiGenerated,
+          originalPost: originalPost,
+        }}
+      />
+    </div>
   );
 }

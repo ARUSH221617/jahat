@@ -27,6 +27,13 @@ export async function generateImage(optionsOrPrompt: string | GenerateImageOptio
     ? { prompt: optionsOrPrompt }
     : optionsOrPrompt;
 
+  // Enforce 16:9 widescreen composition and keywords in prompt if not already present
+  let enhancedPrompt = opts.prompt.trim();
+  const lowerPrompt = enhancedPrompt.toLowerCase();
+  if (!lowerPrompt.includes("16:9") && !lowerPrompt.includes("widescreen") && !lowerPrompt.includes("aspect ratio")) {
+    enhancedPrompt += ", wide horizontal composition, 16:9 aspect ratio, widescreen blog layout";
+  }
+
   // 1. Get model routing config for image_gen
   const routingConfig = await db.modelRoutingConfig.findUnique({
     where: { taskName: "image_gen" },
@@ -65,7 +72,7 @@ export async function generateImage(optionsOrPrompt: string | GenerateImageOptio
         },
         body: JSON.stringify({
           model,
-          prompt: opts.prompt,
+          prompt: enhancedPrompt,
           n: opts.n ?? 1,
           size: opts.size ?? "auto",
           quality: opts.quality ?? "auto",

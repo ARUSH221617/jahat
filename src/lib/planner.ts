@@ -1,11 +1,24 @@
-import { runBlogTask } from "@/lib/ai/task-router";
-import { runSeoAuditLoop } from "@/lib/agents/seo-agent";
+import { runBlogTask, runBlogTaskWithMetrics } from "@/lib/ai/task-router";
 import { runContentVisualEnhancer } from "@/lib/agents/content-visual-agent";
 import { publishToCms } from "@/lib/cms/publisher";
 import { db } from "@/lib/db";
 import { parseEditorialPlan } from "@/lib/planner-parser";
 import { getSetting } from "@/lib/settings";
 import { DEFAULT_AI_LANGUAGE, getLanguageByCode } from "@/lib/languages";
+
+// Blog Intelligence v2 Modules
+import { createGenerationRun, completeRun, failRun, cancelRun } from "./ai/blog/orchestrator/run-manager";
+import { executeWorkflowStep } from "./ai/blog/orchestrator/idempotency";
+import { analyzeSearchIntent } from "./ai/blog/intent/analyzer";
+import { detectCannibalization } from "./ai/blog/cannibalization/detector";
+import { conductDeepResearch } from "./ai/blog/research/agent";
+import { verifyArticleFacts } from "./ai/blog/fact-check/verifier";
+import { extractAndLinkEntities } from "./ai/blog/knowledge-graph/extractor";
+import { placeSmartMentions } from "./ai/blog/mentions/smart-linker";
+import { evaluateContentQuality } from "./ai/blog/quality/evaluator";
+import { runSemanticSeoAudit } from "./ai/blog/seo/semantic-evaluator";
+import { validateAndHealMdx } from "./ai/blog/mdx-validation/validator";
+import { getPlannerPerformanceFeedback } from "./ai/blog/performance/feedback";
 
 /**
  * Helper to fetch configured AI Output Language and build formatting directive
@@ -53,8 +66,15 @@ export function compileTemplate(template: string, vars: Record<string, string>):
 
 export async function generateWeeklyEditorialPlan(): Promise<number> {
   const langInfo = await getAiOutputLanguageInfo();
+  const performanceFeedback = await getPlannerPerformanceFeedback();
 
   const defaultPlannerPrompt = `Act as an expert content strategist. Generate a 7-day editorial calendar with 1 blog post per day for the coming week.
+High Performing Topic Insights from Analytics:
+{{strong_topics}}
+
+High Converting Topics:
+{{conversion_topics}}
+
 For each post provide:
 - title
 - topic (a brief description of what it covers)
@@ -73,6 +93,8 @@ Output strictly as a JSON array of objects with these keys: title, topic, primar
       target_audience: isPersian
         ? "دانش‌پذیران، دانش‌آموزان و والدین"
         : `Students, learners, and professionals seeking ${langInfo.langName} educational content`,
+      strong_topics: performanceFeedback.strongTopics.join(", "),
+      conversion_topics: performanceFeedback.highConversionTopics.join(", "),
       output_language: langInfo.langName,
       output_language_native: langInfo.nativeName,
       output_language_code: langInfo.langCode,
@@ -168,197 +190,403 @@ Return exactly one JSON object with these keys: title, topic, primaryKeyword.`;
   }
 }
 
-export async function publishScheduledPost(postId: string) {
+/**
+ * End-to-End Autonomous Blog Intelligence v2 Pipeline (PRD §4)
+ * Orchestrated with durability, idempotency, live event tracking, and quality gates.
+ */
+export async function publishScheduledPost(
+  postId: string,
+  options?: { runId?: string; forceRerun?: boolean }
+) {
   const post = await db.scheduledPost.findUnique({ where: { id: postId } });
   if (!post) throw new Error("پست برنامه‌ریزی‌شده پیدا نشد.");
   if (post.status === "PUBLISHED") {
     throw new Error("این پست قبلاً منتشر شده است.");
   }
-  if (post.status === "GENERATING") {
-    throw new Error("این پست هم‌اکنون در حال تولید است.");
-  }
 
+  // Atomically claim generation status
   const claim = await db.scheduledPost.updateMany({
-    where: { id: postId, status: { in: ["PENDING", "FAILED", "WAITING_APPROVAL"] } },
+    where: { id: postId, status: { in: ["PENDING", "FAILED", "WAITING_APPROVAL", "GENERATING"] } },
     data: { status: "GENERATING" },
   });
   if (claim.count === 0) {
     throw new Error("این پست برای انتشار در دسترس نیست.");
   }
 
+  // 1. Create or resume GenerationRun (PRD §5, §10)
+  let runId = options?.runId;
+  if (!runId) {
+    const run = await createGenerationRun({
+      type: "SCHEDULED",
+      triggerSource: "cron",
+      scheduledPostId: postId,
+      topic: post.topic,
+      title: post.title,
+    });
+    runId = run.id;
+  }
+
   try {
     const langInfo = await getAiOutputLanguageInfo();
-
-    // 1. Fetch Outline Preset & Generate Outline
-    const defaultOutlinePrompt = `Create a structured, engaging outline for blog topic: {{topic}}
-Primary Keyword: {{primary_keyword}}`;
-    const outlinePreset = await getPresetPrompt("Outline-Generator", defaultOutlinePrompt);
     const isPersian = langInfo.langCode === "fa";
-    const outlinePrompt =
-      compileTemplate(outlinePreset, {
-        topic: post.topic,
-        primary_keyword: post.primaryKeyword,
-        target_audience: isPersian
-          ? "دانش‌آموزان و فراگیران"
-          : `Students, learners, and readers interested in ${langInfo.langName} educational content`,
-        brand_voice: isPersian
-          ? "حرفه‌ای، آموزشی، صمیمی و انگیزشی"
-          : "Professional, educational, engaging, and motivating",
-        output_language: langInfo.langName,
-        output_language_native: langInfo.nativeName,
-        output_language_code: langInfo.langCode,
-      }) + langInfo.instruction;
 
-    const outline = await runBlogTask("lightweight_outline", outlinePrompt);
-    if (!outline) throw new Error("تولید ساختار مقاله ناموفق بود.");
+    // Step 1: Search Intent Analysis (PRD §16)
+    const intentResult = await executeWorkflowStep({
+      runId,
+      stepKey: "search_intent",
+      input: { topic: post.topic, primaryKeyword: post.primaryKeyword, language: langInfo.langName },
+      fn: async (context, input) => analyzeSearchIntent(context, input),
+      forceRerun: options?.forceRerun,
+    });
 
-    // 2. Fetch Brand Memory Context (RAG)
-    let brandContext = "";
-    try {
-      const memories = await db.brandMemory.findMany({
-        take: 3,
-        orderBy: { updatedAt: "desc" },
+    // Step 2: Cannibalization Detection (PRD §17)
+    const cannibalizationResult = await executeWorkflowStep({
+      runId,
+      stepKey: "cannibalization",
+      input: { topic: post.topic, primaryKeyword: post.primaryKeyword },
+      fn: async (context, input) => detectCannibalization(context, input),
+      forceRerun: options?.forceRerun,
+    });
+
+    if (cannibalizationResult.decision === "SKIP") {
+      await cancelRun(runId, `لغو به دلیل هم‌پوشانی کامل با مقاله موجود: ${cannibalizationResult.reason}`);
+      await db.scheduledPost.update({
+        where: { id: postId },
+        data: { status: "FAILED" },
       });
-      brandContext = memories.map((m) => `[${m.title}]: ${m.content}`).join("\n");
-    } catch (e) {}
+      return { postId, status: "CANCELLED", reason: cannibalizationResult.reason };
+    }
 
-    // 3. Fetch Content Expansion Preset & Generate Draft
-    const defaultExpansionPrompt = `You are an elite technical educator, instructional designer, and copywriter for Jahat.
-Write an in-depth, authoritative, and engaging long-form article based on this outline:
-{{outline}}
+    // Step 3: Deep Web Research & Evidence Pack (PRD §12, §13)
+    const evidencePack = await executeWorkflowStep({
+      runId,
+      stepKey: "research",
+      input: {
+        topic: post.topic,
+        primaryKeyword: post.primaryKeyword,
+        intent: intentResult,
+        language: langInfo.langName,
+      },
+      fn: async (context, input) => conductDeepResearch(context, input),
+      forceRerun: options?.forceRerun,
+    });
 
-Topic: {{topic}}
+    // Step 4: Outline Architecture
+    const outline = await executeWorkflowStep({
+      runId,
+      stepKey: "outline",
+      input: { post, intentResult, evidencePack, langInfo },
+      fn: async (context, { post, intentResult, evidencePack, langInfo }) => {
+        await context.emitProgress(30, "طراحی سرفصل‌های جامع و نقشه راه یادگیری مقاله...");
+        const defaultOutlinePrompt = `Create a structured, engaging outline for blog topic: {{topic}}
 Primary Keyword: {{primary_keyword}}
-Secondary Keywords: {{secondary_keywords}}
-Brand Voice: {{brand_voice}}
-Brand Memory Context: {{brand_memory_context}}
+Search Intent: ${intentResult.primaryIntent}
+Recommended Angle: ${intentResult.recommendedAngle}`;
 
-CRITICAL MDX WIDGET & SYNTAX RULES:
-1. Mermaid Diagrams: ALWAYS enclose diagrams in triple backticks with 'mermaid' tag (\`\`\`mermaid ... \`\`\`). NEVER output bare 'mermaid'.
-   - Use 'graph TD' / 'flowchart TD' for workflows, conversion funnels, and step-by-step journeys.
-   - SUBGRAPH SYNTAX RULE: Subgraphs MUST have an alphanumeric ID followed by a quoted label in square brackets: \`subgraph step1 ["Label Text"]\` ... \`end\`. NEVER use spaces or raw non-ASCII text directly after \`subgraph\` without ID and quotes.
-   - NO ASCII/TEXT ARROW FLOWS: NEVER use raw text arrows or code blocks with arrows (e.g. \`[Step 1] \\n ↓ \\n [Step 2]\` or \`->\`). Any sequence, funnel, or step-by-step path MUST be formatted as a valid Mermaid flowchart.
-2. KaTeX Math: ALWAYS enclose equations in triple backticks with 'math' tag (\`\`\`math ... \`\`\`) or inline $...$. NEVER output bare 'math'.
-3. Admonition Callouts: Use :::tip[Title], :::note[Title], :::info[Title], :::warning[Title], :::danger[Title] with exact opening ':::type[Title]' and closing ':::' on single lines.
-4. GFM Markdown Tables: For all tables and comparisons, strictly use standard markdown pipes (| Col 1 | Col 2 |). NEVER use ASCII border boxes (┌, ─, │, └).
-5. Checklists: Use interactive task lists (- [ ] item or - [x] completed).
-6. NO BACKSLASH ESCAPING: Do NOT backslash-escape brackets (\\[, \\]), colons (\\:::), underscores (\\_), or equals (\\=). Write natural markdown.
-
-Ensure fluent, natural prose in the requested language with proper text alignment while keeping diagrams, math, and code blocks strictly LTR.`;
-    const expansionPreset = await getPresetPrompt("Content-Expansion", defaultExpansionPrompt);
-    const expansionPrompt =
-      compileTemplate(expansionPreset, {
-        outline,
-        topic: post.topic,
-        primary_keyword: post.primaryKeyword,
-        secondary_keywords: `${post.primaryKeyword}, guide ${post.primaryKeyword}`,
-        brand_voice: isPersian
-          ? "آموزشی، جذاب، شیوا و عمیق"
-          : "Educational, engaging, eloquent, and comprehensive",
-        brand_memory_context: brandContext || (isPersian ? "لحن آموزشی استاندارد جهت" : "Jahat standard educational tone"),
-        output_language: langInfo.langName,
-        output_language_native: langInfo.nativeName,
-        output_language_code: langInfo.langCode,
-      }) + langInfo.instruction;
-
-    let draftContent = await runBlogTask("content_expansion", expansionPrompt);
-    if (!draftContent) throw new Error("تولید محتوای مقاله ناموفق بود.");
-
-    // 4. Auto-Mention & Internal Linker Agent
-    try {
-      const courses = await db.course.findMany({
-        select: { id: true, title: true, slug: true, shortDescription: true },
-        take: 8,
-      });
-
-      if (courses.length > 0) {
-        const defaultMentionPrompt = `Integrate relevant course recommendations and links naturally into this article if relevant.
-Courses Catalog:
-{{courses_catalog}}
-
-Article Content:
-{{content}}`;
-        const mentionPreset = await getPresetPrompt("Auto-Mention-Linker", defaultMentionPrompt);
-        const catalogStr = courses
-          .map((c) => `- ${c.title} (slug: /courses/${c.slug}): ${c.shortDescription || ""}`)
-          .join("\n");
-
-        const mentionPrompt =
-          compileTemplate(mentionPreset, {
-            courses_catalog: catalogStr,
-            content: draftContent,
+        const outlinePreset = await getPresetPrompt("Outline-Generator", defaultOutlinePrompt);
+        const outlinePrompt =
+          compileTemplate(outlinePreset, {
+            topic: post.topic,
+            primary_keyword: post.primaryKeyword,
+            target_audience: isPersian
+              ? "دانش‌آموزان و فراگیران"
+              : `Students, learners, and readers interested in ${langInfo.langName} educational content`,
+            brand_voice: isPersian
+              ? "حرفه‌ای، آموزشی، صمیمی و انگیزشی"
+              : "Professional, educational, engaging, and motivating",
             output_language: langInfo.langName,
             output_language_native: langInfo.nativeName,
             output_language_code: langInfo.langCode,
           }) + langInfo.instruction;
 
-        const linkedContent = await runBlogTask("content_expansion", mentionPrompt);
-        if (linkedContent && linkedContent.length > 100) {
-          draftContent = linkedContent;
-        }
-      }
-    } catch (mentionErr) {
-      console.warn("Auto-mention step skipped or failed:", mentionErr);
-    }
+        const result = await runBlogTaskWithMetrics({
+          task: "lightweight_outline",
+          prompt: outlinePrompt,
+          runContext: { runId: context.runId, stepKey: context.stepKey },
+        });
 
-    // 5. SEO Audit Loop
-    const seoResult = await runSeoAuditLoop(draftContent, post.primaryKeyword);
-    let postContent = seoResult.refinedContent;
-
-    // 6. Content Visual Enhancer Agent (dynamically detects sections requiring visuals and injects in-content diagrams)
-    try {
-      const visualResult = await runContentVisualEnhancer({
-        content: postContent,
-        topic: post.topic,
-        primaryKeyword: post.primaryKeyword,
-      });
-      if (visualResult?.enhancedContent) {
-        postContent = visualResult.enhancedContent;
-      }
-    } catch (visualErr) {
-      console.warn("Content visual enhancer step skipped or failed:", visualErr);
-    }
-
-    // 7. Hero Image Generation with custom preset prompt
-    const defaultImagePrompt = `Professional blog hero graphic for: {{topic}}, primary keyword: {{primary_keyword}}`;
-    const imagePreset = await getPresetPrompt("Image-Gen-Prompt", defaultImagePrompt);
-    const imagePrompt = compileTemplate(imagePreset, {
-      topic: post.topic,
-      primary_keyword: post.primaryKeyword,
+        return {
+          output: result.content,
+          metrics: {
+            model: result.model,
+            inputTokens: result.inputTokens,
+            outputTokens: result.outputTokens,
+            cost: result.cost,
+          },
+        };
+      },
+      forceRerun: options?.forceRerun,
     });
 
-    const imageUrl = await runBlogTask("image_gen", imagePrompt);
+    // Step 5: Brand Memory Retrieval (RAG)
+    const brandContext = await executeWorkflowStep({
+      runId,
+      stepKey: "brand_memory",
+      input: {},
+      fn: async (context) => {
+        await context.emitProgress(50, "بازیابی اصول لحن و ارزش‌های برند جهت...");
+        try {
+          const memories = await db.brandMemory.findMany({
+            take: 3,
+            orderBy: { updatedAt: "desc" },
+          });
+          const text = memories.map((m) => `[${m.title}]: ${m.content}`).join("\n");
+          return { output: text, metrics: { inputTokens: 0, outputTokens: 0, cost: 0 } };
+        } catch (e) {
+          return { output: "", metrics: { inputTokens: 0, outputTokens: 0, cost: 0 } };
+        }
+      },
+      forceRerun: options?.forceRerun,
+    });
+
+    // Step 6: Content Expansion
+    const rawDraft = await executeWorkflowStep({
+      runId,
+      stepKey: "content_expansion",
+      input: { post, outline, brandContext, evidencePack, langInfo },
+      fn: async (context, { post, outline, brandContext, evidencePack, langInfo }) => {
+        await context.emitProgress(20, "نگارش متن اصلی مقاله، کدهای برنامه، دیاگرام‌ها و مثال‌ها...");
+
+        const defaultExpansionPrompt = `You are an elite technical educator, instructional designer, and copywriter for Jahat.
+Write an in-depth, authoritative, and engaging long-form article based on this outline:
+{{outline}}
+
+Topic: {{topic}}
+Primary Keyword: {{primary_keyword}}
+Brand Voice: {{brand_voice}}
+Brand Memory Context: {{brand_memory_context}}
+
+Evidence Pack Grounding:
+${evidencePack.keyFacts.join("\n")}
+
+CRITICAL MDX WIDGET & SYNTAX RULES:
+1. Mermaid Diagrams: ALWAYS enclose diagrams in triple backticks with 'mermaid' tag (\`\`\`mermaid ... \`\`\`).
+   - SUBGRAPH SYNTAX RULE: Subgraphs MUST have an alphanumeric ID followed by a quoted label: \`subgraph step1 ["Label Text"]\` ... \`end\`.
+   - NO ASCII/TEXT ARROW FLOWS: Use proper Mermaid flowchart TD.
+2. KaTeX Math: Use \`\`\`math ... \`\`\` or inline $...$.
+3. Admonition Callouts: Use :::tip[Title], :::note[Title], :::info[Title], :::warning[Title] on single lines.
+4. GFM Markdown Tables: Use standard pipes (| Col 1 | Col 2 |).
+5. Checklists: Use interactive task lists (- [ ] item).
+6. NO BACKSLASH ESCAPING: Do NOT backslash-escape brackets, colons, underscores, or equals.`;
+
+        const expansionPreset = await getPresetPrompt("Content-Expansion", defaultExpansionPrompt);
+        const expansionPrompt =
+          compileTemplate(expansionPreset, {
+            outline,
+            topic: post.topic,
+            primary_keyword: post.primaryKeyword,
+            brand_voice: isPersian
+              ? "آموزشی، جذاب، شیوا و عمیق"
+              : "Educational, engaging, eloquent, and comprehensive",
+            brand_memory_context: brandContext || "لحن استاندارد آموزشی جهت",
+            output_language: langInfo.langName,
+            output_language_native: langInfo.nativeName,
+            output_language_code: langInfo.langCode,
+          }) + langInfo.instruction;
+
+        const result = await runBlogTaskWithMetrics({
+          task: "content_expansion",
+          prompt: expansionPrompt,
+          complexity: "HIGH",
+          runContext: { runId: context.runId, stepKey: context.stepKey },
+        });
+
+        return {
+          output: result.content,
+          metrics: {
+            model: result.model,
+            inputTokens: result.inputTokens,
+            outputTokens: result.outputTokens,
+            cost: result.cost,
+          },
+        };
+      },
+      forceRerun: options?.forceRerun,
+    });
+
+    // Step 7: Claim Fact Verification Gate (PRD §14, §15)
+    const verificationResult = await executeWorkflowStep({
+      runId,
+      stepKey: "fact_check",
+      input: { content: rawDraft, evidencePack, topic: post.topic, language: langInfo.langName },
+      fn: async (context, input) => verifyArticleFacts(context, input),
+      forceRerun: options?.forceRerun,
+    });
+
+    const verifiedContent = verificationResult.healedContent || rawDraft;
+
+    // Step 8: Entity Knowledge Graph Extraction (PRD §22, §23)
+    await executeWorkflowStep({
+      runId,
+      stepKey: "entity_extraction",
+      input: { content: verifiedContent, topic: post.topic },
+      fn: async (context, input) => extractAndLinkEntities(context, input),
+      forceRerun: options?.forceRerun,
+    });
+
+    // Step 9: Conversion-Aware Smart Mention & Internal Linking (PRD §24, §25)
+    const smartMentionResult = await executeWorkflowStep({
+      runId,
+      stepKey: "smart_mention",
+      input: { content: verifiedContent, topic: post.topic, intent: intentResult, language: langInfo.langName },
+      fn: async (context, input) => placeSmartMentions(context, input),
+      forceRerun: options?.forceRerun,
+    });
+
+    let draftContent = smartMentionResult.linkedContent;
+
+    // Step 10: Multi-Dimensional Quality Evaluation (PRD §18, §19)
+    const qualityResult = await executeWorkflowStep({
+      runId,
+      stepKey: "quality_evaluation",
+      input: { content: draftContent, topic: post.topic, primaryKeyword: post.primaryKeyword, language: langInfo.langName },
+      fn: async (context, input) => evaluateContentQuality(context, input),
+      forceRerun: options?.forceRerun,
+    });
+
+    draftContent = qualityResult.refinedContent || draftContent;
+
+    // Step 11: Semantic SEO Audit Loop (PRD §20, §21)
+    const seoResult = await executeWorkflowStep({
+      runId,
+      stepKey: "semantic_seo",
+      input: { content: draftContent, primaryKeyword: post.primaryKeyword, topic: post.topic },
+      fn: async (context, input) => runSemanticSeoAudit(context, input),
+      forceRerun: options?.forceRerun,
+    });
+
+    let postContent = seoResult.refinedContent || draftContent;
+
+    // Step 12: Content Visual Enhancer
+    postContent = await executeWorkflowStep({
+      runId,
+      stepKey: "visual_enhancement",
+      input: { postContent, topic: post.topic, primaryKeyword: post.primaryKeyword },
+      fn: async (context, { postContent, topic, primaryKeyword }) => {
+        await context.emitProgress(30, "تولید تصاویر بخش‌های مختلف مقاله...");
+        try {
+          const visualResult = await runContentVisualEnhancer({
+            content: postContent,
+            topic,
+            primaryKeyword,
+          });
+          return {
+            output: visualResult?.enhancedContent || postContent,
+            metrics: { inputTokens: 0, outputTokens: 0, cost: 0 },
+          };
+        } catch (e) {
+          return { output: postContent, metrics: { inputTokens: 0, outputTokens: 0, cost: 0 } };
+        }
+      },
+      forceRerun: options?.forceRerun,
+    });
+
+    // Step 13: Hero Image Generation (16:9 Widescreen)
+    const heroImageUrl = await executeWorkflowStep({
+      runId,
+      stepKey: "hero_image",
+      input: { topic: post.topic, primaryKeyword: post.primaryKeyword },
+      fn: async (context, { topic, primaryKeyword }) => {
+        await context.emitProgress(40, "تولید تصویر شاخص افقی ۱۶:۹...");
+        const defaultImagePrompt = `Professional 16:9 widescreen blog hero graphic for: {{topic}}, primary keyword: {{primary_keyword}}, horizontal 16:9 aspect ratio, clean modern educational banner`;
+        const imagePreset = await getPresetPrompt("Image-Gen-Prompt", defaultImagePrompt);
+        let imagePrompt = compileTemplate(imagePreset, {
+          topic,
+          primary_keyword: primaryKeyword,
+        });
+        if (!imagePrompt.toLowerCase().includes("16:9") && !imagePrompt.toLowerCase().includes("widescreen")) {
+          imagePrompt += ", 16:9 widescreen aspect ratio, horizontal blog hero layout";
+        }
+
+        const res = await runBlogTaskWithMetrics({
+          task: "image_gen",
+          prompt: imagePrompt,
+          runContext: { runId: context.runId, stepKey: context.stepKey },
+        });
+
+        return {
+          output: res.content,
+          metrics: {
+            model: res.model,
+            inputTokens: res.inputTokens,
+            outputTokens: res.outputTokens,
+            cost: res.cost,
+          },
+        };
+      },
+      forceRerun: options?.forceRerun,
+    });
+
+    // Step 14: MDX Safety Gate (PRD §62)
+    const mdxResult = await executeWorkflowStep({
+      runId,
+      stepKey: "mdx_validation",
+      input: { content: postContent },
+      fn: async (context, input) => validateAndHealMdx(context, input),
+      forceRerun: options?.forceRerun,
+    });
+
+    postContent = mdxResult.sanitizedContent;
 
     const finalContent = seoResult.jsonLd
       ? `<script type="application/ld+json">\n${seoResult.jsonLd}\n</script>\n\n${postContent}`
       : postContent;
 
-    // Creates a pending PostAction for admin review
-    await publishToCms({
-      title: post.title,
-      content: finalContent,
-      imageUrl: imageUrl || "",
-      jsonLd: seoResult.jsonLd || "",
-      excerpt: seoResult.excerpt || "",
-      scheduledPostId: postId,
+    // Step 15: PostAction CMS Submission
+    const postAction = await executeWorkflowStep({
+      runId,
+      stepKey: "post_action",
+      input: { post, finalContent, heroImageUrl, seoResult, runId },
+      fn: async (context, { post, finalContent, heroImageUrl, seoResult, runId }) => {
+        await context.emitProgress(50, "ثبت پیش‌نویس در صف بررسی تحریریه...");
+        const action = await publishToCms({
+          title: post.title,
+          content: finalContent,
+          imageUrl: heroImageUrl || "",
+          jsonLd: seoResult.jsonLd || "",
+          excerpt: seoResult.excerpt || "",
+          scheduledPostId: postId,
+          runId,
+        });
+
+        return {
+          output: action,
+          metrics: { inputTokens: 0, outputTokens: 0, cost: 0 },
+        };
+      },
+      forceRerun: options?.forceRerun,
     });
 
-    // Update status to WAITING_APPROVAL
+    // Mark ScheduledPost as WAITING_APPROVAL
     await db.scheduledPost.update({
       where: { id: postId },
       data: { status: "WAITING_APPROVAL" },
     });
 
-    return { postId, status: "WAITING_APPROVAL", seoScore: seoResult.finalScore };
-  } catch (error) {
+    // Mark GenerationRun as WAITING_REVIEW (PRD §9)
+    await completeRun(runId, "WAITING_REVIEW", {
+      postActionId: postAction.id,
+      title: post.title,
+    });
+
+    return {
+      postId,
+      status: "WAITING_APPROVAL",
+      runId,
+      qualityScore: qualityResult.overall,
+      seoScore: seoResult.score,
+    };
+  } catch (error: any) {
+    console.error(`[PublishScheduledPost] Error executing workflow for post ${postId}:`, error);
+
+    await failRun(runId, error).catch(() => {});
+
     await db.scheduledPost
       .update({
         where: { id: postId },
         data: { status: "FAILED" },
       })
-      .catch((statusError) => {
-        console.error("Failed to mark scheduled post as failed:", statusError);
-      });
+      .catch(() => {});
 
     throw error;
   }

@@ -84,7 +84,7 @@ export const Mermaid: React.FC<MermaidProps> = ({ chart, children }) => {
   return (
     <div
       ref={containerRef}
-      className="mermaid-diagram flex justify-center my-6 overflow-auto"
+      className="mermaid-diagram flex justify-center my-6 overflow-x-auto max-w-full min-w-0"
       dangerouslySetInnerHTML={{ __html: svgContent }}
     />
   );

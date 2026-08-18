@@ -98,7 +98,7 @@ export default async function BlogPostPage({ params }: PageProps) {
   };
 
   return (
-    <article className="container pt-20 pb-10 lg:pt-24 lg:pb-16 max-w-3xl mx-auto space-y-8">
+    <article className="container px-4 sm:px-6 lg:px-8 pt-20 pb-10 lg:pt-24 lg:pb-16 max-w-3xl mx-auto space-y-8 min-w-0 overflow-hidden">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
@@ -108,18 +108,18 @@ export default async function BlogPostPage({ params }: PageProps) {
         items={[{ label: "وبلاگ", href: "/blog" }, { label: post.title }]}
       />
 
-      <header className="space-y-4">
-        <div className="flex gap-2">
+      <header className="space-y-4 min-w-0">
+        <div className="flex flex-wrap gap-2">
           {post.categories.map((c) => (
             <Link key={c.id} href={`/blog?category=${c.slug}`}>
               <Badge variant="secondary">{c.name}</Badge>
             </Link>
           ))}
         </div>
-        <h1 className="text-4xl font-extrabold tracking-tight lg:text-5xl">
+        <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight break-words">
           {post.title}
         </h1>
-        <div className="flex items-center gap-4 text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-4 text-xs sm:text-sm text-muted-foreground">
           <span>{post.author.name}</span>
           <span>•</span>
           <time dateTime={post.publishedAt?.toISOString()}>
@@ -135,11 +135,11 @@ export default async function BlogPostPage({ params }: PageProps) {
 
       {/* GEO: Key Takeaways / Quick Summary */}
       {post.excerpt && (
-        <section className="bg-muted/50 p-6 rounded-lg border border-primary/20">
-          <h2 className="text-lg font-semibold mb-2 flex items-center gap-2">
+        <section className="bg-muted/50 p-4 sm:p-6 rounded-lg border border-primary/20 break-words">
+          <h2 className="text-base sm:text-lg font-semibold mb-2 flex items-center gap-2">
             💡 نکات کلیدی
           </h2>
-          <p className="text-lg leading-relaxed text-muted-foreground">
+          <p className="text-base sm:text-lg leading-relaxed text-muted-foreground">
             {post.excerpt}
           </p>
         </section>
@@ -155,7 +155,7 @@ export default async function BlogPostPage({ params }: PageProps) {
         </div>
       )}
 
-      <div className="prose prose-lg dark:prose-invert max-w-none">
+      <div className="prose prose-lg dark:prose-invert max-w-none break-words min-w-0 overflow-x-auto">
         <MDXRenderer content={post.content} />
       </div>
 

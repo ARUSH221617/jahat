@@ -2,18 +2,28 @@ import { db } from "../db";
 
 export async function publishToCms({
   title,
+  slug: customSlug,
   content,
   imageUrl,
   jsonLd,
   excerpt,
   scheduledPostId,
+  runId,
+  action = "CREATE",
+  postId,
+  authorRole,
 }: {
   title: string;
+  slug?: string;
   content: string;
-  imageUrl: string;
-  jsonLd: string;
+  imageUrl?: string;
+  jsonLd?: string;
   excerpt?: string;
   scheduledPostId?: string;
+  runId?: string;
+  action?: "CREATE" | "EDIT";
+  postId?: string;
+  authorRole?: string;
 }) {
   // Find or use an agent user or fallback admin user
   let authorUser = await db.user.findFirst({
@@ -51,8 +61,9 @@ export async function publishToCms({
   // Instead of directly publishing, create a PostAction in PENDING status for admin review
   const postAction = await db.postAction.create({
     data: {
-      action: "CREATE",
+      action,
       status: "PENDING",
+      postId: postId || null,
       userId: authorUser.id,
       data: {
         title,
@@ -65,6 +76,7 @@ export async function publishToCms({
         published: false,
         isAiGenerated: true,
         scheduledPostId: scheduledPostId || null,
+        generationRunId: runId || null,
         jsonLd: jsonLd || "",
       },
     },

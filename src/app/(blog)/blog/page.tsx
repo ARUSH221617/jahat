@@ -1,5 +1,12 @@
 import { db } from "@/lib/db";
-import { Card, CardContent, CardFooter, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+} from "@/components/ui/card";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -13,7 +20,8 @@ export const dynamic = "force-dynamic";
 
 export const metadata = {
   title: "وبلاگ - انتقال دانش | جهت",
-  description: "دیدگاه‌ها و مقالات درباره آموزش، فناوری و یادگیری در مؤسسه جهت.",
+  description:
+    "دیدگاه‌ها و مقالات درباره آموزش، فناوری و یادگیری در مؤسسه جهت.",
 };
 
 /**
@@ -94,41 +102,64 @@ export default async function BlogPage({
       ) : (
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {posts.map((post) => (
-            <Card key={post.id} className={cn("flex flex-col h-full hover:shadow-md transition-shadow", post.featuredImage ? "pt-0" : "")}>
-               {/* Image placeholder if needed, or if featuredImage exists */}
-               {post.featuredImage && (
-                  <div className="aspect-video w-full overflow-hidden rounded-t-xl bg-muted">
-                      {/* Using regular img for simplicity or Next Image if configured */}
-                      <img src={post.featuredImage} alt={post.title} className="h-full w-full object-cover" />
-                  </div>
-               )}
-              <CardHeader>
+            <Card
+              key={post.id}
+              className={cn(
+                "flex flex-col h-full hover:shadow-md transition-shadow min-w-0 overflow-hidden",
+                post.featuredImage ? "pt-0" : "",
+              )}
+            >
+              {/* Image placeholder if needed, or if featuredImage exists */}
+              {post.featuredImage && (
+                <div className="aspect-video w-full overflow-hidden rounded-t-xl bg-muted">
+                  {/* Using regular img for simplicity or Next Image if configured */}
+                  <img
+                    src={post.featuredImage}
+                    alt={post.title}
+                    className="h-full w-full object-cover"
+                  />
+                </div>
+              )}
+              <CardHeader className="min-w-0">
                 <div className="flex flex-wrap gap-2 mb-2">
                   {post.categories.slice(0, 2).map((cat) => (
-                     <Badge key={cat.id} variant="outline" className="font-normal">{cat.name}</Badge>
+                    <Badge
+                      key={cat.id}
+                      variant="outline"
+                      className="font-normal truncate max-w-full"
+                    >
+                      {cat.name}
+                    </Badge>
                   ))}
                 </div>
-                <CardTitle className="line-clamp-2 text-xl">
-                  <Link href={`/blog/${post.slug}`} className="hover:underline decoration-accent decoration-2 underline-offset-4">
+                <CardTitle className="line-clamp-2 text-xl wrap-break-word">
+                  <Link
+                    href={`/blog/${post.slug}`}
+                    className="hover:underline decoration-accent decoration-2 underline-offset-4"
+                  >
                     {post.title}
                   </Link>
                 </CardTitle>
-                <CardDescription className="line-clamp-3 mt-2">
+                <CardDescription className="line-clamp-3 mt-2 wrap-break-word">
                   {post.excerpt}
                 </CardDescription>
               </CardHeader>
               <CardContent className="flex-1">
-                 {/* Spacer to push footer down */}
+                {/* Spacer to push footer down */}
               </CardContent>
-              <CardFooter className="text-sm text-muted-foreground justify-between border-t pt-4 mx-6 px-0 mb-0 pb-0">
-                <span>{post.author.name}</span>
-                <div className="flex items-center gap-3">
+              <CardFooter className="text-sm text-muted-foreground justify-between border-t pt-4 mx-6 px-0 mb-0 pb-0 gap-2 flex-wrap sm:flex-nowrap">
+                <span className="truncate max-w-30 sm:max-w-none">
+                  {post.author.name}
+                </span>
+                <div className="flex items-center gap-2 sm:gap-3 shrink-0 text-xs sm:text-sm">
                   <span className="flex items-center gap-1">
                     <Clock className="h-3.5 w-3.5" />
                     {calcReadTime(post.content)}
                   </span>
                   <time dateTime={post.publishedAt?.toISOString()}>
-                    {post.publishedAt ? format(post.publishedAt, "d MMMM yyyy") : ""}
+                    {post.publishedAt
+                      ? format(post.publishedAt, "d MMMM yyyy")
+                      : ""}
                   </time>
                 </div>
               </CardFooter>
@@ -142,7 +173,9 @@ export default async function BlogPage({
         <div className="flex justify-center gap-2 mt-8">
           {pageNum > 1 && (
             <Button variant="outline" asChild>
-              <Link href={`/blog?page=${pageNum - 1}${category ? `&category=${category}` : ""}${search ? `&search=${search}` : ""}`}>
+              <Link
+                href={`/blog?page=${pageNum - 1}${category ? `&category=${category}` : ""}${search ? `&search=${search}` : ""}`}
+              >
                 قبلی
               </Link>
             </Button>
@@ -152,7 +185,9 @@ export default async function BlogPage({
           </Button>
           {pageNum < totalPages && (
             <Button variant="outline" asChild>
-              <Link href={`/blog?page=${pageNum + 1}${category ? `&category=${category}` : ""}${search ? `&search=${search}` : ""}`}>
+              <Link
+                href={`/blog?page=${pageNum + 1}${category ? `&category=${category}` : ""}${search ? `&search=${search}` : ""}`}
+              >
                 بعدی
               </Link>
             </Button>

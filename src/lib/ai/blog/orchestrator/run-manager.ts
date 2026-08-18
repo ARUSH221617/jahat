@@ -1,0 +1,337 @@
+import { db } from "@/lib/db";
+import { Prisma } from "@prisma/client";
+import { emitWorkflowEvent } from "./events";
+import { calculateRunProgress, STEP_ORDER_MAP } from "./weights";
+
+export interface CreateRunOptions {
+  type?: "SCHEDULED" | "MANUAL" | "REBUILD" | "REFRESH";
+  triggerSource?: string;
+  scheduledPostId?: string;
+  postId?: string;
+  topic?: string;
+  title?: string;
+  metadata?: Record<string, any>;
+}
+
+export async function createGenerationRun(options: CreateRunOptions) {
+  const run = await db.generationRun.create({
+    data: {
+      type: options.type || "SCHEDULED",
+      triggerSource: options.triggerSource || "cron",
+      status: "RUNNING",
+      scheduledPostId: options.scheduledPostId,
+      postId: options.postId,
+      topic: options.topic,
+      title: options.title,
+      startedAt: new Date(),
+      metadata: options.metadata || {},
+    },
+  });
+
+  await emitWorkflowEvent({
+    runId: run.id,
+    type: "RUN_STARTED",
+    message: `شروع پردازش هوشمند مقاله: ${options.title || options.topic || "بدون عنوان"}`,
+    progress: 0,
+  });
+
+  return run;
+}
+
+export async function startStep(runId: string, stepKey: string, initialMessage?: string) {
+  const meta = STEP_ORDER_MAP[stepKey] || { order: 99, name: stepKey, nameFa: stepKey };
+
+  // Upsert step record
+  const step = await db.generationStep.upsert({
+    where: {
+      runId_key: {
+        runId,
+        key: stepKey,
+      },
+    },
+    create: {
+      runId,
+      key: stepKey,
+      name: meta.nameFa,
+      order: meta.order,
+      status: "RUNNING",
+      startedAt: new Date(),
+      progressPercent: 0,
+      progressMessage: initialMessage || `شروع گام ${meta.nameFa}...`,
+    },
+    update: {
+      status: "RUNNING",
+      startedAt: new Date(),
+      completedAt: null,
+      errorCode: null,
+      errorMessage: null,
+      progressPercent: 0,
+      progressMessage: initialMessage || `شروع گام ${meta.nameFa}...`,
+      retryCount: { increment: 0 },
+    },
+  });
+
+  // Update currentStepKey on run
+  const allSteps = await db.generationStep.findMany({ where: { runId } });
+  const progressPercent = calculateRunProgress(allSteps);
+
+  await db.generationRun.update({
+    where: { id: runId },
+    data: {
+      currentStepKey: stepKey,
+      progressPercent,
+    },
+  });
+
+  await emitWorkflowEvent({
+    runId,
+    stepKey,
+    type: "STEP_STARTED",
+    message: initialMessage || `گام ${meta.nameFa} شروع شد.`,
+    progress: progressPercent,
+  });
+
+  return step;
+}
+
+export async function updateStepProgress(
+  runId: string,
+  stepKey: string,
+  progress: number,
+  message: string
+) {
+  await db.generationStep.update({
+    where: {
+      runId_key: {
+        runId,
+        key: stepKey,
+      },
+    },
+    data: {
+      progressPercent: progress,
+      progressMessage: message,
+    },
+  });
+
+  const allSteps = await db.generationStep.findMany({ where: { runId } });
+  const totalProgress = calculateRunProgress(allSteps);
+
+  await db.generationRun.update({
+    where: { id: runId },
+    data: { progressPercent: totalProgress },
+  });
+
+  await emitWorkflowEvent({
+    runId,
+    stepKey,
+    type: "STEP_PROGRESS",
+    message,
+    progress: totalProgress,
+  });
+}
+
+export async function completeStep(
+  runId: string,
+  stepKey: string,
+  output?: any,
+  metrics?: {
+    model?: string;
+    promptPresetId?: string;
+    promptVersion?: number;
+    inputTokens?: number;
+    outputTokens?: number;
+    cost?: number;
+  }
+) {
+  const step = await db.generationStep.update({
+    where: {
+      runId_key: {
+        runId,
+        key: stepKey,
+      },
+    },
+    data: {
+      status: "SUCCEEDED",
+      progressPercent: 100,
+      completedAt: new Date(),
+      output: output !== undefined ? (output as Prisma.InputJsonValue) : Prisma.DbNull,
+      model: metrics?.model,
+      promptPresetId: metrics?.promptPresetId,
+      promptVersion: metrics?.promptVersion,
+      inputTokens: metrics?.inputTokens || 0,
+      outputTokens: metrics?.outputTokens || 0,
+      cost: metrics?.cost ? new Prisma.Decimal(metrics.cost) : new Prisma.Decimal(0),
+    },
+  });
+
+  // Accumulate tokens and cost to run
+  if (metrics?.inputTokens || metrics?.outputTokens || metrics?.cost) {
+    await db.generationRun.update({
+      where: { id: runId },
+      data: {
+        inputTokens: { increment: metrics.inputTokens || 0 },
+        outputTokens: { increment: metrics.outputTokens || 0 },
+        totalCost: metrics.cost ? { increment: new Prisma.Decimal(metrics.cost) } : undefined,
+      },
+    });
+  }
+
+  const allSteps = await db.generationStep.findMany({ where: { runId } });
+  const totalProgress = calculateRunProgress(allSteps);
+
+  await db.generationRun.update({
+    where: { id: runId },
+    data: { progressPercent: totalProgress },
+  });
+
+  const meta = STEP_ORDER_MAP[stepKey] || { nameFa: stepKey };
+  await emitWorkflowEvent({
+    runId,
+    stepKey,
+    type: "STEP_COMPLETED",
+    message: `گام ${meta.nameFa} با موفقیت به پایان رسید.`,
+    progress: totalProgress,
+    metadata: {
+      tokens: (metrics?.inputTokens || 0) + (metrics?.outputTokens || 0),
+      cost: metrics?.cost,
+      model: metrics?.model,
+    },
+  });
+
+  return step;
+}
+
+export async function failStep(
+  runId: string,
+  stepKey: string,
+  errorCode: string,
+  errorMessage: string
+) {
+  const step = await db.generationStep.update({
+    where: {
+      runId_key: {
+        runId,
+        key: stepKey,
+      },
+    },
+    data: {
+      status: "FAILED",
+      completedAt: new Date(),
+      errorCode,
+      errorMessage,
+    },
+  });
+
+  await emitWorkflowEvent({
+    runId,
+    stepKey,
+    type: "STEP_FAILED",
+    message: `خطا در گام ${STEP_ORDER_MAP[stepKey]?.nameFa || stepKey}: ${errorMessage}`,
+  });
+
+  return step;
+}
+
+export async function skipStep(runId: string, stepKey: string, reason?: string) {
+  return await db.generationStep.upsert({
+    where: {
+      runId_key: {
+        runId,
+        key: stepKey,
+      },
+    },
+    create: {
+      runId,
+      key: stepKey,
+      name: STEP_ORDER_MAP[stepKey]?.nameFa || stepKey,
+      order: STEP_ORDER_MAP[stepKey]?.order || 99,
+      status: "SKIPPED",
+      progressPercent: 100,
+      progressMessage: reason || "رد شد (نیازی به اجرا نبود)",
+      completedAt: new Date(),
+    },
+    update: {
+      status: "SKIPPED",
+      progressPercent: 100,
+      progressMessage: reason || "رد شد (نیازی به اجرا نبود)",
+      completedAt: new Date(),
+    },
+  });
+}
+
+export async function completeRun(
+  runId: string,
+  finalStatus: "WAITING_REVIEW" | "SUCCEEDED" = "WAITING_REVIEW",
+  extraData?: { postActionId?: string; postId?: string; title?: string }
+) {
+  const run = await db.generationRun.update({
+    where: { id: runId },
+    data: {
+      status: finalStatus,
+      progressPercent: 100,
+      completedAt: new Date(),
+      postActionId: extraData?.postActionId,
+      postId: extraData?.postId,
+      title: extraData?.title,
+    },
+  });
+
+  await emitWorkflowEvent({
+    runId,
+    type: "RUN_COMPLETED",
+    message:
+      finalStatus === "WAITING_REVIEW"
+        ? "تولید مقاله تکمیل شد و در انتظار بررسی و تایید تحریریه قرار گرفت."
+        : "تولید و انتشار مقاله با موفقیت انجام شد.",
+    progress: 100,
+  });
+
+  return run;
+}
+
+export async function failRun(runId: string, error: any) {
+  const message = typeof error === "string" ? error : error?.message || "خطای ناشناخته در اجرای فرایند";
+  const code = error?.code || "WORKFLOW_FAILED";
+
+  const run = await db.generationRun.update({
+    where: { id: runId },
+    data: {
+      status: "FAILED",
+      completedAt: new Date(),
+      errorCode: code,
+      errorMessage: message,
+    },
+  });
+
+  await emitWorkflowEvent({
+    runId,
+    type: "RUN_FAILED",
+    message: `فرایند هوشمند با خطا متوقف شد: ${message}`,
+  });
+
+  return run;
+}
+
+export async function cancelRun(runId: string, reason = "توسط کاربر لغو شد") {
+  const run = await db.generationRun.update({
+    where: { id: runId },
+    data: {
+      status: "CANCELLED",
+      completedAt: new Date(),
+      errorMessage: reason,
+    },
+  });
+
+  await db.generationStep.updateMany({
+    where: { runId, status: { in: ["PENDING", "RUNNING", "RETRYING"] } },
+    data: { status: "CANCELLED" },
+  });
+
+  await emitWorkflowEvent({
+    runId,
+    type: "RUN_CANCELLED",
+    message: `فرایند لغو شد: ${reason}`,
+  });
+
+  return run;
+}
