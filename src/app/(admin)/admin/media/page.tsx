@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
-import { format } from "date-fns";
+import React, { useEffect, useState, useRef, useMemo, useCallback } from "react";
+import Image from "next/image";
+import Link from "next/link";
 import {
   Trash2,
   RefreshCw,
@@ -15,7 +16,26 @@ import {
   Search,
   ChevronLeft,
   ChevronRight,
-  Filter
+  Filter,
+  Upload,
+  Copy,
+  Check,
+  ExternalLink,
+  LayoutGrid,
+  List as ListIcon,
+  HardDrive,
+  Sparkles,
+  Info,
+  CheckSquare,
+  Square,
+  Layers,
+  Film,
+  Music,
+  FileCode,
+  Eye,
+  X,
+  Maximize2,
+  ArrowUpDown
 } from "lucide-react";
 import { toast } from "sonner";
 import { uploadFile } from "@/lib/upload-client";
@@ -24,6 +44,9 @@ import {
   Card,
   CardContent,
   CardFooter,
+  CardHeader,
+  CardTitle,
+  CardDescription
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
@@ -34,23 +57,23 @@ import {
 } from "@/components/ui/tooltip";
 import { Badge } from "@/components/ui/badge";
 import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-    AlertDialogTrigger,
-  } from "@/components/ui/alert-dialog";
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -61,7 +84,16 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import Image from "next/image";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { Progress } from "@/components/ui/progress";
 
 interface MediaBlob {
   url: string;
@@ -77,9 +109,18 @@ interface MediaBlob {
 export default function MediaPage() {
   const [blobs, setBlobs] = useState<MediaBlob[]>([]);
   const [loading, setLoading] = useState(true);
-  const [processing, setProcessing] = useState<string | null>(null); // url being processed
+  const [processing, setProcessing] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const uploadInputRef = useRef<HTMLInputElement>(null);
   const [replaceTarget, setReplaceTarget] = useState<string | null>(null);
+
+  // View mode
+  const [viewMode, setViewMode] = useState<"grid" | "table">("grid");
+
+  // Selection state
+  const [selectedUrls, setSelectedUrls] = useState<string[]>([]);
+  const [isBulkDeleting, setIsBulkDeleting] = useState(false);
+  const [isBulkOptimizing, setIsBulkOptimizing] = useState(false);
 
   // Pagination & Search State
   const [search, setSearch] = useState("");
@@ -87,86 +128,68 @@ export default function MediaPage() {
   const [cursor, setCursor] = useState<string | undefined>(undefined);
   const [history, setHistory] = useState<string[]>([]);
   const [hasMore, setHasMore] = useState(false);
-  const [filterType, setFilterType] = useState("all");
+  const [filterType, setFilterType] = useState<string>("all");
+  const [usageFilter, setUsageFilter] = useState<string>("all"); // all, used, unused
+  const [sortBy, setSortBy] = useState<string>("date-desc"); // date-desc, date-asc, size-desc, size-asc, usage-desc
 
   // Rename state
   const [renamingBlob, setRenamingBlob] = useState<MediaBlob | null>(null);
   const [newFilename, setNewFilename] = useState("");
   const [isRenaming, setIsRenaming] = useState(false);
 
+  // Detail / Inspector Modal State
+  const [inspectorBlob, setInspectorBlob] = useState<MediaBlob | null>(null);
+
+  // Multi-upload state
+  const [isDragging, setIsDragging] = useState(false);
+  const [uploadQueue, setUploadQueue] = useState<Array<{ name: string; progress: number; status: "pending" | "uploading" | "done" | "error" }>>([]);
+  const [isUploadingMultiple, setIsUploadingMultiple] = useState(false);
+
+  // Next page cursor
+  const [nextPageCursor, setNextPageCursor] = useState<string | undefined>(undefined);
+
   // Debounce search input
   useEffect(() => {
     const timer = setTimeout(() => {
       setDebouncedSearch(search);
-      setCursor(undefined); // Reset cursor on search change
-      setHistory([]); // Reset history on search change
-    }, 500);
+      setCursor(undefined);
+      setHistory([]);
+      setSelectedUrls([]);
+    }, 400);
     return () => clearTimeout(timer);
   }, [search]);
 
-  const fetchMedia = async (currentCursor?: string) => {
+  const loadMedia = useCallback(async (currentCursor?: string) => {
+    setLoading(true);
     try {
-      setLoading(true);
       const params = new URLSearchParams();
       if (currentCursor) params.append("cursor", currentCursor);
       if (debouncedSearch) params.append("search", debouncedSearch);
-      params.append("limit", "24"); // 6x4 or 4x6 grid friendly
+      params.append("limit", "36");
 
       const res = await fetch(`/api/admin/media?${params.toString()}`);
-      if (!res.ok) throw new Error("Failed to fetch media");
-
+      if (!res.ok) throw new Error("خطا در دریافت رسانه‌ها");
       const data = await res.json();
-      setBlobs(data.blobs);
+      setBlobs(data.blobs || []);
       setHasMore(data.hasMore);
-
-      // If we have a next cursor, we can update our state to know where to go next
-      // But for "Next" button, we need to store the cursor returned by API
-      // Actually the API returns `nextCursor`.
-      // We'll store it in a way that the Next button can use it.
-      // But wait, the API returns `nextCursor` which IS the cursor for the next page.
-      // So we need to store `nextCursor` in a ref or state to use when clicking "Next".
-      // Let's use a state for `nextPageCursor`.
-
+      setNextPageCursor(data.nextCursor);
     } catch (error) {
-      toast.error("Error fetching media files");
+      toast.error("خطا در بارگذاری لیست رسانه‌ها");
       console.error(error);
     } finally {
       setLoading(false);
     }
-  };
-
-  // We need to store the next cursor returned by the API
-  const [nextPageCursor, setNextPageCursor] = useState<string | undefined>(undefined);
+  }, [debouncedSearch]);
 
   useEffect(() => {
-    const load = async () => {
-      setLoading(true);
-      try {
-        const params = new URLSearchParams();
-        if (cursor) params.append("cursor", cursor);
-        if (debouncedSearch) params.append("search", debouncedSearch);
-        params.append("limit", "24");
-
-        const res = await fetch(`/api/admin/media?${params.toString()}`);
-        if (!res.ok) throw new Error("Failed to fetch media");
-        const data = await res.json();
-        setBlobs(data.blobs);
-        setHasMore(data.hasMore);
-        setNextPageCursor(data.nextCursor);
-      } catch (error) {
-        toast.error("Error fetching media");
-      } finally {
-        setLoading(false);
-      }
-    };
-    load();
-  }, [cursor, debouncedSearch]);
-
+    loadMedia(cursor);
+  }, [cursor, debouncedSearch, loadMedia]);
 
   const handleNextPage = () => {
     if (nextPageCursor) {
       setHistory((prev) => [...prev, cursor || ""]);
       setCursor(nextPageCursor);
+      setSelectedUrls([]);
     }
   };
 
@@ -175,9 +198,149 @@ export default function MediaPage() {
       const prevCursor = history[history.length - 1];
       setHistory((prev) => prev.slice(0, -1));
       setCursor(prevCursor === "" ? undefined : prevCursor);
+      setSelectedUrls([]);
     }
   };
 
+  // Helper file checks
+  const getFileExtension = (pathname: string) => {
+    return pathname.split(".").pop()?.toLowerCase() || "";
+  };
+
+  const isImage = (pathname: string) => {
+    const ext = getFileExtension(pathname);
+    return ["jpg", "jpeg", "png", "gif", "webp", "svg", "bmp", "tiff", "ico", "avif"].includes(ext);
+  };
+
+  const isVideo = (pathname: string) => {
+    const ext = getFileExtension(pathname);
+    return ["mp4", "webm", "ogg", "mov", "mkv", "m4v"].includes(ext);
+  };
+
+  const isAudio = (pathname: string) => {
+    const ext = getFileExtension(pathname);
+    return ["mp3", "wav", "aac", "m4a", "flac", "oga"].includes(ext);
+  };
+
+  const isDocument = (pathname: string) => {
+    const ext = getFileExtension(pathname);
+    return ["pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "zip", "rar"].includes(ext);
+  };
+
+  const isWebP = (pathname: string) => pathname.toLowerCase().endsWith(".webp");
+
+  const formatSize = (bytes: number) => {
+    if (!bytes || bytes === 0) return "0 B";
+    const k = 1024;
+    const sizes = ["B", "KB", "MB", "GB"];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + " " + sizes[i];
+  };
+
+  // Copy to clipboard helper
+  const copyToClipboard = (text: string, label = "آدرس فایل") => {
+    navigator.clipboard.writeText(text);
+    toast.success(`${label} با موفقیت در کلیپ‌بورد کپی شد`, {
+      icon: <Check className="w-4 h-4 text-emerald-500" />,
+    });
+  };
+
+  // Filter and Sort Blobs
+  const filteredAndSortedBlobs = useMemo(() => {
+    let result = blobs.filter((blob) => {
+      // Type filter
+      if (filterType === "image" && !isImage(blob.pathname)) return false;
+      if (filterType === "video" && !isVideo(blob.pathname)) return false;
+      if (filterType === "audio" && !isAudio(blob.pathname)) return false;
+      if (filterType === "document" && !isDocument(blob.pathname)) return false;
+      if (filterType === "webp" && !isWebP(blob.pathname)) return false;
+      if (filterType === "non-webp" && (!isImage(blob.pathname) || isWebP(blob.pathname))) return false;
+
+      // Usage filter
+      if (usageFilter === "used" && blob.usage.count === 0) return false;
+      if (usageFilter === "unused" && blob.usage.count > 0) return false;
+
+      return true;
+    });
+
+    // Sorting
+    result.sort((a, b) => {
+      if (sortBy === "date-desc") {
+        return new Date(b.uploadedAt).getTime() - new Date(a.uploadedAt).getTime();
+      }
+      if (sortBy === "date-asc") {
+        return new Date(a.uploadedAt).getTime() - new Date(b.uploadedAt).getTime();
+      }
+      if (sortBy === "size-desc") {
+        return b.size - a.size;
+      }
+      if (sortBy === "size-asc") {
+        return a.size - b.size;
+      }
+      if (sortBy === "usage-desc") {
+        return b.usage.count - a.usage.count;
+      }
+      return 0;
+    });
+
+    return result;
+  }, [blobs, filterType, usageFilter, sortBy]);
+
+  // Storage Stats Summary
+  const stats = useMemo(() => {
+    const totalCount = blobs.length;
+    const totalSize = blobs.reduce((acc, b) => acc + (b.size || 0), 0);
+    const unusedCount = blobs.filter((b) => b.usage.count === 0).length;
+    const imageCount = blobs.filter((b) => isImage(b.pathname)).length;
+    const webpCount = blobs.filter((b) => isWebP(b.pathname)).length;
+    const webpPercentage = imageCount > 0 ? Math.round((webpCount / imageCount) * 100) : 0;
+
+    return {
+      totalCount,
+      totalSize,
+      unusedCount,
+      webpPercentage,
+    };
+  }, [blobs]);
+
+  // Bulk Selection Handlers
+  const toggleSelectAll = () => {
+    if (selectedUrls.length === filteredAndSortedBlobs.length) {
+      setSelectedUrls([]);
+    } else {
+      setSelectedUrls(filteredAndSortedBlobs.map((b) => b.url));
+    }
+  };
+
+  const toggleSelectOne = (url: string) => {
+    setSelectedUrls((prev) =>
+      prev.includes(url) ? prev.filter((u) => u !== url) : [...prev, url]
+    );
+  };
+
+  // Bulk Delete
+  const handleBulkDelete = async () => {
+    if (selectedUrls.length === 0) return;
+    try {
+      setIsBulkDeleting(true);
+      const res = await fetch("/api/admin/media/actions", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ urls: selectedUrls }),
+      });
+
+      if (!res.ok) throw new Error("خطا در حذف دسته‌ای فایل‌ها");
+      toast.success(`${selectedUrls.length} فایل با موفقیت حذف شدند`);
+      setSelectedUrls([]);
+      loadMedia(cursor);
+    } catch (err: any) {
+      toast.error(err.message || "خطا در حذف گروهی");
+    } finally {
+      setIsBulkDeleting(false);
+    }
+  };
+
+  // Single Delete
   const handleDelete = async (url: string) => {
     try {
       setProcessing(url);
@@ -189,27 +352,18 @@ export default function MediaPage() {
 
       if (!res.ok) throw new Error("Failed to delete");
 
-      toast.success("File deleted successfully");
-      // Refetch current page to handle pagination correctly
-      // setBlobs((prev) => prev.filter((b) => b.url !== url)); // This leaves a hole if we don't refetch
-      const params = new URLSearchParams();
-      if (cursor) params.append("cursor", cursor);
-      if (debouncedSearch) params.append("search", debouncedSearch);
-      params.append("limit", "24");
-      const r = await fetch(`/api/admin/media?${params.toString()}`);
-      if(r.ok) {
-          const d = await r.json();
-          setBlobs(d.blobs);
-          setHasMore(d.hasMore);
-          setNextPageCursor(d.nextCursor);
-      }
+      toast.success("فایل با موفقیت حذف شد");
+      if (inspectorBlob?.url === url) setInspectorBlob(null);
+      setSelectedUrls((prev) => prev.filter((u) => u !== url));
+      loadMedia(cursor);
     } catch (error) {
-      toast.error("Error deleting file");
+      toast.error("خطا در حذف فایل");
     } finally {
       setProcessing(null);
     }
   };
 
+  // Single Optimize
   const handleOptimize = async (url: string) => {
     try {
       setProcessing(url);
@@ -220,34 +374,57 @@ export default function MediaPage() {
       });
 
       if (!res.ok) throw new Error("Failed to optimize");
-      const data = await res.json();
-
-      toast.success("Image optimized to WebP");
-      // Refreshing the whole list might be overkill, maybe just update the item?
-      // But the URL might change if it was replaced (though optimize keeps URL usually? No, it replaces content).
-      // If extension changes, URL changes? Vercel Blob URLs are immutable.
-      // The optimize action likely uploads a NEW blob and replaces references.
-      // So we should refresh.
-      setCursor(undefined);
-      setHistory([]);
-      // Trigger reload
-      const params = new URLSearchParams();
-      if (debouncedSearch) params.append("search", debouncedSearch);
-      params.append("limit", "24");
-      const r = await fetch(`/api/admin/media?${params.toString()}`);
-      if(r.ok) {
-          const d = await r.json();
-          setBlobs(d.blobs);
-          setHasMore(d.hasMore);
-          setNextPageCursor(d.nextCursor);
-      }
+      toast.success("تصویر با موفقیت به WebP تبدیل و فشرده شد");
+      if (inspectorBlob?.url === url) setInspectorBlob(null);
+      loadMedia(cursor);
     } catch (error) {
-      toast.error("Error optimizing image");
+      toast.error("خطا در بهینه‌سازی تصویر");
     } finally {
       setProcessing(null);
     }
   };
 
+  // Upload Handlers
+  const handleUploadFiles = async (files: FileList | File[]) => {
+    if (!files || files.length === 0) return;
+
+    setIsUploadingMultiple(true);
+    const newItems = Array.from(files).map((f) => ({
+      name: f.name,
+      progress: 10,
+      status: "uploading" as const,
+    }));
+    setUploadQueue(newItems);
+
+    let successCount = 0;
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i];
+      try {
+        setUploadQueue((prev) =>
+          prev.map((item, idx) => (idx === i ? { ...item, progress: 40 } : item))
+        );
+        await uploadFile(file);
+        setUploadQueue((prev) =>
+          prev.map((item, idx) => (idx === i ? { ...item, progress: 100, status: "done" } : item))
+        );
+        successCount++;
+      } catch (e) {
+        setUploadQueue((prev) =>
+          prev.map((item, idx) => (idx === i ? { ...item, status: "error" } : item))
+        );
+        toast.error(`خطا در آپلود ${file.name}`);
+      }
+    }
+
+    if (successCount > 0) {
+      toast.success(`${successCount} فایل جدید با موفقیت بارگذاری شد`);
+      loadMedia(cursor);
+    }
+    setIsUploadingMultiple(false);
+    setTimeout(() => setUploadQueue([]), 4000);
+  };
+
+  // Replace Single File
   const triggerReplace = (url: string) => {
     setReplaceTarget(url);
     fileInputRef.current?.click();
@@ -259,11 +436,10 @@ export default function MediaPage() {
 
     try {
       setProcessing(replaceTarget);
-      toast.info("Uploading replacement file...");
+      toast.info("در حال بارگذاری فایل جایگزین...");
 
       const newBlob = await uploadFile(file);
-
-      toast.info("Updating references...");
+      toast.info("در حال به‌روزرسانی تمام ارجاعات در دیتابیس...");
 
       const res = await fetch("/api/admin/media/actions", {
         method: "POST",
@@ -277,22 +453,12 @@ export default function MediaPage() {
 
       if (!res.ok) throw new Error("Failed to update references");
 
-      toast.success("File replaced successfully");
-      // Refresh current page
-      const params = new URLSearchParams();
-      if (cursor) params.append("cursor", cursor);
-      if (debouncedSearch) params.append("search", debouncedSearch);
-      params.append("limit", "24");
-      const r = await fetch(`/api/admin/media?${params.toString()}`);
-      if(r.ok) {
-          const d = await r.json();
-          setBlobs(d.blobs);
-          setHasMore(d.hasMore);
-          setNextPageCursor(d.nextCursor);
-      }
+      toast.success("فایل با موفقیت جایگزین شد و ارجاعات بروز شدند");
+      if (inspectorBlob?.url === replaceTarget) setInspectorBlob(null);
+      loadMedia(cursor);
     } catch (error) {
       console.error(error);
-      toast.error("Error replacing file");
+      toast.error("خطا در جایگزینی فایل");
     } finally {
       setProcessing(null);
       setReplaceTarget(null);
@@ -300,6 +466,7 @@ export default function MediaPage() {
     }
   };
 
+  // Rename Handlers
   const handleRenameClick = (blob: MediaBlob) => {
     setRenamingBlob(blob);
     setNewFilename(blob.pathname);
@@ -309,364 +476,1072 @@ export default function MediaPage() {
     if (!renamingBlob || !newFilename.trim()) return;
 
     if (newFilename === renamingBlob.pathname) {
-        setRenamingBlob(null);
-        return;
+      setRenamingBlob(null);
+      return;
     }
 
     try {
-        setIsRenaming(true);
-        setProcessing(renamingBlob.url);
+      setIsRenaming(true);
+      setProcessing(renamingBlob.url);
 
-        const res = await fetch("/api/admin/media/actions", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-                action: "rename",
-                url: renamingBlob.url,
-                newFilename: newFilename.trim()
-            }),
-        });
+      const res = await fetch("/api/admin/media/actions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "rename",
+          url: renamingBlob.url,
+          newFilename: newFilename.trim(),
+        }),
+      });
 
-        if (!res.ok) throw new Error("Failed to rename");
+      if (!res.ok) throw new Error("Failed to rename");
 
-        const data = await res.json();
-
-        toast.success("File renamed successfully");
-        setRenamingBlob(null);
-        // Refresh
-        const params = new URLSearchParams();
-        if (cursor) params.append("cursor", cursor);
-        if (debouncedSearch) params.append("search", debouncedSearch);
-        params.append("limit", "24");
-        const r = await fetch(`/api/admin/media?${params.toString()}`);
-        if(r.ok) {
-            const d = await r.json();
-            setBlobs(d.blobs);
-            setHasMore(d.hasMore);
-            setNextPageCursor(d.nextCursor);
-        }
+      toast.success("نام فایل با موفقیت تغییر یافت");
+      setRenamingBlob(null);
+      if (inspectorBlob?.url === renamingBlob.url) {
+        setInspectorBlob({ ...inspectorBlob, pathname: newFilename.trim() });
+      }
+      loadMedia(cursor);
     } catch (error) {
-        console.error(error);
-        toast.error("Error renaming file");
+      console.error(error);
+      toast.error("خطا در تغییر نام فایل");
     } finally {
-        setIsRenaming(false);
-        setProcessing(null);
+      setIsRenaming(false);
+      setProcessing(null);
     }
   };
 
-  const formatSize = (bytes: number) => {
-    if (bytes === 0) return "0 B";
-    const k = 1024;
-    const sizes = ["B", "KB", "MB", "GB"];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
-    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + " " + sizes[i];
+  // Drag & drop on window
+  const handleDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragging(true);
   };
 
-  const isImage = (pathname: string) => {
-      const ext = pathname.split('.').pop()?.toLowerCase();
-      return ['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg', 'bmp', 'tiff', 'ico'].includes(ext || '');
-  }
+  const handleDragLeave = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragging(false);
+  };
 
-  const isWebP = (pathname: string) => pathname.toLowerCase().endsWith('.webp');
-
-  const filteredBlobs = blobs.filter(blob => {
-      if (filterType === 'all') return true;
-      if (filterType === 'image') return isImage(blob.pathname);
-      if (filterType === 'document') return !isImage(blob.pathname); // Simple fallback
-      return true;
-  });
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragging(false);
+    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+      handleUploadFiles(e.dataTransfer.files);
+    }
+  };
 
   return (
-    <div className="p-4 md:p-6 space-y-6">
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div>
-            <h1 className="text-3xl font-bold tracking-tight">کتابخانه رسانه‌ها</h1>
-            <p className="text-muted-foreground text-sm mt-1">مدیریت فایل‌ها، تصاویر و اسناد آپلود شده</p>
-        </div>
-        <div className="flex items-center gap-2">
-             <Badge variant="outline" className="text-base px-3 py-1 font-mono">{filteredBlobs.length} فایل</Badge>
-        </div>
-      </div>
-
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-4 bg-white dark:bg-neutral-900 p-4 rounded-lg border shadow-sm">
-          <div className="relative w-full sm:w-96">
-              <Search className="absolute right-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-              <Input
-                  placeholder="جستجوی فایل‌ها..."
-                  className="pr-9 text-xs"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  suppressHydrationWarning
-              />
-          </div>
-
-          <div className="flex items-center gap-2 w-full sm:w-auto">
-              <Filter className="h-4 w-4 text-muted-foreground" />
-              <Select value={filterType} onValueChange={setFilterType}>
-                  <SelectTrigger className="w-45 text-xs">
-                      <SelectValue placeholder="فیلتر بر اساس نوع" />
-                  </SelectTrigger>
-                  <SelectContent>
-                      <SelectItem value="all">همه فایل‌ها</SelectItem>
-                      <SelectItem value="image">تصاویر</SelectItem>
-                      <SelectItem value="document">اسناد و فایل‌ها</SelectItem>
-                  </SelectContent>
-              </Select>
-          </div>
-      </div>
-
+    <div
+      className="p-4 md:p-6 space-y-6 min-h-screen relative"
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      onDrop={handleDrop}
+    >
+      {/* Hidden file inputs */}
       <input
         type="file"
         ref={fileInputRef}
         className="hidden"
         onChange={handleFileChange}
-        suppressHydrationWarning
+      />
+      <input
+        type="file"
+        ref={uploadInputRef}
+        multiple
+        className="hidden"
+        onChange={(e) => {
+          if (e.target.files) handleUploadFiles(e.target.files);
+          e.target.value = "";
+        }}
       />
 
-      {loading ? (
-          <div className="flex h-64 w-full items-center justify-center">
-              <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      {/* Drag & Drop Overlay */}
+      {isDragging && (
+        <div className="fixed inset-0 z-50 bg-primary/20 backdrop-blur-sm border-4 border-dashed border-primary flex flex-col items-center justify-center pointer-events-none">
+          <div className="p-8 bg-background/90 rounded-3xl shadow-2xl border flex flex-col items-center gap-4 text-center">
+            <div className="p-4 rounded-full bg-primary/20 text-primary animate-bounce">
+              <Upload className="w-12 h-12" />
+            </div>
+            <h2 className="text-2xl font-bold text-foreground">فایل‌ها را اینجا رها کنید</h2>
+            <p className="text-sm text-muted-foreground">آپلود سریع مستقیم در کتابخانه رسانه‌ها</p>
           </div>
-      ) : (
-        <>
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-6">
-                {filteredBlobs.map((blob) => (
-                <Card key={blob.url} className="overflow-hidden py-0 flex flex-col group relative rounded-xl shadow-sm border-gray-200 bg-white hover:shadow-md transition-all hover:border-gray-300">
-                    <div className="relative aspect-4/3 w-full overflow-hidden bg-gray-100">
-                        {isImage(blob.pathname) ? (
-                            <Image
-                                src={blob.url}
-                                alt={blob.pathname}
-                                fill
-                                className="object-cover w-full h-full transition-transform duration-300 group-hover:scale-105"
-                                loading="lazy"
-                            />
-                        ) : (
-                            <div className="flex items-center justify-center h-full w-full bg-slate-50">
-                                <FileText className="h-16 w-16 text-slate-300" />
-                            </div>
-                        )}
-
-                        {/* Usage Badge Overlay */}
-                        {blob.usage.count > 0 && (
-                            <div className="absolute top-2 right-2 z-10">
-                                <TooltipProvider>
-                                    <Tooltip>
-                                        <TooltipTrigger>
-                                            <Badge variant="secondary" className="bg-white/90 dark:bg-neutral-900/90 backdrop-blur-sm text-emerald-700 dark:text-emerald-300 hover:bg-white border-emerald-200 shadow-sm text-xs">
-                                                استفاده شده ({blob.usage.count})
-                                            </Badge>
-                                        </TooltipTrigger>
-                                        <TooltipContent side="left" className="text-right text-xs">
-                                            <ul className="list-disc pr-4 space-y-1">
-                                                {blob.usage.locations.slice(0, 5).map((loc, i) => (
-                                                    <li key={i}>{loc}</li>
-                                                ))}
-                                                {blob.usage.locations.length > 5 && <li>و {blob.usage.locations.length - 5} مورد دیگر...</li>}
-                                            </ul>
-                                        </TooltipContent>
-                                    </Tooltip>
-                                </TooltipProvider>
-                            </div>
-                        )}
-                    </div>
-
-                    <CardContent className="px-3 py-1.5 flex-1 flex flex-col gap-1">
-                    <div className="flex items-start justify-between gap-2">
-                        <div className="truncate font-medium text-xs leading-tight font-mono" title={blob.pathname}>
-                            {blob.pathname}
-                        </div>
-                        <TooltipProvider>
-                            <Tooltip>
-                                <TooltipTrigger asChild>
-                                    <Button
-                                        variant="ghost"
-                                        size="icon"
-                                        className="h-6 w-6 shrink-0 -mr-2 -mt-1 hover:bg-transparent hover:text-primary"
-                                        onClick={() => handleRenameClick(blob)}
-                                        disabled={!!processing}
-                                    >
-                                        <Pencil className="h-3 w-3" />
-                                    </Button>
-                                </TooltipTrigger>
-                                <TooltipContent>تغییر نام فایل</TooltipContent>
-                            </Tooltip>
-                        </TooltipProvider>
-                    </div>
-                    <div className="flex justify-between items-center text-[11px] text-muted-foreground mt-auto pt-2 font-mono">
-                        <span>{formatSize(blob.size)}</span>
-                        <span>{new Date(blob.uploadedAt).toLocaleDateString("fa-IR")}</span>
-                    </div>
-                    </CardContent>
-
-                    <CardFooter className="p-3 pt-0 flex justify-between items-center gap-2 mt-auto border-t bg-muted/20">
-                        <div className="flex gap-1 items-center">
-                            {/* Download Button */}
-                            <TooltipProvider>
-                                <Tooltip>
-                                    <TooltipTrigger asChild>
-                                        <Button
-                                            size="icon"
-                                            variant="ghost"
-                                            className="h-7 w-7 text-muted-foreground hover:text-primary"
-                                            asChild
-                                        >
-                                            <a href={blob.url} download target="_blank" rel="noopener noreferrer">
-                                                <Download className="h-3.5 w-3.5" />
-                                            </a>
-                                        </Button>
-                                    </TooltipTrigger>
-                                    <TooltipContent>دانلود فایل</TooltipContent>
-                                </Tooltip>
-                            </TooltipProvider>
-
-                            {/* Replace Button */}
-                            <TooltipProvider>
-                                <Tooltip>
-                                    <TooltipTrigger asChild>
-                                        <Button
-                                            size="icon"
-                                            variant="ghost"
-                                            onClick={() => triggerReplace(blob.url)}
-                                            disabled={!!processing}
-                                            className="h-7 w-7 text-muted-foreground hover:text-amber-600"
-                                        >
-                                            <RefreshCw className="h-3.5 w-3.5" />
-                                        </Button>
-                                    </TooltipTrigger>
-                                    <TooltipContent>جایگزینی فایل (به‌روزرسانی همه ارجاعات)</TooltipContent>
-                                </Tooltip>
-                            </TooltipProvider>
-
-                            {/* Optimize Button (Conditional) */}
-                            {isImage(blob.pathname) && !isWebP(blob.pathname) && (
-                                <TooltipProvider>
-                                    <Tooltip>
-                                        <TooltipTrigger asChild>
-                                            <Button
-                                                size="icon"
-                                                variant="ghost"
-                                                onClick={() => handleOptimize(blob.url)}
-                                                disabled={!!processing}
-                                                className="h-7 w-7 text-muted-foreground hover:text-purple-600"
-                                            >
-                                                {processing === blob.url ? (
-                                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                                ) : (
-                                                    <Zap className="h-3.5 w-3.5" />
-                                                )}
-                                            </Button>
-                                        </TooltipTrigger>
-                                        <TooltipContent>بهینه‌سازی و تبدیل به WebP</TooltipContent>
-                                    </Tooltip>
-                                </TooltipProvider>
-                            )}
-                        </div>
-
-                        {/* Delete Button */}
-                        <AlertDialog>
-                            <AlertDialogTrigger asChild>
-                                <Button
-                                    size="icon"
-                                    variant="ghost"
-                                    disabled={!!processing}
-                                    className="h-7 w-7 text-muted-foreground hover:text-rose-600"
-                                >
-                                    <Trash2 className="h-3.5 w-3.5" />
-                                </Button>
-                            </AlertDialogTrigger>
-                            <AlertDialogContent>
-                                <AlertDialogHeader>
-                                    <AlertDialogTitle>حذف فایل رسانه؟</AlertDialogTitle>
-                                    <AlertDialogDescription>
-                                        این عملیات غیرقابل بازگشت است و فایل از حافظه حذف خواهد شد.
-                                        {blob.usage.count > 0 && (
-                                            <div className="mt-2 p-2 bg-destructive/10 text-destructive rounded-md flex items-center gap-2 font-semibold text-xs">
-                                                <AlertCircle className="h-4 w-4 shrink-0" />
-                                                هشدار: این فایل در {blob.usage.count} بخش از سایت در حال استفاده است!
-                                            </div>
-                                        )}
-                                    </AlertDialogDescription>
-                                </AlertDialogHeader>
-                                <AlertDialogFooter className="gap-2">
-                                    <AlertDialogCancel>انصراف</AlertDialogCancel>
-                                    <AlertDialogAction
-                                        onClick={() => handleDelete(blob.url)}
-                                        className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                                    >
-                                        تایید و حذف
-                                    </AlertDialogAction>
-                                </AlertDialogFooter>
-                            </AlertDialogContent>
-                        </AlertDialog>
-                    </CardFooter>
-                </Card>
-                ))}
-            </div>
-
-            {filteredBlobs.length === 0 && !loading && (
-                <div className="flex flex-col items-center justify-center p-12 text-muted-foreground border-2 border-dashed rounded-lg bg-muted/30">
-                    <ImageIcon className="h-12 w-12 mb-4 opacity-20" />
-                    <p className="text-xs">هیچ فایل رسانه‌ای یافت نشد.</p>
-                </div>
-            )}
-
-            {/* Pagination Controls */}
-            <div className="flex items-center justify-between pt-6 border-t mt-6">
-                <Button
-                    variant="outline"
-                    onClick={handlePrevPage}
-                    disabled={history.length === 0 || loading}
-                    className="gap-2 text-xs"
-                >
-                    <ChevronRight className="h-4 w-4" /> صفحه قبلی
-                </Button>
-                <div className="text-xs text-muted-foreground">
-                    صفحه جاری
-                </div>
-                <Button
-                    variant="outline"
-                    onClick={handleNextPage}
-                    disabled={!hasMore || loading}
-                    className="gap-2 text-xs"
-                >
-                    صفحه بعدی <ChevronLeft className="h-4 w-4" />
-                </Button>
-            </div>
-        </>
+        </div>
       )}
 
-      <Dialog open={!!renamingBlob} onOpenChange={(open) => !open && setRenamingBlob(null)}>
-        <DialogContent className="sm:max-w-md">
-            <DialogHeader>
-                <DialogTitle>تغییر نام فایل</DialogTitle>
-                <DialogDescription>
-                    نام جدید برای فایل را وارد نمایید. تمام ارجاعات به این فایل در دیتابیس خودکار به‌روز می‌شوند.
-                </DialogDescription>
-            </DialogHeader>
-            <div className="py-2">
-                <Label htmlFor="filename" className="text-xs font-semibold mb-1 block">
-                    نام فایل (با پسوند)
-                </Label>
-                <Input
-                    id="filename"
-                    value={newFilename}
-                    onChange={(e) => setNewFilename(e.target.value)}
-                    className="font-mono text-xs"
-                    suppressHydrationWarning
-                />
+      {/* Header & Main Actions */}
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight flex items-center gap-3">
+            <Layers className="w-8 h-8 text-primary" />
+            کتابخانه رسانه‌ها و فایل‌ها
+          </h1>
+          <p className="text-muted-foreground text-sm mt-1">
+            مرکز مدیریت، بهینه‌سازی WebP، ردگیری استفاده در سایت و آپلود چندگانه فایل‌ها
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => loadMedia(cursor)}
+            disabled={loading}
+            className="gap-1.5 h-9"
+          >
+            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
+            تازه‌سازی
+          </Button>
+
+          <Button
+            onClick={() => uploadInputRef.current?.click()}
+            disabled={isUploadingMultiple}
+            className="gap-2 h-9 shadow-md shadow-primary/20"
+          >
+            {isUploadingMultiple ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <Upload className="w-4 h-4" />
+            )}
+            بارگذاری رسانه جدید
+          </Button>
+        </div>
+      </div>
+
+      {/* Storage & Health Metric Cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <Card className="p-4 bg-card/60 backdrop-blur-sm border-border/60 hover:border-primary/40 transition-colors">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-xs text-muted-foreground font-medium">تعداد کل فایل‌ها</p>
+              <p className="text-xl font-bold mt-1 font-mono">{stats.totalCount}</p>
             </div>
-            <DialogFooter className="gap-2">
-                <Button variant="outline" onClick={() => setRenamingBlob(null)} disabled={isRenaming}>انصراف</Button>
-                <Button
-                    onClick={handleRenameSubmit}
-                    loading={isRenaming}
-                    loadingText="در حال تغییر نام..."
-                    disabled={!newFilename.trim() || newFilename === renamingBlob?.pathname}
+            <div className="p-2.5 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400">
+              <HardDrive className="w-5 h-5" />
+            </div>
+          </div>
+        </Card>
+
+        <Card className="p-4 bg-card/60 backdrop-blur-sm border-border/60 hover:border-primary/40 transition-colors">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-xs text-muted-foreground font-medium">حجم مصرفی صفحه فعلی</p>
+              <p className="text-xl font-bold mt-1 font-mono">{formatSize(stats.totalSize)}</p>
+            </div>
+            <div className="p-2.5 rounded-xl bg-purple-500/10 text-purple-600 dark:text-purple-400">
+              <Layers className="w-5 h-5" />
+            </div>
+          </div>
+        </Card>
+
+        <Card className="p-4 bg-card/60 backdrop-blur-sm border-border/60 hover:border-primary/40 transition-colors">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-xs text-muted-foreground font-medium">پوشش تصاویر WebP</p>
+              <p className="text-xl font-bold mt-1 font-mono text-emerald-600 dark:text-emerald-400">
+                {stats.webpPercentage}%
+              </p>
+            </div>
+            <div className="p-2.5 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+              <Zap className="w-5 h-5" />
+            </div>
+          </div>
+        </Card>
+
+        <Card className="p-4 bg-card/60 backdrop-blur-sm border-border/60 hover:border-primary/40 transition-colors">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-xs text-muted-foreground font-medium">فایل‌های بلااستفاده</p>
+              <p className="text-xl font-bold mt-1 font-mono text-amber-600 dark:text-amber-400">
+                {stats.unusedCount}
+              </p>
+            </div>
+            <div className="p-2.5 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400">
+              <AlertCircle className="w-5 h-5" />
+            </div>
+          </div>
+        </Card>
+      </div>
+
+      {/* Upload Queue Overlay Status */}
+      {uploadQueue.length > 0 && (
+        <Card className="p-4 bg-primary/5 border-primary/20 animate-in fade-in slide-in-from-top-2">
+          <div className="space-y-2">
+            <div className="flex items-center justify-between text-xs font-semibold">
+              <span className="flex items-center gap-2">
+                <Upload className="w-3.5 h-3.5 text-primary" />
+                در حال پردازش آپلود ({uploadQueue.filter((q) => q.status === "done").length} از {uploadQueue.length})
+              </span>
+              <span>{Math.round((uploadQueue.filter((q) => q.status === "done").length / uploadQueue.length) * 100)}%</span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
+              {uploadQueue.map((item, i) => (
+                <div key={i} className="flex items-center justify-between text-xs p-2 rounded-lg bg-background border">
+                  <span className="truncate max-w-[180px] font-mono text-[11px]">{item.name}</span>
+                  {item.status === "uploading" && <Loader2 className="w-3.5 h-3.5 animate-spin text-primary" />}
+                  {item.status === "done" && <Check className="w-3.5 h-3.5 text-emerald-500" />}
+                  {item.status === "error" && <AlertCircle className="w-3.5 h-3.5 text-destructive" />}
+                </div>
+              ))}
+            </div>
+          </div>
+        </Card>
+      )}
+
+      {/* Filter, Search & View Controls Bar */}
+      <Card className="p-3.5 shadow-sm border-border/70 space-y-3">
+        <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
+          {/* Search Box */}
+          <div className="relative flex-1 min-w-[260px]">
+            <Search className="absolute right-3 top-2.5 h-4 w-4 text-muted-foreground" />
+            <Input
+              placeholder="جستجوی نام یا مسیر فایل..."
+              className="pr-9 h-9 text-xs"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            {search && (
+              <button
+                onClick={() => setSearch("")}
+                className="absolute left-3 top-2.5 text-muted-foreground hover:text-foreground"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+
+          {/* Filters & Sorters */}
+          <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
+            {/* Format Type Filter */}
+            <Select value={filterType} onValueChange={setFilterType}>
+              <SelectTrigger className="h-9 w-full sm:w-36 text-xs gap-1.5">
+                <Filter className="w-3.5 h-3.5 text-muted-foreground" />
+                <SelectValue placeholder="نوع فایل" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">همه فرمت‌ها</SelectItem>
+                <SelectItem value="image">تصاویر (تمام فرمت‌ها)</SelectItem>
+                <SelectItem value="webp">تصاویر مدرن WebP</SelectItem>
+                <SelectItem value="non-webp">تصاویر نیازمند WebP</SelectItem>
+                <SelectItem value="video">ویدیوها</SelectItem>
+                <SelectItem value="audio">فایل‌های صوتی</SelectItem>
+                <SelectItem value="document">اسناد و PDF</SelectItem>
+              </SelectContent>
+            </Select>
+
+            {/* Usage Status Filter */}
+            <Select value={usageFilter} onValueChange={setUsageFilter}>
+              <SelectTrigger className="h-9 w-full sm:w-36 text-xs gap-1.5">
+                <Info className="w-3.5 h-3.5 text-muted-foreground" />
+                <SelectValue placeholder="وضعیت ارجاع" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">همه وضعیت‌ها</SelectItem>
+                <SelectItem value="used">فایل‌های در حال استفاده</SelectItem>
+                <SelectItem value="unused">فایل‌های بلااستفاده (Orphan)</SelectItem>
+              </SelectContent>
+            </Select>
+
+            {/* Sort Order */}
+            <Select value={sortBy} onValueChange={setSortBy}>
+              <SelectTrigger className="h-9 w-full sm:w-36 text-xs gap-1.5">
+                <ArrowUpDown className="w-3.5 h-3.5 text-muted-foreground" />
+                <SelectValue placeholder="مرتب‌سازی" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="date-desc">جدیدترین</SelectItem>
+                <SelectItem value="date-asc">قدیمی‌ترین</SelectItem>
+                <SelectItem value="size-desc">بیشترین حجم</SelectItem>
+                <SelectItem value="size-asc">کمترین حجم</SelectItem>
+                <SelectItem value="usage-desc">بیشترین استفاده</SelectItem>
+              </SelectContent>
+            </Select>
+
+            {/* View Mode Toggle */}
+            <div className="flex items-center rounded-lg border bg-muted/40 p-0.5 shrink-0">
+              <Button
+                variant={viewMode === "grid" ? "secondary" : "ghost"}
+                size="icon"
+                className="h-8 w-8"
+                onClick={() => setViewMode("grid")}
+                title="نمای شبکه‌ای (Grid)"
+              >
+                <LayoutGrid className="w-4 h-4" />
+              </Button>
+              <Button
+                variant={viewMode === "table" ? "secondary" : "ghost"}
+                size="icon"
+                className="h-8 w-8"
+                onClick={() => setViewMode("table")}
+                title="نمای جدولی (Table)"
+              >
+                <ListIcon className="w-4 h-4" />
+              </Button>
+            </div>
+          </div>
+        </div>
+
+        {/* Bulk Action Bar (When Items Selected) */}
+        {selectedUrls.length > 0 && (
+          <div className="flex items-center justify-between p-2.5 bg-primary/10 border border-primary/20 rounded-lg animate-in fade-in">
+            <div className="flex items-center gap-3 text-xs font-semibold text-primary">
+              <Badge variant="secondary" className="bg-primary text-primary-foreground">
+                {selectedUrls.length} فایل انتخاب شده
+              </Badge>
+              <span>می‌توانید عملیات گروهی را روی موارد انتخابی اعمال کنید.</span>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-8 text-xs"
+                onClick={() => setSelectedUrls([])}
+              >
+                لغو انتخاب
+              </Button>
+
+              <AlertDialog>
+                <AlertDialogTrigger asChild>
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    className="h-8 text-xs gap-1.5 shadow-sm"
+                    disabled={isBulkDeleting}
+                  >
+                    {isBulkDeleting ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Trash2 className="w-3.5 h-3.5" />
+                    )}
+                    حذف {selectedUrls.length} مورد
+                  </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>حذف گروهی {selectedUrls.length} فایل؟</AlertDialogTitle>
+                    <AlertDialogDescription>
+                      آیا از حذف دائمی این {selectedUrls.length} فایل رسانه‌ای اطمینان دارید؟
+                      این عملیات غیرقابل بازگشت است و ممکن است برخی بخش‌های سایت را با مشکل لینک مواجه کند.
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>انصراف</AlertDialogCancel>
+                    <AlertDialogAction
+                      onClick={handleBulkDelete}
+                      className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                    >
+                      تایید و حذف گروهی
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
+            </div>
+          </div>
+        )}
+      </Card>
+
+      {/* Main Content Area */}
+      {loading ? (
+        <div className="flex flex-col h-72 w-full items-center justify-center gap-3">
+          <Loader2 className="h-9 w-9 animate-spin text-primary" />
+          <p className="text-xs text-muted-foreground">در حال بارگذاری فایل‌های رسانه...</p>
+        </div>
+      ) : filteredAndSortedBlobs.length === 0 ? (
+        <Card className="p-12 text-center flex flex-col items-center justify-center gap-3 border-dashed">
+          <div className="p-4 rounded-full bg-muted text-muted-foreground">
+            <ImageIcon className="w-10 h-10" />
+          </div>
+          <h3 className="text-lg font-bold">هیچ فایلی یافت نشد</h3>
+          <p className="text-xs text-muted-foreground max-w-sm">
+            فایلی مطابق با فیلترها و کلمه جستجوی فعلی در این صفحه موجود نیست.
+          </p>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setSearch("");
+              setFilterType("all");
+              setUsageFilter("all");
+            }}
+            className="mt-2"
+          >
+            پاک کردن فیلترها
+          </Button>
+        </Card>
+      ) : viewMode === "grid" ? (
+        /* GRID VIEW */
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
+          {filteredAndSortedBlobs.map((blob) => {
+            const isSelected = selectedUrls.includes(blob.url);
+
+            return (
+              <Card
+                key={blob.url}
+                className={`overflow-hidden flex flex-col group relative rounded-xl transition-all duration-200 border bg-card hover:shadow-md ${
+                  isSelected ? "ring-2 ring-primary border-primary bg-primary/5" : "border-border/70"
+                }`}
+              >
+                {/* Selection Checkbox (Top-Right) */}
+                <div className="absolute top-2 right-2 z-20">
+                  <div
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      toggleSelectOne(blob.url);
+                    }}
+                    className={`w-6 h-6 rounded-md flex items-center justify-center cursor-pointer transition-all ${
+                      isSelected
+                        ? "bg-primary text-primary-foreground shadow-md"
+                        : "bg-background/80 backdrop-blur-sm border text-transparent hover:text-muted-foreground group-hover:opacity-100 opacity-80"
+                    }`}
+                  >
+                    <Check className="w-3.5 h-3.5" />
+                  </div>
+                </div>
+
+                {/* Usage Badge (Top-Left) */}
+                <div className="absolute top-2 left-2 z-20">
+                  {blob.usage.count > 0 ? (
+                    <Badge
+                      variant="secondary"
+                      className="bg-emerald-500/90 text-white dark:bg-emerald-600/90 backdrop-blur-sm text-[10px] px-1.5 py-0 h-5"
+                    >
+                      {blob.usage.count} استفاده
+                    </Badge>
+                  ) : (
+                    <Badge
+                      variant="outline"
+                      className="bg-background/80 backdrop-blur-sm text-muted-foreground text-[10px] px-1.5 py-0 h-5 border-dashed"
+                    >
+                      بلااستفاده
+                    </Badge>
+                  )}
+                </div>
+
+                {/* Media Preview Box */}
+                <div
+                  className="relative aspect-4/3 w-full overflow-hidden bg-muted/40 cursor-pointer flex items-center justify-center"
+                  onClick={() => setInspectorBlob(blob)}
                 >
-                    ذخیره تغییر نام
-                </Button>
-            </DialogFooter>
+                  {isImage(blob.pathname) ? (
+                    <Image
+                      src={blob.url}
+                      alt={blob.pathname}
+                      fill
+                      sizes="(max-width: 640px) 50vw, (max-width: 1024px) 25vw, 16vw"
+                      className="object-cover w-full h-full transition-transform duration-300 group-hover:scale-105"
+                      loading="lazy"
+                    />
+                  ) : isVideo(blob.pathname) ? (
+                    <div className="flex flex-col items-center justify-center gap-1 text-primary">
+                      <Film className="w-10 h-10 stroke-1" />
+                      <span className="text-[10px] font-mono uppercase bg-primary/10 px-1.5 py-0.5 rounded">
+                        {getFileExtension(blob.pathname)}
+                      </span>
+                    </div>
+                  ) : isAudio(blob.pathname) ? (
+                    <div className="flex flex-col items-center justify-center gap-1 text-amber-500">
+                      <Music className="w-10 h-10 stroke-1" />
+                      <span className="text-[10px] font-mono uppercase bg-amber-500/10 px-1.5 py-0.5 rounded">
+                        {getFileExtension(blob.pathname)}
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="flex flex-col items-center justify-center gap-1 text-muted-foreground">
+                      <FileText className="w-10 h-10 stroke-1" />
+                      <span className="text-[10px] font-mono uppercase bg-muted px-1.5 py-0.5 rounded">
+                        {getFileExtension(blob.pathname)}
+                      </span>
+                    </div>
+                  )}
+
+                  {/* Hover Quick Overlay */}
+                  <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
+                    <Button
+                      size="icon"
+                      variant="secondary"
+                      className="h-8 w-8 rounded-full shadow-lg bg-background/90 hover:bg-background"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setInspectorBlob(blob);
+                      }}
+                      title="مشاهده جزئیات کامل"
+                    >
+                      <Eye className="w-4 h-4 text-foreground" />
+                    </Button>
+                    <Button
+                      size="icon"
+                      variant="secondary"
+                      className="h-8 w-8 rounded-full shadow-lg bg-background/90 hover:bg-background"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        copyToClipboard(blob.url);
+                      }}
+                      title="کپی لینک مستقیم"
+                    >
+                      <Copy className="w-4 h-4 text-foreground" />
+                    </Button>
+                  </div>
+                </div>
+
+                {/* Card Info */}
+                <CardContent className="p-2.5 flex-1 flex flex-col gap-1">
+                  <div
+                    className="truncate font-medium text-xs leading-tight font-mono text-foreground hover:text-primary cursor-pointer"
+                    title={blob.pathname}
+                    onClick={() => setInspectorBlob(blob)}
+                  >
+                    {blob.pathname}
+                  </div>
+                  <div className="flex justify-between items-center text-[10px] text-muted-foreground mt-auto pt-1.5 font-mono border-t border-border/40">
+                    <span>{formatSize(blob.size)}</span>
+                    <span>{new Date(blob.uploadedAt).toLocaleDateString("fa-IR")}</span>
+                  </div>
+                </CardContent>
+
+                {/* Card Footer Actions */}
+                <CardFooter className="p-1.5 px-2 flex justify-between items-center gap-1 border-t bg-muted/20">
+                  <div className="flex items-center gap-0.5">
+                    {/* Copy URL */}
+                    <TooltipProvider>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            className="h-7 w-7 text-muted-foreground hover:text-primary"
+                            onClick={() => copyToClipboard(blob.url)}
+                          >
+                            <Copy className="h-3.5 w-3.5" />
+                          </Button>
+                        </TooltipTrigger>
+                        <TooltipContent>کپی آدرس فایل</TooltipContent>
+                      </Tooltip>
+                    </TooltipProvider>
+
+                    {/* Download */}
+                    <TooltipProvider>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            className="h-7 w-7 text-muted-foreground hover:text-primary"
+                            asChild
+                          >
+                            <a href={blob.url} download target="_blank" rel="noopener noreferrer">
+                              <Download className="h-3.5 w-3.5" />
+                            </a>
+                          </Button>
+                        </TooltipTrigger>
+                        <TooltipContent>دانلود فایل</TooltipContent>
+                      </Tooltip>
+                    </TooltipProvider>
+
+                    {/* Rename */}
+                    <TooltipProvider>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            className="h-7 w-7 text-muted-foreground hover:text-primary"
+                            onClick={() => handleRenameClick(blob)}
+                            disabled={!!processing}
+                          >
+                            <Pencil className="h-3 w-3" />
+                          </Button>
+                        </TooltipTrigger>
+                        <TooltipContent>تغییر نام فایل</TooltipContent>
+                      </Tooltip>
+                    </TooltipProvider>
+
+                    {/* Optimize WebP */}
+                    {isImage(blob.pathname) && !isWebP(blob.pathname) && (
+                      <TooltipProvider>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              onClick={() => handleOptimize(blob.url)}
+                              disabled={!!processing}
+                              className="h-7 w-7 text-muted-foreground hover:text-purple-600"
+                            >
+                              {processing === blob.url ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              ) : (
+                                <Zap className="h-3.5 w-3.5" />
+                              )}
+                            </Button>
+                          </TooltipTrigger>
+                          <TooltipContent>تبدیل به WebP و بهینه‌سازی</TooltipContent>
+                        </Tooltip>
+                      </TooltipProvider>
+                    )}
+                  </div>
+
+                  {/* Delete Button */}
+                  <AlertDialog>
+                    <AlertDialogTrigger asChild>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        disabled={!!processing}
+                        className="h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                      <AlertDialogHeader>
+                        <AlertDialogTitle>حذف فایل رسانه؟</AlertDialogTitle>
+                        <AlertDialogDescription>
+                          این عملیات غیرقابل بازگشت است و فایل از حافظه ابری حذف خواهد شد.
+                          {blob.usage.count > 0 && (
+                            <div className="mt-2.5 p-2.5 bg-destructive/10 text-destructive rounded-lg flex items-center gap-2 font-semibold text-xs border border-destructive/20">
+                              <AlertCircle className="h-4 w-4 shrink-0" />
+                              هشدار: این فایل در {blob.usage.count} بخش از سایت در حال استفاده است!
+                            </div>
+                          )}
+                        </AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel>انصراف</AlertDialogCancel>
+                        <AlertDialogAction
+                          onClick={() => handleDelete(blob.url)}
+                          className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                        >
+                          تایید و حذف
+                        </AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
+                </CardFooter>
+              </Card>
+            );
+          })}
+        </div>
+      ) : (
+        /* TABLE VIEW */
+        <Card className="overflow-hidden border-border/70 shadow-sm">
+          <Table>
+            <TableHeader className="bg-muted/40">
+              <TableRow>
+                <TableHead className="w-12 text-center">
+                  <Checkbox
+                    checked={
+                      filteredAndSortedBlobs.length > 0 &&
+                      selectedUrls.length === filteredAndSortedBlobs.length
+                    }
+                    onCheckedChange={toggleSelectAll}
+                  />
+                </TableHead>
+                <TableHead className="w-16">پیش‌نمایش</TableHead>
+                <TableHead>نام فایل و مسیر</TableHead>
+                <TableHead className="w-24">حجم</TableHead>
+                <TableHead className="w-32">تاریخ بارگذاری</TableHead>
+                <TableHead className="w-28 text-center">وضعیت ارجاع</TableHead>
+                <TableHead className="w-36 text-left">عملیات</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {filteredAndSortedBlobs.map((blob) => {
+                const isSelected = selectedUrls.includes(blob.url);
+
+                return (
+                  <TableRow
+                    key={blob.url}
+                    className={`hover:bg-muted/30 transition-colors ${
+                      isSelected ? "bg-primary/5" : ""
+                    }`}
+                  >
+                    <TableCell className="text-center">
+                      <Checkbox
+                        checked={isSelected}
+                        onCheckedChange={() => toggleSelectOne(blob.url)}
+                      />
+                    </TableCell>
+                    <TableCell>
+                      <div
+                        className="relative w-11 h-11 rounded-lg overflow-hidden bg-muted flex items-center justify-center cursor-pointer border"
+                        onClick={() => setInspectorBlob(blob)}
+                      >
+                        {isImage(blob.pathname) ? (
+                          <Image
+                            src={blob.url}
+                            alt={blob.pathname}
+                            fill
+                            className="object-cover"
+                          />
+                        ) : isVideo(blob.pathname) ? (
+                          <Film className="w-5 h-5 text-primary" />
+                        ) : isAudio(blob.pathname) ? (
+                          <Music className="w-5 h-5 text-amber-500" />
+                        ) : (
+                          <FileText className="w-5 h-5 text-muted-foreground" />
+                        )}
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <div
+                        className="font-medium text-xs font-mono truncate max-w-xs md:max-w-md hover:text-primary cursor-pointer"
+                        onClick={() => setInspectorBlob(blob)}
+                        title={blob.pathname}
+                      >
+                        {blob.pathname}
+                      </div>
+                      <div className="text-[11px] text-muted-foreground flex items-center gap-1 mt-0.5">
+                        <span className="font-mono uppercase">{getFileExtension(blob.pathname)}</span>
+                        {isWebP(blob.pathname) && (
+                          <Badge variant="outline" className="text-[9px] py-0 px-1 text-emerald-600 border-emerald-300">
+                            WebP
+                          </Badge>
+                        )}
+                      </div>
+                    </TableCell>
+                    <TableCell className="font-mono text-xs text-muted-foreground">
+                      {formatSize(blob.size)}
+                    </TableCell>
+                    <TableCell className="font-mono text-xs text-muted-foreground">
+                      {new Date(blob.uploadedAt).toLocaleDateString("fa-IR")}
+                    </TableCell>
+                    <TableCell className="text-center">
+                      {blob.usage.count > 0 ? (
+                        <Badge
+                          variant="secondary"
+                          className="bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-200 text-xs cursor-pointer"
+                          onClick={() => setInspectorBlob(blob)}
+                        >
+                          {blob.usage.count} استفاده
+                        </Badge>
+                      ) : (
+                        <Badge variant="outline" className="text-xs text-muted-foreground border-dashed">
+                          بلااستفاده
+                        </Badge>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-1 justify-end">
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="h-8 w-8 text-muted-foreground hover:text-primary"
+                          onClick={() => copyToClipboard(blob.url)}
+                          title="کپی آدرس"
+                        >
+                          <Copy className="h-3.5 w-3.5" />
+                        </Button>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="h-8 w-8 text-muted-foreground hover:text-primary"
+                          onClick={() => setInspectorBlob(blob)}
+                          title="مشاهده جزئیات"
+                        >
+                          <Eye className="h-3.5 w-3.5" />
+                        </Button>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="h-8 w-8 text-muted-foreground hover:text-primary"
+                          onClick={() => handleRenameClick(blob)}
+                          title="تغییر نام"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </Button>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                          onClick={() => handleDelete(blob.url)}
+                          title="حذف"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        </Card>
+      )}
+
+      {/* Pagination Controls */}
+      <div className="flex items-center justify-between pt-2 border-t border-border/50">
+        <div className="text-xs text-muted-foreground">
+          نمایش {filteredAndSortedBlobs.length} فایل در این صفحه
+        </div>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handlePrevPage}
+            disabled={history.length === 0 || loading}
+            className="gap-1 text-xs"
+          >
+            <ChevronRight className="h-4 w-4" />
+            صفحه قبلی
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleNextPage}
+            disabled={!hasMore || loading}
+            className="gap-1 text-xs"
+          >
+            صفحه بعدی
+            <ChevronLeft className="h-4 w-4" />
+          </Button>
+        </div>
+      </div>
+
+      {/* RENAME DIALOG */}
+      <Dialog open={!!renamingBlob} onOpenChange={(open) => !open && setRenamingBlob(null)}>
+        <DialogContent className="sm:max-w-md" dir="rtl">
+          <DialogHeader>
+            <DialogTitle>تغییر نام فایل</DialogTitle>
+            <DialogDescription>
+              نام جدید برای فایل رسانه‌ای را وارد کنید. کلیه ارجاعات در دیتابیس خودکار به‌روزرسانی می‌شوند.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-2">
+              <Label htmlFor="filename">نام فایل و پسوند</Label>
+              <Input
+                id="filename"
+                value={newFilename}
+                onChange={(e) => setNewFilename(e.target.value)}
+                className="font-mono text-left text-xs"
+                dir="ltr"
+              />
+            </div>
+          </div>
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button variant="outline" onClick={() => setRenamingBlob(null)}>
+              انصراف
+            </Button>
+            <Button onClick={handleRenameSubmit} disabled={isRenaming || !newFilename.trim()}>
+              {isRenaming && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+              ذخیره نام جدید
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* MEDIA INSPECTOR / DETAIL MODAL */}
+      <Dialog open={!!inspectorBlob} onOpenChange={(open) => !open && setInspectorBlob(null)}>
+        <DialogContent className="max-w-3xl p-0 overflow-hidden" dir="rtl">
+          {inspectorBlob && (
+            <div className="flex flex-col md:flex-row h-full max-h-[85vh]">
+              {/* Left/Top: Media Preview */}
+              <div className="md:w-1/2 bg-muted/50 p-6 flex flex-col items-center justify-center relative border-b md:border-b-0 md:border-l">
+                {isImage(inspectorBlob.pathname) ? (
+                  <div className="relative w-full aspect-square max-h-72 rounded-xl overflow-hidden shadow-md border bg-background">
+                    <Image
+                      src={inspectorBlob.url}
+                      alt={inspectorBlob.pathname}
+                      fill
+                      className="object-contain"
+                    />
+                  </div>
+                ) : isVideo(inspectorBlob.pathname) ? (
+                  <video
+                    src={inspectorBlob.url}
+                    controls
+                    className="w-full max-h-72 rounded-xl shadow-md border bg-black"
+                  />
+                ) : isAudio(inspectorBlob.pathname) ? (
+                  <div className="w-full space-y-4 text-center">
+                    <Music className="w-16 h-16 text-amber-500 mx-auto" />
+                    <audio src={inspectorBlob.url} controls className="w-full" />
+                  </div>
+                ) : (
+                  <div className="text-center space-y-2">
+                    <FileText className="w-20 h-20 text-muted-foreground mx-auto" />
+                    <p className="text-xs font-mono uppercase font-bold text-muted-foreground">
+                      {getFileExtension(inspectorBlob.pathname)}
+                    </p>
+                  </div>
+                )}
+
+                <div className="mt-4 flex items-center gap-2 w-full">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="flex-1 gap-1 text-xs"
+                    asChild
+                  >
+                    <a href={inspectorBlob.url} target="_blank" rel="noopener noreferrer">
+                      <ExternalLink className="w-3.5 h-3.5" />
+                      مشاهده در تب جدید
+                    </a>
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="flex-1 gap-1 text-xs"
+                    asChild
+                  >
+                    <a href={inspectorBlob.url} download>
+                      <Download className="w-3.5 h-3.5" />
+                      دانلود فایل
+                    </a>
+                  </Button>
+                </div>
+              </div>
+
+              {/* Right/Bottom: Metadata & Usages */}
+              <div className="md:w-1/2 p-6 flex flex-col justify-between overflow-y-auto space-y-5">
+                <div className="space-y-4">
+                  <DialogHeader className="p-0 text-right">
+                    <DialogTitle className="text-lg font-bold font-mono break-all">
+                      {inspectorBlob.pathname}
+                    </DialogTitle>
+                    <DialogDescription className="text-xs">
+                      شناسه و اطلاعات فنی رسانه ذخیره‌شده در فضای ذخیره‌سازی ابری
+                    </DialogDescription>
+                  </DialogHeader>
+
+                  {/* Metadata Specs Grid */}
+                  <div className="grid grid-cols-2 gap-2.5 p-3 rounded-xl bg-muted/40 border text-xs">
+                    <div>
+                      <span className="text-muted-foreground text-[11px] block">حجم فایل:</span>
+                      <span className="font-mono font-semibold">{formatSize(inspectorBlob.size)}</span>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground text-[11px] block">پسوند فایل:</span>
+                      <span className="font-mono font-semibold uppercase">
+                        {getFileExtension(inspectorBlob.pathname)}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground text-[11px] block">تاریخ بارگذاری:</span>
+                      <span className="font-mono">
+                        {new Date(inspectorBlob.uploadedAt).toLocaleDateString("fa-IR")}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground text-[11px] block">فرمت بهینه:</span>
+                      <span className="font-semibold">
+                        {isWebP(inspectorBlob.pathname) ? (
+                          <span className="text-emerald-600">WebP مدرن</span>
+                        ) : (
+                          <span className="text-amber-600">نیازمند بهینه‌سازی</span>
+                        )}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Copy URL Field */}
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">آدرس مستقیم CDN / فایل:</Label>
+                    <div className="flex items-center gap-1.5">
+                      <Input
+                        value={inspectorBlob.url}
+                        readOnly
+                        className="font-mono text-left text-xs bg-muted/30 h-8"
+                        dir="ltr"
+                      />
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        className="h-8 px-3 text-xs gap-1"
+                        onClick={() => copyToClipboard(inspectorBlob.url)}
+                      >
+                        <Copy className="w-3.5 h-3.5" />
+                        کپی
+                      </Button>
+                    </div>
+                  </div>
+
+                  {/* Locations / Usages List */}
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between text-xs font-semibold">
+                      <span>نقشه ارجاعات و استفاده در سایت:</span>
+                      <Badge
+                        variant={inspectorBlob.usage.count > 0 ? "secondary" : "outline"}
+                        className="text-xs font-mono"
+                      >
+                        {inspectorBlob.usage.count} مورد
+                      </Badge>
+                    </div>
+
+                    {inspectorBlob.usage.locations.length > 0 ? (
+                      <div className="max-h-36 overflow-y-auto space-y-1 p-2 rounded-lg bg-muted/30 border text-xs">
+                        {inspectorBlob.usage.locations.map((loc, i) => (
+                          <div
+                            key={i}
+                            className="flex items-center gap-2 py-1 px-2 rounded bg-background/80 border text-muted-foreground"
+                          >
+                            <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                            <span className="truncate">{loc}</span>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-700 dark:text-amber-300 text-xs flex items-center gap-2">
+                        <AlertCircle className="w-4 h-4 shrink-0" />
+                        این فایل در هیچ یک از دوره‌ها، پست‌ها یا محصولات استفاده نشده است.
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Operations Footer in Inspector */}
+                <div className="pt-4 border-t flex flex-wrap gap-2 justify-end">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="text-xs gap-1.5"
+                    onClick={() => {
+                      setInspectorBlob(null);
+                      handleRenameClick(inspectorBlob);
+                    }}
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                    تغییر نام
+                  </Button>
+
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="text-xs gap-1.5"
+                    onClick={() => triggerReplace(inspectorBlob.url)}
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    جایگزینی هوشمند فایل
+                  </Button>
+
+                  {isImage(inspectorBlob.pathname) && !isWebP(inspectorBlob.pathname) && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="text-xs gap-1.5 text-purple-600 hover:text-purple-700"
+                      onClick={() => handleOptimize(inspectorBlob.url)}
+                    >
+                      <Zap className="w-3.5 h-3.5" />
+                      تبدیل به WebP
+                    </Button>
+                  )}
+
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    className="text-xs gap-1.5"
+                    onClick={() => handleDelete(inspectorBlob.url)}
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    حذف فایل
+                  </Button>
+                </div>
+              </div>
+            </div>
+          )}
         </DialogContent>
       </Dialog>
     </div>

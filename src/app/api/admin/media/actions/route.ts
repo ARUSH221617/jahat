@@ -55,7 +55,18 @@ export async function DELETE(request: Request) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const { url } = await request.json();
+    const { url, urls } = await request.json();
+
+    if (Array.isArray(urls) && urls.length > 0) {
+      for (const u of urls) {
+        try {
+          await s3Delete(u);
+        } catch (delErr) {
+          console.warn(`Failed to delete blob: ${u}`, delErr);
+        }
+      }
+      return NextResponse.json({ success: true, count: urls.length });
+    }
 
     if (!url) {
       return NextResponse.json({ error: 'URL is required' }, { status: 400 });
