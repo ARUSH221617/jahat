@@ -31,6 +31,7 @@ import {
   Headphones,
   CreditCard,
   ShieldCheck,
+  Sparkles,
 } from "lucide-react";
 import {
   Tooltip,
@@ -73,6 +74,16 @@ export function Sidebar({ className, isCollapsed = false, toggleCollapse }: Side
     }));
   };
 
+  const isAiActive =
+    pathname === "/admin/ai" ||
+    pathname.startsWith("/admin/ai/") ||
+    pathname.startsWith("/admin/planner") ||
+    pathname.startsWith("/admin/presets") ||
+    pathname.startsWith("/admin/memory") ||
+    pathname.startsWith("/admin/settings/models") ||
+    pathname.startsWith("/admin/settings/mcp") ||
+    pathname.startsWith("/admin/blog/intelligence");
+
   const groups = [
     {
       groupLabel: "نمای کلی",
@@ -83,6 +94,13 @@ export function Sidebar({ className, isCollapsed = false, toggleCollapse }: Side
           href: "/admin",
           active: pathname === "/admin",
           perm: null,
+        },
+        {
+          label: "مرکز هوش مصنوعی",
+          icon: Sparkles,
+          href: "/admin/ai",
+          active: isAiActive,
+          perm: "blog.create",
         },
         {
           label: "دستیار هوش مصنوعی",
@@ -223,50 +241,8 @@ export function Sidebar({ className, isCollapsed = false, toggleCollapse }: Side
       ],
     },
     {
-      groupLabel: "سیستم و هوش مصنوعی",
+      groupLabel: "تنظیمات و دسترسی‌ها",
       items: [
-        {
-          label: "رصدخانه فرایندها",
-          icon: BrainCircuit,
-          href: "/admin/ai/runs",
-          active: pathname.startsWith("/admin/ai/runs"),
-          perm: null as string | null,
-        },
-        {
-          label: "هوش و استراتژی محتوا",
-          icon: LayoutDashboard,
-          href: "/admin/blog/intelligence",
-          active: pathname.startsWith("/admin/blog/intelligence"),
-          perm: null as string | null,
-        },
-        {
-          label: "پلنر تولید محتوا",
-          icon: Calendar,
-          href: "/admin/planner",
-          active: pathname.startsWith("/admin/planner"),
-          perm: null as string | null,
-        },
-        {
-          label: "ماتریس مدل‌های AI",
-          icon: Server,
-          href: "/admin/settings/models",
-          active: pathname.startsWith("/admin/settings/models"),
-          perm: null as string | null,
-        },
-        {
-          label: "استودیو الگوها (پرامپت)",
-          icon: FileText,
-          href: "/admin/presets",
-          active: pathname.startsWith("/admin/presets"),
-          perm: null as string | null,
-        },
-        {
-          label: "حافظه و RAG برند",
-          icon: BrainCircuit,
-          href: "/admin/memory",
-          active: pathname.startsWith("/admin/memory"),
-          perm: null as string | null,
-        },
         {
           label: "ماتریس دسترسی‌ها (RBAC)",
           icon: ShieldCheck,
@@ -274,13 +250,6 @@ export function Sidebar({ className, isCollapsed = false, toggleCollapse }: Side
           active:
             pathname.startsWith("/admin/settings/roles") ||
             pathname.startsWith("/admin/settings/rbac"),
-          perm: "settings.access",
-        },
-        {
-          label: "سرورهای MCP",
-          icon: Server,
-          href: "/admin/settings/mcp",
-          active: pathname.startsWith("/admin/settings/mcp"),
           perm: "settings.access",
         },
         {

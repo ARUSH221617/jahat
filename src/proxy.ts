@@ -269,9 +269,17 @@ function isRouteAllowed(
     );
   }
 
-  // Presets & AI Agent Routes
-  if (pathname.startsWith("/api/admin/presets") || pathname.startsWith("/admin/presets") ||
-      pathname.startsWith("/api/admin/ai")) {
+  // Presets, AI Hub, Planner & Memory Routes
+  if (
+    pathname.startsWith("/api/admin/presets") ||
+    pathname.startsWith("/admin/presets") ||
+    pathname.startsWith("/api/admin/ai") ||
+    pathname.startsWith("/admin/ai") ||
+    pathname.startsWith("/api/admin/planner") ||
+    pathname.startsWith("/admin/planner") ||
+    pathname.startsWith("/api/admin/memory") ||
+    pathname.startsWith("/admin/memory")
+  ) {
     return hasPerm("blog.create") || hasPerm("blog.edit") || hasPerm("settings.access");
   }
 
