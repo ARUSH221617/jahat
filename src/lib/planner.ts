@@ -64,11 +64,39 @@ export function compileTemplate(template: string, vars: Record<string, string>):
   return result;
 }
 
-export async function generateWeeklyEditorialPlan(): Promise<number> {
+export interface CustomPlanOptions {
+  count?: number;
+  startDate?: string;
+  scheduleTime?: string;
+  scheduleDays?: number[];
+  intervalDays?: number;
+  topicFocus?: string;
+  customPrompt?: string;
+  enableSearch?: boolean;
+  targetAudience?: string;
+  tone?: string;
+  seedKeywords?: string[];
+}
+
+export async function generateCustomEditorialPlan(options: CustomPlanOptions = {}): Promise<number> {
+  const count = Math.max(1, Math.min(30, Number(options.count) || 7));
   const langInfo = await getAiOutputLanguageInfo();
   const performanceFeedback = await getPlannerPerformanceFeedback();
 
-  const defaultPlannerPrompt = `Act as an expert content strategist. Generate a 7-day editorial calendar with 1 blog post per day for the coming week.
+  const isPersian = langInfo.langCode === "fa";
+  const defaultPlannerPrompt = `Act as an expert content strategist and educational blog architect.
+Generate a structured editorial calendar with ${count} blog posts.
+
+Platform & Topic Focus:
+{{platform_focus}}
+
+Target Audience:
+{{target_audience}}
+
+${options.topicFocus ? `Specific Theme / Focus: ${options.topicFocus}` : ""}
+${options.customPrompt ? `Admin Directives / Prompt Instructions:\n${options.customPrompt}` : ""}
+${options.seedKeywords && options.seedKeywords.length > 0 ? `Seed Keywords to Cover: ${options.seedKeywords.join(", ")}` : ""}
+
 High Performing Topic Insights from Analytics:
 {{strong_topics}}
 
@@ -76,53 +104,111 @@ High Converting Topics:
 {{conversion_topics}}
 
 For each post provide:
-- title
-- topic (a brief description of what it covers)
-- primaryKeyword (the main SEO keyword)
+- title: engaging, high-CTR, SEO-optimized title in {{output_language}}
+- topic: comprehensive description of the concept and learning roadmap
+- primaryKeyword: core SEO target keyword
 
-Output strictly as a JSON array of objects with these keys: title, topic, primaryKeyword.`;
+Output strictly as a JSON array of objects with keys: title, topic, primaryKeyword.`;
 
   const preset = await getPresetPrompt("Planner-Editorial", defaultPlannerPrompt);
-  const isPersian = langInfo.langCode === "fa";
   const prompt =
     compileTemplate(preset, {
-      days_count: "7",
-      platform_focus: isPersian
+      days_count: String(count),
+      platform_focus: options.topicFocus
+        ? options.topicFocus
+        : isPersian
         ? "آموزش و توسعه مهارت‌های فردی و تخصصی"
         : `Education and professional skills development in ${langInfo.langName}`,
-      target_audience: isPersian
-        ? "دانش‌پذیران، دانش‌آموزان و والدین"
+      target_audience: options.targetAudience
+        ? options.targetAudience
+        : isPersian
+        ? "دانش‌پذیران، دانش‌آموزان و فراگیران"
         : `Students, learners, and professionals seeking ${langInfo.langName} educational content`,
       strong_topics: performanceFeedback.strongTopics.join(", "),
       conversion_topics: performanceFeedback.highConversionTopics.join(", "),
       output_language: langInfo.langName,
       output_language_native: langInfo.nativeName,
       output_language_code: langInfo.langCode,
-    }) + langInfo.instruction;
+    }) + (options.customPrompt ? `\n\n**دستورات تکمیلی مدیر برای برنامه‌ریزی:**\n${options.customPrompt}` : "") + langInfo.instruction;
 
   const result = await runBlogTask("agentic_planner", prompt);
-  if (!result) throw new Error("مدل تحقیق، برنامه خالی برگرداند.");
+  if (!result) throw new Error("مدل هوش مصنوعی، برنامه خالی برگرداند.");
 
-  const plan = parseEditorialPlan(result).slice(0, 7);
-  const today = new Date();
+  const plan = parseEditorialPlan(result).slice(0, count);
+  if (plan.length === 0) {
+    throw new Error("خطا در تجزیه و قالب‌بندی عناوین تولید شده توسط هوش مصنوعی.");
+  }
+
+  // Parse time
+  let hours = 9;
+  let minutes = 0;
+  if (options.scheduleTime) {
+    const parts = options.scheduleTime.split(":");
+    if (parts.length >= 2) {
+      hours = parseInt(parts[0], 10) || 9;
+      minutes = parseInt(parts[1], 10) || 0;
+    }
+  }
+
+  // Calculate schedule dates
+  const startDate = options.startDate ? new Date(options.startDate) : new Date();
+  if (isNaN(startDate.getTime())) {
+    startDate.setTime(Date.now());
+  }
+
+  // If start date is today/past, start from tomorrow unless custom date given
+  let baseDate = new Date(startDate);
+  if (!options.startDate) {
+    baseDate.setDate(baseDate.getDate() + 1);
+  }
+  baseDate.setHours(hours, minutes, 0, 0);
+
+  const selectedDays = options.scheduleDays && options.scheduleDays.length > 0 ? options.scheduleDays : null;
+  const interval = Math.max(1, options.intervalDays || 1);
+
+  const scheduledDates: Date[] = [];
+
+  if (selectedDays) {
+    let checkDate = new Date(baseDate);
+    while (scheduledDates.length < plan.length) {
+      const dayOfWeek = checkDate.getDay(); // 0=Sun..6=Sat
+      if (selectedDays.includes(dayOfWeek)) {
+        scheduledDates.push(new Date(checkDate));
+      }
+      checkDate.setDate(checkDate.getDate() + 1);
+    }
+  } else {
+    for (let i = 0; i < plan.length; i++) {
+      const postDate = new Date(baseDate);
+      postDate.setDate(baseDate.getDate() + i * interval);
+      postDate.setHours(hours, minutes, 0, 0);
+      scheduledDates.push(postDate);
+    }
+  }
+
+  const enableSearch = options.enableSearch !== false;
+  const customPrompt = options.customPrompt?.trim() || null;
 
   await db.$transaction(
     plan.map((item, index) => {
-      const scheduledFor = new Date(today);
-      scheduledFor.setDate(today.getDate() + index + 1);
-      scheduledFor.setHours(9, 0, 0, 0);
-
+      const scheduledFor = scheduledDates[index] || new Date(baseDate);
       return db.scheduledPost.create({
         data: {
           ...item,
           scheduledFor,
           status: "PENDING",
+          customPrompt,
+          enableSearch,
         },
       });
     })
   );
 
   return plan.length;
+}
+
+export async function generateWeeklyEditorialPlan(): Promise<number> {
+  return generateCustomEditorialPlan({ count: 7 });
 }
 
 export async function rebuildScheduledPost(
@@ -266,6 +352,8 @@ export async function publishScheduledPost(
         primaryKeyword: post.primaryKeyword,
         intent: intentResult,
         language: langInfo.langName,
+        enableSearch: (post as any).enableSearch !== false,
+        customPrompt: (post as any).customPrompt || undefined,
       },
       fn: async (context, input) => conductDeepResearch(context, input),
       forceRerun: options?.forceRerun,

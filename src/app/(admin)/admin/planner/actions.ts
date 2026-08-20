@@ -4,6 +4,8 @@ import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import {
   generateWeeklyEditorialPlan,
+  generateCustomEditorialPlan,
+  CustomPlanOptions,
   publishScheduledPost,
   publishTodaysScheduledPost,
   rebuildScheduledPost,
@@ -16,6 +18,20 @@ interface PlannerActionResult {
   success: boolean;
   message: string;
 }
+
+const customPlanSchema = z.object({
+  count: z.number().int().min(1).max(30).default(7),
+  startDate: z.string().optional(),
+  scheduleTime: z.string().optional(),
+  scheduleDays: z.array(z.number().int().min(0).max(6)).optional(),
+  intervalDays: z.number().int().min(1).max(14).optional(),
+  topicFocus: z.string().trim().max(1000).optional(),
+  customPrompt: z.string().trim().max(4000).optional(),
+  enableSearch: z.boolean().default(true),
+  targetAudience: z.string().trim().max(500).optional(),
+  tone: z.string().trim().max(200).optional(),
+  seedKeywords: z.array(z.string().trim().min(1)).optional(),
+});
 
 const editPostSchema = z.object({
   id: z.string().min(1),
@@ -59,6 +75,22 @@ function errorMessage(error: unknown): string {
   return error instanceof Error
     ? error.message
     : "خطای پیش‌بینی‌نشده‌ای رخ داد.";
+}
+
+export async function customPlanAction(rawInput: z.input<typeof customPlanSchema>): Promise<PlannerActionResult> {
+  try {
+    await requireAdmin();
+    const validated = customPlanSchema.parse(rawInput);
+    const count = await generateCustomEditorialPlan(validated);
+    revalidatePath("/admin/planner");
+    return {
+      success: true,
+      message: `${count} پست بر اساس تنظیمات و پرامپت سفارشی شما با موفقیت تحقیق و در تقویم برنامه‌ریزی شد.`,
+    };
+  } catch (error) {
+    console.error("Custom planner action failed:", error);
+    return { success: false, message: errorMessage(error) };
+  }
 }
 
 export async function researchWeeklyPlanAction(): Promise<PlannerActionResult> {

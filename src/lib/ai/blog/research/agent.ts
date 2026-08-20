@@ -41,45 +41,58 @@ export async function conductDeepResearch(
     primaryKeyword: string;
     intent?: SearchIntentResult;
     language?: string;
+    enableSearch?: boolean;
+    customPrompt?: string;
   }
 ): Promise<StepResult<EvidencePack>> {
-  await context.emitProgress(10, "طراحی استراتژی جستجو و تولید کوئری‌های پژوهشی...");
-  console.log(`[ResearchAgent] Starting deep research for topic: "${input.topic}", primaryKeyword: "${input.primaryKeyword}"`);
+  const isSearchEnabled = input.enableSearch !== false;
+
+  await context.emitProgress(
+    10,
+    isSearchEnabled
+      ? "طراحی استراتژی جستجو و تولید کوئری‌های پژوهشی..."
+      : "آماده‌سازی استراتژی پژوهشی مبتنی بر دانش عمیق مدل..."
+  );
+  console.log(`[ResearchAgent] Starting deep research for topic: "${input.topic}", primaryKeyword: "${input.primaryKeyword}", enableSearch: ${isSearchEnabled}`);
 
   const targetLang = input.language || "Persian";
 
-  // 1. Perform live web search via 9Router
+  // 1. Perform live web search via 9Router (if enabled)
   let searchResults: SearchResultItem[] = [];
-  try {
-    await context.emitProgress(25, "جستجوی زنده در وب از طریق 9Router Web Search...");
+  if (isSearchEnabled) {
+    try {
+      await context.emitProgress(25, "جستجوی زنده در وب از طریق 9Router Web Search...");
 
-    const primaryQuery = `${input.topic} ${input.primaryKeyword}`.trim();
-    const secondaryQuery = `${input.primaryKeyword} guide documentation tutorial`.trim();
+      const primaryQuery = `${input.topic} ${input.primaryKeyword}`.trim();
+      const secondaryQuery = `${input.primaryKeyword} guide documentation tutorial`.trim();
 
-    const [res1, res2] = await Promise.allSettled([
-      search9Router({ query: primaryQuery, maxResults: 5 }),
-      search9Router({ query: secondaryQuery, maxResults: 4 }),
-    ]);
+      const [res1, res2] = await Promise.allSettled([
+        search9Router({ query: primaryQuery, maxResults: 5 }),
+        search9Router({ query: secondaryQuery, maxResults: 4 }),
+      ]);
 
-    const collected: SearchResultItem[] = [];
-    if (res1.status === "fulfilled" && res1.value.results) {
-      collected.push(...res1.value.results);
-    }
-    if (res2.status === "fulfilled" && res2.value.results) {
-      collected.push(...res2.value.results);
-    }
-    console.log(`[ResearchAgent] Search completed. Collected ${collected.length} raw results across queries.`);
-
-    // Deduplicate by URL
-    const seenUrls = new Set<string>();
-    for (const item of collected) {
-      if (item.url && !seenUrls.has(item.url)) {
-        seenUrls.add(item.url);
-        searchResults.push(item);
+      const collected: SearchResultItem[] = [];
+      if (res1.status === "fulfilled" && res1.value.results) {
+        collected.push(...res1.value.results);
       }
+      if (res2.status === "fulfilled" && res2.value.results) {
+        collected.push(...res2.value.results);
+      }
+      console.log(`[ResearchAgent] Search completed. Collected ${collected.length} raw results across queries.`);
+
+      // Deduplicate by URL
+      const seenUrls = new Set<string>();
+      for (const item of collected) {
+        if (item.url && !seenUrls.has(item.url)) {
+          seenUrls.add(item.url);
+          searchResults.push(item);
+        }
+      }
+    } catch (err: any) {
+      console.warn("[ResearchAgent] Web search error:", err.message);
     }
-  } catch (err: any) {
-    console.warn("[ResearchAgent] Web search error:", err.message);
+  } else {
+    console.log("[ResearchAgent] Live web search is disabled by configuration.");
   }
 
   // 2. Fetch live page contents for top authoritative URLs via 9Router Web Fetch
@@ -153,9 +166,9 @@ Topic: ${input.topic}
 Primary Keyword: ${input.primaryKeyword}
 Search Intent: ${input.intent?.primaryIntent || "INFORMATIONAL"}
 Language: ${targetLang}
-
+${input.customPrompt ? `\nSPECIAL ADMIN RESEARCH INSTRUCTIONS & PROMPT DIRECTIVE:\n${input.customPrompt}\n` : ""}
 REAL WEB RESEARCH CONTEXT:
-${rawWebContext || "No external web sources retrieved; rely on validated domain knowledge."}
+${rawWebContext || (isSearchEnabled ? "No external web sources retrieved; rely on validated domain knowledge." : "Live web search is disabled for this run. Synthesize evidence based on verified core knowledge and accurate educational facts.")}
 
 RESEARCH INSTRUCTIONS:
 1. Synthesize 4-7 authoritative sources (official documentation, benchmarks, research, and top industry resources). Use the real URLs and titles from the research context above when available.

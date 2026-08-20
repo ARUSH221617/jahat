@@ -30,31 +30,14 @@ import {
   toJalaliDateInput,
   toTimeInput,
 } from "@/lib/jalali-date";
-import {
-  AlertTriangle,
-  Archive,
-  CalendarDays,
-  CheckCircle2,
-  CheckSquare,
-  CircleDashed,
-  Clock3,
-  Edit3,
-  FileText,
-  Loader2,
-  RefreshCw,
-  Rocket,
-  Sparkles,
-  Square,
-  Tag,
-  Trash2,
-  WandSparkles,
-  X,
-} from "lucide-react";
+import { Switch } from "@/components/ui/switch";
+import { Slider } from "@/components/ui/slider";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   batchDeleteScheduledPostsAction,
+  customPlanAction,
   deleteAllPendingScheduledPostsAction,
   deleteScheduledPostAction,
   editScheduledPostAction,
@@ -65,6 +48,42 @@ import {
   stopAllGeneratingScheduledPostsAction,
   stopScheduledPostAction,
 } from "./actions";
+import {
+  AlertTriangle,
+  Archive,
+  CalendarDays,
+  CheckCircle2,
+  CheckSquare,
+  CircleDashed,
+  Clock3,
+  Compass,
+  Edit3,
+  FileText,
+  Globe,
+  Loader2,
+  RefreshCw,
+  Rocket,
+  Search,
+  Sliders,
+  Sparkles,
+  Square,
+  Tag,
+  Target,
+  Trash2,
+  WandSparkles,
+  X,
+  Zap,
+} from "lucide-react";
+
+const WEEKDAYS = [
+  { id: 6, label: "شنبه" },
+  { id: 0, label: "یکشنبه" },
+  { id: 1, label: "دوشنبه" },
+  { id: 2, label: "سه‌شنبه" },
+  { id: 3, label: "چهارشنبه" },
+  { id: 4, label: "پنج‌شنبه" },
+  { id: 5, label: "جمعه" },
+];
 
 export interface PlannerPost {
   id: string;
@@ -711,6 +730,75 @@ export function PlannerClient({ posts, currentDate }: PlannerClientProps) {
   const [isBatchDeleting, setIsBatchDeleting] = useState(false);
   const [loadingAction, setLoadingAction] = useState<TopAction>(null);
 
+  // Custom Plan Dialog State
+  const [customPlanOpen, setCustomPlanOpen] = useState(false);
+  const [isSubmittingCustomPlan, setIsSubmittingCustomPlan] = useState(false);
+  const [customCount, setCustomCount] = useState<number>(7);
+  const [customStartDate, setCustomStartDate] = useState<string>(() => {
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    return toJalaliDateInput(tomorrow);
+  });
+  const [customScheduleTime, setCustomScheduleTime] = useState<string>("09:00");
+  const [frequencyMode, setFrequencyMode] = useState<"daily" | "interval" | "weekdays">("daily");
+  const [intervalDays, setIntervalDays] = useState<number>(2);
+  const [selectedWeekdays, setSelectedWeekdays] = useState<number[]>([6, 0, 1, 2, 3, 4, 5]);
+  const [topicFocus, setTopicFocus] = useState<string>("");
+  const [customPrompt, setCustomPrompt] = useState<string>("");
+  const [enableSearch, setEnableSearch] = useState<boolean>(true);
+  const [targetAudience, setTargetAudience] = useState<string>("");
+  const [tone, setTone] = useState<string>("");
+  const [seedKeywords, setSeedKeywords] = useState<string>("");
+
+  const handleCustomPlanSubmit = async () => {
+    setIsSubmittingCustomPlan(true);
+    try {
+      let isoStartDate: string | undefined = undefined;
+      if (customStartDate) {
+        const parsed = parseJalaliDateTime(customStartDate, customScheduleTime || "09:00");
+        if (parsed) {
+          isoStartDate = parsed.toISOString();
+        }
+      }
+
+      const payload = {
+        count: customCount,
+        startDate: isoStartDate,
+        scheduleTime: customScheduleTime,
+        scheduleDays: frequencyMode === "weekdays" ? selectedWeekdays : undefined,
+        intervalDays: frequencyMode === "interval" ? intervalDays : 1,
+        topicFocus: topicFocus.trim() || undefined,
+        customPrompt: customPrompt.trim() || undefined,
+        enableSearch,
+        targetAudience: targetAudience.trim() || undefined,
+        tone: tone.trim() || undefined,
+        seedKeywords: seedKeywords
+          ? seedKeywords.split(/[,،]+/).map((s) => s.trim()).filter(Boolean)
+          : undefined,
+      };
+
+      const result = await customPlanAction(payload);
+      toast({
+        title: result.success ? "برنامه‌ریزی موفق" : "خطا در برنامه‌ریزی",
+        description: result.message,
+        variant: result.success ? "default" : "destructive",
+      });
+
+      if (result.success) {
+        setCustomPlanOpen(false);
+        router.refresh();
+      }
+    } catch (error) {
+      toast({
+        title: "خطا در ثبت برنامه",
+        description: getErrorMessage(error),
+        variant: "destructive",
+      });
+    } finally {
+      setIsSubmittingCustomPlan(false);
+    }
+  };
+
   useEffect(() => {
     setPostsList(posts);
     setSelectedIds((prev) =>
@@ -915,6 +1003,14 @@ export function PlannerClient({ posts, currentDate }: PlannerClientProps) {
 
           <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
             <Button
+              className="h-11 gap-2 bg-gradient-to-r from-primary via-primary/90 to-violet-600 px-5 text-white shadow-md shadow-primary/25 hover:opacity-95"
+              onClick={() => setCustomPlanOpen(true)}
+              disabled={isTopActionRunning}
+            >
+              <Sparkles className="h-4 w-4" />
+              برنامه‌ریزی سفارشی محتوا
+            </Button>
+            <Button
               variant="outline"
               className="h-11 gap-2 bg-background/70 px-4 backdrop-blur-sm"
               onClick={() => runTopAction("research", researchWeeklyPlanAction)}
@@ -923,14 +1019,15 @@ export function PlannerClient({ posts, currentDate }: PlannerClientProps) {
               {loadingAction === "research" ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
-                <Sparkles className="h-4 w-4 text-violet-500" />
+                <WandSparkles className="h-4 w-4 text-violet-500" />
               )}
               {loadingAction === "research"
                 ? "در حال تحقیق و برنامه‌ریزی..."
-                : "تحقیق و تولید برنامه هفتگی"}
+                : "برنامه سریع ۷ روزه"}
             </Button>
             <Button
-              className="h-11 gap-2 px-4 shadow-sm shadow-primary/20"
+              variant="secondary"
+              className="h-11 gap-2 px-4 border border-border/70"
               onClick={() => runTopAction("publish-today", publishTodayAction)}
               disabled={isTopActionRunning}
             >
@@ -1264,6 +1361,323 @@ export function PlannerClient({ posts, currentDate }: PlannerClientProps) {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Customizable Plan Modal */}
+      <Dialog open={customPlanOpen} onOpenChange={setCustomPlanOpen}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto" dir="rtl">
+          <DialogHeader className="text-right">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                <Sparkles className="h-5 w-5" />
+              </div>
+              <div>
+                <DialogTitle className="text-lg font-bold">
+                  طراحی و برنامه‌ریزی هوشمند سفارشی محتوا
+                </DialogTitle>
+                <DialogDescription className="text-xs text-muted-foreground mt-0.5">
+                  تنظیم تعداد مقالات، زمان‌بندی انتشار، دستورات راهنما به ایجنت تحقیق و سطح دسترسی به وب
+                </DialogDescription>
+              </div>
+            </div>
+          </DialogHeader>
+
+          <div className="space-y-5 py-2">
+            {/* Section 1: Post Count and Scheduling */}
+            <div className="space-y-4 rounded-xl border border-border/70 bg-muted/30 p-4">
+              <div className="flex items-center justify-between">
+                <Label className="text-sm font-semibold flex items-center gap-1.5">
+                  <CalendarDays className="h-4 w-4 text-primary" />
+                  تعداد مقالات جهت تولید و زمان‌بندی
+                </Label>
+                <Badge variant="default" className="font-mono text-sm px-3 py-0.5">
+                  {customCount.toLocaleString("fa-IR")} پست
+                </Badge>
+              </div>
+
+              {/* Slider */}
+              <div className="pt-2 px-1">
+                <Slider
+                  value={[customCount]}
+                  min={1}
+                  max={30}
+                  step={1}
+                  onValueChange={(vals) => setCustomCount(vals[0])}
+                  className="py-1"
+                />
+              </div>
+
+              {/* Quick Preset Buttons */}
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="text-xs text-muted-foreground ml-1">پیش‌فرض‌ها:</span>
+                {[
+                  { count: 3, label: "۳ روز" },
+                  { count: 7, label: "۷ روز (۱ هفته)" },
+                  { count: 14, label: "۱۴ روز (۲ هفته)" },
+                  { count: 21, label: "۲۱ روز (۳ هفته)" },
+                  { count: 30, label: "۳۰ روز (۱ ماه)" },
+                ].map((item) => (
+                  <Button
+                    key={item.count}
+                    type="button"
+                    variant={customCount === item.count ? "secondary" : "outline"}
+                    size="sm"
+                    className="h-7 text-xs px-2.5"
+                    onClick={() => setCustomCount(item.count)}
+                  >
+                    {item.label}
+                  </Button>
+                ))}
+              </div>
+
+              {/* Date & Time Row */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 border-t border-border/50">
+                <div className="space-y-1.5">
+                  <Label htmlFor="custom-start-date" className="text-xs text-muted-foreground">
+                    تاریخ شروع انتشار (شمسی)
+                  </Label>
+                  <div className="relative">
+                    <CalendarDays className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                    <Input
+                      id="custom-start-date"
+                      dir="ltr"
+                      inputMode="numeric"
+                      className="pr-9 text-left tabular-nums text-sm h-9"
+                      placeholder="۱۴۰۵/۰۱/۰۱"
+                      value={customStartDate}
+                      onChange={(e) => setCustomStartDate(e.target.value)}
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="custom-schedule-time" className="text-xs text-muted-foreground">
+                    ساعت انتشار مقالات
+                  </Label>
+                  <div className="relative">
+                    <Clock3 className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                    <Input
+                      id="custom-schedule-time"
+                      type="time"
+                      dir="ltr"
+                      className="pr-9 text-left tabular-nums text-sm h-9"
+                      value={customScheduleTime}
+                      onChange={(e) => setCustomScheduleTime(e.target.value)}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Frequency Pattern */}
+              <div className="space-y-2 pt-1 border-t border-border/50">
+                <Label className="text-xs text-muted-foreground">الگوی انتشار روزها</Label>
+                <div className="grid grid-cols-3 gap-2">
+                  <Button
+                    type="button"
+                    variant={frequencyMode === "daily" ? "default" : "outline"}
+                    size="sm"
+                    className="h-8 text-xs"
+                    onClick={() => setFrequencyMode("daily")}
+                  >
+                    هر روز
+                  </Button>
+                  <Button
+                    type="button"
+                    variant={frequencyMode === "interval" ? "default" : "outline"}
+                    size="sm"
+                    className="h-8 text-xs"
+                    onClick={() => setFrequencyMode("interval")}
+                  >
+                    فاصله‌دار
+                  </Button>
+                  <Button
+                    type="button"
+                    variant={frequencyMode === "weekdays" ? "default" : "outline"}
+                    size="sm"
+                    className="h-8 text-xs"
+                    onClick={() => setFrequencyMode("weekdays")}
+                  >
+                    روزهای مشخص هفته
+                  </Button>
+                </div>
+
+                {frequencyMode === "interval" && (
+                  <div className="flex items-center gap-2 pt-2">
+                    <span className="text-xs text-muted-foreground">انتشار هر</span>
+                    <Input
+                      type="number"
+                      min={1}
+                      max={14}
+                      className="w-20 h-8 text-center"
+                      value={intervalDays}
+                      onChange={(e) => setIntervalDays(Number(e.target.value) || 1)}
+                    />
+                    <span className="text-xs text-muted-foreground">روز یکبار</span>
+                  </div>
+                )}
+
+                {frequencyMode === "weekdays" && (
+                  <div className="flex flex-wrap gap-1.5 pt-2">
+                    {WEEKDAYS.map((day) => {
+                      const isSelected = selectedWeekdays.includes(day.id);
+                      return (
+                        <Button
+                          key={day.id}
+                          type="button"
+                          variant={isSelected ? "secondary" : "outline"}
+                          size="sm"
+                          className={`h-7 text-xs px-2.5 ${isSelected ? "border-primary/50 font-bold" : "opacity-60"}`}
+                          onClick={() => {
+                            if (isSelected) {
+                              if (selectedWeekdays.length > 1) {
+                                setSelectedWeekdays(selectedWeekdays.filter((id) => id !== day.id));
+                              }
+                            } else {
+                              setSelectedWeekdays([...selectedWeekdays, day.id]);
+                            }
+                          }}
+                        >
+                          {day.label}
+                        </Button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Section 2: Topic & Research Prompt Guidelines */}
+            <div className="space-y-3 rounded-xl border border-border/70 bg-muted/30 p-4">
+              <Label className="text-sm font-semibold flex items-center gap-1.5">
+                <Compass className="h-4 w-4 text-primary" />
+                حوزه تمرکز، موضوع محوری و دستورات ایجنت تحقیق
+              </Label>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="custom-topic-focus" className="text-xs text-muted-foreground">
+                  موضوع محوری یا حوزه تخصصی (Topic Focus)
+                </Label>
+                <Input
+                  id="custom-topic-focus"
+                  placeholder="مثال: آموزش توسعه وب با Next.js 15، معماری نرم‌افزار و هوش مصنوعی"
+                  value={topicFocus}
+                  onChange={(e) => setTopicFocus(e.target.value)}
+                  className="text-sm"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="custom-prompt-instructions" className="text-xs text-muted-foreground">
+                  دستورات و پرامپت اختصاصی برای ایجنت تحقیق (Research Prompt)
+                </Label>
+                <Textarea
+                  id="custom-prompt-instructions"
+                  rows={3}
+                  placeholder="دستورات ویژه: مثال: مقالات عمیق و کاربردی باشند، از مثال‌های کدهای مدرن استفاده شود، لحن صمیمی و انگیزشی باشد و اصطلاحات سخت به زبان ساده توضیح داده شوند..."
+                  value={customPrompt}
+                  onChange={(e) => setCustomPrompt(e.target.value)}
+                  className="text-xs resize-none"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="custom-seed-keywords" className="text-xs text-muted-foreground">
+                  کلیدواژه‌های پیشنهادی اولیه (جدا شده با ویرگول)
+                </Label>
+                <Input
+                  id="custom-seed-keywords"
+                  placeholder="مثال: نکست جی اس، ری‌اکت ۱۹، آموزش برنامه نویسی، بهینه‌سازی سئو"
+                  value={seedKeywords}
+                  onChange={(e) => setSeedKeywords(e.target.value)}
+                  className="text-xs"
+                />
+              </div>
+            </div>
+
+            {/* Section 3: Research Agent Search Capabilities & Audience */}
+            <div className="space-y-3 rounded-xl border border-border/70 bg-muted/30 p-4">
+              <Label className="text-sm font-semibold flex items-center gap-1.5">
+                <Globe className="h-4 w-4 text-primary" />
+                قابلیت‌های ایجنت پژوهش و مشخصات مخاطب
+              </Label>
+
+              {/* Web Search Toggle */}
+              <div className="flex items-center justify-between gap-4 rounded-lg border border-border/60 bg-background/80 p-3">
+                <div className="flex items-start gap-2.5">
+                  <div className={`mt-0.5 p-2 rounded-lg ${enableSearch ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" : "bg-muted text-muted-foreground"}`}>
+                    <Globe className="h-4 w-4" />
+                  </div>
+                  <div>
+                    <p className="text-xs font-bold text-foreground">
+                      جستجوی زنده وب (Live Web Search) توسط ایجنت
+                    </p>
+                    <p className="text-[11px] text-muted-foreground leading-5 mt-0.5">
+                      {enableSearch
+                        ? "فعال: ایجنت تحقیق مقالات رتبه برتر، ترندهای روز و مستندات معتبر گوگل را به صورت زنده استخراج و استناددهی می‌کند."
+                        : "غیرفعال: تحقیق بر اساس پایگاه دانش برند و داده‌های داخلی مدل هوش مصنوعی انجام می‌شود (تولید سریع‌تر)."}
+                    </p>
+                  </div>
+                </div>
+                <Switch
+                  checked={enableSearch}
+                  onCheckedChange={setEnableSearch}
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                <div className="space-y-1.5">
+                  <Label htmlFor="custom-target-audience" className="text-xs text-muted-foreground">
+                    مخاطب هدف (Target Audience)
+                  </Label>
+                  <Input
+                    id="custom-target-audience"
+                    placeholder="مثال: دانشجویان، دانش‌آموزان، برنامه‌نویسان"
+                    value={targetAudience}
+                    onChange={(e) => setTargetAudience(e.target.value)}
+                    className="text-xs"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="custom-tone" className="text-xs text-muted-foreground">
+                    لحن نگارش (Tone of Voice)
+                  </Label>
+                  <Input
+                    id="custom-tone"
+                    placeholder="مثال: آموزشی و کاربردی، انگیزشی و صمیمی"
+                    value={tone}
+                    onChange={(e) => setTone(e.target.value)}
+                    className="text-xs"
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <DialogFooter className="gap-2 sm:justify-start pt-2 border-t">
+            <Button
+              type="button"
+              className="gap-2 bg-gradient-to-r from-primary to-violet-600 text-white shadow-md shadow-primary/20"
+              onClick={handleCustomPlanSubmit}
+              disabled={isSubmittingCustomPlan}
+            >
+              {isSubmittingCustomPlan ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Sparkles className="h-4 w-4" />
+              )}
+              {isSubmittingCustomPlan ? "در حال تحقیق و ثبت برنامه..." : "تولید و ثبت برنامه در تقویم"}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setCustomPlanOpen(false)}
+              disabled={isSubmittingCustomPlan}
+            >
+              انصراف
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </main>
   );
 }

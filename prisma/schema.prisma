@@ -492,8 +492,10 @@ model ScheduledPost {
   topic          String
   title          String
   primaryKeyword String
-  status         String   @default("PENDING") // PENDING, PUBLISHED
+  status         String   @default("PENDING") // PENDING, GENERATING, PUBLISHED, FAILED
   scheduledFor   DateTime
+  customPrompt   String?
+  enableSearch   Boolean  @default(true)
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 }
