@@ -740,15 +740,29 @@ export function PlannerClient({ posts, currentDate }: PlannerClientProps) {
     return toJalaliDateInput(tomorrow);
   });
   const [customScheduleTime, setCustomScheduleTime] = useState<string>("09:00");
-  const [frequencyMode, setFrequencyMode] = useState<"daily" | "interval" | "weekdays">("daily");
+  const [frequencyMode, setFrequencyMode] = useState<"daily" | "interval" | "weekdays" | "quotas">("daily");
   const [intervalDays, setIntervalDays] = useState<number>(2);
   const [selectedWeekdays, setSelectedWeekdays] = useState<number[]>([6, 0, 1, 2, 3, 4, 5]);
+  const [dayQuotas, setDayQuotas] = useState<Record<number, number>>({
+    6: 0, // شنبه
+    0: 20, // یکشنبه
+    1: 1, // دوشنبه
+    2: 0, // سه‌شنبه
+    3: 0, // چهارشنبه
+    4: 0, // پنج‌شنبه
+    5: 40, // جمعه
+  });
+  const [weeksCount, setWeeksCount] = useState<number>(1);
+  const [timeSpreadMinutes, setTimeSpreadMinutes] = useState<number>(30);
   const [topicFocus, setTopicFocus] = useState<string>("");
   const [customPrompt, setCustomPrompt] = useState<string>("");
   const [enableSearch, setEnableSearch] = useState<boolean>(true);
   const [targetAudience, setTargetAudience] = useState<string>("");
   const [tone, setTone] = useState<string>("");
   const [seedKeywords, setSeedKeywords] = useState<string>("");
+
+  const totalQuotasPerWeek = Object.values(dayQuotas).reduce((sum, count) => sum + Number(count || 0), 0);
+  const totalPlannedPosts = frequencyMode === "quotas" ? totalQuotasPerWeek * weeksCount : customCount;
 
   const handleCustomPlanSubmit = async () => {
     setIsSubmittingCustomPlan(true);
@@ -761,12 +775,19 @@ export function PlannerClient({ posts, currentDate }: PlannerClientProps) {
         }
       }
 
+      const isQuotasMode = frequencyMode === "quotas" && totalQuotasPerWeek > 0;
+
       const payload = {
-        count: customCount,
+        count: isQuotasMode ? totalPlannedPosts : customCount,
         startDate: isoStartDate,
         scheduleTime: customScheduleTime,
         scheduleDays: frequencyMode === "weekdays" ? selectedWeekdays : undefined,
         intervalDays: frequencyMode === "interval" ? intervalDays : 1,
+        dayQuotas: isQuotasMode
+          ? Object.fromEntries(Object.entries(dayQuotas).map(([k, v]) => [k, Number(v) || 0]))
+          : undefined,
+        weeksCount: isQuotasMode ? weeksCount : 1,
+        timeSpreadMinutes: isQuotasMode ? timeSpreadMinutes : 30,
         topicFocus: topicFocus.trim() || undefined,
         customPrompt: customPrompt.trim() || undefined,
         enableSearch,
@@ -1387,47 +1408,240 @@ export function PlannerClient({ posts, currentDate }: PlannerClientProps) {
               <div className="flex items-center justify-between">
                 <Label className="text-sm font-semibold flex items-center gap-1.5">
                   <CalendarDays className="h-4 w-4 text-primary" />
-                  تعداد مقالات جهت تولید و زمان‌بندی
+                  تعداد مقالات جهت تولید و الگوی زمان‌بندی
                 </Label>
                 <Badge variant="default" className="font-mono text-sm px-3 py-0.5">
-                  {customCount.toLocaleString("fa-IR")} پست
+                  {totalPlannedPosts.toLocaleString("fa-IR")} پست
                 </Badge>
               </div>
 
-              {/* Slider */}
-              <div className="pt-2 px-1">
-                <Slider
-                  value={[customCount]}
-                  min={1}
-                  max={30}
-                  step={1}
-                  onValueChange={(vals) => setCustomCount(vals[0])}
-                  className="py-1"
-                />
+              {/* Mode Selector */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <Button
+                  type="button"
+                  variant={frequencyMode === "daily" ? "default" : "outline"}
+                  size="sm"
+                  className="h-8 text-xs font-medium"
+                  onClick={() => setFrequencyMode("daily")}
+                >
+                  هر روز (تعداد مشخص)
+                </Button>
+                <Button
+                  type="button"
+                  variant={frequencyMode === "interval" ? "default" : "outline"}
+                  size="sm"
+                  className="h-8 text-xs font-medium"
+                  onClick={() => setFrequencyMode("interval")}
+                >
+                  فاصله‌دار (یک روز در میان)
+                </Button>
+                <Button
+                  type="button"
+                  variant={frequencyMode === "weekdays" ? "default" : "outline"}
+                  size="sm"
+                  className="h-8 text-xs font-medium"
+                  onClick={() => setFrequencyMode("weekdays")}
+                >
+                  روزهای هفته (برابر)
+                </Button>
+                <Button
+                  type="button"
+                  variant={frequencyMode === "quotas" ? "default" : "outline"}
+                  size="sm"
+                  className="h-8 text-xs font-medium border-primary/40 bg-primary/10 text-primary hover:bg-primary/20"
+                >
+                  سهمیه اختصاصی هر روز
+                </Button>
               </div>
 
-              {/* Quick Preset Buttons */}
-              <div className="flex items-center gap-1.5 flex-wrap">
-                <span className="text-xs text-muted-foreground ml-1">پیش‌فرض‌ها:</span>
-                {[
-                  { count: 3, label: "۳ روز" },
-                  { count: 7, label: "۷ روز (۱ هفته)" },
-                  { count: 14, label: "۱۴ روز (۲ هفته)" },
-                  { count: 21, label: "۲۱ روز (۳ هفته)" },
-                  { count: 30, label: "۳۰ روز (۱ ماه)" },
-                ].map((item) => (
-                  <Button
-                    key={item.count}
-                    type="button"
-                    variant={customCount === item.count ? "secondary" : "outline"}
-                    size="sm"
-                    className="h-7 text-xs px-2.5"
-                    onClick={() => setCustomCount(item.count)}
-                  >
-                    {item.label}
-                  </Button>
-                ))}
-              </div>
+              {/* Standard Count Controls (when not in quotas mode) */}
+              {frequencyMode !== "quotas" && (
+                <div className="space-y-3 pt-2">
+                  <div className="pt-1 px-1">
+                    <Slider
+                      value={[customCount]}
+                      min={1}
+                      max={50}
+                      step={1}
+                      onValueChange={(vals) => setCustomCount(vals[0])}
+                      className="py-1"
+                    />
+                  </div>
+
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="text-xs text-muted-foreground ml-1">پیش‌فرض‌ها:</span>
+                    {[
+                      { count: 3, label: "۳ روز" },
+                      { count: 7, label: "۷ روز (۱ هفته)" },
+                      { count: 14, label: "۱۴ روز (۲ هفته)" },
+                      { count: 21, label: "۲۱ روز (۳ هفته)" },
+                      { count: 30, label: "۳۰ روز (۱ ماه)" },
+                    ].map((item) => (
+                      <Button
+                        key={item.count}
+                        type="button"
+                        variant={customCount === item.count ? "secondary" : "outline"}
+                        size="sm"
+                        className="h-7 text-xs px-2.5"
+                        onClick={() => setCustomCount(item.count)}
+                      >
+                        {item.label}
+                      </Button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Custom Weekday Quotas Matrix (e.g. 20 in Sunday, 1 in Monday, 40 in Friday) */}
+              {frequencyMode === "quotas" && (
+                <div className="space-y-3 pt-2 border-t border-border/50">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-foreground">
+                      تعیین تعداد مقالات برای هر روز از هفته:
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      مجموع هفتگی: <strong className="text-primary font-mono">{totalQuotasPerWeek}</strong> مقاله
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                    {WEEKDAYS.map((day) => {
+                      const count = dayQuotas[day.id] || 0;
+                      const hasCount = count > 0;
+                      return (
+                        <div
+                          key={day.id}
+                          className={`rounded-lg border p-2.5 transition-all ${
+                            hasCount
+                              ? "border-primary/40 bg-primary/5 ring-1 ring-primary/20"
+                              : "border-border/60 bg-background/50 opacity-75"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2 mb-2">
+                            <span className="text-xs font-bold">{day.label}</span>
+                            <Badge
+                              variant={hasCount ? "default" : "outline"}
+                              className="font-mono text-xs px-2 py-0"
+                            >
+                              {count.toLocaleString("fa-IR")} پست
+                            </Badge>
+                          </div>
+
+                          <div className="flex items-center gap-1.5">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="icon"
+                              className="h-7 w-7 text-xs"
+                              onClick={() =>
+                                setDayQuotas((prev) => ({
+                                  ...prev,
+                                  [day.id]: Math.max(0, (prev[day.id] || 0) - 1),
+                                }))
+                              }
+                            >
+                              -
+                            </Button>
+                            <Input
+                              type="number"
+                              min={0}
+                              max={100}
+                              value={count}
+                              onChange={(e) => {
+                                const val = Math.max(0, Math.min(100, Number(e.target.value) || 0));
+                                setDayQuotas((prev) => ({ ...prev, [day.id]: val }));
+                              }}
+                              className="h-7 text-center font-mono text-xs"
+                            />
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="icon"
+                              className="h-7 w-7 text-xs"
+                              onClick={() =>
+                                setDayQuotas((prev) => ({
+                                  ...prev,
+                                  [day.id]: Math.min(100, (prev[day.id] || 0) + 1),
+                                }))
+                              }
+                            >
+                              +
+                            </Button>
+                          </div>
+
+                          {/* Quick pill values */}
+                          <div className="flex items-center gap-1 mt-2">
+                            {[0, 1, 5, 10, 20, 40].map((presetVal) => (
+                              <button
+                                key={presetVal}
+                                type="button"
+                                onClick={() =>
+                                  setDayQuotas((prev) => ({ ...prev, [day.id]: presetVal }))
+                                }
+                                className={`text-[10px] rounded px-1.5 py-0.5 border font-mono transition-colors ${
+                                  count === presetVal
+                                    ? "bg-primary text-primary-foreground border-primary"
+                                    : "bg-muted text-muted-foreground hover:bg-muted/80 border-border/50"
+                                }`}
+                              >
+                                {presetVal}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Multi-Week Multiplier and Time Spread Settings */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-border/50">
+                    <div className="space-y-1.5">
+                      <Label className="text-xs text-muted-foreground">
+                        تکرار دوره (تعداد هفته‌ها)
+                      </Label>
+                      <div className="flex items-center gap-1.5">
+                        {[1, 2, 3, 4].map((w) => (
+                          <Button
+                            key={w}
+                            type="button"
+                            variant={weeksCount === w ? "secondary" : "outline"}
+                            size="sm"
+                            className="h-7 text-xs flex-1"
+                            onClick={() => setWeeksCount(w)}
+                          >
+                            {w.toLocaleString("fa-IR")} هفته
+                          </Button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <Label className="text-xs text-muted-foreground">
+                        فاصله زمانی بین پست‌های یک روز
+                      </Label>
+                      <div className="flex items-center gap-1.5">
+                        {[
+                          { min: 15, label: "۱۵ د" },
+                          { min: 30, label: "۳۰ د" },
+                          { min: 45, label: "۴۵ د" },
+                          { min: 60, label: "۱ س" },
+                        ].map((item) => (
+                          <Button
+                            key={item.min}
+                            type="button"
+                            variant={timeSpreadMinutes === item.min ? "secondary" : "outline"}
+                            size="sm"
+                            className="h-7 text-xs flex-1"
+                            onClick={() => setTimeSpreadMinutes(item.min)}
+                          >
+                            {item.label}
+                          </Button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
 
               {/* Date & Time Row */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 border-t border-border/50">
@@ -1451,7 +1665,7 @@ export function PlannerClient({ posts, currentDate }: PlannerClientProps) {
 
                 <div className="space-y-1.5">
                   <Label htmlFor="custom-schedule-time" className="text-xs text-muted-foreground">
-                    ساعت انتشار مقالات
+                    ساعت شروع انتشار روزانه
                   </Label>
                   <div className="relative">
                     <Clock3 className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -1467,56 +1681,26 @@ export function PlannerClient({ posts, currentDate }: PlannerClientProps) {
                 </div>
               </div>
 
-              {/* Frequency Pattern */}
-              <div className="space-y-2 pt-1 border-t border-border/50">
-                <Label className="text-xs text-muted-foreground">الگوی انتشار روزها</Label>
-                <div className="grid grid-cols-3 gap-2">
-                  <Button
-                    type="button"
-                    variant={frequencyMode === "daily" ? "default" : "outline"}
-                    size="sm"
-                    className="h-8 text-xs"
-                    onClick={() => setFrequencyMode("daily")}
-                  >
-                    هر روز
-                  </Button>
-                  <Button
-                    type="button"
-                    variant={frequencyMode === "interval" ? "default" : "outline"}
-                    size="sm"
-                    className="h-8 text-xs"
-                    onClick={() => setFrequencyMode("interval")}
-                  >
-                    فاصله‌دار
-                  </Button>
-                  <Button
-                    type="button"
-                    variant={frequencyMode === "weekdays" ? "default" : "outline"}
-                    size="sm"
-                    className="h-8 text-xs"
-                    onClick={() => setFrequencyMode("weekdays")}
-                  >
-                    روزهای مشخص هفته
-                  </Button>
+              {/* Interval or Weekdays Controls */}
+              {frequencyMode === "interval" && (
+                <div className="flex items-center gap-2 pt-2 border-t border-border/50">
+                  <span className="text-xs text-muted-foreground">انتشار هر</span>
+                  <Input
+                    type="number"
+                    min={1}
+                    max={14}
+                    className="w-20 h-8 text-center"
+                    value={intervalDays}
+                    onChange={(e) => setIntervalDays(Number(e.target.value) || 1)}
+                  />
+                  <span className="text-xs text-muted-foreground">روز یکبار</span>
                 </div>
+              )}
 
-                {frequencyMode === "interval" && (
-                  <div className="flex items-center gap-2 pt-2">
-                    <span className="text-xs text-muted-foreground">انتشار هر</span>
-                    <Input
-                      type="number"
-                      min={1}
-                      max={14}
-                      className="w-20 h-8 text-center"
-                      value={intervalDays}
-                      onChange={(e) => setIntervalDays(Number(e.target.value) || 1)}
-                    />
-                    <span className="text-xs text-muted-foreground">روز یکبار</span>
-                  </div>
-                )}
-
-                {frequencyMode === "weekdays" && (
-                  <div className="flex flex-wrap gap-1.5 pt-2">
+              {frequencyMode === "weekdays" && (
+                <div className="space-y-1.5 pt-2 border-t border-border/50">
+                  <Label className="text-xs text-muted-foreground">انتخاب روزهای انتشار:</Label>
+                  <div className="flex flex-wrap gap-1.5">
                     {WEEKDAYS.map((day) => {
                       const isSelected = selectedWeekdays.includes(day.id);
                       return (
@@ -1541,8 +1725,8 @@ export function PlannerClient({ posts, currentDate }: PlannerClientProps) {
                       );
                     })}
                   </div>
-                )}
-              </div>
+                </div>
+              )}
             </div>
 
             {/* Section 2: Topic & Research Prompt Guidelines */}

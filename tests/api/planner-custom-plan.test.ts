@@ -115,16 +115,72 @@ describe("Customizable Planner Engine (customPlanAction)", () => {
     expect(db.$transaction).toHaveBeenCalled();
     expect(db.scheduledPost.create).toHaveBeenCalledTimes(3);
 
-    // Verify created data has enableSearch: false and customPrompt
     const firstCallData = (db.scheduledPost.create as jest.Mock).mock.calls[0][0].data;
     expect(firstCallData.title).toBe("راهنمای جامع React 19 برای توسعه‌دهندگان");
     expect(firstCallData.customPrompt).toBe("بر آموزش‌های کاربردی و مثال‌های کدنویسی واقعی تمرکز شود");
     expect(firstCallData.enableSearch).toBe(false);
     expect(firstCallData.status).toBe("PENDING");
 
-    // Verify time was set to 14:30
     const scheduledDate = new Date(firstCallData.scheduledFor);
     expect(scheduledDate.getHours()).toBe(14);
     expect(scheduledDate.getMinutes()).toBe(30);
+  });
+
+  it("supports custom day quotas matrix (e.g. 20 on Sunday, 1 on Monday, 40 on Friday = 61 posts)", async () => {
+    (auth as jest.Mock).mockResolvedValue({
+      user: { id: "admin-1", role: "ADMIN" },
+    });
+
+    // Mock returning 15 items per batch
+    (runBlogTask as jest.Mock).mockImplementation(async () => {
+      const items = Array.from({ length: 15 }, (_, i) => ({
+        title: `عنوان تخصصی شماره ${i + 1}`,
+        topic: `موضوع آموزشی جامع ${i + 1}`,
+        primaryKeyword: `کلیدواژه ${i + 1}`,
+      }));
+      return JSON.stringify(items);
+    });
+
+    (db.scheduledPost.create as jest.Mock).mockImplementation(({ data }) =>
+      Promise.resolve({ id: "post-quota", ...data })
+    );
+
+    const result = await customPlanAction({
+      startDate: "2026-09-06T00:00:00.000Z", // Sunday (day 0)
+      scheduleTime: "09:00",
+      timeSpreadMinutes: 30,
+      dayQuotas: {
+        "0": 20, // 20 on Sunday
+        "1": 1,  // 1 on Monday
+        "5": 40, // 40 on Friday
+      },
+      weeksCount: 1,
+      topicFocus: "هوش مصنوعی و یادگیری عمیق",
+      enableSearch: true,
+    });
+
+    expect(result.success).toBe(true);
+    expect(result.message).toContain("61 پست");
+    expect(db.scheduledPost.create).toHaveBeenCalledTimes(61);
+
+    // Verify first post is on Sunday at 09:00
+    const firstCall = (db.scheduledPost.create as jest.Mock).mock.calls[0][0].data;
+    const firstDate = new Date(firstCall.scheduledFor);
+    expect(firstDate.getDay()).toBe(0); // Sunday
+    expect(firstDate.getHours()).toBe(9);
+    expect(firstDate.getMinutes()).toBe(0);
+
+    // Verify 2nd post on Sunday is at 09:30
+    const secondCall = (db.scheduledPost.create as jest.Mock).mock.calls[1][0].data;
+    const secondDate = new Date(secondCall.scheduledFor);
+    expect(secondDate.getDay()).toBe(0);
+    expect(secondDate.getHours()).toBe(9);
+    expect(secondDate.getMinutes()).toBe(30);
+
+    // Verify 21st post (index 20) is on Monday (day 1)
+    const mondayCall = (db.scheduledPost.create as jest.Mock).mock.calls[20][0].data;
+    const mondayDate = new Date(mondayCall.scheduledFor);
+    expect(mondayDate.getDay()).toBe(1); // Monday
+    expect(mondayDate.getHours()).toBe(9);
   });
 });

@@ -20,11 +20,14 @@ interface PlannerActionResult {
 }
 
 const customPlanSchema = z.object({
-  count: z.number().int().min(1).max(30).default(7),
+  count: z.number().int().min(1).max(200).optional(),
   startDate: z.string().optional(),
   scheduleTime: z.string().optional(),
   scheduleDays: z.array(z.number().int().min(0).max(6)).optional(),
   intervalDays: z.number().int().min(1).max(14).optional(),
+  dayQuotas: z.record(z.string(), z.number().int().min(0).max(100)).optional(),
+  weeksCount: z.number().int().min(1).max(12).default(1),
+  timeSpreadMinutes: z.number().int().min(5).max(360).default(30),
   topicFocus: z.string().trim().max(1000).optional(),
   customPrompt: z.string().trim().max(4000).optional(),
   enableSearch: z.boolean().default(true),

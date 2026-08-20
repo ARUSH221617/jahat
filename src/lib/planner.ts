@@ -70,6 +70,9 @@ export interface CustomPlanOptions {
   scheduleTime?: string;
   scheduleDays?: number[];
   intervalDays?: number;
+  dayQuotas?: Record<string | number, number>;
+  weeksCount?: number;
+  timeSpreadMinutes?: number;
   topicFocus?: string;
   customPrompt?: string;
   enableSearch?: boolean;
@@ -79,13 +82,91 @@ export interface CustomPlanOptions {
 }
 
 export async function generateCustomEditorialPlan(options: CustomPlanOptions = {}): Promise<number> {
-  const count = Math.max(1, Math.min(30, Number(options.count) || 7));
   const langInfo = await getAiOutputLanguageInfo();
   const performanceFeedback = await getPlannerPerformanceFeedback();
-
   const isPersian = langInfo.langCode === "fa";
+
+  // 1. Parse time
+  let hours = 9;
+  let minutes = 0;
+  if (options.scheduleTime) {
+    const parts = options.scheduleTime.split(":");
+    if (parts.length >= 2) {
+      hours = parseInt(parts[0], 10) || 9;
+      minutes = parseInt(parts[1], 10) || 0;
+    }
+  }
+
+  // 2. Parse start date
+  const startDate = options.startDate ? new Date(options.startDate) : new Date();
+  if (isNaN(startDate.getTime())) {
+    startDate.setTime(Date.now());
+  }
+
+  let baseDate = new Date(startDate);
+  if (!options.startDate) {
+    baseDate.setDate(baseDate.getDate() + 1);
+  }
+  baseDate.setHours(hours, minutes, 0, 0);
+
+  // 3. Compute scheduled timestamps
+  const scheduledDates: Date[] = [];
+  const timeSpread = Math.max(5, Math.min(360, options.timeSpreadMinutes || 30));
+
+  // Check if dayQuotas is provided and has at least one positive day
+  const hasDayQuotas =
+    options.dayQuotas &&
+    Object.values(options.dayQuotas).some((v) => Number(v) > 0);
+
+  if (hasDayQuotas && options.dayQuotas) {
+    const weeks = Math.max(1, Math.min(12, options.weeksCount || 1));
+    const totalDaysToCheck = weeks * 7;
+    const checkDate = new Date(baseDate);
+
+    for (let d = 0; d < totalDaysToCheck; d++) {
+      const dow = checkDate.getDay(); // 0..6
+      const quota = Number(options.dayQuotas[dow] ?? options.dayQuotas[String(dow)] ?? 0);
+      if (quota > 0) {
+        for (let p = 0; p < quota; p++) {
+          const postDate = new Date(checkDate);
+          const totalMinutes = hours * 60 + minutes + p * timeSpread;
+          const postHour = Math.floor(totalMinutes / 60) % 24;
+          const postMin = totalMinutes % 60;
+          postDate.setHours(postHour, postMin, 0, 0);
+          scheduledDates.push(postDate);
+        }
+      }
+      checkDate.setDate(checkDate.getDate() + 1);
+    }
+  } else {
+    const targetCount = Math.max(1, Math.min(200, Number(options.count) || 7));
+    const selectedDays = options.scheduleDays && options.scheduleDays.length > 0 ? options.scheduleDays : null;
+    const interval = Math.max(1, options.intervalDays || 1);
+
+    if (selectedDays) {
+      const checkDate = new Date(baseDate);
+      while (scheduledDates.length < targetCount) {
+        const dayOfWeek = checkDate.getDay();
+        if (selectedDays.includes(dayOfWeek)) {
+          scheduledDates.push(new Date(checkDate));
+        }
+        checkDate.setDate(checkDate.getDate() + 1);
+      }
+    } else {
+      for (let i = 0; i < targetCount; i++) {
+        const postDate = new Date(baseDate);
+        postDate.setDate(baseDate.getDate() + i * interval);
+        postDate.setHours(hours, minutes, 0, 0);
+        scheduledDates.push(postDate);
+      }
+    }
+  }
+
+  const totalCount = Math.max(1, scheduledDates.length);
+
+  // 4. Generate AI plan titles/topics (chunking into batches of 15 if needed)
   const defaultPlannerPrompt = `Act as an expert content strategist and educational blog architect.
-Generate a structured editorial calendar with ${count} blog posts.
+Generate a structured editorial calendar with {{days_count}} blog posts.
 
 Platform & Topic Focus:
 {{platform_focus}}
@@ -111,90 +192,77 @@ For each post provide:
 Output strictly as a JSON array of objects with keys: title, topic, primaryKeyword.`;
 
   const preset = await getPresetPrompt("Planner-Editorial", defaultPlannerPrompt);
-  const prompt =
-    compileTemplate(preset, {
-      days_count: String(count),
-      platform_focus: options.topicFocus
-        ? options.topicFocus
-        : isPersian
-        ? "آموزش و توسعه مهارت‌های فردی و تخصصی"
-        : `Education and professional skills development in ${langInfo.langName}`,
-      target_audience: options.targetAudience
-        ? options.targetAudience
-        : isPersian
-        ? "دانش‌پذیران، دانش‌آموزان و فراگیران"
-        : `Students, learners, and professionals seeking ${langInfo.langName} educational content`,
-      strong_topics: performanceFeedback.strongTopics.join(", "),
-      conversion_topics: performanceFeedback.highConversionTopics.join(", "),
-      output_language: langInfo.langName,
-      output_language_native: langInfo.nativeName,
-      output_language_code: langInfo.langCode,
-    }) + (options.customPrompt ? `\n\n**دستورات تکمیلی مدیر برای برنامه‌ریزی:**\n${options.customPrompt}` : "") + langInfo.instruction;
 
-  const result = await runBlogTask("agentic_planner", prompt);
-  if (!result) throw new Error("مدل هوش مصنوعی، برنامه خالی برگرداند.");
+  const plan: Array<{ title: string; topic: string; primaryKeyword: string }> = [];
+  const BATCH_SIZE = 15;
+  const numBatches = Math.ceil(totalCount / BATCH_SIZE);
 
-  const plan = parseEditorialPlan(result).slice(0, count);
-  if (plan.length === 0) {
-    throw new Error("خطا در تجزیه و قالب‌بندی عناوین تولید شده توسط هوش مصنوعی.");
-  }
+  for (let b = 0; b < numBatches; b++) {
+    const currentBatchCount = Math.min(BATCH_SIZE, totalCount - plan.length);
+    if (currentBatchCount <= 0) break;
 
-  // Parse time
-  let hours = 9;
-  let minutes = 0;
-  if (options.scheduleTime) {
-    const parts = options.scheduleTime.split(":");
-    if (parts.length >= 2) {
-      hours = parseInt(parts[0], 10) || 9;
-      minutes = parseInt(parts[1], 10) || 0;
-    }
-  }
+    const previousTitles = plan.slice(-8).map((p) => `"${p.title}"`).join(", ");
+    const avoidDuplicateClause = previousTitles
+      ? `\n\n**CRITICAL: Do NOT duplicate existing titles. Already planned:** ${previousTitles}`
+      : "";
 
-  // Calculate schedule dates
-  const startDate = options.startDate ? new Date(options.startDate) : new Date();
-  if (isNaN(startDate.getTime())) {
-    startDate.setTime(Date.now());
-  }
+    const prompt =
+      compileTemplate(preset, {
+        days_count: String(currentBatchCount),
+        platform_focus: options.topicFocus
+          ? options.topicFocus
+          : isPersian
+          ? "آموزش و توسعه مهارت‌های فردی و تخصصی"
+          : `Education and professional skills development in ${langInfo.langName}`,
+        target_audience: options.targetAudience
+          ? options.targetAudience
+          : isPersian
+          ? "دانش‌پذیران، دانش‌آموزان و فراگیران"
+          : `Students, learners, and professionals seeking ${langInfo.langName} educational content`,
+        strong_topics: performanceFeedback.strongTopics.join(", "),
+        conversion_topics: performanceFeedback.highConversionTopics.join(", "),
+        output_language: langInfo.langName,
+        output_language_native: langInfo.nativeName,
+        output_language_code: langInfo.langCode,
+      }) +
+      (options.customPrompt ? `\n\n**دستورات تکمیلی مدیر برای برنامه‌ریزی:**\n${options.customPrompt}` : "") +
+      avoidDuplicateClause +
+      langInfo.instruction;
 
-  // If start date is today/past, start from tomorrow unless custom date given
-  let baseDate = new Date(startDate);
-  if (!options.startDate) {
-    baseDate.setDate(baseDate.getDate() + 1);
-  }
-  baseDate.setHours(hours, minutes, 0, 0);
-
-  const selectedDays = options.scheduleDays && options.scheduleDays.length > 0 ? options.scheduleDays : null;
-  const interval = Math.max(1, options.intervalDays || 1);
-
-  const scheduledDates: Date[] = [];
-
-  if (selectedDays) {
-    let checkDate = new Date(baseDate);
-    while (scheduledDates.length < plan.length) {
-      const dayOfWeek = checkDate.getDay(); // 0=Sun..6=Sat
-      if (selectedDays.includes(dayOfWeek)) {
-        scheduledDates.push(new Date(checkDate));
+    const result = await runBlogTask("agentic_planner", prompt);
+    if (result) {
+      const batchPlan = parseEditorialPlan(result);
+      if (batchPlan.length > 0) {
+        plan.push(...batchPlan.slice(0, currentBatchCount));
       }
-      checkDate.setDate(checkDate.getDate() + 1);
     }
-  } else {
-    for (let i = 0; i < plan.length; i++) {
-      const postDate = new Date(baseDate);
-      postDate.setDate(baseDate.getDate() + i * interval);
-      postDate.setHours(hours, minutes, 0, 0);
-      scheduledDates.push(postDate);
-    }
+  }
+
+  // Fallback if AI produced fewer items than totalCount
+  if (plan.length === 0) {
+    throw new Error("مدل هوش مصنوعی، برنامه خالی برگرداند.");
+  }
+
+  while (plan.length < totalCount) {
+    const baseItem = plan[plan.length % Math.max(1, plan.length)];
+    plan.push({
+      title: `${baseItem.title} - بخش ${plan.length + 1}`,
+      topic: baseItem.topic,
+      primaryKeyword: baseItem.primaryKeyword,
+    });
   }
 
   const enableSearch = options.enableSearch !== false;
   const customPrompt = options.customPrompt?.trim() || null;
 
   await db.$transaction(
-    plan.map((item, index) => {
-      const scheduledFor = scheduledDates[index] || new Date(baseDate);
+    scheduledDates.map((scheduledFor, index) => {
+      const item = plan[index] || plan[0];
       return db.scheduledPost.create({
         data: {
-          ...item,
+          title: item.title,
+          topic: item.topic,
+          primaryKeyword: item.primaryKeyword,
           scheduledFor,
           status: "PENDING",
           customPrompt,
@@ -204,7 +272,7 @@ Output strictly as a JSON array of objects with keys: title, topic, primaryKeywo
     })
   );
 
-  return plan.length;
+  return scheduledDates.length;
 }
 
 export async function generateWeeklyEditorialPlan(): Promise<number> {
