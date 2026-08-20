@@ -17,6 +17,7 @@ export async function GET(
         instructor: {
           select: {
             name: true,
+            avatar: true,
           }
         },
         level: true,
@@ -45,6 +46,7 @@ export async function GET(
           instructor: {
             select: {
               name: true,
+              avatar: true,
             }
           },
           level: true,

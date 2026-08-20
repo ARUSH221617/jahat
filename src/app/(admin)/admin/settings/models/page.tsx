@@ -8,12 +8,24 @@ import { redirect } from "next/navigation";
 
 const defaultTasks = [
   { id: "chat", name: "دستیار چت و مکالمه عمومی (/chat)" },
-  { id: "agentic_planner", name: "تحقیق موضوعی و تقویم تولید محتوا" },
-  { id: "lightweight_outline", name: "تولید سرفصل و ساختار اولیه مقاله" },
-  { id: "content_expansion", name: "نگارش عمیق و خلاقانه محتوای متنی" },
-  { id: "seo_audit", name: "ممیزی، آنالیز و بهینه‌سازی سئو قبل از انتشار" },
-  { id: "content_visual_enhancer", name: "عامل هوشمند تشخیص بخش‌های نیازمند تصویر و تولید تصاویر درون‌متنی (Content Visual Enhancer)" },
-  { id: "image_gen", name: "تولید تصویر شاخص با هوش مصنوعی" },
+  { id: "agentic_planner", name: "استراتژیست و برنامه‌ریز تقویم محتوا (Editorial Planner)" },
+  { id: "search_intent", name: "تحلیل‌گر قصد جستجو و رفتار کاربر (Search Intent Analyzer)" },
+  { id: "cannibalization", name: "شناسایی هم‌پوشانی و تکرار محتوا (Cannibalization Detector)" },
+  { id: "web_search", name: "موتور جستجوی زنده وب (9Router Web Search)" },
+  { id: "web_fetch", name: "موتور استخراج محتوای وب (9Router Web Fetch)" },
+  { id: "research", name: "عامل تحقیق عمیق و جمع‌آوری مراجع (Deep Research Agent)" },
+  { id: "lightweight_outline", name: "معمار سرفصل‌ها و استراکچر مقاله (Outline Architect)" },
+  { id: "content_expansion", name: "نگارش عمیق محتوا با ویجت‌های MDX (Content Expansion)" },
+  { id: "fact_verification", name: "راستی‌آزمایی و اعتبارسنجی گزاره‌ها (Fact Verification)" },
+  { id: "entity_extraction", name: "استخراج گراف دانش و موجودیت‌ها (Entity Extraction)" },
+  { id: "smart_mention", name: "ارجاع هوشمند دوره‌ها و لینک‌سازی داخلی (Smart Mention Linker)" },
+  { id: "quality_evaluation", name: "ارزیابی چندبعدی کیفیت محتوا (Quality Evaluation)" },
+  { id: "seo_audit", name: "ممیزی ۱۰۰ امتیازی سئو و اسکیما (SEO Audit & JSON-LD)" },
+  { id: "semantic_seo", name: "ارزیابی سئوی معنایی و پوشش موضوعی (Semantic SEO)" },
+  { id: "content_visual_enhancer", name: "تشخیص هوشمند بخش‌های نیازمند تصویر (Content Visual Enhancer)" },
+  { id: "image_gen", name: "تولید تصویر شاخص و گرافیک وبلاگ (AI Image Generation)" },
+  { id: "content_refresh", name: "پایش ماندگاری و تازه‌سازی مقالات (Decay & Refresh Detector)" },
+  { id: "prompt_evaluation", name: "ارزیابی پرامپت‌ها و آزمون‌های رگرسیون (Prompt Evaluation)" },
 ];
 
 export default async function ModelsPage() {

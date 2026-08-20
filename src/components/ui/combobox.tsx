@@ -20,8 +20,8 @@ import {
 } from "@/components/ui/popover"
 
 interface ComboboxProps {
-  options: { label: string; value: string }[]
-  value: string
+  options?: { label: string; value: string }[]
+  value?: string
   onChange: (value: string) => void
   placeholder?: string
   searchPlaceholder?: string
@@ -29,14 +29,15 @@ interface ComboboxProps {
 }
 
 export function Combobox({
-  options,
-  value,
+  options = [],
+  value = "",
   onChange,
   placeholder = "Select an option...",
   searchPlaceholder = "Search...",
   emptyPlaceholder = "No options found.",
 }: ComboboxProps) {
   const [open, setOpen] = React.useState(false)
+  const safeOptions = Array.isArray(options) ? options : []
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -48,7 +49,7 @@ export function Combobox({
           className="w-full justify-between"
         >
           {value
-            ? options.find((option) => option.value === value)?.label
+            ? safeOptions.find((option) => option.value === value)?.label || value
             : placeholder}
           <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
         </Button>
@@ -59,12 +60,12 @@ export function Combobox({
           <CommandList>
             <CommandEmpty>{emptyPlaceholder}</CommandEmpty>
             <CommandGroup>
-              {options.map((option) => (
+              {safeOptions.map((option) => (
                 <CommandItem
-                  key={option.value}
-                  value={option.value}
-                  onSelect={(currentValue) => {
-                    onChange(currentValue === value ? "" : currentValue)
+                  key={option.value || option.label}
+                  value={option.label || option.value || ""}
+                  onSelect={() => {
+                    onChange(option.value === value ? "" : option.value)
                     setOpen(false)
                   }}
                 >

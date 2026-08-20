@@ -10,9 +10,11 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
-import { MoreHorizontal, Edit, Trash2, DollarSign } from "lucide-react";
+import { MoreHorizontal, Edit, Trash2, BookOpen, Layers } from "lucide-react";
 import React from "react";
+import Link from "next/link";
 
 // Define an extended Course type for API response that includes instructor object and price
 export interface CourseWithInstructor extends Omit<Course, 'instructor'> {
@@ -176,10 +178,17 @@ export default function CoursesTable({ initialData, onEdit, onDelete }: CoursesT
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
+                  <DropdownMenuItem asChild>
+                    <Link href={`/admin/courses/${course.id}/curriculum`}>
+                      <Layers className="h-4 w-4 ml-2 text-primary" />
+                      مدیریت سرفصل‌ها و جلسات
+                    </Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
                   {onEdit && (
                     <DropdownMenuItem onClick={() => onEdit(course)}>
                       <Edit className="h-4 w-4 ml-2" />
-                      ویرایش
+                      ویرایش مشخصات
                     </DropdownMenuItem>
                   )}
                   {onDelete && (

@@ -207,9 +207,11 @@ Requirements:
 
   } catch (error: any) {
     console.error("AI form fill error:", error);
-    return Response.json({ error: error.message || "Failed to generate AI response" }, { status: 500 });
+    const errorMessage =
+      error?.cause?.includes?.("API_KEY") || error?.message?.includes?.("API key") || error?.message?.includes?.("configured")
+        ? "کلید هوش مصنوعی (OPENROUTER_API_KEY یا OPENAI_API_KEY) در فایل .env یا بخش تنظیمات پنل ادمین ثبت نشده است. لطفاً کلید API را در .env.local قرار دهید."
+        : error.message || "Failed to generate AI response";
+
+    return Response.json({ error: errorMessage }, { status: 500 });
   }
 }
-
-
-

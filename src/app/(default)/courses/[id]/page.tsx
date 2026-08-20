@@ -30,7 +30,56 @@ import {
   Reply,
   BadgeCheck,
   Loader2,
+  Video,
+  ImageIcon,
+  Eye,
 } from "lucide-react";
+
+// Fallback component for reliable image rendering
+function CourseImage({
+  src,
+  alt,
+  className = "",
+  fallbackIcon: FallbackIcon = ImageIcon,
+  fallbackText,
+}: {
+  src?: string | null;
+  alt: string;
+  className?: string;
+  fallbackIcon?: any;
+  fallbackText?: string;
+}) {
+  const [hasError, setHasError] = useState(false);
+
+  useEffect(() => {
+    setHasError(false);
+  }, [src]);
+
+  if (!src || hasError) {
+    return (
+      <div
+        className={`flex flex-col items-center justify-center bg-slate-900/90 text-slate-400 p-4 select-none ${className}`}
+      >
+        <FallbackIcon className="w-8 h-8 text-slate-500 mb-1 opacity-70" />
+        {fallbackText && (
+          <span className="text-[11px] text-slate-400 text-center line-clamp-1 px-2 font-medium">
+            {fallbackText}
+          </span>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <img
+      src={src}
+      alt={alt}
+      className={className}
+      onError={() => setHasError(true)}
+      loading="lazy"
+    />
+  );
+}
 
 interface Lesson {
   id: string;
@@ -133,7 +182,7 @@ export default function CourseDetailsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [activeAccordion, setActiveAccordion] = useState<string | null>(null);
-  const [selectedGalleryIdx, setSelectedGalleryIdx] = useState<number>(0);
+  const [selectedMediaIdx, setSelectedMediaIdx] = useState<number>(0);
 
   // Connected Comment System States
   const [comments, setComments] = useState<CommentItem[]>([]);
@@ -374,8 +423,8 @@ export default function CourseDetailsPage() {
           rating:
             data.rating !== undefined && data.rating !== null
               ? data.rating
-              : 4.9,
-          students: data.students || 128,
+              : null,
+          students: data.students || null,
         };
 
         setCourse(enrichedCourse);
@@ -418,9 +467,74 @@ export default function CourseDetailsPage() {
     );
   }
 
-  const features = Array.isArray(course.features) ? course.features : [];
-  const gallery = Array.isArray(course.gallery) ? course.gallery : [];
-  const chapters = Array.isArray(course.chapters) ? course.chapters : [];
+  const features = Array.isArray(course.features)
+    ? course.features.filter((f) => f && (f.title || f.description))
+    : [];
+  const gallery = Array.isArray(course.gallery)
+    ? course.gallery.filter(
+        (img) => typeof img === "string" && img.trim() !== "",
+      )
+    : [];
+  const chapters = Array.isArray(course.chapters)
+    ? course.chapters.filter((ch) => ch && ch.title)
+    : [];
+  const hasVideo = Boolean(course.videoUrl && course.videoUrl.trim() !== "");
+
+  // Build unified media items (Video + Images)
+  type MediaItem =
+    | {
+        type: "video";
+        src: string;
+        poster?: string;
+        title: string;
+        label: string;
+      }
+    | { type: "image"; src: string; title: string; label: string };
+
+  const mediaList: MediaItem[] = [];
+
+  if (hasVideo) {
+    mediaList.push({
+      type: "video",
+      src: course.videoUrl!,
+      poster: course.thumbnail || gallery[0],
+      title: "ویدیوی معرفی دوره",
+      label: "ویدیو معرفی",
+    });
+  }
+
+  if (course.thumbnail && !gallery.includes(course.thumbnail)) {
+    mediaList.push({
+      type: "image",
+      src: course.thumbnail,
+      title: "تصویر شاخص دوره",
+      label: "تصویر کاور",
+    });
+  }
+
+  gallery.forEach((img: string, idx: number) => {
+    mediaList.push({
+      type: "image",
+      src: img,
+      title: `تصویر شماره ${idx + 1}`,
+      label: `تصویر ${idx + 1}`,
+    });
+  });
+
+  const hasMedia = mediaList.length > 0;
+  const activeMedia = mediaList[selectedMediaIdx] || mediaList[0] || null;
+
+  const hasInstructor = Boolean(
+    course.instructor?.name ||
+    course.instructor?.avatar ||
+    course.instructor?.bio,
+  );
+  const hasTargetAudience = Boolean(
+    course.targetAudience && course.targetAudience.trim() !== "",
+  );
+  const hasDescription = Boolean(
+    course.description && course.description.trim() !== "",
+  );
 
   return (
     <div
@@ -447,29 +561,49 @@ export default function CourseDetailsPage() {
         </div>
 
         {/* Hero Section */}
-        <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 mb-16 items-start">
-          <div className="lg:col-span-6 flex flex-col justify-center text-right order-2 lg:order-1">
+        <section
+          className={`grid grid-cols-1 ${
+            hasMedia ? "lg:grid-cols-12" : ""
+          } gap-8 lg:gap-12 mb-16 items-start`}
+        >
+          <div
+            className={`${
+              hasMedia ? "lg:col-span-6" : "max-w-3xl"
+            } flex flex-col justify-center text-right order-2 lg:order-1`}
+          >
             <h1 className="text-3xl lg:text-4xl font-extrabold text-[#1a237e] mb-3 leading-tight">
               {course.title}
             </h1>
-            <p className="text-lg text-gray-600 font-medium mb-4">
-              {course.instructor?.name || "استاد"}
-            </p>
+            {course.instructor?.name && (
+              <p className="text-lg text-gray-600 font-medium mb-4">
+                {course.instructor.name}
+              </p>
+            )}
 
-            <div className="flex items-center gap-2 mb-6 justify-start">
-              <div className="flex text-yellow-400">
-                {[...Array(5)].map((_, i) => (
-                  <Star
-                    key={i}
-                    className="w-4 h-4 fill-current text-yellow-400"
-                  />
-                ))}
+            {(course.rating || course.students) && (
+              <div className="flex items-center gap-2 mb-6 justify-start">
+                {course.rating ? (
+                  <>
+                    <div className="flex text-yellow-400">
+                      {[...Array(5)].map((_, i) => (
+                        <Star
+                          key={i}
+                          className="w-4 h-4 fill-current text-yellow-400"
+                        />
+                      ))}
+                    </div>
+                    <span className="font-bold text-gray-700">
+                      ({course.rating})
+                    </span>
+                  </>
+                ) : null}
+                {course.students ? (
+                  <span className="text-xs text-gray-400">
+                    ({course.students.toLocaleString("fa-IR")} دانشجو)
+                  </span>
+                ) : null}
               </div>
-              <span className="font-bold text-gray-700">({course.rating})</span>
-              <span className="text-xs text-gray-400">
-                ({course.students} دانشجو)
-              </span>
-            </div>
+            )}
 
             <div className="bg-gray-50 p-4 rounded-xl flex items-center justify-between mb-6">
               <div className="text-right">
@@ -511,43 +645,85 @@ export default function CourseDetailsPage() {
             />
           </div>
 
-          {/* Hero Video / Media Container with Glass Liquid Player */}
-          <div className="lg:col-span-6 order-1 lg:order-2 flex flex-col gap-4">
-            <div className="w-full rounded-3xl overflow-hidden shadow-2xl bg-zinc-950 border border-white/10 ring-1 ring-black/5">
-              <GlassVideoPlayer
-                src={
-                  course.videoUrl ||
-                  "https://www.w3schools.com/html/mov_bbb.mp4"
-                }
-                poster={gallery[selectedGalleryIdx] || course.thumbnail}
-                title={course.title}
-                currentChapterTitle={chapters[0]?.title || "سرفصل دوره"}
-                className="w-full shadow-inner"
-              />
-            </div>
-
-            {gallery.length > 0 && (
-              <div className="grid grid-cols-4 gap-3">
-                {gallery.map((img: string, idx: number) => (
-                  <div
-                    key={idx}
-                    onClick={() => setSelectedGalleryIdx(idx)}
-                    className={`rounded-2xl overflow-hidden cursor-pointer transition-all duration-200 aspect-video relative group border-2 shadow-sm ${
-                      selectedGalleryIdx === idx
-                        ? "border-[#2b3990] ring-2 ring-[#2b3990]/30 scale-[1.02]"
-                        : "border-transparent opacity-70 hover:opacity-100 hover:scale-[1.01]"
-                    }`}
-                  >
-                    <img
-                      alt={`Gallery thumbnail ${idx + 1}`}
-                      className="w-full h-full object-cover"
-                      src={img}
-                    />
+          {/* Hero Video / Media Container */}
+          {hasMedia && (
+            <div className="lg:col-span-6 order-1 lg:order-2 flex flex-col gap-4">
+              {activeMedia?.type === "video" ? (
+                <div className="w-full rounded-3xl overflow-hidden shadow-2xl bg-zinc-950 border border-white/10 ring-1 ring-black/5">
+                  <GlassVideoPlayer
+                    src={activeMedia.src}
+                    poster={activeMedia.poster || course.thumbnail}
+                    title={course.title}
+                    currentChapterTitle={"معرفی دوره"}
+                    className="w-full shadow-inner"
+                  />
+                </div>
+              ) : activeMedia?.type === "image" ? (
+                <div className="w-full rounded-3xl overflow-hidden shadow-2xl bg-zinc-950 border border-white/10 ring-1 ring-black/5 aspect-video relative flex items-center justify-center group">
+                  <CourseImage
+                    src={activeMedia.src}
+                    alt={activeMedia.title || course.title}
+                    className="w-full h-full object-cover"
+                    fallbackText={course.title}
+                  />
+                  <div className="absolute top-3 right-3 bg-black/60 backdrop-blur-md px-3 py-1 rounded-full text-white text-xs flex items-center gap-1.5 border border-white/15 shadow-md select-none">
+                    <ImageIcon className="w-3.5 h-3.5 text-emerald-400" />
+                    <span>تصویر</span>
                   </div>
-                ))}
-              </div>
-            )}
-          </div>
+                </div>
+              ) : null}
+
+              {mediaList.length > 1 && (
+                <div className="grid grid-cols-4 sm:grid-cols-5 gap-3">
+                  {mediaList.map((item: MediaItem, idx: number) => {
+                    const isSelected =
+                      (selectedMediaIdx >= mediaList.length
+                        ? 0
+                        : selectedMediaIdx) === idx;
+
+                    return (
+                      <div
+                        key={idx}
+                        onClick={() => setSelectedMediaIdx(idx)}
+                        className={`rounded-2xl overflow-hidden cursor-pointer transition-all duration-200 aspect-video relative group border-2 shadow-sm bg-slate-900 ${
+                          isSelected
+                            ? "border-[#2b3990] ring-2 ring-[#2b3990]/30 scale-[1.02] shadow-md opacity-100"
+                            : "border-transparent opacity-75 hover:opacity-100 hover:scale-[1.01]"
+                        }`}
+                      >
+                        {item.type === "video" ? (
+                          <>
+                            <CourseImage
+                              src={item.poster || course.thumbnail}
+                              alt={item.title}
+                              className="w-full h-full object-cover"
+                              fallbackIcon={Video}
+                              fallbackText="ویدیو معرفی"
+                            />
+                            <div className="absolute inset-0 bg-black/35 group-hover:bg-black/15 transition-colors flex items-center justify-center">
+                              <div className="w-7 h-7 rounded-full bg-blue-600 text-white flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform">
+                                <Play className="w-3.5 h-3.5 fill-white translate-x-0.5" />
+                              </div>
+                            </div>
+                          </>
+                        ) : (
+                          <>
+                            <CourseImage
+                              src={item.src}
+                              alt={item.title}
+                              className="w-full h-full object-cover"
+                              fallbackIcon={ImageIcon}
+                              fallbackText={item.label}
+                            />
+                          </>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
         </section>
 
         {/* Feature Cards */}
@@ -568,7 +744,8 @@ export default function CourseDetailsPage() {
               const hasCustomText = isValidHex(feat.textColor);
 
               const customStyle: React.CSSProperties = {};
-              if (hasCustomBg) customStyle.backgroundColor = feat.backgroundColor;
+              if (hasCustomBg)
+                customStyle.backgroundColor = feat.backgroundColor;
               if (hasCustomText) customStyle.color = feat.textColor;
 
               const bgClass = hasCustomBg
@@ -595,9 +772,11 @@ export default function CourseDetailsPage() {
                     <span className="font-bold text-base leading-tight">
                       {feat.title}
                     </span>
-                    <span className="text-xs opacity-90 mt-1">
-                      {feat.description}
-                    </span>
+                    {feat.description && (
+                      <span className="text-xs opacity-90 mt-1">
+                        {feat.description}
+                      </span>
+                    )}
                   </div>
                 </div>
               );
@@ -606,91 +785,136 @@ export default function CourseDetailsPage() {
         )}
 
         {/* Syllabus & Sidebar */}
-        <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 mb-16">
-          <div className="lg:col-span-7 rounded-3xl p-8 bg-[#00a99d] text-white">
-            <h3 className="text-xl font-bold text-white mb-8 text-right">
-              سرفصل‌های دوره
-            </h3>
-            <div className="space-y-4">
-              {chapters.map((ch: Chapter, chIdx: number) => {
-                const isOpen = activeAccordion === ch.id;
-                return (
-                  <div key={ch.id} className="border-t border-white/20 py-4">
-                    <div
-                      className="flex justify-between items-center cursor-pointer"
-                      onClick={() => setActiveAccordion(isOpen ? null : ch.id)}
-                    >
-                      <span className="text-white font-bold">{ch.title}</span>
-                      <ChevronDown
-                        className={`w-5 h-5 text-white transition-transform ${isOpen ? "rotate-180" : ""}`}
-                      />
-                    </div>
-                    {isOpen && ch.lessons && (
-                      <div className="mt-4 space-y-2 pr-4 text-sm text-white/90">
-                        {ch.lessons.map((les: Lesson) => (
-                          <div
-                            key={les.id}
-                            className="flex justify-between items-center py-1"
-                          >
-                            <span>{les.title}</span>
-                            <span>{les.duration} دقیقه</span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="lg:col-span-5 space-y-6">
-            {course.targetAudience && (
-              <div className="text-white p-8 rounded-3xl relative overflow-hidden bg-[#fbb03b]">
-                <h3 className="text-xl font-bold text-white mb-6 text-right">
-                  این دوره مناسب چه کسانی است؟
+        {(chapters.length > 0 || hasTargetAudience || hasInstructor) && (
+          <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 mb-16">
+            {chapters.length > 0 && (
+              <div
+                className={`${
+                  hasTargetAudience || hasInstructor
+                    ? "lg:col-span-7"
+                    : "lg:col-span-12"
+                } rounded-3xl p-8 bg-[#00a99d] text-white`}
+              >
+                <h3 className="text-xl font-bold text-white mb-8 text-right">
+                  سرفصل‌های دوره
                 </h3>
-                <div
-                  className="text-sm opacity-90 leading-relaxed"
-                  dangerouslySetInnerHTML={{ __html: course.targetAudience }}
-                />
+                <div className="space-y-4">
+                  {chapters.map((ch: Chapter) => {
+                    const isOpen = activeAccordion === ch.id;
+                    const hasLessons =
+                      Array.isArray(ch.lessons) && ch.lessons.length > 0;
+                    return (
+                      <div
+                        key={ch.id}
+                        className="border-t border-white/20 py-4"
+                      >
+                        <div
+                          className="flex justify-between items-center cursor-pointer"
+                          onClick={() =>
+                            setActiveAccordion(isOpen ? null : ch.id)
+                          }
+                        >
+                          <span className="text-white font-bold">
+                            {ch.title}
+                          </span>
+                          {hasLessons && (
+                            <ChevronDown
+                              className={`w-5 h-5 text-white transition-transform ${
+                                isOpen ? "rotate-180" : ""
+                              }`}
+                            />
+                          )}
+                        </div>
+                        {isOpen && hasLessons && (
+                          <div className="mt-4 space-y-2 pr-4 text-sm text-white/90">
+                            {ch.lessons!.map((les: Lesson) => (
+                              <div
+                                key={les.id}
+                                className="flex justify-between items-center py-1"
+                              >
+                                <span>{les.title}</span>
+                                {les.duration ? (
+                                  <span>{les.duration} دقیقه</span>
+                                ) : null}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             )}
 
-            <div className="text-white p-8 rounded-3xl relative overflow-hidden bg-[#2b3990]">
-              <h4 className="text-xl font-bold text-white mb-8 text-right">
-                مدرس دوره
-              </h4>
-              <div className="flex items-center gap-6">
-                {course.instructor?.avatar && (
-                  <div className="w-24 h-24 bg-gray-200 rounded-full overflow-hidden shrink-0">
-                    <img
-                      alt={course.instructor.name}
-                      className="w-full h-full object-cover"
-                      src={course.instructor.avatar}
+            {(hasTargetAudience || hasInstructor) && (
+              <div
+                className={`${
+                  chapters.length > 0 ? "lg:col-span-5" : "lg:col-span-12"
+                } space-y-6`}
+              >
+                {hasTargetAudience && (
+                  <div className="text-white p-8 rounded-3xl relative overflow-hidden bg-[#fbb03b]">
+                    <h3 className="text-xl font-bold text-white mb-6 text-right">
+                      این دوره مناسب چه کسانی است؟
+                    </h3>
+                    <div
+                      className="text-sm opacity-90 leading-relaxed"
+                      dangerouslySetInnerHTML={{
+                        __html: course.targetAudience!,
+                      }}
                     />
                   </div>
                 )}
-                <div className="text-right">
-                  <h5 className="font-bold text-lg text-white">
-                    {course.instructor?.name || "استاد"}
-                  </h5>
-                  {course.instructor?.bio && (
-                    <p className="text-sm opacity-90 text-white mt-2">
-                      {course.instructor.bio}
-                    </p>
-                  )}
-                </div>
+
+                {hasInstructor && (
+                  <div className="text-white p-8 rounded-3xl relative overflow-hidden bg-[#2b3990]">
+                    <h4 className="text-xl font-bold text-white mb-8 text-right">
+                      مدرس دوره
+                    </h4>
+                    <div className="flex items-center gap-6">
+                      {course.instructor?.avatar ? (
+                        <div className="w-24 h-24 bg-gray-200 rounded-full overflow-hidden shrink-0">
+                          <img
+                            alt={course.instructor.name || "مدرس"}
+                            className="w-full h-full object-cover"
+                            src={course.instructor.avatar}
+                          />
+                        </div>
+                      ) : (
+                        <div className="w-24 h-24 bg-white/10 rounded-full flex items-center justify-center shrink-0">
+                          <User className="w-12 h-12 text-white/70" />
+                        </div>
+                      )}
+                      <div className="text-right">
+                        <h5 className="font-bold text-lg text-white">
+                          {course.instructor?.name || "استاد دوره"}
+                        </h5>
+                        {course.instructor?.bio && (
+                          <p className="text-sm opacity-90 text-white mt-2">
+                            {course.instructor.bio}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
-            </div>
-          </div>
-        </section>
-        <section className="mb-16 rounded-3xl border border-gray-100 bg-white p-8 text-right shadow-sm">
-          <h2 className="mb-8 text-3xl font-bold text-slate-900">
-            درباره دوره {course.title}
-          </h2>
-          <div dangerouslySetInnerHTML={{ __html: course.description }} />
-        </section>
+            )}
+          </section>
+        )}
+
+        {hasDescription && (
+          <section className="mb-16 rounded-3xl border border-gray-100 bg-white p-8 text-right shadow-sm">
+            <h2 className="mb-8 text-3xl font-bold text-slate-900">
+              درباره دوره {course.title}
+            </h2>
+            <div
+              className="text-slate-700 leading-relaxed space-y-4"
+              dangerouslySetInnerHTML={{ __html: course.description }}
+            />
+          </section>
+        )}
 
         {Array.isArray(course.selectedComments) &&
           course.selectedComments.length > 0 && (
@@ -748,7 +972,11 @@ export default function CourseDetailsPage() {
                                     return (
                                       <Star
                                         key={index}
-                                        className={`h-3.5 w-3.5 ${isFilled ? "fill-yellow-400 text-yellow-400" : "text-gray-300"}`}
+                                        className={`h-3.5 w-3.5 ${
+                                          isFilled
+                                            ? "fill-yellow-400 text-yellow-400"
+                                            : "text-gray-300"
+                                        }`}
                                       />
                                     );
                                   })}
@@ -781,7 +1009,10 @@ export default function CourseDetailsPage() {
                         <div className="flex items-center gap-2">
                           <span className="text-xl font-bold text-slate-900">
                             {course.rating
-                              ? `${Math.min(100, Math.round((course.rating / 5) * 100))}%`
+                              ? `${Math.min(
+                                  100,
+                                  Math.round((course.rating / 5) * 100),
+                                )}%`
                               : "95%"}
                           </span>
                           <CheckCircle2 className="h-6 w-6 text-emerald-600" />
@@ -792,7 +1023,10 @@ export default function CourseDetailsPage() {
                           className="h-full rounded-full bg-blue-600 transition-all duration-500"
                           style={{
                             width: course.rating
-                              ? `${Math.min(100, Math.round((course.rating / 5) * 100))}%`
+                              ? `${Math.min(
+                                  100,
+                                  Math.round((course.rating / 5) * 100),
+                                )}%`
                               : "95%",
                           }}
                         />
@@ -809,7 +1043,10 @@ export default function CourseDetailsPage() {
                         <div className="flex items-center gap-2">
                           <span className="text-xl font-bold text-slate-900">
                             {course.rating
-                              ? `${Math.min(100, Math.round((course.rating / 5) * 98))}%`
+                              ? `${Math.min(
+                                  100,
+                                  Math.round((course.rating / 5) * 98),
+                                )}%`
                               : "90%"}
                           </span>
                           <ThumbsUp className="h-6 w-6 text-orange-500" />
@@ -820,7 +1057,10 @@ export default function CourseDetailsPage() {
                           className="h-full rounded-full bg-blue-600 transition-all duration-500"
                           style={{
                             width: course.rating
-                              ? `${Math.min(100, Math.round((course.rating / 5) * 98))}%`
+                              ? `${Math.min(
+                                  100,
+                                  Math.round((course.rating / 5) * 98),
+                                )}%`
                               : "90%",
                           }}
                         />

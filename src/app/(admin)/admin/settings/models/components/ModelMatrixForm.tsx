@@ -4,7 +4,19 @@ import { useState, useEffect, useTransition } from "react";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Plus, X, Save, RefreshCw, GitBranch, Check, ChevronsUpDown, Sliders, Zap, Wrench, Box } from "lucide-react";
+import {
+  Plus,
+  X,
+  Save,
+  RefreshCw,
+  GitBranch,
+  Check,
+  ChevronsUpDown,
+  Sliders,
+  Zap,
+  Wrench,
+  Box,
+} from "lucide-react";
 import {
   Popover,
   PopoverContent,
@@ -28,10 +40,7 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { getDynamicModels } from "../actions";
-import type {
-  ModelCapabilities,
-  ModelOption,
-} from "@/lib/ai/model-discovery";
+import type { ModelCapabilities, ModelOption } from "@/lib/ai/model-discovery";
 
 // Models that have reasoning capability fallback check
 const REASONING_MODELS = new Set([
@@ -92,9 +101,37 @@ function isImageModel(value: string, caps?: ModelCapabilities): boolean {
   );
 }
 
+function isSearchModel(value: string, caps?: ModelCapabilities): boolean {
+  if (caps?.webSearch !== undefined && caps.webSearch) return true;
+  if (caps?.search !== undefined && caps.search) return true;
+  const lower = value.toLowerCase();
+  return (
+    lower.endsWith("/search") ||
+    lower.includes("search") ||
+    lower.includes("exa") ||
+    lower.includes("tavily") ||
+    lower.includes("brave") ||
+    lower.includes("serper") ||
+    lower.includes("perplexity")
+  );
+}
+
+function isFetchModel(value: string, caps?: ModelCapabilities): boolean {
+  if (caps?.webFetch !== undefined && caps.webFetch) return true;
+  const lower = value.toLowerCase();
+  return (
+    lower.endsWith("/fetch") ||
+    lower.includes("fetch") ||
+    lower.includes("firecrawl") ||
+    lower.includes("crawl") ||
+    lower.includes("exa")
+  );
+}
+
 function formatContextWindow(tokens?: number): string | null {
   if (!tokens) return null;
-  if (tokens >= 1_000_000) return `${(tokens / 1_000_000).toFixed(tokens % 1_000_000 === 0 ? 0 : 1)}M ctx`;
+  if (tokens >= 1_000_000)
+    return `${(tokens / 1_000_000).toFixed(tokens % 1_000_000 === 0 ? 0 : 1)}M ctx`;
   if (tokens >= 1_000) return `${Math.round(tokens / 1_000)}k ctx`;
   return `${tokens} ctx`;
 }
@@ -178,7 +215,7 @@ function ModelSelect({
           disabled={disabled}
           className={cn(
             "w-full justify-between h-9 px-3 text-xs font-normal border-border/60 gap-2",
-            !selectedModel && "text-muted-foreground"
+            !selectedModel && "text-muted-foreground",
           )}
         >
           <span className="truncate flex-1 text-left">
@@ -224,16 +261,22 @@ function ModelSelect({
                 className="**:[[cmdk-group-heading]]:text-[10px] **:[[cmdk-group-heading]]:font-semibold **:[[cmdk-group-heading]]:uppercase **:[[cmdk-group-heading]]:tracking-wide **:[[cmdk-group-heading]]:text-muted-foreground **:[[cmdk-group-heading]]:px-2 **:[[cmdk-group-heading]]:py-1.5"
               >
                 {group.models.map((model) => {
-                  const reasoning = isReasoningModel(model.value, model.capabilities);
+                  const reasoning = isReasoningModel(
+                    model.value,
+                    model.capabilities,
+                  );
                   const tools = model.capabilities?.tools;
-                  const ctx = formatContextWindow(model.capabilities?.contextWindow);
+                  const ctx = formatContextWindow(
+                    model.capabilities?.contextWindow,
+                  );
 
                   return (
                     <CommandItem
                       key={model.value}
                       value={model.value}
                       onSelect={(currentValue) => {
-                        const nextVal = currentValue === value ? "" : currentValue;
+                        const nextVal =
+                          currentValue === value ? "" : currentValue;
                         onChange(nextVal, model.capabilities);
                         setOpen(false);
                       }}
@@ -242,10 +285,12 @@ function ModelSelect({
                       <Check
                         className={cn(
                           "h-3.5 w-3.5 shrink-0",
-                          value === model.value ? "opacity-100" : "opacity-0"
+                          value === model.value ? "opacity-100" : "opacity-0",
                         )}
                       />
-                      <span className="flex-1 truncate">{model.displayName}</span>
+                      <span className="flex-1 truncate">
+                        {model.displayName}
+                      </span>
 
                       {/* Capabilities badges */}
                       <div className="flex items-center gap-1 shrink-0">
@@ -285,22 +330,42 @@ function ModelSelect({
 }
 
 const TASK_ICONS: Record<string, string> = {
-  agentic_planner: "🔍",
+  chat: "💬",
+  agentic_planner: "📅",
+  search_intent: "🎯",
+  cannibalization: "🔍",
+  web_search: "🌐",
+  web_fetch: "📥",
+  research: "🔬",
   lightweight_outline: "📝",
   content_expansion: "✍️",
+  fact_verification: "🛡️",
+  entity_extraction: "🕸️",
+  smart_mention: "🔗",
+  quality_evaluation: "⚖️",
   seo_audit: "📊",
+  semantic_seo: "📈",
+  content_visual_enhancer: "🎨",
   image_gen: "🖼️",
+  content_refresh: "🔄",
+  prompt_evaluation: "🧪",
 };
 
 // Tasks that explicitly require or benefit from tools (e.g. Topic Research & Planning)
 const TASK_TOOL_REQUIREMENTS: Record<string, boolean> = {
   agentic_planner: true,
-  seo_audit: true,
+  search_intent: true,
+  research: true,
+  chat: true,
 };
 
 // ─── ModelMatrixForm ──────────────────────────────────────────────────────────
 
-export function ModelMatrixForm({ defaultTasks, initialConfigs, saveAllConfigs }: any) {
+export function ModelMatrixForm({
+  defaultTasks,
+  initialConfigs,
+  saveAllConfigs,
+}: any) {
   const [isPending, startTransition] = useTransition();
   const [flatModels, setFlatModels] = useState<ModelOption[]>([]);
   const [isFetchingModels, setIsFetchingModels] = useState(true);
@@ -320,22 +385,43 @@ export function ModelMatrixForm({ defaultTasks, initialConfigs, saveAllConfigs }
     fetchModels();
   }, []);
 
-  const filterModelsForTask = (models: ModelOption[], taskId: string): ModelOption[] => {
+  const filterModelsForTask = (
+    models: ModelOption[],
+    taskId: string,
+  ): ModelOption[] => {
     if (taskId === "image_gen") {
       return models.filter((m) => isImageModel(m.value, m.capabilities));
     }
-    return models.filter((m) => !isImageModel(m.value, m.capabilities));
+    if (taskId === "web_search") {
+      return models.filter((m) => isSearchModel(m.value, m.capabilities));
+    }
+    if (taskId === "web_fetch") {
+      return models.filter((m) => isFetchModel(m.value, m.capabilities));
+    }
+    return models.filter(
+      (m) =>
+        !isImageModel(m.value, m.capabilities) &&
+        !m.capabilities?.webFetch &&
+        !(
+          m.capabilities?.webSearch &&
+          !m.capabilities?.tools &&
+          !m.capabilities?.reasoning &&
+          !m.capabilities?.vision
+        ),
+    );
   };
 
   const groupedTextModels = React.useMemo(
     () => groupModels(filterModelsForTask(flatModels, "text")),
-    [flatModels]
+    [flatModels],
   );
 
   const [configs, setConfigs] = useState(() => {
     const state: any = {};
     defaultTasks.forEach((task: any) => {
-      const config = initialConfigs.find((c: any) => c.taskName === task.id) || {
+      const config = initialConfigs.find(
+        (c: any) => c.taskName === task.id,
+      ) || {
         primaryModelName: "",
         fallbackModels: [],
       };
@@ -343,14 +429,19 @@ export function ModelMatrixForm({ defaultTasks, initialConfigs, saveAllConfigs }
       if (Array.isArray(config.fallbackModels)) {
         fallbacks = [...config.fallbackModels];
       } else {
-        if (config.fallback1ModelName) fallbacks.push(config.fallback1ModelName);
-        if (config.fallback2ModelName) fallbacks.push(config.fallback2ModelName);
+        if (config.fallback1ModelName)
+          fallbacks.push(config.fallback1ModelName);
+        if (config.fallback2ModelName)
+          fallbacks.push(config.fallback2ModelName);
       }
 
       let parsedConfig: any = {};
       if (config.config) {
         try {
-          parsedConfig = typeof config.config === "string" ? JSON.parse(config.config) : config.config;
+          parsedConfig =
+            typeof config.config === "string"
+              ? JSON.parse(config.config)
+              : config.config;
         } catch (e) {}
       }
 
@@ -365,24 +456,53 @@ export function ModelMatrixForm({ defaultTasks, initialConfigs, saveAllConfigs }
     return state;
   });
 
-  const updatePrimary = (taskId: string, val: string, caps?: ModelCapabilities) => {
-    setConfigs((prev: any) => ({
-      ...prev,
-      [taskId]: {
-        ...prev[taskId],
-        primary: val,
-        capabilities: caps ?? prev[taskId].capabilities,
-      },
-    }));
+  const getTaskState = (prev: any, taskId: string) => {
+    return (
+      prev[taskId] || {
+        primary: "",
+        fallbacks: [],
+        effort: "medium",
+        enableThinking: true,
+      }
+    );
+  };
+
+  const updatePrimary = (
+    taskId: string,
+    val: string,
+    caps?: ModelCapabilities,
+  ) => {
+    setConfigs((prev: any) => {
+      const current = getTaskState(prev, taskId);
+      return {
+        ...prev,
+        [taskId]: {
+          ...current,
+          primary: val,
+          capabilities: caps ?? current.capabilities,
+        },
+      };
+    });
   };
 
   const setGlobalPrimaryModel = (val: string, caps?: ModelCapabilities) => {
     if (!val) return;
     setConfigs((prev: any) => {
       const next = { ...prev };
-      Object.keys(next).forEach((taskId) => {
-        if (taskId === "image_gen") return;
-        next[taskId] = { ...next[taskId], primary: val, capabilities: caps ?? next[taskId].capabilities };
+      defaultTasks.forEach((t: any) => {
+        const taskId = t.id;
+        if (
+          taskId === "image_gen" ||
+          taskId === "web_search" ||
+          taskId === "web_fetch"
+        )
+          return;
+        const current = getTaskState(next, taskId);
+        next[taskId] = {
+          ...current,
+          primary: val,
+          capabilities: caps ?? current.capabilities,
+        };
       });
       return next;
     });
@@ -390,38 +510,50 @@ export function ModelMatrixForm({ defaultTasks, initialConfigs, saveAllConfigs }
 
   const updateFallback = (taskId: string, index: number, val: string) => {
     setConfigs((prev: any) => {
-      const newFallbacks = [...prev[taskId].fallbacks];
+      const current = getTaskState(prev, taskId);
+      const newFallbacks = Array.isArray(current.fallbacks)
+        ? [...current.fallbacks]
+        : [];
       newFallbacks[index] = val;
-      return { ...prev, [taskId]: { ...prev[taskId], fallbacks: newFallbacks } };
+      return { ...prev, [taskId]: { ...current, fallbacks: newFallbacks } };
     });
   };
 
   const updateEffort = (taskId: string, val: string) => {
-    setConfigs((prev: any) => ({
-      ...prev,
-      [taskId]: { ...prev[taskId], effort: val },
-    }));
+    setConfigs((prev: any) => {
+      const current = getTaskState(prev, taskId);
+      return { ...prev, [taskId]: { ...current, effort: val } };
+    });
   };
 
   const updateEnableThinking = (taskId: string, val: boolean) => {
-    setConfigs((prev: any) => ({
-      ...prev,
-      [taskId]: { ...prev[taskId], enableThinking: val },
-    }));
+    setConfigs((prev: any) => {
+      const current = getTaskState(prev, taskId);
+      return { ...prev, [taskId]: { ...current, enableThinking: val } };
+    });
   };
 
   const addFallback = (taskId: string) => {
-    setConfigs((prev: any) => ({
-      ...prev,
-      [taskId]: { ...prev[taskId], fallbacks: [...prev[taskId].fallbacks, ""] },
-    }));
+    setConfigs((prev: any) => {
+      const current = getTaskState(prev, taskId);
+      const newFallbacks = Array.isArray(current.fallbacks)
+        ? [...current.fallbacks]
+        : [];
+      return {
+        ...prev,
+        [taskId]: { ...current, fallbacks: [...newFallbacks, ""] },
+      };
+    });
   };
 
   const removeFallback = (taskId: string, index: number) => {
     setConfigs((prev: any) => {
-      const newFallbacks = [...prev[taskId].fallbacks];
+      const current = getTaskState(prev, taskId);
+      const newFallbacks = Array.isArray(current.fallbacks)
+        ? [...current.fallbacks]
+        : [];
       newFallbacks.splice(index, 1);
-      return { ...prev, [taskId]: { ...prev[taskId], fallbacks: newFallbacks } };
+      return { ...prev, [taskId]: { ...current, fallbacks: newFallbacks } };
     });
   };
 
@@ -436,7 +568,9 @@ export function ModelMatrixForm({ defaultTasks, initialConfigs, saveAllConfigs }
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-base font-semibold text-foreground">Model Routing Matrix</h2>
+          <h2 className="text-base font-semibold text-foreground">
+            Model Routing Matrix
+          </h2>
           <p className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1.5">
             {isFetchingModels ? (
               <>
@@ -474,7 +608,9 @@ export function ModelMatrixForm({ defaultTasks, initialConfigs, saveAllConfigs }
       <div className="bg-muted/40 border border-border/80 rounded-xl p-3.5 flex items-center gap-3">
         <div className="flex items-center gap-2 shrink-0">
           <Zap className="w-4 h-4 text-amber-500" />
-          <span className="text-xs font-semibold text-foreground">Set Primary Model for All Text Tasks:</span>
+          <span className="text-xs font-semibold text-foreground">
+            Set Primary Model for All Text Tasks:
+          </span>
         </div>
         <div className="flex-1 max-w-sm">
           <ModelSelect
@@ -490,13 +626,26 @@ export function ModelMatrixForm({ defaultTasks, initialConfigs, saveAllConfigs }
       {/* Task cards */}
       <div className="space-y-2.5">
         {defaultTasks.map((task: any) => {
-          const taskConfig = configs[task.id];
+          const taskConfig = configs[task.id] || {
+            primary: "",
+            fallbacks: [],
+            effort: "medium",
+            enableThinking: true,
+          };
+          const fallbacks: string[] = Array.isArray(taskConfig.fallbacks)
+            ? taskConfig.fallbacks
+            : [];
           const icon = TASK_ICONS[task.id] ?? "⚡";
-          const modelCount = taskConfig.fallbacks.length + 1;
+          const modelCount = fallbacks.length + 1;
 
           // Find current primary model option
-          const primaryModelOpt = flatModels.find((m) => m.value === taskConfig.primary);
-          const isPrimaryReasoning = isReasoningModel(taskConfig.primary, primaryModelOpt?.capabilities);
+          const primaryModelOpt = flatModels.find(
+            (m) => m.value === taskConfig.primary,
+          );
+          const isPrimaryReasoning = isReasoningModel(
+            taskConfig.primary,
+            primaryModelOpt?.capabilities,
+          );
           const requiresTools = TASK_TOOL_REQUIREMENTS[task.id];
           const hasToolsSupport = primaryModelOpt?.capabilities?.tools;
           const ctxWindow = primaryModelOpt?.capabilities?.contextWindow;
@@ -509,7 +658,9 @@ export function ModelMatrixForm({ defaultTasks, initialConfigs, saveAllConfigs }
               {/* Task header */}
               <div className="flex items-center gap-2 mb-3">
                 <span className="text-base leading-none">{icon}</span>
-                <span className="text-sm font-semibold text-foreground">{task.name}</span>
+                <span className="text-sm font-semibold text-foreground">
+                  {task.name}
+                </span>
 
                 {/* Requirement badge for research/tools */}
                 {requiresTools && (
@@ -519,7 +670,7 @@ export function ModelMatrixForm({ defaultTasks, initialConfigs, saveAllConfigs }
                       "text-[9px] h-4 px-1.5 gap-1 border",
                       hasToolsSupport
                         ? "bg-sky-500/10 text-sky-600 border-sky-500/20"
-                        : "bg-amber-500/10 text-amber-600 border-amber-500/20"
+                        : "bg-amber-500/10 text-amber-600 border-amber-500/20",
                     )}
                   >
                     <Wrench className="w-2.5 h-2.5" />
@@ -552,13 +703,19 @@ export function ModelMatrixForm({ defaultTasks, initialConfigs, saveAllConfigs }
                 <div className="flex items-center gap-2">
                   <div className="flex items-center gap-1.5 w-24 shrink-0">
                     <span className="inline-block w-2 h-2 rounded-full bg-primary shrink-0" />
-                    <span className="text-[11px] font-semibold text-foreground">Primary</span>
+                    <span className="text-[11px] font-semibold text-foreground">
+                      Primary
+                    </span>
                   </div>
                   <div className="flex-1">
                     <ModelSelect
-                      groups={groupModels(filterModelsForTask(flatModels, task.id))}
+                      groups={groupModels(
+                        filterModelsForTask(flatModels, task.id),
+                      )}
                       value={taskConfig.primary}
-                      onChange={(val, caps) => updatePrimary(task.id, val, caps)}
+                      onChange={(val, caps) =>
+                        updatePrimary(task.id, val, caps)
+                      }
                       placeholder="Select model…"
                       disabled={isFetchingModels}
                     />
@@ -570,7 +727,9 @@ export function ModelMatrixForm({ defaultTasks, initialConfigs, saveAllConfigs }
                   <div className="flex items-center gap-4 pl-24 pt-1 pb-1 text-xs border-l-2 border-violet-500/30 ml-3.5 my-1">
                     <div className="flex items-center gap-2">
                       <Sliders className="w-3.5 h-3.5 text-violet-500 shrink-0" />
-                      <span className="text-[11px] font-medium text-muted-foreground">Reasoning Effort:</span>
+                      <span className="text-[11px] font-medium text-muted-foreground">
+                        Reasoning Effort:
+                      </span>
                       <Select
                         value={taskConfig.effort || "medium"}
                         onValueChange={(val) => updateEffort(task.id, val)}
@@ -579,26 +738,38 @@ export function ModelMatrixForm({ defaultTasks, initialConfigs, saveAllConfigs }
                           <SelectValue placeholder="Effort" />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="low" className="text-xs">Low</SelectItem>
-                          <SelectItem value="medium" className="text-xs">Medium</SelectItem>
-                          <SelectItem value="high" className="text-xs">High</SelectItem>
-                          <SelectItem value="max" className="text-xs">Max</SelectItem>
+                          <SelectItem value="low" className="text-xs">
+                            Low
+                          </SelectItem>
+                          <SelectItem value="medium" className="text-xs">
+                            Medium
+                          </SelectItem>
+                          <SelectItem value="high" className="text-xs">
+                            High
+                          </SelectItem>
+                          <SelectItem value="max" className="text-xs">
+                            Max
+                          </SelectItem>
                         </SelectContent>
                       </Select>
                     </div>
 
                     <div className="flex items-center gap-2 border-l border-border/50 pl-4">
-                      <span className="text-[11px] font-medium text-muted-foreground">Enable Thinking:</span>
+                      <span className="text-[11px] font-medium text-muted-foreground">
+                        Enable Thinking:
+                      </span>
                       <Switch
                         checked={taskConfig.enableThinking ?? true}
-                        onCheckedChange={(checked) => updateEnableThinking(task.id, checked)}
+                        onCheckedChange={(checked) =>
+                          updateEnableThinking(task.id, checked)
+                        }
                       />
                     </div>
                   </div>
                 )}
 
                 {/* Fallback rows */}
-                {taskConfig.fallbacks.map((fb: string, index: number) => (
+                {fallbacks.map((fb: string, index: number) => (
                   <div key={index} className="flex items-center gap-2">
                     <div className="flex items-center gap-1.5 w-24 shrink-0">
                       <GitBranch className="w-3 h-3 text-muted-foreground shrink-0" />
@@ -609,9 +780,13 @@ export function ModelMatrixForm({ defaultTasks, initialConfigs, saveAllConfigs }
                     <div className="flex-1 flex gap-1.5">
                       <div className="flex-1">
                         <ModelSelect
-                          groups={groupModels(filterModelsForTask(flatModels, task.id))}
+                          groups={groupModels(
+                            filterModelsForTask(flatModels, task.id),
+                          )}
                           value={fb}
-                          onChange={(val) => updateFallback(task.id, index, val)}
+                          onChange={(val) =>
+                            updateFallback(task.id, index, val)
+                          }
                           placeholder="Select fallback…"
                           disabled={isFetchingModels}
                         />

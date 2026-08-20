@@ -8,6 +8,7 @@ export async function GET(request: NextRequest) {
     const limit = parseInt(searchParams.get("limit") || "50");
     const cursor = searchParams.get("cursor") || undefined;
     const search = searchParams.get("search") || undefined;
+    const type = searchParams.get("type") || undefined; // "video", "image", etc.
 
     // 1. List blobs with pagination and prefix search
     const {
@@ -20,7 +21,7 @@ export async function GET(request: NextRequest) {
       prefix: search,
     });
 
-    // 2. Fetch all DB data relevant to media usage across all models
+    // 2. Fetch all DB data relevant to media usage across all models and MediaAssets
     const [
       rawCourses,
       books,
@@ -32,6 +33,7 @@ export async function GET(request: NextRequest) {
       notifications,
       lessons,
       products,
+      mediaAssets,
     ] = await Promise.all([
       db.course.findMany({
         select: {
@@ -122,6 +124,41 @@ export async function GET(request: NextRequest) {
           description: true,
         },
       }),
+      db.mediaAsset.findMany({
+        select: {
+          id: true,
+          title: true,
+          originalFilename: true,
+          rawS3Key: true,
+          hlsMasterUrl: true,
+          thumbnailUrl: true,
+          durationSec: true,
+          resolutions: true,
+          status: true,
+          encodingProgress: true,
+          errorMessage: true,
+          lesson: {
+            select: {
+              id: true,
+              title: true,
+              chapter: {
+                select: {
+                  title: true,
+                  course: {
+                    select: {
+                      product: {
+                        select: {
+                          title: true,
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      }),
     ]);
 
     const courses = rawCourses.map((c) => ({
@@ -133,7 +170,7 @@ export async function GET(request: NextRequest) {
       gallery: Array.isArray(c.gallery) ? (c.gallery as string[]) : [],
     }));
 
-    // 3. Check usage for each blob
+    // 3. Check usage and link MediaAsset info for each blob
     const blobsWithUsage = blobs.map((blob) => {
       const usage: { count: number; locations: string[] } = {
         count: 0,
@@ -141,6 +178,15 @@ export async function GET(request: NextRequest) {
       };
 
       const blobUrl = blob.url;
+      const blobPath = blob.pathname;
+
+      // Find matching media asset if this is a video
+      const matchedAsset = mediaAssets.find(
+        (a) =>
+          a.rawS3Key === blobPath ||
+          (a.hlsMasterUrl && a.hlsMasterUrl.includes(blobPath)) ||
+          (a.thumbnailUrl && a.thumbnailUrl.includes(blobPath))
+      );
 
       // Check Courses
       courses.forEach((course) => {
@@ -162,10 +208,9 @@ export async function GET(request: NextRequest) {
         }
       });
 
-      // Check Products (standalone or courses/books)
+      // Check Products
       products.forEach((product) => {
         if (product.thumbnail === blobUrl) {
-          // Avoid duplicate count if already reported under Course
           const alreadyCourse = courses.some(
             (c) => c.title === product.title && c.thumbnail === blobUrl
           );
@@ -241,29 +286,17 @@ export async function GET(request: NextRequest) {
         }
       });
 
-      // Check Testimonials
-      testimonials.forEach((testimonial) => {
-        if (testimonial.avatar === blobUrl) {
-          usage.count++;
-          usage.locations.push(`Testimonial Avatar: ${testimonial.name}`);
-        }
-        if (testimonial.content?.includes(blobUrl)) {
-          usage.count++;
-          usage.locations.push(`Testimonial Content: ${testimonial.name}`);
-        }
-      });
-
-      // Check Contacts
-      contacts.forEach((contact) => {
-        if (contact.message?.includes(blobUrl)) {
-          usage.count++;
-          usage.locations.push(`Contact Message: ${contact.id}`);
-        }
-      });
+      // Check MediaAsset link
+      if (matchedAsset?.lesson?.title) {
+        const courseTitle = matchedAsset.lesson.chapter.course.product.title;
+        usage.count++;
+        usage.locations.push(`Course Lesson: ${courseTitle} > ${matchedAsset.lesson.title}`);
+      }
 
       return {
         ...blob,
         usage,
+        mediaAsset: matchedAsset || null,
       };
     });
 
@@ -271,6 +304,7 @@ export async function GET(request: NextRequest) {
       blobs: blobsWithUsage,
       hasMore,
       nextCursor,
+      mediaAssets,
     });
   } catch (error) {
     console.error("Error fetching media:", error);

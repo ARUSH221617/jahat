@@ -48,10 +48,9 @@ export const courseFields: FieldDefinition[] = [
   },
   { name: "thumbnail", label: "تصویر شاخص دوره (کاور)", type: "image" },
   { name: "targetAudience", label: "این دوره مناسب چه کسانی است؟", type: "editor" },
-  { name: "videoUrl", label: "ویدیوی معرفی و تیزر دوره", type: "file" },
+  { name: "videoUrl", label: "ویدیوی معرفی و تیزر دوره", type: "video" },
   { name: "gallery", label: "گالری تصاویر دوره", type: "gallery" },
   { name: "features", label: "ویژگی‌ها و دستاوردهای دوره", type: "features" },
-  { name: "chapters", label: "سرفصل‌ها و جلسات آموزشی", type: "syllabus" },
   { name: "selectedComments", label: "نظرات و بازخوردهای منتخب", type: "comments-selector" },
   {
     name: "ratingMode",

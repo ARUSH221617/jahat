@@ -4,6 +4,10 @@ import {
   DeleteObjectCommand,
   ListObjectsV2Command,
   GetObjectCommand,
+  CreateMultipartUploadCommand,
+  UploadPartCommand,
+  CompleteMultipartUploadCommand,
+  AbortMultipartUploadCommand,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { randomUUID } from 'crypto';
@@ -204,7 +208,8 @@ export async function s3List(options: {
 export async function s3GetPresignedUploadUrl(
   filename: string,
   contentType: string,
-  userPrefix?: string
+  userPrefix?: string,
+  expiresIn: number = 900
 ): Promise<{ uploadUrl: string; fileUrl: string; pathname: string }> {
   let key = generateS3Key(filename);
   if (userPrefix) {
@@ -219,7 +224,7 @@ export async function s3GetPresignedUploadUrl(
     ContentType: contentType,
   });
 
-  const uploadUrl = await getSignedUrl(client, command, { expiresIn: 900 });
+  const uploadUrl = await getSignedUrl(client, command, { expiresIn });
   const fileUrl = getPublicUrl(key);
 
   return {
@@ -227,4 +232,96 @@ export async function s3GetPresignedUploadUrl(
     fileUrl,
     pathname: key,
   };
+}
+
+/**
+ * Multipart upload initialization for large video files
+ */
+export async function s3CreateMultipartUpload(
+  filename: string,
+  contentType: string,
+  prefix: string = 'raw-videos'
+): Promise<{ uploadId: string; key: string }> {
+  const key = `${prefix}/${generateS3Key(filename)}`;
+  const { client, bucketName } = await getS3Client();
+
+  const command = new CreateMultipartUploadCommand({
+    Bucket: bucketName,
+    Key: key,
+    ContentType: contentType,
+  });
+
+  const response = await client.send(command);
+  return {
+    uploadId: response.UploadId || '',
+    key,
+  };
+}
+
+/**
+ * Get presigned URL for a specific multipart chunk
+ */
+export async function s3GetPresignedPartUrl(
+  key: string,
+  uploadId: string,
+  partNumber: number,
+  expiresIn: number = 3600
+): Promise<string> {
+  const { client, bucketName } = await getS3Client();
+
+  const command = new UploadPartCommand({
+    Bucket: bucketName,
+    Key: key,
+    UploadId: uploadId,
+    PartNumber: partNumber,
+  });
+
+  return getSignedUrl(client, command, { expiresIn });
+}
+
+/**
+ * Complete a multipart upload after all parts are sent
+ */
+export async function s3CompleteMultipartUpload(
+  key: string,
+  uploadId: string,
+  parts: Array<{ ETag: string; PartNumber: number }>
+): Promise<{ fileUrl: string; key: string }> {
+  const { client, bucketName } = await getS3Client();
+
+  const sortedParts = [...parts].sort((a, b) => a.PartNumber - b.PartNumber);
+
+  const command = new CompleteMultipartUploadCommand({
+    Bucket: bucketName,
+    Key: key,
+    UploadId: uploadId,
+    MultipartUpload: {
+      Parts: sortedParts,
+    },
+  });
+
+  await client.send(command);
+
+  return {
+    fileUrl: getPublicUrl(key),
+    key,
+  };
+}
+
+/**
+ * Abort a multipart upload if cancelled or failed
+ */
+export async function s3AbortMultipartUpload(
+  key: string,
+  uploadId: string
+): Promise<void> {
+  const { client, bucketName } = await getS3Client();
+
+  const command = new AbortMultipartUploadCommand({
+    Bucket: bucketName,
+    Key: key,
+    UploadId: uploadId,
+  });
+
+  await client.send(command);
 }

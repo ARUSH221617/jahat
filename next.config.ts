@@ -24,22 +24,29 @@ const nextConfig: NextConfig = {
     return config;
   },
   images: {
+    dangerouslyAllowLocalIP: true,
     remotePatterns: (() => {
-      const patterns = [
+      const patterns: Array<{
+        protocol?: "http" | "https";
+        hostname: string;
+        port?: string;
+        pathname?: string;
+        search?: string;
+      }> = [
         {
-          protocol: "https" as const,
+          protocol: "https",
           hostname: "*.blob.vercel-storage.com",
         },
         {
-          protocol: "https" as const,
+          protocol: "https",
           hostname: "*avatar.vercel.sh",
         },
         {
-          protocol: "https" as const,
+          protocol: "https",
           hostname: "placehold.co",
         },
         {
-          protocol: "https" as const,
+          protocol: "https",
           hostname: "cdn.zarinpal.com",
         },
       ];
@@ -52,8 +59,9 @@ const nextConfig: NextConfig = {
           const formatted = s3Endpoint.startsWith('http') ? s3Endpoint : `https://${s3Endpoint}`;
           const url = new URL(formatted);
           patterns.push({
-            protocol: url.protocol.replace(':', '') as 'https',
+            protocol: url.protocol.replace(':', '') as 'http' | 'https',
             hostname: url.hostname,
+            port: url.port || undefined,
           });
         } catch (e) {
           console.warn("Invalid S3_ENDPOINT for remotePatterns:", s3Endpoint);
@@ -65,8 +73,9 @@ const nextConfig: NextConfig = {
           const formatted = s3PublicUrl.startsWith('http') ? s3PublicUrl : `https://${s3PublicUrl}`;
           const url = new URL(formatted);
           patterns.push({
-            protocol: url.protocol.replace(':', '') as 'https',
+            protocol: url.protocol.replace(':', '') as 'http' | 'https',
             hostname: url.hostname,
+            port: url.port || undefined,
           });
         } catch (e) {
           console.warn("Invalid S3_PUBLIC_URL for remotePatterns:", s3PublicUrl);

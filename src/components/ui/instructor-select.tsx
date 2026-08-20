@@ -22,7 +22,7 @@ import {
 interface InstructorSelectProps {
   value: string;
   onChange: (value: string) => void;
-  instructors: { id: string; name: string }[];
+  instructors: { id: string; name: string | null }[];
   error?: string;
 }
 
@@ -49,7 +49,7 @@ export function InstructorSelect({
             )}
           >
             {value
-              ? instructors.find((instructor) => instructor.id === value)?.name
+              ? instructors.find((instructor) => instructor.id === value)?.name || "مدرس بدون نام"
               : "Select instructor..."}
             <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
           </Button>
@@ -63,7 +63,7 @@ export function InstructorSelect({
                 {instructors.map((instructor) => (
                   <CommandItem
                     key={instructor.id}
-                    value={instructor.name}
+                    value={instructor.name || instructor.id}
                     onSelect={() => {
                       onChange(instructor.id);
                       setOpen(false);
@@ -75,7 +75,7 @@ export function InstructorSelect({
                         value === instructor.id ? "opacity-100" : "opacity-0"
                       )}
                     />
-                    {instructor.name}
+                    {instructor.name || "مدرس بدون نام"}
                   </CommandItem>
                 ))}
               </CommandGroup>

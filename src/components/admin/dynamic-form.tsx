@@ -1,14 +1,31 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { toast } from "sonner";
-import { Plus, Sparkles, Wand2, Loader2, Image as ImageIcon } from "lucide-react";
+import {
+  Plus,
+  Sparkles,
+  Wand2,
+  Loader2,
+  Image as ImageIcon,
+  Video as VideoIcon,
+  Trash2,
+  Upload,
+  Layers,
+  Palette,
+  Type,
+  FileText,
+  Eye,
+  Check,
+  Award
+} from "lucide-react";
 import ImageUpload from "@/components/ui/image-upload";
 import FileUpload from "@/components/ui/file-upload";
 import { InstructorSelect } from "@/components/ui/instructor-select";
 import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
 import { MediaPicker } from "@/components/admin/media-picker";
+import { uploadFile } from "@/lib/upload-client";
 import {
   Popover,
   PopoverContent,
@@ -46,9 +63,9 @@ export interface FieldDefinition {
     | "select"
     | "combobox"
     | "image"
+    | "video"
     | "file"
     | "instructor"
-    | "switch"
     | "switch"
     | "slug"
     | "relation"
@@ -57,8 +74,7 @@ export interface FieldDefinition {
     | "gallery"
     | "features"
     | "syllabus"
-    | "comments-selector"
-    | "combobox";
+    | "comments-selector";
   placeholder?: string;
   sourceField?: string;
   gridCols?: 1 | 2;
@@ -232,11 +248,11 @@ export function DynamicForm({
         setGeneratedJsonStr(formattedJson);
         setFormAiMode("preview");
       } else {
-        toast.error(result.error || "Failed to fill form using AI");
+        toast.error(result.error || "خطا در پر کردن فرم با هوش مصنوعی");
       }
     } catch (err: any) {
       console.error("Form AI Error:", err);
-      toast.error("Error generating form data");
+      toast.error("خطا در تولید اطلاعات فرم");
     } finally {
       setIsGeneratingForm(false);
     }
@@ -250,12 +266,12 @@ export function DynamicForm({
         ...parsedData,
       }));
       setFormRevision((prev) => prev + 1); // Force re-mount of MDXEditor
-      toast.success("Form fields filled successfully!");
+      toast.success("فیلدهای فرم با موفقیت تکمیل شدند!");
       setIsFormAiOpen(false);
       setFormAiPrompt("");
       setFormAiMode("prompt");
     } catch (err) {
-      toast.error("Invalid JSON format. Please correct it before applying.");
+      toast.error("فرمت JSON نامعتبر است. لطفاً قبل از اعمال آن را اصلاح کنید.");
     }
   };
 
@@ -284,11 +300,11 @@ export function DynamicForm({
           if (result.success && result.value) {
             finalPrompt = result.value;
           } else {
-            throw new Error(result.error || "Failed to generate image prompt");
+            throw new Error(result.error || "خطا در تولید پرامپت تصویر");
           }
         }
 
-        toast.info("Generating image using AI...");
+        toast.info("در حال تولید تصویر با هوش مصنوعی...");
         const imgRes = await fetch("/api/admin/generate-image", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -297,11 +313,11 @@ export function DynamicForm({
         const imgResult = await imgRes.json();
         if (imgResult.success && imgResult.url) {
           setFormData((prev) => ({ ...prev, [field.name]: imgResult.url }));
-          toast.success("Image generated successfully!");
+          toast.success("تصویر با موفقیت ایجاد شد!");
         } else {
           setFormData((prev) => ({ ...prev, [field.name]: finalPrompt }));
           toast.warning(
-            "Image generation model failed, saved prompt text instead.",
+            "تولید تصویر با مشکل مواجه شد، متن پرامپت ذخیره شد.",
           );
         }
       } else {
@@ -328,15 +344,15 @@ export function DynamicForm({
             [field.name]: result.value,
           }));
           setFormRevision((prev) => prev + 1); // Force re-mount of MDXEditor
-          toast.success(`${field.label} filled!`);
+          toast.success(`${field.label} تکمیل شد!`);
           setFieldAiPrompt((prev) => ({ ...prev, [field.name]: "" }));
         } else {
-          toast.error(result.error || `Failed to fill ${field.label}`);
+          toast.error(result.error || `خطا در تکمیل ${field.label}`);
         }
       }
     } catch (err: any) {
       console.error("Field AI Error:", err);
-      toast.error(`Error generating ${field.label}`);
+      toast.error(`خطا در تولید ${field.label}`);
     } finally {
       setIsGeneratingField((prev) => ({ ...prev, [field.name]: false }));
     }
@@ -507,7 +523,7 @@ export function DynamicForm({
       });
       if (res.ok) {
         const newItem = await res.json();
-        toast.success("Created successfully");
+        toast.success("با موفقیت ایجاد شد");
 
         const option = {
           label: newItem.name || newItem.title,
@@ -532,10 +548,10 @@ export function DynamicForm({
         setInlineCreateName((prev) => ({ ...prev, [fieldName]: "" }));
         setInlineCreateSlug((prev) => ({ ...prev, [fieldName]: "" }));
       } else {
-        toast.error("Failed to create item");
+        toast.error("خطا در ایجاد مورد جدید");
       }
     } catch (e) {
-      toast.error("Error creating item");
+      toast.error("خطا در برقراری ارتباط");
     } finally {
       setIsCreatingInline((prev) => ({ ...prev, [fieldName]: false }));
     }
@@ -556,11 +572,11 @@ export function DynamicForm({
       const val = formData[field.name];
 
       if (isRequired && (!val || (typeof val === "string" && !val.trim()))) {
-        errors[field.name] = `${field.label} is required`;
+        errors[field.name] = `وارد کردن ${field.label} الزامی است`;
       }
 
       if (field.type === "number" && val && isNaN(parseFloat(val))) {
-        errors[field.name] = `${field.label} must be a valid number`;
+        errors[field.name] = `${field.label} باید یک عدد معتبر باشد`;
       }
     });
 
@@ -790,7 +806,23 @@ export function DynamicForm({
           />
         );
 
+      case "video":
+        return (
+          <VideoFieldInput
+            value={value}
+            onChange={(url) => setFormData({ ...formData, [field.name]: url })}
+          />
+        );
+
       case "file":
+        if (field.name === "videoUrl") {
+          return (
+            <VideoFieldInput
+              value={value}
+              onChange={(url) => setFormData({ ...formData, [field.name]: url })}
+            />
+          );
+        }
         return (
           <FileUpload
             value={value}
@@ -1079,191 +1111,13 @@ export function DynamicForm({
 
       case "features":
         const featuresList = Array.isArray(value) ? value : [];
-        const isValidHex = (hex?: string) =>
-          !hex || /^#([0-9A-F]{3}){1,2}$/i.test(hex);
-
         return (
-          <div className="space-y-4">
-            <div className="space-y-2">
-              {featuresList.map((feat: any, idx: number) => {
-                const bgValid = isValidHex(feat.backgroundColor);
-                const textValid = isValidHex(feat.textColor);
-
-                return (
-                  <div
-                    key={idx}
-                    className="flex gap-2 items-start border p-3 rounded bg-accent/20"
-                  >
-                    <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      <input
-                        type="text"
-                        placeholder="Icon URL / Name"
-                        value={feat.icon || ""}
-                        onChange={(e) => {
-                          const updated = [...featuresList];
-                          updated[idx] = {
-                            ...updated[idx],
-                            icon: e.target.value,
-                          };
-                          setFormData({ ...formData, [field.name]: updated });
-                        }}
-                        className="p-1.5 border rounded bg-background text-sm"
-                      />
-                      <input
-                        type="text"
-                        placeholder="Title"
-                        value={feat.title || ""}
-                        onChange={(e) => {
-                          const updated = [...featuresList];
-                          updated[idx] = {
-                            ...updated[idx],
-                            title: e.target.value,
-                          };
-                          setFormData({ ...formData, [field.name]: updated });
-                        }}
-                        className="p-1.5 border rounded bg-background text-sm"
-                      />
-                      <input
-                        type="text"
-                        placeholder="Description"
-                        value={feat.description || ""}
-                        onChange={(e) => {
-                          const updated = [...featuresList];
-                          updated[idx] = {
-                            ...updated[idx],
-                            description: e.target.value,
-                          };
-                          setFormData({ ...formData, [field.name]: updated });
-                        }}
-                        className="p-1.5 border rounded bg-background text-sm col-span-2"
-                      />
-
-                      {/* Custom Background Color Input & Picker */}
-                      <div className="flex items-center gap-1.5">
-                        <label className="text-xs text-muted-foreground whitespace-nowrap">
-                          Bg Color:
-                        </label>
-                        <input
-                          type="color"
-                          value={
-                            isValidHex(feat.backgroundColor) &&
-                            feat.backgroundColor
-                              ? feat.backgroundColor
-                              : "#ff7675"
-                          }
-                          onChange={(e) => {
-                            const updated = [...featuresList];
-                            updated[idx] = {
-                              ...updated[idx],
-                              backgroundColor: e.target.value,
-                            };
-                            setFormData({
-                              ...formData,
-                              [field.name]: updated,
-                            });
-                          }}
-                          className="w-7 h-7 p-0 border-0 rounded cursor-pointer shrink-0"
-                        />
-                        <input
-                          type="text"
-                          placeholder="#ff7675"
-                          value={feat.backgroundColor || ""}
-                          onChange={(e) => {
-                            const updated = [...featuresList];
-                            updated[idx] = {
-                              ...updated[idx],
-                              backgroundColor: e.target.value,
-                            };
-                            setFormData({
-                              ...formData,
-                              [field.name]: updated,
-                            });
-                          }}
-                          className={`p-1 text-xs border rounded bg-background font-mono flex-1 ${
-                            !bgValid ? "border-red-500" : ""
-                          }`}
-                        />
-                      </div>
-
-                      {/* Custom Text Color Input & Picker */}
-                      <div className="flex items-center gap-1.5">
-                        <label className="text-xs text-muted-foreground whitespace-nowrap">
-                          Text Color:
-                        </label>
-                        <input
-                          type="color"
-                          value={
-                            isValidHex(feat.textColor) && feat.textColor
-                              ? feat.textColor
-                              : "#ffffff"
-                          }
-                          onChange={(e) => {
-                            const updated = [...featuresList];
-                            updated[idx] = {
-                              ...updated[idx],
-                              textColor: e.target.value,
-                            };
-                            setFormData({
-                              ...formData,
-                              [field.name]: updated,
-                            });
-                          }}
-                          className="w-7 h-7 p-0 border-0 rounded cursor-pointer shrink-0"
-                        />
-                        <input
-                          type="text"
-                          placeholder="#ffffff"
-                          value={feat.textColor || ""}
-                          onChange={(e) => {
-                            const updated = [...featuresList];
-                            updated[idx] = {
-                              ...updated[idx],
-                              textColor: e.target.value,
-                            };
-                            setFormData({
-                              ...formData,
-                              [field.name]: updated,
-                            });
-                          }}
-                          className={`p-1 text-xs border rounded bg-background font-mono flex-1 ${
-                            !textValid ? "border-red-500" : ""
-                          }`}
-                        />
-                      </div>
-                    </div>
-                    <Button
-                      type="button"
-                      variant="destructive"
-                      size="sm"
-                      onClick={() => {
-                        const updated = [...featuresList];
-                        updated.splice(idx, 1);
-                        setFormData({ ...formData, [field.name]: updated });
-                      }}
-                    >
-                      ✕
-                    </Button>
-                  </div>
-                );
-              })}
-            </div>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setFormData({
-                  ...formData,
-                  [field.name]: [
-                    ...featuresList,
-                    { icon: "", title: "", description: "" },
-                  ],
-                });
-              }}
-            >
-              + Add Feature Card
-            </Button>
-          </div>
+          <FeaturesFieldInput
+            value={featuresList}
+            onChange={(newFeatures) =>
+              setFormData({ ...formData, [field.name]: newFeatures })
+            }
+          />
         );
 
       case "syllabus":
@@ -1589,7 +1443,7 @@ export function DynamicForm({
         <div className="flex items-center gap-2">
           {Icon && <Icon className="h-6 w-6 text-primary" />}
           <h2 className="text-xl font-semibold">
-            {initialData ? `Edit ${title}` : `Add New ${title}`}
+            {initialData ? `ویرایش ${title}` : `افزودن ${title} جدید`}
           </h2>
         </div>
 
@@ -1613,19 +1467,19 @@ export function DynamicForm({
               className="flex items-center gap-1.5 border-primary/40 hover:border-primary text-primary bg-primary/5 hover:bg-primary/10 transition-all font-medium text-xs rounded-full px-4 py-2"
             >
               <Sparkles className="h-3.5 w-3.5" />
-              Fill with AI
+              ساخت با دستیار هوشمند
             </Button>
           </DialogTrigger>
           <DialogContent className="sm:max-w-xl max-w-[95vw] md:max-w-2xl">
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2 text-lg">
                 <Sparkles className="h-5 w-5 text-primary" />
-                Fill Form with AI
+                پرکردن مشخصات با دستیار هوشمند
               </DialogTitle>
               <DialogDescription>
                 {formAiMode === "prompt"
-                  ? `Describe the topic or content you want to generate for this ${title}. The AI will fill all fields automatically in Persian.`
-                  : "Review and edit the generated JSON data before applying it to the form."}
+                  ? `موضوع یا محتوایی را که می‌خواهید برای این ${title} ایجاد شود توضیح دهید. هوش مصنوعی تمام فیلدها را به طور خودکار به زبان فارسی تکمیل می‌کند.`
+                  : "داده‌های JSON تولید شده را قبل از اعمال روی فرم بررسی و ویرایش کنید."}
               </DialogDescription>
             </DialogHeader>
 
@@ -1633,7 +1487,7 @@ export function DynamicForm({
               <div className="space-y-4 py-2">
                 <textarea
                   className="w-full p-3 border rounded bg-background min-h-28 text-sm"
-                  placeholder={`e.g. A ${title.toLowerCase()} about learning Next.js 15 routing for beginners, including appropriate values for all fields`}
+                  placeholder={`مثلاً: یک ${title} درباره آموزش روتینگ در Next.js 15 برای مبتدیان، شامل مقادیر مناسب برای همه فیلدها`}
                   value={formAiPrompt}
                   onChange={(e) => setFormAiPrompt(e.target.value)}
                 />
@@ -1642,7 +1496,7 @@ export function DynamicForm({
               <div className="space-y-4 py-2">
                 <div className="flex justify-between items-center mb-1">
                   <label className="text-xs font-semibold text-muted-foreground block">
-                    Generated JSON Data
+                    تولید JSON
                   </label>
                   <div className="flex bg-muted rounded-md p-0.5 text-xs">
                     <button
@@ -1654,7 +1508,7 @@ export function DynamicForm({
                       }`}
                       onClick={() => setPreviewTab("preview")}
                     >
-                      Preview
+                      پیشنمایش
                     </button>
                     <button
                       type="button"
@@ -1665,7 +1519,7 @@ export function DynamicForm({
                       }`}
                       onClick={() => setPreviewTab("edit")}
                     >
-                      Edit Raw
+                      ویرایش
                     </button>
                   </div>
                 </div>
@@ -1745,7 +1599,7 @@ export function DynamicForm({
                     onClick={() => setIsFormAiOpen(false)}
                     disabled={isGeneratingForm}
                   >
-                    Cancel
+                    انصراف
                   </Button>
                   <Button
                     type="button"
@@ -1754,11 +1608,11 @@ export function DynamicForm({
                   >
                     {isGeneratingForm ? (
                       <>
-                        <Loader2 className="h-4 w-4 animate-spin mr-1.5" />
-                        Generating...
+                        <Loader2 className="h-4 w-4 animate-spin ml-1.5" />
+                        در حال تولید محتوا...
                       </>
                     ) : (
-                      "Generate Content"
+                      "تولید محتوا"
                     )}
                   </Button>
                 </>
@@ -1772,10 +1626,10 @@ export function DynamicForm({
                       setPreviewTab("preview");
                     }}
                   >
-                    Back
+                    بازگشت
                   </Button>
                   <Button type="button" onClick={handleApplyGeneratedJson}>
-                    Apply & Fill Form
+                    تایید و درج در فرم
                   </Button>
                 </>
               )}
@@ -1814,7 +1668,7 @@ export function DynamicForm({
                         <button
                           type="button"
                           className="text-muted-foreground hover:text-primary transition-colors p-1 rounded-full hover:bg-muted"
-                          title={`Generate ${field.label} with AI`}
+                          title={`تولید ${field.label} با هوش مصنوعی`}
                         >
                           <Sparkles className="h-3.5 w-3.5" />
                         </button>
@@ -1825,19 +1679,18 @@ export function DynamicForm({
                       >
                         <div className="space-y-1">
                           <h4 className="text-xs font-semibold">
-                            AI Assistant: {field.label}
+                            دستیار هوشمند: {field.label}
                           </h4>
                           <p className="text-[11px] text-muted-foreground">
-                            Provide specific instructions or click Generate to
-                            auto-fill based on other fields.
+                            دستورالعمل مورد نظرتان را بنویسید یا روی دکمه تولید کلیک کنید تا بر اساس سایر فیلدها تکمیل شود.
                           </p>
                         </div>
                         <textarea
                           className="w-full p-2 text-xs border rounded bg-background min-h-16"
                           placeholder={
                             field.type === "image"
-                              ? "Describe the image to generate"
-                              : "e.g. Write a brief summary in Persian"
+                              ? "تصویر مورد نظر برای تولید را توصیف کنید"
+                              : "مثلاً: یک خلاصه کوتاه به زبان فارسی بنویس"
                           }
                           value={fieldAiPrompt[field.name] || ""}
                           onChange={(e) =>
@@ -1856,11 +1709,11 @@ export function DynamicForm({
                         >
                           {isGeneratingField[field.name] ? (
                             <>
-                              <Loader2 className="h-3 w-3 animate-spin mr-1" />
-                              Generating...
+                              <Loader2 className="h-3 w-3 animate-spin ml-1" />
+                              در حال تولید...
                             </>
                           ) : (
-                            "Generate"
+                            "تولید"
                           )}
                         </Button>
                       </PopoverContent>
@@ -1904,95 +1757,193 @@ export function DynamicForm({
   );
 }
 
+function VideoFieldInput({
+  value,
+  onChange,
+  disabled,
+}: {
+  value: string;
+  onChange: (url: string) => void;
+  disabled?: boolean;
+}) {
+  const [isLoading, setIsLoading] = useState(false);
+  const [showMediaPicker, setShowMediaPicker] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    if (!event.target.files || event.target.files.length === 0) {
+      return;
+    }
+
+    const file = event.target.files[0];
+    setIsLoading(true);
+
+    try {
+      const newBlob = await uploadFile(file);
+      onChange(newBlob.url);
+      toast.success("ویدیو با موفقیت بارگذاری شد");
+    } catch (error) {
+      console.error("Error uploading video:", error);
+      toast.error("خطا در بارگذاری ویدیو");
+    } finally {
+      setIsLoading(false);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+    }
+  };
+
+  return (
+    <div className="space-y-3 w-full">
+      <MediaPicker
+        open={showMediaPicker}
+        onOpenChange={setShowMediaPicker}
+        mediaType="video"
+        onSelect={(url) => onChange(url)}
+      />
+
+      {value ? (
+        <div className="relative group rounded-xl overflow-hidden border border-border bg-black aspect-video shadow-xs max-h-56">
+          <video
+            src={value}
+            controls
+            className="w-full h-full object-contain"
+          />
+          <div className="absolute top-2 left-2 opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-2 bg-black/60 p-1.5 rounded-lg backdrop-blur-xs">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              className="h-7 text-xs font-medium"
+              onClick={() => setShowMediaPicker(true)}
+              disabled={disabled}
+            >
+              تغییر ویدیو
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              className="h-7 w-7 p-0 rounded-md"
+              onClick={() => onChange("")}
+              disabled={disabled}
+              title="حذف ویدیو"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <div className="border-2 border-dashed border-border hover:border-border/80 rounded-xl p-6 flex flex-col items-center justify-center gap-2 bg-muted/20 transition-all">
+          <VideoIcon className="w-8 h-8 text-muted-foreground/60" />
+          <p className="text-xs text-muted-foreground font-medium">
+            ویدیویی انتخاب نشده است
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-2 mt-1">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="text-xs gap-1.5"
+              onClick={() => setShowMediaPicker(true)}
+              disabled={disabled || isLoading}
+            >
+              <VideoIcon className="w-3.5 h-3.5" />
+              انتخاب از رسانه‌ها
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              className="text-xs gap-1.5"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={disabled || isLoading}
+            >
+              {isLoading ? (
+                <>
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  در حال آپلود...
+                </>
+              ) : (
+                <>
+                  <Upload className="w-3.5 h-3.5" />
+                  آپلود ویدیو
+                </>
+              )}
+            </Button>
+          </div>
+        </div>
+      )}
+
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="video/*"
+        className="hidden"
+        onChange={handleUpload}
+        disabled={isLoading || disabled}
+      />
+    </div>
+  );
+}
+
 function GalleryFieldInput({
   value,
   onChange,
+  disabled,
 }: {
   value: string[];
   onChange: (val: string[]) => void;
+  disabled?: boolean;
 }) {
   const [showMediaPicker, setShowMediaPicker] = useState(false);
-  const [inputUrl, setInputUrl] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const handleAddUrl = (urlToAdd: string) => {
-    const trimmed = urlToAdd.trim();
-    if (!trimmed) return;
-    if (value.includes(trimmed)) {
-      toast.warning("This image URL is already in the gallery.");
+  const handleUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    if (!event.target.files || event.target.files.length === 0) {
       return;
     }
-    onChange([...value, trimmed]);
-    setInputUrl("");
+
+    const files = Array.from(event.target.files);
+    setIsLoading(true);
+
+    try {
+      const uploadPromises = files.map((file) => uploadFile(file));
+      const results = await Promise.all(uploadPromises);
+      const newUrls = results.map((r) => r.url).filter((url) => !value.includes(url));
+      onChange([...value, ...newUrls]);
+      toast.success(`${newUrls.length} تصویر با موفقیت بارگذاری شد`);
+    } catch (error) {
+      console.error("Error uploading gallery images:", error);
+      toast.error("خطا در بارگذاری تصاویر گالری");
+    } finally {
+      setIsLoading(false);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+    }
   };
 
   const handleSelectFromMedia = (urls: string[]) => {
     const newUrls = urls.filter((u) => !value.includes(u));
     if (newUrls.length < urls.length) {
-      toast.info("Duplicate image(s) skipped.");
+      toast.info("تصاویر تکراری نادیده گرفته شدند.");
     }
     if (newUrls.length > 0) {
       onChange([...value, ...newUrls]);
+      toast.success(`${newUrls.length} تصویر به گالری افزوده شد.`);
     }
   };
 
+  const handleRemoveImage = (index: number) => {
+    const updated = [...value];
+    updated.splice(index, 1);
+    onChange(updated);
+  };
+
   return (
-    <div className="space-y-3">
-      {value.length > 0 && (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
-          {value.map((imgUrl: string, idx: number) => (
-            <div key={idx} className="relative border rounded p-1 group">
-              <img
-                src={imgUrl}
-                className="w-full aspect-video object-cover rounded"
-                alt={`Gallery ${idx}`}
-              />
-              <button
-                type="button"
-                onClick={() => {
-                  const updated = [...value];
-                  updated.splice(idx, 1);
-                  onChange(updated);
-                }}
-                className="absolute top-1 right-1 bg-red-500 text-white rounded-full p-1 opacity-0 group-hover:opacity-100 transition-opacity"
-              >
-                ✕
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
-
-      <div className="flex gap-2">
-        <input
-          type="text"
-          placeholder="Add Image URL"
-          className="flex-1 p-2 border rounded bg-background text-sm"
-          value={inputUrl}
-          onChange={(e) => setInputUrl(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
-              handleAddUrl(inputUrl);
-            }
-          }}
-        />
-        <Button
-          type="button"
-          onClick={() => handleAddUrl(inputUrl)}
-        >
-          Add URL
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => setShowMediaPicker(true)}
-          className="gap-1.5"
-        >
-          <ImageIcon className="h-4 w-4" />
-          <span>Select from Library</span>
-        </Button>
-      </div>
-
+    <div className="space-y-3 w-full">
       <MediaPicker
         open={showMediaPicker}
         onOpenChange={setShowMediaPicker}
@@ -2000,6 +1951,441 @@ function GalleryFieldInput({
         multiple={true}
         onSelect={handleSelectFromMedia}
       />
+
+      {value && value.length > 0 ? (
+        <div className="space-y-3">
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+            {value.map((imgUrl: string, idx: number) => (
+              <div
+                key={idx}
+                className="relative group rounded-xl overflow-hidden border border-border bg-muted/20 shadow-xs aspect-video"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={imgUrl}
+                  className="w-full h-full object-cover"
+                  alt={`Gallery ${idx + 1}`}
+                />
+                <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5 backdrop-blur-xs">
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    size="sm"
+                    className="h-7 w-7 p-0 rounded-md"
+                    onClick={() => handleRemoveImage(idx)}
+                    disabled={disabled}
+                    title="حذف تصویر"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
+              </div>
+            ))}
+
+            {/* Quick Add Card Tile */}
+            <div
+              onClick={() => !disabled && !isLoading && setShowMediaPicker(true)}
+              className="border-2 border-dashed border-border hover:border-primary/50 hover:bg-primary/5 rounded-xl aspect-video flex flex-col items-center justify-center gap-1 cursor-pointer transition-all text-muted-foreground hover:text-primary"
+            >
+              <Plus className="w-5 h-5" />
+              <span className="text-[11px] font-medium">افزودن تصویر</span>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <span className="text-xs text-muted-foreground">
+              {value.length.toLocaleString("fa-IR")} تصویر در گالری ثبت شده است
+            </span>
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="text-xs gap-1.5 h-8"
+                onClick={() => setShowMediaPicker(true)}
+                disabled={disabled || isLoading}
+              >
+                <ImageIcon className="w-3.5 h-3.5" />
+                انتخاب از رسانه‌ها
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                className="text-xs gap-1.5 h-8"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={disabled || isLoading}
+              >
+                {isLoading ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    در حال آپلود...
+                  </>
+                ) : (
+                  <>
+                    <Upload className="w-3.5 h-3.5" />
+                    آپلود تصاویر جدید
+                  </>
+                )}
+              </Button>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div className="border-2 border-dashed border-border hover:border-border/80 rounded-xl p-6 flex flex-col items-center justify-center gap-2 bg-muted/20 transition-all">
+          <ImageIcon className="w-8 h-8 text-muted-foreground/60" />
+          <p className="text-xs text-muted-foreground font-medium">
+            تصویری در گالری انتخاب نشده است
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-2 mt-1">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="text-xs gap-1.5"
+              onClick={() => setShowMediaPicker(true)}
+              disabled={disabled || isLoading}
+            >
+              <ImageIcon className="w-3.5 h-3.5" />
+              انتخاب از رسانه‌ها
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              className="text-xs gap-1.5"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={disabled || isLoading}
+            >
+              {isLoading ? (
+                <>
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  در حال آپلود...
+                </>
+              ) : (
+                <>
+                  <Upload className="w-3.5 h-3.5" />
+                  آپلود تصاویر
+                </>
+              )}
+            </Button>
+          </div>
+        </div>
+      )}
+
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/*"
+        multiple
+        className="hidden"
+        onChange={handleUpload}
+        disabled={isLoading || disabled}
+      />
+    </div>
+  );
+}
+
+const PRESET_BG_COLORS = [
+  { name: "مرجانی", bg: "#ff7675", text: "#ffffff" },
+  { name: "نعنایی", bg: "#55efc4", text: "#1e293b" },
+  { name: "هلویی", bg: "#fab1a0", text: "#1e293b" },
+  { name: "آسمانی", bg: "#74b9ff", text: "#ffffff" },
+  { name: "بنفش روشن", bg: "#a29bfe", text: "#ffffff" },
+  { name: "زمردی", bg: "#10b981", text: "#ffffff" },
+  { name: "نیلی", bg: "#6366f1", text: "#ffffff" },
+  { name: "کهربایی", bg: "#f59e0b", text: "#ffffff" },
+  { name: "رز", bg: "#f43f5e", text: "#ffffff" },
+  { name: "سورمه‌ای تیره", bg: "#1e293b", text: "#ffffff" },
+];
+
+function FeaturesFieldInput({
+  value,
+  onChange,
+  disabled,
+}: {
+  value: any[];
+  onChange: (val: any[]) => void;
+  disabled?: boolean;
+}) {
+  const [activeMediaPickerIdx, setActiveMediaPickerIdx] = useState<number | null>(null);
+  const featuresList = Array.isArray(value) ? value : [];
+
+  const isValidHex = (hex?: string) =>
+    !hex || /^#([0-9A-F]{3}){1,2}$/i.test(hex);
+
+  const handleUpdate = (index: number, updatedItem: any) => {
+    const updated = [...featuresList];
+    updated[index] = updatedItem;
+    onChange(updated);
+  };
+
+  const handleRemove = (index: number) => {
+    const updated = [...featuresList];
+    updated.splice(index, 1);
+    onChange(updated);
+  };
+
+  const handleAdd = () => {
+    const nextPreset = PRESET_BG_COLORS[featuresList.length % PRESET_BG_COLORS.length];
+    onChange([
+      ...featuresList,
+      {
+        icon: "",
+        title: "",
+        description: "",
+        backgroundColor: nextPreset.bg,
+        textColor: nextPreset.text,
+      },
+    ]);
+  };
+
+  return (
+    <div className="space-y-4 w-full" dir="rtl">
+      {featuresList.length > 0 && (
+        <div className="space-y-4">
+          {featuresList.map((feat: any, idx: number) => {
+            const bgValid = isValidHex(feat.backgroundColor);
+            const textValid = isValidHex(feat.textColor);
+            const currentBg = feat.backgroundColor || PRESET_BG_COLORS[idx % PRESET_BG_COLORS.length].bg;
+            const currentText = feat.textColor || PRESET_BG_COLORS[idx % PRESET_BG_COLORS.length].text;
+
+            return (
+              <div
+                key={idx}
+                className="p-4 rounded-2xl border border-border bg-card shadow-xs transition-all space-y-4"
+              >
+                {/* Header row */}
+                <div className="flex items-center justify-between border-b pb-3">
+                  <div className="flex items-center gap-2">
+                    <span className="w-6 h-6 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xs font-bold">
+                      {(idx + 1).toLocaleString("fa-IR")}
+                    </span>
+                    <span className="font-semibold text-sm">
+                      {feat.title ? feat.title : `کارت ویژگی شماره ${(idx + 1).toLocaleString("fa-IR")}`}
+                    </span>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10 rounded-lg"
+                    onClick={() => handleRemove(idx)}
+                    disabled={disabled}
+                    title="حذف ویژگی"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </Button>
+                </div>
+
+                {/* Main Content Grid: Inputs & Live Preview */}
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+                  {/* Left: Inputs (8 cols) */}
+                  <div className="lg:col-span-8 space-y-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="space-y-1">
+                        <label className="text-xs font-semibold text-muted-foreground">
+                          عنوان ویژگی
+                        </label>
+                        <input
+                          type="text"
+                          placeholder="مثلاً: پروژه‌محور و کاربردی"
+                          value={feat.title || ""}
+                          onChange={(e) =>
+                            handleUpdate(idx, { ...feat, title: e.target.value })
+                          }
+                          disabled={disabled}
+                          className="w-full p-2 text-sm border rounded-xl bg-background"
+                        />
+                      </div>
+
+                      <div className="space-y-1">
+                        <label className="text-xs font-semibold text-muted-foreground">
+                          آیکون / تصویر نشان
+                        </label>
+                        <div className="flex gap-1.5">
+                          <input
+                            type="text"
+                            placeholder="آدرس آیکون یا انتخاب از رسانه‌ها"
+                            value={feat.icon || ""}
+                            onChange={(e) =>
+                              handleUpdate(idx, { ...feat, icon: e.target.value })
+                            }
+                            disabled={disabled}
+                            className="flex-1 p-2 text-xs border rounded-xl bg-background font-mono"
+                            dir="ltr"
+                          />
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="h-9 px-2.5 rounded-xl shrink-0"
+                            onClick={() => setActiveMediaPickerIdx(idx)}
+                            disabled={disabled}
+                            title="انتخاب آیکون از رسانه‌ها"
+                          >
+                            <ImageIcon className="w-4 h-4" />
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="text-xs font-semibold text-muted-foreground">
+                        توضیح کوتاه ویژگی
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="مثلاً: بیش از ۲۰ ساعت تمرین عملی و آماده‌سازی برای بازار کار"
+                        value={feat.description || ""}
+                        onChange={(e) =>
+                          handleUpdate(idx, { ...feat, description: e.target.value })
+                        }
+                        disabled={disabled}
+                        className="w-full p-2 text-sm border rounded-xl bg-background"
+                      />
+                    </div>
+
+                    {/* Palette Presets & Custom Colors */}
+                    <div className="space-y-2 pt-2 border-t">
+                      <div className="flex items-center justify-between">
+                        <label className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
+                          <Palette className="w-3.5 h-3.5 text-primary" />
+                          رنگ‌بندی کارت
+                        </label>
+                        <div className="flex items-center gap-2 text-xs">
+                          {/* Bg Color picker */}
+                          <div className="flex items-center gap-1">
+                            <span className="text-[11px] text-muted-foreground">پس‌زمینه:</span>
+                            <input
+                              type="color"
+                              value={bgValid && feat.backgroundColor ? feat.backgroundColor : currentBg}
+                              onChange={(e) =>
+                                handleUpdate(idx, { ...feat, backgroundColor: e.target.value })
+                              }
+                              className="w-6 h-6 p-0 border-0 rounded-md cursor-pointer shrink-0"
+                            />
+                          </div>
+
+                          {/* Text Color picker */}
+                          <div className="flex items-center gap-1">
+                            <span className="text-[11px] text-muted-foreground">متن:</span>
+                            <input
+                              type="color"
+                              value={textValid && feat.textColor ? feat.textColor : currentText}
+                              onChange={(e) =>
+                                handleUpdate(idx, { ...feat, textColor: e.target.value })
+                              }
+                              className="w-6 h-6 p-0 border-0 rounded-md cursor-pointer shrink-0"
+                            />
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Quick preset color circles */}
+                      <div className="flex flex-wrap gap-1.5 items-center">
+                        {PRESET_BG_COLORS.map((preset, pIdx) => (
+                          <button
+                            key={pIdx}
+                            type="button"
+                            onClick={() =>
+                              handleUpdate(idx, {
+                                ...feat,
+                                backgroundColor: preset.bg,
+                                textColor: preset.text,
+                              })
+                            }
+                            className={`w-6 h-6 rounded-full border-2 transition-transform hover:scale-110 flex items-center justify-center ${
+                              feat.backgroundColor === preset.bg
+                                ? "border-primary ring-2 ring-primary/30 scale-105"
+                                : "border-transparent"
+                            }`}
+                            style={{ backgroundColor: preset.bg }}
+                            title={preset.name}
+                          >
+                            {feat.backgroundColor === preset.bg && (
+                              <Check
+                                className="w-3 h-3"
+                                style={{ color: preset.text }}
+                              />
+                            )}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Right: Live Course Preview (4 cols) */}
+                  <div className="lg:col-span-4 flex flex-col items-center justify-center p-3 rounded-2xl bg-muted/30 border border-border/50">
+                    <span className="text-[11px] font-semibold text-muted-foreground mb-2 flex items-center gap-1">
+                      <Eye className="w-3 h-3" />
+                      پیش‌نمایش در صفحه دوره
+                    </span>
+                    <div
+                      style={{
+                        backgroundColor: currentBg,
+                        color: currentText,
+                      }}
+                      className="w-full max-w-[170px] aspect-square rounded-2xl p-3.5 flex flex-col items-center justify-center text-center gap-2 shadow-sm transition-all"
+                    >
+                      {feat.icon ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={feat.icon}
+                          alt={feat.title || "Icon"}
+                          className="w-10 h-10 object-contain drop-shadow-xs"
+                        />
+                      ) : (
+                        <Award className="w-10 h-10 opacity-90" />
+                      )}
+                      <div className="flex flex-col">
+                        <span className="font-bold text-sm leading-tight line-clamp-2">
+                          {feat.title || "عنوان ویژگی"}
+                        </span>
+                        {feat.description && (
+                          <span className="text-[10px] opacity-90 mt-1 line-clamp-2 leading-relaxed">
+                            {feat.description}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Add New Feature Card Button */}
+      <Button
+        type="button"
+        variant="outline"
+        onClick={handleAdd}
+        disabled={disabled}
+        className="w-full py-5 border-2 border-dashed border-border hover:border-primary hover:bg-primary/5 rounded-2xl text-xs font-semibold gap-2 transition-all"
+      >
+        <Plus className="w-4 h-4 text-primary" />
+        افزودن کارت ویژگی و دستاورد جدید
+      </Button>
+
+      {/* Media Picker for Features icon */}
+      {activeMediaPickerIdx !== null && (
+        <MediaPicker
+          open={activeMediaPickerIdx !== null}
+          onOpenChange={(open) => {
+            if (!open) setActiveMediaPickerIdx(null);
+          }}
+          mediaType="image"
+          onSelect={(url) => {
+            if (activeMediaPickerIdx !== null) {
+              const feat = featuresList[activeMediaPickerIdx];
+              handleUpdate(activeMediaPickerIdx, { ...feat, icon: url });
+              setActiveMediaPickerIdx(null);
+            }
+          }}
+        />
+      )}
     </div>
   );
 }

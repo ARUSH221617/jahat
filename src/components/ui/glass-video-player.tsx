@@ -23,10 +23,10 @@ export interface GlassVideoPlayerProps {
 }
 
 export function GlassVideoPlayer({
-  src = "https://www.w3schools.com/html/mov_bbb.mp4",
+  src,
   poster,
   title,
-  currentChapterTitle = "سطوح متفاوت استفاده از گیت",
+  currentChapterTitle = "",
   className = "",
 }: GlassVideoPlayerProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -241,11 +241,11 @@ export function GlassVideoPlayer({
               left: "calc(" + progressPercent + "% - 6.5px)",
               top: "50%",
               marginTop: isHoveringProgress || isScrubbing ? -2 : -1,
-              transform: isHoveringProgress || isScrubbing ? "scale(1)" : "scale(0)",
+              transform:
+                isHoveringProgress || isScrubbing ? "scale(1)" : "scale(0)",
             }}
           />
         </div>
-
 
         {/* Controls row */}
         <div className="flex items-center justify-between px-3 py-1.5 text-white">
@@ -255,9 +255,7 @@ export function GlassVideoPlayer({
             <button
               onClick={togglePlay}
               className="p-1.5 rounded-sm hover:bg-white/10 active:scale-95 transition-all"
-              title={
-                isPlaying ? "توقف" : "پخش"
-              }
+              title={isPlaying ? "توقف" : "پخش"}
             >
               {isPlaying ? (
                 <Pause className="w-6 h-6 fill-current" />
@@ -314,7 +312,6 @@ export function GlassVideoPlayer({
               <span className="text-white/50">{formatTime(duration)}</span>
             </div>
 
-            {/* Chapter title (YouTube shows it after time) */}
             <div
               className="hidden md:flex items-center gap-1.5 text-xs text-white/70 hover:text-white cursor-pointer transition-colors truncate max-w-xs"
               dir="rtl"
@@ -363,11 +360,7 @@ export function GlassVideoPlayer({
                           : "hover:bg-white/10 text-white/80")
                       }
                     >
-                      <span>
-                        {speed === 1
-                          ? "عادی (1x)"
-                          : speed + "x"}
-                      </span>
+                      <span>{speed === 1 ? "عادی (1x)" : speed + "x"}</span>
                       {playbackSpeed === speed && (
                         <span className="w-1.5 h-1.5 rounded-full bg-white" />
                       )}
@@ -377,16 +370,11 @@ export function GlassVideoPlayer({
               )}
             </div>
 
-
             {/* Fullscreen */}
             <button
               onClick={toggleFullscreen}
               className="p-1.5 rounded-sm hover:bg-white/10 active:scale-95 transition-all text-white/90"
-              title={
-                isFullscreen
-                  ? "خروج از تمام‌صفحه"
-                  : "تمام‌صفحه"
-              }
+              title={isFullscreen ? "خروج از تمام‌صفحه" : "تمام‌صفحه"}
             >
               {isFullscreen ? (
                 <Minimize className="w-5 h-5" />

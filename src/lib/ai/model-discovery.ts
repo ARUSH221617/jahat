@@ -6,6 +6,8 @@ export interface ModelCapabilities {
   imageOutput?: boolean;
   audioOutput?: boolean;
   search?: boolean;
+  webSearch?: boolean;
+  webFetch?: boolean;
   tools?: boolean;
   reasoning?: boolean;
   thinkingFormat?: string | null;
@@ -22,9 +24,10 @@ export interface ModelOption {
   capabilities?: ModelCapabilities;
 }
 
-interface ProviderModelEndpoints {
+export interface ProviderModelEndpoints {
   text: string | null;
   image: string | null;
+  web: string | null;
 }
 
 interface ProviderModelConfig {
@@ -66,18 +69,21 @@ export function getProviderModelEndpoints(
   );
 
   if (!base) {
-    return { text: null, image: null };
+    return { text: null, image: null, web: null };
   }
 
   const text = base.endsWith("/models")
     ? base
     : base.endsWith("/models/image")
       ? base.slice(0, -"/image".length)
-      : `${base}/models`;
+      : base.endsWith("/models/web")
+        ? base.slice(0, -"/web".length)
+        : `${base}/models`;
 
   return {
     text,
     image: key === "9router" ? `${text}/image` : null,
+    web: key === "9router" ? `${text}/web` : null,
   };
 }
 
@@ -120,6 +126,8 @@ function normalizeCapabilities(
       readBoolean(rawCapabilities.audioOutput) ??
       readBoolean(rawCapabilities.audio_output),
     search: readBoolean(rawCapabilities.search),
+    webSearch: false,
+    webFetch: false,
     tools:
       readBoolean(rawCapabilities.tools) ??
       readBoolean(rawCapabilities.tool_calling),
@@ -174,6 +182,31 @@ function toModelOptions(
   });
 }
 
+function toWebModelOptions(
+  payload: unknown,
+  provider: string
+): ModelOption[] {
+  return extractModels(payload).flatMap((raw) => {
+    const id = raw.id ?? raw.name ?? raw.model;
+    if (typeof id !== "string" || !id.trim()) return [];
+
+    const value = id.trim();
+    const kind = typeof raw.kind === "string" ? raw.kind : "";
+    const isSearch = kind === "webSearch" || value.endsWith("/search") || value.includes("search");
+    const isFetch = kind === "webFetch" || value.endsWith("/fetch") || value.includes("fetch");
+
+    return [{
+      value,
+      label: `${provider} / ${value}`,
+      provider,
+      capabilities: {
+        webSearch: isSearch,
+        webFetch: isFetch,
+      },
+    }];
+  });
+}
+
 async function fetchCatalog(
   url: string,
   headers: Record<string, string>
@@ -204,10 +237,13 @@ export async function fetchProviderModels({
   };
   if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
 
-  const [textResult, imageResult] = await Promise.allSettled([
+  const [textResult, imageResult, webResult] = await Promise.allSettled([
     fetchCatalog(endpoints.text, headers),
     endpoints.image
       ? fetchCatalog(endpoints.image, headers)
+      : Promise.resolve(null),
+    endpoints.web
+      ? fetchCatalog(endpoints.web, headers)
       : Promise.resolve(null),
   ]);
 
@@ -220,9 +256,13 @@ export async function fetchProviderModels({
     imageResult.status === "fulfilled" && imageResult.value
       ? toModelOptions(imageResult.value, name, true)
       : [];
+  const webModels =
+    webResult.status === "fulfilled" && webResult.value
+      ? toWebModelOptions(webResult.value, name)
+      : [];
 
   const models = new Map<string, ModelOption>();
-  for (const model of [...textModels, ...imageModels]) {
+  for (const model of [...textModels, ...imageModels, ...webModels]) {
     models.set(model.value, model);
   }
 

@@ -19,33 +19,35 @@ export type TaskType =
   | "entity_extraction"
   | "smart_mention"
   | "content_refresh"
-  | "prompt_evaluation";
+  | "prompt_evaluation"
+  | "web_search"
+  | "web_fetch";
 
 export type ComplexityLevel = "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
 
 const DEFAULT_TASK_MODEL_MAP: Record<TaskType, string> = {
-  agentic_planner: "ag/gemini-3.6-flash",
-  lightweight_outline: "ag/deepseek-v4-flash",
+  agentic_planner: "ag/gemini-3.7-flash-medium",
+  lightweight_outline: "aval/deepseek-v4-flash",
   content_expansion: "ag/gemini-3.1-pro",
-  seo_audit: "ag/gemini-3.6-flash",
-  content_visual_enhancer: "ag/gemini-3.6-flash",
+  seo_audit: "ag/gemini-3.7-flash-medium",
+  content_visual_enhancer: "ag/gemini-3.7-flash-medium",
   image_gen: "ag/gemini-3.1-flash-image",
-  search_intent: "ag/gemini-3.6-flash",
-  cannibalization: "ag/deepseek-v4-flash",
+  search_intent: "ag/gemini-3.7-flash-medium",
+  cannibalization: "aval/deepseek-v4-flash",
   research: "ag/gemini-3.1-pro",
   fact_verification: "ag/gemini-3.1-pro",
   quality_evaluation: "ag/gemini-3.1-pro",
-  semantic_seo: "ag/gemini-3.6-flash",
-  entity_extraction: "ag/deepseek-v4-flash",
-  smart_mention: "ag/gemini-3.6-flash",
-  content_refresh: "ag/gemini-3.6-flash",
+  semantic_seo: "ag/gemini-3.7-flash-medium",
+  entity_extraction: "aval/deepseek-v4-flash",
+  smart_mention: "ag/gemini-3.7-flash-medium",
+  content_refresh: "ag/gemini-3.7-flash-medium",
   prompt_evaluation: "ag/gemini-3.1-pro",
 };
 
 // Approximate pricing per 1M tokens in USD
 const MODEL_PRICING: Record<string, { input: number; output: number }> = {
-  "ag/gemini-3.6-flash": { input: 0.15, output: 0.6 },
-  "ag/deepseek-v4-flash": { input: 0.14, output: 0.28 },
+  "ag/gemini-3.7-flash-medium": { input: 0.15, output: 0.6 },
+  "aval/deepseek-v4-flash": { input: 0.14, output: 0.28 },
   "ag/gemini-3.1-pro": { input: 1.25, output: 5.0 },
   "ag/gemini-3.1-flash-image": { input: 0.2, output: 1.0 },
   default: { input: 0.5, output: 1.5 },
@@ -63,7 +65,7 @@ export async function getClientAndModel(task: TaskType, complexity?: ComplexityL
     where: { taskName: task },
   });
 
-  let primaryModel = routingConfig?.primaryModelName || DEFAULT_TASK_MODEL_MAP[task] || "ag/gemini-3.6-flash";
+  let primaryModel = routingConfig?.primaryModelName || DEFAULT_TASK_MODEL_MAP[task] || "ag/gemini-3.7-flash-medium";
   let fallbackModels = routingConfig?.fallbackModels || [];
 
   // Parse config JSON if present (effort, enableThinking, complexityModelMap, etc.)

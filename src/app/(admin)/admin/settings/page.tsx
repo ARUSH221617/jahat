@@ -26,7 +26,9 @@ import {
   Globe,
   Check,
   ChevronsUpDown,
+  SlidersHorizontal,
 } from "lucide-react";
+import Link from "next/link";
 import {
   LANGUAGES,
   DEFAULT_AI_LANGUAGE,
@@ -93,9 +95,6 @@ export default function AdminSettingsPage() {
   const [melipayamakSmsPatternCode, setMelipayamakSmsPatternCode] =
     useState("");
 
-  // OpenRouter
-  const [openrouterApiKey, setOpenrouterApiKey] = useState("");
-
   // Vercel Blob
   const [blobStoreId, setBlobStoreId] = useState("");
   const [blobReadWriteToken, setBlobReadWriteToken] = useState("");
@@ -144,7 +143,6 @@ export default function AdminSettingsPage() {
           setMelipayamakApiKey(data.melipayamakApiKey || "");
           setMelipayamakCallerNumber(data.melipayamakCallerNumber || "");
           setMelipayamakSmsPatternCode(data.melipayamakSmsPatternCode || "");
-          setOpenrouterApiKey(data.openrouterApiKey || data.OPENROUTER_API_KEY || "");
           setBlobStoreId(data.blobStoreId || data.BLOB_STORE_ID || "");
           setBlobReadWriteToken(data.blobReadWriteToken || data.BLOB_READ_WRITE_TOKEN || "");
           setS3Endpoint(data.s3Endpoint || data.S3_ENDPOINT || "");
@@ -195,8 +193,6 @@ export default function AdminSettingsPage() {
             melipayamakApiKey,
             melipayamakCallerNumber,
             melipayamakSmsPatternCode,
-            openrouterApiKey,
-            OPENROUTER_API_KEY: openrouterApiKey,
             blobStoreId,
             BLOB_STORE_ID: blobStoreId,
             blobReadWriteToken,
@@ -223,7 +219,7 @@ export default function AdminSettingsPage() {
       if (response.ok) {
         toast.success("تنظیمات با موفقیت ذخیره شدند");
       } else {
-        toast.error("خطا در ذخیره‌سازی تنظیمات");
+        toast.error("خطا در ذخیره تنظیمات");
       }
     } catch (error) {
       console.error("Error saving settings:", error);
@@ -243,9 +239,9 @@ export default function AdminSettingsPage() {
       });
 
       if (response.ok) {
-        toast.success("دسترسی‌های نقش‌ها با موفقیت به‌روزرسانی شد");
+        toast.success("سطوح دسترسی نقش‌ها با موفقیت به‌روزرسانی شد");
       } else {
-        toast.error("خطا در ذخیره دسترسی‌ها");
+        toast.error("خطا در ذخیره سطوح دسترسی");
       }
     } catch (error) {
       console.error("Error saving permissions:", error);
@@ -327,10 +323,10 @@ export default function AdminSettingsPage() {
           onClick={handleSave}
           loading={saving}
           loadingText="در حال ذخیره‌سازی..."
-          className="font-bold py-5 px-6 rounded-xl shadow-md transition-all flex items-center gap-2"
+          className="w-full md:w-auto"
         >
-          <Save className="h-4.5 w-4.5" />
-          ذخیره تمام تنظیمات
+          <Save className="ml-2 h-4 w-4" />
+          ذخیره تنظیمات
         </Button>
       </div>
 
@@ -339,45 +335,65 @@ export default function AdminSettingsPage() {
         <Card>
           <CardHeader>
             <div className="flex items-center gap-2">
-              <Coins className="h-5 w-5 text-primary" />
-              <CardTitle>واحد پول نمایشی</CardTitle>
+              <Coins className="h-5 w-5 text-amber-500" />
+              <CardTitle>تنظیمات واحد پول</CardTitle>
             </div>
             <CardDescription>
-              واحد پول مورد استفاده برای نمایش قیمت‌ها در سرتاسر سایت را انتخاب نمایید.
+              واحد پول پیش‌فرض برای نمایش قیمت‌ها در کل سایت و پرداخت‌ها.
             </CardDescription>
           </CardHeader>
-          <CardContent>
-            <div className="space-y-2">
-              <label className="block text-sm font-medium">
-                واحد پول اصلی
-              </label>
-              <select
-                value={currency}
+          <CardContent className="space-y-4">
+            <div className="flex items-center space-x-2 rtl:space-x-reverse">
+              <input
+                type="radio"
+                id="irr"
+                name="currency"
+                value="IRR"
+                checked={currency === "IRR"}
                 onChange={(e) => setCurrency(e.target.value)}
-                className="w-full md:w-1/2 p-2 border rounded-md bg-background focus:ring-2 focus:ring-primary"
-              >
-                <option value="IRR">ریال (IRR - Iranian Rial)</option>
-                <option value="IRT">تومان (IRT - Iranian Toman)</option>
-              </select>
-              <p className="text-xs text-muted-foreground mt-1">
-                نکته: قیمت‌ها در دیتابیس با واحد ریال ذخیره می‌شوند و در صورت انتخاب تومان، برای نمایش بر ۱۰ تقسیم می‌شوند.
-              </p>
+                className="text-primary focus:ring-primary"
+              />
+              <label htmlFor="irr" className="text-sm font-medium">
+                ریال (IRR)
+              </label>
+            </div>
+            <div className="flex items-center space-x-2 rtl:space-x-reverse">
+              <input
+                type="radio"
+                id="irt"
+                name="currency"
+                value="IRT"
+                checked={currency === "IRT"}
+                onChange={(e) => setCurrency(e.target.value)}
+                className="text-primary focus:ring-primary"
+              />
+              <label htmlFor="irt" className="text-sm font-medium">
+                تومان (IRT)
+              </label>
             </div>
           </CardContent>
         </Card>
 
-        {/* AI & OpenRouter Credentials */}
+        {/* AI Language & Model Management */}
         <Card>
           <CardHeader>
-            <div className="flex items-center gap-2">
-              <Bot className="h-5 w-5 text-purple-600" />
-              <CardTitle>تنظیمات هوش مصنوعی و تولید خودکار محتوا</CardTitle>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Bot className="h-5 w-5 text-purple-600" />
+                <CardTitle>تنظیمات هوش مصنوعی و تولید خودکار محتوا</CardTitle>
+              </div>
+              <Link href="/admin/settings/models">
+                <Button variant="outline" size="sm" className="gap-1.5 text-xs">
+                  <SlidersHorizontal className="w-3.5 h-3.5" />
+                  مدیریت ارائه‌دهندگان و ماتریس مدل‌ها
+                </Button>
+              </Link>
             </div>
             <CardDescription>
-              پیکربندی زبان خروجی ایجنت‌های هوش مصنوعی (پلنر، تولید محتوا، سئو و ویزوال) و کلیدهای API.
+              پیکربندی زبان خروجی ایجنت‌های هوش مصنوعی (پلنر، تولید محتوا، سئو و ویزوال) و دسترسی به ماتریس هوشمند مدل‌ها.
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-6">
+          <CardContent className="space-y-4">
             {/* AI Output Language Selection */}
             <div className="space-y-2">
               <div className="flex items-center gap-2">
@@ -453,19 +469,6 @@ export default function AdminSettingsPage() {
                   </PopoverContent>
                 </Popover>
               </div>
-            </div>
-
-            <div className="border-t pt-4 space-y-2">
-              <label className="block text-sm font-medium">
-                OpenRouter API Key
-              </label>
-              <input
-                type="password"
-                value={openrouterApiKey}
-                onChange={(e) => setOpenrouterApiKey(e.target.value)}
-                placeholder="sk-or-v1-..."
-                className="w-full max-w-lg p-2 border rounded-md bg-background font-mono text-sm"
-              />
             </div>
           </CardContent>
         </Card>
@@ -598,42 +601,98 @@ export default function AdminSettingsPage() {
                   className="w-full max-w-lg p-2 border rounded-md bg-background font-mono text-sm"
                 />
                 <Button
+                  type="button"
                   variant="outline"
                   onClick={handleCheckMerchantId}
-                  loading={checking}
-                  loadingText="در حال بررسی..."
+                  disabled={checking}
                 >
-                  تست اعتبار
+                  {checking ? "در حال بررسی..." : "تست مرچنت"}
                 </Button>
               </div>
             </div>
           </CardContent>
         </Card>
 
-        {/* Melipayamak Gateway Settings */}
+        {/* Bale OTP Settings */}
         <Card>
           <CardHeader>
             <div className="flex items-center gap-2">
-              <MessageSquare className="h-5 w-5 text-indigo-600" />
-              <CardTitle>سامانه پیامک ملی پیامک (SMS OTP)</CardTitle>
+              <Send className="h-5 w-5 text-emerald-600" />
+              <CardTitle>سامانه احراز هویت پیام‌رسان بله (Bale OTP)</CardTitle>
             </div>
             <CardDescription>
-              تنظیمات وب‌سرویس ملی پیامک برای ارسال کدهای ورود پیامکی با پترن خدماتی.
+              ارسال کد ورود و ثبت‌نام از طریق پیام‌رسان بله با هزینه اقتصادی‌تر و تحویل سریع‌تر.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
-            <div className="flex items-center justify-between p-4 bg-muted/40 rounded-xl border">
+            <div className="flex items-center justify-between p-4 bg-muted/40 rounded-xl border max-w-lg">
               <div className="space-y-0.5">
-                <Label htmlFor="melipayamak-status" className="font-bold text-xs sm:text-sm">
-                  وضعیت سرویس ملی پیامک
+                <Label htmlFor="bale-status" className="font-bold text-xs sm:text-sm">
+                  وضعیت وب‌سرویس بله
                 </Label>
                 <p className="text-xs text-muted-foreground">
-                  فعال یا غیرفعال بودن ارسال پیامک از طریق این پنل
+                  استفاده به عنوان ارائه‌دهنده اولویت اول ارسال کد یکبار مصرف
                 </p>
               </div>
               <div className="flex items-center gap-2">
                 <Switch
-                  id="melipayamak-status"
+                  id="bale-status"
+                  checked={baleActive}
+                  onCheckedChange={setBaleActive}
+                />
+                <span className={`text-xs font-bold ${baleActive ? "text-emerald-600" : "text-rose-500"}`}>
+                  {baleActive ? "فعال" : "غیرفعال"}
+                </span>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 max-w-lg">
+              <div className="space-y-2">
+                <label className="block text-sm font-medium">نام کاربری وب‌سرویس بله</label>
+                <input
+                  type="text"
+                  value={baleUsername}
+                  onChange={(e) => setBaleUsername(e.target.value)}
+                  className="w-full p-2 border rounded-md bg-background font-mono text-sm"
+                />
+              </div>
+              <div className="space-y-2">
+                <label className="block text-sm font-medium">رمز عبور وب‌سرویس بله</label>
+                <input
+                  type="password"
+                  value={balePassword}
+                  onChange={(e) => setBalePassword(e.target.value)}
+                  className="w-full p-2 border rounded-md bg-background font-mono text-sm"
+                />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* MeliPayamak SMS Settings */}
+        <Card>
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <MessageSquare className="h-5 w-5 text-primary" />
+              <CardTitle>سامانه پیامک ملی‌پیامک (MeliPayamak)</CardTitle>
+            </div>
+            <CardDescription>
+              ارسال پیامک‌های خدماتی و اعتبارسنجی OTP از طریق خط خدماتی ملی‌پیامک.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-6">
+            <div className="flex items-center justify-between p-4 bg-muted/40 rounded-xl border max-w-lg">
+              <div className="space-y-0.5">
+                <Label htmlFor="meli-status" className="font-bold text-xs sm:text-sm">
+                  وضعیت وب‌سرویس ملی‌پیامک
+                </Label>
+                <p className="text-xs text-muted-foreground">
+                  استفاده به عنوان ارائه‌دهنده پیامک OTP
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <Switch
+                  id="meli-status"
                   checked={melipayamakActive}
                   onCheckedChange={setMelipayamakActive}
                 />
@@ -643,9 +702,9 @@ export default function AdminSettingsPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
-                <label className="block text-sm font-medium">نام کاربری</label>
+                <label className="block text-sm font-medium">نام کاربری ملی‌پیامک</label>
                 <input
                   type="text"
                   value={melipayamakUsername}
@@ -653,9 +712,8 @@ export default function AdminSettingsPage() {
                   className="w-full p-2 border rounded-md bg-background font-mono text-sm"
                 />
               </div>
-
               <div className="space-y-2">
-                <label className="block text-sm font-medium">رمز عبور</label>
+                <label className="block text-sm font-medium">رمز عبور ملی‌پیامک</label>
                 <input
                   type="password"
                   value={melipayamakPassword}
@@ -663,9 +721,17 @@ export default function AdminSettingsPage() {
                   className="w-full p-2 border rounded-md bg-background font-mono text-sm"
                 />
               </div>
-
               <div className="space-y-2">
-                <label className="block text-sm font-medium">کد الگوی وب‌سرویس (BodyId)</label>
+                <label className="block text-sm font-medium">API Key ملی‌پیامک (اختیاری)</label>
+                <input
+                  type="password"
+                  value={melipayamakApiKey}
+                  onChange={(e) => setMelipayamakApiKey(e.target.value)}
+                  className="w-full p-2 border rounded-md bg-background font-mono text-sm"
+                />
+              </div>
+              <div className="space-y-2">
+                <label className="block text-sm font-medium">کد الگوی پیامک احراز هویت (Pattern Code)</label>
                 <input
                   type="text"
                   value={melipayamakSmsPatternCode}
@@ -678,73 +744,62 @@ export default function AdminSettingsPage() {
           </CardContent>
         </Card>
 
-        {/* Role Permissions */}
+        {/* Roles and Permissions Matrix */}
         <Card>
           <CardHeader>
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Shield className="h-5 w-5 text-purple-600" />
-                <CardTitle>ماتریس دسترسی نقش‌ها (Permissions)</CardTitle>
-              </div>
-              <Button
-                onClick={handleSavePermissions}
-                loading={savingPerms}
-                loadingText="در حال ذخیره..."
-                size="sm"
-                className="font-bold gap-1.5"
-              >
-                <Save className="h-4 w-4" />
-                ذخیره دسترسی‌ها
-              </Button>
+            <div className="flex items-center gap-2">
+              <Shield className="h-5 w-5 text-indigo-600" />
+              <CardTitle>ماتریس دسترسی نقش‌های نویسندگان (RBAC)</CardTitle>
             </div>
             <CardDescription>
-              تنظیم دسترسی نویسندگان و کاربران ارشد پنل. مدیر کل همواره به همه بخش‌ها دسترسی دارد.
+              تعیین دقیق مجوزهای دسترسی برای نقش‌های نویسنده و سوپر نویسنده در بخش‌های مختلف پنل.
             </CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="space-y-6">
             <div className="overflow-x-auto">
-              <table className="w-full text-xs">
+              <table className="w-full text-sm text-right border-collapse">
                 <thead>
-                  <tr className="border-b">
-                    <th className="text-right py-3 px-2 font-semibold">
-                      عنوان دسترسی
-                    </th>
+                  <tr className="border-b bg-muted/50">
+                    <th className="p-3 font-semibold">بخش / مجوز دسترسی</th>
                     {EDITABLE_ROLES.map((role) => (
-                      <th
-                        key={role}
-                        className="text-center py-3 px-4 font-semibold"
-                      >
-                        {role === "SUPER_WRITER" ? "نویسنده ارشد (Super Writer)" : "نویسنده (Writer)"}
+                      <th key={role} className="p-3 font-semibold text-center w-36">
+                        {role === "SUPER_WRITER" ? "سوپر نویسنده" : "نویسنده عادی"}
                       </th>
                     ))}
                   </tr>
                 </thead>
                 <tbody>
                   {Object.entries(PERMISSION_LABELS).map(([perm, label]) => (
-                    <tr
-                      key={perm}
-                      className="border-b last:border-b-0 hover:bg-muted/30"
-                    >
-                      <td className="py-3 px-2">
-                        <span className="font-medium block">
-                          {label}
-                        </span>
-                        <span className="text-[10px] text-muted-foreground font-mono">
-                          {perm}
-                        </span>
-                      </td>
-                      {EDITABLE_ROLES.map((role) => (
-                        <td key={role} className="text-center py-3 px-4">
-                          <Switch
-                            checked={permissions[role]?.[perm] ?? false}
-                            onCheckedChange={() => togglePermission(role, perm)}
-                          />
-                        </td>
-                      ))}
+                    <tr key={perm} className="border-b hover:bg-muted/20 transition-colors">
+                      <td className="p-3 font-medium">{label}</td>
+                      {EDITABLE_ROLES.map((role) => {
+                        const isChecked = permissions[role]?.[perm] ?? false;
+                        return (
+                          <td key={role} className="p-3 text-center">
+                            <Switch
+                              checked={isChecked}
+                              onCheckedChange={() => togglePermission(role, perm)}
+                            />
+                          </td>
+                        );
+                      })}
                     </tr>
                   ))}
                 </tbody>
               </table>
+            </div>
+
+            <div className="flex justify-end pt-2">
+              <Button
+                type="button"
+                onClick={handleSavePermissions}
+                loading={savingPerms}
+                loadingText="در حال ذخیره دسترسی‌ها..."
+                variant="secondary"
+              >
+                <Save className="ml-2 h-4 w-4" />
+                ذخیره ماتریس دسترسی‌ها
+              </Button>
             </div>
           </CardContent>
         </Card>

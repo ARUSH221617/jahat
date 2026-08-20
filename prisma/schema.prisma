@@ -17,6 +17,15 @@ enum UserRole {
   AGENT
 }
 
+enum VideoStatus {
+  DRAFT
+  UPLOADING
+  QUEUED
+  PROCESSING
+  READY
+  FAILED
+}
+
 model User {
   id                String             @id @default(cuid())
   name              String?
@@ -391,10 +400,44 @@ model CourseLesson {
   videoUrl         String?           @map("video_url")
   duration         Int               @default(0) // in minutes
   order            Int               @default(0)
+  isFreePreview    Boolean           @default(false) @map("is_free_preview")
+  attachmentUrl    String?           @map("attachment_url")
   chapterId        String
   chapter          CourseChapter     @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+  mediaAsset       MediaAsset?
   progress         LessonProgress[]
   transcriptChunks TranscriptChunk[]
+}
+
+model MediaAsset {
+  id               String        @id @default(cuid())
+  title            String?
+  originalFilename String        @map("original_filename")
+  rawS3Key         String?       @map("raw_s3_key") // Temporary upload path
+  hlsMasterUrl     String?       @map("hls_master_url") // Production .m3u8 playlist path
+  thumbnailUrl     String?       @map("thumbnail_url") // Generated poster image
+  storyboardVttUrl String?       @map("storyboard_vtt_url") // Scrubber preview VTT
+  durationSec      Int           @default(0) @map("duration_sec")
+  fileSize         BigInt        @default(0) @map("file_size")
+  resolutions      String[]      @default([]) // ["360p", "480p", "720p", "1080p"]
+  status           VideoStatus   @default(DRAFT)
+  encodingProgress Int           @default(0) @map("encoding_progress") // 0 to 100%
+  errorMessage     String?       @map("error_message")
+  encryptionKey    MediaKey?
+  lesson           CourseLesson? @relation(fields: [lessonId], references: [id], onDelete: SetNull)
+  lessonId         String?       @unique @map("lesson_id")
+  createdAt        DateTime      @default(now()) @map("created_at")
+  updatedAt        DateTime      @updatedAt @map("updated_at")
+
+  @@index([status])
+}
+
+model MediaKey {
+  id        String     @id @default(cuid())
+  assetId   String     @unique @map("asset_id")
+  rawKeyHex String     @map("raw_key_hex") // 16-byte hex AES-128 key
+  asset     MediaAsset @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  createdAt DateTime   @default(now()) @map("created_at")
 }
 
 model Comment {

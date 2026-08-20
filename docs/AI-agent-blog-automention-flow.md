@@ -29,18 +29,18 @@ flowchart TD
 ## ۲. خط لوله چند مرحله‌ای تولید محتوا (Multi-Stage Agent Pipeline)
 
 ### مرحله ۱: برنامه‌ریزی تقویم سردبیری (Editorial Planner Agent)
-- **مدل پیش‌فرض:** `ag/gemini-3.6-flash` (تنظیم‌شده در `ModelRoutingConfig` برای تسک `agentic_planner`).
+- **مدل پیش‌فرض:** `ag/gemini-3.7-flash-medium` (تنظیم‌شده در `ModelRoutingConfig` برای تسک `agentic_planner`).
 - **وظیفه:** بررسی روندهای آموزشی، کلمات کلیدی هدف و تولید عناوین ۷ روزه تقویم محتوایی (`ScheduledPost`).
 - **ورودی:** تاریخ جاری، حوزه‌های آموزشی پلتفرم جهت (مهارت‌های فردی، تحصیلی، برنامه‌نویسی و غیره).
 - **خروجی:** ساختار JSON شامل `title`، `topic`، `primaryKeyword`.
 
 ### مرحله ۲: ایجاد ساختار و سرفصل‌ها (Lightweight Outline Agent)
-- **مدل پیش‌فرض:** `ag/deepseek-v4-flash` / `ag/gemini-3.6-flash`.
+- **مدل پیش‌فرض:** `aval/deepseek-v4-flash` / `ag/gemini-3.7-flash-medium`.
 - **وظیفه:** تفکیک موضوع به بخش‌های منطقی (مقدمه قلاب‌دار، بدنه گام‌به‌گام، مثال‌های کاربردی، پرسش‌های متداول، نتیجه‌گیری و دعوت به اقدام).
 - **الگوهای پرامپت:** استفاده از الگوهای ثبت‌شده در `PromptPreset` (مانند `How-To`, `Listicle`, `Deep-Dive`).
 
 ### مرحله ۳: گسترش محتوا و ویجت‌های غنی MDX (Content Expansion & Rich Widgets)
-- **مدل پیش‌فرض:** `ag/gemini-3.1-pro` / `ag/deepseek-v4-flash`.
+- **مدل پیش‌فرض:** `ag/gemini-3.1-pro` / `aval/deepseek-v4-flash`.
 - **وظیفه:** تولید متن جامع، جذاب و فارسی روان به همراه استفاده فعال از **نمودارهای Mermaid، جداول مقایسه‌ای GFM، فرمول‌های ریاضی KaTeX، باکس‌های کال‌اوت Admonition و چک‌لیست‌های تعاملی**.
 - **تزریق حافظه برند (`BrandMemory`):** بازیابی اصول لحن، کلمات ترجیحی و قوانین برندینگ تعریف‌شده در پایگاه‌داده جهت و تزریق به پرامپت سیستم.
 
@@ -339,11 +339,11 @@ flowchart LR
 
 | کلید تسک (`TaskType`) | نام تسک در پنل مدیریت | مدل پیش‌فرض |
 | :--- | :--- | :--- |
-| `agentic_planner` | تحقیق موضوعی و تقویم تولید محتوا | `ag/gemini-3.6-flash` |
-| `lightweight_outline` | تولید سرفصل و ساختار اولیه مقاله | `ag/deepseek-v4-flash` |
+| `agentic_planner` | تحقیق موضوعی و تقویم تولید محتوا | `ag/gemini-3.7-flash-medium` |
+| `lightweight_outline` | تولید سرفصل و ساختار اولیه مقاله | `aval/deepseek-v4-flash` |
 | `content_expansion` | نگارش عمیق و خلاقانه محتوای متنی با ویجت‌های MDX | `ag/gemini-3.1-pro` |
-| `seo_audit` | ممیزی، آنالیز و بهینه‌سازی سئو قبل از انتشار | `ag/gemini-3.6-flash` |
-| `content_visual_enhancer` | عامل هوشمند تشخیص بخش‌های نیازمند تصویر و تولید تصاویر درون‌متنی | `ag/gemini-3.6-flash` |
+| `seo_audit` | ممیزی، آنالیز و بهینه‌سازی سئو قبل از انتشار | `ag/gemini-3.7-flash-medium` |
+| `content_visual_enhancer` | عامل هوشمند تشخیص بخش‌های نیازمند تصویر و تولید تصاویر درون‌متنی | `ag/gemini-3.7-flash-medium` |
 | `image_gen` | تولید تصویر شاخص با هوش مصنوعی | `ag/gemini-3.1-flash-image` |
 
 ---

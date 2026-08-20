@@ -71,7 +71,7 @@ export async function runSemanticSeoAudit(
   let totalInputTokens = 0;
   let totalOutputTokens = 0;
   let totalCost = 0;
-  let lastModel = "ag/gemini-3.6-flash";
+  let lastModel = "ag/gemini-3.7-flash-medium";
 
   const langInfo = await getAiOutputLanguageInfo();
 

@@ -2,11 +2,16 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { courseSchema, courseUpdateSchema } from "@/lib/validations";
 import { generateSlug } from "@/lib/utils";
+import { auth } from "@/lib/auth";
 
 export async function GET(request: NextRequest) {
   try {
-    // Verify admin session
-    const userRole = request.headers.get("x-user-role");
+    // Verify admin / staff session (fallback to auth() if headers missing)
+    let userRole = request.headers.get("x-user-role");
+    if (!userRole) {
+      const session = await auth();
+      userRole = session?.user?.role || null;
+    }
 
     if (!userRole) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -43,11 +48,11 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({
         id: course.id,
         productId: course.productId,
-        title: course.product.title,
-        slug: course.product.slug,
-        description: course.product.description,
-        price: course.product.price,
-        thumbnail: course.product.thumbnail,
+        title: course.product?.title || "",
+        slug: course.product?.slug || "",
+        description: course.product?.description || "",
+        price: course.product?.price || 0,
+        thumbnail: course.product?.thumbnail || "",
         duration: course.duration,
         grade: course.grade?.name || null,
         gradeId: course.gradeId || "",
@@ -55,8 +60,8 @@ export async function GET(request: NextRequest) {
         instructor: course.instructor,
         category: course.category?.name || "Unknown",
         categoryId: course.categoryId || "",
-        level: course.level.name,
-        levelId: course.level.id,
+        level: course.level?.name || "Unknown",
+        levelId: course.levelId || "",
         targetAudience: course.targetAudience,
         features: course.features,
         videoUrl: course.videoUrl,
@@ -66,8 +71,8 @@ export async function GET(request: NextRequest) {
         manualRating: course.manualRating,
         chapters: course.chapters,
         currency,
-        createdAt: course.product.createdAt,
-        updatedAt: course.product.updatedAt,
+        createdAt: course.product?.createdAt || new Date(),
+        updatedAt: course.product?.updatedAt || new Date(),
       });
     }
 
@@ -119,11 +124,11 @@ export async function GET(request: NextRequest) {
     const mappedCourses = courses.map(c => ({
       id: c.id,
       productId: c.productId,
-      title: c.product.title,
-      slug: c.product.slug,
-      description: c.product.description,
-      price: c.product.price,
-      thumbnail: c.product.thumbnail,
+      title: c.product?.title || "",
+      slug: c.product?.slug || "",
+      description: c.product?.description || "",
+      price: c.product?.price || 0,
+      thumbnail: c.product?.thumbnail || "",
       duration: c.duration,
       grade: c.grade?.name || null,
       gradeId: c.gradeId || "",
@@ -131,11 +136,11 @@ export async function GET(request: NextRequest) {
       instructor: c.instructor,
       category: c.category?.name || "Unknown",
       categoryId: c.categoryId || "",
-      level: c.level.name,
-      levelId: c.level.id,
+      level: c.level?.name || "Unknown",
+      levelId: c.levelId || "",
       currency,
-      createdAt: c.product.createdAt,
-      updatedAt: c.product.updatedAt,
+      createdAt: c.product?.createdAt || new Date(),
+      updatedAt: c.product?.updatedAt || new Date(),
     }));
 
     return NextResponse.json({
@@ -156,7 +161,11 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     // Verify admin session
-    const userRole = request.headers.get("x-user-role");
+    let userRole = request.headers.get("x-user-role");
+    if (!userRole) {
+      const session = await auth();
+      userRole = session?.user?.role || null;
+    }
 
     if (!userRole) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -309,7 +318,11 @@ export async function POST(request: NextRequest) {
 export async function PUT(request: NextRequest) {
   try {
     // Verify admin session
-    const userRole = request.headers.get("x-user-role");
+    let userRole = request.headers.get("x-user-role");
+    if (!userRole) {
+      const session = await auth();
+      userRole = session?.user?.role || null;
+    }
 
     if (!userRole) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -366,7 +379,7 @@ export async function PUT(request: NextRequest) {
     // Generate slug if empty or missing, using new title or existing title
     const slug = rawSlug?.trim()
       ? rawSlug.trim()
-      : generateSlug(title || existingCourse.product.title);
+      : generateSlug(title || existingCourse.product?.title || "");
 
     // 1. Update parent Product
     await db.product.update({
@@ -482,7 +495,11 @@ export async function PUT(request: NextRequest) {
 export async function DELETE(request: NextRequest) {
   try {
     // Verify admin session
-    const userRole = request.headers.get("x-user-role");
+    let userRole = request.headers.get("x-user-role");
+    if (!userRole) {
+      const session = await auth();
+      userRole = session?.user?.role || null;
+    }
 
     if (!userRole) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -525,6 +542,3 @@ export async function DELETE(request: NextRequest) {
     });
   }
 }
-
-
-
