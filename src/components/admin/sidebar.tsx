@@ -102,13 +102,6 @@ export function Sidebar({ className, isCollapsed = false, toggleCollapse }: Side
           active: isAiActive,
           perm: "blog.create",
         },
-        {
-          label: "دستیار هوش مصنوعی",
-          icon: MessageSquare,
-          href: "/chat",
-          active: pathname.startsWith("/chat"),
-          perm: null,
-        },
       ],
     },
     {
@@ -268,7 +261,7 @@ export function Sidebar({ className, isCollapsed = false, toggleCollapse }: Side
       if (isAdmin) return true;
       if (item.perm) return hasPerm(item.perm);
       if (item.href === "/admin") return role === "SUPER_WRITER" || role === "WRITER";
-      if (isAgent && item.href === "/chat") return true;
+      if (isAgent && (item.href === "/chat" || item.href === "/admin/ai")) return true;
       return false;
     });
     return { ...group, items: filteredItems };
