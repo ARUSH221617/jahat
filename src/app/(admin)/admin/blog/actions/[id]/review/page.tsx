@@ -44,13 +44,13 @@ export default async function BlogActionReviewPage(props: {
         runId: run.id,
         quality: q
           ? {
-              overall: Math.round(q.overall),
-              accuracy: Math.round(q.accuracy),
-              searchIntent: Math.round(q.searchIntent),
-              brandCompliance: Math.round(q.brandCompliance),
-              citationQuality: Math.round(q.citationQuality),
-              originality: Math.round(q.originality),
-              semanticCoverage: Math.round(q.semanticCoverage),
+              overall: Math.round(Number(q.overall || 0)),
+              accuracy: Math.round(Number(q.accuracy || 0)),
+              searchIntent: Math.round(Number(q.searchIntent || 0)),
+              brandCompliance: Math.round(Number(q.brandCompliance || 0)),
+              citationQuality: Math.round(Number(q.citationQuality || 0)),
+              originality: Math.round(Number(q.originality || 0)),
+              semanticCoverage: Math.round(Number(q.semanticCoverage || 0)),
             }
           : null,
         sourcesCount: run.sources.length,
@@ -61,8 +61,8 @@ export default async function BlogActionReviewPage(props: {
         contradictedClaimsCount: run.claimVerifications.filter(
           (c) => c.status === "CONTRADICTED"
         ).length,
-        totalCost: run.totalCost,
-        totalTokens: run.inputTokens + run.outputTokens,
+        totalCost: run.totalCost != null ? Number(run.totalCost) : 0,
+        totalTokens: (run.inputTokens || 0) + (run.outputTokens || 0),
       };
     }
   }
