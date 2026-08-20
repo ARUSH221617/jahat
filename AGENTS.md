@@ -37,6 +37,9 @@ Use `@/` imports for `src/` (mapped in `tsconfig.json` and `jest.config.js`).
 - Two-space indentation; double quotes; semicolons; named exports. PascalCase component files (`CourseCard.tsx`), camelCase functions/variables, `use-*.ts(x)` hooks, Next.js route files (`page.tsx`, `layout.tsx`, `route.ts`).
 - ESLint config disables many rules (`no-explicit-any`, `no-unused-vars`, `react-hooks/exhaustive-deps`, `no-console`, `no-debugger`, …) and `next.config.ts` sets `ignoreBuildErrors: true`, so lint and type errors are not a hard gate.
 - API routes live under `src/app/api/<domain>/route.ts`; database access is centralized in `src/lib/db.ts` (avoid raw Prisma calls elsewhere).
+- Route Authorization: Every new `/admin/*` route and `/api/admin/*` endpoint must be registered in `src/proxy.ts` under the relevant permission key (`hasPerm(...)`).
+- Media Isolation & RBAC: Enforce user-scoped prefixes (`${userId}/`) in S3 queries when `media.viewAll` is false. Direct delete/edit must require `media.deleteDirect`/`media.editDirect`; otherwise route through `MediaAction` requests.
+- Redis Error Handling: All `createClient()` or standalone Redis instances must have an explicit `.on("error", ...)` handler attached to avoid unhandled socket exceptions.
 - Dates and UI copy are Persian/RTL (`date-fns-jalali`, `next-intl`); the README is written in Persian.
 - Commits use the Conventional Commit style seen in git history: `feat(admin): …`, `fix: …`, `docs: …`. Keep them focused; no auto-commit without asking.
 
@@ -44,6 +47,6 @@ Use `@/` imports for `src/` (mapped in `tsconfig.json` and `jest.config.js`).
 
 - `.env` and `.env.local` hold real credentials (Redis, Blob, Zarinpal, Bale gateway) — never print or commit them; only the placeholder `.env.example` is tracked.
 - Prisma uses `engineType = "binary"` with a PostgreSQL datasource. Migrations must be created with `pnpm db:migrate`; do not hand-edit migration files, and `db/` SQLite files (`dev.db`) are legacy and gitignored.
-- `next.config.ts` has `watchOptions.ignored = ["**/*"]` in dev, so webpack does not hot-reload changed files — restart `pnpm dev` after edits.
+- `next.config.ts` has `watchOptions.ignored = ["**/*"]` in dev, so webpack does not hot-reload changed files or discover newly added route directories (`page.tsx`) — restart `pnpm dev` after creating new routes or components.
 - The root contains untracked local-only files (`IDEA.md`, `-p/`, `scratch/`) that are not part of the project; leave them alone.
 - `pnpm build` is heavy (Prisma generate + webpack + standalone copy); prefer `pnpm dev` for iteration.
