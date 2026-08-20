@@ -299,6 +299,17 @@ export function MediaRequestsClient({
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
+            <Link href="/admin/media/encoding">
+              <Button
+                variant="outline"
+                size="sm"
+                className="gap-2 text-xs h-10"
+              >
+                <Film className="h-4 w-4" />
+                انکودینگ ویدیو
+              </Button>
+            </Link>
+
             <Button
               variant="outline"
               size="sm"

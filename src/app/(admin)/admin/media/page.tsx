@@ -689,7 +689,18 @@ export default function MediaPage() {
               className="gap-1.5 h-9 text-xs border-primary/30 hover:bg-primary/10"
             >
               <ShieldCheck className="w-4 h-4 text-primary" />
-              صف درخواست‌های رسانه
+              درخواست‌های رسانه
+            </Button>
+          </Link>
+
+          <Link href="/admin/media/encoding">
+            <Button
+              variant="outline"
+              size="sm"
+              className="gap-1.5 h-9 text-xs border-primary/30 hover:bg-primary/10"
+            >
+              <Film className="w-4 h-4 text-primary" />
+              انکودینگ ویدیو
             </Button>
           </Link>
 

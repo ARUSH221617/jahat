@@ -153,23 +153,7 @@ export function Sidebar({ className, isCollapsed = false, toggleCollapse }: Side
           label: "کتابخانه رسانه‌ها",
           icon: Image,
           href: "/admin/media",
-          active: pathname === "/admin/media",
-          perm: "media.access",
-        },
-        {
-          label: "درخواست‌های رسانه",
-          icon: ShieldCheck,
-          href: "/admin/media/requests",
-          active:
-            pathname.startsWith("/admin/media/requests") ||
-            pathname.startsWith("/admin/media/approvals"),
-          perm: "media.access",
-        },
-        {
-          label: "رهگیری انکودینگ ویدیو",
-          icon: Film,
-          href: "/admin/media/encoding",
-          active: pathname.startsWith("/admin/media/encoding"),
+          active: pathname.startsWith("/admin/media"),
           perm: "media.access",
         },
       ],

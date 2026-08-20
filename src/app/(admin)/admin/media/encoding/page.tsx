@@ -270,6 +270,11 @@ export default function VideoEncodingTrackerPage() {
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
             تازه‌سازی وضعیت
           </Button>
+          <Link href="/admin/media/requests">
+            <Button variant="outline" size="sm" className="gap-1.5 h-9 text-xs">
+              درخواست‌های رسانه
+            </Button>
+          </Link>
           <Link href="/admin/media">
             <Button variant="secondary" size="sm" className="gap-1.5 h-9 text-xs">
               کتابخانه رسانه‌ها
