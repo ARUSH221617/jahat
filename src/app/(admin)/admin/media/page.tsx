@@ -35,7 +35,10 @@ import {
   Eye,
   X,
   Maximize2,
-  ArrowUpDown
+  ArrowUpDown,
+  ShieldCheck,
+  User,
+  Send,
 } from "lucide-react";
 import { toast } from "sonner";
 import { uploadFile } from "@/lib/upload-client";
@@ -145,6 +148,24 @@ export default function MediaPage() {
   const [uploadQueue, setUploadQueue] = useState<Array<{ name: string; progress: number; status: "pending" | "uploading" | "done" | "error" }>>([]);
   const [isUploadingMultiple, setIsUploadingMultiple] = useState(false);
 
+  // Permissions state
+  const [permissions, setPermissions] = useState({
+    canViewAll: true,
+    canDeleteDirect: true,
+    canEditDirect: true,
+    canRequestApproval: true,
+    canApproveActions: false,
+  });
+
+  // Request approval modal state for restricted roles
+  const [requestTarget, setRequestTarget] = useState<{
+    blob: MediaBlob;
+    action: "DELETE" | "RENAME" | "EDIT";
+  } | null>(null);
+  const [requestReason, setRequestReason] = useState("");
+  const [requestNewFilename, setRequestNewFilename] = useState("");
+  const [isSubmittingRequest, setIsSubmittingRequest] = useState(false);
+
   // Next page cursor
   const [nextPageCursor, setNextPageCursor] = useState<string | undefined>(undefined);
 
@@ -173,6 +194,9 @@ export default function MediaPage() {
       setBlobs(data.blobs || []);
       setHasMore(data.hasMore);
       setNextPageCursor(data.nextCursor);
+      if (data.permissions) {
+        setPermissions(data.permissions);
+      }
     } catch (error) {
       toast.error("خطا در بارگذاری لیست رسانه‌ها");
       console.error(error);
@@ -318,9 +342,47 @@ export default function MediaPage() {
     );
   };
 
+  // Submit Media Request (for writers/super writers without direct edit/delete perms)
+  const handleCreateMediaRequest = async () => {
+    if (!requestTarget) return;
+    setIsSubmittingRequest(true);
+    try {
+      const payload: any = {
+        mediaUrl: requestTarget.blob.url,
+        action: requestTarget.action,
+        reason: requestReason,
+      };
+      if (requestTarget.action === "RENAME") {
+        payload.data = { newFilename: requestNewFilename };
+      }
+
+      const res = await fetch("/api/admin/media/requests", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "خطا در ارسال درخواست");
+
+      toast.success(data.message || "درخواست شما با موفقیت ثبت و به صف بررسی ارسال شد");
+      setRequestTarget(null);
+      setRequestReason("");
+      setRequestNewFilename("");
+    } catch (err: any) {
+      toast.error(err.message || "خطا در ثبت درخواست");
+    } finally {
+      setIsSubmittingRequest(false);
+    }
+  };
+
   // Bulk Delete
   const handleBulkDelete = async () => {
     if (selectedUrls.length === 0) return;
+    if (!permissions.canDeleteDirect) {
+      toast.error("شما مجوز حذف مستقیم فایل‌ها را ندارید. لطفاً برای هر فایل درخواست حذف ثبت نمایید.");
+      return;
+    }
     try {
       setIsBulkDeleting(true);
       const res = await fetch("/api/admin/media/actions", {
@@ -342,6 +404,14 @@ export default function MediaPage() {
 
   // Single Delete
   const handleDelete = async (url: string) => {
+    const targetBlob = blobs.find((b) => b.url === url);
+    if (!permissions.canDeleteDirect) {
+      if (targetBlob) {
+        setRequestTarget({ blob: targetBlob, action: "DELETE" });
+      }
+      return;
+    }
+
     try {
       setProcessing(url);
       const res = await fetch("/api/admin/media/actions", {
@@ -365,6 +435,10 @@ export default function MediaPage() {
 
   // Single Optimize
   const handleOptimize = async (url: string) => {
+    if (!permissions.canEditDirect) {
+      toast.error("بهینه‌سازی و تبدیل فایل‌ها فقط برای مدیران ارشد مجاز است.");
+      return;
+    }
     try {
       setProcessing(url);
       const res = await fetch("/api/admin/media/actions", {
@@ -426,6 +500,10 @@ export default function MediaPage() {
 
   // Replace Single File
   const triggerReplace = (url: string) => {
+    if (!permissions.canEditDirect) {
+      toast.error("جایگزینی مستقیم فایل برای نقش شما فعال نیست. لطفاً درخواست ویرایش ثبت نمایید.");
+      return;
+    }
     setReplaceTarget(url);
     fileInputRef.current?.click();
   };
@@ -476,6 +554,16 @@ export default function MediaPage() {
     if (!renamingBlob || !newFilename.trim()) return;
 
     if (newFilename === renamingBlob.pathname) {
+      setRenamingBlob(null);
+      return;
+    }
+
+    if (!permissions.canEditDirect) {
+      setRequestTarget({
+        blob: renamingBlob,
+        action: "RENAME",
+      });
+      setRequestNewFilename(newFilename.trim());
       setRenamingBlob(null);
       return;
     }
@@ -574,16 +662,37 @@ export default function MediaPage() {
       {/* Header & Main Actions */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight flex items-center gap-3">
-            <Layers className="w-8 h-8 text-primary" />
-            کتابخانه رسانه‌ها و فایل‌ها
-          </h1>
+          <div className="flex items-center gap-3">
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight flex items-center gap-3">
+              <Layers className="w-8 h-8 text-primary" />
+              کتابخانه رسانه‌ها و فایل‌ها
+            </h1>
+            {!permissions.canViewAll && (
+              <Badge variant="secondary" className="text-xs gap-1 bg-amber-500/10 text-amber-600 border-amber-200">
+                <User className="w-3 h-3" />
+                رسانه‌های اختصاصی من
+              </Badge>
+            )}
+          </div>
           <p className="text-muted-foreground text-sm mt-1">
-            مرکز مدیریت، بهینه‌سازی WebP، ردگیری استفاده در سایت و آپلود چندگانه فایل‌ها
+            {!permissions.canViewAll
+              ? "مشاهده و مدیریت فایل‌های رسانه‌ای بارگذاری‌شده توسط حساب شما با امکان ارسال درخواست تغییرات"
+              : "مرکز مدیریت، بهینه‌سازی WebP، ردگیری استفاده در سایت و آپلود چندگانه فایل‌ها"}
           </p>
         </div>
 
         <div className="flex items-center gap-2.5 flex-wrap">
+          <Link href="/admin/media/requests">
+            <Button
+              variant="outline"
+              size="sm"
+              className="gap-1.5 h-9 text-xs border-primary/30 hover:bg-primary/10"
+            >
+              <ShieldCheck className="w-4 h-4 text-primary" />
+              صف درخواست‌های رسانه
+            </Button>
+          </Link>
+
           <Button
             variant="outline"
             size="sm"
@@ -1542,6 +1651,81 @@ export default function MediaPage() {
               </div>
             </div>
           )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Media Action Request Dialog for Writers / Super Writers */}
+      <Dialog
+        open={!!requestTarget}
+        onOpenChange={(open) => !open && setRequestTarget(null)}
+      >
+        <DialogContent dir="rtl" className="text-right sm:max-w-md">
+          <DialogHeader className="text-right sm:text-right">
+            <div className="mb-2 flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
+              <ShieldCheck className="h-5 w-5" />
+            </div>
+            <DialogTitle>
+              {requestTarget?.action === "DELETE" && "ارسال درخواست حذف رسانه به مدیر"}
+              {requestTarget?.action === "RENAME" && "ارسال درخواست تغییر نام رسانه به مدیر"}
+              {requestTarget?.action === "EDIT" && "ارسال درخواست ویرایش رسانه به مدیر"}
+            </DialogTitle>
+            <DialogDescription>
+              با توجه به سطح دسترسی شما، این تغییر پس از بررسی و تایید مدیر ارشد سامانه بر روی فایل اعمال خواهد شد.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 py-3">
+            <div className="space-y-1">
+              <Label className="text-xs">فایل انتخابی:</Label>
+              <p className="text-xs font-mono text-muted-foreground break-all bg-muted/40 p-2 rounded-lg border">
+                {requestTarget?.blob.pathname}
+              </p>
+            </div>
+
+            {requestTarget?.action === "RENAME" && (
+              <div className="space-y-1.5">
+                <Label className="text-xs">نام جدید درخواستی:</Label>
+                <Input
+                  value={requestNewFilename}
+                  onChange={(e) => setRequestNewFilename(e.target.value)}
+                  placeholder="new-name.jpg"
+                  className="font-mono text-xs"
+                />
+              </div>
+            )}
+
+            <div className="space-y-1.5">
+              <Label className="text-xs">علت یا توضیحات درخواست (اختیاری):</Label>
+              <Input
+                value={requestReason}
+                onChange={(e) => setRequestReason(e.target.value)}
+                placeholder="مثلاً: تصویر منسوخ شده است و نیاز به حذف دارد..."
+                className="text-xs"
+              />
+            </div>
+          </div>
+
+          <DialogFooter className="gap-2 sm:justify-start">
+            <Button
+              onClick={handleCreateMediaRequest}
+              disabled={isSubmittingRequest}
+              className="gap-1.5"
+            >
+              {isSubmittingRequest ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Send className="h-4 w-4" />
+              )}
+              ثبت و ارسال درخواست
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => setRequestTarget(null)}
+              disabled={isSubmittingRequest}
+            >
+              انصراف
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

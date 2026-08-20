@@ -1,25 +1,52 @@
 import { NextRequest, NextResponse } from "next/server";
 import { s3List } from "@/lib/s3-storage";
 import { db } from "@/lib/db";
+import { auth } from "@/lib/auth";
+import { hasPermission } from "@/lib/permissions";
 
 export async function GET(request: NextRequest) {
   try {
+    const session = await auth();
+    if (!session?.user?.id) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const userRole = session.user.role?.toUpperCase() || "";
+    const [canViewAll, canDeleteDirect, canEditDirect, canRequestApproval, canApproveActions] =
+      await Promise.all([
+        userRole === "ADMIN" || hasPermission(userRole, "media.viewAll"),
+        userRole === "ADMIN" || hasPermission(userRole, "media.deleteDirect"),
+        userRole === "ADMIN" || hasPermission(userRole, "media.editDirect"),
+        userRole === "ADMIN" || hasPermission(userRole, "media.requestApproval"),
+        userRole === "ADMIN" || hasPermission(userRole, "media.approveActions"),
+      ]);
+
     const searchParams = request.nextUrl.searchParams;
     const limit = parseInt(searchParams.get("limit") || "50");
     const cursor = searchParams.get("cursor") || undefined;
     const search = searchParams.get("search") || undefined;
     const type = searchParams.get("type") || undefined; // "video", "image", etc.
 
+    // If user cannot view all, prefix with user ID so only their uploaded files are fetched
+    let prefix = search;
+    if (!canViewAll) {
+      prefix = search ? `${session.user.id}/${search}` : `${session.user.id}/`;
+    }
+
     // 1. List blobs with pagination and prefix search
     const {
-      blobs,
+      blobs: rawBlobs,
       hasMore,
       nextCursor,
     } = await s3List({
       limit,
       cursor,
-      prefix: search,
+      prefix,
     });
+
+    const blobs = canViewAll
+      ? rawBlobs
+      : rawBlobs.filter((b) => b.pathname.startsWith(`${session.user.id}/`));
 
     // 2. Fetch all DB data relevant to media usage across all models and MediaAssets
     const [
@@ -305,6 +332,15 @@ export async function GET(request: NextRequest) {
       hasMore,
       nextCursor,
       mediaAssets,
+      permissions: {
+        canViewAll,
+        canDeleteDirect,
+        canEditDirect,
+        canRequestApproval,
+        canApproveActions,
+      },
+      currentUserId: session.user.id,
+      currentUserRole: userRole,
     });
   } catch (error) {
     console.error("Error fetching media:", error);

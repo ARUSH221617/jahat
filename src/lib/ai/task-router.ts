@@ -59,6 +59,64 @@ export function estimateCost(model: string, inputTokens: number, outputTokens: n
   return Number(cost.toFixed(6));
 }
 
+import { getSetting } from "@/lib/settings";
+
+function assembleSSEStreamToJSON(sseText: string): any {
+  const lines = sseText.split("\n");
+  let content = "";
+  let reasoningContent = "";
+  let role = "assistant";
+  let lastId = "";
+  let model = "";
+  let created = 0;
+  let usage = null;
+
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line || !line.startsWith("data:")) continue;
+    const dataStr = line.replace(/^data:\s*/, "");
+    if (dataStr === "[DONE]") continue;
+
+    try {
+      const parsed = JSON.parse(dataStr);
+      lastId = parsed.id || lastId;
+      model = parsed.model || model;
+      created = parsed.created || created;
+      if (parsed.usage) usage = parsed.usage;
+
+      const delta = parsed.choices?.[0]?.delta;
+      if (delta) {
+        if (delta.role) role = delta.role;
+        if (delta.content) content += delta.content;
+        if (delta.reasoning_content) reasoningContent += delta.reasoning_content;
+      }
+    } catch (e) {}
+  }
+
+  return {
+    id: lastId || "chatcmpl-assembled",
+    object: "chat.completion",
+    created: created || Math.floor(Date.now() / 1000),
+    model: model || "model",
+    choices: [
+      {
+        index: 0,
+        message: {
+          role,
+          content,
+          reasoning_content: reasoningContent || undefined,
+        },
+        finish_reason: "stop",
+      },
+    ],
+    usage: usage || {
+      prompt_tokens: 0,
+      completion_tokens: 0,
+      total_tokens: 0,
+    },
+  };
+}
+
 export async function getClientAndModel(task: TaskType, complexity?: ComplexityLevel) {
   // Fetch routing config from DB
   const routingConfig = await db.modelRoutingConfig.findUnique({
@@ -91,15 +149,77 @@ export async function getClientAndModel(task: TaskType, complexity?: ComplexityL
   // Fetch active AI provider from DB
   const providers = await db.aIProvider.findMany({ where: { isActive: true } });
   const activeProvider =
-    providers.find((p) => p.name.toLowerCase().includes("9router")) || providers[0];
+    providers.find((p) => p.name.toLowerCase().includes("9router")) ||
+    providers.find((p) => p.name.toLowerCase().includes("openrouter")) ||
+    providers[0];
 
-  const baseURL = activeProvider?.baseUrl
+  let baseURL = activeProvider?.baseUrl
     ? activeProvider.baseUrl.replace(/\/+$/, "")
-    : process.env.NINEROUTER_BASE_URL || "http://ai-router.jahatedu.ir/v1";
+    : process.env.NINEROUTER_BASE_URL;
 
-  const apiKey = activeProvider?.apiKey || process.env.NINEROUTER_API_KEY || "dummy";
+  let apiKey = activeProvider?.apiKey || process.env.NINEROUTER_API_KEY;
 
-  const client = new OpenAI({ baseURL, apiKey });
+  if (!baseURL && !apiKey) {
+    const openrouterKey =
+      (await getSetting("openrouterApiKey")) ||
+      (await getSetting("OPENROUTER_API_KEY")) ||
+      process.env.OPENROUTER_API_KEY;
+    if (openrouterKey) {
+      baseURL = "https://openrouter.ai/api/v1";
+      apiKey = openrouterKey;
+    } else {
+      const openaiKey =
+        (await getSetting("openaiApiKey")) ||
+        (await getSetting("OPENAI_API_KEY")) ||
+        process.env.OPENAI_API_KEY;
+      if (openaiKey) {
+        baseURL = "https://api.openai.com/v1";
+        apiKey = openaiKey;
+      }
+    }
+  }
+
+  baseURL = baseURL || "http://ai-router.jahatedu.ir/v1";
+  apiKey = apiKey || "dummy";
+
+  const client = new OpenAI({
+    baseURL,
+    apiKey,
+    fetch: async (url, options) => {
+      let modifiedOptions = options;
+      if (options && options.body) {
+        try {
+          const body = JSON.parse(options.body as string);
+          if (body.messages) {
+            body.messages = body.messages.map((m: any) => {
+              if (m.role === "developer") return { ...m, role: "system" };
+              return m;
+            });
+            modifiedOptions = {
+              ...options,
+              body: JSON.stringify(body),
+            };
+          }
+        } catch (error) {}
+      }
+
+      const res = await fetch(url, modifiedOptions);
+
+      const contentType = res.headers.get("content-type") || "";
+      if (contentType.includes("text/event-stream")) {
+        const text = await res.text();
+        const assembled = assembleSSEStreamToJSON(text);
+        return new Response(JSON.stringify(assembled), {
+          status: res.status,
+          headers: {
+            "content-type": "application/json",
+          },
+        });
+      }
+
+      return res;
+    },
+  });
 
   return { client, modelCandidates, extraConfig };
 }

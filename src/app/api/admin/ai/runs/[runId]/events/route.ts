@@ -36,6 +36,9 @@ export async function GET(
       try {
         if (redis.isOpen) {
           subscriber = redis.duplicate();
+          subscriber.on("error", (err) => {
+            console.warn("[Workflow Events Redis Error]:", err?.message || err);
+          });
           await subscriber.connect();
 
           await subscriber.subscribe(`workflow:events:${runId}`, (message) => {

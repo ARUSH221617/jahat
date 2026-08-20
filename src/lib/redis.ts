@@ -18,9 +18,13 @@ if (process.env.NODE_ENV !== "production") {
   globalForRedis.redisClient = redis;
 }
 
+redis.on("error", (err) => {
+  console.warn("Redis client error:", err?.message || err);
+});
+
 if (!redis.isOpen) {
   redis.connect().catch((err) => {
-    console.error("Redis connection error:", err);
+    console.error("Redis connection error:", err?.message || err);
   });
 }
 

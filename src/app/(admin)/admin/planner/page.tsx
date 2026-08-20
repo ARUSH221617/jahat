@@ -15,7 +15,7 @@ export default async function PlannerPage() {
 
   const posts = await db.scheduledPost.findMany({
     orderBy: { scheduledFor: "asc" },
-    take: 50,
+    take: 200,
   });
 
   return (

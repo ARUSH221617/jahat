@@ -17,6 +17,9 @@ export async function GET(req: NextRequest) {
 
   // Create duplicate redis client connection for blocking pub/sub subscription
   const subscriber = redis.duplicate();
+  subscriber.on("error", (err) => {
+    console.warn("[Notifications Redis Error]:", err?.message || err);
+  });
   await subscriber.connect();
 
   const channel = `user-notifications:${userId}`;

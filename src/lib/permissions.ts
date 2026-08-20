@@ -7,6 +7,11 @@ export type PermissionKey =
   | "blog.needsApproval"
   | "blog.approveActions"
   | "media.access"
+  | "media.viewAll"
+  | "media.deleteDirect"
+  | "media.editDirect"
+  | "media.requestApproval"
+  | "media.approveActions"
   | "courses.access"
   | "books.access"
   | "podcasts.access"
@@ -30,6 +35,11 @@ const DEFAULT_PERMISSIONS: PermissionMap = {
     "blog.needsApproval": false,
     "blog.approveActions": true,
     "media.access": true,
+    "media.viewAll": true,
+    "media.deleteDirect": true,
+    "media.editDirect": true,
+    "media.requestApproval": true,
+    "media.approveActions": true,
     "courses.access": true,
     "books.access": true,
     "podcasts.access": true,
@@ -49,6 +59,11 @@ const DEFAULT_PERMISSIONS: PermissionMap = {
     "blog.needsApproval": false,
     "blog.approveActions": true,
     "media.access": true,
+    "media.viewAll": false,
+    "media.deleteDirect": false,
+    "media.editDirect": false,
+    "media.requestApproval": true,
+    "media.approveActions": true,
     "courses.access": true,
     "books.access": true,
     "podcasts.access": true,
@@ -68,6 +83,11 @@ const DEFAULT_PERMISSIONS: PermissionMap = {
     "blog.needsApproval": true,
     "blog.approveActions": false,
     "media.access": true,
+    "media.viewAll": false,
+    "media.deleteDirect": false,
+    "media.editDirect": false,
+    "media.requestApproval": true,
+    "media.approveActions": false,
     "courses.access": true,
     "books.access": true,
     "podcasts.access": true,

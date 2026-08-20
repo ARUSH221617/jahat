@@ -237,8 +237,12 @@ function isRouteAllowed(
     return hasPerm("testimonials.access");
   }
 
-  // Settings
-  if (pathname.startsWith("/api/admin/settings") || pathname.startsWith("/admin/settings")) {
+  // Settings & Permissions
+  if (
+    pathname.startsWith("/api/admin/settings") ||
+    pathname.startsWith("/admin/settings") ||
+    pathname.startsWith("/api/admin/permissions")
+  ) {
     return hasPerm("settings.access");
   }
 
@@ -263,6 +267,12 @@ function isRouteAllowed(
       hasPerm("products.access") ||
       hasPerm("testimonials.access")
     );
+  }
+
+  // Presets & AI Agent Routes
+  if (pathname.startsWith("/api/admin/presets") || pathname.startsWith("/admin/presets") ||
+      pathname.startsWith("/api/admin/ai")) {
+    return hasPerm("blog.create") || hasPerm("blog.edit") || hasPerm("settings.access");
   }
 
   return false;

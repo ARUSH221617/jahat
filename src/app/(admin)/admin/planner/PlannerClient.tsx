@@ -32,6 +32,7 @@ import {
 } from "@/lib/jalali-date";
 import {
   AlertTriangle,
+  Archive,
   CalendarDays,
   CheckCircle2,
   CheckSquare,
@@ -49,6 +50,7 @@ import {
   WandSparkles,
   X,
 } from "lucide-react";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
@@ -60,6 +62,8 @@ import {
   publishTodayAction,
   rebuildScheduledPostAction,
   researchWeeklyPlanAction,
+  stopAllGeneratingScheduledPostsAction,
+  stopScheduledPostAction,
 } from "./actions";
 
 export interface PlannerPost {
@@ -77,7 +81,7 @@ interface PlannerClientProps {
 }
 
 type TopAction = "research" | "publish-today" | null;
-type PostAction = "edit" | "rebuild" | "publish" | "delete" | null;
+type PostAction = "edit" | "rebuild" | "publish" | "delete" | "stop" | null;
 
 const jalaliDateFormatter = new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
   timeZone: "Asia/Tehran",
@@ -294,6 +298,21 @@ function PlannerPostCard({
     }
   };
 
+  const handleStop = async () => {
+    setLoadingAction("stop");
+    try {
+      const result = await stopScheduledPostAction(post.id);
+      showResult(result.success, result.message);
+      if (result.success) {
+        router.refresh();
+      }
+    } catch (error) {
+      showResult(false, getErrorMessage(error));
+    } finally {
+      setLoadingAction(null);
+    }
+  };
+
   return (
     <>
       <Card
@@ -309,7 +328,7 @@ function PlannerPostCard({
           <div className="grid gap-0 lg:grid-cols-[170px_minmax(0,1fr)_auto]">
             <div className="flex items-center gap-3 border-b border-border/50 bg-muted/25 px-4 py-4 lg:flex-col lg:items-start lg:justify-center lg:border-b-0 lg:border-l">
               <div className="flex items-center gap-2">
-                {onToggleSelect && !isGenerating && !isPublished ? (
+                {onToggleSelect && !isGenerating ? (
                   <Checkbox
                     checked={isSelected}
                     onCheckedChange={() => onToggleSelect(post.id)}
@@ -359,51 +378,103 @@ function PlannerPostCard({
             </div>
 
             <div className="flex items-center gap-2 border-t border-border/50 bg-muted/10 px-5 py-4 lg:w-44 lg:flex-col lg:justify-center lg:border-t-0 lg:border-r">
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-9 flex-1 gap-1.5 lg:w-full lg:flex-none"
-                onClick={() => handleEditOpenChange(true)}
-                disabled={isBusy}
-              >
-                <Edit3 className="h-3.5 w-3.5" />
-                ویرایش
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-9 flex-1 gap-1.5 lg:w-full lg:flex-none"
-                onClick={() => handleRebuildOpenChange(true)}
-                disabled={isBusy || isPublished}
-              >
-                <RefreshCw className="h-3.5 w-3.5" />
-                بازتولید
-              </Button>
-              <Button
-                size="sm"
-                className="h-9 flex-1 gap-1.5 lg:w-full lg:flex-none"
-                onClick={handlePublish}
-                disabled={isBusy || isPublished}
-              >
-                {loadingAction === "publish" || isGenerating ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <Rocket className="h-3.5 w-3.5" />
-                )}
-                {loadingAction === "publish" || isGenerating
-                  ? "در حال انتشار"
-                  : "انتشار فوری"}
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-9 flex-1 gap-1.5 text-destructive hover:bg-destructive/10 hover:text-destructive lg:w-full lg:flex-none"
-                onClick={() => setDeleteOpen(true)}
-                disabled={isBusy || isPublished}
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-                حذف
-              </Button>
+              {isGenerating ? (
+                <>
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    className="h-9 flex-1 gap-1.5 font-medium shadow-sm shadow-destructive/20 lg:w-full lg:flex-none"
+                    onClick={handleStop}
+                    disabled={loadingAction === "stop"}
+                  >
+                    {loadingAction === "stop" ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Square className="h-3.5 w-3.5 fill-current" />
+                    )}
+                    {loadingAction === "stop" ? "در حال توقف..." : "توقف فرایند"}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-9 flex-1 gap-1.5 text-muted-foreground lg:w-full lg:flex-none"
+                    onClick={() => handleEditOpenChange(true)}
+                    disabled={loadingAction === "stop"}
+                  >
+                    <Edit3 className="h-3.5 w-3.5" />
+                    ویرایش
+                  </Button>
+                </>
+              ) : isPublished ? (
+                <>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-9 flex-1 gap-1.5 lg:w-full lg:flex-none"
+                    onClick={() => handleEditOpenChange(true)}
+                    disabled={isBusy}
+                  >
+                    <Edit3 className="h-3.5 w-3.5" />
+                    ویرایش
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-9 flex-1 gap-1.5 text-destructive hover:bg-destructive/10 hover:text-destructive lg:w-full lg:flex-none"
+                    onClick={() => setDeleteOpen(true)}
+                    disabled={isBusy}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    حذف از آرشیو
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-9 flex-1 gap-1.5 lg:w-full lg:flex-none"
+                    onClick={() => handleEditOpenChange(true)}
+                    disabled={isBusy}
+                  >
+                    <Edit3 className="h-3.5 w-3.5" />
+                    ویرایش
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-9 flex-1 gap-1.5 lg:w-full lg:flex-none"
+                    onClick={() => handleRebuildOpenChange(true)}
+                    disabled={isBusy}
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" />
+                    بازتولید
+                  </Button>
+                  <Button
+                    size="sm"
+                    className="h-9 flex-1 gap-1.5 lg:w-full lg:flex-none"
+                    onClick={handlePublish}
+                    disabled={isBusy}
+                  >
+                    {loadingAction === "publish" ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Rocket className="h-3.5 w-3.5" />
+                    )}
+                    {loadingAction === "publish" ? "در حال انتشار" : "انتشار فوری"}
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-9 flex-1 gap-1.5 text-destructive hover:bg-destructive/10 hover:text-destructive lg:w-full lg:flex-none"
+                    onClick={() => setDeleteOpen(true)}
+                    disabled={isBusy}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    حذف
+                  </Button>
+                </>
+              )}
             </div>
           </div>
         </CardContent>
@@ -593,10 +664,13 @@ function PlannerPostCard({
             <div className="mb-2 flex h-11 w-11 items-center justify-center rounded-xl bg-destructive/10 text-destructive">
               <Trash2 className="h-5 w-5" />
             </div>
-            <AlertDialogTitle>حذف پست برنامه‌ریزی‌شده</AlertDialogTitle>
+            <AlertDialogTitle>
+              {isPublished ? "حذف پست از آرشیو" : "حذف پست برنامه‌ریزی‌شده"}
+            </AlertDialogTitle>
             <AlertDialogDescription>
-              آیا از حذف پست «{post.title}» از تقویم محتوایی اطمینان دارید؟ این
-              عملیات غیرقابل بازگشت است.
+              {isPublished
+                ? `آیا از حذف پست «${post.title}» از آرشیو اطمینان دارید؟ این عملیات رکورد تقویم را پاکسازی می‌کند.`
+                : `آیا از حذف پست «${post.title}» از تقویم محتوایی اطمینان دارید؟ این عملیات غیرقابل بازگشت است.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter className="gap-2 sm:justify-start">
@@ -610,7 +684,11 @@ function PlannerPostCard({
               ) : (
                 <Trash2 className="h-4 w-4" />
               )}
-              {loadingAction === "delete" ? "در حال حذف..." : "حذف پست"}
+              {loadingAction === "delete"
+                ? "در حال حذف..."
+                : isPublished
+                ? "حذف از آرشیو"
+                : "حذف پست"}
             </Button>
             <AlertDialogCancel disabled={loadingAction === "delete"}>
               انصراف
@@ -627,6 +705,7 @@ export function PlannerClient({ posts, currentDate }: PlannerClientProps) {
   const { toast } = useToast();
   const [postsList, setPostsList] = useState<PlannerPost[]>(posts);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [activeTab, setActiveTab] = useState<"active" | "archive">("active");
   const [batchDeleteOpen, setBatchDeleteOpen] = useState(false);
   const [clearAllOpen, setClearAllOpen] = useState(false);
   const [isBatchDeleting, setIsBatchDeleting] = useState(false);
@@ -637,7 +716,7 @@ export function PlannerClient({ posts, currentDate }: PlannerClientProps) {
     setSelectedIds((prev) =>
       prev.filter((id) =>
         posts.some(
-          (p) => p.id === id && p.status !== "GENERATING" && p.status !== "PUBLISHED"
+          (p) => p.id === id && p.status !== "GENERATING"
         )
       )
     );
@@ -655,13 +734,17 @@ export function PlannerClient({ posts, currentDate }: PlannerClientProps) {
     { total: 0, pending: 0, published: 0, generating: 0, failed: 0 }
   );
 
-  const selectablePosts = postsList.filter(
-    (p) => p.status !== "GENERATING" && p.status !== "PUBLISHED"
+  const activePosts = postsList.filter((p) => p.status !== "PUBLISHED");
+  const archivedPosts = postsList.filter((p) => p.status === "PUBLISHED");
+  const currentDisplayPosts = activeTab === "active" ? activePosts : archivedPosts;
+
+  const selectablePosts = currentDisplayPosts.filter(
+    (p) => p.status !== "GENERATING"
   );
   const isAllSelected =
     selectablePosts.length > 0 &&
     selectablePosts.every((p) => selectedIds.includes(p.id));
-  const hasPendingTasks = postsList.some(
+  const hasPendingTasks = activePosts.some(
     (p) =>
       p.status === "PENDING" ||
       p.status === "FAILED" ||
@@ -740,6 +823,34 @@ export function PlannerClient({ posts, currentDate }: PlannerClientProps) {
       });
     } finally {
       setIsBatchDeleting(false);
+    }
+  };
+
+  const [isStoppingAll, setIsStoppingAll] = useState(false);
+
+  const handleStopAllGenerating = async () => {
+    setIsStoppingAll(true);
+    try {
+      const result = await stopAllGeneratingScheduledPostsAction();
+      toast({
+        title: result.success ? "عملیات موفق" : "عملیات ناموفق",
+        description: result.message,
+        variant: result.success ? "default" : "destructive",
+      });
+      if (result.success) {
+        setPostsList((prev) =>
+          prev.map((p) => (p.status === "GENERATING" ? { ...p, status: "PENDING" } : p))
+        );
+        router.refresh();
+      }
+    } catch (error) {
+      toast({
+        title: "عملیات ناموفق",
+        description: getErrorMessage(error),
+        variant: "destructive",
+      });
+    } finally {
+      setIsStoppingAll(false);
     }
   };
 
@@ -840,12 +951,26 @@ export function PlannerClient({ posts, currentDate }: PlannerClientProps) {
         aria-label="خلاصه وضعیت برنامه"
         className="grid grid-cols-2 gap-3 lg:grid-cols-4"
       >
-        <SummaryCard label="کل برنامه" value={stats.total} icon={FileText} />
+        <SummaryCard
+          label="کل برنامه"
+          value={stats.total}
+          icon={FileText}
+          onClick={() => {
+            setActiveTab("active");
+            setSelectedIds([]);
+          }}
+          active={activeTab === "active"}
+        />
         <SummaryCard
           label="در صف انتشار"
           value={stats.pending}
           icon={CircleDashed}
           iconClass="text-blue-500"
+          onClick={() => {
+            setActiveTab("active");
+            setSelectedIds([]);
+          }}
+          active={activeTab === "active"}
         />
         <SummaryCard
           label="در حال پردازش"
@@ -856,31 +981,78 @@ export function PlannerClient({ posts, currentDate }: PlannerClientProps) {
               ? "animate-spin text-amber-500"
               : "text-amber-500"
           }
+          onClick={() => {
+            setActiveTab("active");
+            setSelectedIds([]);
+          }}
+          active={activeTab === "active"}
         />
         <SummaryCard
-          label="منتشرشده"
+          label="آرشیو / تکمیل‌شده‌ها"
           value={stats.published}
-          icon={CheckCircle2}
+          icon={Archive}
           iconClass="text-emerald-500"
           note={
-            stats.failed > 0
-              ? `${stats.failed.toLocaleString("fa-IR")} ناموفق`
+            stats.published > 0
+              ? `${stats.published.toLocaleString("fa-IR")} پست در آرشیو`
               : undefined
           }
+          onClick={() => {
+            setActiveTab("archive");
+            setSelectedIds([]);
+          }}
+          active={activeTab === "archive"}
         />
       </section>
 
       <section className="space-y-4">
-        <div className="flex flex-col gap-3 px-1 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <h2 className="text-lg font-bold text-foreground">برنامه انتشار</h2>
-            <p className="mt-1 text-xs text-muted-foreground">
-              زمان‌ها بر اساس تقویم جلالی نمایش داده می‌شوند.
-            </p>
-          </div>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <Tabs
+            value={activeTab}
+            onValueChange={(val) => {
+              setActiveTab(val as "active" | "archive");
+              setSelectedIds([]);
+            }}
+          >
+            <TabsList className="h-10 bg-muted/60 p-1">
+              <TabsTrigger value="active" className="gap-2 px-3 text-xs sm:text-sm">
+                <CalendarDays className="h-4 w-4" />
+                برنامه جاری و پیش‌رو
+                <Badge variant="secondary" className="h-5 px-1.5 text-[11px] font-mono">
+                  {activePosts.length.toLocaleString("fa-IR")}
+                </Badge>
+              </TabsTrigger>
+              <TabsTrigger value="archive" className="gap-2 px-3 text-xs sm:text-sm">
+                <Archive className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                آرشیو و تکمیل‌شده‌ها
+                <Badge
+                  variant={activeTab === "archive" ? "default" : "secondary"}
+                  className="h-5 px-1.5 text-[11px] font-mono"
+                >
+                  {archivedPosts.length.toLocaleString("fa-IR")}
+                </Badge>
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
 
           <div className="flex flex-wrap items-center gap-2">
-            {hasPendingTasks && (
+            {stats.generating > 0 && (
+              <Button
+                variant="destructive"
+                size="sm"
+                className="h-8 gap-1.5 text-xs font-medium shadow-sm shadow-destructive/20"
+                onClick={handleStopAllGenerating}
+                disabled={isStoppingAll}
+              >
+                {isStoppingAll ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Square className="h-3.5 w-3.5 fill-current" />
+                )}
+                توقف تمام پردازش‌ها ({stats.generating.toLocaleString("fa-IR")})
+              </Button>
+            )}
+            {activeTab === "active" && hasPendingTasks && (
               <Button
                 variant="outline"
                 size="sm"
@@ -892,8 +1064,8 @@ export function PlannerClient({ posts, currentDate }: PlannerClientProps) {
                 لغو کل وظایف در صف
               </Button>
             )}
-            <Badge variant="secondary" className="rounded-full px-3 py-1">
-              {stats.total.toLocaleString("fa-IR")} پست
+            <Badge variant="secondary" className="rounded-full px-3 py-1 text-xs">
+              {currentDisplayPosts.length.toLocaleString("fa-IR")} مورد در {activeTab === "active" ? "برنامه جاری" : "آرشیو"}
             </Badge>
           </div>
         </div>
@@ -949,34 +1121,70 @@ export function PlannerClient({ posts, currentDate }: PlannerClientProps) {
           </div>
         )}
 
-        {postsList.length === 0 ? (
+        {currentDisplayPosts.length === 0 ? (
           <Card className="border-2 border-dashed border-border/70 bg-card/50">
             <CardContent className="flex flex-col items-center px-6 py-16 text-center">
               <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-muted text-muted-foreground">
-                <CalendarDays className="h-8 w-8" />
-              </div>
-              <h3 className="mt-5 text-lg font-bold">تقویم هنوز خالی است</h3>
-              <p className="mt-2 max-w-md text-sm leading-6 text-muted-foreground">
-                با تحقیق ترندها، یک برنامه محتوایی هفت‌روزه بسازید و سپس هر پست
-                را پیش از انتشار بازبینی کنید.
-              </p>
-              <Button
-                className="mt-6 gap-2"
-                onClick={() => runTopAction("research", researchWeeklyPlanAction)}
-                disabled={isTopActionRunning}
-              >
-                {loadingAction === "research" ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
+                {activeTab === "active" ? (
+                  <CalendarDays className="h-8 w-8" />
                 ) : (
-                  <Sparkles className="h-4 w-4" />
+                  <Archive className="h-8 w-8" />
                 )}
-                ساخت برنامه هفتگی
-              </Button>
+              </div>
+              <h3 className="mt-5 text-lg font-bold">
+                {activeTab === "active"
+                  ? "هیچ پست فعالی در صف انتشار وجود ندارد"
+                  : "آرشیو خالی است"}
+              </h3>
+              <p className="mt-2 max-w-md text-sm leading-6 text-muted-foreground">
+                {activeTab === "active"
+                  ? "تمامی پست‌ها منتشر شده‌اند یا هنوز برنامه‌ای تولید نشده است. می‌توانید یک برنامه هفتگی جدید بسازید."
+                  : "پست‌ها پس از انتشار خودکار یا دستی به بخش آرشیو منتقل می‌شوند."}
+              </p>
+              <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+                {activeTab === "active" ? (
+                  <>
+                    <Button
+                      className="gap-2"
+                      onClick={() =>
+                        runTopAction("research", researchWeeklyPlanAction)
+                      }
+                      disabled={isTopActionRunning}
+                    >
+                      {loadingAction === "research" ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <Sparkles className="h-4 w-4" />
+                      )}
+                      ساخت برنامه هفتگی
+                    </Button>
+                    {archivedPosts.length > 0 && (
+                      <Button
+                        variant="outline"
+                        className="gap-2"
+                        onClick={() => setActiveTab("archive")}
+                      >
+                        <Archive className="h-4 w-4" />
+                        مشاهده آرشیو ({archivedPosts.length.toLocaleString("fa-IR")} پست تکمیل‌شده)
+                      </Button>
+                    )}
+                  </>
+                ) : (
+                  <Button
+                    variant="outline"
+                    className="gap-2"
+                    onClick={() => setActiveTab("active")}
+                  >
+                    <CalendarDays className="h-4 w-4" />
+                    مشاهده برنامه جاری
+                  </Button>
+                )}
+              </div>
             </CardContent>
           </Card>
         ) : (
           <div className="space-y-3">
-            {postsList.map((post, index) => (
+            {currentDisplayPosts.map((post, index) => (
               <PlannerPostCard
                 key={post.id}
                 post={post}
@@ -1066,22 +1274,39 @@ function SummaryCard({
   icon: Icon,
   iconClass = "text-primary",
   note,
+  onClick,
+  active = false,
 }: {
   label: string;
   value: number;
   icon: typeof FileText;
   iconClass?: string;
   note?: string;
+  onClick?: () => void;
+  active?: boolean;
 }) {
   return (
-    <div className="rounded-xl border border-border/60 bg-card p-4 shadow-sm">
+    <div
+      onClick={onClick}
+      className={`rounded-xl border p-4 shadow-sm transition-all duration-200 ${
+        onClick
+          ? "cursor-pointer hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md"
+          : ""
+      } ${
+        active
+          ? "border-primary/50 bg-primary/5 ring-1 ring-primary/30"
+          : "border-border/60 bg-card"
+      }`}
+    >
       <div className="flex items-center justify-between gap-3">
         <p className="text-xs font-medium text-muted-foreground">{label}</p>
         <Icon className={`h-4 w-4 ${iconClass}`} />
       </div>
       <div className="mt-2 flex items-end justify-between gap-2">
         <p className="text-2xl font-black">{value.toLocaleString("fa-IR")}</p>
-        {note ? <span className="text-xs text-destructive">{note}</span> : null}
+        {note ? (
+          <span className="text-xs text-muted-foreground truncate">{note}</span>
+        ) : null}
       </div>
     </div>
   );

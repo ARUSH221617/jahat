@@ -574,9 +574,13 @@ export default function PresetsPage() {
         }),
       });
 
-      if (!res.ok) throw new Error("تست پرامپت با خطا مواجه شد");
-      const result = await res.json();
-      setSandboxOutput(result.output || "خروجی دریافت نشد.");
+      const result = await res.json().catch(() => null);
+
+      if (!res.ok) {
+        throw new Error(result?.error || "تست پرامپت با خطا مواجه شد");
+      }
+
+      setSandboxOutput(result?.output || "خروجی دریافت نشد.");
     } catch (err: any) {
       toast.error(err.message || "خطا در اجرای تست");
     } finally {
@@ -846,25 +850,31 @@ export default function PresetsPage() {
 
           <div className="space-y-4 py-2">
             {/* Dynamic Inputs for variables */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-muted/30 p-3 rounded-lg border max-h-48 overflow-y-auto">
-              {Object.keys(sandboxVariables).map((vKey) => (
-                <div key={vKey} className="space-y-1">
-                  <Label className="text-xs font-mono font-semibold">
-                    {`{{${vKey}}}`}
-                  </Label>
-                  <Input
-                    value={sandboxVariables[vKey]}
-                    onChange={(e) =>
-                      setSandboxVariables((prev) => ({
-                        ...prev,
-                        [vKey]: e.target.value,
-                      }))
-                    }
-                    className="h-8 text-xs bg-white dark:bg-neutral-950"
-                  />
-                </div>
-              ))}
-            </div>
+            {Object.keys(sandboxVariables).length > 0 ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-muted/30 p-3 rounded-lg border max-h-48 overflow-y-auto">
+                {Object.keys(sandboxVariables).map((vKey) => (
+                  <div key={vKey} className="space-y-1">
+                    <Label className="text-xs font-mono font-semibold">
+                      {`{{${vKey}}}`}
+                    </Label>
+                    <Input
+                      value={sandboxVariables[vKey]}
+                      onChange={(e) =>
+                        setSandboxVariables((prev) => ({
+                          ...prev,
+                          [vKey]: e.target.value,
+                        }))
+                      }
+                      className="h-8 text-xs bg-white dark:bg-neutral-950"
+                    />
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="p-3 rounded-lg border bg-muted/20 text-xs text-muted-foreground text-center">
+                این الگو متغیر پویایی (مانند {"{{topic}}"}) ندارد و متن به شکل مستقیم تست خواهد شد.
+              </div>
+            )}
 
             <div className="flex justify-end">
               <Button

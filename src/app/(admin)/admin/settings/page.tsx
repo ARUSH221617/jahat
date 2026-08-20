@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import {
   Settings,
@@ -18,6 +19,7 @@ import {
   CreditCard,
   Save,
   Shield,
+  ShieldCheck,
   MessageSquare,
   Send,
   Bot,
@@ -27,6 +29,7 @@ import {
   Check,
   ChevronsUpDown,
   SlidersHorizontal,
+  ArrowLeft,
 } from "lucide-react";
 import Link from "next/link";
 import {
@@ -48,30 +51,6 @@ import {
   CommandList,
 } from "@/components/ui/command";
 import { cn } from "@/lib/utils";
-
-const PERMISSION_LABELS: Record<string, string> = {
-  "blog.create": "ایجاد و انتشار مقاله",
-  "blog.edit": "ویرایش مقالات وبلاگ",
-  "blog.delete": "حذف مقالات وبلاگ",
-  "blog.needsApproval": "نیاز به تایید مدیر (ارسال به صف)",
-  "blog.approveActions": "تایید یا رد مقالات نویسندگان",
-  "media.access": "دسترسی به کتابخانه رسانه",
-  "courses.access": "مدیریت دوره‌های آموزشی",
-  "books.access": "مدیریت کتاب‌ها",
-  "podcasts.access": "مدیریت پادکست‌ها",
-  "products.access": "مدیریت محصولات فروشگاه",
-  "coupons.access": "مدیریت کدهای تخفیف",
-  "transactions.access": "مشاهده تراکنش‌ها و سفارشات",
-  "users.access": "مدیریت و مشاهده کاربران",
-  "notifications.access": "مدیریت و ارسال اعلان‌ها",
-  "contacts.access": "مشاهده پیام‌های تماس با ما",
-  "testimonials.access": "مدیریت نظرات و رضایت‌ها",
-  "settings.access": "دسترسی به تنظیمات ادمین",
-};
-
-const EDITABLE_ROLES = ["SUPER_WRITER", "WRITER"];
-
-type PermissionMap = Record<string, Record<string, boolean>>;
 
 export default function AdminSettingsPage() {
   const [currency, setCurrency] = useState("IRR");
@@ -114,19 +93,14 @@ export default function AdminSettingsPage() {
   const [aiOutputLanguage, setAiOutputLanguage] = useState(DEFAULT_AI_LANGUAGE);
   const [langComboboxOpen, setLangComboboxOpen] = useState(false);
 
-  const [permissions, setPermissions] = useState<PermissionMap>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [checking, setChecking] = useState(false);
-  const [savingPerms, setSavingPerms] = useState(false);
 
   useEffect(() => {
     const fetchAll = async () => {
       try {
-        const [settingsRes, permsRes] = await Promise.all([
-          fetch("/api/settings"),
-          fetch("/api/admin/permissions"),
-        ]);
+        const settingsRes = await fetch("/api/settings");
 
         if (settingsRes.ok) {
           const data = await settingsRes.json();
@@ -153,11 +127,6 @@ export default function AdminSettingsPage() {
           setS3ForcePathStyle(data.s3ForcePathStyle === undefined && data.S3_FORCE_PATH_STYLE === undefined ? true : String(data.s3ForcePathStyle ?? data.S3_FORCE_PATH_STYLE) !== "false");
           setRedisUrl(data.redisUrl || data.REDIS_URL || "");
           setAiOutputLanguage(data.aiOutputLanguage || DEFAULT_AI_LANGUAGE);
-        }
-
-        if (permsRes.ok) {
-          const data = await permsRes.json();
-          setPermissions(data);
         }
       } catch (error) {
         console.error("Error fetching settings:", error);
@@ -227,38 +196,6 @@ export default function AdminSettingsPage() {
     } finally {
       setSaving(false);
     }
-  };
-
-  const handleSavePermissions = async () => {
-    setSavingPerms(true);
-    try {
-      const response = await fetch("/api/admin/permissions", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ permissions }),
-      });
-
-      if (response.ok) {
-        toast.success("سطوح دسترسی نقش‌ها با موفقیت به‌روزرسانی شد");
-      } else {
-        toast.error("خطا در ذخیره سطوح دسترسی");
-      }
-    } catch (error) {
-      console.error("Error saving permissions:", error);
-      toast.error("خطا در برقراری ارتباط با سرور");
-    } finally {
-      setSavingPerms(false);
-    }
-  };
-
-  const togglePermission = (role: string, perm: string) => {
-    setPermissions((prev) => ({
-      ...prev,
-      [role]: {
-        ...prev[role],
-        [perm]: !prev[role]?.[perm],
-      },
-    }));
   };
 
   const handleCheckMerchantId = async () => {
@@ -744,64 +681,32 @@ export default function AdminSettingsPage() {
           </CardContent>
         </Card>
 
-        {/* Roles and Permissions Matrix */}
-        <Card>
+        {/* Roles and Permissions Matrix Link */}
+        <Card className="relative overflow-hidden border-primary/20 bg-gradient-to-l from-primary/5 via-card to-card">
           <CardHeader>
-            <div className="flex items-center gap-2">
-              <Shield className="h-5 w-5 text-indigo-600" />
-              <CardTitle>ماتریس دسترسی نقش‌های نویسندگان (RBAC)</CardTitle>
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+              <div className="flex items-center gap-3.5">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary ring-1 ring-primary/20">
+                  <ShieldCheck className="h-6 w-6" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <CardTitle className="text-base sm:text-lg font-bold">ماتریس دسترسی نقش‌های نویسندگان (RBAC)</CardTitle>
+                    <Badge variant="secondary" className="text-[10px] px-1.5 py-0.5">صفحه اختصاصی</Badge>
+                  </div>
+                  <CardDescription className="mt-1 text-xs sm:text-sm">
+                    پیکربندی پیشرفته و گرانولار سطوح دسترسی نویسندگان، سوپر نویسندگان و اختیارات بخش‌های مختلف پنل.
+                  </CardDescription>
+                </div>
+              </div>
+              <Link href="/admin/settings/roles" className="shrink-0">
+                <Button variant="default" className="gap-2 font-semibold shadow-sm w-full sm:w-auto text-xs">
+                  مدیریت ماتریس دسترسی‌ها
+                  <ArrowLeft className="h-4 w-4" />
+                </Button>
+              </Link>
             </div>
-            <CardDescription>
-              تعیین دقیق مجوزهای دسترسی برای نقش‌های نویسنده و سوپر نویسنده در بخش‌های مختلف پنل.
-            </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-6">
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm text-right border-collapse">
-                <thead>
-                  <tr className="border-b bg-muted/50">
-                    <th className="p-3 font-semibold">بخش / مجوز دسترسی</th>
-                    {EDITABLE_ROLES.map((role) => (
-                      <th key={role} className="p-3 font-semibold text-center w-36">
-                        {role === "SUPER_WRITER" ? "سوپر نویسنده" : "نویسنده عادی"}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {Object.entries(PERMISSION_LABELS).map(([perm, label]) => (
-                    <tr key={perm} className="border-b hover:bg-muted/20 transition-colors">
-                      <td className="p-3 font-medium">{label}</td>
-                      {EDITABLE_ROLES.map((role) => {
-                        const isChecked = permissions[role]?.[perm] ?? false;
-                        return (
-                          <td key={role} className="p-3 text-center">
-                            <Switch
-                              checked={isChecked}
-                              onCheckedChange={() => togglePermission(role, perm)}
-                            />
-                          </td>
-                        );
-                      })}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            <div className="flex justify-end pt-2">
-              <Button
-                type="button"
-                onClick={handleSavePermissions}
-                loading={savingPerms}
-                loadingText="در حال ذخیره دسترسی‌ها..."
-                variant="secondary"
-              >
-                <Save className="ml-2 h-4 w-4" />
-                ذخیره ماتریس دسترسی‌ها
-              </Button>
-            </div>
-          </CardContent>
         </Card>
       </div>
     </div>

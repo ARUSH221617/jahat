@@ -29,7 +29,8 @@ import {
   BookOpen,
   ShoppingBag,
   Headphones,
-  CreditCard
+  CreditCard,
+  ShieldCheck,
 } from "lucide-react";
 import {
   Tooltip,
@@ -142,6 +143,15 @@ export function Sidebar({ className, isCollapsed = false, toggleCollapse }: Side
           icon: Image,
           href: "/admin/media",
           active: pathname === "/admin/media",
+          perm: "media.access",
+        },
+        {
+          label: "درخواست‌های رسانه",
+          icon: ShieldCheck,
+          href: "/admin/media/requests",
+          active:
+            pathname.startsWith("/admin/media/requests") ||
+            pathname.startsWith("/admin/media/approvals"),
           perm: "media.access",
         },
         {
@@ -258,6 +268,15 @@ export function Sidebar({ className, isCollapsed = false, toggleCollapse }: Side
           perm: null as string | null,
         },
         {
+          label: "ماتریس دسترسی‌ها (RBAC)",
+          icon: ShieldCheck,
+          href: "/admin/settings/roles",
+          active:
+            pathname.startsWith("/admin/settings/roles") ||
+            pathname.startsWith("/admin/settings/rbac"),
+          perm: "settings.access",
+        },
+        {
           label: "سرورهای MCP",
           icon: Server,
           href: "/admin/settings/mcp",
@@ -268,7 +287,7 @@ export function Sidebar({ className, isCollapsed = false, toggleCollapse }: Side
           label: "تنظیمات عمومی",
           icon: Settings,
           href: "/admin/settings",
-          active: pathname.startsWith("/admin/settings"),
+          active: pathname === "/admin/settings",
           perm: "settings.access",
         },
       ],

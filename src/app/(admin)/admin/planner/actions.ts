@@ -8,6 +8,7 @@ import {
   publishTodaysScheduledPost,
   rebuildScheduledPost,
 } from "@/lib/planner";
+import { cancelRun } from "@/lib/ai/blog/orchestrator/run-manager";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
@@ -174,20 +175,20 @@ export async function deleteScheduledPostAction(
     const deleted = await db.scheduledPost.deleteMany({
       where: {
         id: data.postId,
-        status: { notIn: ["GENERATING", "PUBLISHED"] },
+        status: { not: "GENERATING" },
       },
     });
 
     if (deleted.count === 0) {
       throw new Error(
-        "امکان حذف این پست وجود ندارد؛ پست در حال تولید است، قبلاً منتشر شده یا یافت نشد."
+        "امکان حذف این پست وجود ندارد؛ پست در حال تولید است یا یافت نشد."
       );
     }
 
     revalidatePath("/admin/planner");
     return {
       success: true,
-      message: "پست برنامه‌ریزی‌شده با موفقیت حذف شد.",
+      message: "پست با موفقیت حذف شد.",
     };
   } catch (error) {
     console.error("Delete scheduled post action failed:", error);
@@ -205,20 +206,20 @@ export async function batchDeleteScheduledPostsAction(
     const deleted = await db.scheduledPost.deleteMany({
       where: {
         id: { in: data.postIds },
-        status: { notIn: ["GENERATING", "PUBLISHED"] },
+        status: { not: "GENERATING" },
       },
     });
 
     if (deleted.count === 0) {
       throw new Error(
-        "هیچ پستی حذف نشد؛ ممکن است پست‌ها در حال تولید، منتشرشده یا ناموجود باشند."
+        "هیچ پستی حذف نشد؛ ممکن است پست‌ها در حال تولید یا ناموجود باشند."
       );
     }
 
     revalidatePath("/admin/planner");
     return {
       success: true,
-      message: `${deleted.count} پست برنامه‌ریزی‌شده با موفقیت حذف شد.`,
+      message: `${deleted.count} پست با موفقیت حذف شد.`,
     };
   } catch (error) {
     console.error("Batch delete scheduled posts action failed:", error);
@@ -249,6 +250,98 @@ export async function deleteAllPendingScheduledPostsAction(): Promise<PlannerAct
     };
   } catch (error) {
     console.error("Delete all pending scheduled posts action failed:", error);
+    return { success: false, message: errorMessage(error) };
+  }
+}
+
+export async function stopScheduledPostAction(
+  postId: string
+): Promise<PlannerActionResult> {
+  try {
+    await requireAdmin();
+    const data = deletePostSchema.parse({ postId });
+
+    const post = await db.scheduledPost.findUnique({
+      where: { id: data.postId },
+    });
+
+    if (!post) {
+      return { success: false, message: "پست برنامه‌ریزی‌شده پیدا نشد." };
+    }
+
+    // Cancel any active generation runs tied to this scheduled post
+    const activeRuns = await db.generationRun.findMany({
+      where: {
+        scheduledPostId: data.postId,
+        status: { in: ["QUEUED", "RUNNING"] },
+      },
+    });
+
+    for (const run of activeRuns) {
+      await cancelRun(run.id, "فرایند تولید توسط مدیر متوقف شد.").catch(() => {});
+    }
+
+    // Reset post status back to PENDING so it can be re-run, edited, or deleted
+    await db.scheduledPost.update({
+      where: { id: data.postId },
+      data: { status: "PENDING" },
+    });
+
+    revalidatePath("/admin/planner");
+    return {
+      success: true,
+      message: "فرایند تولید متوقف شد و وضعیت پست به «در صف انتشار» بازگشت.",
+    };
+  } catch (error) {
+    console.error("Stop scheduled post action failed:", error);
+    revalidatePath("/admin/planner");
+    return { success: false, message: errorMessage(error) };
+  }
+}
+
+export async function stopAllGeneratingScheduledPostsAction(): Promise<PlannerActionResult> {
+  try {
+    await requireAdmin();
+
+    const generatingPosts = await db.scheduledPost.findMany({
+      where: { status: "GENERATING" },
+    });
+
+    if (generatingPosts.length === 0) {
+      return {
+        success: false,
+        message: "هیچ فرایند در حال پردازشی برای توقف یافت نشد.",
+      };
+    }
+
+    const postIds = generatingPosts.map((p) => p.id);
+
+    // Cancel all active generation runs for these posts
+    const activeRuns = await db.generationRun.findMany({
+      where: {
+        scheduledPostId: { in: postIds },
+        status: { in: ["QUEUED", "RUNNING"] },
+      },
+    });
+
+    for (const run of activeRuns) {
+      await cancelRun(run.id, "فرایند تولید توسط مدیر به صورت گروهی متوقف شد.").catch(() => {});
+    }
+
+    // Reset all generating posts back to PENDING
+    const updated = await db.scheduledPost.updateMany({
+      where: { id: { in: postIds } },
+      data: { status: "PENDING" },
+    });
+
+    revalidatePath("/admin/planner");
+    return {
+      success: true,
+      message: `${updated.count} فرایند در حال تولید متوقف و به صف انتشار بازگردانده شدند.`,
+    };
+  } catch (error) {
+    console.error("Stop all generating scheduled posts action failed:", error);
+    revalidatePath("/admin/planner");
     return { success: false, message: errorMessage(error) };
   }
 }

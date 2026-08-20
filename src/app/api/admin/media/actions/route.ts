@@ -2,6 +2,7 @@ import { auth } from '@/lib/auth';
 import { NextResponse } from 'next/server';
 import { s3Delete, s3Put, s3Get, getKeyFromUrl } from '@/lib/s3-storage';
 import { db } from '@/lib/db';
+import { hasPermission } from '@/lib/permissions';
 import sharp from 'sharp';
 
 async function downloadFile(url: string): Promise<{ buffer: Buffer; contentType: string }> {
@@ -50,9 +51,22 @@ async function downloadFile(url: string): Promise<{ buffer: Buffer; contentType:
 export async function DELETE(request: Request) {
   try {
     const session = await auth();
-
-    if (!session?.user?.id || !['ADMIN', 'admin', 'WRITER', 'SUPER_WRITER'].includes(session.user.role)) {
+    if (!session?.user?.id) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const userRole = session.user.role?.toUpperCase() || "";
+    const canDeleteDirect =
+      userRole === "ADMIN" || (await hasPermission(userRole, "media.deleteDirect"));
+
+    if (!canDeleteDirect) {
+      return NextResponse.json(
+        {
+          error: "شما دسترسی حذف مستقیم رسانه را ندارید. لطفاً درخواست حذف ثبت کنید.",
+          requiresApproval: true,
+        },
+        { status: 403 }
+      );
     }
 
     const { url, urls } = await request.json();
@@ -87,9 +101,22 @@ export async function DELETE(request: Request) {
 export async function POST(request: Request) {
   try {
     const session = await auth();
-
-    if (!session?.user?.id || (session.user.role !== 'admin' && session.user.role !== 'ADMIN')) {
+    if (!session?.user?.id) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const userRole = session.user.role?.toUpperCase() || "";
+    const canEditDirect =
+      userRole === "ADMIN" || (await hasPermission(userRole, "media.editDirect"));
+
+    if (!canEditDirect) {
+      return NextResponse.json(
+        {
+          error: "شما دسترسی ویرایش مستقیم رسانه را ندارید. لطفاً درخواست تغییر ثبت کنید.",
+          requiresApproval: true,
+        },
+        { status: 403 }
+      );
     }
 
     const body = await request.json();
