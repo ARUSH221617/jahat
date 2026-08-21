@@ -19,6 +19,7 @@ import { evaluateContentQuality } from "./ai/blog/quality/evaluator";
 import { runSemanticSeoAudit } from "./ai/blog/seo/semantic-evaluator";
 import { validateAndHealMdx } from "./ai/blog/mdx-validation/validator";
 import { getPlannerPerformanceFeedback } from "./ai/blog/performance/feedback";
+import { getEditorialDatasetExemplars } from "./ai/blog/mentions/topic-dataset";
 
 /**
  * Helper to fetch configured AI Output Language and build formatting directive
@@ -184,6 +185,9 @@ High Performing Topic Insights from Analytics:
 High Converting Topics:
 {{conversion_topics}}
 
+Exemplary High-CTR Educational Topic Patterns & Titles (Jahat Dataset):
+{{editorial_exemplars}}
+
 For each post provide:
 - title: engaging, high-CTR, SEO-optimized title in {{output_language}}
 - topic: comprehensive description of the concept and learning roadmap
@@ -221,6 +225,7 @@ Output strictly as a JSON array of objects with keys: title, topic, primaryKeywo
           : `Students, learners, and professionals seeking ${langInfo.langName} educational content`,
         strong_topics: performanceFeedback.strongTopics.join(", "),
         conversion_topics: performanceFeedback.highConversionTopics.join(", "),
+        editorial_exemplars: getEditorialDatasetExemplars({ limit: 4 }),
         output_language: langInfo.langName,
         output_language_native: langInfo.nativeName,
         output_language_code: langInfo.langCode,
@@ -310,6 +315,9 @@ Current topic: {{topic}}
 Current primary keyword: {{primary_keyword}}
 Admin Instructions: {{admin_instructions}}
 
+Exemplary High-CTR Educational Topic Patterns & Titles (Jahat Dataset):
+{{editorial_exemplars}}
+
 Return exactly one JSON object with these keys: title, topic, primaryKeyword.`;
 
     const preset = await getPresetPrompt("Planner-Rebuild", defaultRebuildPrompt);
@@ -319,6 +327,7 @@ Return exactly one JSON object with these keys: title, topic, primaryKeyword.`;
         topic: post.topic,
         primary_keyword: post.primaryKeyword,
         admin_instructions: userPrompt.trim() ? userPrompt.trim() : "بهینه‌سازی جذابیت و سئو",
+        editorial_exemplars: getEditorialDatasetExemplars({ limit: 3 }),
         output_language: langInfo.langName,
         output_language_native: langInfo.nativeName,
         output_language_code: langInfo.langCode,

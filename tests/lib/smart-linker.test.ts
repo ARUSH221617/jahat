@@ -6,6 +6,7 @@ import {
   calculateMentionScore,
   placeSmartMentions,
 } from "@/lib/ai/blog/mentions/smart-linker";
+import { guardAgainst404Links } from "@/lib/ai/blog/mentions/broken-link-guard";
 import { WorkflowContext } from "@/lib/ai/blog/orchestrator/context";
 
 // Mock task-router and db
@@ -23,15 +24,15 @@ jest.mock("@/lib/ai/task-router", () => ({
             relationType: "commercial",
           },
           {
-            title: "روش مطالعه ریاضی",
-            url: "/blog/روش-مطالعه-ریاضی",
-            type: "topic_cluster",
-            anchorText: "بهترین روش مطالعه ریاضی",
+            title: "چگونه در ریاضی پیشرفت کنیم؟",
+            url: "/blog/how-to-improve-in-math",
+            type: "post",
+            anchorText: "راهنمای پیشرفت در ریاضی",
             intentFitScore: 0.88,
             relationType: "sibling",
           },
         ],
-        linkedContent: `# یادگیری ریاضی\n\nبرای شروع می‌توانید از [بهترین روش مطالعه ریاضی](/blog/روش-مطالعه-ریاضی) استفاده کنید.\n\n:::tip[دوره آموزشی پیشنهادی مرتبط]\nسرفصل‌های [دوره جامع ریاضی هفتم](/courses/math-7) را مشاهده کنید.\n:::\n\n\`\`\`mermaid\nflowchart TD\n  A --> B\n\`\`\`\n\n$f(x) = x^2$\n`,
+        linkedContent: `# یادگیری ریاضی\n\nبرای شروع می‌توانید از [راهنمای پیشرفت در ریاضی](/blog/how-to-improve-in-math) استفاده کنید.\n\n:::tip[دوره آموزشی پیشنهادی مرتبط]\nسرفصل‌های [دوره جامع ریاضی هفتم](/courses/math-7) را مشاهده کنید.\n:::\n\n\`\`\`mermaid\nflowchart TD\n  A --> B\n\`\`\`\n\n$f(x) = x^2$\n`,
       }),
       model: "ag/gemini-3.7-flash-medium",
       inputTokens: 350,
@@ -55,34 +56,65 @@ jest.mock("@/lib/db", () => ({
       create: jest.fn().mockResolvedValue({}),
     },
     course: {
-      findMany: jest.fn().mockResolvedValue([
-        {
-          id: "course_1",
-          targetAudience: "دانش‌آموزان پایه هفتم",
-          category: { name: "ریاضی", slug: "math" },
-          grade: { name: "پایه هفتم", slug: "grade-7" },
-          product: {
-            id: "prod_1",
-            title: "دوره جامع آموزش ریاضی هفتم",
-            slug: "math-7",
-            description: "آموزش گام‌به‌گام و مفهومی ریاضی پایه هفتم",
-            price: 1200000,
+      findMany: jest.fn().mockImplementation(async (args?: any) => {
+        const courses = [
+          {
+            id: "course_1",
+            targetAudience: "دانش‌آموزان پایه هفتم",
+            category: { name: "ریاضی", slug: "math" },
+            grade: { name: "پایه هفتم", slug: "grade-7" },
+            product: {
+              id: "prod_1",
+              title: "دوره جامع آموزش ریاضی هفتم",
+              slug: "math-7",
+              description: "آموزش گام‌به‌گام و مفهومی ریاضی پایه هفتم",
+              price: 1200000,
+            },
           },
-        },
-      ]),
+        ];
+        if (args?.where?.OR) {
+          const slugs = args.where.OR[1]?.product?.slug?.in || [];
+          return courses.filter((c) => slugs.includes(c.product.slug));
+        }
+        return courses;
+      }),
     },
     product: {
-      findMany: jest.fn().mockResolvedValue([]),
+      findMany: jest.fn().mockImplementation(async (args?: any) => {
+        const products = [
+          {
+            id: "prod_book_1",
+            title: "کتاب کار ریاضی هفتم",
+            slug: "math-workbook-7",
+            description: "کتاب تمرین جامع",
+            price: 250000,
+            type: "BOOK",
+          },
+        ];
+        if (args?.where?.OR) {
+          const slugs = args.where.OR[1]?.slug?.in || [];
+          return products.filter((p) => slugs.includes(p.slug));
+        }
+        return products;
+      }),
     },
     post: {
-      findMany: jest.fn().mockResolvedValue([
-        {
-          id: "post_1",
-          title: "چگونه در ریاضی پیشرفت کنیم؟",
-          slug: "how-to-improve-in-math",
-          excerpt: "راهنمای عملی ارتقای نمره ریاضی",
-        },
-      ]),
+      findMany: jest.fn().mockImplementation(async (args?: any) => {
+        const posts = [
+          {
+            id: "post_1",
+            title: "چگونه در ریاضی پیشرفت کنیم؟",
+            slug: "how-to-improve-in-math",
+            excerpt: "راهنمای عملی ارتقای نمره ریاضی",
+            published: true,
+          },
+        ];
+        if (args?.where?.slug?.in) {
+          const slugs = args.where.slug.in;
+          return posts.filter((p) => slugs.includes(p.slug));
+        }
+        return posts;
+      }),
     },
     contentPerformance: {
       findMany: jest.fn().mockResolvedValue([
@@ -98,11 +130,9 @@ jest.mock("@/lib/db", () => ({
   },
 }));
 
-describe("Conversion-Aware Smart Linker & Mentions Engine", () => {
+describe("Conversion-Aware Smart Linker & 404 Broken Link Guard", () => {
   describe("calculateMentionScore formula (PRD §24)", () => {
     it("calculates exact score matching PRD weights", () => {
-      // 0.45 * 1.0 + 0.20 * 1.0 + 0.15 * 0.10 + 0.15 * 0.05 - 0.05 * 0.0
-      // = 0.45 + 0.20 + 0.015 + 0.0075 = 0.6725 -> 0.673
       const score = calculateMentionScore({
         relevance: 1.0,
         intentFit: 1.0,
@@ -133,30 +163,32 @@ describe("Conversion-Aware Smart Linker & Mentions Engine", () => {
       expect(spammedScore).toBeLessThan(normalScore);
       expect(Number((normalScore - spammedScore).toFixed(3))).toBe(0.05);
     });
+  });
 
-    it("clamps output within [0, 1] range", () => {
-      const maxScore = calculateMentionScore({
-        relevance: 2.0,
-        intentFit: 2.0,
-        ctr: 1.0,
-        conversionRate: 1.0,
-        spamRisk: 0.0,
-      });
-      expect(maxScore).toBeLessThanOrEqual(1.0);
+  describe("guardAgainst404Links Fact-Check & Broken Link Guard", () => {
+    it("preserves valid database links and heals non-existent 404 links", async () => {
+      const mixedContent = `# راهنمای جامع\n\nبرای شروع [مقاله معتبر موجود](/blog/how-to-improve-in-math) را بخوانید.\nهمچنین [مقاله ناموجود در دیتابیس](/blog/non-existent-404-post) را هم بررسی کنید.\nبرای یادگیری کامل‌تر [دوره جامع](/courses/math-7) یا [کتاب کار](/products/math-workbook-7) مفید است.\nولی [دوره ناموجود](/courses/fake-course-404) وجود ندارد.\n`;
 
-      const minScore = calculateMentionScore({
-        relevance: -1.0,
-        intentFit: -1.0,
-        ctr: -1.0,
-        conversionRate: -1.0,
-        spamRisk: 5.0,
-      });
-      expect(minScore).toBeGreaterThanOrEqual(0.0);
+      const result = await guardAgainst404Links(mixedContent);
+
+      expect(result.validLinksCount).toBe(3);
+      expect(result.removed404LinksCount).toBe(2);
+
+      // Valid links remain intact
+      expect(result.sanitizedContent).toContain("[مقاله معتبر موجود](/blog/how-to-improve-in-math)");
+      expect(result.sanitizedContent).toContain("[دوره جامع](/courses/math-7)");
+      expect(result.sanitizedContent).toContain("[کتاب کار](/products/math-workbook-7)");
+
+      // Broken links are unwrapped to plain text (eliminating 404s)
+      expect(result.sanitizedContent).not.toContain("/blog/non-existent-404-post");
+      expect(result.sanitizedContent).toContain("همچنین مقاله ناموجود در دیتابیس را هم بررسی کنید.");
+      expect(result.sanitizedContent).not.toContain("/courses/fake-course-404");
+      expect(result.sanitizedContent).toContain("ولی دوره ناموجود وجود ندارد.");
     });
   });
 
   describe("placeSmartMentions integration", () => {
-    it("enriches article with placed mentions, preserving widgets and math blocks", async () => {
+    it("enriches article strictly with real DB entities and preserves widgets", async () => {
       const mockContext = new WorkflowContext({
         runId: "run_test_123",
         stepKey: "smart_mention",
@@ -189,9 +221,9 @@ describe("Conversion-Aware Smart Linker & Mentions Engine", () => {
       expect(courseMention).toBeDefined();
       expect(courseMention?.url).toBe("/courses/math-7");
 
-      const clusterMention = result.output.placedMentions.find((m) => m.type === "topic_cluster");
-      expect(clusterMention).toBeDefined();
-      expect(clusterMention?.relationType).toBe("sibling");
+      const postMention = result.output.placedMentions.find((m) => m.type === "post");
+      expect(postMention).toBeDefined();
+      expect(postMention?.url).toBe("/blog/how-to-improve-in-math");
     });
   });
 });

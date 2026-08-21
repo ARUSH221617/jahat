@@ -1,6 +1,7 @@
 import { normalizeMarkdown } from "@/lib/markdown/normalize-markdown";
 import { WorkflowContext } from "../orchestrator/context";
 import { StepResult } from "../orchestrator/step-contract";
+import { guardAgainst404Links } from "../mentions/broken-link-guard";
 
 export interface MdxValidationResult {
   valid: boolean;
@@ -29,6 +30,14 @@ export async function validateAndHealMdx(
   if (healed !== content) {
     fixesApplied.push("اصلاح ساختار کدهای Mermaid و استانداردهای نگارشی MDX");
     content = healed;
+  }
+
+  // 2. Run 404 broken link guard to prevent non-existent database links
+  await context.emitProgress(60, "بررسی و راستی‌آزمایی صحت تمام لینک‌های داخلی در برابر خطای ۴۰۴...");
+  const guard = await guardAgainst404Links(content);
+  if (guard.removed404LinksCount > 0) {
+    fixesApplied.push(`پاکسازی و اصلاح ${guard.removed404LinksCount} لینک داخلی ناموجود (جلوگیری از خطای ۴۰۴)`);
+    content = guard.sanitizedContent;
   }
 
   // 2. Count widgets

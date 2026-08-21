@@ -767,3 +767,50 @@ export async function seedDatasetToKnowledgeGraph(): Promise<{
 
   return { entitiesCount, relationsCount };
 }
+
+/**
+ * Provides curated few-shot examples from the 20 topic clusters and 100 sample titles
+ * to teach the Editorial Planner and Title Generator agents how to write high-CTR,
+ * empathetic, search-optimized educational topics and titles.
+ */
+export function getEditorialDatasetExemplars(options?: {
+  category?: ClusterCategory;
+  limit?: number;
+}): string {
+  const clusters = loadTopicClusters();
+  let selected = clusters;
+
+  if (options?.category) {
+    selected = clusters.filter((c) => c.category === options.category);
+  }
+
+  const limit = options?.limit || 6;
+  const sampled = selected.slice(0, limit);
+
+  return sampled
+    .map((c) => {
+      const titles = c.sampleTitles.slice(0, 3).map((t) => `  - "${t}"`).join("\n");
+      return `### الگو: ${c.topicName} (${c.categoryFa})\n- کلیدواژه‌ها: ${c.keywords.slice(0, 4).join("، ")}\n- نمونه عناوین استاندارد و جذاب:\n${titles}`;
+    })
+    .join("\n\n");
+}
+
+/**
+ * Returns pedagogical research angles, student blockers, and learning roadmap
+ * for the Deep Research Agent based on relevant topic clusters.
+ */
+export function getResearchTopicExemplars(topic: string): string {
+  const related = findRelatedTopicClusters(topic, "", 3);
+  if (related.length === 0) return "";
+
+  return (
+    `\n\n**رهنمودهای پژوهشی و سرفصل‌های مکمل استخراج‌شده از متدولوژی آموزشی جهت:**\n` +
+    related
+      .map((r) => {
+        const sampleTitles = r.cluster.sampleTitles.slice(0, 3).join(" | ");
+        return `- مبحث مرتبط: ${r.cluster.topicName} (${r.cluster.categoryFa})\n  عناوین و زوایای دید الگو: ${sampleTitles}\n  کلیدواژه‌های مرتبط: ${r.cluster.keywords.slice(0, 5).join("، ")}`;
+      })
+      .join("\n")
+  );
+}
+

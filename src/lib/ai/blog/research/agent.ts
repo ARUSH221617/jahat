@@ -4,6 +4,7 @@ import { search9Router, fetch9RouterWeb, SearchResultItem } from "@/lib/ai/web-s
 import { WorkflowContext } from "../orchestrator/context";
 import { StepResult } from "../orchestrator/step-contract";
 import { SearchIntentResult } from "../intent/analyzer";
+import { getResearchTopicExemplars } from "../mentions/topic-dataset";
 
 export interface ResearchSourceItem {
   id: string;
@@ -160,13 +161,16 @@ export async function conductDeepResearch(
   await context.emitProgress(65, "سنتز شواهد، استخراج گزاره‌های علمی و ساخت بسته شواهد (Evidence Pack)...");
   console.log(`[ResearchAgent] Calling synthesis LLM (task: research)...`);
 
-  const prompt = `You are an elite scientific, technical, and academic research analyst. Synthesize the provided real-world web research into an authoritative Evidence Pack for this blog topic.
+  const datasetExemplars = getResearchTopicExemplars(input.topic);
+
+  const prompt = `You are an elite scientific, technical, and academic research analyst for Jahat educational institute. Synthesize the provided real-world web research into an authoritative Evidence Pack for this blog topic.
 
 Topic: ${input.topic}
 Primary Keyword: ${input.primaryKeyword}
 Search Intent: ${input.intent?.primaryIntent || "INFORMATIONAL"}
 Language: ${targetLang}
 ${input.customPrompt ? `\nSPECIAL ADMIN RESEARCH INSTRUCTIONS & PROMPT DIRECTIVE:\n${input.customPrompt}\n` : ""}
+${datasetExemplars ? `\nJAHAT PEDAGOGICAL FRAMEWORK & DOMAIN ANGLES (FROM DATASET):\n${datasetExemplars}\n` : ""}
 REAL WEB RESEARCH CONTEXT:
 ${rawWebContext || (isSearchEnabled ? "No external web sources retrieved; rely on validated domain knowledge." : "Live web search is disabled for this run. Synthesize evidence based on verified core knowledge and accurate educational facts.")}
 

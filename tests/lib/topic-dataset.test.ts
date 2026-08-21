@@ -8,6 +8,8 @@ import {
   getSuggestedClusterLinks,
   extractKeywords,
   generateSlug,
+  getEditorialDatasetExemplars,
+  getResearchTopicExemplars,
 } from "@/lib/ai/blog/mentions/topic-dataset";
 
 describe("Topic Dataset and Knowledge Clusters Engine", () => {
@@ -106,5 +108,20 @@ describe("Topic Dataset and Knowledge Clusters Engine", () => {
       expect(link.anchorText).toBeTruthy();
       expect(link.categoryFa).toBeTruthy();
     }
+  });
+
+  it("getEditorialDatasetExemplars provides few-shot title and topic examples for planning agents", () => {
+    const exemplars = getEditorialDatasetExemplars({ limit: 4 });
+    expect(exemplars).toBeTruthy();
+    expect(exemplars).toContain("الگو:");
+    expect(exemplars).toContain("نمونه عناوین استاندارد و جذاب:");
+    expect(exemplars).toContain("کلیدواژه‌ها:");
+  });
+
+  it("getResearchTopicExemplars provides pedagogical research angles and learning roadmaps", () => {
+    const researchGuide = getResearchTopicExemplars("روش مطالعه ریاضی برای دانش‌آموزان ضعیف");
+    expect(researchGuide).toBeTruthy();
+    expect(researchGuide).toContain("رهنمودهای پژوهشی و سرفصل‌های مکمل");
+    expect(researchGuide).toContain("مبحث مرتبط:");
   });
 });

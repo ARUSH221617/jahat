@@ -3,17 +3,13 @@ import { runBlogTaskWithMetrics } from "@/lib/ai/task-router";
 import { WorkflowContext } from "../orchestrator/context";
 import { StepResult } from "../orchestrator/step-contract";
 import { SearchIntentResult } from "../intent/analyzer";
-import {
-  extractKeywords,
-  findRelatedTopicClusters,
-  getSuggestedClusterLinks,
-  SuggestedClusterLink,
-} from "./topic-dataset";
+import { extractKeywords } from "./topic-dataset";
+import { guardAgainst404Links } from "./broken-link-guard";
 
 export interface MentionPlacement {
   title: string;
   url: string;
-  type: "course" | "product" | "post" | "topic_cluster";
+  type: "course" | "product" | "post";
   anchorText: string;
   intentFitScore: number;
   relationType?: "pillar" | "sibling" | "prerequisite" | "follow_up" | "deep_dive" | "commercial";
@@ -22,13 +18,14 @@ export interface MentionPlacement {
 export interface SmartMentionResult {
   linkedContent: string;
   placedMentions: MentionPlacement[];
+  healed404LinksCount?: number;
 }
 
 export interface ScoredCandidate {
   id: string;
   title: string;
   url: string;
-  type: "course" | "product" | "post" | "topic_cluster";
+  type: "course" | "product" | "post";
   description: string;
   category?: string;
   relevanceScore: number;
@@ -93,7 +90,7 @@ function evaluateRelevance(
  * Determines intent-fit score depending on search intent and user journey stage
  */
 function evaluateIntentFit(
-  type: "course" | "product" | "post" | "topic_cluster",
+  type: "course" | "product" | "post",
   intent?: SearchIntentResult
 ): number {
   const primary = intent?.primaryIntent || "INFORMATIONAL";
@@ -107,7 +104,7 @@ function evaluateIntentFit(
     return 0.50; // awareness / general informational
   }
 
-  // Blog posts & topic cluster guides
+  // Published Blog posts
   if (primary === "INFORMATIONAL" || primary === "TUTORIAL" || primary === "DEFINITION") {
     return 0.95;
   }
@@ -117,6 +114,12 @@ function evaluateIntentFit(
   return 0.75;
 }
 
+/**
+ * Autonomous Smart Linker Agent
+ * Fetches real published blogs, courses, and products from the database,
+ * scores their semantic and intent fit, places contextual internal links,
+ * and passes the result through the 404 Broken Link Guard.
+ */
 export async function placeSmartMentions(
   context: WorkflowContext,
   input: {
@@ -130,13 +133,13 @@ export async function placeSmartMentions(
 ): Promise<StepResult<SmartMentionResult>> {
   await context.emitProgress(
     10,
-    "بازیابی جامع کاتالوگ دوره‌ها، مقالات منتشرشده و کلاسترهای موضوعی..."
+    "بازیابی جامع کاتالوگ دوره‌ها و مقالات منتشرشده موجود در پایگاه داده..."
   );
 
   const articleTokens = extractKeywords(input.content.slice(0, 3000));
   const topicTokens = extractKeywords(`${input.topic} ${input.primaryKeyword || ""} ${input.title || ""}`);
 
-  // 1. Fetch DB Courses & Products
+  // 1. Fetch Real Existing DB Entities (Only Published Posts, Active Courses, Active Products)
   const [courses, products, publishedPosts, performanceRecords] = await Promise.all([
     db.course.findMany({
       select: {
@@ -146,18 +149,18 @@ export async function placeSmartMentions(
         grade: { select: { name: true, slug: true } },
         product: { select: { id: true, title: true, slug: true, description: true, price: true } },
       },
-      take: 12,
+      take: 20,
     }),
     db.product.findMany({
       where: { type: { not: "COURSE" } },
       select: { id: true, title: true, slug: true, description: true, price: true, type: true },
-      take: 8,
+      take: 12,
     }),
     db.post.findMany({
       where: { published: true },
-      select: { id: true, title: true, slug: true, excerpt: true },
+      select: { id: true, title: true, slug: true, excerpt: true, metaTitle: true },
       orderBy: { createdAt: "desc" },
-      take: 10,
+      take: 50,
     }),
     db.contentPerformance.findMany({
       select: { postId: true, ctr: true, conversions: true, clicks: true, pageViews: true },
@@ -177,15 +180,7 @@ export async function placeSmartMentions(
     });
   }
 
-  // 2. Fetch Topic Dataset Clusters
-  const relatedClusters = findRelatedTopicClusters(input.topic, input.primaryKeyword, 5);
-  const clusterLinks: SuggestedClusterLink[] = getSuggestedClusterLinks({
-    topic: input.topic,
-    primaryKeyword: input.primaryKeyword,
-    limit: 4,
-  });
-
-  // 3. Assemble and Score Candidates
+  // 2. Assemble and Score Candidates strictly from Real Existing DB records
   const candidates: ScoredCandidate[] = [];
 
   // Courses
@@ -222,7 +217,7 @@ export async function placeSmartMentions(
     });
   }
 
-  // Products (Books, etc.)
+  // Products (Books, Tools, etc.)
   for (const p of products) {
     const candidateTokens = extractKeywords(`${p.title} ${p.description || ""} ${p.type}`);
     const relevance = evaluateRelevance(candidateTokens, articleTokens, topicTokens);
@@ -251,12 +246,13 @@ export async function placeSmartMentions(
     });
   }
 
-  // Published Posts
+  // Real Published Blog Posts
   for (const p of publishedPosts) {
-    // Avoid self-link if title matches exactly
+    // Avoid self-link if title matches current topic
     if (p.title.trim().toLowerCase() === input.topic.trim().toLowerCase()) continue;
+    if (input.title && p.title.trim().toLowerCase() === input.title.trim().toLowerCase()) continue;
 
-    const candidateTokens = extractKeywords(`${p.title} ${p.excerpt || ""}`);
+    const candidateTokens = extractKeywords(`${p.title} ${p.excerpt || ""} ${p.metaTitle || ""}`);
     const relevance = evaluateRelevance(candidateTokens, articleTokens, topicTokens);
     const intentFit = evaluateIntentFit("post", input.intent);
     const perf = performanceMap.get(p.id) || { ctr: 0.06, convRate: 0.01 };
@@ -266,123 +262,99 @@ export async function placeSmartMentions(
       intentFit,
       ctr: perf.ctr,
       conversionRate: perf.convRate,
-      spamRisk: 0.0,
+      spamRisk: relevance < 0.2 ? 0.3 : 0.0,
     });
 
-    candidates.push({
-      id: p.id,
-      title: p.title,
-      url: `/blog/${p.slug}`,
-      type: "post",
-      description: p.excerpt || p.title,
-      category: "مقالات وبلاگ",
-      relevanceScore: relevance,
-      intentFitScore: intentFit,
-      ctr: perf.ctr,
-      conversionRate: perf.convRate,
-      finalScore,
-      relationType: "sibling",
-    });
-  }
-
-  // Topic Dataset Clusters
-  for (const cl of clusterLinks) {
-    const match = relatedClusters.find((rc) => rc.cluster.topicNumber === cl.topicNumber);
-    const relevance = match ? match.relevanceScore : 0.6;
-    const intentFit = evaluateIntentFit("topic_cluster", input.intent);
-
-    const finalScore = calculateMentionScore({
-      relevance,
-      intentFit,
-      ctr: 0.09,
-      conversionRate: 0.03,
-      spamRisk: 0.0,
-    });
-
-    candidates.push({
-      id: `tc_${cl.topicNumber}`,
-      title: cl.title,
-      url: cl.url,
-      type: "topic_cluster",
-      description: `مبحث آموزشی مرتبط: ${cl.title} (${cl.categoryFa}) - عنوان پیشنهادی: ${cl.anchorText}`,
-      category: cl.categoryFa,
-      relevanceScore: relevance,
-      intentFitScore: intentFit,
-      ctr: 0.09,
-      conversionRate: 0.03,
-      finalScore,
-      relationType: cl.relationType,
-    });
+    // Only consider posts with some basic relevance
+    if (relevance >= 0.15) {
+      candidates.push({
+        id: p.id,
+        title: p.title,
+        url: `/blog/${p.slug}`,
+        type: "post",
+        description: p.excerpt || p.title,
+        category: "مقالات وبلاگ",
+        relevanceScore: relevance,
+        intentFitScore: intentFit,
+        ctr: perf.ctr,
+        conversionRate: perf.convRate,
+        finalScore,
+        relationType: "sibling",
+      });
+    }
   }
 
   // Sort candidates by final score
   candidates.sort((a, b) => b.finalScore - a.finalScore);
 
-  // Top course/product candidates & top topic cluster/post candidates
   const topCommercial = candidates.filter((c) => c.type === "course" || c.type === "product").slice(0, 4);
-  const topClusterAndPosts = candidates.filter((c) => c.type === "topic_cluster" || c.type === "post").slice(0, 5);
+  const topPublishedPosts = candidates.filter((c) => c.type === "post").slice(0, 5);
 
   await context.emitProgress(
     40,
-    `رتبه‌بندی ${candidates.length} کاندیدا بر اساس شباهت معنایی، هدف جستجو (${input.intent?.primaryIntent || "INFORMATIONAL"}) و کلاسترهای پایه‌ای...`
+    `تطبیق هوشمند ${publishedPosts.length} مقاله منتشرشده و ${courses.length} دوره فعال در پایگاه داده...`
   );
+
+  // If no candidates exist in DB, return original content cleanly
+  if (topCommercial.length === 0 && topPublishedPosts.length === 0) {
+    return {
+      output: { linkedContent: input.content, placedMentions: [] },
+      metrics: { model: "system/no-candidates", inputTokens: 0, outputTokens: 0, cost: 0 },
+    };
+  }
 
   const commercialCatalogStr = topCommercial.length > 0
     ? topCommercial
         .map(
           (c) =>
-            `- [${c.type.toUpperCase()}] "${c.title}" -> Link: "${c.url}" (امتیاز تناسب: ${c.finalScore}, توضیحات: ${c.description.slice(0, 100)})`
+            `- [${c.type.toUpperCase()}] "${c.title}" -> Verified DB URL: "${c.url}" (خلاصه: ${c.description.slice(0, 100)})`
         )
         .join("\n")
-    : "هیچ دوره یا محصول مستقیمی برای این تاپیک موجود نیست.";
+    : "هیچ دوره یا محصول مستقیمی موجود نیست.";
 
-  const clusterCatalogStr = topClusterAndPosts.length > 0
-    ? topClusterAndPosts
+  const publishedBlogCatalogStr = topPublishedPosts.length > 0
+    ? topPublishedPosts
         .map(
           (c) =>
-            `- [INTERNAL_${c.relationType.toUpperCase()}] "${c.title}" -> Link: "${c.url}" (دسته‌بندی: ${c.category || "آموزشی"}, توضیحات: ${c.description.slice(0, 120)})`
+            `- [EXISTING_BLOG_POST] "${c.title}" -> Verified DB URL: "${c.url}" (خلاصه: ${c.description.slice(0, 120)})`
         )
         .join("\n")
-    : "مباحث تکمیلی پیش‌فرض در دسترس است.";
+    : "هیچ مقاله منتشرشده مرتبطی در پایگاه داده یافت نشد.";
 
-  const prompt = `You are a conversion-aware UX copywriter and topic-cluster internal linking strategist for Jahat (پلتفرم آموزشی جهت).
-Your mission is to enrich this educational article by integrating highly relevant contextual internal links, topic cluster connections, and course recommendations.
+  const prompt = `You are a conversion-aware UX copywriter and internal linking strategist for Jahat educational institute (پلتفرم آموزشی جهت).
+Your mission is to enrich this educational article by integrating highly relevant internal links to ALREADY PUBLISHED blog posts and active courses.
 
 Search Intent: ${input.intent?.primaryIntent || "INFORMATIONAL"}
-Journey Stage: ${input.intent?.journeyStage || "consideration"}
 Target Topic: ${input.topic}
 Primary Keyword: ${input.primaryKeyword || input.topic}
 
 ---
-### Available Candidates (Ranked by Relevance & Conversion Score):
+### Real Existing Database Entities (STRICTLY USE ONLY THESE VERIFIED URLS):
 
-**1. Jahat Courses & Products (Commercial Recommendations):**
+**1. Jahat Active Courses & Products:**
 ${commercialCatalogStr}
 
-**2. Related Topic Clusters & Supplementary Articles (Topical Authority & Silo Links):**
-${clusterCatalogStr}
+**2. Real Existing Published Blog Posts:**
+${publishedBlogCatalogStr}
 
 ---
-### STRICT LINKING RULES:
-1. **Relevance is Absolute**: Never insert a link that feels forced, disconnected, or spammy.
-2. **Diverse Link Formats**:
-   - **Inline Contextual Anchors**: Integrate 1 to 3 natural Persian markdown links \`[متن انکر کاملاً مفهومی و روان](url)\` directly inside paragraphs where most relevant.
-   - **Rich Course Callout (Optional - Max 1)**: If a course matches the topic well, insert a neat recommendation callout:
+### ABSOLUTE RULES AGAINST 404 BROKEN LINKS:
+1. **STRICT DB GROUNDING**: NEVER invent, guess, or hallucinate URLs or slugs. You MUST ONLY use the exact "Verified DB URL" paths provided in the lists above.
+2. **NO HYPOTHETICAL LINKS**: If no relevant existing post or course exists for a specific sentence, do NOT link it.
+3. **Link Formats**:
+   - **Inline Contextual Anchors**: Integrate 1 to 3 natural Persian markdown links \`[متن انکر روان و مرتبط](verified_url)\` directly inside paragraphs where contextually valuable.
+   - **Rich Course Callout (Optional - Max 1)**: If a course is highly relevant, you may add:
      \`\`\`markdown
      :::tip[دوره آموزشی پیشنهادی مرتبط]
-     برای یادگیری گام‌به‌گام و تسلط بر این مبحث، سرفصل‌های **[نام دوره](url)** را در جهت مشاهده کنید.
+     برای یادگیری گام‌به‌گام و تسلط بر این مبحث، سرفصل‌های **[نام دوره](verified_url)** را در جهت مشاهده کنید.
      :::
      \`\`\`
-   - **Related Reading Box (Optional - Max 1)**: For supplementary cluster topics, you may insert an informative reading box:
+   - **Related Reading Box (Optional - Max 1)**: Only if 1 or more REAL published posts exist:
      \`\`\`markdown
-     :::info[مطالعه بیشتر و مباحث مکمل]
-     - [عنوان مقاله یا مبحث اول](url)
-     - [عنوان مقاله یا مبحث دوم](url)
+     :::info[مطالعه بیشتر و مباحث مرتبط]
+     - [عنوان مقاله موجود](verified_url)
+     :::
      \`\`\`
-3. **Density Constraints**:
-   - Total max 1-2 course links.
-   - Total max 2-3 internal topic cluster links.
-   - At least 200 words spacing between callouts.
 4. **CRITICAL INTEGRITY**:
    - Preserve ALL \`\`\`mermaid diagrams, \`\`\`math blocks ($...$), GFM tables, and code blocks COMPLETELY UNTOUCHED.
    - Do NOT backslash-escape brackets or colons.
@@ -397,15 +369,15 @@ Respond STRICTLY with a JSON object:
 {
   "placedMentions": [
     {
-      "title": "عنوان دوره یا مبحث",
-      "url": "/courses/example or /blog/example",
-      "type": "course" or "product" or "post" or "topic_cluster",
+      "title": "Exact Title from list",
+      "url": "Exact Verified URL from list",
+      "type": "course" or "product" or "post",
       "anchorText": "متن انکر استفاده شده در متن",
       "intentFitScore": 0.95,
-      "relationType": "commercial" or "pillar" or "sibling" or "prerequisite"
+      "relationType": "commercial" or "sibling"
     }
   ],
-  "linkedContent": "The full enriched markdown article content with all links and callouts integrated."
+  "linkedContent": "The full enriched markdown article content with verified links integrated."
 }`;
 
   const result = await runBlogTaskWithMetrics({
@@ -431,32 +403,29 @@ Respond STRICTLY with a JSON object:
       placedMentions = Array.isArray(parsed.placedMentions) ? parsed.placedMentions : [];
     }
   } catch (e) {
-    // If JSON parsing fails, retain original content with fallback cluster box
+    // If JSON parsing fails, retain original content
   }
 
-  // Fallback: If no links were placed by LLM and we have high-scoring candidates, inject a clean bottom cluster box
-  if (placedMentions.length === 0 && topClusterAndPosts.length > 0) {
-    const selected = topClusterAndPosts.slice(0, 2);
-    const linksList = selected.map((s) => `- [${s.title}](${s.url})`).join("\n");
-    const readingBox = `\n\n:::info[مطالعه بیشتر و سرفصل‌های مکمل]\n${linksList}\n:::\n`;
-    linkedContent = linkedContent + readingBox;
-    placedMentions = selected.map((s) => ({
-      title: s.title,
-      url: s.url,
-      type: s.type,
-      anchorText: s.title,
-      intentFitScore: s.intentFitScore,
-      relationType: s.relationType,
-    }));
-  }
+  // 3. Run Broken Link & 404 Guard to strictly sanitize against any 404 links
+  await context.emitProgress(80, "راستی‌آزمایی پیوندهای داخلی در برابر خطای ۴۰۴...");
+  const guardResult = await guardAgainst404Links(linkedContent);
+  linkedContent = guardResult.sanitizedContent;
+
+  // Filter placed mentions to only verified valid links
+  const validUrlSet = new Set(guardResult.validLinks.map((vl) => vl.url.toLowerCase()));
+  placedMentions = placedMentions.filter((pm) => validUrlSet.has(pm.url.toLowerCase()));
 
   await context.emitProgress(
     100,
-    `لینک‌سازی هوشمند و کلاستربندی انجام شد: ${placedMentions.length} پیوند معنایی و سرفصل مکمل درج گردید.`
+    `لینک‌سازی هوشمند تکمیل شد: ${guardResult.validLinksCount} پیوند واقعی تایید گردید (${guardResult.removed404LinksCount} لینک نامعتبر حذف شد).`
   );
 
   return {
-    output: { linkedContent, placedMentions },
+    output: {
+      linkedContent,
+      placedMentions,
+      healed404LinksCount: guardResult.removed404LinksCount,
+    },
     metrics: {
       model: result.model,
       inputTokens: result.inputTokens,
