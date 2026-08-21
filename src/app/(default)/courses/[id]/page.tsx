@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AddToCartButton } from "@/components/add-to-cart-button";
 import { GlassVideoPlayer } from "@/components/ui/glass-video-player";
+import { MDXRenderer } from "@/components/mdx/MDXRenderer";
 import { useToast } from "@/hooks/use-toast";
 import {
   Clock,
@@ -472,8 +473,8 @@ export default function CourseDetailsPage() {
     : [];
   const gallery = Array.isArray(course.gallery)
     ? course.gallery.filter(
-        (img) => typeof img === "string" && img.trim() !== "",
-      )
+      (img) => typeof img === "string" && img.trim() !== "",
+    )
     : [];
   const chapters = Array.isArray(course.chapters)
     ? course.chapters.filter((ch) => ch && ch.title)
@@ -483,12 +484,12 @@ export default function CourseDetailsPage() {
   // Build unified media items (Video + Images)
   type MediaItem =
     | {
-        type: "video";
-        src: string;
-        poster?: string;
-        title: string;
-        label: string;
-      }
+      type: "video";
+      src: string;
+      poster?: string;
+      title: string;
+      label: string;
+    }
     | { type: "image"; src: string; title: string; label: string };
 
   const mediaList: MediaItem[] = [];
@@ -562,14 +563,12 @@ export default function CourseDetailsPage() {
 
         {/* Hero Section */}
         <section
-          className={`grid grid-cols-1 ${
-            hasMedia ? "lg:grid-cols-12" : ""
-          } gap-8 lg:gap-12 mb-16 items-start`}
+          className={`grid grid-cols-1 ${hasMedia ? "lg:grid-cols-12" : ""
+            } gap-8 lg:gap-12 mb-16 items-start`}
         >
           <div
-            className={`${
-              hasMedia ? "lg:col-span-6" : "max-w-3xl"
-            } flex flex-col justify-center text-right order-2 lg:order-1`}
+            className={`${hasMedia ? "lg:col-span-6" : "max-w-3xl"
+              } flex flex-col justify-center text-right order-2 lg:order-1`}
           >
             <h1 className="text-3xl lg:text-4xl font-extrabold text-[#1a237e] mb-3 leading-tight">
               {course.title}
@@ -666,10 +665,6 @@ export default function CourseDetailsPage() {
                     className="w-full h-full object-cover"
                     fallbackText={course.title}
                   />
-                  <div className="absolute top-3 right-3 bg-black/60 backdrop-blur-md px-3 py-1 rounded-full text-white text-xs flex items-center gap-1.5 border border-white/15 shadow-md select-none">
-                    <ImageIcon className="w-3.5 h-3.5 text-emerald-400" />
-                    <span>تصویر</span>
-                  </div>
                 </div>
               ) : null}
 
@@ -685,11 +680,10 @@ export default function CourseDetailsPage() {
                       <div
                         key={idx}
                         onClick={() => setSelectedMediaIdx(idx)}
-                        className={`rounded-2xl overflow-hidden cursor-pointer transition-all duration-200 aspect-video relative group border-2 shadow-sm bg-slate-900 ${
-                          isSelected
+                        className={`rounded-2xl overflow-hidden cursor-pointer transition-all duration-200 aspect-video relative group border-2 shadow-sm bg-slate-900 ${isSelected
                             ? "border-[#2b3990] ring-2 ring-[#2b3990]/30 scale-[1.02] shadow-md opacity-100"
                             : "border-transparent opacity-75 hover:opacity-100 hover:scale-[1.01]"
-                        }`}
+                          }`}
                       >
                         {item.type === "video" ? (
                           <>
@@ -789,11 +783,10 @@ export default function CourseDetailsPage() {
           <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 mb-16">
             {chapters.length > 0 && (
               <div
-                className={`${
-                  hasTargetAudience || hasInstructor
+                className={`${hasTargetAudience || hasInstructor
                     ? "lg:col-span-7"
                     : "lg:col-span-12"
-                } rounded-3xl p-8 bg-[#00a99d] text-white`}
+                  } rounded-3xl p-8 bg-[#00a99d] text-white`}
               >
                 <h3 className="text-xl font-bold text-white mb-8 text-right">
                   سرفصل‌های دوره
@@ -819,9 +812,8 @@ export default function CourseDetailsPage() {
                           </span>
                           {hasLessons && (
                             <ChevronDown
-                              className={`w-5 h-5 text-white transition-transform ${
-                                isOpen ? "rotate-180" : ""
-                              }`}
+                              className={`w-5 h-5 text-white transition-transform ${isOpen ? "rotate-180" : ""
+                                }`}
                             />
                           )}
                         </div>
@@ -849,21 +841,17 @@ export default function CourseDetailsPage() {
 
             {(hasTargetAudience || hasInstructor) && (
               <div
-                className={`${
-                  chapters.length > 0 ? "lg:col-span-5" : "lg:col-span-12"
-                } space-y-6`}
+                className={`${chapters.length > 0 ? "lg:col-span-5" : "lg:col-span-12"
+                  } space-y-6`}
               >
                 {hasTargetAudience && (
                   <div className="text-white p-8 rounded-3xl relative overflow-hidden bg-[#fbb03b]">
                     <h3 className="text-xl font-bold text-white mb-6 text-right">
                       این دوره مناسب چه کسانی است؟
                     </h3>
-                    <div
-                      className="text-sm opacity-90 leading-relaxed"
-                      dangerouslySetInnerHTML={{
-                        __html: course.targetAudience!,
-                      }}
-                    />
+                    <div className="prose prose-invert prose-sm max-w-none break-words min-w-0 text-white/95 leading-relaxed">
+                      <MDXRenderer content={course.targetAudience!} />
+                    </div>
                   </div>
                 )}
 
@@ -909,10 +897,9 @@ export default function CourseDetailsPage() {
             <h2 className="mb-8 text-3xl font-bold text-slate-900">
               درباره دوره {course.title}
             </h2>
-            <div
-              className="text-slate-700 leading-relaxed space-y-4"
-              dangerouslySetInnerHTML={{ __html: course.description }}
-            />
+            <div className="prose prose-lg dark:prose-invert max-w-none break-words min-w-0 overflow-x-auto text-slate-700 leading-relaxed">
+              <MDXRenderer content={course.description} />
+            </div>
           </section>
         )}
 
@@ -972,11 +959,10 @@ export default function CourseDetailsPage() {
                                     return (
                                       <Star
                                         key={index}
-                                        className={`h-3.5 w-3.5 ${
-                                          isFilled
+                                        className={`h-3.5 w-3.5 ${isFilled
                                             ? "fill-yellow-400 text-yellow-400"
                                             : "text-gray-300"
-                                        }`}
+                                          }`}
                                       />
                                     );
                                   })}
@@ -1010,9 +996,9 @@ export default function CourseDetailsPage() {
                           <span className="text-xl font-bold text-slate-900">
                             {course.rating
                               ? `${Math.min(
-                                  100,
-                                  Math.round((course.rating / 5) * 100),
-                                )}%`
+                                100,
+                                Math.round((course.rating / 5) * 100),
+                              )}%`
                               : "95%"}
                           </span>
                           <CheckCircle2 className="h-6 w-6 text-emerald-600" />
@@ -1024,9 +1010,9 @@ export default function CourseDetailsPage() {
                           style={{
                             width: course.rating
                               ? `${Math.min(
-                                  100,
-                                  Math.round((course.rating / 5) * 100),
-                                )}%`
+                                100,
+                                Math.round((course.rating / 5) * 100),
+                              )}%`
                               : "95%",
                           }}
                         />
@@ -1044,9 +1030,9 @@ export default function CourseDetailsPage() {
                           <span className="text-xl font-bold text-slate-900">
                             {course.rating
                               ? `${Math.min(
-                                  100,
-                                  Math.round((course.rating / 5) * 98),
-                                )}%`
+                                100,
+                                Math.round((course.rating / 5) * 98),
+                              )}%`
                               : "90%"}
                           </span>
                           <ThumbsUp className="h-6 w-6 text-orange-500" />
@@ -1058,9 +1044,9 @@ export default function CourseDetailsPage() {
                           style={{
                             width: course.rating
                               ? `${Math.min(
-                                  100,
-                                  Math.round((course.rating / 5) * 98),
-                                )}%`
+                                100,
+                                Math.round((course.rating / 5) * 98),
+                              )}%`
                               : "90%",
                           }}
                         />
@@ -1134,11 +1120,10 @@ export default function CourseDetailsPage() {
                         className="transition-transform hover:scale-110 focus:outline-none"
                       >
                         <Star
-                          className={`h-5 w-5 ${
-                            star <= commentRating
+                          className={`h-5 w-5 ${star <= commentRating
                               ? "fill-yellow-400 text-yellow-400"
                               : "text-gray-300"
-                          }`}
+                            }`}
                         />
                       </button>
                     ))}
@@ -1271,11 +1256,10 @@ export default function CourseDetailsPage() {
                               {[...Array(5)].map((_, i) => (
                                 <Star
                                   key={i}
-                                  className={`h-3.5 w-3.5 ${
-                                    i < (comment.rating || 0)
+                                  className={`h-3.5 w-3.5 ${i < (comment.rating || 0)
                                       ? "fill-yellow-400 text-yellow-400"
                                       : "text-gray-200"
-                                  }`}
+                                    }`}
                                 />
                               ))}
                             </div>
@@ -1288,11 +1272,10 @@ export default function CourseDetailsPage() {
                           <div className="flex items-center gap-4">
                             <button
                               onClick={() => handleVote(comment.id, "like")}
-                              className={`flex items-center gap-1 text-xs transition-colors ${
-                                reactionState.userVote === "like"
+                              className={`flex items-center gap-1 text-xs transition-colors ${reactionState.userVote === "like"
                                   ? "text-blue-600 font-bold"
                                   : "text-gray-400 hover:text-blue-600"
-                              }`}
+                                }`}
                             >
                               <ThumbsUp className="h-4 w-4" />
                               <span>
@@ -1301,11 +1284,10 @@ export default function CourseDetailsPage() {
                             </button>
                             <button
                               onClick={() => handleVote(comment.id, "dislike")}
-                              className={`flex items-center gap-1 text-xs transition-colors ${
-                                reactionState.userVote === "dislike"
+                              className={`flex items-center gap-1 text-xs transition-colors ${reactionState.userVote === "dislike"
                                   ? "text-pink-500 font-bold"
                                   : "text-gray-400 hover:text-pink-500"
-                              }`}
+                                }`}
                             >
                               <ThumbsDown className="h-4 w-4" />
                               <span>

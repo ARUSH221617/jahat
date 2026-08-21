@@ -53,11 +53,12 @@ const Navigation = ({ mode }: NavigationProps) => {
   const { unreadCount } = useNotificationStream(session?.user?.id);
   const pathname = usePathname();
 
-  // Auto-detect dark mode for courses and products routes unless explicitly set
+  // Auto-detect dark mode only for routes with dark hero backgrounds (e.g. /courses catalog)
+  // Single course pages (/courses/[id]) have a white hero background, so they use light mode navigation
   const isDarkMode =
     mode === "dark" ||
     (!mode &&
-      (pathname?.startsWith("/courses") || pathname?.startsWith("/products")));
+      (pathname === "/courses" || pathname === "/products"));
 
   useEffect(() => {
     const handleScroll = () => {
