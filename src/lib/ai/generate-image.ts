@@ -5,10 +5,10 @@ import { s3Put } from "@/lib/s3-storage";
 export const generateImageSchema = z.object({
   prompt: z.string().describe("The prompt to generate the image from."),
   n: z.number().optional().default(1),
-  size: z.string().optional().default("auto"),
-  quality: z.string().optional().default("auto"),
-  background: z.string().optional().default("auto"),
-  imageDetail: z.string().optional().default("high"),
+  size: z.string().optional().default("1792x1024"),
+  quality: z.string().optional().default("standard"),
+  background: z.string().optional(),
+  imageDetail: z.string().optional(),
   outputFormat: z.string().optional().default("png"),
 });
 
@@ -77,9 +77,9 @@ async function extractAndPersistImageUrl(data: any): Promise<string | null> {
   if (data.choices && Array.isArray(data.choices) && data.choices[0]?.message?.content) {
     const content = String(data.choices[0].message.content).trim();
     const mdMatch = content.match(/!\[.*?\]\((https?:\/\/[^\s\)]+)\)/);
-    if (mdMatch) return mdMatch[1];
+    if (mdMatch) return handleUrlOrBase64(mdMatch[1]);
     const urlMatch = content.match(/https?:\/\/[^\s"'<>\)]+/);
-    if (urlMatch) return urlMatch[0];
+    if (urlMatch) return handleUrlOrBase64(urlMatch[0]);
   }
 
   return null;
@@ -88,8 +88,27 @@ async function extractAndPersistImageUrl(data: any): Promise<string | null> {
 async function handleUrlOrBase64(value: string): Promise<string> {
   const cleanVal = value.trim();
 
-  // If already a valid http/https URL, return it
+  // If already a valid http/https URL
   if (cleanVal.startsWith("http://") || cleanVal.startsWith("https://")) {
+    // If it is an external temporary URL (e.g. from OpenAI / 9Router / Replicate), persist it to S3
+    if (
+      !cleanVal.includes("placeholder") &&
+      !cleanVal.includes("placehold.co") &&
+      !cleanVal.includes("storage.jahatedu.ir")
+    ) {
+      try {
+        const fetchRes = await fetch(cleanVal, { signal: AbortSignal.timeout(10000) });
+        if (fetchRes && fetchRes.ok && typeof fetchRes.arrayBuffer === "function") {
+          const arrayBuf = await fetchRes.arrayBuffer();
+          const buffer = Buffer.from(arrayBuf);
+          const filename = `hero-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.png`;
+          const upload = await s3Put(filename, buffer, { contentType: "image/png" });
+          if (upload?.url) return upload.url;
+        }
+      } catch (err) {
+        console.warn("[generateImage] Failed to persist remote image URL to S3, using remote URL:", err);
+      }
+    }
     return cleanVal;
   }
 
@@ -122,48 +141,80 @@ async function handleUrlOrBase64(value: string): Promise<string> {
   return cleanVal;
 }
 
+// Cache discovered 9Router image models for 10 minutes
+let discoveredImageModelsCache: { models: string[]; timestamp: number } | null = null;
+
+async function discover9RouterImageModels(baseUrl: string, apiKey?: string): Promise<string[]> {
+  const now = Date.now();
+  if (discoveredImageModelsCache && now - discoveredImageModelsCache.timestamp < 10 * 60 * 1000) {
+    return discoveredImageModelsCache.models;
+  }
+
+  try {
+    const url = `${baseUrl}/models/image`;
+    const res = await fetch(url, {
+      headers: {
+        ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
+      },
+      signal: AbortSignal.timeout(4000),
+    });
+
+    if (res.ok) {
+      const data = await res.json();
+      if (data?.data && Array.isArray(data.data)) {
+        const models = data.data.map((m: any) => m.id || m.name).filter(Boolean);
+        if (models.length > 0) {
+          discoveredImageModelsCache = { models, timestamp: now };
+          return models;
+        }
+      }
+    }
+  } catch (err) {
+    // Discovery failed, ignore and fall back to static candidates
+  }
+
+  return [];
+}
+
 export async function generateImage(optionsOrPrompt: string | GenerateImageOptions): Promise<string> {
   const opts: GenerateImageOptions = typeof optionsOrPrompt === "string"
     ? { prompt: optionsOrPrompt }
     : optionsOrPrompt;
 
-  // Enforce 16:9 widescreen composition and strictly no-text keywords in prompt if not already present
-  let enhancedPrompt = opts.prompt.trim();
+  // 1. Strip meta-prompt persona and clean instructions
+  let enhancedPrompt = opts.prompt
+    .replace(/^(?:You are an?|Act as an?|System Prompt:)[^\n]*\n+/gi, "")
+    .replace(/^(?:Create a stunning|Write a prompt for|Generate an image for)[^\n]*\n+/gi, "")
+    .trim();
+
   const lowerPrompt = enhancedPrompt.toLowerCase();
   const additions: string[] = [];
 
   if (!lowerPrompt.includes("16:9") && !lowerPrompt.includes("widescreen") && !lowerPrompt.includes("aspect ratio")) {
-    additions.push("wide horizontal composition, 16:9 aspect ratio, widescreen blog layout");
+    additions.push("16:9 widescreen aspect ratio, wide horizontal composition");
   }
   if (!lowerPrompt.includes("no text") && !lowerPrompt.includes("no typography")) {
-    additions.push("strictly no text, no words, no letters, no labels, no typography, no watermarks, pure clean visual render");
+    additions.push("strictly no text, no words, no letters, no labels, no typography, no watermarks, pure clean visual 3D render");
   }
   if (additions.length > 0) {
     enhancedPrompt += `, ${additions.join(", ")}`;
   }
 
-  // 1. Get model routing config for image_gen
+  // 2. Get model routing config for image_gen
   const routingConfig = await db.modelRoutingConfig.findUnique({
     where: { taskName: "image_gen" },
   });
 
-  const configuredPrimary = routingConfig?.primaryModelName || "ag/gemini-3.1-flash-image";
+  const configuredPrimary = routingConfig?.primaryModelName;
   const configuredFallbacks = routingConfig?.fallbackModels || [];
-  
-  // Standard fallback models for image generation across modern AI providers
-  const defaultImageModelFallbacks = [
+
+  // Top standard AI image generation models across 9Router, OpenAI, and Replicate
+  const standardImageModels = [
     "ag/gemini-3.1-flash-image",
-    "dall-e-3",
-    "flux",
-    "black-forest-labs/flux-1-schnell",
-    "stabilityai/stable-diffusion-3-medium",
+    "gemini/gemini-3-pro-image-preview",
   ];
 
-  const modelCandidates = Array.from(
-    new Set([configuredPrimary, ...configuredFallbacks, ...defaultImageModelFallbacks])
-  );
-
-  // 2. Fetch Active Providers (prioritize 9Router, fallback to others)
+  // 3. Fetch Active Providers
   const providers = await db.aIProvider.findMany({
     where: { isActive: true },
   });
@@ -189,10 +240,24 @@ export async function generateImage(optionsOrPrompt: string | GenerateImageOptio
     const baseUrl = (provider.baseUrl || "http://ai-router.jahatedu.ir/v1").replace(/\/+$/, "");
     const apiKey = provider.apiKey || "";
 
+    // Dynamically discover image models from 9Router if available
+    const liveDiscoveredModels = await discover9RouterImageModels(baseUrl, apiKey);
+
+    const modelCandidates = Array.from(
+      new Set([
+        ...(configuredPrimary ? [configuredPrimary] : []),
+        ...liveDiscoveredModels,
+        ...configuredFallbacks,
+        ...standardImageModels,
+      ])
+    );
+
     for (const model of modelCandidates) {
+      // 1. Try 9Router / OpenAI /images/generations endpoint
       try {
         const url = `${baseUrl}/images/generations`;
 
+        // 9Router & OpenAI compliant payload (as verified via 9Router curl)
         const response = await fetch(url, {
           method: "POST",
           headers: {
@@ -211,24 +276,85 @@ export async function generateImage(optionsOrPrompt: string | GenerateImageOptio
           }),
         });
 
-        if (response.ok) {
+        // Check if raw binary was returned
+        const contentType = response?.headers?.get ? (response.headers.get("content-type") || "") : "";
+        if (response && response.ok && contentType.startsWith("image/")) {
+          const arrayBuf = await response.arrayBuffer();
+          const buffer = Buffer.from(arrayBuf);
+          const filename = `hero-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.png`;
+          const upload = await s3Put(filename, buffer, { contentType });
+          if (upload?.url) return upload.url;
+        }
+
+        if (response && response.ok) {
           const data = await response.json();
           const extractedUrl = await extractAndPersistImageUrl(data);
           if (extractedUrl && extractedUrl.trim().length > 0) {
             return extractedUrl;
           }
-        } else {
-          const errText = await response.text();
-          console.warn(`[generateImage] Provider '${provider.name}' Model '${model}' failed: HTTP ${response.status} - ${errText}`);
-          lastError = new Error(`HTTP ${response.status}: ${errText}`);
+        } else if (response && response.status === 400) {
+          // If standard OpenAI provider rejected extra 9Router fields, retry with minimal OpenAI format
+          const retryRes = await fetch(url, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
+            },
+            body: JSON.stringify({
+              model,
+              prompt: enhancedPrompt,
+              n: 1,
+              size: "1024x1024",
+            }),
+          });
+          if (retryRes && retryRes.ok) {
+            const data = await retryRes.json();
+            const extractedUrl = await extractAndPersistImageUrl(data);
+            if (extractedUrl && extractedUrl.trim().length > 0) {
+              return extractedUrl;
+            }
+          }
         }
       } catch (err: any) {
-        console.warn(`[generateImage] Error trying provider '${provider.name}' model '${model}':`, err.message);
+        lastError = err;
+      }
+
+      // 2. If endpoint was 404 or model is chat-based, try /chat/completions
+      try {
+        const chatUrl = `${baseUrl}/chat/completions`;
+        const chatResponse = await fetch(chatUrl, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
+          },
+          body: JSON.stringify({
+            model,
+            messages: [
+              {
+                role: "user",
+                content: `Generate an image for: ${enhancedPrompt}`,
+              },
+            ],
+          }),
+        });
+
+        if (chatResponse.ok) {
+          const chatData = await chatResponse.json();
+          const extractedUrl = await extractAndPersistImageUrl(chatData);
+          if (extractedUrl && extractedUrl.trim().length > 0) {
+            return extractedUrl;
+          }
+        }
+      } catch (err: any) {
         lastError = err;
       }
     }
   }
 
-  console.warn("All image models failed, falling back to placeholder:", lastError);
-  return `https://placehold.co/600x400?text=${encodeURIComponent(opts.prompt.substring(0, 20))}`;
+  const errorMessage =
+    lastError?.message ||
+    "تمام مدل‌ها و ارائه‌دهندگان هوش مصنوعی برای تولید تصویر با خطا مواجه شدند.";
+  console.error("[generateImage] All image models failed:", errorMessage);
+  throw new Error(`خطا در تولید تصویر: ${errorMessage}`);
 }

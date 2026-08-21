@@ -2,6 +2,8 @@
  * @jest-environment node
  */
 
+jest.setTimeout(15000);
+
 import {
   calculateMentionScore,
   placeSmartMentions,

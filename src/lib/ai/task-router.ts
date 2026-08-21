@@ -253,10 +253,8 @@ export async function runBlogTaskWithMetrics(
     const imageUrl = await generateImage({
       prompt,
       n: 1,
-      size: "auto",
-      quality: "auto",
-      background: "auto",
-      imageDetail: "high",
+      size: "1792x1024",
+      quality: "standard",
       outputFormat: "png",
     });
     return {

@@ -47,8 +47,8 @@ export async function executeWorkflowStep<TInput, TOutput>(
     }
   }
 
-  // Start step
-  await startStep(runId, stepKey);
+  // Start step with input logging
+  await startStep(runId, stepKey, undefined, input);
 
   const context = new WorkflowContext({ runId, stepKey, signal });
 

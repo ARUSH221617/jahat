@@ -19,6 +19,9 @@ export async function GET(
         steps: {
           orderBy: { order: "asc" },
         },
+        events: {
+          orderBy: { createdAt: "asc" },
+        },
         sources: {
           orderBy: { authorityScore: "desc" },
         },
@@ -36,9 +39,24 @@ export async function GET(
       return NextResponse.json({ error: "Run not found" }, { status: 404 });
     }
 
+    // Attach input payload from STEP_STARTED event to each step
+    const enrichedSteps = run.steps.map((step) => {
+      const startEvent = run.events.find(
+        (e) => e.stepKey === step.key && e.type === "STEP_STARTED"
+      );
+      const stepEvents = run.events.filter((e) => e.stepKey === step.key);
+      const input = (startEvent?.metadata as any)?.input ?? null;
+      return {
+        ...step,
+        input,
+        events: stepEvents,
+      };
+    });
+
     return NextResponse.json({
       run,
-      steps: run.steps,
+      steps: enrichedSteps,
+      events: run.events,
       sources: run.sources,
       claimVerifications: run.claimVerifications,
       qualityEvaluation: run.qualityEvaluations[0] || null,

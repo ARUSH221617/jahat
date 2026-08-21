@@ -11,12 +11,12 @@ jest.mock("@/lib/ai/task-router", () => ({
 }));
 
 jest.mock("@/lib/s3-storage", () => ({
-  s3Put: jest.fn().mockResolvedValue({
-    url: "https://storage.jahatedu.ir/persisted-image.png",
-    pathname: "persisted-image.png",
+  s3Put: jest.fn().mockImplementation(async (filename: string) => ({
+    url: `https://storage.jahatedu.ir/${filename}`,
+    pathname: filename,
     size: 1024,
     uploadedAt: new Date().toISOString(),
-  }),
+  })),
 }));
 
 jest.mock("@/lib/db", () => ({
@@ -28,7 +28,7 @@ jest.mock("@/lib/db", () => ({
       findUnique: jest.fn().mockResolvedValue({ value: "fa" }),
     },
     modelRoutingConfig: {
-      findUnique: jest.fn().mockResolvedValue({ primaryModelName: "ag/gemini-3.1-flash-image" }),
+      findUnique: jest.fn().mockResolvedValue({ primaryModelName: "dall-e-3" }),
     },
     aIProvider: {
       findMany: jest.fn().mockResolvedValue([
@@ -103,34 +103,53 @@ describe("Content Visual Enhancer and Image Generator", () => {
     expect(result.enhancedContent).toBe(content);
   });
 
-  it("generateImage parses standard OpenAI { data: [{ url }] } format", async () => {
-    (global.fetch as jest.Mock).mockResolvedValueOnce({
-      ok: true,
-      json: async () => ({
-        data: [{ url: "https://storage.jahatedu.ir/generated-visual.png" }],
-      }),
+  it("generateImage strips meta-prompt persona and parses standard OpenAI { data: [{ url }] } format", async () => {
+    (global.fetch as jest.Mock).mockImplementation(async (url: string) => {
+      if (url.includes("/models/image")) {
+        return {
+          ok: true,
+          json: async () => ({ data: [{ id: "dall-e-3" }] }),
+        };
+      }
+      return {
+        ok: true,
+        headers: { get: () => "application/json" },
+        json: async () => ({
+          data: [{ url: "https://storage.jahatedu.ir/generated-visual.png" }],
+        }),
+      };
     });
 
     const url = await generateImage({
-      prompt: "3D isometric modern mathematical workspace illustration",
+      prompt: "You are a visual design prompt engineer for Jahat.\nCreate a stunning 3D conceptual workspace render for mathematics.",
     });
 
     expect(url).toBe("https://storage.jahatedu.ir/generated-visual.png");
     const fetchCalls = (global.fetch as jest.Mock).mock.calls;
     expect(fetchCalls.length).toBeGreaterThan(0);
-    const requestBody = JSON.parse(fetchCalls[0][1].body);
-    const sentPrompt = requestBody.prompt.toLowerCase();
+    const genCall = fetchCalls.find((c) => c[0].includes("/images/generations"));
+    expect(genCall).toBeDefined();
+    const requestBody = JSON.parse(genCall[1].body);
+    const sentPrompt = requestBody.prompt;
 
-    expect(sentPrompt).toContain("16:9");
-    expect(sentPrompt).toContain("no text");
+    // Must NOT contain meta-prompt persona
+    expect(sentPrompt).not.toContain("You are a visual design prompt engineer");
+    expect(sentPrompt.toLowerCase()).toContain("16:9");
+    expect(sentPrompt.toLowerCase()).toContain("no text");
   });
 
   it("generateImage parses Stability/Replicate/direct image response formats", async () => {
-    (global.fetch as jest.Mock).mockResolvedValueOnce({
-      ok: true,
-      json: async () => ({
-        images: [{ url: "https://cdn.example.com/stability-output.png" }],
-      }),
+    (global.fetch as jest.Mock).mockImplementation(async (url: string) => {
+      if (url.includes("/models/image")) {
+        return { ok: true, json: async () => ({ data: [] }) };
+      }
+      return {
+        ok: true,
+        headers: { get: () => "application/json" },
+        json: async () => ({
+          images: [{ url: "https://cdn.example.com/stability-output.png" }],
+        }),
+      };
     });
 
     const url = await generateImage({
@@ -141,17 +160,38 @@ describe("Content Visual Enhancer and Image Generator", () => {
   });
 
   it("generateImage persists base64 data URIs to S3 and returns clean URL", async () => {
-    (global.fetch as jest.Mock).mockResolvedValueOnce({
-      ok: true,
-      json: async () => ({
-        data: [{ b64_json: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==" }],
-      }),
+    (global.fetch as jest.Mock).mockImplementation(async (url: string) => {
+      if (url.includes("/models/image")) {
+        return { ok: true, json: async () => ({ data: [] }) };
+      }
+      return {
+        ok: true,
+        headers: { get: () => "application/json" },
+        json: async () => ({
+          data: [{ b64_json: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==" }],
+        }),
+      };
     });
 
     const url = await generateImage({
       prompt: "Isometric icon",
     });
 
-    expect(url).toBe("https://storage.jahatedu.ir/persisted-image.png");
+    expect(url).toContain("https://storage.jahatedu.ir/hero-");
+  });
+
+  it("generateImage throws explicit error when all AI image models fail", async () => {
+    (global.fetch as jest.Mock).mockResolvedValue({
+      ok: false,
+      status: 500,
+      headers: { get: () => "text/plain" },
+      text: async () => "Internal AI provider error",
+    });
+
+    await expect(
+      generateImage({
+        prompt: "آموزش ریاضی هفتم",
+      })
+    ).rejects.toThrow("خطا در تولید تصویر");
   });
 });

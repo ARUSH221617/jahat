@@ -659,31 +659,65 @@ CRITICAL MDX WIDGET & SYNTAX RULES:
       stepKey: "hero_image",
       input: { topic: post.topic, primaryKeyword: post.primaryKeyword },
       fn: async (context, { topic, primaryKeyword }) => {
-        await context.emitProgress(40, "تولید تصویر شاخص افقی ۱۶:۹ بدون متن متنی...");
-        const defaultImagePrompt = `Premium 3D conceptual educational illustration for the Persian educational topic: "{{topic}}" (primary keyword: "{{primary_keyword}}"). Clean modern aesthetic with Jahat brand colors (deep navy #023047, vibrant sky cyan #219ebc, warm gold #ffb703). Visual metaphors, glowing conceptual shapes, modern desk studio render with soft depth of field. STRICTLY NO TEXT, no letters, no words, no typography, no watermark. 16:9 widescreen horizontal aspect ratio, cinematic blog banner composition.`;
-        const imagePreset = await getPresetPrompt("Image-Gen-Prompt", defaultImagePrompt);
-        let imagePrompt = compileTemplate(imagePreset, {
-          topic,
-          primary_keyword: primaryKeyword,
-        });
-        
-        // Strip any requested text strings
-        imagePrompt = imagePrompt.replace(/\b(?:with text|with title|labeled|written|typography|captioned|saying)\s*["'][^"']*["']/gi, "");
-        
-        const additions: string[] = [];
-        if (!imagePrompt.toLowerCase().includes("16:9") && !imagePrompt.toLowerCase().includes("widescreen")) {
-          additions.push("16:9 widescreen aspect ratio, horizontal blog hero layout");
-        }
-        if (!imagePrompt.toLowerCase().includes("no text")) {
-          additions.push("strictly no text, no letters, no words, no typography, no watermark, pure visual art render");
-        }
-        if (additions.length > 0) {
-          imagePrompt += `, ${additions.join(", ")}`;
+        await context.emitProgress(20, "طراحی پرامپت مفهومی تصویر شاخص ۱۶:۹...");
+
+        // 1. Use LLM to craft a concise, evocative English 3D visual scene description (matching content-visual-agent)
+        let visualScenePrompt = "";
+        try {
+          const promptCraftingInstruction = `You are an expert 3D visual concept artist for modern educational illustrations (Jahat platform).
+Generate a concise, 1-sentence English visual scene description for a 16:9 widescreen conceptual 3D blog banner representing this topic:
+Topic: "${topic}"
+Primary Keyword: "${primaryKeyword}"
+
+Design Guidelines:
+- Visual Metaphor: 3D conceptual workspace, glowing geometric shapes, futuristic isometric education elements, floating data/conceptual nodes.
+- Colors: Jahat brand palette (#023047 deep navy, #219ebc sky cyan, #ffb703 warm gold accents).
+- Strictly NO text, no letters, no words, no titles, no typography, no watermarks.
+- Output ONLY the single English visual scene description sentence without quotes or intro text.`;
+
+          const promptRes = await runBlogTaskWithMetrics({
+            task: "content_visual_enhancer",
+            prompt: promptCraftingInstruction,
+            runContext: { runId: context.runId, stepKey: context.stepKey },
+          });
+
+          if (promptRes.content && promptRes.content.trim()) {
+            visualScenePrompt = promptRes.content
+              .replace(/^(?:Here is|Prompt:|Description:)[^\n]*\n*/gi, "")
+              .replace(/["`]/g, "")
+              .replace(/```[a-z]*\n?|\n?```/gi, "")
+              .trim();
+          }
+        } catch (err) {
+          console.warn("[HeroImage] LLM prompt crafting failed, using default scene:", err);
         }
 
+        if (!visualScenePrompt) {
+          visualScenePrompt = `3D modern conceptual educational illustration representing ${topic}. Modern isometric studio render with glowing conceptual shapes, deep navy #023047 and sky cyan #219ebc lighting with warm gold #ffb703 accents, soft cinematic depth of field`;
+        }
+
+        // Clean & enforce 16:9 and strict no-text directives
+        visualScenePrompt = visualScenePrompt
+          .replace(/\b(?:with text|with title|labeled|written|typography|captioned|saying)\s*["'][^"']*["']/gi, "")
+          .trim();
+
+        const additions: string[] = [];
+        if (!visualScenePrompt.toLowerCase().includes("16:9") && !visualScenePrompt.toLowerCase().includes("widescreen")) {
+          additions.push("16:9 widescreen aspect ratio, horizontal composition");
+        }
+        if (!visualScenePrompt.toLowerCase().includes("no text")) {
+          additions.push("pure visual 3D art render, strictly no text, no letters, no words, no labels, no typography, no watermark");
+        }
+        if (additions.length > 0) {
+          visualScenePrompt += `, ${additions.join(", ")}`;
+        }
+
+        await context.emitProgress(60, "تولید تصویر شاخص با موتور هوش مصنوعی...");
+
+        // 2. Call image generation
         const res = await runBlogTaskWithMetrics({
           task: "image_gen",
-          prompt: imagePrompt,
+          prompt: visualScenePrompt,
           runContext: { runId: context.runId, stepKey: context.stepKey },
         });
 

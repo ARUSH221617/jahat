@@ -38,7 +38,12 @@ export async function createGenerationRun(options: CreateRunOptions) {
   return run;
 }
 
-export async function startStep(runId: string, stepKey: string, initialMessage?: string) {
+export async function startStep(
+  runId: string,
+  stepKey: string,
+  initialMessage?: string,
+  input?: any
+) {
   const meta = STEP_ORDER_MAP[stepKey] || { order: 99, name: stepKey, nameFa: stepKey };
 
   // Upsert step record
@@ -89,6 +94,7 @@ export async function startStep(runId: string, stepKey: string, initialMessage?:
     type: "STEP_STARTED",
     message: initialMessage || `گام ${meta.nameFa} شروع شد.`,
     progress: progressPercent,
+    metadata: input !== undefined ? { input } : undefined,
   });
 
   return step;
@@ -230,6 +236,102 @@ export async function failStep(
   });
 
   return step;
+}
+
+export async function cancelStep(
+  runId: string,
+  stepKey: string,
+  reason = "توسط مدیر لغو شد"
+) {
+  const step = await db.generationStep.update({
+    where: {
+      runId_key: {
+        runId,
+        key: stepKey,
+      },
+    },
+    data: {
+      status: "CANCELLED",
+      completedAt: new Date(),
+      errorMessage: reason,
+    },
+  });
+
+  const meta = STEP_ORDER_MAP[stepKey] || { nameFa: stepKey };
+  await emitWorkflowEvent({
+    runId,
+    stepKey,
+    type: "STEP_FAILED",
+    message: `گام ${meta.nameFa} متوقف شد: ${reason}`,
+  });
+
+  return step;
+}
+
+export async function resetStepForRerun(runId: string, stepKey: string) {
+  const targetStep = await db.generationStep.findUnique({
+    where: {
+      runId_key: {
+        runId,
+        key: stepKey,
+      },
+    },
+  });
+
+  if (!targetStep) {
+    throw new Error(`Step ${stepKey} not found in run ${runId}`);
+  }
+
+  // Reset this step and any downstream steps with order >= targetStep.order
+  await db.generationStep.updateMany({
+    where: {
+      runId,
+      order: { gte: targetStep.order },
+    },
+    data: {
+      status: "PENDING",
+      output: Prisma.DbNull,
+      errorCode: null,
+      errorMessage: null,
+      completedAt: null,
+      progressPercent: 0,
+      progressMessage: "در صف اجرای مجدد...",
+    },
+  });
+
+  // Increment retry count on the target step
+  await db.generationStep.update({
+    where: {
+      runId_key: {
+        runId,
+        key: stepKey,
+      },
+    },
+    data: {
+      retryCount: { increment: 1 },
+    },
+  });
+
+  // Set run status to RUNNING
+  await db.generationRun.update({
+    where: { id: runId },
+    data: {
+      status: "RUNNING",
+      errorCode: null,
+      errorMessage: null,
+      currentStepKey: stepKey,
+    },
+  });
+
+  const meta = STEP_ORDER_MAP[stepKey] || { nameFa: stepKey };
+  await emitWorkflowEvent({
+    runId,
+    stepKey,
+    type: "STEP_PROGRESS",
+    message: `اجرای مجدد گام ${meta.nameFa} آغاز شد...`,
+  });
+
+  return targetStep;
 }
 
 export async function skipStep(runId: string, stepKey: string, reason?: string) {
