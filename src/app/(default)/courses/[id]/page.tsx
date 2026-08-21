@@ -136,6 +136,8 @@ interface CommentItem {
 
 interface Course {
   id: string;
+  productId?: string;
+  slug?: string;
   title: string;
   description: string;
   category: string;
@@ -632,6 +634,8 @@ export default function CourseDetailsPage() {
             <AddToCartButton
               item={{
                 id: course.id,
+                productId: course.productId || course.id,
+                slug: course.slug || undefined,
                 title: course.title,
                 price: course.price,
                 currency: course.currency || "IRR",

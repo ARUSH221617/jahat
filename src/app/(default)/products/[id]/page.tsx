@@ -373,6 +373,8 @@ export default async function ProductDetailsPage({
                 <AddToCartButton
                   item={{
                     id: product.id,
+                    productId: product.id,
+                    slug: product.slug || undefined,
                     title: product.title,
                     price: product.price,
                     currency: currency,

@@ -4,6 +4,8 @@ import { useState, useEffect, useCallback } from "react";
 
 export interface CartItem {
   id: string;
+  productId?: string;
+  slug?: string;
   title: string;
   price: number;
   currency: string; // "IRR" | "IRT"

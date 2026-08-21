@@ -307,6 +307,7 @@ export default function CheckoutPage() {
           address: form.address,
           items: items.map((i) => ({
             id: i.id,
+            productId: i.productId || i.id,
             quantity: i.quantity,
             price: i.price,
           })),

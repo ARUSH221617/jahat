@@ -382,7 +382,7 @@ export default function CartPage() {
                     <div className="flex gap-4 sm:gap-5 p-4 sm:p-5">
                       {/* Thumbnail */}
                       <Link
-                        href={item.type === "course" ? `/courses/${item.id}` : `/products/${item.id}`}
+                        href={item.type === "course" ? `/courses/${item.slug || item.id}` : `/products/${item.slug || item.id}`}
                         className="shrink-0"
                         onClick={(e) => e.stopPropagation()}
                       >
@@ -419,7 +419,7 @@ export default function CartPage() {
 
                           {/* Title */}
                           <Link
-                            href={item.type === "course" ? `/courses/${item.id}` : `/products/${item.id}`}
+                            href={item.type === "course" ? `/courses/${item.slug || item.id}` : `/products/${item.slug || item.id}`}
                             onClick={(e) => e.stopPropagation()}
                           >
                             <h3 className="font-extrabold text-primary text-sm sm:text-[15px] leading-snug hover:text-primary/80 transition-colors duration-200 line-clamp-2">

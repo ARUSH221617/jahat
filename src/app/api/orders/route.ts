@@ -82,18 +82,69 @@ export async function POST(request: NextRequest) {
     }
 
     // Server-side price calculation: fetch actual prices from DB
-    const productIds = items.map((item: any) => item.id);
-    const products = await db.product.findMany({
-      where: { id: { in: productIds } },
+    const candidateIds = new Set<string>();
+    for (const item of items) {
+      if (item.id) candidateIds.add(String(item.id).trim());
+      if (item.productId) candidateIds.add(String(item.productId).trim());
+    }
+    const allIds = Array.from(candidateIds);
+
+    const directProducts = await db.product.findMany({
+      where: { id: { in: allIds } },
     });
 
-    const productMap = new Map(products.map((p) => [p.id, p]));
+    const productLookup = new Map<string, typeof directProducts[0]>();
+    for (const p of directProducts) {
+      productLookup.set(p.id, p);
+    }
+
+    // For any IDs not found directly in Product table, check Course, Book, and Podcast tables
+    const unresolvedIds = allIds.filter((id) => !productLookup.has(id));
+
+    if (unresolvedIds.length > 0) {
+      const [courses, books, podcasts] = await Promise.all([
+        db.course.findMany({
+          where: { id: { in: unresolvedIds } },
+          include: { product: true },
+        }),
+        db.book.findMany({
+          where: { id: { in: unresolvedIds } },
+          include: { product: true },
+        }),
+        db.podcast.findMany({
+          where: { id: { in: unresolvedIds } },
+          include: { product: true },
+        }),
+      ]);
+
+      for (const c of courses) {
+        if (c.product) {
+          productLookup.set(c.id, c.product);
+          productLookup.set(c.productId, c.product);
+        }
+      }
+      for (const b of books) {
+        if (b.product) {
+          productLookup.set(b.id, b.product);
+          productLookup.set(b.productId, b.product);
+        }
+      }
+      for (const pod of podcasts) {
+        if (pod.product) {
+          productLookup.set(pod.id, pod.product);
+          productLookup.set(pod.productId, pod.product);
+        }
+      }
+    }
 
     let totalPrice = 0;
     const resolvedItems: Array<{ productId: string; quantity: number; price: number }> = [];
 
     for (const item of items) {
-      const product = productMap.get(item.id);
+      const product =
+        (item.productId && productLookup.get(String(item.productId).trim())) ||
+        productLookup.get(String(item.id).trim());
+
       if (!product) {
         return NextResponse.json(
           { error: `محصول با شناسه ${item.id} یافت نشد.` },

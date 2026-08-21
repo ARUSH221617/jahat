@@ -12,9 +12,11 @@ export async function GET(
 
     const course = await db.course.findFirst({
       where: {
-        product: {
-          slug: cleanSlug,
-        },
+        OR: [
+          { product: { slug: cleanSlug } },
+          { product: { id: cleanSlug } },
+          { id: cleanSlug },
+        ],
       },
       include: {
         product: true,
@@ -83,6 +85,7 @@ export async function GET(
 
     const mappedCourse = {
       id: course.id,
+      productId: course.productId,
       rating: calculatedRating,
       ratingMode: course.ratingMode,
       manualRating: course.manualRating,
