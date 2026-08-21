@@ -461,97 +461,99 @@ export function BlogPostEditor({
             "تولید خودکار تصویر انجام نشد، متن پرامپت آماده برای تولید ذخیره شد.",
           );
         }
-        let finalPrompt = prompt;
-        if (fieldName === "slug" && !finalPrompt.trim()) {
-          finalPrompt = "Generate a concise, clean, SEO-friendly English URL slug (lowercase letters, numbers, and hyphens only) matching the title/topic of this article";
-        } else if (fieldName === "categoryIds" && !finalPrompt.trim()) {
-          finalPrompt = `Select the best matching category IDs from this list: ${JSON.stringify(availableCategories.map((c) => ({ id: c.id, name: c.name })))}. Return ONLY a JSON array of matching IDs like ["id1", "id2"].`;
-        }
+        return;
+      }
 
-        const res = await fetch("/api/admin/ai-fill", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            type: "field",
-            formTitle: "مقاله وبلاگ",
-            fieldName,
-            fieldLabel,
-            fieldType,
-            prompt: finalPrompt,
-            currentValues: {
-              title,
-              slug,
-              excerpt,
-              content,
-              featuredImage,
-              metaTitle,
-              metaDescription,
-              tags: tagsInput,
-              categoryIds: selectedCategoryIds,
-            },
-          }),
-        });
-        if (!res.ok) {
-          throw new Error(await res.text());
-        }
-        const result = await res.json();
-        if (result.success && result.value !== undefined) {
-          const val = result.value;
-          if (fieldName === "title") {
-            setTitle(val);
-            if (!isSlugManual) setSlug(generateSlug(val));
-          } else if (fieldName === "slug") {
-            const cleanSlug = generateSlug(String(val));
-            setSlug(cleanSlug);
-            setIsSlugManual(true);
-          } else if (fieldName === "content") {
-            setContent(val);
-            setEditorRevision((prev) => prev + 1);
-          } else if (fieldName === "excerpt") {
-            setExcerpt(val);
-          } else if (fieldName === "metaTitle") {
-            setMetaTitle(val);
-          } else if (fieldName === "metaDescription") {
-            setMetaDescription(val);
-          } else if (fieldName === "tags") {
-            setTagsInput(
-              Array.isArray(val) ? val.join(", ") : String(val),
-            );
-          } else if (fieldName === "focusKeyword") {
-            setFocusKeyword(String(val));
-          } else if (fieldName === "categoryIds") {
-            let catIds: string[] = [];
-            if (Array.isArray(val)) {
-              catIds = val;
-            } else if (typeof val === "string") {
-              try {
-                const parsed = JSON.parse(val);
-                if (Array.isArray(parsed)) {
-                  catIds = parsed;
-                } else {
-                  catIds = [val];
-                }
-              } catch {
-                const matched = availableCategories.find(
-                  (c) => c.name.toLowerCase() === val.toLowerCase() || c.id === val,
-                );
-                if (matched) catIds = [matched.id];
+      let finalPrompt = prompt;
+      if (fieldName === "slug" && !finalPrompt.trim()) {
+        finalPrompt = "Generate a concise, clean, SEO-friendly English URL slug (lowercase letters, numbers, and hyphens only) matching the title/topic of this article";
+      } else if (fieldName === "categoryIds" && !finalPrompt.trim()) {
+        finalPrompt = `Select the best matching category IDs from this list: ${JSON.stringify(availableCategories.map((c) => ({ id: c.id, name: c.name })))}. Return ONLY a JSON array of matching IDs like ["id1", "id2"].`;
+      }
+
+      const res = await fetch("/api/admin/ai-fill", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type: "field",
+          formTitle: "مقاله وبلاگ",
+          fieldName,
+          fieldLabel,
+          fieldType,
+          prompt: finalPrompt,
+          currentValues: {
+            title,
+            slug,
+            excerpt,
+            content,
+            featuredImage,
+            metaTitle,
+            metaDescription,
+            tags: tagsInput,
+            categoryIds: selectedCategoryIds,
+          },
+        }),
+      });
+      if (!res.ok) {
+        throw new Error(await res.text());
+      }
+      const result = await res.json();
+      if (result.success && result.value !== undefined) {
+        const val = result.value;
+        if (fieldName === "title") {
+          setTitle(val);
+          if (!isSlugManual) setSlug(generateSlug(val));
+        } else if (fieldName === "slug") {
+          const cleanSlug = generateSlug(String(val));
+          setSlug(cleanSlug);
+          setIsSlugManual(true);
+        } else if (fieldName === "content") {
+          setContent(val);
+          setEditorRevision((prev) => prev + 1);
+        } else if (fieldName === "excerpt") {
+          setExcerpt(val);
+        } else if (fieldName === "metaTitle") {
+          setMetaTitle(val);
+        } else if (fieldName === "metaDescription") {
+          setMetaDescription(val);
+        } else if (fieldName === "tags") {
+          setTagsInput(
+            Array.isArray(val) ? val.join(", ") : String(val),
+          );
+        } else if (fieldName === "focusKeyword") {
+          setFocusKeyword(String(val));
+        } else if (fieldName === "categoryIds") {
+          let catIds: string[] = [];
+          if (Array.isArray(val)) {
+            catIds = val;
+          } else if (typeof val === "string") {
+            try {
+              const parsed = JSON.parse(val);
+              if (Array.isArray(parsed)) {
+                catIds = parsed;
+              } else {
+                catIds = [val];
               }
-            }
-            const validIds = catIds.filter((id) =>
-              availableCategories.some((c) => c.id === id),
-            );
-            if (validIds.length > 0) {
-              setSelectedCategoryIds(validIds);
-            } else {
-              toast.info("دسته‌بندی متناسبی با محتوا یافت نشد.");
+            } catch {
+              const matched = availableCategories.find(
+                (c) => c.name.toLowerCase() === val.toLowerCase() || c.id === val,
+              );
+              if (matched) catIds = [matched.id];
             }
           }
-          toast.success(`${fieldLabel} با هوش مصنوعی تکمیل شد!`);
-          setFieldAiPrompt((prev) => ({ ...prev, [fieldName]: "" }));
-        } else {
-          toast.error(result.error || `خطا در تکمیل ${fieldLabel}`);
+          const validIds = catIds.filter((id) =>
+            availableCategories.some((c) => c.id === id),
+          );
+          if (validIds.length > 0) {
+            setSelectedCategoryIds(validIds);
+          } else {
+            toast.info("دسته‌بندی متناسبی با محتوا یافت نشد.");
+          }
         }
+        toast.success(`${fieldLabel} با هوش مصنوعی تکمیل شد!`);
+        setFieldAiPrompt((prev) => ({ ...prev, [fieldName]: "" }));
+      } else {
+        toast.error(result.error || `خطا در تکمیل ${fieldLabel}`);
       }
     } catch (err: any) {
       console.error("Field AI Error:", err);
