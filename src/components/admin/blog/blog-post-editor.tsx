@@ -11,20 +11,17 @@ import {
   AlertTriangle,
   XCircle,
   RefreshCw,
-  ExternalLink,
   ChevronDown,
   ChevronUp,
   Tag as TagIcon,
   FolderTree,
   FileText,
-  Search,
   Plus,
   Trash2,
   Check,
   X,
-  Eye,
   GitCompare,
-  ArrowRight,
+  Wand2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -35,9 +32,28 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { MediaPicker } from "@/components/admin/media-picker";
 import { generateSlug } from "@/lib/utils";
-import { analyzePostSeo, SeoCheck } from "@/lib/seo/client-analyzer";
+import { analyzePostSeo } from "@/lib/seo/client-analyzer";
 import { TextDiff } from "@/components/admin/text-diff";
 import { HTMLDiffView } from "@/components/admin/html-diff-view";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
+import {
+  oneDark,
+  oneLight,
+} from "react-syntax-highlighter/dist/esm/styles/prism";
 import dynamic from "next/dynamic";
 
 const Editor = dynamic(() => import("@/components/ui/editor"), {
@@ -80,6 +96,76 @@ interface BlogPostEditorProps {
   actionReview?: ActionReviewMeta | null;
 }
 
+function FieldAiPopover({
+  fieldLabel,
+  fieldType,
+  placeholder,
+  prompt,
+  onPromptChange,
+  onGenerate,
+  isLoading,
+}: {
+  fieldLabel: string;
+  fieldType: string;
+  placeholder?: string;
+  prompt: string;
+  onPromptChange: (val: string) => void;
+  onGenerate: () => void;
+  isLoading: boolean;
+}) {
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          className="text-muted-foreground hover:text-primary transition-colors p-1 rounded-full hover:bg-muted/80 inline-flex items-center justify-center cursor-pointer"
+          title={`تولید ${fieldLabel} با هوش مصنوعی`}
+        >
+          <Sparkles className="h-3.5 w-3.5" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent className="w-80 p-3 space-y-3 text-right" align="end" dir="rtl">
+        <div className="space-y-1">
+          <h4 className="text-xs font-semibold flex items-center gap-1.5">
+            <Sparkles className="h-3.5 w-3.5 text-primary" />
+            دستیار هوشمند: {fieldLabel}
+          </h4>
+          <p className="text-[11px] text-muted-foreground leading-relaxed">
+            دستورالعمل مورد نظرتان را بنویسید یا بدون متن روی دکمه تولید کلیک کنید تا بر اساس سایر بخش‌های مقاله تکمیل شود.
+          </p>
+        </div>
+        <Textarea
+          className="w-full p-2 text-xs border rounded bg-background min-h-16 resize-none"
+          placeholder={
+            placeholder ||
+            (fieldType === "image"
+              ? "تصویر مورد نظر برای تولید را توصیف کنید"
+              : "مثلاً: متنی جذاب، روان و سئو شده بنویس")
+          }
+          value={prompt}
+          onChange={(e) => onPromptChange(e.target.value)}
+        />
+        <Button
+          type="button"
+          className="w-full text-xs h-8"
+          size="sm"
+          onClick={onGenerate}
+          disabled={isLoading}
+        >
+          {isLoading ? (
+            <>
+              <Loader2 className="h-3 w-3 animate-spin ml-1" />
+              در حال تولید...
+            </>
+          ) : (
+            "تولید با هوش مصنوعی"
+          )}
+        </Button>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 export function BlogPostEditor({
   initialPost,
   isNew = true,
@@ -112,6 +198,21 @@ export function BlogPostEditor({
   );
   const [focusKeyword, setFocusKeyword] = useState("");
 
+  // AI Fill States
+  const [isFormAiOpen, setIsFormAiOpen] = useState(false);
+  const [formAiPrompt, setFormAiPrompt] = useState("");
+  const [isGeneratingForm, setIsGeneratingForm] = useState(false);
+  const [formAiMode, setFormAiMode] = useState<"prompt" | "preview">("prompt");
+  const [generatedJsonStr, setGeneratedJsonStr] = useState("");
+  const [previewTab, setPreviewTab] = useState<"preview" | "edit">("preview");
+  const [editorRevision, setEditorRevision] = useState(0);
+
+  const [fieldAiPrompt, setFieldAiPrompt] = useState<Record<string, string>>({});
+  const [isGeneratingField, setIsGeneratingField] = useState<
+    Record<string, boolean>
+  >({});
+  const [isGeneratingImage, setIsGeneratingImage] = useState(false);
+
   // Categories & UI Data
   const [availableCategories, setAvailableCategories] = useState<
     { id: string; name: string }[]
@@ -121,13 +222,14 @@ export function BlogPostEditor({
   const [isAddingCategory, setIsAddingCategory] = useState(false);
 
   // Review Diff View Mode (Diff vs Live Editor)
-  const [viewDiffMode, setViewDiffMode] = useState(!!actionReview && actionReview.actionType === "EDIT");
+  const [viewDiffMode, setViewDiffMode] = useState(
+    !!actionReview && actionReview.actionType === "EDIT"
+  );
 
   // Media Picker Dialog open state
   const [isMediaPickerOpen, setIsMediaPickerOpen] = useState(false);
   const [isAuditingSeo, setIsAuditingSeo] = useState(false);
   const [aiCritique, setAiCritique] = useState<string[] | null>(null);
-  const [isGeneratingImage, setIsGeneratingImage] = useState(false);
   const [showCritiqueBreakdown, setShowCritiqueBreakdown] = useState(true);
 
   // Action review processing state
@@ -152,6 +254,273 @@ export function BlogPostEditor({
     setTitle(val);
     if (!isSlugManual) {
       setSlug(generateSlug(val));
+    }
+  };
+
+  // Helper to check if featured image value is a prompt string
+  const isImagePrompt = (val: any) => {
+    if (typeof val !== "string" || !val) return false;
+    return !val.startsWith("http") && !val.startsWith("/");
+  };
+
+  // Generate Image from Prompt
+  const handleGenerateImageFromPrompt = async (promptText: string) => {
+    setIsGeneratingImage(true);
+    try {
+      const res = await fetch("/api/admin/generate-image", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt: promptText }),
+      });
+      if (!res.ok) {
+        throw new Error(await res.text());
+      }
+      const result = await res.json();
+      if (result.success && result.url) {
+        setFeaturedImage(result.url);
+        toast.success("تصویر شاخص با موفقیت ایجاد شد!");
+      } else {
+        toast.error(result.error || "خطا در تولید تصویر");
+      }
+    } catch (err: any) {
+      console.error("Image generation error:", err);
+      toast.error("خطا در برقراری ارتباط با سرور تولید تصویر");
+    } finally {
+      setIsGeneratingImage(false);
+    }
+  };
+
+  // Form-level AI Fill
+  const handleFormAiFill = async () => {
+    if (!formAiPrompt.trim()) return;
+    setIsGeneratingForm(true);
+    try {
+      const res = await fetch("/api/admin/ai-fill", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type: "form",
+          formTitle: "مقاله وبلاگ",
+          fields: [
+            { name: "title", label: "عنوان مقاله", type: "text" },
+            { name: "slug", label: "پیوند یکتا (Slug)", type: "slug" },
+            { name: "excerpt", label: "چکیده و خلاصه کوتاه", type: "textarea" },
+            { name: "content", label: "متن کامل مقاله", type: "editor" },
+            { name: "featuredImage", label: "تصویر شاخص مقاله", type: "image" },
+            { name: "metaTitle", label: "عنوان متاتگ سئو (Meta Title)", type: "text" },
+            { name: "metaDescription", label: "توضیحات متاتگ سئو (Meta Description)", type: "textarea" },
+            { name: "tags", label: "برچسب‌ها", type: "text" },
+            {
+              name: "categoryIds",
+              label: "دسته‌بندی‌های مقاله",
+              type: "relation-badges",
+              options: availableCategories.map((c) => ({ label: c.name, value: c.id })),
+            },
+          ],
+          prompt: formAiPrompt,
+          currentValues: {
+            title,
+            slug,
+            excerpt,
+            content,
+            featuredImage,
+            metaTitle,
+            metaDescription,
+            tags: tagsInput,
+            categoryIds: selectedCategoryIds,
+          },
+        }),
+      });
+
+      if (!res.ok) {
+        throw new Error(await res.text());
+      }
+
+      const result = await res.json();
+      if (result.success && result.data) {
+        const formattedJson = JSON.stringify(
+          result.data,
+          (key, value) => value,
+          2,
+        ).replace(/\\u([\d\w]{4})/gi, (match, grp) => {
+          return String.fromCharCode(parseInt(grp, 16));
+        });
+        setGeneratedJsonStr(formattedJson);
+        setFormAiMode("preview");
+      } else {
+        toast.error(result.error || "خطا در پر کردن فرم با هوش مصنوعی");
+      }
+    } catch (err: any) {
+      console.error("Form AI Error:", err);
+      toast.error("خطا در تولید اطلاعات مقاله با هوش مصنوعی");
+    } finally {
+      setIsGeneratingForm(false);
+    }
+  };
+
+  // Apply Generated JSON to Form
+  const handleApplyGeneratedJson = () => {
+    try {
+      const parsed = JSON.parse(generatedJsonStr);
+      if (parsed.title) {
+        setTitle(parsed.title);
+        if (!isSlugManual) {
+          setSlug(parsed.slug || generateSlug(parsed.title));
+        }
+      }
+      if (parsed.slug) {
+        setSlug(parsed.slug);
+        setIsSlugManual(true);
+      }
+      if (parsed.excerpt !== undefined) {
+        setExcerpt(parsed.excerpt);
+      }
+      if (parsed.content !== undefined) {
+        setContent(parsed.content);
+      }
+      if (parsed.featuredImage !== undefined) {
+        setFeaturedImage(parsed.featuredImage);
+      }
+      if (parsed.metaTitle !== undefined) {
+        setMetaTitle(parsed.metaTitle);
+      }
+      if (parsed.metaDescription !== undefined) {
+        setMetaDescription(parsed.metaDescription);
+      }
+      if (parsed.tags !== undefined) {
+        setTagsInput(
+          Array.isArray(parsed.tags) ? parsed.tags.join(", ") : String(parsed.tags),
+        );
+      }
+      if (Array.isArray(parsed.categoryIds) && parsed.categoryIds.length > 0) {
+        setSelectedCategoryIds(parsed.categoryIds);
+      }
+      setEditorRevision((prev) => prev + 1);
+      toast.success("اطلاعات مقاله با موفقیت در فرم درج شد!");
+      setIsFormAiOpen(false);
+      setFormAiPrompt("");
+      setFormAiMode("prompt");
+    } catch (err) {
+      toast.error("فرمت JSON نامعتبر است. لطفاً قبل از اعمال آن را اصلاح کنید.");
+    }
+  };
+
+  // Field-level AI Fill
+  const handleFieldAiFill = async (
+    fieldName: string,
+    fieldLabel: string,
+    fieldType: string,
+  ) => {
+    const prompt = fieldAiPrompt[fieldName] || "";
+    setIsGeneratingField((prev) => ({ ...prev, [fieldName]: true }));
+    try {
+      if (fieldName === "featuredImage" || fieldType === "image") {
+        let finalPrompt = prompt;
+        if (!finalPrompt.trim()) {
+          const res = await fetch("/api/admin/ai-fill", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              type: "field",
+              formTitle: "مقاله وبلاگ",
+              fieldName: "featuredImage",
+              fieldLabel: "تصویر شاخص مقاله",
+              fieldType: "image",
+              prompt:
+                "Generate a detailed English prompt for text-to-image AI, describing a suitable modern and appealing blog post hero image for this article",
+              currentValues: {
+                title,
+                excerpt,
+                content,
+                tags: tagsInput,
+              },
+            }),
+          });
+          const result = await res.json();
+          if (result.success && result.value) {
+            finalPrompt = result.value;
+          } else {
+            throw new Error(result.error || "خطا در تولید پرامپت تصویر");
+          }
+        }
+
+        toast.info("در حال تولید تصویر شاخص با هوش مصنوعی...");
+        const imgRes = await fetch("/api/admin/generate-image", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ prompt: finalPrompt }),
+        });
+        const imgResult = await imgRes.json();
+        if (imgResult.success && imgResult.url) {
+          setFeaturedImage(imgResult.url);
+          toast.success("تصویر شاخص با موفقیت ایجاد شد!");
+          setFieldAiPrompt((prev) => ({ ...prev, [fieldName]: "" }));
+        } else {
+          setFeaturedImage(finalPrompt);
+          toast.warning(
+            "تولید خودکار تصویر انجام نشد، متن پرامپت آماده برای تولید ذخیره شد.",
+          );
+        }
+      } else {
+        const res = await fetch("/api/admin/ai-fill", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            type: "field",
+            formTitle: "مقاله وبلاگ",
+            fieldName,
+            fieldLabel,
+            fieldType,
+            prompt,
+            currentValues: {
+              title,
+              slug,
+              excerpt,
+              content,
+              featuredImage,
+              metaTitle,
+              metaDescription,
+              tags: tagsInput,
+              categoryIds: selectedCategoryIds,
+            },
+          }),
+        });
+        if (!res.ok) {
+          throw new Error(await res.text());
+        }
+        const result = await res.json();
+        if (result.success && result.value !== undefined) {
+          const val = result.value;
+          if (fieldName === "title") {
+            setTitle(val);
+            if (!isSlugManual) setSlug(generateSlug(val));
+          } else if (fieldName === "content") {
+            setContent(val);
+            setEditorRevision((prev) => prev + 1);
+          } else if (fieldName === "excerpt") {
+            setExcerpt(val);
+          } else if (fieldName === "metaTitle") {
+            setMetaTitle(val);
+          } else if (fieldName === "metaDescription") {
+            setMetaDescription(val);
+          } else if (fieldName === "tags") {
+            setTagsInput(
+              Array.isArray(val) ? val.join(", ") : String(val),
+            );
+          } else if (fieldName === "focusKeyword") {
+            setFocusKeyword(String(val));
+          }
+          toast.success(`${fieldLabel} با هوش مصنوعی تکمیل شد!`);
+          setFieldAiPrompt((prev) => ({ ...prev, [fieldName]: "" }));
+        } else {
+          toast.error(result.error || `خطا در تکمیل ${fieldLabel}`);
+        }
+      }
+    } catch (err: any) {
+      console.error("Field AI Error:", err);
+      toast.error(`خطا در تولید ${fieldLabel}`);
+    } finally {
+      setIsGeneratingField((prev) => ({ ...prev, [fieldName]: false }));
     }
   };
 
@@ -413,14 +782,12 @@ export function BlogPostEditor({
                     {orig.featuredImage && (
                       <div className="space-y-1 border p-2 rounded bg-rose-50/20 border-rose-200">
                         <span className="text-[11px] font-bold text-rose-600 block">تصویر قبلی:</span>
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img src={orig.featuredImage} alt="Original" className="w-full h-32 object-cover rounded" />
                       </div>
                     )}
                     {featuredImage && (
                       <div className="space-y-1 border p-2 rounded bg-emerald-50/20 border-emerald-200">
                         <span className="text-[11px] font-bold text-emerald-600 block">تصویر جدید پیشنهادی:</span>
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img src={featuredImage} alt="Proposed" className="w-full h-32 object-cover rounded" />
                       </div>
                     )}
@@ -446,10 +813,200 @@ export function BlogPostEditor({
             {actionReview ? `بررسی و ویرایش: ${title || initialPost?.title}` : isNew ? "ایجاد نوشته جدید" : `ویرایش نوشته: ${initialPost?.title}`}
           </h1>
           <p className="text-sm text-muted-foreground mt-0.5">
-            محیط مدیریت و تولید محتوا به سبک وردپرس همراه با موتور آنالیز سئو
+            محیط مدیریت و تولید محتوا به سبک وردپرس همراه با موتور آنالیز سئو و دستیار هوش مصنوعی
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Form-wide AI Fill Dialog Trigger */}
+          <Dialog
+            open={isFormAiOpen}
+            onOpenChange={(open) => {
+              setIsFormAiOpen(open);
+              if (!open) {
+                setFormAiMode("prompt");
+                setFormAiPrompt("");
+                setPreviewTab("preview");
+              }
+            }}
+          >
+            <DialogTrigger asChild>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="flex items-center gap-1.5 border-primary/40 hover:border-primary text-primary bg-primary/5 hover:bg-primary/10 transition-all font-medium text-xs rounded-full px-4 py-2 cursor-pointer"
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                ساخت با دستیار هوشمند
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="sm:max-w-xl max-w-[95vw] md:max-w-2xl text-right" dir="rtl">
+              <DialogHeader className="text-right">
+                <DialogTitle className="flex items-center gap-2 text-lg">
+                  <Sparkles className="h-5 w-5 text-primary" />
+                  پرکردن مشخصات مقاله با دستیار هوشمند
+                </DialogTitle>
+                <DialogDescription className="text-right text-xs">
+                  {formAiMode === "prompt"
+                    ? "موضوع یا محتوایی را که می‌خواهید برای این مقاله ایجاد شود توضیح دهید. هوش مصنوعی تمام فیلدها شامل عنوان، متن مقاله، چکیده، برچسب‌ها و متاتگ‌های سئو را به طور خودکار به زبان فارسی تکمیل می‌کند."
+                    : "داده‌های JSON تولید شده را قبل از اعمال روی فرم بررسی و ویرایش کنید."}
+                </DialogDescription>
+              </DialogHeader>
+
+              {formAiMode === "prompt" ? (
+                <div className="space-y-4 py-2">
+                  <Textarea
+                    className="w-full p-3 border rounded bg-background min-h-28 text-sm leading-relaxed resize-none"
+                    placeholder="مثلاً: یک مقاله جامع و کاربردی درباره آموزش هوش مصنوعی در توسعه وب مدرن، تفاوت‌های React 19 و Next.js 15 همراه با کد نمونه و متاتگ‌های سئو"
+                    value={formAiPrompt}
+                    onChange={(e) => setFormAiPrompt(e.target.value)}
+                  />
+                </div>
+              ) : (
+                <div className="space-y-4 py-2">
+                  <div className="flex justify-between items-center mb-1">
+                    <label className="text-xs font-semibold text-muted-foreground block">
+                      داده‌های تولید شده (JSON)
+                    </label>
+                    <div className="flex bg-muted rounded-md p-0.5 text-xs">
+                      <button
+                        type="button"
+                        className={`px-3 py-1 rounded-md transition-all ${
+                          previewTab === "preview"
+                            ? "bg-background text-foreground shadow-xs font-medium"
+                            : "text-muted-foreground hover:text-foreground"
+                        }`}
+                        onClick={() => setPreviewTab("preview")}
+                      >
+                        پیش‌نمایش
+                      </button>
+                      <button
+                        type="button"
+                        className={`px-3 py-1 rounded-md transition-all ${
+                          previewTab === "edit"
+                            ? "bg-background text-foreground shadow-xs font-medium"
+                            : "text-muted-foreground hover:text-foreground"
+                        }`}
+                        onClick={() => setPreviewTab("edit")}
+                      >
+                        ویرایش
+                      </button>
+                    </div>
+                  </div>
+
+                  {previewTab === "preview" ? (
+                    <div className="border rounded bg-muted/20 overflow-hidden max-h-96 overflow-y-auto w-full max-w-full">
+                      <div className="dark:hidden w-full overflow-x-auto">
+                        <SyntaxHighlighter
+                          language="json"
+                          style={oneLight}
+                          wrapLongLines={true}
+                          customStyle={{
+                            margin: 0,
+                            padding: "1rem",
+                            fontSize: "0.775rem",
+                            background: "transparent",
+                            overflowX: "hidden",
+                            overflowWrap: "anywhere",
+                            wordBreak: "break-all",
+                            whiteSpace: "pre-wrap",
+                          }}
+                          codeTagProps={{
+                            style: {
+                              whiteSpace: "pre-wrap",
+                              wordBreak: "break-all",
+                              overflowWrap: "anywhere",
+                            },
+                          }}
+                        >
+                          {generatedJsonStr}
+                        </SyntaxHighlighter>
+                      </div>
+                      <div className="hidden dark:block w-full overflow-x-auto">
+                        <SyntaxHighlighter
+                          language="json"
+                          style={oneDark}
+                          wrapLongLines={true}
+                          customStyle={{
+                            margin: 0,
+                            padding: "1rem",
+                            fontSize: "0.775rem",
+                            background: "transparent",
+                            overflowX: "hidden",
+                            overflowWrap: "anywhere",
+                            wordBreak: "break-all",
+                            whiteSpace: "pre-wrap",
+                          }}
+                          codeTagProps={{
+                            style: {
+                              whiteSpace: "pre-wrap",
+                              wordBreak: "break-all",
+                              overflowWrap: "anywhere",
+                            },
+                          }}
+                        >
+                          {generatedJsonStr}
+                        </SyntaxHighlighter>
+                      </div>
+                    </div>
+                  ) : (
+                    <Textarea
+                      className="w-full p-3 border rounded bg-background min-h-64 text-xs font-mono"
+                      value={generatedJsonStr}
+                      onChange={(e) => setGeneratedJsonStr(e.target.value)}
+                      dir="ltr"
+                    />
+                  )}
+                </div>
+              )}
+
+              <DialogFooter className="sm:justify-end gap-2">
+                {formAiMode === "prompt" ? (
+                  <>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setIsFormAiOpen(false)}
+                      disabled={isGeneratingForm}
+                    >
+                      انصراف
+                    </Button>
+                    <Button
+                      type="button"
+                      onClick={handleFormAiFill}
+                      disabled={isGeneratingForm || !formAiPrompt.trim()}
+                    >
+                      {isGeneratingForm ? (
+                        <>
+                          <Loader2 className="h-4 w-4 animate-spin ml-1.5" />
+                          در حال تولید محتوا...
+                        </>
+                      ) : (
+                        "تولید محتوا با هوش مصنوعی"
+                      )}
+                    </Button>
+                  </>
+                ) : (
+                  <>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => {
+                        setFormAiMode("prompt");
+                        setPreviewTab("preview");
+                      }}
+                    >
+                      بازگشت
+                    </Button>
+                    <Button type="button" onClick={handleApplyGeneratedJson}>
+                      تایید و درج در مقاله
+                    </Button>
+                  </>
+                )}
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+
           <Button
             variant="outline"
             onClick={() => router.push(actionReview ? "/admin/blog/actions" : "/admin/blog")}
@@ -485,6 +1042,20 @@ export function BlogPostEditor({
         <div className="lg:col-span-8 space-y-6">
           {/* Post Title */}
           <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <Label className="text-sm font-semibold">عنوان مقاله</Label>
+              <FieldAiPopover
+                fieldLabel="عنوان مقاله"
+                fieldType="text"
+                placeholder="مثلاً: ۳ عنوان جذاب و پربازدید برای این مقاله پیشنهاد بده"
+                prompt={fieldAiPrompt["title"] || ""}
+                onPromptChange={(val) =>
+                  setFieldAiPrompt((prev) => ({ ...prev, title: val }))
+                }
+                onGenerate={() => handleFieldAiFill("title", "عنوان مقاله", "text")}
+                isLoading={!!isGeneratingField["title"]}
+              />
+            </div>
             <Input
               value={title}
               onChange={(e) => handleTitleChange(e.target.value)}
@@ -511,12 +1082,26 @@ export function BlogPostEditor({
 
           {/* MDX Rich Text Editor */}
           <div className="bg-white dark:bg-neutral-900 rounded-lg border shadow-sm p-4 space-y-2">
-            <Label className="text-sm font-semibold flex items-center gap-2 mb-2">
-              <FileText className="w-4 h-4 text-primary" />
-              محتوای اصلی مقاله
-            </Label>
+            <div className="flex items-center justify-between mb-1">
+              <Label className="text-sm font-semibold flex items-center gap-2">
+                <FileText className="w-4 h-4 text-primary" />
+                محتوای اصلی مقاله
+              </Label>
+              <FieldAiPopover
+                fieldLabel="متن کامل مقاله"
+                fieldType="editor"
+                placeholder="مثلاً: یک راهنمای کامل، ساختاریافته همراه با تیترهای H2 و H3 و مثال‌های کاربردی بنویس"
+                prompt={fieldAiPrompt["content"] || ""}
+                onPromptChange={(val) =>
+                  setFieldAiPrompt((prev) => ({ ...prev, content: val }))
+                }
+                onGenerate={() => handleFieldAiFill("content", "متن کامل مقاله", "editor")}
+                isLoading={!!isGeneratingField["content"]}
+              />
+            </div>
             <div className="min-h-[500px]">
               <Editor
+                key={`editor-${editorRevision}`}
                 value={content}
                 onChange={(md) => setContent(md)}
                 placeholder="متن مقاله خود را همراه با تیترها، فرمول‌ها و تصاویر بنویسید..."
@@ -526,10 +1111,21 @@ export function BlogPostEditor({
 
           {/* Excerpt */}
           <Card>
-            <CardHeader className="pb-3">
+            <CardHeader className="pb-3 flex flex-row items-center justify-between">
               <CardTitle className="text-sm font-semibold">
                 چکیده (خلاصه کوتاه برای پیش‌نمایش و کارت‌ها)
               </CardTitle>
+              <FieldAiPopover
+                fieldLabel="چکیده مقاله"
+                fieldType="textarea"
+                placeholder="مثلاً: یک خلاصه جذاب در ۲ تا ۳ جمله برای موتورهای جستجو بنویس"
+                prompt={fieldAiPrompt["excerpt"] || ""}
+                onPromptChange={(val) =>
+                  setFieldAiPrompt((prev) => ({ ...prev, excerpt: val }))
+                }
+                onGenerate={() => handleFieldAiFill("excerpt", "چکیده مقاله", "textarea")}
+                isLoading={!!isGeneratingField["excerpt"]}
+              />
             </CardHeader>
             <CardContent>
               <Textarea
@@ -639,9 +1235,22 @@ export function BlogPostEditor({
 
               {/* Target Keyword Input */}
               <div className="space-y-1">
-                <Label className="text-xs text-muted-foreground font-semibold">
-                  کلمه کلیدی هدف (Focus Keyword)
-                </Label>
+                <div className="flex items-center justify-between">
+                  <Label className="text-xs text-muted-foreground font-semibold">
+                    کلمه کلیدی هدف (Focus Keyword)
+                  </Label>
+                  <FieldAiPopover
+                    fieldLabel="کلمه کلیدی هدف"
+                    fieldType="text"
+                    placeholder="مثلاً: کلمه کلیدی اصلی و کانونی این مقاله را پیشنهاد بده"
+                    prompt={fieldAiPrompt["focusKeyword"] || ""}
+                    onPromptChange={(val) =>
+                      setFieldAiPrompt((prev) => ({ ...prev, focusKeyword: val }))
+                    }
+                    onGenerate={() => handleFieldAiFill("focusKeyword", "کلمه کلیدی هدف", "text")}
+                    isLoading={!!isGeneratingField["focusKeyword"]}
+                  />
+                </div>
                 <Input
                   value={focusKeyword}
                   onChange={(e) => setFocusKeyword(e.target.value)}
@@ -702,39 +1311,92 @@ export function BlogPostEditor({
 
           {/* Featured Image Card */}
           <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-semibold flex items-center justify-between">
+            <CardHeader className="pb-3 flex flex-row items-center justify-between">
+              <CardTitle className="text-sm font-semibold">
                 تصویر شاخص (Featured Image)
               </CardTitle>
+              <FieldAiPopover
+                fieldLabel="تصویر شاخص"
+                fieldType="image"
+                placeholder="تصویر مورد نظر برای مقاله را توصیف کنید (یا خالی بگذارید تا خودکار ایجاد شود)"
+                prompt={fieldAiPrompt["featuredImage"] || ""}
+                onPromptChange={(val) =>
+                  setFieldAiPrompt((prev) => ({ ...prev, featuredImage: val }))
+                }
+                onGenerate={() => handleFieldAiFill("featuredImage", "تصویر شاخص", "image")}
+                isLoading={!!isGeneratingField["featuredImage"]}
+              />
             </CardHeader>
             <CardContent className="space-y-3">
               {featuredImage ? (
-                <div className="relative group rounded-md overflow-hidden border">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={featuredImage}
-                    alt="Featured"
-                    className="w-full h-40 object-cover"
-                  />
-                  <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      className="h-8"
-                      onClick={() => setIsMediaPickerOpen(true)}
-                    >
-                      تغییر تصویر
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="destructive"
-                      className="h-8"
-                      onClick={() => setFeaturedImage("")}
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </Button>
+                isImagePrompt(featuredImage) ? (
+                  <div className="border border-dashed border-primary/40 bg-primary/5 rounded-lg p-4 space-y-3">
+                    <div className="flex items-start gap-2">
+                      <Wand2 className="h-5 w-5 text-primary mt-0.5 shrink-0" />
+                      <div className="flex-1 min-w-0">
+                        <span className="text-xs font-semibold text-primary block mb-1">
+                          پرامپت هوش مصنوعی آماده است
+                        </span>
+                        <p className="text-xs text-foreground/80 font-mono italic break-words">
+                          {featuredImage}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        className="text-xs h-8 cursor-pointer"
+                        onClick={() => handleGenerateImageFromPrompt(featuredImage)}
+                        disabled={isGeneratingImage}
+                      >
+                        {isGeneratingImage ? (
+                          <>
+                            <Loader2 className="h-3.5 w-3.5 animate-spin ml-1.5" />
+                            در حال ساخت تصویر...
+                          </>
+                        ) : (
+                          "تولید تصویر با هوش مصنوعی"
+                        )}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="text-xs h-8 cursor-pointer"
+                        onClick={() => setFeaturedImage("")}
+                      >
+                        پاک کردن
+                      </Button>
+                    </div>
                   </div>
-                </div>
+                ) : (
+                  <div className="relative group rounded-md overflow-hidden border">
+                    <img
+                      src={featuredImage}
+                      alt="Featured"
+                      className="w-full h-40 object-cover"
+                    />
+                    <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        className="h-8 text-xs cursor-pointer"
+                        onClick={() => setIsMediaPickerOpen(true)}
+                      >
+                        تغییر تصویر
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="destructive"
+                        className="h-8 cursor-pointer"
+                        onClick={() => setFeaturedImage("")}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </Button>
+                    </div>
+                  </div>
+                )
               ) : (
                 <div className="border-2 border-dashed rounded-md p-6 flex flex-col items-center justify-center gap-2 bg-muted/20">
                   <ImageIcon className="w-8 h-8 text-muted-foreground/60" />
@@ -745,7 +1407,7 @@ export function BlogPostEditor({
                     <Button
                       size="sm"
                       variant="outline"
-                      className="text-xs"
+                      className="text-xs cursor-pointer"
                       onClick={() => setIsMediaPickerOpen(true)}
                     >
                       انتخاب از رسانه‌ها
@@ -806,7 +1468,7 @@ export function BlogPostEditor({
                 <Button
                   size="sm"
                   variant="outline"
-                  className="h-8 text-xs shrink-0"
+                  className="h-8 text-xs shrink-0 cursor-pointer"
                   onClick={handleAddCategory}
                   loading={isAddingCategory}
                   disabled={!newCategoryName.trim()}
@@ -819,11 +1481,22 @@ export function BlogPostEditor({
 
           {/* Tags Card */}
           <Card>
-            <CardHeader className="pb-3">
+            <CardHeader className="pb-3 flex flex-row items-center justify-between">
               <CardTitle className="text-sm font-semibold flex items-center gap-1.5">
                 <TagIcon className="w-4 h-4 text-primary" />
                 برچسب‌ها (Tags)
               </CardTitle>
+              <FieldAiPopover
+                fieldLabel="برچسب‌های مقاله"
+                fieldType="text"
+                placeholder="مثلاً: برچسب‌های پرطرفدار و کلیدی مناسب برای این مقاله پیشنهاد بده"
+                prompt={fieldAiPrompt["tags"] || ""}
+                onPromptChange={(val) =>
+                  setFieldAiPrompt((prev) => ({ ...prev, tags: val }))
+                }
+                onGenerate={() => handleFieldAiFill("tags", "برچسب‌های مقاله", "text")}
+                isLoading={!!isGeneratingField["tags"]}
+              />
             </CardHeader>
             <CardContent>
               <Input
@@ -847,9 +1520,22 @@ export function BlogPostEditor({
             </CardHeader>
             <CardContent className="space-y-3">
               <div className="space-y-1">
-                <Label className="text-xs text-muted-foreground font-semibold">
-                  Meta Title
-                </Label>
+                <div className="flex items-center justify-between">
+                  <Label className="text-xs text-muted-foreground font-semibold">
+                    Meta Title
+                  </Label>
+                  <FieldAiPopover
+                    fieldLabel="عنوان متاتگ سئو"
+                    fieldType="text"
+                    placeholder="مثلاً: عنوان متاتگ جذاب زیر ۶۰ کاراکتر بنویس"
+                    prompt={fieldAiPrompt["metaTitle"] || ""}
+                    onPromptChange={(val) =>
+                      setFieldAiPrompt((prev) => ({ ...prev, metaTitle: val }))
+                    }
+                    onGenerate={() => handleFieldAiFill("metaTitle", "عنوان متاتگ سئو", "text")}
+                    isLoading={!!isGeneratingField["metaTitle"]}
+                  />
+                </div>
                 <Input
                   value={metaTitle}
                   onChange={(e) => setMetaTitle(e.target.value)}
@@ -858,9 +1544,22 @@ export function BlogPostEditor({
                 />
               </div>
               <div className="space-y-1">
-                <Label className="text-xs text-muted-foreground font-semibold">
-                  Meta Description
-                </Label>
+                <div className="flex items-center justify-between">
+                  <Label className="text-xs text-muted-foreground font-semibold">
+                    Meta Description
+                  </Label>
+                  <FieldAiPopover
+                    fieldLabel="توضیحات متاتگ سئو"
+                    fieldType="textarea"
+                    placeholder="مثلاً: توضیحات متاتگ بهینه و جذاب بین ۱۲۰ تا ۱۵۵ کاراکتر بنویس"
+                    prompt={fieldAiPrompt["metaDescription"] || ""}
+                    onPromptChange={(val) =>
+                      setFieldAiPrompt((prev) => ({ ...prev, metaDescription: val }))
+                    }
+                    onGenerate={() => handleFieldAiFill("metaDescription", "توضیحات متاتگ سئو", "textarea")}
+                    isLoading={!!isGeneratingField["metaDescription"]}
+                  />
+                </div>
                 <Textarea
                   value={metaDescription}
                   onChange={(e) => setMetaDescription(e.target.value)}
