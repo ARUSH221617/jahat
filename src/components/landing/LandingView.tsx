@@ -161,26 +161,7 @@ const whyChooseUs = [
   },
 ];
 
-const fallbackSampleLessons: LandingSampleLesson[] = [
-  {
-    id: "sample-1",
-    number: 1,
-    title: "معرفی ابزارها و مبانی یادگیری کاربردی",
-    description: "آشنایی با اصول اولیه، مسیر یادگیری و پیاده‌سازی گام‌به‌گام پروژه‌های عملی.",
-  },
-  {
-    id: "sample-2",
-    number: 2,
-    title: "فرمول‌نویسی و مهارت‌های حل مسئله",
-    description: "یادگیری تکنیک‌های کلیدی و روش‌های تحلیل مسئله برای موفقیت در امتحانات و بازار کار.",
-  },
-  {
-    id: "sample-3",
-    number: 3,
-    title: "پیاده‌سازی پروژه‌های واقعی و کاربردی",
-    description: "تمرین روی سناریوهای واقعی و ساخت نمونه‌کارهای ارزشمند برای ورود به دنیای حرفه‌ای.",
-  },
-];
+
 
 function CourseCard({ course }: { course: LandingCourse }) {
   const cardRef = useRef<HTMLDivElement>(null);
@@ -265,7 +246,7 @@ function CourseCard({ course }: { course: LandingCourse }) {
       >
         <div className="relative aspect-video w-full overflow-hidden bg-slate-100">
           <Image
-            src={course.thumbnail || "/images/math_course_card.jpg"}
+            src={course.thumbnail || "/placeholder.svg"}
             alt={course.title}
             fill
             sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
@@ -330,7 +311,7 @@ export function LandingView({
   grades,
   stats,
   sampleLessons,
-  videoUrl = "https://www.aparat.com/video/video/embed/videohash/aaxo7z2/vt/frame?titleShow=true&recom=self",
+  videoUrl,
 }: LandingViewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [isLoaded, setIsLoaded] = useState(false);
@@ -351,200 +332,224 @@ export function LandingView({
 
     gsap.registerPlugin(ScrollTrigger);
 
-    const ctx = gsap.context(() => {
+    const ctx = gsap.context((self) => {
+      const q = (selector: string) => self.selector ? self.selector(selector) : containerRef.current?.querySelectorAll(selector);
+
       // 1. Stats Banner
-      gsap.from(".stats-banner", {
-        scrollTrigger: {
-          trigger: ".stats-banner",
-          start: "top 90%",
-          toggleActions: "play none none none",
-        },
-        scale: 0.95,
-        opacity: 0,
-        duration: 0.8,
-        ease: "power2.out",
-      });
+      if (containerRef.current?.querySelector(".stats-banner")) {
+        gsap.from(".stats-banner", {
+          scrollTrigger: {
+            trigger: ".stats-banner",
+            start: "top 90%",
+            toggleActions: "play none none none",
+          },
+          scale: 0.95,
+          opacity: 0,
+          duration: 0.8,
+          ease: "power2.out",
+        });
+      }
 
       // 2. Grade-Level Section
-      gsap.from(".grade-header", {
-        scrollTrigger: {
-          trigger: ".grade-header",
-          start: "top 90%",
-          toggleActions: "play none none none",
-        },
-        y: 30,
-        opacity: 0,
-        duration: 0.8,
-        ease: "power2.out",
-      });
-
-      gsap.from(".grade-card", {
-        scrollTrigger: {
-          trigger: ".grade-card-grid",
-          start: "top 90%",
-          toggleActions: "play none none none",
-        },
-        y: 30,
-        opacity: 0,
-        duration: 0.6,
-        stagger: 0.1,
-        ease: "power2.out",
-      });
-
-      // 3. Best-Selling Courses Section
-      gsap.from(".courses-header", {
-        scrollTrigger: {
-          trigger: ".courses-header",
-          start: "top 90%",
-          toggleActions: "play none none none",
-        },
-        y: 30,
-        opacity: 0,
-        duration: 0.8,
-        ease: "power2.out",
-      });
-
-      if (courses.length > 0) {
-        gsap.from(".course-card-wrapper", {
+      if (grades.length > 0 && containerRef.current?.querySelector(".grade-header")) {
+        gsap.from(".grade-header", {
           scrollTrigger: {
-            trigger: ".course-card-grid",
+            trigger: ".grade-header",
             start: "top 90%",
             toggleActions: "play none none none",
           },
           y: 30,
           opacity: 0,
-          duration: 0.6,
-          stagger: 0.1,
+          duration: 0.8,
           ease: "power2.out",
         });
+
+        if (containerRef.current?.querySelector(".grade-card-grid")) {
+          gsap.from(".grade-card", {
+            scrollTrigger: {
+              trigger: ".grade-card-grid",
+              start: "top 90%",
+              toggleActions: "play none none none",
+            },
+            y: 30,
+            opacity: 0,
+            duration: 0.6,
+            stagger: 0.1,
+            ease: "power2.out",
+          });
+        }
+      }
+
+      // 3. Best-Selling Courses Section
+      if (courses.length > 0 && containerRef.current?.querySelector(".courses-header")) {
+        gsap.from(".courses-header", {
+          scrollTrigger: {
+            trigger: ".courses-header",
+            start: "top 90%",
+            toggleActions: "play none none none",
+          },
+          y: 30,
+          opacity: 0,
+          duration: 0.8,
+          ease: "power2.out",
+        });
+
+        if (containerRef.current?.querySelector(".course-card-grid")) {
+          gsap.from(".course-card-wrapper", {
+            scrollTrigger: {
+              trigger: ".course-card-grid",
+              start: "top 90%",
+              toggleActions: "play none none none",
+            },
+            y: 30,
+            opacity: 0,
+            duration: 0.6,
+            stagger: 0.1,
+            ease: "power2.out",
+          });
+        }
       }
 
       // 4. Why Choose Us Section
-      gsap.from(".why-header", {
-        scrollTrigger: {
-          trigger: ".why-header",
-          start: "top 90%",
-          toggleActions: "play none none none",
-        },
-        y: 30,
-        opacity: 0,
-        duration: 0.8,
-        ease: "power2.out",
-      });
-
-      gsap.from(".why-card", {
-        scrollTrigger: {
-          trigger: ".why-card-grid",
-          start: "top 90%",
-          toggleActions: "play none none none",
-        },
-        y: 30,
-        opacity: 0,
-        duration: 0.6,
-        stagger: 0.1,
-        ease: "power2.out",
-      });
-
-      // 5. Video & Samples Section
-      gsap.from(".video-player-wrapper", {
-        scrollTrigger: {
-          trigger: ".video-player-wrapper",
-          start: "top 90%",
-          toggleActions: "play none none none",
-        },
-        x: -50,
-        opacity: 0,
-        duration: 0.8,
-        ease: "power2.out",
-      });
-
-      gsap.from(".video-details-wrapper", {
-        scrollTrigger: {
-          trigger: ".video-details-wrapper",
-          start: "top 90%",
-          toggleActions: "play none none none",
-        },
-        x: 50,
-        opacity: 0,
-        duration: 0.8,
-        ease: "power2.out",
-      });
-
-      // 6. Testimonials Section
-      gsap.from(".testimonials-header", {
-        scrollTrigger: {
-          trigger: ".testimonials-header",
-          start: "top 90%",
-          toggleActions: "play none none none",
-        },
-        y: 30,
-        opacity: 0,
-        duration: 0.8,
-        ease: "power2.out",
-      });
-
-      if (testimonials.length > 0) {
-        gsap.from(".testimonial-card-wrapper", {
+      if (containerRef.current?.querySelector(".why-header")) {
+        gsap.from(".why-header", {
           scrollTrigger: {
-            trigger: ".testimonial-card-grid",
+            trigger: ".why-header",
             start: "top 90%",
             toggleActions: "play none none none",
           },
           y: 30,
           opacity: 0,
-          duration: 0.6,
-          stagger: 0.1,
+          duration: 0.8,
           ease: "power2.out",
         });
+
+        if (containerRef.current?.querySelector(".why-card-grid")) {
+          gsap.from(".why-card", {
+            scrollTrigger: {
+              trigger: ".why-card-grid",
+              start: "top 90%",
+              toggleActions: "play none none none",
+            },
+            y: 30,
+            opacity: 0,
+            duration: 0.6,
+            stagger: 0.1,
+            ease: "power2.out",
+          });
+        }
+      }
+
+      // 5. Video & Samples Section
+      if (videoUrl && containerRef.current?.querySelector(".video-player-wrapper")) {
+        gsap.from(".video-player-wrapper", {
+          scrollTrigger: {
+            trigger: ".video-player-wrapper",
+            start: "top 90%",
+            toggleActions: "play none none none",
+          },
+          x: -50,
+          opacity: 0,
+          duration: 0.8,
+          ease: "power2.out",
+        });
+      }
+
+      if ((videoUrl || sampleLessons.length > 0) && containerRef.current?.querySelector(".video-details-wrapper")) {
+        gsap.from(".video-details-wrapper", {
+          scrollTrigger: {
+            trigger: ".video-details-wrapper",
+            start: "top 90%",
+            toggleActions: "play none none none",
+          },
+          x: 50,
+          opacity: 0,
+          duration: 0.8,
+          ease: "power2.out",
+        });
+      }
+
+      // 6. Testimonials Section
+      if (testimonials.length > 0 && containerRef.current?.querySelector(".testimonials-header")) {
+        gsap.from(".testimonials-header", {
+          scrollTrigger: {
+            trigger: ".testimonials-header",
+            start: "top 90%",
+            toggleActions: "play none none none",
+          },
+          y: 30,
+          opacity: 0,
+          duration: 0.8,
+          ease: "power2.out",
+        });
+
+        if (containerRef.current?.querySelector(".testimonial-card-grid")) {
+          gsap.from(".testimonial-card-wrapper", {
+            scrollTrigger: {
+              trigger: ".testimonial-card-grid",
+              start: "top 90%",
+              toggleActions: "play none none none",
+            },
+            y: 30,
+            opacity: 0,
+            duration: 0.6,
+            stagger: 0.1,
+            ease: "power2.out",
+          });
+        }
       }
 
       // 7. Latest Articles Section
-      gsap.from(".articles-header", {
-        scrollTrigger: {
-          trigger: ".articles-header",
-          start: "top 90%",
-          toggleActions: "play none none none",
-        },
-        y: 30,
-        opacity: 0,
-        duration: 0.8,
-        ease: "power2.out",
-      });
-
-      if (articles.length > 0) {
-        gsap.from(".article-card-wrapper", {
+      if (articles.length > 0 && containerRef.current?.querySelector(".articles-header")) {
+        gsap.from(".articles-header", {
           scrollTrigger: {
-            trigger: ".article-card-grid",
+            trigger: ".articles-header",
             start: "top 90%",
             toggleActions: "play none none none",
           },
           y: 30,
           opacity: 0,
-          duration: 0.6,
-          stagger: 0.1,
+          duration: 0.8,
           ease: "power2.out",
         });
+
+        if (containerRef.current?.querySelector(".article-card-grid")) {
+          gsap.from(".article-card-wrapper", {
+            scrollTrigger: {
+              trigger: ".article-card-grid",
+              start: "top 90%",
+              toggleActions: "play none none none",
+            },
+            y: 30,
+            opacity: 0,
+            duration: 0.6,
+            stagger: 0.1,
+            ease: "power2.out",
+          });
+        }
       }
 
       // 8. CTA Section
-      gsap.from(".cta-banner", {
-        scrollTrigger: {
-          trigger: ".cta-banner",
-          start: "top 90%",
-          toggleActions: "play none none none",
-        },
-        scale: 0.95,
-        opacity: 0,
-        duration: 0.8,
-        ease: "power2.out",
-      });
+      if (containerRef.current?.querySelector(".cta-banner")) {
+        gsap.from(".cta-banner", {
+          scrollTrigger: {
+            trigger: ".cta-banner",
+            start: "top 90%",
+            toggleActions: "play none none none",
+          },
+          scale: 0.95,
+          opacity: 0,
+          duration: 0.8,
+          ease: "power2.out",
+        });
+      }
     }, containerRef);
 
     return () => {
       window.removeEventListener("scroll", handleScroll);
       ctx.revert();
     };
-  }, [courses, articles, testimonials]);
+  }, [courses, articles, testimonials, grades, sampleLessons, videoUrl]);
 
   const scrollToTop = () => {
     window.scrollTo({
@@ -552,11 +557,6 @@ export function LandingView({
       behavior: "smooth",
     });
   };
-
-  const activeSampleLessons =
-    sampleLessons && sampleLessons.length > 0
-      ? sampleLessons
-      : fallbackSampleLessons;
 
   return (
     <div ref={containerRef} className="min-h-screen font-sans">
@@ -590,6 +590,7 @@ export function LandingView({
           }}
           className="absolute bottom-6 left-1/2 transform -translate-x-1/2 flex flex-col items-center z-20 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-full p-1"
           aria-label="اسکرول به بخش بعدی"
+          suppressHydrationWarning
         >
           <div className="w-6 h-10 border-2 border-primary rounded-full flex justify-center pt-2">
             <div className="w-1.5 h-3 bg-primary rounded-full animate-bounce" />
@@ -600,9 +601,8 @@ export function LandingView({
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
             {/* Geometry Illustration Image Container */}
             <div
-              className={`relative flex justify-center transition-all duration-1000 delay-200 ${
-                isLoaded ? "opacity-100 scale-100" : "opacity-0 scale-95"
-              }`}
+              className={`relative flex justify-center transition-all duration-1000 delay-200 ${isLoaded ? "opacity-100 scale-100" : "opacity-0 scale-95"
+                }`}
             >
               <div className="relative w-full max-w-60 sm:max-w-80 lg:max-w-120 aspect-square">
                 <Image
@@ -617,11 +617,10 @@ export function LandingView({
             </div>
             {/* Right-to-Left Layout: Text on the right/first, Image on the left */}
             <div
-              className={`space-y-8 transition-all duration-1000 ${
-                isLoaded
-                  ? "opacity-100 translate-y-0"
-                  : "opacity-0 translate-y-10"
-              }`}
+              className={`space-y-8 transition-all duration-1000 ${isLoaded
+                ? "opacity-100 translate-y-0"
+                : "opacity-0 translate-y-10"
+                }`}
             >
               <div className="space-y-4">
                 <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-[#004e75] leading-tight font-sans">
@@ -739,7 +738,7 @@ export function LandingView({
                 <Star className="h-6 w-6" />
               </div>
               <p className="text-2xl md:text-3xl font-extrabold text-white">
-                {stats.satisfactionRate}
+                {stats.satisfactionRate || "0%"}
               </p>
               <p className="text-xs md:text-sm text-gray-300">
                 رضایت دانش‌آموزان
@@ -784,11 +783,11 @@ export function LandingView({
                         <span className="font-extrabold text-[#004e75] text-base group-hover:text-primary transition-colors duration-200">
                           {grade.name}
                         </span>
-                        <span className="text-[11px] text-slate-500 font-medium">
-                          {grade.courseCount !== undefined && grade.courseCount > 0
-                            ? `${grade.courseCount} دوره فعال`
-                            : "آموزش جامع + هدایت"}
-                        </span>
+                        {grade.courseCount !== undefined && grade.courseCount > 0 && (
+                          <span className="text-[11px] text-slate-500 font-medium">
+                            {`${grade.courseCount} دوره فعال`}
+                          </span>
+                        )}
                       </div>
                     </Link>
                   </div>
@@ -875,59 +874,67 @@ export function LandingView({
         </div>
       </section>
 
-      {/* Video & Samples Section */}
-      <section className="py-20 bg-slate-50 overflow-hidden">
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-            {/* Left Column: Video Player */}
-            <div className="video-player-wrapper lg:col-span-6 order-last lg:order-first">
-              <div className="relative w-full aspect-video rounded-3xl overflow-hidden shadow-2xl border border-slate-200 bg-slate-900">
-                <iframe
-                  src={videoUrl}
-                  allowFullScreen
-                  className="absolute top-0 left-0 w-full h-full border-0"
-                />
-              </div>
-            </div>
-
-            {/* Right Column: Detailed List */}
-            <div className="video-details-wrapper lg:col-span-6 space-y-6">
-              <div className="space-y-4">
-                <Badge className="bg-primary text-white font-bold rounded-lg px-2.5 py-1 text-xs">
-                  نمونه تدریس رایگان
-                </Badge>
-                <h2 className="text-3xl font-extrabold text-primary">
-                  کیفیت آموزش را بسنجید
-                </h2>
-                <div className="h-1.5 w-24 bg-accent rounded-full" />
-                <p className="text-slate-500 font-medium leading-relaxed">
-                  ما به کیفیت آموزش خود ایمان داریم. پیش از تهیه هر دوره،
-                  می‌توانید ویدیوها و نمونه تدریس مباحث مهارتی را به صورت رایگان
-                  تماشا کنید تا با لحن و شیوه تدریس اساتید ما آشنا شوید:
-                </p>
-              </div>
-
-              <div className="space-y-4 pt-2">
-                {activeSampleLessons.map((sample) => (
-                  <div key={sample.id} className="flex items-start gap-4">
-                    <div className="w-8 h-8 rounded-full bg-primary/10 text-primary font-bold flex items-center justify-center shrink-0 text-sm">
-                      {sample.number.toLocaleString("fa-IR")}
-                    </div>
-                    <div>
-                      <h4 className="font-extrabold text-[#004e75] text-base mb-1">
-                        {sample.title}
-                      </h4>
-                      <p className="text-xs text-slate-500">
-                        {sample.description}
-                      </p>
-                    </div>
+      {/* Video & Samples Section — only show when there's a video or sample lessons */}
+      {(videoUrl || sampleLessons.length > 0) && (
+        <section className="py-20 bg-slate-50 overflow-hidden">
+          <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+              {/* Left Column: Video Player */}
+              {videoUrl && (
+                <div className="video-player-wrapper lg:col-span-6 order-last lg:order-first">
+                  <div className="relative w-full aspect-video rounded-3xl overflow-hidden shadow-2xl border border-slate-200 bg-slate-900">
+                    <iframe
+                      src={videoUrl}
+                      allowFullScreen
+                      className="absolute top-0 left-0 w-full h-full border-0"
+                    />
                   </div>
-                ))}
+                </div>
+              )}
+
+              {/* Right Column: Detailed List */}
+              <div className={`video-details-wrapper ${videoUrl ? 'lg:col-span-6' : 'lg:col-span-12'} space-y-6`}>
+                <div className="space-y-4">
+                  <Badge className="bg-primary text-white font-bold rounded-lg px-2.5 py-1 text-xs">
+                    نمونه تدریس رایگان
+                  </Badge>
+                  <h2 className="text-3xl font-extrabold text-primary">
+                    کیفیت آموزش را بسنجید
+                  </h2>
+                  <div className="h-1.5 w-24 bg-accent rounded-full" />
+                  <p className="text-slate-500 font-medium leading-relaxed">
+                    ما به کیفیت آموزش خود ایمان داریم. پیش از تهیه هر دوره،
+                    می‌توانید ویدیوها و نمونه تدریس مباحث مهارتی را به صورت رایگان
+                    تماشا کنید تا با لحن و شیوه تدریس اساتید ما آشنا شوید:
+                  </p>
+                </div>
+
+                {sampleLessons.length > 0 && (
+                  <div className="space-y-4 pt-2">
+                    {sampleLessons.map((sample) => (
+                      <div key={sample.id} className="flex items-start gap-4">
+                        <div className="w-8 h-8 rounded-full bg-primary/10 text-primary font-bold flex items-center justify-center shrink-0 text-sm">
+                          {sample.number.toLocaleString("fa-IR")}
+                        </div>
+                        <div>
+                          <h4 className="font-extrabold text-[#004e75] text-base mb-1">
+                            {sample.title}
+                          </h4>
+                          {sample.description && (
+                            <p className="text-xs text-slate-500">
+                              {sample.description}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       {/* Testimonials Section */}
       {testimonials.length > 0 && (
@@ -1026,16 +1033,24 @@ export function LandingView({
                 <div key={article.id} className="article-card-wrapper">
                   <Card className="overflow-hidden hover:shadow-xl transition-all duration-300 border-slate-100 bg-white group flex flex-col h-full py-0">
                     <div className="relative aspect-video w-full overflow-hidden bg-slate-100">
-                      <Image
-                        src={article.image || "/images/math_course_card.jpg"}
-                        alt={article.title}
-                        fill
-                        sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-                        className="object-cover transition-transform duration-500 group-hover:scale-102"
-                      />
-                      <div className="absolute bottom-3 right-3 bg-white/95 backdrop-blur-sm text-slate-700 font-semibold rounded-lg px-2.5 py-1 text-[10px] shadow-sm z-10">
-                        {article.date}
-                      </div>
+                      {article.image ? (
+                        <Image
+                          src={article.image}
+                          alt={article.title}
+                          fill
+                          sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+                          className="object-cover transition-transform duration-500 group-hover:scale-102"
+                        />
+                      ) : (
+                        <div className="absolute inset-0 flex items-center justify-center bg-slate-100">
+                          <BookOpen className="h-12 w-12 text-slate-300" />
+                        </div>
+                      )}
+                      {article.date && (
+                        <div className="absolute bottom-3 right-3 bg-white/95 backdrop-blur-sm text-slate-700 font-semibold rounded-lg px-2.5 py-1 text-[10px] shadow-sm z-10">
+                          {article.date}
+                        </div>
+                      )}
                     </div>
 
                     <CardContent className="p-6 flex flex-col grow justify-between">
@@ -1132,6 +1147,7 @@ export function LandingView({
           onClick={scrollToTop}
           className="fixed bottom-8 left-8 z-50 bg-[#004e75] hover:bg-primary text-white p-3.5 rounded-full shadow-2xl cursor-pointer focus:outline-none focus:ring-2 focus:ring-accent backdrop-blur-md bg-opacity-90 flex items-center justify-center transition-all hover:scale-110 active:scale-95"
           aria-label="رفتن به بالای صفحه"
+          suppressHydrationWarning
         >
           <ArrowUp className="h-6 w-6" />
         </button>

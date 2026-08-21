@@ -13,8 +13,6 @@ import {
 } from "@/components/landing/LandingView";
 import { Metadata } from "next";
 
-export const dynamic = "force-dynamic";
-
 export const metadata: Metadata = {
   title: "مؤسسه آموزشی جهت | آموزش مهارت‌های تخصصی و کاربردی",
   description:
@@ -54,7 +52,7 @@ export default async function HomePage() {
   ] = await Promise.all([
     // 1. Courses
     db.course.findMany({
-      take: 6,
+      take: 3,
       orderBy: [
         { product: { popularity: "desc" } },
         { product: { createdAt: "desc" } },
@@ -146,15 +144,7 @@ export default async function HomePage() {
   const isIrt = currency === "IRT";
 
   // Map courses
-  const badges = [
-    "ویژه بازار کار",
-    "پرفروش‌ترین",
-    "دوره جدید",
-    "پروژه‌محور",
-    "ویژه نخبگان",
-  ];
-
-  const courses: LandingCourse[] = rawCourses.map((c, index) => {
+  const courses: LandingCourse[] = rawCourses.map((c) => {
     const rawPrice = c.product.price;
     const priceVal = isIrt ? Math.floor(rawPrice / 10) : rawPrice;
     const unit = isIrt ? "تومان" : "ریال";
@@ -162,29 +152,17 @@ export default async function HomePage() {
       rawPrice === 0
         ? "رایگان"
         : `${priceVal.toLocaleString("fa-IR")} ${unit}`;
-    const originalPriceStr =
-      rawPrice === 0
-        ? ""
-        : `${Math.floor(priceVal * 1.3).toLocaleString("fa-IR")} ${unit}`;
-
-    const thumbnail =
-      c.product.thumbnail &&
-      !c.product.thumbnail.startsWith("//") &&
-      !/^(https?:)?\/\//.test(c.product.thumbnail) &&
-      !c.product.thumbnail.startsWith("/")
-        ? "/images/math_course_card.jpg"
-        : c.product.thumbnail || "/images/math_course_card.jpg";
 
     return {
       id: c.id,
       slug: c.product.slug || c.id,
       title: c.product.title,
-      instructor: c.instructor?.name || "مدرس مؤسسه جهت",
+      instructor: c.instructor?.name || "",
       price: priceStr,
-      originalPrice: originalPriceStr,
-      duration: c.duration || "آموزش جامع",
-      badge: badges[index % badges.length],
-      thumbnail,
+      originalPrice: "",
+      duration: c.duration || "",
+      badge: undefined,
+      thumbnail: c.product.thumbnail || "",
     };
   });
 
@@ -197,20 +175,20 @@ export default async function HomePage() {
       post.excerpt ||
       (plainText.length > 130
         ? plainText.slice(0, 130) + "..."
-        : plainText || "مطالعه مقاله آموزشی و تخصصی مؤسسه جهت.");
+        : plainText);
 
     const formattedDate = post.publishedAt
       ? format(new Date(post.publishedAt), "d MMMM yyyy")
-      : "به‌تازگی";
+      : "";
 
     return {
       id: post.id,
       title: post.title,
-      description,
+      description: description || "",
       date: formattedDate,
       readTime: calcReadTime(post.content || ""),
       slug: post.slug,
-      image: post.featuredImage || "/images/math_course_card.jpg",
+      image: post.featuredImage || "",
     };
   });
 
@@ -230,16 +208,17 @@ export default async function HomePage() {
     }
   }
 
-  // If testimonials are few, enrich with approved user reviews
+  // Supplement with approved user reviews if testimonials are few
   if (testimonials.length < 3 && rawComments.length > 0) {
     for (const comment of rawComments) {
       if (testimonials.length >= 6) break;
+      if (!comment.user?.name) continue;
       testimonials.push({
         id: `comment-${comment.id}`,
-        name: comment.user?.name || "دانش‌آموز دوره",
-        role: "دانش‌آموز دوره تخصصی",
+        name: comment.user.name,
+        role: "",
         content: comment.content,
-        rating: comment.rating || 5,
+        rating: comment.rating || 0,
         avatar: comment.user?.avatar || null,
       });
     }
@@ -259,23 +238,19 @@ export default async function HomePage() {
       id: lesson.id,
       number: index + 1,
       title: lesson.title,
-      description:
-        lesson.description ||
-        `درس نمونه از ${lesson.chapter?.course?.product?.title || "دوره آموزشی"}`,
+      description: lesson.description || "",
     })
   );
 
-  // Map stats
-  const baseStudents = Math.max(userCount, 2380);
-  const baseCourses = Math.max(courseCount, courses.length, 5);
+  // Map stats — use real values only
   const totalMinutes = lessonStats._sum.duration || 0;
-  const baseHours = Math.max(Math.ceil(totalMinutes / 60), 150);
+  const totalHours = Math.ceil(totalMinutes / 60);
 
   const stats: LandingStats = {
-    studentsCount: `${baseStudents.toLocaleString("fa-IR")}+`,
-    coursesCount: `${baseCourses.toLocaleString("fa-IR")}+`,
-    hoursCount: `${baseHours.toLocaleString("fa-IR")}+`,
-    satisfactionRate: "۹۷٪",
+    studentsCount: userCount > 0 ? `${userCount.toLocaleString("fa-IR")}+` : "۰",
+    coursesCount: courseCount > 0 ? `${courseCount.toLocaleString("fa-IR")}+` : "۰",
+    hoursCount: totalHours > 0 ? `${totalHours.toLocaleString("fa-IR")}+` : "۰",
+    satisfactionRate: "",
   };
 
   // Schema.org structured data for SEO

@@ -77,6 +77,7 @@ function Button({
       disabled={disabled || isButtonLoading}
       aria-busy={isButtonLoading || undefined}
       aria-disabled={disabled || isButtonLoading || undefined}
+      suppressHydrationWarning
       {...props}
     >
       {isButtonLoading ? (

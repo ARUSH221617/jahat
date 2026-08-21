@@ -183,7 +183,8 @@ function isRouteAllowed(
   // Courses
   if (pathname.startsWith("/api/admin/courses") || pathname.startsWith("/admin/courses") ||
       pathname.startsWith("/api/admin/content-categories") ||
-      pathname.startsWith("/api/admin/course-grades")) {
+      pathname.startsWith("/api/admin/course-grades") ||
+      pathname.startsWith("/admin/grades")) {
     return hasPerm("courses.access");
   }
 

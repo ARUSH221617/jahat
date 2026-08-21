@@ -136,6 +136,13 @@ export function Sidebar({ className, isCollapsed = false, toggleCollapse }: Side
           perm: "contentCategories.access",
         },
         {
+          label: "پایه‌های تحصیلی",
+          icon: GraduationCap,
+          href: "/admin/grades",
+          active: pathname.startsWith("/admin/grades"),
+          perm: "courses.access",
+        },
+        {
           label: "وبلاگ و مقالات",
           icon: BookOpen,
           href: "/admin/blog",
