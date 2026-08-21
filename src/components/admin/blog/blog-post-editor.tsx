@@ -699,10 +699,23 @@ export function BlogPostEditor({
     if (!actionReview?.actionId) return;
     setIsProcessingAction(true);
     try {
+      const payload = decision === "APPROVE" ? {
+        title: title.trim(),
+        slug: slug.trim() || generateSlug(title),
+        content,
+        excerpt,
+        featuredImage,
+        metaTitle: metaTitle || title,
+        metaDescription: metaDescription || excerpt,
+        published: true,
+        categoryIds: selectedCategoryIds,
+        tags: tagsInput,
+      } : undefined;
+
       const res = await fetch(`/api/admin/blog/actions/${actionReview.actionId}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: decision }),
+        body: JSON.stringify({ action: decision, data: payload }),
       });
 
       if (res.ok) {

@@ -70,6 +70,7 @@ export async function publishToCms({
         slug: `${slug || "post"}-${Date.now()}`,
         content,
         featuredImage: imageUrl || "",
+        imageUrl: imageUrl || "",
         excerpt: cleanExcerpt,
         metaTitle: title,
         metaDescription: cleanExcerpt || title,

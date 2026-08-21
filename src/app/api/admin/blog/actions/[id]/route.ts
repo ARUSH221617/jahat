@@ -148,13 +148,14 @@ export async function POST(
       const slug = body.slug?.trim()
         ? body.slug.trim()
         : generateSlug(body.title);
+      const resolvedImage = body.featuredImage || body.imageUrl || body.image || body.thumbnail || null;
       await db.post.create({
         data: {
           title: body.title,
           slug,
           excerpt: body.excerpt,
           content: body.content,
-          featuredImage: body.featuredImage,
+          featuredImage: resolvedImage,
           published: true, // Approved posts are published
           publishedAt: new Date(),
           metaTitle: body.metaTitle,
@@ -190,6 +191,10 @@ export async function POST(
         ? body.slug.trim()
         : generateSlug(body.title || currentPost?.title || "");
 
+      const resolvedImage = body.featuredImage !== undefined
+        ? body.featuredImage
+        : (body.imageUrl || body.image || body.thumbnail || null);
+
       await db.post.update({
         where: { id: postAction.postId },
         data: {
@@ -197,7 +202,7 @@ export async function POST(
           slug,
           excerpt: body.excerpt,
           content: body.content,
-          featuredImage: body.featuredImage,
+          featuredImage: resolvedImage,
           published: body.published !== undefined ? body.published : true,
           publishedAt: publishedAt,
           metaTitle: body.metaTitle,

@@ -10,6 +10,15 @@ jest.mock("@/lib/ai/task-router", () => ({
   runBlogTask: (task: string, prompt: string) => mockRunBlogTask(task, prompt),
 }));
 
+jest.mock("@/lib/s3-storage", () => ({
+  s3Put: jest.fn().mockResolvedValue({
+    url: "https://storage.jahatedu.ir/persisted-image.png",
+    pathname: "persisted-image.png",
+    size: 1024,
+    uploadedAt: new Date().toISOString(),
+  }),
+}));
+
 jest.mock("@/lib/db", () => ({
   db: {
     promptPreset: {
@@ -30,12 +39,7 @@ jest.mock("@/lib/db", () => ({
 }));
 
 // Mock fetch for image generation
-global.fetch = jest.fn().mockResolvedValue({
-  ok: true,
-  json: async () => ({
-    data: [{ url: "https://storage.jahatedu.ir/generated-visual.png" }],
-  }),
-}) as any;
+global.fetch = jest.fn() as any;
 
 describe("Content Visual Enhancer and Image Generator", () => {
   beforeEach(() => {
@@ -99,7 +103,14 @@ describe("Content Visual Enhancer and Image Generator", () => {
     expect(result.enhancedContent).toBe(content);
   });
 
-  it("generateImage enforces 16:9 horizontal format and textless composition", async () => {
+  it("generateImage parses standard OpenAI { data: [{ url }] } format", async () => {
+    (global.fetch as jest.Mock).mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        data: [{ url: "https://storage.jahatedu.ir/generated-visual.png" }],
+      }),
+    });
+
     const url = await generateImage({
       prompt: "3D isometric modern mathematical workspace illustration",
     });
@@ -112,5 +123,35 @@ describe("Content Visual Enhancer and Image Generator", () => {
 
     expect(sentPrompt).toContain("16:9");
     expect(sentPrompt).toContain("no text");
+  });
+
+  it("generateImage parses Stability/Replicate/direct image response formats", async () => {
+    (global.fetch as jest.Mock).mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        images: [{ url: "https://cdn.example.com/stability-output.png" }],
+      }),
+    });
+
+    const url = await generateImage({
+      prompt: "Concept diagram",
+    });
+
+    expect(url).toBe("https://cdn.example.com/stability-output.png");
+  });
+
+  it("generateImage persists base64 data URIs to S3 and returns clean URL", async () => {
+    (global.fetch as jest.Mock).mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        data: [{ b64_json: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==" }],
+      }),
+    });
+
+    const url = await generateImage({
+      prompt: "Isometric icon",
+    });
+
+    expect(url).toBe("https://storage.jahatedu.ir/persisted-image.png");
   });
 });
