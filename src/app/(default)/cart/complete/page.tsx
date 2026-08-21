@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCart } from "@/hooks/use-cart";
 import { Button } from "@/components/ui/button";
+import { formatCurrency } from "@/lib/utils";
 import {
   ShoppingBag,
   GraduationCap,
@@ -156,6 +157,16 @@ function CompletePageInner() {
   const [copied, setCopied] = useState(false);
   const [showConfetti, setShowConfetti] = useState(true);
   const [loading, setLoading] = useState(false);
+  const [currency, setCurrency] = useState<string>("IRR");
+
+  useEffect(() => {
+    fetch("/api/settings")
+      .then((res) => res.json())
+      .then((settings) => {
+        if (settings?.currency) setCurrency(settings.currency);
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     const orderId = searchParams.get("orderId");
@@ -374,10 +385,6 @@ function CompletePageInner() {
               {order.items.map((item, idx) => {
                 const cfg = TYPE_ICON[item.type] || TYPE_ICON.product;
                 const TypeIcon = cfg.icon;
-                const unitPrice =
-                  item.currency === "IRT"
-                    ? Math.floor(item.price / 10)
-                    : item.price;
 
                 return (
                   <div
@@ -401,8 +408,7 @@ function CompletePageInner() {
                       </div>
                     </div>
                     <span className="text-xs sm:text-sm font-extrabold text-primary tabular-nums whitespace-nowrap">
-                      {(unitPrice * item.quantity).toLocaleString("fa-IR")}{" "}
-                      تومان
+                      {formatCurrency(item.price * item.quantity, currency)}
                     </span>
                   </div>
                 );
@@ -426,7 +432,7 @@ function CompletePageInner() {
               <div className="flex justify-between text-sm">
                 <span className="text-slate-500 font-medium">جمع کل</span>
                 <span className="font-bold text-slate-700 tabular-nums">
-                  {(order.totalPrice / 10).toLocaleString("fa-IR")} تومان
+                  {formatCurrency(order.totalPrice, currency)}
                 </span>
               </div>
 
@@ -438,12 +444,10 @@ function CompletePageInner() {
                   </span>
                   <span className="font-bold text-green-600 tabular-nums">
                     −
-                    {(
-                      (order.totalPrice * order.discountPercent) /
-                      100 /
-                      10
-                    ).toLocaleString("fa-IR")}{" "}
-                    تومان
+                    {formatCurrency(
+                      Math.floor((order.totalPrice * order.discountPercent) / 100),
+                      currency
+                    )}
                   </span>
                 </div>
               )}
@@ -453,8 +457,7 @@ function CompletePageInner() {
                   مبلغ پرداخت شده
                 </span>
                 <span className="font-extrabold text-emerald-700 text-base sm:text-lg tabular-nums">
-                  {(order.priceAfterDiscount / 10).toLocaleString("fa-IR")}{" "}
-                  تومان
+                  {formatCurrency(order.priceAfterDiscount, currency)}
                 </span>
               </div>
             </div>

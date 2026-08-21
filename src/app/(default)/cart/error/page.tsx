@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCart } from "@/hooks/use-cart";
 import { Button } from "@/components/ui/button";
+import { formatCurrency } from "@/lib/utils";
 import {
   ShoppingBag,
   GraduationCap,
@@ -174,6 +175,16 @@ function ErrorPageInner() {
   const [copied, setCopied] = useState(false);
   const [showConfetti, setShowConfetti] = useState(true);
   const [loading, setLoading] = useState(false);
+  const [currency, setCurrency] = useState<string>("IRR");
+
+  useEffect(() => {
+    fetch("/api/settings")
+      .then((res) => res.json())
+      .then((settings) => {
+        if (settings?.currency) setCurrency(settings.currency);
+      })
+      .catch(() => {});
+  }, []);
 
   const errorCode = searchParams.get("error") || "unknown_error";
   const errorDetails = searchParams.get("code") || "";
@@ -327,7 +338,7 @@ function ErrorPageInner() {
                   </div>
                   <div className="sm:col-span-2">
                     <span className="text-red-700 font-medium">مبلغ کل:</span>{" "}
-                    {order.totalPrice.toLocaleString()} تومان
+                    {formatCurrency(order.totalPrice, currency)}
                   </div>
                 </div>
               </div>
@@ -356,12 +367,12 @@ function ErrorPageInner() {
                             {item.title}
                           </div>
                           <div className="text-xs text-slate-500">
-                            {item.quantity} × {item.price.toLocaleString()}{" "}
-                            تومان
+                            {item.quantity > 1 ? `${item.quantity} × ` : ""}
+                            {formatCurrency(item.price, currency)}
                           </div>
                         </div>
                         <div className="font-semibold text-slate-800">
-                          {(item.price * item.quantity).toLocaleString()} تومان
+                          {formatCurrency(item.price * item.quantity, currency)}
                         </div>
                       </div>
                     );

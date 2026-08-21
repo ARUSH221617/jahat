@@ -50,7 +50,7 @@ function formatPrice(price: number, currency: string) {
 }
 
 /* ─── Animated number for order summary ─── */
-function AnimatedPrice({ value, className }: { value: number; className?: string }) {
+function AnimatedPrice({ value, currency = "IRR", className }: { value: number; currency?: string; className?: string }) {
   const [displayed, setDisplayed] = useState(value);
   const prevRef = useRef(value);
 
@@ -74,18 +74,25 @@ function AnimatedPrice({ value, className }: { value: number; className?: string
     requestAnimationFrame(animate);
   }, [value]);
 
-  return <span className={className}>{(displayed / 10).toLocaleString("fa-IR")} تومان</span>;
+  const isIRT = (currency || "").toUpperCase() === "IRT";
+  const displayVal = isIRT ? Math.floor(displayed / 10) : displayed;
+  const unit = isIRT ? "تومان" : "ریال";
+
+  if (value === 0) return <span className={className}>رایگان</span>;
+  return <span className={className}>{displayVal.toLocaleString("fa-IR")} {unit}</span>;
 }
 
 /* ─── Step indicator ─── */
 function StepIndicator() {
+  const steps = [
+    { label: "سبد خرید", active: true },
+    { label: "اطلاعات پرداخت", active: false },
+    { label: "تکمیل خرید", active: false },
+  ];
+
   return (
     <div className="flex items-center justify-center gap-1 sm:gap-2 mb-8 sm:mb-10">
-      {[
-        { label: "سبد خرید", active: true },
-        { label: "اطلاعات پرداخت", active: false },
-        { label: "تکمیل خرید", active: false },
-      ].map((step, i) => (
+      {steps.map((step, i) => (
         <div key={i} className="flex items-center gap-1 sm:gap-2">
           <div className="flex items-center gap-1.5 sm:gap-2">
             <div
@@ -122,6 +129,8 @@ export default function CartPage() {
   const {
     items,
     hydrated,
+    currency,
+    formatPrice,
     removeItem,
     updateQuantity,
     clearCart,
@@ -530,7 +539,7 @@ export default function CartPage() {
                   <div className="space-y-3">
                     <div className="flex justify-between items-center text-sm">
                       <span className="text-slate-500 font-medium">جمع کل</span>
-                      <AnimatedPrice value={totalPrice} className="font-bold text-slate-700 tabular-nums" />
+                      <AnimatedPrice value={totalPrice} currency={currency} className="font-bold text-slate-700 tabular-nums" />
                     </div>
 
                     {couponApplied && (
@@ -540,7 +549,7 @@ export default function CartPage() {
                           تخفیف ({discountPercent.toLocaleString("fa-IR")}٪)
                         </span>
                         <span className="font-bold text-green-600 tabular-nums">
-                          −{(discountAmount / 10).toLocaleString("fa-IR")} تومان
+                          −{formatPrice(discountAmount)}
                         </span>
                       </div>
                     )}
@@ -560,6 +569,7 @@ export default function CartPage() {
                       <span className="font-extrabold text-primary text-sm sm:text-base">قابل پرداخت</span>
                       <AnimatedPrice
                         value={priceAfterDiscount}
+                        currency={currency}
                         className="font-extrabold text-primary text-base sm:text-lg tabular-nums"
                       />
                     </div>

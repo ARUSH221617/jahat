@@ -22,6 +22,38 @@ export function generateSlug(text: string): string {
     .replace(/^-+|-+$/g, '');
 }
 
+/**
+ * Format a price stored in IRR according to currency setting (IRT vs IRR).
+ * Database prices are always in IRR (Rial).
+ * IRT (Toman) = price / 10 with "تومان" suffix.
+ * IRR (Rial) = price with "ریال" suffix.
+ */
+export function formatCurrency(priceInIRR: number, currency: string = "IRR"): string {
+  if (!priceInIRR || priceInIRR === 0) return "رایگان";
+  const isIRT = (currency || "").toUpperCase() === "IRT";
+  const displayValue = isIRT ? Math.floor(priceInIRR / 10) : priceInIRR;
+  const unit = isIRT ? "تومان" : "ریال";
+  return `${displayValue.toLocaleString("fa-IR")} ${unit}`;
+}
+
+export function convertFromIRR(priceInIRR: number, currency: string = "IRR"): {
+  value: number;
+  unit: string;
+  formatted: string;
+} {
+  const isIRT = (currency || "").toUpperCase() === "IRT";
+  const unit = isIRT ? "تومان" : "ریال";
+  if (!priceInIRR || priceInIRR === 0) {
+    return { value: 0, unit, formatted: "رایگان" };
+  }
+  const value = isIRT ? Math.floor(priceInIRR / 10) : priceInIRR;
+  return {
+    value,
+    unit,
+    formatted: `${value.toLocaleString("fa-IR")} ${unit}`,
+  };
+}
+
 
 /**
  * Calculates estimated reading time for a piece of content.

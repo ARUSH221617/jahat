@@ -155,7 +155,11 @@ function FormField({
 
 export default function CheckoutPage() {
   const router = useRouter();
-  const { items, hydrated, totalItems, totalPrice, clearCart } = useCart();
+  const { items, hydrated, totalItems, totalPrice, clearCart, currency: cartCurrency, formatPrice: cartFormatPrice } = useCart();
+  const [siteCurrency, setSiteCurrency] = useState<string>("IRR");
+
+  const currency = siteCurrency || cartCurrency || "IRR";
+  const formatPrice = cartFormatPrice;
 
   const [form, setForm] = useState({
     firstName: "",
@@ -218,7 +222,7 @@ export default function CheckoutPage() {
   const [couponCode, setCouponCode] = useState("");
   const [isGatewayActive, setIsGatewayActive] = useState(true);
 
-  // Check if gateway is active
+  // Check if gateway is active and fetch currency setting
   useEffect(() => {
     fetch("/api/settings")
       .then((res) => res.json())
@@ -226,9 +230,12 @@ export default function CheckoutPage() {
         if (settings && settings.zarinpalActive === "false") {
           setIsGatewayActive(false);
         }
+        if (settings?.currency) {
+          setSiteCurrency(settings.currency);
+        }
       })
       .catch((err) =>
-        console.error("Error loading payment gateway status:", err),
+        console.error("Error loading settings:", err),
       );
   }, []);
 
@@ -606,12 +613,7 @@ export default function CheckoutPage() {
                           </p>
                           <p className="text-[10px] text-slate-400 font-medium">
                             {item.quantity > 1 ? `${item.quantity} × ` : ""}
-                            {(
-                              (item.currency === "IRT"
-                                ? Math.floor(item.price / 10)
-                                : item.price) * item.quantity
-                            ).toLocaleString("fa-IR")}{" "}
-                            تومان
+                            {formatPrice(item.price * item.quantity, currency)}
                           </p>
                         </div>
                       </div>
@@ -636,7 +638,7 @@ export default function CheckoutPage() {
                   <div className="flex justify-between items-center text-sm">
                     <span className="text-slate-500 font-medium">جمع کل</span>
                     <span className="font-bold text-slate-700 tabular-nums">
-                      {(totalPrice / 10).toLocaleString("fa-IR")} تومان
+                      {formatPrice(totalPrice, currency)}
                     </span>
                   </div>
 
@@ -647,7 +649,7 @@ export default function CheckoutPage() {
                         تخفیف ({discountPercent}٪)
                       </span>
                       <span className="font-bold text-green-600 tabular-nums">
-                        −{(discountAmount / 10).toLocaleString("fa-IR")} تومان
+                        −{formatPrice(discountAmount, currency)}
                       </span>
                     </div>
                   )}
@@ -657,7 +659,7 @@ export default function CheckoutPage() {
                       قابل پرداخت
                     </span>
                     <span className="font-extrabold text-primary text-base sm:text-lg tabular-nums">
-                      {(priceAfterDiscount / 10).toLocaleString("fa-IR")} تومان
+                      {formatPrice(priceAfterDiscount, currency)}
                     </span>
                   </div>
                 </div>
