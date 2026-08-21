@@ -461,7 +461,13 @@ export function BlogPostEditor({
             "تولید خودکار تصویر انجام نشد، متن پرامپت آماده برای تولید ذخیره شد.",
           );
         }
-      } else {
+        let finalPrompt = prompt;
+        if (fieldName === "slug" && !finalPrompt.trim()) {
+          finalPrompt = "Generate a concise, clean, SEO-friendly English URL slug (lowercase letters, numbers, and hyphens only) matching the title/topic of this article";
+        } else if (fieldName === "categoryIds" && !finalPrompt.trim()) {
+          finalPrompt = `Select the best matching category IDs from this list: ${JSON.stringify(availableCategories.map((c) => ({ id: c.id, name: c.name })))}. Return ONLY a JSON array of matching IDs like ["id1", "id2"].`;
+        }
+
         const res = await fetch("/api/admin/ai-fill", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -471,7 +477,7 @@ export function BlogPostEditor({
             fieldName,
             fieldLabel,
             fieldType,
-            prompt,
+            prompt: finalPrompt,
             currentValues: {
               title,
               slug,
@@ -494,6 +500,10 @@ export function BlogPostEditor({
           if (fieldName === "title") {
             setTitle(val);
             if (!isSlugManual) setSlug(generateSlug(val));
+          } else if (fieldName === "slug") {
+            const cleanSlug = generateSlug(String(val));
+            setSlug(cleanSlug);
+            setIsSlugManual(true);
           } else if (fieldName === "content") {
             setContent(val);
             setEditorRevision((prev) => prev + 1);
@@ -509,6 +519,33 @@ export function BlogPostEditor({
             );
           } else if (fieldName === "focusKeyword") {
             setFocusKeyword(String(val));
+          } else if (fieldName === "categoryIds") {
+            let catIds: string[] = [];
+            if (Array.isArray(val)) {
+              catIds = val;
+            } else if (typeof val === "string") {
+              try {
+                const parsed = JSON.parse(val);
+                if (Array.isArray(parsed)) {
+                  catIds = parsed;
+                } else {
+                  catIds = [val];
+                }
+              } catch {
+                const matched = availableCategories.find(
+                  (c) => c.name.toLowerCase() === val.toLowerCase() || c.id === val,
+                );
+                if (matched) catIds = [matched.id];
+              }
+            }
+            const validIds = catIds.filter((id) =>
+              availableCategories.some((c) => c.id === id),
+            );
+            if (validIds.length > 0) {
+              setSelectedCategoryIds(validIds);
+            } else {
+              toast.info("دسته‌بندی متناسبی با محتوا یافت نشد.");
+            }
           }
           toast.success(`${fieldLabel} با هوش مصنوعی تکمیل شد!`);
           setFieldAiPrompt((prev) => ({ ...prev, [fieldName]: "" }));
@@ -1064,18 +1101,31 @@ export function BlogPostEditor({
             />
 
             {/* Permalink Slug Bar */}
-            <div className="flex items-center gap-2 text-xs text-muted-foreground bg-muted/40 p-2 rounded-md border font-mono">
-              <span className="font-sans font-semibold">پیوند یکتا:</span>
-              <span>/blog/</span>
-              <input
-                type="text"
-                value={slug}
-                onChange={(e) => {
-                  setSlug(e.target.value);
-                  setIsSlugManual(true);
-                }}
-                className="bg-transparent border-b border-dashed border-primary/50 focus:border-primary outline-none px-1 text-foreground"
-                placeholder="post-slug"
+            <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground bg-muted/40 p-2 rounded-md border font-mono">
+              <div className="flex items-center gap-1.5 flex-1 min-w-0">
+                <span className="font-sans font-semibold shrink-0">پیوند یکتا:</span>
+                <span className="shrink-0">/blog/</span>
+                <input
+                  type="text"
+                  value={slug}
+                  onChange={(e) => {
+                    setSlug(e.target.value);
+                    setIsSlugManual(true);
+                  }}
+                  className="bg-transparent border-b border-dashed border-primary/50 focus:border-primary outline-none px-1 text-foreground flex-1 min-w-[120px]"
+                  placeholder="post-slug"
+                />
+              </div>
+              <FieldAiPopover
+                fieldLabel="پیوند یکتا (Slug)"
+                fieldType="slug"
+                placeholder="مثلاً: یک پیوند یکتا کوتاه، مفهومی و بهینه به انگلیسی بساز"
+                prompt={fieldAiPrompt["slug"] || ""}
+                onPromptChange={(val) =>
+                  setFieldAiPrompt((prev) => ({ ...prev, slug: val }))
+                }
+                onGenerate={() => handleFieldAiFill("slug", "پیوند یکتا (Slug)", "slug")}
+                isLoading={!!isGeneratingField["slug"]}
               />
             </div>
           </div>
@@ -1427,11 +1477,22 @@ export function BlogPostEditor({
 
           {/* Categories Card */}
           <Card>
-            <CardHeader className="pb-3">
+            <CardHeader className="pb-3 flex flex-row items-center justify-between">
               <CardTitle className="text-sm font-semibold flex items-center gap-1.5">
                 <FolderTree className="w-4 h-4 text-primary" />
                 دسته‌بندی‌ها
               </CardTitle>
+              <FieldAiPopover
+                fieldLabel="دسته‌بندی‌های مقاله"
+                fieldType="relation-badges"
+                placeholder="مثلاً: مناسب‌ترین دسته‌بندی‌ها را بر اساس موضوع مقاله انتخاب کن"
+                prompt={fieldAiPrompt["categoryIds"] || ""}
+                onPromptChange={(val) =>
+                  setFieldAiPrompt((prev) => ({ ...prev, categoryIds: val }))
+                }
+                onGenerate={() => handleFieldAiFill("categoryIds", "دسته‌بندی‌های مقاله", "relation-badges")}
+                isLoading={!!isGeneratingField["categoryIds"]}
+              />
             </CardHeader>
             <CardContent className="space-y-3">
               {isLoadingCategories ? (
