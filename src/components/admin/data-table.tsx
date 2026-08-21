@@ -220,12 +220,10 @@ function DataTableInner<T extends { id: string }>({
       setIsDeleting(true);
       try {
         await onDelete(itemToDelete);
-        toast.success('آیتم با موفقیت حذف شد');
         // Reload data after deletion
         await loadData();
       } catch (error) {
         console.error('Error deleting item:', error);
-        toast.error('خطا در حذف آیتم');
       } finally {
         setIsDeleting(false);
         setShowDeleteDialog(false);

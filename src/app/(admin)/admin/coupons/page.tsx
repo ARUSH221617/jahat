@@ -47,17 +47,17 @@ export default function CouponsAdminPage() {
       });
 
       if (response.ok) {
-        toast.success("Coupon deleted successfully");
+        toast.success("کد تخفیف با موفقیت حذف شد");
         setRefreshTrigger((prev) => prev + 1);
         return Promise.resolve();
       } else {
-        const result = await response.json();
-        toast.error(result.error || "Failed to delete coupon");
+        const result = await response.json().catch(() => ({}));
+        toast.error(result.error || "خطا در حذف کد تخفیف");
         return Promise.reject();
       }
     } catch (error) {
       console.error("Error deleting coupon:", error);
-      toast.error("An error occurred while deleting the coupon");
+      toast.error("خطا در برقراری ارتباط با سرور");
       return Promise.reject();
     }
   };

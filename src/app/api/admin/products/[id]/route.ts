@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { auth } from "@/lib/auth";
 import { NextRequest, NextResponse } from "next/server";
 import { productUpdateSchema } from "@/lib/validations";
 import { generateSlug } from "@/lib/utils";
@@ -177,19 +178,42 @@ export async function DELETE(
 ) {
   const params = await props.params;
   try {
-    const userRole = request.headers.get("x-user-role");
+    let userRole = request.headers.get("x-user-role");
     if (!userRole) {
-      return new NextResponse("Unauthorized", { status: 401 });
+      const session = await auth();
+      userRole = session?.user?.role || null;
     }
 
-    await db.product.delete({
-      where: { id: params.id },
+    if (!userRole) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    await db.$transaction(async (tx) => {
+      // Clean up order items
+      await tx.orderItem.deleteMany({ where: { productId: params.id } });
+
+      // Clean up linked course/book/podcast if any
+      const course = await tx.course.findFirst({ where: { productId: params.id }, select: { id: true } });
+      if (course) {
+        await tx.certificate.deleteMany({ where: { courseId: course.id } });
+        await tx.course.deleteMany({ where: { id: course.id } });
+      }
+
+      await tx.book.deleteMany({ where: { productId: params.id } });
+      await tx.podcast.deleteMany({ where: { productId: params.id } });
+
+      await tx.product.delete({
+        where: { id: params.id },
+      });
     });
 
-    return new NextResponse(null, { status: 204 });
-  } catch (error) {
+    return NextResponse.json({ message: "محصول با موفقیت حذف شد" }, { status: 200 });
+  } catch (error: any) {
     console.error("[PRODUCT_DELETE]", error);
-    return new NextResponse("Internal Error", { status: 500 });
+    return NextResponse.json(
+      { error: error?.message || "خطا در حذف محصول" },
+      { status: 500 }
+    );
   }
 }
 

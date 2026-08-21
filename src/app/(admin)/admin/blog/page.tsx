@@ -65,17 +65,17 @@ export default function BlogAdminPage() {
       });
 
       if (response.ok || response.status === 204) {
-        toast.success("Post deleted successfully");
+        toast.success("نوشته با موفقیت حذف شد");
         setRefreshTrigger((prev) => prev + 1);
         return Promise.resolve();
       } else {
         const result = await response.json().catch(() => ({}));
-        toast.error(result.error || "Failed to delete post");
+        toast.error(result.error || "خطا در حذف نوشته");
         return Promise.reject();
       }
     } catch (error) {
       console.error("Error deleting post:", error);
-      toast.error("An error occurred while deleting the post");
+      toast.error("خطا در برقراری ارتباط با سرور");
       return Promise.reject();
     }
   };

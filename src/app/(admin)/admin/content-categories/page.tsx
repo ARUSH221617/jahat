@@ -37,17 +37,17 @@ export default function ContentCategoriesPage() {
       });
 
       if (response.ok) {
-        toast.success("Category deleted successfully");
+        toast.success("دسته‌بندی با موفقیت حذف شد");
         setRefreshTrigger((prev) => prev + 1);
         return Promise.resolve();
       } else {
-        const result = await response.json();
-        toast.error(result.error || "Failed to delete category");
+        const result = await response.json().catch(() => ({}));
+        toast.error(result.error || "خطا در حذف دسته‌بندی");
         return Promise.reject();
       }
     } catch (error) {
       console.error("Error deleting category:", error);
-      toast.error("An error occurred while deleting the category");
+      toast.error("خطا در برقراری ارتباط با سرور");
       return Promise.reject();
     }
   };

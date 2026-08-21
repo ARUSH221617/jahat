@@ -154,9 +154,45 @@ export async function s3Get(key: string) {
   return client.send(command);
 }
 
+export async function s3DeletePrefix(prefix: string): Promise<void> {
+  const { client, bucketName } = await getS3Client();
+  let continuationToken: string | undefined = undefined;
+
+  do {
+    const listCmd = new ListObjectsV2Command({
+      Bucket: bucketName,
+      Prefix: prefix,
+      ContinuationToken: continuationToken,
+    });
+    const listRes = await client.send(listCmd);
+    if (listRes.Contents && listRes.Contents.length > 0) {
+      for (const obj of listRes.Contents) {
+        if (obj.Key) {
+          await client.send(
+            new DeleteObjectCommand({
+              Bucket: bucketName,
+              Key: obj.Key,
+            })
+          );
+        }
+      }
+    }
+    continuationToken = listRes.NextContinuationToken;
+  } while (continuationToken);
+}
+
 export async function s3Delete(urlOrKey: string): Promise<void> {
   const { client, bucketName, forcePathStyle } = await getS3Client();
   const key = getKeyFromUrl(urlOrKey, forcePathStyle, bucketName);
+
+  // If this is an HLS stream (e.g. hls/{assetId}/master.m3u8 or hls/{assetId}/...), delete entire HLS directory
+  const hlsMatch = key.match(/^(?:.*\/)?hls\/([a-zA-Z0-9_-]+)\//);
+  if (hlsMatch) {
+    const hlsPrefix = key.substring(0, key.indexOf(hlsMatch[1]) + hlsMatch[1].length + 1);
+    await s3DeletePrefix(hlsPrefix);
+    return;
+  }
+
   const command = new DeleteObjectCommand({
     Bucket: bucketName,
     Key: key,

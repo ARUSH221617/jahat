@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { auth } from "@/lib/auth";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { generateSlug } from "@/lib/utils";
@@ -143,21 +144,33 @@ export async function DELETE(
 ) {
   const params = await props.params;
   try {
-    const userRole = request.headers.get("x-user-role") || "";
-
-    const canDelete = await hasPermission(userRole, "blog.delete");
-    if (!canDelete) {
-      return new NextResponse("Forbidden", { status: 403 });
+    let userRole = request.headers.get("x-user-role") || "";
+    if (!userRole) {
+      const session = await auth();
+      userRole = session?.user?.role || "";
     }
 
-    await db.post.delete({
-      where: { id: params.id },
+    const canDelete =
+      userRole.toUpperCase() === "ADMIN" ||
+      (await hasPermission(userRole, "blog.delete"));
+    if (!canDelete) {
+      return NextResponse.json({ error: "عدم دسترسی به حذف نوشته" }, { status: 403 });
+    }
+
+    await db.$transaction(async (tx) => {
+      await tx.postAction.deleteMany({ where: { postId: params.id } });
+      await tx.post.delete({
+        where: { id: params.id },
+      });
     });
 
-    return new NextResponse(null, { status: 204 });
-  } catch (error) {
+    return NextResponse.json({ message: "نوشته با موفقیت حذف شد" }, { status: 200 });
+  } catch (error: any) {
     console.error("[BLOG_DELETE]", error);
-    return new NextResponse("Internal Error", { status: 500 });
+    return NextResponse.json(
+      { error: error?.message || "خطا در حذف نوشته" },
+      { status: 500 }
+    );
   }
 }
 

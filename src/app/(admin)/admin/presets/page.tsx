@@ -527,12 +527,16 @@ export default function PresetsPage() {
     if (!id && !patternName) return;
     try {
       if (id) {
-        await fetch(`/api/admin/presets/${id}`, { method: "DELETE" });
+        const res = await fetch(`/api/admin/presets/${id}`, { method: "DELETE" });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          throw new Error(data.error || "خطا در حذف الگو");
+        }
       }
-      toast.success("الگو حذف شد.");
+      toast.success("الگوی پرامپت با موفقیت حذف شد.");
       loadPresets();
-    } catch (e) {
-      toast.error("خطا در حذف الگو");
+    } catch (e: any) {
+      toast.error(e.message || "خطا در حذف الگو");
     }
   };
 

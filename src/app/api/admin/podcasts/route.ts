@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { auth } from "@/lib/auth";
 import { podcastSchema, podcastUpdateSchema } from "@/lib/validations";
 import { generateSlug } from "@/lib/utils";
 
@@ -273,7 +274,12 @@ export async function PUT(request: NextRequest) {
 
 export async function DELETE(request: NextRequest) {
   try {
-    const userRole = request.headers.get("x-user-role");
+    let userRole = request.headers.get("x-user-role");
+    if (!userRole) {
+      const session = await auth();
+      userRole = session?.user?.role || null;
+    }
+
     if (!userRole) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
@@ -281,20 +287,31 @@ export async function DELETE(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const id = searchParams.get("id");
     if (!id) {
-      return NextResponse.json({ error: "Podcast ID is required" }, { status: 400 });
+      return NextResponse.json({ error: "شناسه پادکست الزامی است" }, { status: 400 });
     }
 
     const podcast = await db.podcast.findUnique({ where: { id } });
-    if (podcast) {
-      await db.product.delete({
-        where: { id: podcast.productId },
-      });
+    if (!podcast) {
+      return NextResponse.json({ error: "پادکست مورد نظر یافت نشد" }, { status: 404 });
     }
 
-    return NextResponse.json({ message: "Podcast deleted successfully" });
-  } catch (error) {
+    await db.$transaction(async (tx) => {
+      if (podcast.productId) {
+        await tx.orderItem.deleteMany({ where: { productId: podcast.productId } });
+        await tx.podcast.deleteMany({ where: { id } });
+        await tx.product.deleteMany({ where: { id: podcast.productId } });
+      } else {
+        await tx.podcast.delete({ where: { id } });
+      }
+    });
+
+    return NextResponse.json({ message: "پادکست با موفقیت حذف شد" });
+  } catch (error: any) {
     console.error("Error deleting podcast:", error);
-    return NextResponse.json({ error: "Failed to delete podcast" }, { status: 500 });
+    return NextResponse.json(
+      { error: error?.message || "خطا در حذف پادکست" },
+      { status: 500 }
+    );
   }
 }
 

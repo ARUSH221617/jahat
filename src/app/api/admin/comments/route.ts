@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { auth } from "@/lib/auth";
 export async function GET(request: NextRequest) {
   try {
     const userRole = request.headers.get("x-user-role");
@@ -94,7 +95,12 @@ export async function PUT(request: NextRequest) {
 
 export async function DELETE(request: NextRequest) {
   try {
-    const userRole = request.headers.get("x-user-role");
+    let userRole = request.headers.get("x-user-role");
+    if (!userRole) {
+      const session = await auth();
+      userRole = session?.user?.role || null;
+    }
+
     if (!userRole) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
@@ -103,17 +109,20 @@ export async function DELETE(request: NextRequest) {
     const id = searchParams.get("id");
 
     if (!id) {
-      return NextResponse.json({ error: "Comment ID is required" }, { status: 400 });
+      return NextResponse.json({ error: "شناسه دیدگاه الزامی است" }, { status: 400 });
     }
 
     await db.comment.delete({
-      where: { id }
+      where: { id },
     });
 
-    return NextResponse.json({ message: "Comment deleted successfully" });
-  } catch (error) {
+    return NextResponse.json({ message: "دیدگاه با موفقیت حذف شد" });
+  } catch (error: any) {
     console.error("Error deleting comment:", error);
-    return NextResponse.json({ error: "Failed to delete comment" }, { status: 500 });
+    return NextResponse.json(
+      { error: error?.message || "خطا در حذف دیدگاه" },
+      { status: 500 }
+    );
   }
 }
 

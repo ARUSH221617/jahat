@@ -8,10 +8,22 @@ const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
 };
 
-const connectionString =
+let connectionString =
   process.env.DATABASE_URL ||
   process.env.POSTGRES_PRISMA_URL ||
   process.env.POSTGRES_URL;
+
+if (connectionString) {
+  // Prevent pg-connection-string v3 migration warning for sslmode
+  if (
+    connectionString.includes("sslmode=require") &&
+    !connectionString.includes("uselibpqcompat=")
+  ) {
+    connectionString += connectionString.includes("?")
+      ? "&uselibpqcompat=true"
+      : "?uselibpqcompat=true";
+  }
+}
 
 const config: any = connectionString ? parse(connectionString) : {};
 if (config.ssl) {
@@ -19,6 +31,9 @@ if (config.ssl) {
 }
 
 const pool = new Pool(config);
+pool.on("error", (err) => {
+  console.error("Unexpected error on idle PostgreSQL pool client", err);
+});
 const adapter = new PrismaPg(pool);
 
 /**

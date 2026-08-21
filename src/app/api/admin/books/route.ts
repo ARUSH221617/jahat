@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { auth } from "@/lib/auth";
 import { bookSchema, bookUpdateSchema } from "@/lib/validations";
 import { generateSlug } from "@/lib/utils";
 
@@ -274,7 +275,12 @@ export async function PUT(request: NextRequest) {
 
 export async function DELETE(request: NextRequest) {
   try {
-    const userRole = request.headers.get("x-user-role");
+    let userRole = request.headers.get("x-user-role");
+    if (!userRole) {
+      const session = await auth();
+      userRole = session?.user?.role || null;
+    }
+
     if (!userRole) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
@@ -282,20 +288,31 @@ export async function DELETE(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const id = searchParams.get("id");
     if (!id) {
-      return NextResponse.json({ error: "Book ID is required" }, { status: 400 });
+      return NextResponse.json({ error: "شناسه کتاب الزامی است" }, { status: 400 });
     }
 
     const book = await db.book.findUnique({ where: { id } });
-    if (book) {
-      await db.product.delete({
-        where: { id: book.productId },
-      });
+    if (!book) {
+      return NextResponse.json({ error: "کتاب مورد نظر یافت نشد" }, { status: 404 });
     }
 
-    return NextResponse.json({ message: "Book deleted successfully" });
-  } catch (error) {
+    await db.$transaction(async (tx) => {
+      if (book.productId) {
+        await tx.orderItem.deleteMany({ where: { productId: book.productId } });
+        await tx.book.deleteMany({ where: { id } });
+        await tx.product.deleteMany({ where: { id: book.productId } });
+      } else {
+        await tx.book.delete({ where: { id } });
+      }
+    });
+
+    return NextResponse.json({ message: "کتاب با موفقیت حذف شد" });
+  } catch (error: any) {
     console.error("Error deleting book:", error);
-    return NextResponse.json({ error: "Failed to delete book" }, { status: 500 });
+    return NextResponse.json(
+      { error: error?.message || "خطا در حذف کتاب" },
+      { status: 500 }
+    );
   }
 }
 

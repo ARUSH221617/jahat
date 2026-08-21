@@ -47,17 +47,17 @@ export default function UsersPage() {
       });
 
       if (response.ok) {
-        toast.success("User deleted successfully");
+        toast.success("کاربر با موفقیت حذف شد");
         setRefreshTrigger((prev) => prev + 1);
         return Promise.resolve();
       } else {
-        const result = await response.json();
-        toast.error(result.error || "Failed to delete user");
+        const result = await response.json().catch(() => ({}));
+        toast.error(result.error || "خطا در حذف کاربر");
         return Promise.reject();
       }
     } catch (error) {
       console.error("Error deleting user:", error);
-      toast.error("An error occurred while deleting the user");
+      toast.error("خطا در برقراری ارتباط با سرور");
       return Promise.reject();
     }
   };

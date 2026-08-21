@@ -181,11 +181,15 @@ export default function McpSettingsPage() {
   const handleDelete = async (id: string) => {
     setDeletingId(id);
     try {
-      await fetch(`/api/admin/mcp/${id}`, { method: "DELETE" });
-      toast.success("سرور MCP حذف شد.");
+      const res = await fetch(`/api/admin/mcp/${id}`, { method: "DELETE" });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || "خطا در حذف سرور");
+      }
+      toast.success("سرور MCP با موفقیت حذف شد.");
       await loadServers();
-    } catch (e) {
-      toast.error("خطا در حذف سرور");
+    } catch (e: any) {
+      toast.error(e.message || "خطا در حذف سرور");
     } finally {
       setDeletingId(null);
     }

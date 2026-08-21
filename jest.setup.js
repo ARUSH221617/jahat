@@ -8,3 +8,4 @@ global.TextEncoder = TextEncoder;
 global.TextDecoder = TextDecoder;
 global.BroadcastChannel = BroadcastChannel;
 global.TransformStream = TransformStream;
+

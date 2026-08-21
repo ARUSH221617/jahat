@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
+import { auth } from '@/lib/auth';
 import { userSchema, userUpdateSchema } from '@/lib/validations';
 
 export async function GET(request: NextRequest) {
@@ -170,7 +171,11 @@ export async function PUT(request: NextRequest) {
 export async function DELETE(request: NextRequest) {
   try {
     // Verify admin session
-    const userRole = request.headers.get("x-user-role");
+    let userRole = request.headers.get("x-user-role");
+    if (!userRole) {
+      const session = await auth();
+      userRole = session?.user?.role || null;
+    }
 
     if (!userRole) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -180,27 +185,45 @@ export async function DELETE(request: NextRequest) {
     const id = searchParams.get('id');
 
     if (!id) {
-      return new Response(JSON.stringify({ error: 'User ID is required' }), {
-        status: 400,
-        headers: { 'Content-Type': 'application/json' },
-      });
+      return NextResponse.json({ error: 'شناسه کاربر الزامی است' }, { status: 400 });
     }
 
-    // Delete user
-    await db.user.delete({
-      where: { id },
+    // Clean up dependent user records in transaction before deleting user
+    await db.$transaction(async (tx) => {
+      await tx.pushSubscription.deleteMany({ where: { userId: id } });
+      await tx.notification.deleteMany({ where: { userId: id } });
+      await tx.device.deleteMany({ where: { userId: id } });
+      await tx.lessonProgress.deleteMany({ where: { userId: id } });
+      await tx.chat.deleteMany({ where: { userId: id } });
+      await tx.document.deleteMany({ where: { userId: id } });
+      await tx.suggestion.deleteMany({ where: { userId: id } });
+      await tx.comment.deleteMany({ where: { userId: id } });
+      await tx.certificate.deleteMany({ where: { userId: id } });
+      await tx.mediaAction.deleteMany({ where: { userId: id } });
+      await tx.postAction.deleteMany({ where: { userId: id } });
+
+      const userOrders = await tx.order.findMany({
+        where: { userId: id },
+        select: { id: true },
+      });
+      if (userOrders.length > 0) {
+        const orderIds = userOrders.map((o) => o.id);
+        await tx.orderItem.deleteMany({ where: { orderId: { in: orderIds } } });
+        await tx.order.deleteMany({ where: { id: { in: orderIds } } });
+      }
+
+      await tx.user.delete({
+        where: { id },
+      });
     });
 
-    return new Response(JSON.stringify({ message: 'User deleted successfully' }), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json' },
-    });
-  } catch (error) {
+    return NextResponse.json({ message: 'کاربر با موفقیت حذف شد' }, { status: 200 });
+  } catch (error: any) {
     console.error('Error deleting user:', error);
-    return new Response(JSON.stringify({ error: 'Failed to delete user' }), {
-      status: 500,
-      headers: { 'Content-Type': 'application/json' },
-    });
+    return NextResponse.json(
+      { error: error?.message || 'خطا در حذف کاربر' },
+      { status: 500 }
+    );
   }
 }
 

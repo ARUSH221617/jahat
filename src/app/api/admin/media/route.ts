@@ -4,6 +4,41 @@ import { db } from "@/lib/db";
 import { auth } from "@/lib/auth";
 import { hasPermission } from "@/lib/permissions";
 
+export interface MediaRelation {
+  entityType:
+    | "post"
+    | "post_action"
+    | "course"
+    | "lesson"
+    | "product"
+    | "book"
+    | "podcast"
+    | "user"
+    | "notification"
+    | "testimonial"
+    | "setting"
+    | "comment"
+    | "chat"
+    | "encoding";
+  entityId: string;
+  entityTitle: string;
+  field: string;
+  adminUrl?: string;
+  isDirectMatch: boolean;
+}
+
+export interface HlsAssetDetails {
+  assetId: string;
+  masterUrl: string;
+  thumbnailUrl?: string;
+  resolutions: string[];
+  segmentsCount: number;
+  durationSec?: number;
+  status?: string;
+  lessonTitle?: string;
+  courseTitle?: string;
+}
+
 export async function GET(request: NextRequest) {
   try {
     const session = await auth();
@@ -22,10 +57,10 @@ export async function GET(request: NextRequest) {
       ]);
 
     const searchParams = request.nextUrl.searchParams;
-    const limit = parseInt(searchParams.get("limit") || "50");
+    const limit = parseInt(searchParams.get("limit") || "60");
     const cursor = searchParams.get("cursor") || undefined;
     const search = searchParams.get("search") || undefined;
-    const type = searchParams.get("type") || undefined; // "video", "image", etc.
+    const showHlsChunks = searchParams.get("showHlsChunks") === "true";
 
     // If user cannot view all, prefix with user ID so only their uploaded files are fetched
     let prefix = search;
@@ -33,42 +68,46 @@ export async function GET(request: NextRequest) {
       prefix = search ? `${session.user.id}/${search}` : `${session.user.id}/`;
     }
 
-    // 1. List blobs with pagination and prefix search
+    // 1. List raw blobs from S3 storage
     const {
       blobs: rawBlobs,
       hasMore,
       nextCursor,
     } = await s3List({
-      limit,
+      limit: showHlsChunks ? limit : Math.max(limit, 100),
       cursor,
       prefix,
     });
 
-    const blobs = canViewAll
+    const scopedBlobs = canViewAll
       ? rawBlobs
       : rawBlobs.filter((b) => b.pathname.startsWith(`${session.user.id}/`));
 
-    // 2. Fetch all DB data relevant to media usage across all models and MediaAssets
+    // 2. Fetch comprehensive database models for deep relation detection
     const [
       rawCourses,
       books,
       testimonials,
-      contacts,
       posts,
+      postActions,
       podcasts,
       users,
       notifications,
       lessons,
       products,
-      mediaAssets,
+      rawMediaAssets,
+      settings,
+      comments,
     ] = await Promise.all([
       db.course.findMany({
         select: {
           id: true,
           videoUrl: true,
           gallery: true,
+          features: true,
           product: {
             select: {
+              id: true,
               title: true,
               thumbnail: true,
               description: true,
@@ -82,7 +121,10 @@ export async function GET(request: NextRequest) {
           pdfUrl: true,
           product: {
             select: {
+              id: true,
               title: true,
+              thumbnail: true,
+              description: true,
             },
           },
         },
@@ -95,18 +137,22 @@ export async function GET(request: NextRequest) {
           content: true,
         },
       }),
-      db.contact.findMany({
-        select: {
-          id: true,
-          message: true,
-        },
-      }),
       db.post.findMany({
         select: {
           id: true,
           title: true,
+          slug: true,
           featuredImage: true,
           content: true,
+        },
+      }),
+      db.postAction.findMany({
+        select: {
+          id: true,
+          action: true,
+          status: true,
+          data: true,
+          postId: true,
         },
       }),
       db.podcast.findMany({
@@ -115,7 +161,10 @@ export async function GET(request: NextRequest) {
           audioUrl: true,
           product: {
             select: {
+              id: true,
               title: true,
+              thumbnail: true,
+              description: true,
             },
           },
         },
@@ -141,6 +190,24 @@ export async function GET(request: NextRequest) {
           title: true,
           thumbnailImage: true,
           videoUrl: true,
+          attachmentUrl: true,
+          description: true,
+          chapter: {
+            select: {
+              id: true,
+              title: true,
+              course: {
+                select: {
+                  id: true,
+                  product: {
+                    select: {
+                      title: true,
+                    },
+                  },
+                },
+              },
+            },
+          },
         },
       }),
       db.product.findMany({
@@ -160,6 +227,7 @@ export async function GET(request: NextRequest) {
           hlsMasterUrl: true,
           thumbnailUrl: true,
           durationSec: true,
+          fileSize: true,
           resolutions: true,
           status: true,
           encodingProgress: true,
@@ -170,9 +238,11 @@ export async function GET(request: NextRequest) {
               title: true,
               chapter: {
                 select: {
+                  id: true,
                   title: true,
                   course: {
                     select: {
+                      id: true,
                       product: {
                         select: {
                           title: true,
@@ -186,6 +256,20 @@ export async function GET(request: NextRequest) {
           },
         },
       }),
+      db.setting.findMany({
+        select: {
+          key: true,
+          value: true,
+        },
+      }),
+      db.comment.findMany({
+        select: {
+          id: true,
+          content: true,
+          type: true,
+          connectId: true,
+        },
+      }),
     ]);
 
     const courses = rawCourses.map((c) => ({
@@ -195,140 +279,512 @@ export async function GET(request: NextRequest) {
       description: c.product.description,
       videoUrl: c.videoUrl,
       gallery: Array.isArray(c.gallery) ? (c.gallery as string[]) : [],
+      features: c.features,
     }));
 
-    // 3. Check usage and link MediaAsset info for each blob
-    const blobsWithUsage = blobs.map((blob) => {
-      const usage: { count: number; locations: string[] } = {
-        count: 0,
-        locations: [],
+    const mediaAssets = rawMediaAssets.map((asset) => ({
+      ...asset,
+      fileSize: asset.fileSize ? Number(asset.fileSize) : 0,
+    }));
+
+    // 3. Helper to detect matching references across content strings and structured fields
+    const scanRelationsForBlob = (
+      blobUrl: string,
+      blobPath: string,
+      matchedAsset?: any
+    ): { count: number; locations: string[]; relations: MediaRelation[] } => {
+      const relations: MediaRelation[] = [];
+      const locations: string[] = [];
+
+      const cleanPath = blobPath.replace(/\\/g, "/");
+      const filename = cleanPath.split("/").pop() || "";
+      const decodedPath = decodeURIComponent(cleanPath);
+
+      const matchesText = (content?: string | null): boolean => {
+        if (!content || typeof content !== "string") return false;
+        return (
+          content.includes(blobUrl) ||
+          content.includes(cleanPath) ||
+          content.includes(decodedPath) ||
+          (cleanPath.length > 8 && content.includes(encodeURI(cleanPath)))
+        );
       };
 
-      const blobUrl = blob.url;
-      const blobPath = blob.pathname;
-
-      // Find matching media asset if this is a video
-      const matchedAsset = mediaAssets.find(
-        (a) =>
-          a.rawS3Key === blobPath ||
-          (a.hlsMasterUrl && a.hlsMasterUrl.includes(blobPath)) ||
-          (a.thumbnailUrl && a.thumbnailUrl.includes(blobPath))
-      );
-
-      // Check Courses
-      courses.forEach((course) => {
-        if (course.thumbnail === blobUrl) {
-          usage.count++;
-          usage.locations.push(`Course Thumbnail: ${course.title}`);
-        }
-        if (course.description?.includes(blobUrl)) {
-          usage.count++;
-          usage.locations.push(`Course Description: ${course.title}`);
-        }
-        if (course.videoUrl === blobUrl) {
-          usage.count++;
-          usage.locations.push(`Course Hero Video: ${course.title}`);
-        }
-        if (course.gallery.includes(blobUrl)) {
-          usage.count++;
-          usage.locations.push(`Course Gallery: ${course.title}`);
-        }
-      });
-
-      // Check Products
-      products.forEach((product) => {
-        if (product.thumbnail === blobUrl) {
-          const alreadyCourse = courses.some(
-            (c) => c.title === product.title && c.thumbnail === blobUrl
-          );
-          if (!alreadyCourse) {
-            usage.count++;
-            usage.locations.push(`Product Thumbnail: ${product.title}`);
-          }
-        }
-        if (product.description?.includes(blobUrl)) {
-          const alreadyCourse = courses.some(
-            (c) => c.title === product.title && c.description?.includes(blobUrl)
-          );
-          if (!alreadyCourse) {
-            usage.count++;
-            usage.locations.push(`Product Description: ${product.title}`);
-          }
-        }
-      });
-
-      // Check Books
-      books.forEach((book) => {
-        if (book.pdfUrl === blobUrl) {
-          usage.count++;
-          usage.locations.push(`Book PDF: ${book.product.title}`);
-        }
-      });
-
-      // Check Posts (Blog)
+      // 3.1 Check Blog Posts (Featured image and embedded content)
       posts.forEach((post) => {
-        if (post.featuredImage === blobUrl) {
-          usage.count++;
-          usage.locations.push(`Blog Featured Image: ${post.title}`);
+        if (post.featuredImage === blobUrl || post.featuredImage === cleanPath) {
+          locations.push(`تصویر شاخص مقاله: ${post.title}`);
+          relations.push({
+            entityType: "post",
+            entityId: post.id,
+            entityTitle: post.title,
+            field: "تصویر شاخص مقاله",
+            adminUrl: `/admin/blog/edit/${post.id}`,
+            isDirectMatch: true,
+          });
         }
-        if (post.content?.includes(blobUrl)) {
-          usage.count++;
-          usage.locations.push(`Blog Content: ${post.title}`);
-        }
-      });
-
-      // Check Podcasts
-      podcasts.forEach((podcast) => {
-        if (podcast.audioUrl === blobUrl) {
-          usage.count++;
-          usage.locations.push(`Podcast Audio: ${podcast.product.title}`);
-        }
-      });
-
-      // Check Users
-      users.forEach((user) => {
-        if (user.avatar === blobUrl) {
-          usage.count++;
-          usage.locations.push(`User Avatar: ${user.name || user.mobile}`);
+        if (matchesText(post.content)) {
+          locations.push(`محتوای متنی مقاله: ${post.title}`);
+          relations.push({
+            entityType: "post",
+            entityId: post.id,
+            entityTitle: post.title,
+            field: "محتوای متنی مقاله",
+            adminUrl: `/admin/blog/edit/${post.id}`,
+            isDirectMatch: false,
+          });
         }
       });
 
-      // Check Notifications
-      notifications.forEach((notif) => {
-        if (notif.image === blobUrl) {
-          usage.count++;
-          usage.locations.push(`Notification Image: ${notif.title}`);
+      // 3.2 Check Post Actions (Review drafts)
+      postActions.forEach((action) => {
+        const actionData = (action.data as any) || {};
+        if (actionData.featuredImage === blobUrl || actionData.featuredImage === cleanPath) {
+          locations.push(`پیش‌نویس بازبینی مقاله: ${actionData.title || action.id}`);
+          relations.push({
+            entityType: "post_action",
+            entityId: action.id,
+            entityTitle: actionData.title || `بازبینی #${action.id.slice(-5)}`,
+            field: "تصویر شاخص بازبینی",
+            adminUrl: `/admin/blog/actions/${action.id}/review`,
+            isDirectMatch: true,
+          });
+        }
+        if (matchesText(actionData.content)) {
+          locations.push(`محتوای پیش‌نویس مقاله: ${actionData.title || action.id}`);
+          relations.push({
+            entityType: "post_action",
+            entityId: action.id,
+            entityTitle: actionData.title || `بازبینی #${action.id.slice(-5)}`,
+            field: "محتوای متنی پیش‌نویس",
+            adminUrl: `/admin/blog/actions/${action.id}/review`,
+            isDirectMatch: false,
+          });
         }
       });
 
-      // Check Course Lessons
+      // 3.3 Check Courses
+      courses.forEach((course) => {
+        if (course.thumbnail === blobUrl || course.thumbnail === cleanPath) {
+          locations.push(`تصویر شاخص دوره: ${course.title}`);
+          relations.push({
+            entityType: "course",
+            entityId: course.id,
+            entityTitle: course.title,
+            field: "تصویر شاخص دوره",
+            adminUrl: `/admin/courses/${course.id}`,
+            isDirectMatch: true,
+          });
+        }
+        if (course.videoUrl === blobUrl || course.videoUrl === cleanPath) {
+          locations.push(`ویدیوی معرفی دوره: ${course.title}`);
+          relations.push({
+            entityType: "course",
+            entityId: course.id,
+            entityTitle: course.title,
+            field: "ویدیوی معرفی دوره",
+            adminUrl: `/admin/courses/${course.id}`,
+            isDirectMatch: true,
+          });
+        }
+        if (course.gallery.some((g) => g === blobUrl || g === cleanPath)) {
+          locations.push(`گالری تصاویر دوره: ${course.title}`);
+          relations.push({
+            entityType: "course",
+            entityId: course.id,
+            entityTitle: course.title,
+            field: "گالری تصاویر دوره",
+            adminUrl: `/admin/courses/${course.id}`,
+            isDirectMatch: true,
+          });
+        }
+        if (matchesText(course.description)) {
+          locations.push(`توضیحات دوره: ${course.title}`);
+          relations.push({
+            entityType: "course",
+            entityId: course.id,
+            entityTitle: course.title,
+            field: "توضیحات دوره",
+            adminUrl: `/admin/courses/${course.id}`,
+            isDirectMatch: false,
+          });
+        }
+      });
+
+      // 3.4 Check Course Lessons
       lessons.forEach((lesson) => {
-        if (lesson.thumbnailImage === blobUrl) {
-          usage.count++;
-          usage.locations.push(`Lesson Thumbnail: ${lesson.title}`);
+        const courseName = lesson.chapter?.course?.product?.title || "";
+        const courseId = lesson.chapter?.course?.id;
+        if (lesson.thumbnailImage === blobUrl || lesson.thumbnailImage === cleanPath) {
+          locations.push(`تصویر درس: ${courseName} > ${lesson.title}`);
+          relations.push({
+            entityType: "lesson",
+            entityId: lesson.id,
+            entityTitle: `${courseName} > ${lesson.title}`,
+            field: "تصویر شاخص درس",
+            adminUrl: courseId ? `/admin/courses/${courseId}` : undefined,
+            isDirectMatch: true,
+          });
         }
-        if (lesson.videoUrl === blobUrl) {
-          usage.count++;
-          usage.locations.push(`Lesson Video: ${lesson.title}`);
+        if (lesson.videoUrl === blobUrl || lesson.videoUrl === cleanPath) {
+          locations.push(`ویدیوی جلسه: ${courseName} > ${lesson.title}`);
+          relations.push({
+            entityType: "lesson",
+            entityId: lesson.id,
+            entityTitle: `${courseName} > ${lesson.title}`,
+            field: "ویدیوی درس",
+            adminUrl: courseId ? `/admin/courses/${courseId}` : undefined,
+            isDirectMatch: true,
+          });
+        }
+        if (lesson.attachmentUrl === blobUrl || lesson.attachmentUrl === cleanPath) {
+          locations.push(`فایل پیوست درس: ${courseName} > ${lesson.title}`);
+          relations.push({
+            entityType: "lesson",
+            entityId: lesson.id,
+            entityTitle: `${courseName} > ${lesson.title}`,
+            field: "فایل پیوست درس",
+            adminUrl: courseId ? `/admin/courses/${courseId}` : undefined,
+            isDirectMatch: true,
+          });
+        }
+        if (matchesText(lesson.description)) {
+          locations.push(`توضیحات درس: ${courseName} > ${lesson.title}`);
+          relations.push({
+            entityType: "lesson",
+            entityId: lesson.id,
+            entityTitle: `${courseName} > ${lesson.title}`,
+            field: "توضیحات درس",
+            adminUrl: courseId ? `/admin/courses/${courseId}` : undefined,
+            isDirectMatch: false,
+          });
         }
       });
 
-      // Check MediaAsset link
-      if (matchedAsset?.lesson?.title) {
-        const courseTitle = matchedAsset.lesson.chapter.course.product.title;
-        usage.count++;
-        usage.locations.push(`Course Lesson: ${courseTitle} > ${matchedAsset.lesson.title}`);
+      // 3.5 Check MediaAsset Encodings
+      if (matchedAsset) {
+        const lessonTitle = matchedAsset.lesson?.title;
+        const courseTitle = matchedAsset.lesson?.chapter?.course?.product?.title;
+        const title = matchedAsset.title || matchedAsset.originalFilename || "ویدیوی انکودشده";
+        locations.push(`ویدیوی انکودشده HLS: ${lessonTitle ? `${courseTitle} > ${lessonTitle}` : title}`);
+        relations.push({
+          entityType: "encoding",
+          entityId: matchedAsset.id,
+          entityTitle: lessonTitle ? `${courseTitle} > ${lessonTitle}` : title,
+          field: "پکیج استریم HLS",
+          adminUrl: "/admin/media/encoding",
+          isDirectMatch: true,
+        });
       }
 
+      // 3.6 Check Products
+      products.forEach((product) => {
+        const isAlreadyCourse = courses.some((c) => c.id === product.id || c.title === product.title);
+        if (!isAlreadyCourse) {
+          if (product.thumbnail === blobUrl || product.thumbnail === cleanPath) {
+            locations.push(`تصویر محصول: ${product.title}`);
+            relations.push({
+              entityType: "product",
+              entityId: product.id,
+              entityTitle: product.title,
+              field: "تصویر محصول",
+              adminUrl: `/admin/products`,
+              isDirectMatch: true,
+            });
+          }
+          if (matchesText(product.description)) {
+            locations.push(`توضیحات محصول: ${product.title}`);
+            relations.push({
+              entityType: "product",
+              entityId: product.id,
+              entityTitle: product.title,
+              field: "توضیحات محصول",
+              adminUrl: `/admin/products`,
+              isDirectMatch: false,
+            });
+          }
+        }
+      });
+
+      // 3.7 Check Books
+      books.forEach((book) => {
+        if (book.pdfUrl === blobUrl || book.pdfUrl === cleanPath) {
+          locations.push(`فایل PDF کتاب: ${book.product.title}`);
+          relations.push({
+            entityType: "book",
+            entityId: book.id,
+            entityTitle: book.product.title,
+            field: "فایل PDF کتاب",
+            adminUrl: `/admin/products`,
+            isDirectMatch: true,
+          });
+        }
+      });
+
+      // 3.8 Check Podcasts
+      podcasts.forEach((podcast) => {
+        if (podcast.audioUrl === blobUrl || podcast.audioUrl === cleanPath) {
+          locations.push(`فایل صوتی پادکست: ${podcast.product.title}`);
+          relations.push({
+            entityType: "podcast",
+            entityId: podcast.id,
+            entityTitle: podcast.product.title,
+            field: "فایل صوتی پادکست",
+            adminUrl: `/admin/products`,
+            isDirectMatch: true,
+          });
+        }
+      });
+
+      // 3.9 Check Users (Avatars)
+      users.forEach((user) => {
+        if (user.avatar === blobUrl || user.avatar === cleanPath) {
+          locations.push(`آواتار کاربر: ${user.name || user.mobile}`);
+          relations.push({
+            entityType: "user",
+            entityId: user.id,
+            entityTitle: user.name || user.mobile,
+            field: "تصویر پروفایل کاربر",
+            adminUrl: `/admin/users`,
+            isDirectMatch: true,
+          });
+        }
+      });
+
+      // 3.10 Check Notifications
+      notifications.forEach((notif) => {
+        if (notif.image === blobUrl || notif.image === cleanPath) {
+          locations.push(`تصویر اعلان: ${notif.title}`);
+          relations.push({
+            entityType: "notification",
+            entityId: notif.id,
+            entityTitle: notif.title,
+            field: "تصویر اعلان",
+            adminUrl: `/admin/notifications`,
+            isDirectMatch: true,
+          });
+        }
+      });
+
+      // 3.11 Check Testimonials
+      testimonials.forEach((testi) => {
+        if (testi.avatar === blobUrl || testi.avatar === cleanPath) {
+          locations.push(`آواتار دیدگاه: ${testi.name}`);
+          relations.push({
+            entityType: "testimonial",
+            entityId: testi.id,
+            entityTitle: testi.name,
+            field: "آواتار دیدگاه رضایت‌مندی",
+            adminUrl: `/admin/settings`,
+            isDirectMatch: true,
+          });
+        }
+        if (matchesText(testi.content)) {
+          locations.push(`متن دیدگاه: ${testi.name}`);
+          relations.push({
+            entityType: "testimonial",
+            entityId: testi.id,
+            entityTitle: testi.name,
+            field: "متن دیدگاه",
+            adminUrl: `/admin/settings`,
+            isDirectMatch: false,
+          });
+        }
+      });
+
+      // 3.12 Check Site Settings
+      settings.forEach((st) => {
+        if (matchesText(st.value)) {
+          locations.push(`تنظیمات سایت: ${st.key}`);
+          relations.push({
+            entityType: "setting",
+            entityId: st.key,
+            entityTitle: `کلید ${st.key}`,
+            field: "تنظیمات عمومی سایت",
+            adminUrl: `/admin/settings`,
+            isDirectMatch: true,
+          });
+        }
+      });
+
+      // 3.13 Check Comments
+      comments.forEach((cm) => {
+        if (matchesText(cm.content)) {
+          locations.push(`دیدگاه ثبت شده (#${cm.id.slice(-4)})`);
+          relations.push({
+            entityType: "comment",
+            entityId: cm.id,
+            entityTitle: `دیدگاه کاربر`,
+            field: "متن دیدگاه",
+            adminUrl: `/admin/comments`,
+            isDirectMatch: false,
+          });
+        }
+      });
+
       return {
-        ...blob,
+        count: relations.length,
+        locations: Array.from(new Set(locations)),
+        relations,
+      };
+    };
+
+    // 4. Group HLS video pieces into single master video cards
+    interface HlsGroup {
+      assetId: string;
+      prefix: string;
+      masterBlob?: any;
+      thumbnailBlob?: any;
+      allBlobs: any[];
+      totalSize: number;
+      resolutions: Set<string>;
+      segmentCount: number;
+      newestUploadedAt: string;
+      matchedAsset?: any;
+    }
+
+    const hlsGroups = new Map<string, HlsGroup>();
+    const standaloneBlobs: any[] = [];
+
+    // Helper regex to detect HLS directories: e.g. "hls/clxyz123/master.m3u8" or "hls/clxyz123/720p/segment_000.ts"
+    const hlsRegex = /^(?:.*\/)?hls\/([a-zA-Z0-9_-]+)\/(.+)$/;
+
+    for (const blob of scopedBlobs) {
+      const match = blob.pathname.match(hlsRegex);
+      const isTsFile = blob.pathname.endsWith(".ts");
+      const isHlsManifest = blob.pathname.endsWith(".m3u8");
+
+      if (match) {
+        const assetId = match[1];
+        const subPath = match[2];
+
+        if (!hlsGroups.has(assetId)) {
+          // Find matching MediaAsset in DB
+          const matched = mediaAssets.find(
+            (a) =>
+              a.id === assetId ||
+              (a.hlsMasterUrl && a.hlsMasterUrl.includes(assetId)) ||
+              (a.rawS3Key && a.rawS3Key.includes(assetId))
+          );
+
+          hlsGroups.set(assetId, {
+            assetId,
+            prefix: blob.pathname.substring(0, blob.pathname.indexOf(subPath)),
+            allBlobs: [],
+            totalSize: 0,
+            resolutions: new Set<string>(),
+            segmentCount: 0,
+            newestUploadedAt: blob.uploadedAt,
+            matchedAsset: matched,
+          });
+        }
+
+        const group = hlsGroups.get(assetId)!;
+        group.allBlobs.push(blob);
+        group.totalSize += blob.size || 0;
+
+        if (new Date(blob.uploadedAt) > new Date(group.newestUploadedAt)) {
+          group.newestUploadedAt = blob.uploadedAt;
+        }
+
+        if (subPath.endsWith("master.m3u8") || (isHlsManifest && !group.masterBlob)) {
+          group.masterBlob = blob;
+        } else if (subPath.endsWith("thumbnail.jpg") || subPath.endsWith("poster.jpg")) {
+          group.thumbnailBlob = blob;
+        }
+
+        if (isTsFile) {
+          group.segmentCount++;
+        }
+
+        // Extract resolution from folder (e.g. 1080p, 720p, 480p, 360p)
+        const resMatch = subPath.match(/^(\d{3,4}p)\//);
+        if (resMatch) {
+          group.resolutions.add(resMatch[1]);
+        }
+      } else if (isTsFile && !showHlsChunks) {
+        // Standalone or unclassified .ts chunk - skip from main view to keep library clean
+        continue;
+      } else {
+        standaloneBlobs.push(blob);
+      }
+    }
+
+    // 5. Build final consolidated list
+    const consolidatedList: any[] = [];
+
+    // Add HLS Groups as single consolidated video cards
+    for (const [assetId, group] of hlsGroups.entries()) {
+      const masterBlob = group.masterBlob || group.allBlobs.find((b) => b.pathname.endsWith(".m3u8")) || group.allBlobs[0];
+      const masterUrl = masterBlob ? masterBlob.url : group.matchedAsset?.hlsMasterUrl || "";
+      const masterPath = `${group.prefix}master.m3u8`;
+
+      const matchedAsset =
+        group.matchedAsset ||
+        mediaAssets.find(
+          (a) =>
+            a.id === assetId ||
+            (a.hlsMasterUrl && a.hlsMasterUrl.includes(assetId))
+        );
+
+      const resolutionsArray =
+        group.resolutions.size > 0
+          ? Array.from(group.resolutions).sort()
+          : matchedAsset?.resolutions || ["720p", "480p", "360p"];
+
+      const thumbnailUrl =
+        group.thumbnailBlob?.url ||
+        matchedAsset?.thumbnailUrl ||
+        (masterBlob ? masterBlob.url.replace(/master\.m3u8$/, "thumbnail.jpg") : undefined);
+
+      const usage = scanRelationsForBlob(masterUrl, masterPath, matchedAsset);
+
+      const hlsDetails: HlsAssetDetails = {
+        assetId,
+        masterUrl,
+        thumbnailUrl,
+        resolutions: resolutionsArray,
+        segmentsCount: group.segmentCount,
+        durationSec: matchedAsset?.durationSec || 0,
+        status: matchedAsset?.status || "READY",
+        lessonTitle: matchedAsset?.lesson?.title,
+        courseTitle: matchedAsset?.lesson?.chapter?.course?.product?.title,
+      };
+
+      consolidatedList.push({
+        url: masterUrl,
+        pathname: masterPath,
+        size: group.totalSize || Number(matchedAsset?.fileSize || 0),
+        uploadedAt: group.newestUploadedAt,
+        isHls: true,
+        hlsDetails,
         usage,
         mediaAsset: matchedAsset || null,
-      };
-    });
+      });
+    }
+
+    // Add standalone non-HLS blobs
+    for (const blob of standaloneBlobs) {
+      const matchedAsset = mediaAssets.find(
+        (a) =>
+          a.rawS3Key === blob.pathname ||
+          (a.hlsMasterUrl && a.hlsMasterUrl.includes(blob.pathname)) ||
+          (a.thumbnailUrl && a.thumbnailUrl.includes(blob.pathname))
+      );
+
+      const isHlsSingle = blob.pathname.endsWith(".m3u8");
+      const usage = scanRelationsForBlob(blob.url, blob.pathname, matchedAsset);
+
+      consolidatedList.push({
+        ...blob,
+        isHls: isHlsSingle,
+        usage,
+        mediaAsset: matchedAsset || null,
+      });
+    }
 
     return NextResponse.json({
-      blobs: blobsWithUsage,
+      blobs: consolidatedList,
       hasMore,
       nextCursor,
       mediaAssets,

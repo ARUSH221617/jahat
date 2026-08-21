@@ -1,4 +1,5 @@
 import { db } from '@/lib/db';
+import { auth } from '@/lib/auth';
 import { NextRequest, NextResponse } from 'next/server';
 import { testimonialSchema, testimonialUpdateSchema } from '@/lib/validations';
 
@@ -137,7 +138,11 @@ export async function PUT(request: NextRequest) {
 
 export async function DELETE(request: NextRequest) {
   try {
-    const userRole = request.headers.get("x-user-role");
+    let userRole = request.headers.get("x-user-role");
+    if (!userRole) {
+      const session = await auth();
+      userRole = session?.user?.role || null;
+    }
 
     if (!userRole) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -147,17 +152,20 @@ export async function DELETE(request: NextRequest) {
     const id = searchParams.get('id');
 
     if (!id) {
-      return NextResponse.json({ error: 'Testimonial ID is required' }, { status: 400 });
+      return NextResponse.json({ error: 'شناسه نظر الزامی است' }, { status: 400 });
     }
 
     await db.testimonial.delete({
       where: { id },
     });
 
-    return NextResponse.json({ message: 'Testimonial deleted successfully' });
-  } catch (error) {
+    return NextResponse.json({ message: 'نظر کاربر با موفقیت حذف شد' });
+  } catch (error: any) {
     console.error('Error deleting testimonial:', error);
-    return NextResponse.json({ error: 'Failed to delete testimonial' }, { status: 500 });
+    return NextResponse.json(
+      { error: error?.message || 'خطا در حذف نظر کاربر' },
+      { status: 500 }
+    );
   }
 }
 

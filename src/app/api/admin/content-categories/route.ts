@@ -144,16 +144,51 @@ export async function DELETE(request: NextRequest) {
     const id = searchParams.get("id");
 
     if (!id) {
-      return NextResponse.json({ error: "Category ID is required" }, { status: 400 });
+      return NextResponse.json({ error: "شناسه دسته‌بندی الزامی است" }, { status: 400 });
     }
 
-    await db.contentCategory.delete({
+    const existingCategory = await db.contentCategory.findUnique({
       where: { id },
     });
 
-    return NextResponse.json({ message: "Category deleted successfully" });
-  } catch (error) {
+    if (!existingCategory) {
+      return NextResponse.json({ error: "دسته‌بندی یافت نشد" }, { status: 404 });
+    }
+
+    await db.$transaction(async (tx) => {
+      // Unlink category from courses, books, and podcasts
+      await tx.course.updateMany({
+        where: { categoryId: id },
+        data: { categoryId: null },
+      });
+
+      await tx.book.updateMany({
+        where: { categoryId: id },
+        data: { categoryId: null },
+      });
+
+      await tx.podcast.updateMany({
+        where: { categoryId: id },
+        data: { categoryId: null },
+      });
+
+      // Disconnect implicit many-to-many products
+      await tx.contentCategory.update({
+        where: { id },
+        data: { products: { set: [] } },
+      });
+
+      await tx.contentCategory.delete({
+        where: { id },
+      });
+    });
+
+    return NextResponse.json({ message: "دسته‌بندی با موفقیت حذف شد" });
+  } catch (error: any) {
     console.error("[CONTENT_CATEGORIES_DELETE]", error);
-    return new NextResponse("Internal Error", { status: 500 });
+    return NextResponse.json(
+      { error: error?.message || "خطا در حذف دسته‌بندی" },
+      { status: 500 }
+    );
   }
 }

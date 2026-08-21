@@ -47,17 +47,17 @@ export default function CoursesPage() {
       });
 
       if (response.ok) {
-        toast.success("Course deleted successfully");
+        toast.success("دوره آموزشی با موفقیت حذف شد");
         setRefreshTrigger((prev) => prev + 1);
         return Promise.resolve();
       } else {
-        const result = await response.json();
-        toast.error(result.error || "Failed to delete course");
+        const result = await response.json().catch(() => ({}));
+        toast.error(result.error || "خطا در حذف دوره آموزشی");
         return Promise.reject();
       }
     } catch (error) {
       console.error("Error deleting course:", error);
-      toast.error("An error occurred while deleting the course");
+      toast.error("خطا در برقراری ارتباط با سرور");
       return Promise.reject();
     }
   };

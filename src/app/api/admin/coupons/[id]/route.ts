@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { auth } from "@/lib/auth";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
@@ -86,17 +87,26 @@ export async function DELETE(
 ) {
   const params = await props.params;
   try {
-    
+    let userRole = request.headers.get("x-user-role");
+    if (!userRole) {
+      const session = await auth();
+      userRole = session?.user?.role || null;
+    }
+
+    if (!userRole) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
 
     await db.coupon.delete({
       where: { id: params.id },
     });
 
-    return new NextResponse(null, { status: 204 });
-  } catch (error) {
+    return NextResponse.json({ message: "کد تخفیف با موفقیت حذف شد" }, { status: 200 });
+  } catch (error: any) {
     console.error("[COUPON_DELETE]", error);
-    return new NextResponse("Internal Error", { status: 500 });
+    return NextResponse.json(
+      { error: error?.message || "خطا در حذف کد تخفیف" },
+      { status: 500 }
+    );
   }
 }
-
-

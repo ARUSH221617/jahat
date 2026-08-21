@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { auth } from "@/lib/auth";
 import { notificationQueue } from "@/lib/queue/queue";
 
 export async function GET(request: NextRequest) {
@@ -158,7 +159,12 @@ export async function POST(request: NextRequest) {
 
 export async function DELETE(request: NextRequest) {
   try {
-    const userRole = request.headers.get("x-user-role");
+    let userRole = request.headers.get("x-user-role");
+    if (!userRole) {
+      const session = await auth();
+      userRole = session?.user?.role || null;
+    }
+
     if (!userRole) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
@@ -167,7 +173,7 @@ export async function DELETE(request: NextRequest) {
     const id = searchParams.get("id");
 
     if (!id) {
-      return NextResponse.json({ error: "Notification ID is required" }, { status: 400 });
+      return NextResponse.json({ error: "شناسه اعلان الزامی است" }, { status: 400 });
     }
 
     if (id.startsWith("bc-")) {
@@ -175,17 +181,20 @@ export async function DELETE(request: NextRequest) {
       await db.notification.deleteMany({
         where: { broadcastId: id },
       });
-      return NextResponse.json({ message: "Broadcast notifications deleted successfully" });
+      return NextResponse.json({ message: "اعلان‌های همگانی با موفقیت حذف شدند" });
     }
 
     await db.notification.delete({
       where: { id },
     });
 
-    return NextResponse.json({ message: "Notification deleted successfully" });
-  } catch (error) {
+    return NextResponse.json({ message: "اعلان با موفقیت حذف شد" });
+  } catch (error: any) {
     console.error("Error deleting notification:", error);
-    return NextResponse.json({ error: "Failed to delete notification" }, { status: 500 });
+    return NextResponse.json(
+      { error: error?.message || "خطا در حذف اعلان" },
+      { status: 500 }
+    );
   }
 }
 

@@ -50,6 +50,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { toast } from "sonner";
+import { HlsVideoPlayer } from "@/components/admin/media/HlsVideoPlayer";
 
 interface MediaAssetItem {
   id: string;
@@ -608,39 +609,119 @@ export default function VideoEncodingTrackerPage() {
       )}
 
       {/* Stream Preview Modal */}
-      <Dialog open={!!previewAsset} onOpenChange={(open) => !open && setPreviewAsset(null)}>
-        <DialogContent className="sm:max-w-2xl p-4">
-          <DialogHeader className="pb-2">
-            <DialogTitle className="text-sm font-bold truncate">
-              پیش‌نمایش استریم: {previewAsset?.title || previewAsset?.originalFilename}
-            </DialogTitle>
-          </DialogHeader>
-          <div className="aspect-video w-full rounded-xl overflow-hidden bg-black flex items-center justify-center">
-            {previewAsset?.hlsMasterUrl ? (
-              <video
-                controls
-                autoPlay
-                className="w-full h-full"
-                src={previewAsset.hlsMasterUrl}
-              >
-                مرورگر شما از پخش ویدیو پشتیبانی نمی‌کند.
-              </video>
-            ) : null}
-          </div>
-          <div className="flex items-center justify-between text-xs text-muted-foreground pt-2">
-            <span>کیفیت‌های تولیدشده: {previewAsset?.resolutions.join(", ")}</span>
-            {previewAsset?.hlsMasterUrl && (
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-7 text-xs gap-1"
-                onClick={() => copyToClipboard(previewAsset.hlsMasterUrl!)}
-              >
-                <Copy className="w-3 h-3" />
-                کپی لینک master.m3u8
-              </Button>
-            )}
-          </div>
+      <Dialog
+        open={!!previewAsset}
+        onOpenChange={(open) => !open && setPreviewAsset(null)}
+      >
+        <DialogContent
+          className="w-[95vw] sm:max-w-3xl md:max-w-4xl p-0 overflow-hidden border-border/80 shadow-2xl bg-card flex flex-col gap-0"
+          dir="rtl"
+        >
+          {previewAsset && (
+            <div className="flex flex-col">
+              {/* Header */}
+              <div className="p-4 px-6 border-b bg-muted/20 flex items-center justify-between gap-3 shrink-0 ps-6 pe-14">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="p-2.5 rounded-xl bg-primary/10 text-primary shrink-0">
+                    <Film className="w-5 h-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <DialogTitle className="text-sm md:text-base font-bold truncate text-foreground">
+                      {previewAsset.title || previewAsset.originalFilename}
+                    </DialogTitle>
+                    <div className="flex items-center gap-2 mt-0.5 text-xs text-muted-foreground">
+                      <span>
+                        {previewAsset.lesson?.courseTitle || "ویدیو دوره"}
+                      </span>
+                      {previewAsset.durationSec > 0 && (
+                        <>
+                          <span>•</span>
+                          <span>
+                            {Math.floor(previewAsset.durationSec / 60)} دقیقه و{" "}
+                            {previewAsset.durationSec % 60} ثانیه
+                          </span>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {previewAsset.hlsMasterUrl && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-8 text-xs gap-1.5 shrink-0"
+                    onClick={() => copyToClipboard(previewAsset.hlsMasterUrl!)}
+                  >
+                    <Copy className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">کپی لینک master.m3u8</span>
+                  </Button>
+                )}
+              </div>
+
+              {/* Player Container */}
+              <div className="p-4 md:p-6 bg-muted/10">
+                {previewAsset.hlsMasterUrl ? (
+                  <HlsVideoPlayer
+                    src={previewAsset.hlsMasterUrl}
+                    poster={previewAsset.thumbnailUrl || undefined}
+                    resolutions={previewAsset.resolutions}
+                    durationSec={previewAsset.durationSec}
+                    title={
+                      previewAsset.title || previewAsset.originalFilename
+                    }
+                  />
+                ) : (
+                  <div className="aspect-video w-full rounded-xl bg-muted/30 border flex flex-col items-center justify-center text-muted-foreground text-xs gap-2">
+                    <FileVideo className="w-8 h-8 opacity-40" />
+                    <span>آدرس استریم موجود نیست</span>
+                  </div>
+                )}
+              </div>
+
+              {/* Footer Specs & Actions */}
+              <div className="p-3 px-6 border-t bg-muted/15 flex items-center justify-between text-xs text-muted-foreground flex-wrap gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="font-medium">کیفیت‌های تولیدشده:</span>
+                  {previewAsset.resolutions.length > 0 ? (
+                    previewAsset.resolutions.map((res) => (
+                      <Badge
+                        key={res}
+                        variant="secondary"
+                        className="text-[10px] font-mono py-0.5 px-2 bg-primary/10 text-primary border-primary/20"
+                      >
+                        {res}
+                      </Badge>
+                    ))
+                  ) : (
+                    <Badge variant="outline" className="text-[10px]">
+                      کیفیت استاندارد
+                    </Badge>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-2">
+                  {previewAsset.hlsMasterUrl && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-7 text-xs gap-1 text-primary hover:text-primary hover:bg-primary/10"
+                      asChild
+                    >
+                      <a
+                        href={previewAsset.hlsMasterUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" />
+                        مشاهده فایل مانیفست
+                      </a>
+                    </Button>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
         </DialogContent>
       </Dialog>
     </div>

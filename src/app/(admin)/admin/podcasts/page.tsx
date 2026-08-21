@@ -46,17 +46,17 @@ export default function PodcastsPage() {
         method: "DELETE",
       });
       if (response.ok) {
-        toast.success("Podcast deleted successfully");
+        toast.success("پادکست با موفقیت حذف شد");
         setRefreshTrigger((prev) => prev + 1);
         return Promise.resolve();
       } else {
-        const result = await response.json();
-        toast.error(result.error || "Failed to delete podcast");
+        const result = await response.json().catch(() => ({}));
+        toast.error(result.error || "خطا در حذف پادکست");
         return Promise.reject();
       }
     } catch (error) {
       console.error("Error deleting podcast:", error);
-      toast.error("An error occurred while deleting the podcast");
+      toast.error("خطا در برقراری ارتباط با سرور");
       return Promise.reject();
     }
   };

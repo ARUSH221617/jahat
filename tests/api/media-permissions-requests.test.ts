@@ -27,6 +27,9 @@ jest.mock("@/lib/db", () => ({
     courseLesson: { findMany: jest.fn().mockResolvedValue([]) },
     product: { findMany: jest.fn().mockResolvedValue([]) },
     mediaAsset: { findMany: jest.fn().mockResolvedValue([]) },
+    postAction: { findMany: jest.fn().mockResolvedValue([]) },
+    setting: { findMany: jest.fn().mockResolvedValue([]) },
+    comment: { findMany: jest.fn().mockResolvedValue([]) },
   },
 }));
 

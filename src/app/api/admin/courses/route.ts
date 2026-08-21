@@ -509,36 +509,42 @@ export async function DELETE(request: NextRequest) {
     const id = searchParams.get("id");
 
     if (!id) {
-      return new Response(JSON.stringify({ error: "Course ID is required" }), {
-        status: 400,
-        headers: { "Content-Type": "application/json" },
-      });
+      return NextResponse.json({ error: "شناسه دوره الزامی است" }, { status: 400 });
     }
 
     // Fetch course to get productId
     const course = await db.course.findUnique({
-      where: { id }
+      where: { id },
     });
 
-    if (course) {
-      // Deleting the parent product will cascade delete the Course record
-      await db.product.delete({
-        where: { id: course.productId },
-      });
+    if (!course) {
+      return NextResponse.json({ error: "دوره مورد نظر یافت نشد" }, { status: 404 });
     }
 
-    return new Response(
-      JSON.stringify({ message: "Course deleted successfully" }),
-      {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
+    await db.$transaction(async (tx) => {
+      // Clean up certificates
+      await tx.certificate.deleteMany({ where: { courseId: id } });
+
+      // Clean up order items linked to the product
+      if (course.productId) {
+        await tx.orderItem.deleteMany({ where: { productId: course.productId } });
+        // Delete parent product (which cascades course if configured, or delete both)
+        await tx.course.deleteMany({ where: { id } });
+        await tx.product.deleteMany({ where: { id: course.productId } });
+      } else {
+        await tx.course.delete({ where: { id } });
       }
-    );
-  } catch (error) {
-    console.error("Error deleting course:", error);
-    return new Response(JSON.stringify({ error: "Failed to delete course" }), {
-      status: 500,
-      headers: { "Content-Type": "application/json" },
     });
+
+    return NextResponse.json(
+      { message: "دوره با موفقیت حذف شد" },
+      { status: 200 }
+    );
+  } catch (error: any) {
+    console.error("Error deleting course:", error);
+    return NextResponse.json(
+      { error: error?.message || "خطا در حذف دوره آموزشی" },
+      { status: 500 }
+    );
   }
 }

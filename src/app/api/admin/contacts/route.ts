@@ -1,8 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { auth } from "@/lib/auth";
+
 export async function GET(request: NextRequest) {
   try {
-    const userRole = request.headers.get("x-user-role");
+    let userRole = request.headers.get("x-user-role");
+    if (!userRole) {
+      const session = await auth();
+      userRole = session?.user?.role || null;
+    }
 
     if (!userRole) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -56,5 +62,35 @@ export async function GET(request: NextRequest) {
   }
 }
 
+export async function DELETE(request: NextRequest) {
+  try {
+    let userRole = request.headers.get("x-user-role");
+    if (!userRole) {
+      const session = await auth();
+      userRole = session?.user?.role || null;
+    }
 
+    if (!userRole) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
 
+    const { searchParams } = new URL(request.url);
+    const id = searchParams.get("id");
+
+    if (!id) {
+      return NextResponse.json({ error: "شناسه پیام الزامی است" }, { status: 400 });
+    }
+
+    await db.contact.delete({
+      where: { id },
+    });
+
+    return NextResponse.json({ message: "پیام تماس با موفقیت حذف شد" });
+  } catch (error: any) {
+    console.error("Error deleting contact:", error);
+    return NextResponse.json(
+      { error: error?.message || "خطا در حذف پیام تماس" },
+      { status: 500 }
+    );
+  }
+}
