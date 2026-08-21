@@ -584,7 +584,14 @@ CRITICAL MDX WIDGET & SYNTAX RULES:
     const smartMentionResult = await executeWorkflowStep({
       runId,
       stepKey: "smart_mention",
-      input: { content: verifiedContent, topic: post.topic, intent: intentResult, language: langInfo.langName },
+      input: {
+        content: verifiedContent,
+        topic: post.topic,
+        primaryKeyword: post.primaryKeyword,
+        title: post.title,
+        intent: intentResult,
+        language: langInfo.langName,
+      },
       fn: async (context, input) => placeSmartMentions(context, input),
       forceRerun: options?.forceRerun,
     });
@@ -643,15 +650,26 @@ CRITICAL MDX WIDGET & SYNTAX RULES:
       stepKey: "hero_image",
       input: { topic: post.topic, primaryKeyword: post.primaryKeyword },
       fn: async (context, { topic, primaryKeyword }) => {
-        await context.emitProgress(40, "تولید تصویر شاخص افقی ۱۶:۹...");
-        const defaultImagePrompt = `Professional 16:9 widescreen blog hero graphic for: {{topic}}, primary keyword: {{primary_keyword}}, horizontal 16:9 aspect ratio, clean modern educational banner`;
+        await context.emitProgress(40, "تولید تصویر شاخص افقی ۱۶:۹ بدون متن متنی...");
+        const defaultImagePrompt = `Premium 3D conceptual educational illustration for the Persian educational topic: "{{topic}}" (primary keyword: "{{primary_keyword}}"). Clean modern aesthetic with Jahat brand colors (deep navy #023047, vibrant sky cyan #219ebc, warm gold #ffb703). Visual metaphors, glowing conceptual shapes, modern desk studio render with soft depth of field. STRICTLY NO TEXT, no letters, no words, no typography, no watermark. 16:9 widescreen horizontal aspect ratio, cinematic blog banner composition.`;
         const imagePreset = await getPresetPrompt("Image-Gen-Prompt", defaultImagePrompt);
         let imagePrompt = compileTemplate(imagePreset, {
           topic,
           primary_keyword: primaryKeyword,
         });
+        
+        // Strip any requested text strings
+        imagePrompt = imagePrompt.replace(/\b(?:with text|with title|labeled|written|typography|captioned|saying)\s*["'][^"']*["']/gi, "");
+        
+        const additions: string[] = [];
         if (!imagePrompt.toLowerCase().includes("16:9") && !imagePrompt.toLowerCase().includes("widescreen")) {
-          imagePrompt += ", 16:9 widescreen aspect ratio, horizontal blog hero layout";
+          additions.push("16:9 widescreen aspect ratio, horizontal blog hero layout");
+        }
+        if (!imagePrompt.toLowerCase().includes("no text")) {
+          additions.push("strictly no text, no letters, no words, no typography, no watermark, pure visual art render");
+        }
+        if (additions.length > 0) {
+          imagePrompt += `, ${additions.join(", ")}`;
         }
 
         const res = await runBlogTaskWithMetrics({

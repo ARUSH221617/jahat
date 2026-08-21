@@ -27,11 +27,19 @@ export async function generateImage(optionsOrPrompt: string | GenerateImageOptio
     ? { prompt: optionsOrPrompt }
     : optionsOrPrompt;
 
-  // Enforce 16:9 widescreen composition and keywords in prompt if not already present
+  // Enforce 16:9 widescreen composition and strictly no-text keywords in prompt if not already present
   let enhancedPrompt = opts.prompt.trim();
   const lowerPrompt = enhancedPrompt.toLowerCase();
+  const additions: string[] = [];
+
   if (!lowerPrompt.includes("16:9") && !lowerPrompt.includes("widescreen") && !lowerPrompt.includes("aspect ratio")) {
-    enhancedPrompt += ", wide horizontal composition, 16:9 aspect ratio, widescreen blog layout";
+    additions.push("wide horizontal composition, 16:9 aspect ratio, widescreen blog layout");
+  }
+  if (!lowerPrompt.includes("no text") && !lowerPrompt.includes("no typography")) {
+    additions.push("strictly no text, no words, no letters, no labels, no typography, no watermarks, pure clean visual render");
+  }
+  if (additions.length > 0) {
+    enhancedPrompt += `, ${additions.join(", ")}`;
   }
 
   // 1. Get model routing config for image_gen

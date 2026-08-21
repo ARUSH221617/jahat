@@ -21,8 +21,8 @@ export interface EnhanceContentVisualResult {
   selectedSections: string[];
 }
 
-const DEFAULT_CONTENT_VISUAL_PROMPT = `You are an elite visual strategist, instructional designer, and art director for Jahat technical and educational publications.
-Your mission is to analyze the complete article content and dynamically identify which specific sections or conceptual topics genuinely demand a visual diagram, infographic, flowchart, or conceptual illustration to aid reader comprehension.
+const DEFAULT_CONTENT_VISUAL_PROMPT = `You are an elite visual strategist, instructional designer, and art director for Jahat educational platform (پلتفرم آموزشی جهت).
+Your mission is to analyze the article content and identify specific complex concepts or sections that genuinely benefit from a visual diagram, 3D conceptual metaphor, or isometric illustration to aid learner comprehension.
 
 Target Topic: {{topic}}
 Primary Keyword: {{primary_keyword}}
@@ -31,25 +31,29 @@ Target Language: {{output_language}} ({{output_language_native}})
 Complete Article Content:
 {{content}}
 
-CRITICAL SELECTION & RESTRAINT RULES:
-1. STRICT NECESSITY ONLY: Do NOT create visuals for every heading or paragraph. Only select a section if visual representation adds genuine instructional value (e.g. complex architectural concepts, multi-step workflows, comparative models, abstract data flows).
-2. DO NOT create decorative, generic, or redundant visuals for simple textual explanations, introductions, conclusions, or FAQs.
-3. QUALITY OVER QUANTITY: Let the content dictate the needs naturally. If an article only has 1 or 2 complex points, select only those. If a short article requires no visual, return an empty array [].
-4. TARGET IDENTIFICATION: In "targetSection", provide the exact heading (H2, H3, etc.) or prominent opening sentence of the section where the visual must be placed.
+CRITICAL INSTRUCTIONAL & VISUAL RULES:
+1. PURE VISUAL EXPLANATION ONLY (NO TEXT ON IMAGE):
+   - The image's goal is to explain the concept 100% VISUALLY without using written words, letters, labels, or typography.
+   - Use 3D isometric structures, color-coded visual objects, geometric arrows, glowing workflow lines, physical metaphors (e.g. interlocking gears, stepped learning stairs, balance scales, modular blocks), and clean spatial hierarchy.
+   - The caption and alt text (in Persian) will provide the textual context in HTML. The image itself MUST BE COMPLETELY TEXT-FREE.
+2. STRICT NECESSITY ONLY: Do NOT generate visuals for simple textual paragraphs, introductions, conclusions, or FAQs. Only select complex concepts (e.g. multi-stage processes, problem-solving methods, comparative models).
+3. TARGET IDENTIFICATION: In "targetSection", provide the exact heading (H2, H3, etc.) or prominent opening phrase of the section where the visual belongs.
+4. LANGUAGE RULES:
+   - "reason" and "altText" MUST be written in fluent, descriptive Persian ({{output_language_native}}).
+   - "imagePrompt" MUST be written in detailed ENGLISH for diffusion image models, describing only the 3D visual scene, objects, lighting, and composition with NO text requests.
 
 Style Guidelines for "imagePrompt":
-- Aspect Ratio & Composition: STRICT 16:9 widescreen horizontal format (e.g. "16:9 widescreen layout, horizontal composition"). NEVER request square (1:1) or vertical (9:16) aspect ratios.
-- Jahat Brand Color Palette: Deep Blue (#023047), Sky Cyan (#219ebc), Amber Gold (#ffb703)
-- Style: Ultra-clean modern 3D isometric or vector technical diagram, high contrast, clean minimalist background, no distorted text or illegible typography.
-- Language: ALWAYS write "imagePrompt" in detailed ENGLISH so image generation models understand it accurately. Include "16:9 widescreen ratio" in every prompt.
+- Aspect Ratio: STRICT 16:9 widescreen horizontal format ("16:9 widescreen aspect ratio, horizontal composition").
+- Palette: Jahat Brand Colors — Deep Navy Blue (#023047), Sky Cyan (#219ebc), Warm Amber Gold (#ffb703), soft slate accents.
+- Style: Clean modern 3D isometric studio render, smooth lighting, soft ambient occlusion, minimalist background, strictly no text, no words, no letters, no typography, no watermarks.
 
 Output strictly a valid JSON array of objects with no markdown code blocks:
 [
   {
     "targetSection": "Exact heading or distinctive anchor text from the article",
-    "reason": "Clear justification in {{output_language}} of why this specific section critically needs a visual diagram",
-    "imagePrompt": "Detailed English image generation prompt following Jahat style guidelines with 16:9 widescreen aspect ratio (MUST be in English)",
-    "altText": "Descriptive alt text in {{output_language}} for SEO and accessibility"
+    "reason": "توضیح کوتاه به زبان فارسی در مورد علت نیاز این بخش به تصویر مفهومی",
+    "imagePrompt": "Detailed English 3D visual scene description explaining the concept purely through shapes and objects with 16:9 widescreen aspect ratio and strictly no text",
+    "altText": "متن جایگزین توصیفی و مفهومی به زبان فارسی برای سئو و دسترس‌پذیری"
   }
 ]`;
 
@@ -101,7 +105,7 @@ export async function runContentVisualEnhancer({
       output_language_native: langInfo.nativeName,
       output_language_code: langInfo.langCode,
     }) +
-    `\n\n**CRITICAL INSTRUCTIONS:**\n1. Write the "reason" and "altText" in ${langInfo.langName} (${langInfo.nativeName}).\n2. Write "imagePrompt" strictly in ENGLISH for AI image diffusion models.\n3. Every "imagePrompt" MUST enforce a 16:9 widescreen horizontal aspect ratio (include "16:9 widescreen ratio, horizontal composition").`;
+    `\n\n**MANDATORY DIRECTIVES:**\n1. Write the "reason" and "altText" strictly in Persian (${langInfo.nativeName}).\n2. Write "imagePrompt" in detailed English.\n3. ZERO TEXT DIRECTIVE: The image must explain the concept purely with visual shapes and 3D metaphors. Strictly NO words, letters, labels, or typography in the image.\n4. Aspect Ratio: Enforce "16:9 widescreen ratio, horizontal composition" in every imagePrompt.`;
 
   // 3. Run LLM Agent to dynamically detect sections needing visuals and craft prompts
   let selectedItems: SectionImageSelection[] = [];
@@ -131,13 +135,24 @@ export async function runContentVisualEnhancer({
     return { enhancedContent: content, insertedCount: 0, selectedSections: [] };
   }
 
-  // 4. Generate Images for Dynamically Identified Sections (in parallel for efficiency with 16:9 aspect ratio)
+  // 4. Generate Images for Dynamically Identified Sections (with strict no-text and 16:9 widescreen composition)
   const validItems = selectedItems
     .map((item) => {
       let promptText = item.imagePrompt?.trim() || "";
-      if (promptText && !promptText.toLowerCase().includes("16:9") && !promptText.toLowerCase().includes("widescreen")) {
-        promptText += ", 16:9 widescreen aspect ratio, horizontal composition";
+      // Strip any accidental text instructions in the prompt
+      promptText = promptText.replace(/\b(?:with text|with title|labeled|written|typography|captioned|saying)\s*["'][^"']*["']/gi, "");
+      
+      const promptAdditions: string[] = [];
+      if (!promptText.toLowerCase().includes("16:9") && !promptText.toLowerCase().includes("widescreen")) {
+        promptAdditions.push("16:9 widescreen aspect ratio, horizontal composition");
       }
+      if (!promptText.toLowerCase().includes("no text")) {
+        promptAdditions.push("pure visual conceptual illustration, strictly no text, no words, no letters, no labels, no typography, clean render");
+      }
+      if (promptAdditions.length > 0) {
+        promptText += `, ${promptAdditions.join(", ")}`;
+      }
+
       return {
         target: (item.targetSection || (item as any).h2 || (item as any).section || "").trim(),
         imagePrompt: promptText,

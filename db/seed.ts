@@ -372,6 +372,15 @@ async function main() {
     },
   });
 
+  // Seed Topic Clusters & Knowledge Graph from docs/dataset.md
+  try {
+    const { seedDatasetToKnowledgeGraph } = await import("../src/lib/ai/blog/mentions/topic-dataset");
+    const result = await seedDatasetToKnowledgeGraph();
+    console.log(`Seeded topic clusters knowledge graph: ${result.entitiesCount} entities, ${result.relationsCount} relations.`);
+  } catch (err) {
+    console.warn("Topic dataset knowledge graph seeding skipped:", err);
+  }
+
   console.log("Seeding finished successfully.");
 }
 

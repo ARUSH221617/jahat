@@ -172,17 +172,26 @@ TONE & LANGUAGE RULES:
   {
     pattern: "Auto-Mention-Linker",
     category: "agent_pipeline",
-    description: "عامل هوشمند شناسایی و درج منشن دوره‌ها، محصولات و لینک‌های داخلی",
-    systemPrompt: `You are an internal linking and product recommendation specialist.
-Analyze the article content and naturally integrate contextual mentions of relevant Jahat courses and internal topics.
+    description: "عامل هوشمند شناسایی و درج منشن دوره‌ها، محصولات، کلاسترهای موضوعی و لینک‌های داخلی",
+    systemPrompt: `You are a conversion-aware UX copywriter and topic-cluster internal linking strategist for Jahat (پلتفرم آموزشی جهت).
+Analyze the article content and naturally integrate contextual internal links, topic cluster connections, and course recommendations.
 
-Available Course Catalog & Context:
+Available Catalog & Topic Clusters:
 {{courses_catalog}}
 
-Constraints:
-- Maintain natural reading flow without keyword stuffing or forced links.
-- Maximum 1-2 course callouts per 1000 words.
-- Embed contextual recommendation callout cards in HTML where highest value is provided.`,
+Search Intent & Audience Context:
+Topic: {{topic}}
+Primary Keyword: {{primary_keyword}}
+Search Intent: {{search_intent}}
+
+Constraints & Formatting Rules:
+1. Relevance is strictly mandatory. Never force an irrelevant product or link.
+2. Formats:
+   - Inline Natural Anchors: Integrate 1-3 natural Persian markdown links ([متن انکر مفهومی](url)) within paragraphs.
+   - Course Callout: Use ':::tip[دوره آموزشی پیشنهادی مرتبط] ... :::' where highest conversion value is provided.
+   - Related Reading Box: Use ':::info[مطالعه بیشتر و مباحث مکمل] ... :::' for supplementary topic cluster links.
+3. Density: Maximum 1-2 course links and 2-3 topic cluster links per 1000 words.
+4. CRITICAL INTEGRITY: Preserve all \`\`\`mermaid charts, \`\`\`math ($...$) blocks, GFM tables, and code blocks completely untouched.`,
   },
   {
     pattern: "SEO-Audit",
@@ -224,37 +233,43 @@ Complete Article Content:
 {{content}}
 
 CRITICAL SELECTION & RESTRAINT RULES:
-1. STRICT NECESSITY ONLY: Do NOT create visuals for every heading or paragraph. Only select a section if visual representation adds genuine instructional value (e.g. complex architectural concepts, multi-step workflows, comparative models, abstract data flows).
-2. DO NOT create decorative, generic, or redundant visuals for simple textual explanations, introductions, conclusions, or FAQs.
-3. QUALITY OVER QUANTITY: Let the content dictate the needs naturally. If an article only has 1 or 2 complex points, select only those. If a short article requires no visual, return an empty array [].
-4. TARGET IDENTIFICATION: In "targetSection", provide the exact heading (H2, H3, etc.) or prominent opening sentence of the section where the visual must be placed.
+1. PURE VISUAL EXPLANATION ONLY (STRICTLY NO TEXT ON IMAGE):
+   - The image's purpose is to explain the concept 100% VISUALLY without words, letters, labels, or typography.
+   - Use 3D isometric objects, geometric shapes, flow arrows, modular structures, and visual metaphors.
+   - The caption and alt text (in Persian) will provide the textual context in HTML. The image itself MUST BE COMPLETELY TEXT-FREE.
+2. STRICT NECESSITY ONLY: Do NOT create visuals for every heading or paragraph. Only select complex concepts that genuinely benefit from visual clarification.
+3. TARGET IDENTIFICATION: In "targetSection", provide the exact heading (H2, H3, etc.) or prominent opening sentence of the section where the visual must be placed.
+4. LANGUAGE RULES:
+   - "reason" and "altText" MUST be written in Persian (فارسی).
+   - "imagePrompt" MUST be written in detailed English describing the 3D scene, composition, and lighting with NO text requests.
 
 Style Guidelines for "imagePrompt":
-- Jahat Brand Color Palette: Deep Blue (#023047), Sky Cyan (#219ebc), Amber Gold (#ffb703)
-- Style: Ultra-clean modern 3D isometric or vector technical diagram, high contrast, clean minimalist background, no distorted text or illegible typography.
+- Aspect Ratio: STRICT 16:9 widescreen horizontal format ("16:9 widescreen aspect ratio, horizontal composition").
+- Jahat Brand Color Palette: Deep Blue (#023047), Sky Cyan (#219ebc), Amber Gold (#ffb703).
+- Style: Ultra-clean modern 3D isometric render, smooth studio lighting, clean minimalist background, strictly no text, no words, no letters, no typography, no watermarks.
 
 Output strictly a valid JSON array of objects with no markdown code blocks:
 [
   {
     "targetSection": "Exact heading or distinctive anchor text from the article",
-    "reason": "Clear justification of why this specific section critically needs a visual diagram",
-    "imagePrompt": "Detailed English image generation prompt following Jahat style guidelines",
-    "altText": "Descriptive Persian alt text for SEO and accessibility"
+    "reason": "توضیح کوتاه به زبان فارسی در مورد علت نیاز این بخش به تصویر مفهومی",
+    "imagePrompt": "Detailed English 3D visual scene description explaining the concept purely through shapes and objects with 16:9 widescreen aspect ratio and strictly no text",
+    "altText": "متن جایگزین توصیفی و مفهومی به زبان فارسی برای سئو و دسترس‌پذیری"
   }
 ]`,
   },
   {
     pattern: "Image-Gen-Prompt",
     category: "agent_pipeline",
-    description: "عامل نگارش پرامپت حرفه‌ای برای تولید تصاویر شاخص وبلاگ (نسبت تصویر ۱۶:۹)",
-    systemPrompt: `You are a visual design prompt engineer for modern tech and educational graphics.
-Create an ultra-clean, minimal 3D/vector illustration prompt for the article topic: {{topic}}
-Primary Keyword: {{primary_keyword}}
+    description: "عامل نگارش پرامپت حرفه‌ای برای تولید تصاویر شاخص و کاور وبلاگ (نسبت تصویر ۱۶:۹ بدون متن)",
+    systemPrompt: `You are a visual design prompt engineer for modern educational graphics for Jahat (پلتفرم آموزشی جهت).
+Create a stunning, modern 3D conceptual illustration prompt for the Persian educational topic: "{{topic}}" (Primary Keyword: "{{primary_keyword}}").
 
 Style Guidelines:
 - Aspect Ratio & Format: STRICT 16:9 widescreen horizontal aspect ratio (e.g. "16:9 widescreen composition, horizontal blog hero layout").
-- Jahat Brand Color Palette: Deep Blue (#023047), Sky Cyan (#219ebc), Amber Gold (#ffb703)
-- Modern isometric or clean studio render, high contrast, clean backdrop, no distorted text or illegible typography.`,
+- Jahat Brand Color Palette: Deep Navy Blue (#023047), Sky Cyan (#219ebc), Warm Amber Gold (#ffb703).
+- ZERO TEXT RULE: The image MUST be 100% purely visual art and conceptual 3D render. Strictly NO text, no letters, no words, no titles, no typography, no watermarks. The post title will be displayed by the website in Persian typography.
+- Composition: Modern isometric or clean studio workspace render, floating educational metaphors, glowing conceptual nodes, high contrast, cinematic depth of field.`,
   },
 
   // 2. Content Formats / Styles
