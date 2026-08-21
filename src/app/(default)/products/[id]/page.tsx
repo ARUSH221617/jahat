@@ -56,7 +56,7 @@ export default async function ProductDetailsPage({
       courses: {
         include: {
           instructor: { select: { name: true } },
-          level: true,
+          grade: true,
         }
       },
       bundleItems: {
@@ -66,7 +66,7 @@ export default async function ProductDetailsPage({
           courses: {
             include: {
               instructor: { select: { name: true } },
-              level: true,
+              grade: true,
             }
           }
         }
@@ -85,7 +85,7 @@ export default async function ProductDetailsPage({
         courses: {
           include: {
             instructor: { select: { name: true } },
-            level: true,
+            grade: true,
           }
         },
         bundleItems: {
@@ -95,7 +95,7 @@ export default async function ProductDetailsPage({
             courses: {
               include: {
                 instructor: { select: { name: true } },
-                level: true,
+                grade: true,
               }
             }
           }

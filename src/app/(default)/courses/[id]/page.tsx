@@ -174,7 +174,8 @@ const EMOJIS = [
 ];
 
 export default function CourseDetailsPage() {
-  const { id } = useParams();
+  const params = useParams();
+  const slug = (params?.slug as string) || (params?.id as string) || "";
   const router = useRouter();
   const { toast } = useToast();
 
@@ -411,7 +412,7 @@ export default function CourseDetailsPage() {
   useEffect(() => {
     const fetchCourse = async () => {
       try {
-        const response = await fetch(`/api/courses/${id}`);
+        const response = await fetch(`/api/courses/${encodeURIComponent(slug as string)}`);
         if (!response.ok) {
           throw new Error("Failed to fetch course");
         }
@@ -438,10 +439,10 @@ export default function CourseDetailsPage() {
       }
     };
 
-    if (id) {
+    if (slug) {
       fetchCourse();
     }
-  }, [id]);
+  }, [slug]);
 
   if (loading) {
     return (
@@ -680,8 +681,8 @@ export default function CourseDetailsPage() {
                         key={idx}
                         onClick={() => setSelectedMediaIdx(idx)}
                         className={`rounded-2xl overflow-hidden cursor-pointer transition-all duration-200 aspect-video relative group border-2 shadow-sm bg-slate-900 ${isSelected
-                            ? "border-[#2b3990] ring-2 ring-[#2b3990]/30 scale-[1.02] shadow-md opacity-100"
-                            : "border-transparent opacity-75 hover:opacity-100 hover:scale-[1.01]"
+                          ? "border-[#2b3990] ring-2 ring-[#2b3990]/30 scale-[1.02] shadow-md opacity-100"
+                          : "border-transparent opacity-75 hover:opacity-100 hover:scale-[1.01]"
                           }`}
                       >
                         {item.type === "video" ? (
@@ -783,8 +784,8 @@ export default function CourseDetailsPage() {
             {chapters.length > 0 && (
               <div
                 className={`${hasTargetAudience || hasInstructor
-                    ? "lg:col-span-7"
-                    : "lg:col-span-12"
+                  ? "lg:col-span-7"
+                  : "lg:col-span-12"
                   } rounded-3xl p-8 bg-[#00a99d] text-white`}
               >
                 <h3 className="text-xl font-bold text-white mb-8 text-right">
@@ -959,8 +960,8 @@ export default function CourseDetailsPage() {
                                       <Star
                                         key={index}
                                         className={`h-3.5 w-3.5 ${isFilled
-                                            ? "fill-yellow-400 text-yellow-400"
-                                            : "text-gray-300"
+                                          ? "fill-yellow-400 text-yellow-400"
+                                          : "text-gray-300"
                                           }`}
                                       />
                                     );
@@ -1120,8 +1121,8 @@ export default function CourseDetailsPage() {
                       >
                         <Star
                           className={`h-5 w-5 ${star <= commentRating
-                              ? "fill-yellow-400 text-yellow-400"
-                              : "text-gray-300"
+                            ? "fill-yellow-400 text-yellow-400"
+                            : "text-gray-300"
                             }`}
                         />
                       </button>
@@ -1256,8 +1257,8 @@ export default function CourseDetailsPage() {
                                 <Star
                                   key={i}
                                   className={`h-3.5 w-3.5 ${i < (comment.rating || 0)
-                                      ? "fill-yellow-400 text-yellow-400"
-                                      : "text-gray-200"
+                                    ? "fill-yellow-400 text-yellow-400"
+                                    : "text-gray-200"
                                     }`}
                                 />
                               ))}
@@ -1272,8 +1273,8 @@ export default function CourseDetailsPage() {
                             <button
                               onClick={() => handleVote(comment.id, "like")}
                               className={`flex items-center gap-1 text-xs transition-colors ${reactionState.userVote === "like"
-                                  ? "text-blue-600 font-bold"
-                                  : "text-gray-400 hover:text-blue-600"
+                                ? "text-blue-600 font-bold"
+                                : "text-gray-400 hover:text-blue-600"
                                 }`}
                             >
                               <ThumbsUp className="h-4 w-4" />
@@ -1284,8 +1285,8 @@ export default function CourseDetailsPage() {
                             <button
                               onClick={() => handleVote(comment.id, "dislike")}
                               className={`flex items-center gap-1 text-xs transition-colors ${reactionState.userVote === "dislike"
-                                  ? "text-pink-500 font-bold"
-                                  : "text-gray-400 hover:text-pink-500"
+                                ? "text-pink-500 font-bold"
+                                : "text-gray-400 hover:text-pink-500"
                                 }`}
                             >
                               <ThumbsDown className="h-4 w-4" />

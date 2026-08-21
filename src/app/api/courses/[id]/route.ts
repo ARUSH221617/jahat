@@ -3,14 +3,18 @@ import { db } from '@/lib/db';
 
 export async function GET(
   request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
+  { params }: { params: Promise<{ slug?: string; id?: string }> }
 ) {
   try {
-    const { id } = await params;
+    const resolvedParams = await params;
+    const rawSlug = resolvedParams.slug || resolvedParams.id || "";
+    const cleanSlug = decodeURIComponent(rawSlug).trim();
 
-    let course = await db.course.findUnique({
+    const course = await db.course.findFirst({
       where: {
-        id: id,
+        product: {
+          slug: cleanSlug,
+        },
       },
       include: {
         product: true,
@@ -20,7 +24,7 @@ export async function GET(
             avatar: true,
           }
         },
-        level: true,
+        grade: true,
         category: true,
         chapters: {
           include: {
@@ -32,36 +36,6 @@ export async function GET(
         }
       }
     });
-
-    // Fallback: search by product slug
-    if (!course) {
-      course = await db.course.findFirst({
-        where: {
-          product: {
-            slug: id,
-          }
-        },
-        include: {
-          product: true,
-          instructor: {
-            select: {
-              name: true,
-              avatar: true,
-            }
-          },
-          level: true,
-          category: true,
-          chapters: {
-            include: {
-              lessons: {
-                orderBy: { order: "asc" }
-              }
-            },
-            orderBy: { order: "asc" }
-          }
-        }
-      });
-    }
 
     if (!course) {
       return NextResponse.json(
@@ -120,7 +94,7 @@ export async function GET(
       duration: course.duration,
       instructor: course.instructor,
       category: course.category?.name || "Unknown",
-      level: course.level.name,
+      level: course.grade?.name || "کلاس هفتم",
       grade: course.grade,
       targetAudience: course.targetAudience,
       features: course.features,

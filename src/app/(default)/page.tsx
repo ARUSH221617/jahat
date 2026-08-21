@@ -50,20 +50,22 @@ export default async function HomePage() {
     currencySetting,
     videoUrlSetting,
   ] = await Promise.all([
-    // 1. Courses
-    db.course.findMany({
+    // 1. Courses (Products with type COURSE)
+    db.product.findMany({
+      where: { type: "COURSE" },
       take: 3,
       orderBy: [
-        { product: { popularity: "desc" } },
-        { product: { createdAt: "desc" } },
+        { popularity: "desc" },
+        { createdAt: "desc" },
       ],
       include: {
-        product: true,
-        instructor: {
-          select: { name: true },
+        courses: {
+          include: {
+            instructor: { select: { name: true } },
+            category: true,
+            grade: true,
+          },
         },
-        category: true,
-        grade: true,
       },
     }),
 
@@ -144,8 +146,9 @@ export default async function HomePage() {
   const isIrt = currency === "IRT";
 
   // Map courses
-  const courses: LandingCourse[] = rawCourses.map((c) => {
-    const rawPrice = c.product.price;
+  const courses: LandingCourse[] = rawCourses.map((product) => {
+    const course = product.courses?.[0];
+    const rawPrice = product.price;
     const priceVal = isIrt ? Math.floor(rawPrice / 10) : rawPrice;
     const unit = isIrt ? "تومان" : "ریال";
     const priceStr =
@@ -154,15 +157,15 @@ export default async function HomePage() {
         : `${priceVal.toLocaleString("fa-IR")} ${unit}`;
 
     return {
-      id: c.id,
-      slug: c.product.slug || c.id,
-      title: c.product.title,
-      instructor: c.instructor?.name || "",
+      id: product.id,
+      slug: product.slug,
+      title: product.title,
+      instructor: course?.instructor?.name || "مدرس جهت",
       price: priceStr,
       originalPrice: "",
-      duration: c.duration || "",
+      duration: course?.duration || "",
       badge: undefined,
-      thumbnail: c.product.thumbnail || "",
+      thumbnail: product.thumbnail || "",
     };
   });
 

@@ -22,7 +22,7 @@ export async function GET(
             courses: {
               include: {
                 instructor: { select: { name: true } },
-                level: true
+                grade: true
               }
             }
           }
@@ -30,7 +30,7 @@ export async function GET(
         courses: {
           include: {
             instructor: { select: { name: true } },
-            level: true
+            grade: true
           }
         }
       }

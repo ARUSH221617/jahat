@@ -26,7 +26,7 @@ export async function GET(
         courses: {
           include: {
             instructor: { select: { id: true, name: true } },
-            level: true,
+            grade: true,
           }
         }
       },

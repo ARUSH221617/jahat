@@ -16,67 +16,51 @@ export const metadata: Metadata = {
 };
 
 export default async function CoursesPage() {
-  const [rawCourses, categories, rawProducts] = await Promise.all([
-    db.course.findMany({
-      orderBy: { product: { createdAt: "desc" } },
+  const [products, categories] = await Promise.all([
+    db.product.findMany({
+      orderBy: { createdAt: "desc" },
       include: {
-        product: true,
-        instructor: { select: { name: true } },
-        category: true,
-        grade: true,
+        categories: true,
+        courses: {
+          include: {
+            instructor: { select: { name: true } },
+            category: true,
+            grade: true,
+          },
+        },
       },
     }),
     db.contentCategory.findMany({ orderBy: { name: "asc" } }),
-    db.product.findMany({
-      where: { type: { not: "COURSE" } },
-      orderBy: { createdAt: "desc" },
-      include: { categories: true },
-    }),
   ]);
 
   const currencySetting = await db.setting.findUnique({ where: { key: "currency" } });
   const currency = currencySetting?.value || "IRR";
 
-  const enrichedCourses = rawCourses.map((c) => {
-    const hash = c.id.split("").reduce((acc, char) => acc + char.charCodeAt(0), 0);
-    const rating = 4.5 + (hash % 6) / 10;
-    const students = 100 + (hash % 301);
+  const enrichedItems = products.map((product) => {
+    const courseExtension = product.courses?.[0] || null;
+    const isCourse = product.type === "COURSE" || !!courseExtension;
+
+    const hash = product.id.split("").reduce((acc, char) => acc + char.charCodeAt(0), 0);
+    const rating = isCourse ? 4.5 + (hash % 6) / 10 : 0;
+    const students = isCourse ? 100 + (hash % 301) : 0;
+
     return {
-      id: c.id,
-      title: c.product.title,
-      slug: c.product.slug,
-      description: c.product.description,
-      thumbnail: c.product.thumbnail,
-      duration: c.duration,
-      instructor: c.instructor?.name || "مدرس جهت",
-      category: c.category?.name || "مهارتی",
-      grade: c.grade?.slug || null,
+      id: product.id,
+      title: product.title,
+      slug: product.slug,
+      description: product.description,
+      thumbnail: product.thumbnail,
+      duration: courseExtension?.duration || null,
+      instructor: courseExtension?.instructor?.name || (isCourse ? "مدرس جهت" : ""),
+      category: courseExtension?.category?.name || product.categories?.[0]?.name || "عمومی",
+      grade: courseExtension?.grade?.slug || null,
       rating,
       students,
-      price: c.product.price,
+      price: product.price,
       currency,
-      type: "COURSE",
+      type: isCourse ? "COURSE" : product.type,
     };
   });
-
-  const enrichedProducts = rawProducts.map((product) => ({
-    id: product.id,
-    title: product.title,
-    slug: product.slug,
-    description: product.description,
-    thumbnail: product.thumbnail,
-    duration: null,
-    instructor: "",
-    category: product.categories?.[0]?.name || "سایر",
-    grade: null,
-    rating: 0,
-    students: 0,
-    price: product.price,
-    currency,
-    type: product.type,
-  }));
-
-  const enrichedItems = [...enrichedCourses, ...enrichedProducts];
 
   const jsonLd = {
     "@context": "https://schema.org",

@@ -22,24 +22,26 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   let postRoutes: MetadataRoute.Sitemap = []
 
   try {
-    // Dynamic course routes
-    const courses = await db.course.findMany({
+    // Dynamic course routes (Products with type COURSE)
+    const courseProducts = await db.product.findMany({
+      where: {
+        type: "COURSE",
+        slug: { not: null },
+      },
       select: {
-        id: true,
-        product: {
-          select: {
-            updatedAt: true,
-          }
-        },
+        slug: true,
+        updatedAt: true,
       },
     })
 
-    courseRoutes = courses.map((course) => ({
-      url: `${baseUrl}/courses/${course.id}`,
-      lastModified: course.product.updatedAt,
-      changeFrequency: 'weekly' as const,
-      priority: 0.6,
-    }))
+    courseRoutes = courseProducts
+      .filter((product) => product.slug)
+      .map((product) => ({
+        url: `${baseUrl}/courses/${encodeURIComponent(product.slug!)}`,
+        lastModified: product.updatedAt,
+        changeFrequency: 'weekly' as const,
+        priority: 0.6,
+      }))
   } catch (error) {
     console.error('Failed to fetch courses for sitemap:', error)
   }

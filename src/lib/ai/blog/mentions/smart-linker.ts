@@ -204,7 +204,7 @@ export async function placeSmartMentions(
     candidates.push({
       id: c.id,
       title: c.product.title,
-      url: `/courses/${c.product.slug || c.id}`,
+      url: `/courses/${encodeURIComponent(c.product.slug!)}`,
       type: "course",
       description: c.product.description || "دوره تخصصی و کاربردی در سامانه جهت",
       category: c.category?.name || "دوره‌های آموزشی",
@@ -305,20 +305,20 @@ export async function placeSmartMentions(
 
   const commercialCatalogStr = topCommercial.length > 0
     ? topCommercial
-        .map(
-          (c) =>
-            `- [${c.type.toUpperCase()}] "${c.title}" -> Verified DB URL: "${c.url}" (خلاصه: ${c.description.slice(0, 100)})`
-        )
-        .join("\n")
+      .map(
+        (c) =>
+          `- [${c.type.toUpperCase()}] "${c.title}" -> Verified DB URL: "${c.url}" (خلاصه: ${c.description.slice(0, 100)})`
+      )
+      .join("\n")
     : "هیچ دوره یا محصول مستقیمی موجود نیست.";
 
   const publishedBlogCatalogStr = topPublishedPosts.length > 0
     ? topPublishedPosts
-        .map(
-          (c) =>
-            `- [EXISTING_BLOG_POST] "${c.title}" -> Verified DB URL: "${c.url}" (خلاصه: ${c.description.slice(0, 120)})`
-        )
-        .join("\n")
+      .map(
+        (c) =>
+          `- [EXISTING_BLOG_POST] "${c.title}" -> Verified DB URL: "${c.url}" (خلاصه: ${c.description.slice(0, 120)})`
+      )
+      .join("\n")
     : "هیچ مقاله منتشرشده مرتبطی در پایگاه داده یافت نشد.";
 
   const prompt = `You are a conversion-aware UX copywriter and internal linking strategist for Jahat educational institute (پلتفرم آموزشی جهت).

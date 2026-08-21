@@ -39,7 +39,7 @@ export async function GET(request: NextRequest) {
           courses: {
             include: {
               instructor: { select: { name: true } },
-              level: true,
+              grade: true,
             }
           }
         },

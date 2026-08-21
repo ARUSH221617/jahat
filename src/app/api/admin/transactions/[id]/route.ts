@@ -29,7 +29,6 @@ export async function GET(
                 courses: {
                   include: {
                     instructor: true,
-                    level: true,
                     grade: true,
                     category: true,
                   },

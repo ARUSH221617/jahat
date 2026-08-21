@@ -282,7 +282,7 @@ function CourseCard({ course }: { course: LandingCourse }) {
               </p>
             </div>
 
-            <Link href={`/courses/${course.slug || course.id}`}>
+            <Link href={`/courses/${course.slug}`}>
               <Button className="bg-primary hover:bg-primary/90 text-white font-bold rounded-xl px-4 py-2 text-xs transition-colors">
                 ثبت‌نام دوره
               </Button>
