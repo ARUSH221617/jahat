@@ -566,8 +566,7 @@ export function DynamicForm({
         field.name === "title" ||
         field.name === "description" ||
         field.name === "instructorId" ||
-        field.name === "categoryId" ||
-        field.name === "levelId";
+        field.name === "categoryId";
 
       const val = formData[field.name];
 

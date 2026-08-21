@@ -85,7 +85,6 @@ model Course {
   id               String           @id @default(cuid())
   duration         String
   instructorId     String
-  levelId          String
   productId        String
   gradeId          String?
   categoryId       String?
@@ -96,13 +95,12 @@ model Course {
   selectedComments Json?
   ratingMode       String           @default("approved_comments")
   manualRating     Float            @default(5.0)
-  certificates     Certificate[]
   category         ContentCategory? @relation(fields: [categoryId], references: [id])
   grade            CourseGrade?     @relation(fields: [gradeId], references: [id])
   instructor       User             @relation(fields: [instructorId], references: [id])
-  level            CourseLevel      @relation(fields: [levelId], references: [id])
   product          Product          @relation(fields: [productId], references: [id], onDelete: Cascade)
   chapters         CourseChapter[]
+  certificates     Certificate[]
 }
 
 model Book {
@@ -143,14 +141,6 @@ model ProductTag {
   name     String
   slug     String    @unique
   products Product[] @relation("ProductToProductTag")
-}
-
-model CourseLevel {
-  id          String   @id @default(cuid())
-  name        String
-  slug        String   @unique
-  description String?
-  courses     Course[]
 }
 
 model Testimonial {

@@ -26,7 +26,6 @@ interface Course {
   title: string;
   description: string;
   category: string;
-  level: string;
   grade?: string | null;
   duration: string | null;
   price: number;
@@ -42,41 +41,6 @@ interface CoursesListProps {
   initialItems: Course[];
   totalItems: number;
   categories: string[];
-}
-
-const LEVEL_CONFIG: Record<
-  string,
-  { label: string; color: string; bg: string; border: string }
-> = {
-  Beginner: {
-    label: "مبتدی",
-    color: "text-emerald-700",
-    bg: "bg-emerald-50",
-    border: "border-emerald-200",
-  },
-  Intermediate: {
-    label: "متوسط",
-    color: "text-blue-700",
-    bg: "bg-blue-50",
-    border: "border-blue-200",
-  },
-  Advanced: {
-    label: "پیشرفته",
-    color: "text-violet-700",
-    bg: "bg-violet-50",
-    border: "border-violet-200",
-  },
-};
-
-function getLevelCfg(level: string) {
-  return (
-    LEVEL_CONFIG[level] || {
-      label: level,
-      color: "text-slate-700",
-      bg: "bg-slate-50",
-      border: "border-slate-200",
-    }
-  );
 }
 
 function FilterLink({
@@ -112,7 +76,6 @@ export default function CoursesList({
 
   const [search, setSearch] = useState("");
   const [selectedType, setSelectedType] = useState("All");
-  const [selectedLevel, setSelectedLevel] = useState("All");
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [selectedGrade, setSelectedGrade] = useState("All");
   const [visibleCount, setVisibleCount] = useState(COURSES_PER_PAGE);
@@ -127,7 +90,6 @@ export default function CoursesList({
 
   const categoriesList = useMemo(() => ["All", ...categories], [categories]);
 
-  const levels = ["All", "Beginner", "Intermediate", "Advanced"];
   const typeOptions = [
     { id: "All", label: "همه" },
     { id: "COURSE", label: "دوره" },
@@ -154,14 +116,12 @@ export default function CoursesList({
           : c.type === selectedType,
       );
     }
-    if (selectedLevel !== "All")
-      list = list.filter((c) => c.level === selectedLevel);
     if (selectedCategory !== "All")
       list = list.filter((c) => c.category === selectedCategory);
     if (selectedGrade !== "All")
       list = list.filter((c) => c.grade === selectedGrade);
     return list;
-  }, [initialItems, search, selectedType, selectedLevel, selectedCategory, selectedGrade]);
+  }, [initialItems, search, selectedType, selectedCategory, selectedGrade]);
 
   const visible = filtered.slice(0, visibleCount);
   const hasMore = visibleCount < filtered.length;
@@ -169,14 +129,13 @@ export default function CoursesList({
   const clearFilters = () => {
     setSearch("");
     setSelectedType("All");
-    setSelectedLevel("All");
     setSelectedCategory("All");
     setSelectedGrade("All");
     setVisibleCount(COURSES_PER_PAGE);
   };
 
   const isFiltered =
-    search || selectedType !== "All" || selectedLevel !== "All" || selectedCategory !== "All" || selectedGrade !== "All";
+    search || selectedType !== "All" || selectedCategory !== "All" || selectedGrade !== "All";
 
   return (
     <div
@@ -215,29 +174,6 @@ export default function CoursesList({
               className="w-full pr-5 pl-12 py-3.5 text-sm rounded-2xl bg-white/10 border border-white/20 text-white placeholder-blue-200 backdrop-blur-sm focus:outline-none focus:ring-2 focus:ring-white/30 focus:bg-white/20 transition-all"
             />
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-blue-200" />
-          </div>
-
-          {/* Level pills */}
-          <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
-            {levels.map((lvl) => {
-              const cfg = lvl === "All" ? null : getLevelCfg(lvl);
-              return (
-                <button
-                  key={lvl}
-                  onClick={() => {
-                    setSelectedLevel(lvl);
-                    setVisibleCount(COURSES_PER_PAGE);
-                  }}
-                  className={`flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold border transition-all ${
-                    selectedLevel === lvl
-                      ? "bg-white text-primary border-white shadow-md"
-                      : "bg-white/10 border-white/20 text-white hover:bg-white/20"
-                  }`}
-                >
-                  {lvl === "All" ? "همه سطوح" : cfg?.label}
-                </button>
-              );
-            })}
           </div>
         </div>
       </div>
@@ -406,7 +342,6 @@ export default function CoursesList({
               <>
                 <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-5">
                   {visible.map((item) => {
-                    const levelCfg = getLevelCfg(item.level);
                     const isIrt = item.currency === "IRT";
                     const displayPrice = isIrt
                       ? Math.floor(item.price / 10)
@@ -445,17 +380,8 @@ export default function CoursesList({
                             </div>
                           )}
 
-                          {/* Level badge */}
-                          <div className="absolute top-3 right-3">
-                            <span
-                              className={`inline-flex items-center text-[11px] font-bold px-2.5 py-1 rounded-full border shadow-sm ${levelCfg.color} ${levelCfg.bg} ${levelCfg.border}`}
-                            >
-                              {levelCfg.label}
-                            </span>
-                          </div>
-
                           {/* Type / Grade badge */}
-                          <div className="absolute top-3 left-3">
+                          <div className="absolute top-3 right-3">
                             <span className="inline-flex items-center text-[11px] font-bold px-2.5 py-1 rounded-full bg-blue-600 text-white shadow-sm">
                               {item.type === "COURSE"
                                 ? {

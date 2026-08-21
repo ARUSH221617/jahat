@@ -49,7 +49,7 @@ These tools are available when the user has 'admin' privileges.
 **Specific Tool Usage:**
 - **Courses**:
   - \`readCourses\`: List courses. Supports filtering by query or category.
-  - \`createCourse\`: Create a new course. Required: title, description, category, level, duration, price, instructorId.
+  - \`createCourse\`: Create a new course. Required: title, description, category, duration, price, instructorId.
   - \`updateCourse\`: Update an existing course.
 - **Users**:
   - \`readUsers\`: List users. Supports filtering by name/mobile or role.

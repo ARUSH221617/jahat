@@ -33,7 +33,6 @@ describe('GET /api/courses', () => {
         id: '1',
         duration: '4 weeks',
         instructorId: 'inst-1',
-        levelId: 'lvl-1',
         productId: 'prod-1',
         grade: 'grade-7',
         product: {
@@ -49,7 +48,6 @@ describe('GET /api/courses', () => {
           updatedAt: new Date(),
         },
         instructor: { name: 'Instructor A' },
-        level: { id: 'lvl-1', name: 'Beginner', slug: 'beginner' },
       },
     ];
 
@@ -72,7 +70,6 @@ describe('GET /api/courses', () => {
             name: true,
           },
         },
-        level: true,
         category: true,
       },
     });

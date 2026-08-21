@@ -22,6 +22,7 @@ import {
   X,
   GitCompare,
   Wand2,
+  Save,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -642,6 +643,50 @@ export function BlogPostEditor({
     }
   };
 
+  // Save Review Action Draft (keeps in review / PENDING status)
+  const [isSavingActionDraft, setIsSavingActionDraft] = useState(false);
+
+  const handleSaveActionDraft = async () => {
+    if (!actionReview?.actionId) return;
+    if (!title.trim()) {
+      toast.error("عنوان مقاله الزامی است.");
+      return;
+    }
+
+    setIsSavingActionDraft(true);
+    try {
+      const payload = {
+        title: title.trim(),
+        slug: slug.trim() || generateSlug(title),
+        content,
+        excerpt,
+        featuredImage,
+        metaTitle: metaTitle || title,
+        metaDescription: metaDescription || excerpt,
+        published,
+        categoryIds: selectedCategoryIds,
+        tags: tagsInput,
+      };
+
+      const res = await fetch(`/api/admin/blog/actions/${actionReview.actionId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      if (res.ok) {
+        toast.success("تغییرات مقاله با موفقیت ذخیره شد (نوشته همچنان در صف بررسی است).");
+      } else {
+        const errData = await res.json().catch(() => ({}));
+        toast.error(errData.error || "خطا در ذخیره‌سازی تغییرات");
+      }
+    } catch (e: any) {
+      toast.error("خطا در برقراری ارتباط با سرور");
+    } finally {
+      setIsSavingActionDraft(false);
+    }
+  };
+
   // Toggle Category selection
   const toggleCategory = (id: string) => {
     setSelectedCategoryIds((prev) =>
@@ -768,11 +813,24 @@ export function BlogPostEditor({
               )}
               <Button
                 size="sm"
+                variant="secondary"
+                className="h-8 gap-1.5 text-xs border border-border"
+                onClick={handleSaveActionDraft}
+                loading={isSavingActionDraft}
+                loadingText="در حال ذخیره..."
+                disabled={isProcessingAction}
+              >
+                <Save className="w-3.5 h-3.5" />
+                ذخیره تغییرات (در صف بررسی)
+              </Button>
+              <Button
+                size="sm"
                 variant="destructive"
                 className="h-8 gap-1.5 text-xs"
                 onClick={() => handleActionDecision("REJECT")}
                 loading={isProcessingAction}
                 loadingText="در حال پردازش..."
+                disabled={isSavingActionDraft}
               >
                 <X className="w-3.5 h-3.5" />
                 رد درخواست
@@ -783,6 +841,7 @@ export function BlogPostEditor({
                 onClick={() => handleActionDecision("APPROVE")}
                 loading={isProcessingAction}
                 loadingText="در حال تایید و انتشار..."
+                disabled={isSavingActionDraft}
               >
                 <Check className="w-3.5 h-3.5" />
                 تایید و انتشار نهایی
@@ -1049,11 +1108,46 @@ export function BlogPostEditor({
           <Button
             variant="outline"
             onClick={() => router.push(actionReview ? "/admin/blog/actions" : "/admin/blog")}
-            disabled={isPending}
+            disabled={isPending || isSavingActionDraft || isProcessingAction}
           >
             انصراف
           </Button>
-          {!actionReview && (
+          {actionReview ? (
+            <>
+              <Button
+                variant="secondary"
+                onClick={handleSaveActionDraft}
+                loading={isSavingActionDraft}
+                loadingText="در حال ذخیره..."
+                disabled={isProcessingAction}
+                className="gap-1.5"
+              >
+                <Save className="w-4 h-4" />
+                ذخیره تغییرات (در صف بررسی)
+              </Button>
+              <Button
+                variant="destructive"
+                onClick={() => handleActionDecision("REJECT")}
+                loading={isProcessingAction}
+                loadingText="در حال رد..."
+                disabled={isSavingActionDraft}
+                className="gap-1.5"
+              >
+                <X className="w-4 h-4" />
+                رد درخواست
+              </Button>
+              <Button
+                onClick={() => handleActionDecision("APPROVE")}
+                loading={isProcessingAction}
+                loadingText="در حال تایید و انتشار..."
+                disabled={isSavingActionDraft}
+                className="bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5"
+              >
+                <Check className="w-4 h-4" />
+                تایید و انتشار نهایی
+              </Button>
+            </>
+          ) : (
             <>
               <Button
                 variant="secondary"
@@ -1216,10 +1310,31 @@ export function BlogPostEditor({
               <div className="pt-2 border-t flex flex-col gap-2">
                 <div className="text-xs text-muted-foreground flex justify-between">
                   <span>وضعیت:</span>
-                  <Badge variant={published ? "default" : "secondary"}>
-                    {published ? "منتشر شده" : "پیش‌نویس"}
-                  </Badge>
+                  {actionReview ? (
+                    <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-300 dark:bg-amber-950/40 dark:text-amber-300">
+                      در انتظار بررسی
+                    </Badge>
+                  ) : (
+                    <Badge variant={published ? "default" : "secondary"}>
+                      {published ? "منتشر شده" : "پیش‌نویس"}
+                    </Badge>
+                  )}
                 </div>
+                {actionReview && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    className="w-full gap-1.5 text-xs mt-2"
+                    onClick={handleSaveActionDraft}
+                    loading={isSavingActionDraft}
+                    loadingText="در حال ذخیره..."
+                    disabled={isProcessingAction}
+                  >
+                    <Save className="w-3.5 h-3.5" />
+                    ذخیره ویرایش‌ها (در صف بررسی)
+                  </Button>
+                )}
               </div>
             </CardContent>
           </Card>

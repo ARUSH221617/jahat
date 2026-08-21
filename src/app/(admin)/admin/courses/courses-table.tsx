@@ -26,7 +26,6 @@ export interface CourseWithInstructor extends Omit<Course, 'instructor'> {
   slug?: string;
   currency?: string;
   categoryId?: string;
-  levelId?: string;
   gradeId?: string;
 }
 
@@ -53,11 +52,6 @@ export const columns: ColumnDef<CourseWithInstructor>[] = [
   {
     accessorKey: "category",
     header: "دسته‌بندی",
-    meta: { className: "hidden md:table-cell" },
-  },
-  {
-    accessorKey: "level",
-    header: "سطح",
     meta: { className: "hidden md:table-cell" },
   },
   {

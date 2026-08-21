@@ -34,18 +34,6 @@ export const courseFields: FieldDefinition[] = [
       apiEndpoint: "/api/admin/content-categories",
     },
   },
-  {
-    name: "levelId",
-    label: "سطح دوره",
-    type: "relation",
-    gridCols: 2,
-    relationOptionsFetchUrl: "/api/admin/course-levels",
-    inlineCreation: {
-      title: "سطح",
-      placeholderName: "مثلاً: مقدماتی، پیشرفته",
-      apiEndpoint: "/api/admin/course-levels",
-    },
-  },
   { name: "thumbnail", label: "تصویر شاخص دوره (کاور)", type: "image" },
   { name: "targetAudience", label: "این دوره مناسب چه کسانی است؟", type: "editor" },
   { name: "videoUrl", label: "ویدیوی معرفی و تیزر دوره", type: "video" },

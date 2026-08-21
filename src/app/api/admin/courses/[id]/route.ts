@@ -27,7 +27,6 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
       include: {
         product: true,
         instructor: true,
-        level: true,
         grade: true,
         category: true,
         chapters: {
@@ -65,8 +64,6 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
       instructor: course.instructor,
       category: course.category?.name || "Unknown",
       categoryId: course.categoryId || "",
-      level: course.level?.name || "Unknown",
-      levelId: course.levelId || "",
       targetAudience: course.targetAudience,
       features: course.features,
       videoUrl: course.videoUrl,

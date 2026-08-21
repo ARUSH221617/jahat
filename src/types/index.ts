@@ -12,8 +12,6 @@ export interface Course {
   description: string;
   /** Category of the course (e.g., Development, Design). */
   category: string;
-  /** Difficulty level (e.g., Beginner, Intermediate). */
-  level: string;
   /** Duration of the course. */
   duration: string;
   /** Grade of the course. */
@@ -28,8 +26,6 @@ export interface Course {
   currency?: string;
   /** Foreign key to Product. */
   productId?: string;
-  /** Foreign key to CourseLevel. */
-  levelId?: string;
   /** ISO timestamp of creation. */
   createdAt: string;
   /** ISO timestamp of last update. */
@@ -117,15 +113,6 @@ export interface ProductTag {
   slug: string;
 }
 
-/**
- * Represents a CourseLevel.
- */
-export interface CourseLevel {
-  id: string;
-  name: string;
-  slug: string;
-  description?: string | null;
-}
 
 /**
  * Represents a generic Product.

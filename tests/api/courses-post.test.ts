@@ -16,7 +16,6 @@ jest.mock('@/lib/db', () => ({
         id: 'course123',
         duration: '10h',
         instructorId: 'inst123',
-        levelId: 'lvl123',
         productId: 'prod123',
         product: {
           title: 'New Course',
@@ -27,7 +26,6 @@ jest.mock('@/lib/db', () => ({
           categories: [{ id: 'cat123', name: 'Development' }],
         },
         instructor: { name: 'Instructor' },
-        level: { name: 'Beginner' },
       }),
     },
     setting: {
@@ -52,7 +50,6 @@ describe('POST /api/admin/courses', () => {
       title: 'New Course',
       description: 'Course Description',
       categoryId: 'cat123',
-      levelId: 'lvl123',
       duration: '10h',
       instructorId: 'inst123',
       // thumbnail is missing
@@ -75,7 +72,6 @@ describe('POST /api/admin/courses', () => {
       title: 'New Course',
       description: 'Course Description',
       categoryId: 'cat123',
-      levelId: 'lvl123',
       duration: '10h',
       instructorId: 'inst123',
       thumbnail: '',

@@ -32,7 +32,6 @@ jest.mock('@/lib/db', () => ({
           id: '1',
           duration: '4 weeks',
           instructorId: 'inst-1',
-          levelId: 'lvl-1',
           productId: 'prod-1',
           grade: 'grade-7',
           product: {
@@ -46,9 +45,14 @@ jest.mock('@/lib/db', () => ({
             categories: [{ id: 'cat-1', name: 'Technology', slug: 'technology' }],
           },
           instructor: { name: 'Test Instructor 1' },
-          level: { id: 'lvl-1', name: 'Beginner', slug: 'beginner' },
         },
       ]),
+    },
+    contentCategory: {
+      findMany: jest.fn().mockResolvedValue([{ id: 'cat-1', name: 'Technology' }]),
+    },
+    product: {
+      findMany: jest.fn().mockResolvedValue([]),
     },
     setting: {
       findUnique: jest.fn().mockResolvedValue({ key: 'currency', value: 'IRR' }),

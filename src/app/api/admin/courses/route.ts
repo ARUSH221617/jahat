@@ -25,7 +25,6 @@ export async function GET(request: NextRequest) {
         include: {
           product: true,
           instructor: true,
-          level: true,
           grade: true,
           category: true,
           chapters: {
@@ -60,8 +59,6 @@ export async function GET(request: NextRequest) {
         instructor: course.instructor,
         category: course.category?.name || "Unknown",
         categoryId: course.categoryId || "",
-        level: course.level?.name || "Unknown",
-        levelId: course.levelId || "",
         targetAudience: course.targetAudience,
         features: course.features,
         videoUrl: course.videoUrl,
@@ -98,7 +95,6 @@ export async function GET(request: NextRequest) {
       include: {
         product: true,
         instructor: true,
-        level: true,
         grade: true,
         category: true,
       },
@@ -136,8 +132,6 @@ export async function GET(request: NextRequest) {
       instructor: c.instructor,
       category: c.category?.name || "Unknown",
       categoryId: c.categoryId || "",
-      level: c.level?.name || "Unknown",
-      levelId: c.levelId || "",
       currency,
       createdAt: c.product?.createdAt || new Date(),
       updatedAt: c.product?.updatedAt || new Date(),
@@ -191,7 +185,6 @@ export async function POST(request: NextRequest) {
       instructorId,
       price,
       categoryId,
-      levelId,
       duration,
       gradeId,
       thumbnail,
@@ -227,7 +220,6 @@ export async function POST(request: NextRequest) {
       data: {
         duration,
         instructorId,
-        levelId,
         productId: product.id,
         gradeId: gradeId || null,
         categoryId: categoryId || null,
@@ -242,7 +234,6 @@ export async function POST(request: NextRequest) {
       include: {
         product: true,
         instructor: true,
-        level: true,
         grade: true,
         category: true,
       }
@@ -295,8 +286,6 @@ export async function POST(request: NextRequest) {
       instructor: course.instructor,
       category: course.category?.name || "Unknown",
       categoryId: course.categoryId || "",
-      level: course.level.name,
-      levelId: course.level.id,
       currency,
       createdAt: course.product.createdAt,
       updatedAt: course.product.updatedAt,
@@ -349,7 +338,6 @@ export async function PUT(request: NextRequest) {
       instructorId,
       price,
       categoryId,
-      levelId,
       duration,
       gradeId,
       thumbnail,
@@ -398,7 +386,6 @@ export async function PUT(request: NextRequest) {
       where: { id },
       data: {
         instructorId: instructorId || undefined,
-        levelId: levelId || undefined,
         duration: duration || undefined,
         gradeId: gradeId !== undefined ? (gradeId || null) : undefined,
         categoryId: categoryId !== undefined ? (categoryId || null) : undefined,
@@ -413,7 +400,6 @@ export async function PUT(request: NextRequest) {
       include: {
         product: true,
         instructor: true,
-        level: true,
         grade: true,
         category: true,
       }
@@ -472,8 +458,6 @@ export async function PUT(request: NextRequest) {
       instructor: updatedCourse.instructor,
       category: updatedCourse.category?.name || "Unknown",
       categoryId: updatedCourse.categoryId || "",
-      level: updatedCourse.level.name,
-      levelId: updatedCourse.level.id,
       currency,
       createdAt: updatedCourse.product.createdAt,
       updatedAt: updatedCourse.product.updatedAt,

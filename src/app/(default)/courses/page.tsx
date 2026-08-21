@@ -22,7 +22,6 @@ export default async function CoursesPage() {
       include: {
         product: true,
         instructor: { select: { name: true } },
-        level: true,
         category: true,
         grade: true,
       },
@@ -51,7 +50,6 @@ export default async function CoursesPage() {
       duration: c.duration,
       instructor: c.instructor?.name || "مدرس جهت",
       category: c.category?.name || "مهارتی",
-      level: c.level.name,
       grade: c.grade?.slug || null,
       rating,
       students,
@@ -70,7 +68,6 @@ export default async function CoursesPage() {
     duration: null,
     instructor: "",
     category: product.categories?.[0]?.name || "سایر",
-    level: "",
     grade: null,
     rating: 0,
     students: 0,

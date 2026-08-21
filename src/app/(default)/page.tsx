@@ -64,7 +64,6 @@ export default async function HomePage() {
         instructor: {
           select: { name: true },
         },
-        level: true,
         category: true,
         grade: true,
       },
@@ -184,7 +183,6 @@ export default async function HomePage() {
       price: priceStr,
       originalPrice: originalPriceStr,
       duration: c.duration || "آموزش جامع",
-      level: c.level?.name || "مقدماتی تا پیشرفته",
       badge: badges[index % badges.length],
       thumbnail,
     };

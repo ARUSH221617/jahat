@@ -3,6 +3,78 @@ import { NextRequest, NextResponse } from "next/server";
 import { generateSlug } from "@/lib/utils";
 import { hasPermission } from "@/lib/permissions";
 
+export async function PATCH(
+  request: NextRequest,
+  props: { params: Promise<{ id: string }> }
+) {
+  const params = await props.params;
+  try {
+    const userRole = request.headers.get("x-user-role") || "";
+
+    const canEdit =
+      (await hasPermission(userRole, "blog.approveActions")) ||
+      (await hasPermission(userRole, "blog.edit"));
+    if (!canEdit) {
+      return new NextResponse("Forbidden", { status: 403 });
+    }
+
+    const postAction = await db.postAction.findUnique({
+      where: { id: params.id },
+    });
+
+    if (!postAction) {
+      return new NextResponse("Not Found", { status: 404 });
+    }
+
+    if (postAction.status !== "PENDING") {
+      return NextResponse.json(
+        { error: "Only pending reviews can be updated" },
+        { status: 400 }
+      );
+    }
+
+    const body = await request.json();
+    const existingData: any = postAction.data || {};
+
+    const updatedData = {
+      ...existingData,
+      title: body.title !== undefined ? body.title : existingData.title,
+      slug: body.slug !== undefined ? body.slug : existingData.slug,
+      excerpt: body.excerpt !== undefined ? body.excerpt : existingData.excerpt,
+      content: body.content !== undefined ? body.content : existingData.content,
+      featuredImage:
+        body.featuredImage !== undefined
+          ? body.featuredImage
+          : existingData.featuredImage,
+      metaTitle:
+        body.metaTitle !== undefined ? body.metaTitle : existingData.metaTitle,
+      metaDescription:
+        body.metaDescription !== undefined
+          ? body.metaDescription
+          : existingData.metaDescription,
+      published:
+        body.published !== undefined ? body.published : existingData.published,
+      categoryIds:
+        body.categoryIds !== undefined
+          ? body.categoryIds
+          : existingData.categoryIds,
+      tags: body.tags !== undefined ? body.tags : existingData.tags,
+    };
+
+    const updated = await db.postAction.update({
+      where: { id: params.id },
+      data: {
+        data: updatedData,
+      },
+    });
+
+    return NextResponse.json({ success: true, action: updated });
+  } catch (error) {
+    console.error("[BLOG_ACTION_PATCH]", error);
+    return new NextResponse("Internal Error", { status: 500 });
+  }
+}
+
 export async function POST(
   request: NextRequest,
   props: { params: Promise<{ id: string }> }
@@ -16,7 +88,7 @@ export async function POST(
       return new NextResponse("Forbidden", { status: 403 });
     }
 
-    const { action } = await request.json();
+    const { action, data: incomingData } = await request.json();
     if (action !== "APPROVE" && action !== "REJECT") {
       return new NextResponse("Invalid action", { status: 400 });
     }
@@ -33,7 +105,10 @@ export async function POST(
       return new NextResponse("Already processed", { status: 400 });
     }
 
-    const body: any = postAction.data;
+    const existingData: any = postAction.data || {};
+    const body: any = incomingData
+      ? { ...existingData, ...incomingData }
+      : existingData;
 
     if (action === "REJECT") {
       await db.postAction.update({
@@ -55,7 +130,7 @@ export async function POST(
     }
 
     const tagNames = body.tags
-      ? body.tags
+      ? (Array.isArray(body.tags) ? body.tags.join(",") : body.tags)
           .split(",")
           .map((t: string) => t.trim())
           .filter((t: string) => t.length > 0)
@@ -141,7 +216,10 @@ export async function POST(
 
     await db.postAction.update({
       where: { id: params.id },
-      data: { status: "APPROVED" },
+      data: {
+        status: "APPROVED",
+        data: body,
+      },
     });
 
     return new NextResponse(null, { status: 200 });

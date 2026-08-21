@@ -139,7 +139,6 @@ interface Course {
   title: string;
   description: string;
   category: string;
-  level: string;
   duration: string;
   thumbnail: string;
   price: number;

@@ -37,7 +37,6 @@ export async function GET(request: NextRequest) {
             name: true,
           }
         },
-        level: true,
         category: true,
       }
     });
@@ -57,7 +56,6 @@ export async function GET(request: NextRequest) {
       duration: course.duration,
       instructor: course.instructor,
       category: course.category?.name || "Unknown",
-      level: course.level.name,
       grade: course.grade,
       currency,
       createdAt: course.product.createdAt,

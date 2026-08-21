@@ -37,7 +37,6 @@ export interface LandingCourse {
   price: string;
   originalPrice?: string;
   duration: string;
-  level: string;
   badge?: string;
   thumbnail: string;
 }
@@ -276,10 +275,7 @@ function CourseCard({ course }: { course: LandingCourse }) {
 
         <CardContent className="p-6 flex flex-col grow justify-between">
           <div className="space-y-3">
-            <div className="flex items-center justify-between text-xs text-slate-400 font-semibold">
-              <span className="bg-slate-100 text-slate-600 px-2.5 py-1 rounded-md">
-                {course.level}
-              </span>
+            <div className="flex items-center justify-end text-xs text-slate-400 font-semibold">
               <span>{course.duration}</span>
             </div>
 

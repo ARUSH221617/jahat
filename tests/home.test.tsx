@@ -32,7 +32,6 @@ jest.mock('@/lib/db', () => ({
           id: 'course-1',
           duration: '۶ هفته',
           instructorId: 'inst-1',
-          levelId: 'lvl-1',
           productId: 'prod-1',
           gradeId: 'grade-7',
           product: {
@@ -44,7 +43,6 @@ jest.mock('@/lib/db', () => ({
             thumbnail: '/images/hero.png',
           },
           instructor: { name: 'استاد احمدی' },
-          level: { name: 'مقدماتی' },
           category: { name: 'مهارتی' },
           grade: { slug: 'grade-7', name: 'پایه هفتم' },
         },

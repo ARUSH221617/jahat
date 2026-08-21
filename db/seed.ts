@@ -22,7 +22,6 @@ async function main() {
   await db.podcast.deleteMany({});
   await db.product.deleteMany({});
   await db.contentCategory.deleteMany({});
-  await db.courseLevel.deleteMany({});
   await db.courseGrade.deleteMany({});
   await db.notification.deleteMany({});
   await db.pushSubscription.deleteMany({});
@@ -60,7 +59,6 @@ async function main() {
       description: "یادگیری کاربردی نرم‌افزارهای Word، Excel و PowerPoint جهت آمادگی کامل برای ورود به بازار کار و انجام امور اداری.",
       category: "مهارت‌های اداری",
       categorySlug: "office-skills",
-      level: "Beginner",
       duration: "۶ هفته",
       instructorId: instructor1.id,
       thumbnail: "/images/hero.png",
@@ -104,7 +102,6 @@ async function main() {
       description: "آموزش علمی و عملی تایپ سریع و ده‌انگشتی بدون نگاه کردن به کیبورد جهت افزایش چشمگیر سرعت و بهره‌وری کارهای روزمره.",
       category: "مهارت‌های کاربردی",
       categorySlug: "practical-skills",
-      level: "Beginner",
       duration: "۴ هفته",
       instructorId: instructor2.id,
       thumbnail: "/images/about_hero.jpg",
@@ -136,7 +133,6 @@ async function main() {
       description: "تسلط بر نرم‌افزار محبوب فتوشاپ و اصول تدوین ویدیو جهت تولید محتوای بصری جذاب و خلاقانه برای وب و شبکه‌های اجتماعی.",
       category: "هنر و رسانه",
       categorySlug: "media-art",
-      level: "Intermediate",
       duration: "۸ هفته",
       instructorId: instructor3.id,
       thumbnail: "/images/bg-logo-patern.jpg",
@@ -156,7 +152,6 @@ async function main() {
       description: "آشنایی با مبانی وب، طراحی صفحات وب با HTML و CSS و یادگیری مفاهیم و منطق پایه‌ای برنامه‌نویسی به صورت گام‌به‌گام.",
       category: "برنامه‌نویسی و وب",
       categorySlug: "programming-web",
-      level: "Beginner",
       duration: "۱۰ هفته",
       instructorId: instructor4.id,
       thumbnail: "/images/hero.png",
@@ -176,13 +171,6 @@ async function main() {
       where: { slug: categorySlug },
       update: {},
       create: { name: data.category, slug: categorySlug },
-    });
-
-    const levelSlug = data.level.toLowerCase().replace(/[^a-z0-9]+/g, "-");
-    const level = await db.courseLevel.upsert({
-      where: { slug: levelSlug },
-      update: {},
-      create: { name: data.level, slug: levelSlug },
     });
 
     let gradeId: string | null = null;
@@ -214,7 +202,6 @@ async function main() {
       data: {
         duration: data.duration,
         instructorId: data.instructorId,
-        levelId: level.id,
         productId: product.id,
         gradeId: gradeId,
         categoryId: category.id,
