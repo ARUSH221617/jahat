@@ -3,7 +3,7 @@ import { db } from '@/lib/db';
 
 export async function GET(
   request: NextRequest,
-  { params }: { params: Promise<{ slug?: string; id?: string }> }
+  { params }: { params: Promise<{ id?: string; slug?: string }> }
 ) {
   try {
     const resolvedParams = await params;

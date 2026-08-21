@@ -88,14 +88,13 @@ export async function POST(request: NextRequest) {
       ? body.tags.split(",").map(t => t.trim()).filter(t => t.length > 0)
       : [];
 
-    const tagsConnect = [];
-    for (const name of tagNames) {
+    const tagsConnect = tagNames.map(name => {
       const slug = name.toLowerCase().replace(/[^a-z0-9\u0600-\u06FF]+/gi, '-').replace(/^-+|-+$/g, '');
-      tagsConnect.push({
+      return {
         where: { slug },
         create: { name, slug },
-      });
-    }
+      };
+    });
 
     const bundleProductIds = [
       ...(body.courseIds || []),
