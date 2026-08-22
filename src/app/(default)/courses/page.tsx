@@ -94,7 +94,7 @@ export default async function CoursesPage() {
         "@type": item.type === "COURSE" ? "Course" : "Product",
         name: item.title,
         description: item.description,
-        provider: { "@type": "Organization", name: "مؤسسه آموزشی جهت", alternateName: "Jahat", sameAs: "http://jahatedu.ir" },
+        provider: { "@type": "Organization", name: "مؤسسه آموزشی جهت", alternateName: "Jahat", sameAs: "https://jahatedu.ir" },
         ...(item.type === "COURSE" && {
           hasCourseInstance: { "@type": "CourseInstance", courseMode: "Online", courseWorkload: item.duration },
         }),

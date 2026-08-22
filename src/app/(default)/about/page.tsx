@@ -184,17 +184,17 @@ export default function AboutPage() {
     "@graph": [
       {
         "@type": "AboutPage",
-        "@id": "http://jahatedu.ir/about#webpage",
-        url: "http://jahatedu.ir/about",
+        "@id": "https://jahatedu.ir/about#webpage",
+        url: "https://jahatedu.ir/about",
         name: "درباره مؤسسه آموزشی جهت | مسیر درست یادگیری",
         description:
           "شتاب‌دهنده قدرتمند آموزشی برای یادگیری مفهومی و ریشه‌ای ریاضی متوسطه اول و سیستم مطالعه مفهومی.",
         mainEntity: {
           "@type": "EducationalOrganization",
-          "@id": "http://jahatedu.ir/#organization",
+          "@id": "https://jahatedu.ir/#organization",
           name: "مؤسسه آموزشی جهت",
-          url: "http://jahatedu.ir",
-          logo: "http://jahatedu.ir/images/logo-icon-jahat.png",
+          url: "https://jahatedu.ir",
+          logo: "https://jahatedu.ir/images/logo-icon-jahat.png",
           description:
             "شتاب‌دهنده قدرتمند آموزشی برای یادگیری بهتر و رشد دانش‌آموز",
           slogan: "با جهت، برای موفقیت جهت بگیر",
@@ -210,7 +210,7 @@ export default function AboutPage() {
       },
       {
         "@type": "FAQPage",
-        "@id": "http://jahatedu.ir/about#faq",
+        "@id": "https://jahatedu.ir/about#faq",
         mainEntity: faqs.map((faq) => ({
           "@type": "Question",
           name: faq.q,

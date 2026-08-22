@@ -5,7 +5,7 @@ import Navigation from "@/components/navigation";
 import Footer from "@/components/footer";
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_BASE_URL || 'http://jahatedu.ir'),
+  metadataBase: new URL(process.env.NEXT_PUBLIC_BASE_URL || 'https://jahatedu.ir'),
   title: {
     default: "مؤسسه آموزشی جهت | شتاب‌دهنده یادگیری و آموزش مفهومی ریاضی",
     template: "%s | مؤسسه آموزشی جهت",
@@ -60,8 +60,8 @@ export default function RootLayout({
     "@type": "EducationalOrganization",
     "name": "مؤسسه آموزشی جهت",
     "alternateName": "Jahat Educational Institute",
-    "url": "http://jahatedu.ir",
-    "logo": "http://jahatedu.ir/images/logo-icon-jahat.png",
+    "url": "https://jahatedu.ir",
+    "logo": "https://jahatedu.ir/images/logo-icon-jahat.png",
     "description": "شتاب‌دهنده قدرتمند آموزشی برای یادگیری بهتر و رشد دانش‌آموزان متوسطه اول، آموزش مفهومی ریاضی و سیستم مطالعه.",
     "slogan": "با جهت، برای موفقیت جهت بگیر",
     "address": {

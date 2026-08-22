@@ -205,7 +205,7 @@ export async function executeTranscodePipeline(
     fs.writeFileSync(keyFilePath, aesKey);
 
     // Key URL serving endpoint
-    const appOrigin = process.env.NEXTAUTH_URL || process.env.NEXT_PUBLIC_APP_URL || "http://jahatedu.ir";
+    const appOrigin = process.env.NEXTAUTH_URL || process.env.NEXT_PUBLIC_APP_URL || "https://jahatedu.ir";
     const keyUri = `${appOrigin}/api/v1/media/key?assetId=${assetId}`;
     const keyInfoPath = path.join(tempDir, "enc.keyinfo");
     // Format: Key URI \n Key file path \n IV

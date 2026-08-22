@@ -5,7 +5,7 @@ import Navigation from "@/components/navigation";
 import Footer from "@/components/footer";
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_BASE_URL || "http://jahatedu.ir"),
+  metadataBase: new URL(process.env.NEXT_PUBLIC_BASE_URL || "https://jahatedu.ir"),
   title: "ثبت‌نام | مؤسسه آموزشی جهت",
   description: "عضویت و ایجاد حساب کاربری در مؤسسه آموزشی جهت",
   keywords: [
@@ -47,8 +47,8 @@ export default function RegisterLayout({
     "@context": "https://schema.org",
     "@type": "EducationalOrganization",
     name: "مؤسسه آموزشی جهت",
-    url: "http://jahatedu.ir",
-    logo: "http://jahatedu.ir/images/logo-icon-jahat.png",
+    url: "https://jahatedu.ir",
+    logo: "https://jahatedu.ir/images/logo-icon-jahat.png",
     description: "Official online platform for Jahat Educational Institute.",
     address: {
       "@type": "PostalAddress",

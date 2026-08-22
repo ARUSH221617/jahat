@@ -8,7 +8,7 @@ import BlogFooter from "@/components/blog/blog-footer";
 import { ThemeProvider } from "@/components/agent/theme-provider";
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_BASE_URL || "http://jahatedu.ir"),
+  metadataBase: new URL(process.env.NEXT_PUBLIC_BASE_URL || "https://jahatedu.ir"),
   title: {
     default: "وبلاگ و مقالات آموزشی | مؤسسه آموزشی جهت",
     template: "%s | وبلاگ جهت",

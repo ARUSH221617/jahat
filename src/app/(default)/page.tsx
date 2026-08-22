@@ -275,11 +275,11 @@ export default async function HomePage() {
     "@graph": [
       {
         "@type": "Organization",
-        "@id": "http://jahatedu.ir/#organization",
+        "@id": "https://jahatedu.ir/#organization",
         name: "مؤسسه آموزشی جهت",
         alternateName: "Jahat Educational Institute",
-        url: "http://jahatedu.ir",
-        logo: "http://jahatedu.ir/images/logo-icon-jahat.png",
+        url: "https://jahatedu.ir",
+        logo: "https://jahatedu.ir/images/logo-icon-jahat.png",
         description: "شتاب‌دهنده قدرتمند آموزشی برای یادگیری بهتر و رشد دانش‌آموز، آموزش مفهومی ریاضی متوسطه اول و سیستم مطالعه مفهومی",
         slogan: "با جهت، برای موفقیت جهت بگیر",
       },
