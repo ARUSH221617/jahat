@@ -211,9 +211,7 @@ export function FooterClient({ initialCourses = [] }: FooterClientProps) {
               />
             </div>
             <p className="text-gray-300 text-sm leading-relaxed">
-              موسسه آموزشی جهت؛ ارائه‌دهنده دوره‌های تخصصی و کاربردی
-              برنامه‌نویسی، طراحی وب، مهارت‌های اداری و کارگاه‌های آمادگی بازار
-              کار.
+              موسسه آموزشی جهت؛ شتاب‌دهنده قدرتمند آموزشی برای یادگیری بهتر و رشد دانش‌آموز، آموزش مفهومی ریاضی متوسطه اول و سیستم مطالعه مفهومی.
             </p>
           </div>
 
@@ -290,7 +288,7 @@ export function FooterClient({ initialCourses = [] }: FooterClientProps) {
                       href="/courses"
                       className="text-gray-300 hover:text-yellow-400 transition-colors text-sm"
                     >
-                      برنامه‌نویسی و طراحی وب
+                      آموزش ریاضی هفتم
                     </Link>
                   </li>
                   <li>
@@ -298,7 +296,7 @@ export function FooterClient({ initialCourses = [] }: FooterClientProps) {
                       href="/courses"
                       className="text-gray-300 hover:text-yellow-400 transition-colors text-sm"
                     >
-                      مهارت‌های هفت‌گانه کامپیوتر (ICDL)
+                      آموزش ریاضی هشتم
                     </Link>
                   </li>
                   <li>
@@ -306,7 +304,7 @@ export function FooterClient({ initialCourses = [] }: FooterClientProps) {
                       href="/courses"
                       className="text-gray-300 hover:text-yellow-400 transition-colors text-sm"
                     >
-                      کارگاه‌های مهارتی تخصصی
+                      آموزش ریاضی نهم
                     </Link>
                   </li>
                   <li>
@@ -314,7 +312,7 @@ export function FooterClient({ initialCourses = [] }: FooterClientProps) {
                       href="/courses"
                       className="text-gray-300 hover:text-yellow-400 transition-colors text-sm"
                     >
-                      آمادگی آزمون‌های مهارتی
+                      سیستم مطالعه مفهومی
                     </Link>
                   </li>
                 </>

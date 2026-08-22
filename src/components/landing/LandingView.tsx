@@ -610,7 +610,7 @@ export function LandingView({
                   fill
                   priority
                   sizes="(max-width: 768px) 100vw, 480px"
-                  alt="دانش‌آموز در حال یادگیری مهارت‌های تخصصی و کاربردی"
+                  alt="استاد علی یوسف زاده"
                   className="object-cover mix-blend-multiply"
                 />
               </div>
@@ -630,7 +630,7 @@ export function LandingView({
                   </span>
                 </h1>
                 <p className="text-sm text-slate-600 leading-relaxed max-w-xl">
-                  آموزش مهارت‌های کاربردی، برنامه‌نویسی و تقویت شیوه مطالعه با مشاوره و پشتیبانی در دوره‌های «جهت»؛ مهارت‌های تحصیلی و شغلی‌ات را ارتقا بده.
+                  آموزش مفهومی و ریشه‌ای ریاضی، سیستم مطالعه مفهومی و همراهی تحصیلی در مؤسسه «جهت»؛ تا مسیر یادگیری برایت ساده‌تر، عمیق‌تر و هدفمندتر شود.
                 </p>
               </div>
 
@@ -717,7 +717,7 @@ export function LandingView({
                 {stats.coursesCount}
               </p>
               <p className="text-xs md:text-sm text-gray-300">
-                دوره‌های مهارتی و کاربردی
+                دوره‌های آموزشی و مفهومی
               </p>
             </div>
 
@@ -729,7 +729,7 @@ export function LandingView({
                 {stats.hoursCount}
               </p>
               <p className="text-xs md:text-sm text-gray-300">
-                ساعت آموزش تخصصی
+                ساعت آموزش مفهومی
               </p>
             </div>
 
@@ -805,11 +805,11 @@ export function LandingView({
             <div className="courses-header flex flex-col md:flex-row md:items-end justify-between mb-12">
               <div className="space-y-4 text-center md:text-start">
                 <h2 className="text-3xl font-extrabold text-primary">
-                  پرفروش‌ترین دوره‌های مهارتی
+                  پرفروش‌ترین دوره‌های آموزشی
                 </h2>
                 <div className="h-1.5 w-24 bg-accent mx-auto md:mx-0 rounded-full" />
                 <p className="text-slate-500 font-medium max-w-xl">
-                  محبوب‌ترین و موثرترین دوره‌های آموزشی ما با تدریس کاربردی اساتید مطرح کشور
+                  محبوب‌ترین و موثرترین دوره‌های یادگیری مفهومی با تدریس روان و گام‌به‌گام
                 </p>
               </div>
 
@@ -840,11 +840,11 @@ export function LandingView({
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
           <div className="why-header text-center max-w-3xl mx-auto space-y-4 mb-16">
             <h2 className="text-3xl font-extrabold text-primary">
-              چرا آکادمی آموزشی جهت؟
+              چرا مؤسسه آموزشی جهت؟
             </h2>
             <div className="h-1.5 w-24 bg-accent mx-auto rounded-full" />
             <p className="text-slate-500 font-medium">
-              ما بهترین بستر را برای یادگیری اصولی، مهارت‌آموزی عمیق و کسب موفقیت شما آماده کرده‌ایم
+              ما بهترین مسیر را برای یادگیری اصولی، فهم ریشه‌ای و موفقیت تحصیلی شما فراهم کرده‌ایم
             </p>
           </div>
 
@@ -904,8 +904,8 @@ export function LandingView({
                   <div className="h-1.5 w-24 bg-accent rounded-full" />
                   <p className="text-slate-500 font-medium leading-relaxed">
                     ما به کیفیت آموزش خود ایمان داریم. پیش از تهیه هر دوره،
-                    می‌توانید ویدیوها و نمونه تدریس مباحث مهارتی را به صورت رایگان
-                    تماشا کنید تا با لحن و شیوه تدریس اساتید ما آشنا شوید:
+                    می‌توانید ویدیوها و نمونه تدریس مباحث درسی را به صورت رایگان
+                    تماشا کنید تا با زبان ساده و شیوه تدریس مفهومی ما آشنا شوید:
                   </p>
                 </div>
 
@@ -946,7 +946,7 @@ export function LandingView({
               </h2>
               <div className="h-1.5 w-24 bg-accent mx-auto rounded-full" />
               <p className="text-slate-500 font-medium">
-                داستان موفقیت دانش‌آموزان آکادمی جهت را از زبان خودشان بشنوید
+                داستان موفقیت و رشد دانش‌آموزان مؤسسه جهت را از زبان خودشان بشنوید
               </p>
             </div>
 
@@ -1013,7 +1013,7 @@ export function LandingView({
                 </h2>
                 <div className="h-1.5 w-24 bg-accent mx-auto md:mx-0 rounded-full" />
                 <p className="text-slate-500 font-medium max-w-xl">
-                  راهنماهای آموزشی، مقالات مهارتی و ترفندهای یادگیری برای دانش‌آموزان و والدین
+                  راهنماهای آموزشی، روش‌های مطالعه مفهومی و ترفندهای یادگیری برای دانش‌آموزان و والدین
                 </p>
               </div>
 
