@@ -6,6 +6,7 @@ import Image from "next/image";
 import { apiFetch } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
+import { uploadFile } from "@/lib/upload-client";
 
 interface InitialProfile {
   name: string;
