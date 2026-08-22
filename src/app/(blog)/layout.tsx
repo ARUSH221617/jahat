@@ -8,13 +8,13 @@ import BlogFooter from "@/components/blog/blog-footer";
 import { ThemeProvider } from "@/components/agent/theme-provider";
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_BASE_URL || "https://jahat.ir"),
+  metadataBase: new URL(process.env.NEXT_PUBLIC_BASE_URL || "http://jahatedu.ir"),
   title: {
-    default: "وبلاگ | مؤسسه آموزشی جهت",
-    template: "%s | جهت",
+    default: "وبلاگ و مقالات آموزشی | مؤسسه آموزشی جهت",
+    template: "%s | وبلاگ جهت",
   },
   description:
-    "دیدگاه‌ها و مقالات درباره آموزش، فناوری و یادگیری در مؤسسه جهت.",
+    "مقالات تخصصی و کاربردی درباره یادگیری مفهومی، شیوه مطالعه اصولی، آموزش ریاضیات متوسطه اول و راهنمای تحصیلی والدین در مؤسسه جهت.",
   icons: { icon: "/logo.svg" },
   alternates: { canonical: "/blog" },
 };

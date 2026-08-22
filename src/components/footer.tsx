@@ -323,10 +323,11 @@ const Footer = () => {
               <div className="flex items-center gap-2.5">
                 <Mail className="h-5 w-5 text-white shrink-0" />
                 <a
-                  href="mailto:info@jahatedu.ir"
+                  href="mailto:yosefzadeali@gmail.com"
                   className="text-gray-300 hover:text-yellow-400 transition-colors"
+                  dir="ltr"
                 >
-                  info@jahatedu.ir
+                  yosefzadeali@gmail.com
                 </a>
               </div>
             </address>

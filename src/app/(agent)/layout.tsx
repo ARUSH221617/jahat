@@ -7,7 +7,7 @@ import { SessionProvider } from "next-auth/react";
 import { SessionMonitor } from "@/components/auth/session-monitor";
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://www.jahatintl.com/"),
+  metadataBase: new URL(process.env.NEXT_PUBLIC_BASE_URL || "http://jahatedu.ir"),
   title: "Jahat Assistant",
   description: "Jahat assistant powered by Gemini.",
 };

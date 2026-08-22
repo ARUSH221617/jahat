@@ -204,7 +204,7 @@ export default function NewNotificationPage() {
               <Label className="font-bold">لینک ارجاع (اختیاری)</Label>
               <Input
                 type="text"
-                placeholder="https://jahatintl.com/courses/..."
+                placeholder="http://jahatedu.ir/courses/..."
                 value={url}
                 onChange={(e) => setUrl(e.target.value)}
                 className="text-left"

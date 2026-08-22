@@ -5,41 +5,36 @@ import Navigation from "@/components/navigation";
 import Footer from "@/components/footer";
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_BASE_URL || "https://jahat.ir"),
-  title: "ثبت‌نام | جهت",
+  metadataBase: new URL(process.env.NEXT_PUBLIC_BASE_URL || "http://jahatedu.ir"),
+  title: "ثبت‌نام | مؤسسه آموزشی جهت",
   description: "عضویت و ایجاد حساب کاربری در مؤسسه آموزشی جهت",
   keywords: [
     "جهت",
     "ثبت نام در جهت",
     "مؤسسه آموزشی جهت",
-    "آموزش نخبگان",
-    "برنامه‌نویسی",
-    "طراحی وب",
-    "مهارت‌های اداری",
-    "آمادگی کنکور",
-    "مدرک آموزشی ایران",
-    "کارگاه‌های آموزشی خرمشهر",
+    "آموزش ریاضی متوسطه اول",
+    "سیستم مطالعه مفهومی",
   ],
   alternates: {
     canonical: "/register",
   },
-  authors: [{ name: "تیم جهت" }],
+  authors: [{ name: "مؤسسه آموزشی جهت" }],
   icons: {
     icon: "/logo.svg",
   },
   openGraph: {
-    title: "مؤسسه آموزشی جهت",
+    title: "ثبت‌نام در مؤسسه آموزشی جهت",
     description:
-      "توانمندسازی دانش‌آموزان و پرورش استعدادهای نخبه با مهارت‌های کاربردی و آموزش‌های حرفه‌ای",
+      "عضویت و ایجاد حساب کاربری در مؤسسه آموزشی جهت، شتاب‌دهنده یادگیری و آموزش مفهومی ریاضی.",
     type: "website",
-    siteName: "جهت",
+    siteName: "مؤسسه آموزشی جهت",
     locale: "fa_IR",
   },
   twitter: {
     card: "summary_large_image",
-    title: "مؤسسه آموزشی جهت",
+    title: "ثبت‌نام در مؤسسه آموزشی جهت",
     description:
-      "توانمندسازی دانش‌آموزان و پرورش استعدادهای نخبه با مهارت‌های کاربردی و آموزش‌های حرفه‌ای",
+      "عضویت و ایجاد حساب کاربری در مؤسسه آموزشی جهت، شتاب‌دهنده یادگیری و آموزش مفهومی ریاضی.",
   },
 };
 
@@ -51,9 +46,9 @@ export default function RegisterLayout({
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "EducationalOrganization",
-    name: "Jahat Educational Institute",
-    url: "https://jahatintl.com",
-    logo: "https://jahatintl.com/favicon.ico",
+    name: "مؤسسه آموزشی جهت",
+    url: "http://jahatedu.ir",
+    logo: "http://jahatedu.ir/images/logo-icon-jahat.png",
     description: "Official online platform for Jahat Educational Institute.",
     address: {
       "@type": "PostalAddress",

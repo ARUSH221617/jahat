@@ -16,12 +16,38 @@ import { BlogToolbar } from "@/components/blog/blog-toolbar";
 import { cn, calcReadTime } from "@/lib/utils";
 import { Clock } from "lucide-react";
 
+import { Metadata } from "next";
+
 export const dynamic = "force-dynamic";
 
-export const metadata = {
-  title: "وبلاگ - انتقال دانش | جهت",
+export const metadata: Metadata = {
+  title: "وبلاگ و مقالات آموزشی | مؤسسه آموزشی جهت",
   description:
-    "دیدگاه‌ها و مقالات درباره آموزش، فناوری و یادگیری در مؤسسه جهت.",
+    "مجموعه مقالات آموزشی درباره روش‌های مطالعه مفهومی، یادگیری عمیق ریاضی متوسطه اول، راهکارهای غلبه بر فراموشی و راهنمای تحصیلی ویژه دانش‌آموزان و والدین.",
+  keywords: [
+    "وبلاگ آموزشی جهت",
+    "روش مطالعه مفهومی",
+    "یادگیری مفهومی ریاضی",
+    "آموزش ریاضی متوسطه اول",
+    "تکنیک‌های مطالعه و مرور",
+    "راهنمای والدین دانش‌آموز",
+  ],
+  alternates: {
+    canonical: "/blog",
+  },
+  openGraph: {
+    title: "وبلاگ آموزشی مؤسسه جهت | مقالات و راهنمای یادگیری مفهومی",
+    description:
+      "دیدگاه‌ها، مقالات و راهکارهای کاربردی برای یادگیری اصولی ریاضی و روش مطالعه درست.",
+    type: "website",
+    locale: "fa_IR",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "وبلاگ آموزشی مؤسسه جهت",
+    description:
+      "مقالات و راهنمای یادگیری مفهومی و روش مطالعه در مؤسسه آموزشی جهت.",
+  },
 };
 
 /**
@@ -86,9 +112,9 @@ export default async function BlogPage({
     <div className="container mx-auto px-4 sm:px-6 lg:px-8 pt-20 pb-10 lg:pt-24 lg:pb-16 space-y-8">
       <BlogBreadcrumb items={[{ label: "وبلاگ" }]} />
       <div className="flex flex-col gap-2">
-        <h1 className="text-4xl font-bold tracking-tight">وبلاگ</h1>
-        <p className="text-xl text-muted-foreground">
-          آخرین به‌روزرسانی‌ها، مقالات و دیدگاه‌های آموزشی جهت.
+        <h1 className="text-4xl font-black tracking-tight text-[#004e75]">وبلاگ و مقالات آموزشی</h1>
+        <p className="text-lg text-muted-foreground">
+          راهنمای یادگیری مفهومی، شیوه مطالعه اصولی و نکات درسی برای دانش‌آموزان و والدین.
         </p>
       </div>
 

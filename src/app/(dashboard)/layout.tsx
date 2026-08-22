@@ -5,9 +5,9 @@ import Navigation from "@/components/navigation";
 import { DashboardFooter } from "@/components/dashboard-footer";
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_BASE_URL || "https://jahat.ir"),
-  title: "پنل کاربری جهت",
-  description: "پنل مدیریت آموزشی رسمی مؤسسه آموزشی جهت.",
+  metadataBase: new URL(process.env.NEXT_PUBLIC_BASE_URL || "http://jahatedu.ir"),
+  title: "پنل کاربری | مؤسسه آموزشی جهت",
+  description: "پنل آموزشی و مدیریت یادگیری مؤسسه آموزشی جهت.",
 };
 
 export default function DashboardRootLayout({

@@ -5,41 +5,48 @@ import Navigation from "@/components/navigation";
 import Footer from "@/components/footer";
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_BASE_URL || 'https://jahat.ir'),
-  title: "مؤسسه آموزشی جهت",
+  metadataBase: new URL(process.env.NEXT_PUBLIC_BASE_URL || 'http://jahatedu.ir'),
+  title: {
+    default: "مؤسسه آموزشی جهت | شتاب‌دهنده یادگیری و آموزش مفهومی ریاضی",
+    template: "%s | مؤسسه آموزشی جهت",
+  },
   description:
-    "پلتفرم آنلاین رسمی مؤسسه آموزشی جهت. توانمندسازی دانش‌آموزان و پرورش استعدادهای نخبه با مهارت‌های کاربردی و آموزش‌های حرفه‌ای.",
+    "مؤسسه آموزشی جهت؛ شتاب‌دهنده قدرتمند یادگیری بهتر و رشد دانش‌آموز. آموزش مفهومی و ریشه‌ای ریاضی متوسطه اول (هفتم، هشتم، نهم) و سیستم مطالعه مفهومی برای دانش‌آموزان و همراهی والدین.",
   keywords: [
-    "جهت",
     "مؤسسه آموزشی جهت",
-    "آموزش نخبگان",
-    "برنامه‌نویسی",
-    "طراحی وب",
-    "مهارت‌های اداری",
-    "آمادگی کنکور",
-    "مدرک آموزشی ایران",
-    "کارگاه‌های آموزشی خرمشهر"
+    "جهت",
+    "آموزش ریاضی متوسطه اول",
+    "آموزش ریاضی هفتم",
+    "آموزش ریاضی هشتم",
+    "آموزش ریاضی نهم",
+    "سیستم مطالعه مفهومی",
+    "یادگیری مفهومی",
+    "آموزش انیمیشنی ریاضی",
+    "روش مطالعه درست",
+    "شتاب دهنده تحصیلی",
+    "مشاوره تحصیلی دانش‌آموز",
+    "راهنمای والدین تحصیلی",
   ],
   alternates: {
     canonical: '/',
   },
-  authors: [{ name: "تیم جهت" }],
+  authors: [{ name: "مؤسسه آموزشی جهت" }],
   icons: {
     icon: "/logo.svg",
   },
   openGraph: {
-    title: "مؤسسه آموزشی جهت",
+    title: "مؤسسه آموزشی جهت | شتاب‌دهنده یادگیری و رشد دانش‌آموز",
     description:
-      "توانمندسازی دانش‌آموزان و پرورش استعدادهای نخبه با مهارت‌های کاربردی و آموزش‌های حرفه‌ای",
+      "یادگیری در جهت یعنی فهمیدن، نه حفظ کردن. آموزش مفهومی ریاضی پایه‌های هفتم، هشتم و نهم و سیستم مطالعه هدفمند.",
     type: "website",
-    siteName: "جهت",
+    siteName: "مؤسسه آموزشی جهت",
     locale: "fa_IR",
   },
   twitter: {
     card: "summary_large_image",
-    title: "مؤسسه آموزشی جهت",
+    title: "مؤسسه آموزشی جهت | مسیر درست یادگیری",
     description:
-      "توانمندسازی دانش‌آموزان و پرورش استعدادهای نخبه با مهارت‌های کاربردی و آموزش‌های حرفه‌ای",
+      "شتاب‌دهنده آموزش مفهومی ریاضی متوسطه اول و سیستم مطالعه مفهومی دانش‌آموزان.",
   },
 };
 
@@ -51,10 +58,12 @@ export default function RootLayout({
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "EducationalOrganization",
-    "name": "Jahat Educational Institute",
-    "url": "https://jahatintl.com",
-    "logo": "https://jahatintl.com/favicon.ico",
-    "description": "Official online platform for Jahat Educational Institute.",
+    "name": "مؤسسه آموزشی جهت",
+    "alternateName": "Jahat Educational Institute",
+    "url": "http://jahatedu.ir",
+    "logo": "http://jahatedu.ir/images/logo-icon-jahat.png",
+    "description": "شتاب‌دهنده قدرتمند آموزشی برای یادگیری بهتر و رشد دانش‌آموزان متوسطه اول، آموزش مفهومی ریاضی و سیستم مطالعه.",
+    "slogan": "با جهت، برای موفقیت جهت بگیر",
     "address": {
       "@type": "PostalAddress",
       "addressLocality": "Khorramshahr",

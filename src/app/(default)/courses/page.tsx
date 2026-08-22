@@ -5,14 +5,36 @@ import CoursesListNew from "@/components/courses/courses-list";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "همه دوره‌ها | جهت",
-  description: "مجموعه جامع دوره‌های آموزش مهارت‌های تخصصی و کاربردی ما از برنامه‌نویسی تا مهارت‌های هفت‌گانه را مرور کنید.",
-  keywords: ["دوره‌های جهت", "آموزش نخبگان", "برنامه‌نویسی", "مهارت‌های اداری", "طراحی وب‌سایت", "آموزش آنلاین"],
+  title: "دوره‌های آموزشی | مؤسسه آموزشی جهت",
+  description:
+    "مشاهده و ثبت‌نام در دوره‌های آموزش ریاضی متوسطه اول (پایه‌های هفتم، هشتم و نهم)، دوره‌های سیستم مطالعه مفهومی و محصولات آموزشی مؤسسه جهت برای یادگیری عمیق و اصولی.",
+  keywords: [
+    "دوره‌های مؤسسه جهت",
+    "آموزش ریاضی متوسطه اول",
+    "دوره ریاضی هفتم",
+    "دوره ریاضی هشتم",
+    "دوره ریاضی نهم",
+    "سیستم مطالعه مفهومی",
+    "آموزش انیمیشنی ریاضی",
+    "کلاس آنلاین ریاضی",
+    "یادگیری مفهومی ریاضی",
+  ],
+  alternates: {
+    canonical: "/courses",
+  },
   openGraph: {
-    title: "همه دوره‌ها | جهت",
-    description: "مرور دوره‌های آموزش مهارت‌های تخصصی جهت.",
+    title: "دوره‌های آموزشی مؤسسه جهت | یادگیری مفهومی ریاضی و مهارت مطالعه",
+    description:
+      "مرور و دسترسی به دوره‌های آموزش مفهومی ریاضی پایه‌های هفتم، هشتم، نهم و متدولوژی مطالعه اصولی مؤسسه جهت.",
     type: "website",
-  }
+    locale: "fa_IR",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "دوره‌های آموزشی مؤسسه جهت",
+    description:
+      "آموزش مفهومی ریاضی متوسطه اول و سیستم مطالعه مفهومی در مؤسسه جهت.",
+  },
 };
 
 export default async function CoursesPage() {
@@ -72,7 +94,7 @@ export default async function CoursesPage() {
         "@type": item.type === "COURSE" ? "Course" : "Product",
         name: item.title,
         description: item.description,
-        provider: { "@type": "Organization", name: "Jahat", sameAs: "https://jahatintl.com" },
+        provider: { "@type": "Organization", name: "مؤسسه آموزشی جهت", alternateName: "Jahat", sameAs: "http://jahatedu.ir" },
         ...(item.type === "COURSE" && {
           hasCourseInstance: { "@type": "CourseInstance", courseMode: "Online", courseWorkload: item.duration },
         }),
