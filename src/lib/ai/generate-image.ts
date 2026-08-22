@@ -141,36 +141,70 @@ async function handleUrlOrBase64(value: string): Promise<string> {
   return cleanVal;
 }
 
-// Cache discovered 9Router image models for 10 minutes
-let discoveredImageModelsCache: { models: string[]; timestamp: number } | null = null;
+// Cache discovered image models for 10 minutes
+let discoveredImageModelsCache: { [providerKey: string]: { models: string[]; timestamp: number } } = {};
 
-async function discover9RouterImageModels(baseUrl: string, apiKey?: string): Promise<string[]> {
+async function discoverProviderImageModels(baseUrl: string, apiKey?: string, providerName?: string): Promise<string[]> {
+  const cacheKey = `${providerName || "unknown"}:${baseUrl}`;
   const now = Date.now();
-  if (discoveredImageModelsCache && now - discoveredImageModelsCache.timestamp < 10 * 60 * 1000) {
-    return discoveredImageModelsCache.models;
+  const cached = discoveredImageModelsCache[cacheKey];
+  if (cached && now - cached.timestamp < 10 * 60 * 1000) {
+    return cached.models;
   }
 
-  try {
-    const url = `${baseUrl}/models/image`;
-    const res = await fetch(url, {
-      headers: {
-        ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
-      },
-      signal: AbortSignal.timeout(4000),
-    });
+  const pName = (providerName || "").toLowerCase();
+  const models: string[] = [];
 
-    if (res.ok) {
-      const data = await res.json();
-      if (data?.data && Array.isArray(data.data)) {
-        const models = data.data.map((m: any) => m.id || m.name).filter(Boolean);
-        if (models.length > 0) {
-          discoveredImageModelsCache = { models, timestamp: now };
-          return models;
+  // 1. If 9Router, check /models/image
+  if (pName.includes("9router")) {
+    try {
+      const url = `${baseUrl}/models/image`;
+      const res = await fetch(url, {
+        headers: { ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}) },
+        signal: AbortSignal.timeout(4000),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data?.data && Array.isArray(data.data)) {
+          const list = data.data.map((m: any) => m.id || m.name).filter(Boolean);
+          models.push(...list);
         }
       }
-    }
-  } catch (err) {
-    // Discovery failed, ignore and fall back to static candidates
+    } catch (err) {}
+  }
+
+  // 2. Generic / Liara / OpenAI /models check for image models
+  if (models.length === 0) {
+    try {
+      const url = baseUrl.endsWith("/models") ? baseUrl : `${baseUrl}/models`;
+      const res = await fetch(url, {
+        headers: { ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}) },
+        signal: AbortSignal.timeout(4000),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        const rawList = Array.isArray(data) ? data : Array.isArray(data?.data) ? data.data : [];
+        const imageList = rawList
+          .map((m: any) => m.id || m.name || m.model)
+          .filter((id: string) => {
+            if (!id || typeof id !== "string") return false;
+            const lower = id.toLowerCase();
+            return (
+              lower.includes("image") ||
+              lower.includes("gpt-image") ||
+              lower.includes("flux") ||
+              lower.includes("dall-e") ||
+              lower.includes("sdxl")
+            );
+          });
+        models.push(...imageList);
+      }
+    } catch (err) {}
+  }
+
+  if (models.length > 0) {
+    discoveredImageModelsCache[cacheKey] = { models, timestamp: now };
+    return models;
   }
 
   return [];
@@ -208,10 +242,15 @@ export async function generateImage(optionsOrPrompt: string | GenerateImageOptio
   const configuredPrimary = routingConfig?.primaryModelName;
   const configuredFallbacks = routingConfig?.fallbackModels || [];
 
-  // Top standard AI image generation models across 9Router, OpenAI, and Replicate
+  // Top standard AI image generation models across 9Router, Liara, Google, OpenAI, and Replicate
   const standardImageModels = [
     "ag/gemini-3.1-flash-image",
+    "google/gemini-3-pro-image-preview",
+    "google/gemini-2.5-flash-image",
     "gemini/gemini-3-pro-image-preview",
+    "openai/gpt-image-1",
+    "openai/gpt-image-1.5",
+    "openai/gpt-image-2",
   ];
 
   // 3. Fetch Active Providers
@@ -223,12 +262,14 @@ export async function generateImage(optionsOrPrompt: string | GenerateImageOptio
     throw new Error("No active AI provider configured in DB.");
   }
 
-  // Sort providers to prioritize 9Router or OpenAI
+  // Sort providers to prioritize 9Router, Liara, or OpenAI
   const sortedProviders = [...providers].sort((a, b) => {
     const aName = a.name.toLowerCase();
     const bName = b.name.toLowerCase();
     if (aName.includes("9router")) return -1;
     if (bName.includes("9router")) return 1;
+    if (aName.includes("liara")) return -1;
+    if (bName.includes("liara")) return 1;
     if (aName.includes("openai")) return -1;
     if (bName.includes("openai")) return 1;
     return 0;
@@ -240,8 +281,8 @@ export async function generateImage(optionsOrPrompt: string | GenerateImageOptio
     const baseUrl = (provider.baseUrl || "http://ai-router.jahatedu.ir/v1").replace(/\/+$/, "");
     const apiKey = provider.apiKey || "";
 
-    // Dynamically discover image models from 9Router if available
-    const liveDiscoveredModels = await discover9RouterImageModels(baseUrl, apiKey);
+    // Dynamically discover image models from provider if available
+    const liveDiscoveredModels = await discoverProviderImageModels(baseUrl, apiKey, provider.name);
 
     const modelCandidates = Array.from(
       new Set([
@@ -252,28 +293,100 @@ export async function generateImage(optionsOrPrompt: string | GenerateImageOptio
       ])
     );
 
+    const isLiara = provider.name.toLowerCase().includes("liara") || baseUrl.includes("liara");
+
     for (const model of modelCandidates) {
-      // 1. Try 9Router / OpenAI /images/generations endpoint
+      const isGptImageModel = model.toLowerCase().includes("gpt-image");
+      const isGeminiImageModel =
+        model.toLowerCase().includes("gemini") && model.toLowerCase().includes("image");
+
+      // Determine size conforming to provider / model specs
+      let effectiveSize = opts.size ?? "auto";
+
+      if (isGeminiImageModel) {
+        // Gemini image models require aspect ratio in format: "1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9"
+        const allowedGeminiSizes = [
+          "1:1",
+          "2:3",
+          "3:2",
+          "3:4",
+          "4:3",
+          "4:5",
+          "5:4",
+          "9:16",
+          "16:9",
+          "21:9",
+        ];
+        if (!allowedGeminiSizes.includes(effectiveSize)) {
+          if (
+            effectiveSize.includes("1792") ||
+            effectiveSize.includes("1536") ||
+            effectiveSize.includes("16:9") ||
+            effectiveSize.includes("widescreen") ||
+            effectiveSize.includes("landscape")
+          ) {
+            effectiveSize = "16:9";
+          } else if (
+            effectiveSize.includes("vertical") ||
+            effectiveSize.includes("portrait") ||
+            effectiveSize.includes("9:16")
+          ) {
+            effectiveSize = "9:16";
+          } else {
+            effectiveSize = "1:1";
+          }
+        }
+      } else if (isGptImageModel || (isLiara && !isGeminiImageModel)) {
+        // Liara & GPT Image models require one of: "auto", "1024x1024", "1536x1024", "1024x1536"
+        const allowedSizes = ["auto", "1024x1024", "1536x1024", "1024x1536"];
+        if (!allowedSizes.includes(effectiveSize)) {
+          // Map wide/landscape requests (e.g. 1792x1024) to 1536x1024, tall to 1024x1536, else 1024x1024
+          if (
+            effectiveSize.includes("1792") ||
+            effectiveSize.includes("1536") ||
+            effectiveSize.includes("16:9") ||
+            effectiveSize.includes("widescreen") ||
+            effectiveSize.includes("landscape")
+          ) {
+            effectiveSize = "1536x1024";
+          } else if (
+            effectiveSize.includes("vertical") ||
+            effectiveSize.includes("portrait") ||
+            effectiveSize.includes("9:16")
+          ) {
+            effectiveSize = "1024x1536";
+          } else {
+            effectiveSize = "1024x1024";
+          }
+        }
+      }
+
+      // 1. Try 9Router / Liara / OpenAI /images/generations endpoint
       try {
         const url = `${baseUrl}/images/generations`;
 
-        // 9Router & OpenAI compliant payload (as verified via 9Router curl)
+        // Payload adapted for Liara / OpenAI vs 9Router
+        const payload: Record<string, any> = {
+          model,
+          prompt: enhancedPrompt,
+          n: opts.n ?? 1,
+          size: effectiveSize,
+        };
+
+        if (!isLiara) {
+          payload.quality = opts.quality ?? "auto";
+          payload.background = opts.background ?? "auto";
+          payload.image_detail = opts.imageDetail ?? "high";
+          payload.output_format = opts.outputFormat ?? "png";
+        }
+
         const response = await fetch(url, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
             ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
           },
-          body: JSON.stringify({
-            model,
-            prompt: enhancedPrompt,
-            n: opts.n ?? 1,
-            size: opts.size ?? "auto",
-            quality: opts.quality ?? "auto",
-            background: opts.background ?? "auto",
-            image_detail: opts.imageDetail ?? "high",
-            output_format: opts.outputFormat ?? "png",
-          }),
+          body: JSON.stringify(payload),
         });
 
         // Check if raw binary was returned
@@ -293,7 +406,12 @@ export async function generateImage(optionsOrPrompt: string | GenerateImageOptio
             return extractedUrl;
           }
         } else if (response && response.status === 400) {
-          // If standard OpenAI provider rejected extra 9Router fields, retry with minimal OpenAI format
+          // If standard OpenAI / Liara rejected extra fields, retry with minimal format and safe size
+          const fallbackSize = isGeminiImageModel
+            ? "16:9"
+            : isGptImageModel
+              ? "1536x1024"
+              : "1024x1024";
           const retryRes = await fetch(url, {
             method: "POST",
             headers: {
@@ -304,7 +422,7 @@ export async function generateImage(optionsOrPrompt: string | GenerateImageOptio
               model,
               prompt: enhancedPrompt,
               n: 1,
-              size: "1024x1024",
+              size: fallbackSize,
             }),
           });
           if (retryRes && retryRes.ok) {

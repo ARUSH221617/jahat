@@ -4,11 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import {
   BookOpen,
@@ -160,8 +156,6 @@ const whyChooseUs = [
     bgColor: "bg-purple-50 text-purple-700",
   },
 ];
-
-
 
 function CourseCard({ course }: { course: LandingCourse }) {
   const cardRef = useRef<HTMLDivElement>(null);
@@ -333,7 +327,10 @@ export function LandingView({
     gsap.registerPlugin(ScrollTrigger);
 
     const ctx = gsap.context((self) => {
-      const q = (selector: string) => self.selector ? self.selector(selector) : containerRef.current?.querySelectorAll(selector);
+      const q = (selector: string) =>
+        self.selector
+          ? self.selector(selector)
+          : containerRef.current?.querySelectorAll(selector);
 
       // 1. Stats Banner
       if (containerRef.current?.querySelector(".stats-banner")) {
@@ -351,7 +348,10 @@ export function LandingView({
       }
 
       // 2. Grade-Level Section
-      if (grades.length > 0 && containerRef.current?.querySelector(".grade-header")) {
+      if (
+        grades.length > 0 &&
+        containerRef.current?.querySelector(".grade-header")
+      ) {
         gsap.from(".grade-header", {
           scrollTrigger: {
             trigger: ".grade-header",
@@ -381,7 +381,10 @@ export function LandingView({
       }
 
       // 3. Best-Selling Courses Section
-      if (courses.length > 0 && containerRef.current?.querySelector(".courses-header")) {
+      if (
+        courses.length > 0 &&
+        containerRef.current?.querySelector(".courses-header")
+      ) {
         gsap.from(".courses-header", {
           scrollTrigger: {
             trigger: ".courses-header",
@@ -441,7 +444,10 @@ export function LandingView({
       }
 
       // 5. Video & Samples Section
-      if (videoUrl && containerRef.current?.querySelector(".video-player-wrapper")) {
+      if (
+        videoUrl &&
+        containerRef.current?.querySelector(".video-player-wrapper")
+      ) {
         gsap.from(".video-player-wrapper", {
           scrollTrigger: {
             trigger: ".video-player-wrapper",
@@ -455,7 +461,10 @@ export function LandingView({
         });
       }
 
-      if ((videoUrl || sampleLessons.length > 0) && containerRef.current?.querySelector(".video-details-wrapper")) {
+      if (
+        (videoUrl || sampleLessons.length > 0) &&
+        containerRef.current?.querySelector(".video-details-wrapper")
+      ) {
         gsap.from(".video-details-wrapper", {
           scrollTrigger: {
             trigger: ".video-details-wrapper",
@@ -470,7 +479,10 @@ export function LandingView({
       }
 
       // 6. Testimonials Section
-      if (testimonials.length > 0 && containerRef.current?.querySelector(".testimonials-header")) {
+      if (
+        testimonials.length > 0 &&
+        containerRef.current?.querySelector(".testimonials-header")
+      ) {
         gsap.from(".testimonials-header", {
           scrollTrigger: {
             trigger: ".testimonials-header",
@@ -500,7 +512,10 @@ export function LandingView({
       }
 
       // 7. Latest Articles Section
-      if (articles.length > 0 && containerRef.current?.querySelector(".articles-header")) {
+      if (
+        articles.length > 0 &&
+        containerRef.current?.querySelector(".articles-header")
+      ) {
         gsap.from(".articles-header", {
           scrollTrigger: {
             trigger: ".articles-header",
@@ -601,8 +616,9 @@ export function LandingView({
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
             {/* Geometry Illustration Image Container */}
             <div
-              className={`relative flex justify-center transition-all duration-1000 delay-200 ${isLoaded ? "opacity-100 scale-100" : "opacity-0 scale-95"
-                }`}
+              className={`relative flex justify-center transition-all duration-1000 delay-200 ${
+                isLoaded ? "opacity-100 scale-100" : "opacity-0 scale-95"
+              }`}
             >
               <div className="relative w-full max-w-60 sm:max-w-80 lg:max-w-120 aspect-square">
                 <Image
@@ -617,10 +633,11 @@ export function LandingView({
             </div>
             {/* Right-to-Left Layout: Text on the right/first, Image on the left */}
             <div
-              className={`space-y-8 transition-all duration-1000 ${isLoaded
-                ? "opacity-100 translate-y-0"
-                : "opacity-0 translate-y-10"
-                }`}
+              className={`space-y-8 transition-all duration-1000 ${
+                isLoaded
+                  ? "opacity-100 translate-y-0"
+                  : "opacity-0 translate-y-10"
+              }`}
             >
               <div className="space-y-4">
                 <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-[#004e75] leading-tight font-sans">
@@ -630,7 +647,9 @@ export function LandingView({
                   </span>
                 </h1>
                 <p className="text-sm text-slate-600 leading-relaxed max-w-xl">
-                  آموزش مفهومی و ریشه‌ای ریاضی، سیستم مطالعه مفهومی و همراهی تحصیلی در مؤسسه «جهت»؛ تا مسیر یادگیری برایت ساده‌تر، عمیق‌تر و هدفمندتر شود.
+                  آموزش مفهومی و ریشه‌ای ریاضی، سیستم مطالعه مفهومی و همراهی
+                  تحصیلی در مؤسسه «جهت»؛ تا مسیر یادگیری برایت ساده‌تر، عمیق‌تر
+                  و هدفمندتر شود.
                 </p>
               </div>
 
@@ -758,41 +777,46 @@ export function LandingView({
               </h2>
               <div className="h-1.5 w-24 bg-accent mx-auto rounded-full" />
               <p className="text-slate-500 font-medium">
-                پایه یا رده تحصیلی خود را انتخاب کنید تا به دوره‌های متناسب دسترسی پیدا کنید
+                پایه یا رده تحصیلی خود را انتخاب کنید تا به دوره‌های متناسب
+                دسترسی پیدا کنید
               </p>
             </div>
 
-            <div className="grade-card-grid grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-6">
-              {grades.map((grade, index) => {
-                const style = gradeStylePresets[index % gradeStylePresets.length];
-                const IconComponent = style.icon;
-                return (
-                  <div key={grade.id} className="grade-card h-full">
-                    <Link
-                      href={`/courses?grade=${grade.slug || grade.id}`}
-                      className="group"
-                    >
-                      <div
-                        className={`h-full p-6 rounded-3xl border border-slate-100 bg-white text-center flex flex-col items-center justify-center gap-4 transition-all duration-300 hover:shadow-xl hover:-translate-y-1.5 ${style.border}`}
+            <div className="mx-auto max-w-4xl justify-items-center">
+              <div className="grade-card-grid grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-6">
+                {grades.map((grade, index) => {
+                  const style =
+                    gradeStylePresets[index % gradeStylePresets.length];
+                  const IconComponent = style.icon;
+                  return (
+                    <div key={grade.id} className="grade-card h-full w-full">
+                      <Link
+                        href={`/courses?grade=${grade.slug || grade.id}`}
+                        className="group block h-full w-full"
                       >
                         <div
-                          className={`p-4 rounded-2xl bg-linear-to-br ${style.color} ${style.text} transition-transform duration-300 group-hover:scale-110`}
+                          className={`h-full p-6 rounded-3xl border border-slate-100 bg-white text-center flex flex-col items-center justify-center gap-4 transition-all duration-300 hover:shadow-xl hover:-translate-y-1.5 ${style.border}`}
                         >
-                          <IconComponent className="h-7 w-7" />
-                        </div>
-                        <span className="font-extrabold text-[#004e75] text-base group-hover:text-primary transition-colors duration-200">
-                          {grade.name}
-                        </span>
-                        {grade.courseCount !== undefined && grade.courseCount > 0 && (
-                          <span className="text-[11px] text-slate-500 font-medium">
-                            {`${grade.courseCount} دوره فعال`}
+                          <div
+                            className={`p-4 rounded-2xl bg-linear-to-br ${style.color} ${style.text} transition-transform duration-300 group-hover:scale-110`}
+                          >
+                            <IconComponent className="h-7 w-7" />
+                          </div>
+                          <span className="font-extrabold text-[#004e75] text-base group-hover:text-primary transition-colors duration-200">
+                            {grade.name}
                           </span>
-                        )}
-                      </div>
-                    </Link>
-                  </div>
-                );
-              })}
+                          {grade.courseCount !== undefined &&
+                            grade.courseCount > 0 && (
+                              <span className="text-[11px] text-slate-500 font-medium">
+                                {`${grade.courseCount} دوره فعال`}
+                              </span>
+                            )}
+                        </div>
+                      </Link>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           </div>
         </section>
@@ -809,7 +833,8 @@ export function LandingView({
                 </h2>
                 <div className="h-1.5 w-24 bg-accent mx-auto md:mx-0 rounded-full" />
                 <p className="text-slate-500 font-medium max-w-xl">
-                  محبوب‌ترین و موثرترین دوره‌های یادگیری مفهومی با تدریس روان و گام‌به‌گام
+                  محبوب‌ترین و موثرترین دوره‌های یادگیری مفهومی با تدریس روان و
+                  گام‌به‌گام
                 </p>
               </div>
 
@@ -844,7 +869,8 @@ export function LandingView({
             </h2>
             <div className="h-1.5 w-24 bg-accent mx-auto rounded-full" />
             <p className="text-slate-500 font-medium">
-              ما بهترین مسیر را برای یادگیری اصولی، فهم ریشه‌ای و موفقیت تحصیلی شما فراهم کرده‌ایم
+              ما بهترین مسیر را برای یادگیری اصولی، فهم ریشه‌ای و موفقیت تحصیلی
+              شما فراهم کرده‌ایم
             </p>
           </div>
 
@@ -893,7 +919,9 @@ export function LandingView({
               )}
 
               {/* Right Column: Detailed List */}
-              <div className={`video-details-wrapper ${videoUrl ? 'lg:col-span-6' : 'lg:col-span-12'} space-y-6`}>
+              <div
+                className={`video-details-wrapper ${videoUrl ? "lg:col-span-6" : "lg:col-span-12"} space-y-6`}
+              >
                 <div className="space-y-4">
                   <Badge className="bg-primary text-white font-bold rounded-lg px-2.5 py-1 text-xs">
                     نمونه تدریس رایگان
@@ -946,7 +974,8 @@ export function LandingView({
               </h2>
               <div className="h-1.5 w-24 bg-accent mx-auto rounded-full" />
               <p className="text-slate-500 font-medium">
-                داستان موفقیت و رشد دانش‌آموزان مؤسسه جهت را از زبان خودشان بشنوید
+                داستان موفقیت و رشد دانش‌آموزان مؤسسه جهت را از زبان خودشان
+                بشنوید
               </p>
             </div>
 
@@ -1013,7 +1042,8 @@ export function LandingView({
                 </h2>
                 <div className="h-1.5 w-24 bg-accent mx-auto md:mx-0 rounded-full" />
                 <p className="text-slate-500 font-medium max-w-xl">
-                  راهنماهای آموزشی، روش‌های مطالعه مفهومی و ترفندهای یادگیری برای دانش‌آموزان و والدین
+                  راهنماهای آموزشی، روش‌های مطالعه مفهومی و ترفندهای یادگیری
+                  برای دانش‌آموزان و والدین
                 </p>
               </div>
 
@@ -1110,7 +1140,9 @@ export function LandingView({
                   آماده‌ای مسیر یادگیریت رو بهتر کنی؟
                 </h2>
                 <p className="text-lg text-blue-100 max-w-xl mx-auto">
-                  با آموزش‌های مفهومی، تمرین‌های هدفمند و پشتیبانی تحصیلی، بهتر یاد بگیر، درست مطالعه کن و قدم‌به‌قدم برای پیشرفت درسی آماده شو.
+                  با آموزش‌های مفهومی، تمرین‌های هدفمند و پشتیبانی تحصیلی، بهتر
+                  یاد بگیر، درست مطالعه کن و قدم‌به‌قدم برای پیشرفت درسی آماده
+                  شو.
                 </p>
                 <div className="flex flex-col sm:flex-row gap-4 justify-center pt-4">
                   <Link href="/login">

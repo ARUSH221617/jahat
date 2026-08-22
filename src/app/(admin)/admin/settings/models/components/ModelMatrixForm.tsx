@@ -91,6 +91,7 @@ function isImageModel(value: string, caps?: ModelCapabilities): boolean {
   const lower = value.toLowerCase();
   return (
     lower.includes("image") ||
+    lower.includes("gpt-image") ||
     lower.includes("dall-e") ||
     lower.includes("flux") ||
     lower.includes("imagen") ||

@@ -42,6 +42,8 @@ const DEFAULT_TASK_MODEL_MAP: Record<TaskType, string> = {
   smart_mention: "ag/gemini-3.7-flash-medium",
   content_refresh: "ag/gemini-3.7-flash-medium",
   prompt_evaluation: "ag/gemini-3.1-pro",
+  web_search: "exa/search",
+  web_fetch: "exa/fetch",
 };
 
 // Approximate pricing per 1M tokens in USD
@@ -150,7 +152,9 @@ export async function getClientAndModel(task: TaskType, complexity?: ComplexityL
   const providers = await db.aIProvider.findMany({ where: { isActive: true } });
   const activeProvider =
     providers.find((p) => p.name.toLowerCase().includes("9router")) ||
+    providers.find((p) => p.name.toLowerCase().includes("liara")) ||
     providers.find((p) => p.name.toLowerCase().includes("openrouter")) ||
+    providers.find((p) => p.name.toLowerCase().includes("openai")) ||
     providers[0];
 
   let baseURL = activeProvider?.baseUrl

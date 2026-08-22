@@ -50,7 +50,8 @@ export async function POST(
     });
 
     // Trigger pipeline asynchronously in background with existing runId
-    publishScheduledPost(run.scheduledPostId, { runId }).catch((err) => {
+    const targetPostId = run.scheduledPostId || run.id;
+    publishScheduledPost(targetPostId, { runId }).catch((err) => {
       console.error(`[Retry Run] Execution failed for run ${runId}:`, err);
     });
 

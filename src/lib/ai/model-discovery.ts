@@ -41,6 +41,7 @@ type RawModel = Record<string, unknown>;
 const DEFAULT_PROVIDER_BASE_URLS: Record<string, string> = {
   openai: "https://api.openai.com/v1",
   openrouter: "https://openrouter.ai/api/v1",
+  liara: "https://ai.liara.ir/api/v1",
   "9router": "http://localhost:20128/v1",
 };
 
@@ -48,6 +49,7 @@ function providerKey(name: string): string | null {
   const normalized = name.toLowerCase();
 
   if (normalized.includes("9router")) return "9router";
+  if (normalized.includes("liara")) return "liara";
   if (normalized.includes("openrouter")) return "openrouter";
   if (normalized.includes("openai")) return "openai";
 
@@ -173,11 +175,16 @@ function toModelOptions(
     if (typeof id !== "string" || !id.trim()) return [];
 
     const value = id.trim();
+    const isImage =
+      imageOutput ||
+      value.toLowerCase().includes("image") ||
+      value.toLowerCase().includes("gpt-image");
+
     return [{
       value,
       label: `${provider} / ${value}`,
       provider,
-      capabilities: normalizeCapabilities(raw, imageOutput),
+      capabilities: normalizeCapabilities(raw, isImage),
     }];
   });
 }

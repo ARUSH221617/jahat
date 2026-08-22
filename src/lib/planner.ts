@@ -361,7 +361,35 @@ export async function publishScheduledPost(
   postId: string,
   options?: { runId?: string; forceRerun?: boolean }
 ) {
-  const post = await db.scheduledPost.findUnique({ where: { id: postId } });
+  let post = await db.scheduledPost.findUnique({ where: { id: postId } });
+
+  // If ScheduledPost record was deleted or is orphaned, recover it from GenerationRun context if runId exists
+  if (!post && options?.runId) {
+    const run = await db.generationRun.findUnique({ where: { id: options.runId } });
+    if (run) {
+      const topic = run.topic || "موضوع خودکار";
+      const title = run.title || run.topic || "عنوان خودکار";
+      const meta = (run.metadata as any) || {};
+      const primaryKeyword = meta.primaryKeyword || topic.slice(0, 50);
+
+      try {
+        post = await db.scheduledPost.create({
+          data: {
+            id: postId,
+            topic,
+            title,
+            primaryKeyword,
+            scheduledFor: new Date(),
+            status: "GENERATING",
+          },
+        });
+      } catch (e) {
+        // In case of concurrent creation
+        post = await db.scheduledPost.findUnique({ where: { id: postId } });
+      }
+    }
+  }
+
   if (!post) throw new Error("پست برنامه‌ریزی‌شده پیدا نشد.");
   if (post.status === "PUBLISHED") {
     throw new Error("این پست قبلاً منتشر شده است.");

@@ -122,7 +122,9 @@ async function getProviderSource() {
   if (dbProviders && dbProviders.length > 0) {
     const activeProvider =
       dbProviders.find((p) => p.name.toLowerCase().includes("9router")) ||
+      dbProviders.find((p) => p.name.toLowerCase().includes("liara")) ||
       dbProviders.find((p) => p.name.toLowerCase().includes("openrouter")) ||
+      dbProviders.find((p) => p.name.toLowerCase().includes("openai")) ||
       dbProviders[0];
 
     const baseURL = activeProvider.baseUrl || process.env.NINEROUTER_BASE_URL || "http://ai-router.jahatedu.ir/v1";

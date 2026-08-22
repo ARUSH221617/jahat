@@ -10,8 +10,19 @@ export default function ContentCategoriesPage() {
   const router = useRouter();
   const [refreshTrigger, setRefreshTrigger] = useState(0);
 
-  const fetchCategories = async ({ page, limit, search }: { page: number; limit: number; search: string; }) => {
-    const response = await fetch(`/api/admin/content-categories?page=${page}&limit=${limit}&search=${search}`);
+  const fetchCategories = async (params: {
+    page: number;
+    limit: number;
+    search: string;
+    type?: string;
+    [key: string]: any;
+  }) => {
+    const typeParam = params.type ? `&type=${encodeURIComponent(params.type)}` : "";
+    const response = await fetch(
+      `/api/admin/content-categories?page=${params.page}&limit=${params.limit}&search=${encodeURIComponent(
+        params.search || ""
+      )}${typeParam}`
+    );
     if (!response.ok) {
       throw new Error("Failed to fetch content categories");
     }
@@ -52,20 +63,34 @@ export default function ContentCategoriesPage() {
     }
   };
 
+  const filters = [
+    {
+      key: "type",
+      title: "نوع دسته‌بندی",
+      options: [
+        { label: "همه دسته‌بندی‌ها", value: "all" },
+        { label: "محتوا و دوره", value: "CONTENT" },
+        { label: "وبلاگ و مقالات", value: "BLOG" },
+        { label: "پایه‌های تحصیلی", value: "GRADE" },
+      ],
+    },
+  ];
+
   const columns = getContentCategoryColumns(handleEditCategory, handleDeleteCategory);
 
   return (
     <div className="p-4 md:p-6">
       <DataTable
         key={refreshTrigger}
-        title="دسته‌بندی‌های محتوا"
+        title="تمام دسته‌بندی‌های سامانه"
         columns={columns}
+        filters={filters}
         fetchData={fetchCategories}
         onAdd={handleAddCategory}
         onEdit={handleEditCategory}
         onDelete={handleDeleteCategory}
         addButtonLabel="افزودن دسته‌بندی جدید"
-        searchPlaceholder="جستجوی دسته‌بندی‌ها..."
+        searchPlaceholder="جستجوی در تمام دسته‌بندی‌ها..."
       />
     </div>
   );

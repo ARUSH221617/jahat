@@ -26,12 +26,11 @@ export async function POST(
     // Reset step and all downstream steps
     await resetStepForRerun(runId, stepKey);
 
-    // If linked to a scheduled post, trigger the workflow from this step
-    if (run.scheduledPostId) {
-      publishScheduledPost(run.scheduledPostId, { runId, forceRerun: true }).catch((err) => {
-        console.error(`[Rerun Step] Execution failed for run ${runId} step ${stepKey}:`, err);
-      });
-    }
+    // Trigger the workflow rerun
+    const targetPostId = run.scheduledPostId || run.id;
+    publishScheduledPost(targetPostId, { runId, forceRerun: true }).catch((err) => {
+      console.error(`[Rerun Step] Execution failed for run ${runId} step ${stepKey}:`, err);
+    });
 
     return NextResponse.json({
       success: true,
