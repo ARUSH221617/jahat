@@ -284,6 +284,14 @@ export async function POST(request: NextRequest) {
         zarinpal.sandbox = true;
       }
 
+      console.log(`[ZARINPAL_DEBUG] Initiating payment request for Order: ${newOrder.id}`, {
+        amountInToman,
+        merchantId: `${merchantId.slice(0, 8)}...`,
+        isSandbox,
+        callbackUrl: `${callbackUrl}?orderId=${newOrder.id}`,
+        mobile: phone,
+      });
+
       const paymentResponse = await zarinpal.paymentRequest({
         amount: amountInToman,
         description: `سفارش شماره ${newOrder.id} جهت`,
@@ -293,19 +301,7 @@ export async function POST(request: NextRequest) {
         currency: "IRT",
       });
 
-      if (!paymentResponse) {
-        await db.order.update({
-          where: { id: newOrder.id },
-          data: { status: "FAILED" },
-        });
-        return NextResponse.json(
-          {
-            error:
-              "خطا در اتصال امن (TLS) به سرور زرین‌پال. ارتباط شبکه قطع شد. لطفاً بررسی کنید که فیلترشکن خاموش باشد و پورت‌های سرور باز باشند.",
-          },
-          { status: 400 },
-        );
-      }
+      console.log("[ZARINPAL_DEBUG] Payment response payload:", JSON.stringify(paymentResponse));
 
       if (zarinpal.wasSuccessfull(paymentResponse)) {
         const authority = zarinpal.getAuthority(paymentResponse);
@@ -326,26 +322,62 @@ export async function POST(request: NextRequest) {
       } else {
         const errorMsg =
           zarinpal.translateError(paymentResponse) ||
-          "خطا در برقراری ارتباط با درگاه پرداخت";
+          "خطا در برقراری ارتباط با درگاه پرداخت زرین‌پال";
+
+        console.error("[ZARINPAL_DEBUG] Payment request failed with response:", {
+          errorMsg,
+          paymentResponse,
+        });
 
         await db.order.update({
           where: { id: newOrder.id },
           data: { status: "FAILED" },
         });
 
-        return NextResponse.json({ error: errorMsg }, { status: 400 });
+        return NextResponse.json(
+          {
+            error: errorMsg,
+            details: paymentResponse?.errors || paymentResponse,
+          },
+          { status: 400 },
+        );
       }
     } catch (paymentError: any) {
-      console.error("Zarinpal API Error:", paymentError);
+      console.error("[ZARINPAL_DEBUG] Network/TLS/Request Exception:", paymentError);
 
       await db.order.update({
         where: { id: newOrder.id },
         data: { status: "FAILED" },
       });
 
+      const errMessage = paymentError?.message || String(paymentError);
+      const errCode = paymentError?.code || paymentError?.cause?.code || "";
+
+      const isTLSOrNetwork =
+        errCode === "ECONNREFUSED" ||
+        errCode === "ENOTFOUND" ||
+        errCode === "ETIMEDOUT" ||
+        errMessage.includes("fetch failed") ||
+        errMessage.includes("TLS") ||
+        errMessage.includes("SSL") ||
+        errMessage.includes("certificate") ||
+        errCode.includes("TLS") ||
+        errCode.includes("CERT");
+
+      const userFriendlyMessage = isTLSOrNetwork
+        ? `خطا در اتصال به سرور زرین‌پال (${errCode || errMessage}). لطفاً بررسی کنید که فیلترشکن خاموش باشد و پورت‌های سرور باز باشند.`
+        : `خطا در ارتباط با درگاه پرداخت زرین‌پال: ${errMessage}`;
+
       return NextResponse.json(
-        { error: "خطا در اتصال به درگاه پرداخت ZarinPal" },
-        { status: 500 },
+        {
+          error: userFriendlyMessage,
+          debug: {
+            message: errMessage,
+            code: errCode,
+            cause: paymentError?.cause?.message || paymentError?.cause || null,
+          },
+        },
+        { status: 502 },
       );
     }
   } catch (error: any) {
