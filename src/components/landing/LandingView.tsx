@@ -1046,11 +1046,6 @@ export function LandingView({
                           <BookOpen className="h-12 w-12 text-slate-300" />
                         </div>
                       )}
-                      {article.date && (
-                        <div className="absolute bottom-3 right-3 bg-white/95 backdrop-blur-sm text-slate-700 font-semibold rounded-lg px-2.5 py-1 text-[10px] shadow-sm z-10">
-                          {article.date}
-                        </div>
-                      )}
                     </div>
 
                     <CardContent className="p-6 flex flex-col grow justify-between">

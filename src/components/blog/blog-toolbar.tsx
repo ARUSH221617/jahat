@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation"
 import { Search, X } from "lucide-react"
 
 interface BlogToolbarProps {
-  categories: { id: string; name: string; slug: string }[]
+  categories: { id: string; name: string; slug: string | null; description?: string | null }[]
 }
 
 export function BlogToolbar({ categories }: BlogToolbarProps) {
@@ -39,7 +39,8 @@ export function BlogToolbar({ categories }: BlogToolbarProps) {
     return () => clearTimeout(timer)
   }, [search, router, searchParams, currentSearch])
 
-  const handleCategorySelect = (slug: string) => {
+  const handleCategorySelect = (slug: string | null) => {
+    if (!slug) return
     const params = new URLSearchParams(searchParams.toString())
     if (currentCategory === slug) {
       params.delete("category")
@@ -137,6 +138,7 @@ export function BlogToolbar({ categories }: BlogToolbarProps) {
           </button>
 
           {categories.map((cat) => {
+            if (!cat.slug) return null
             const isActive = currentCategory === cat.slug
             return (
               <button

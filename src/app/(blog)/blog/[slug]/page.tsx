@@ -3,7 +3,6 @@ import { notFound } from "next/navigation";
 import { Metadata } from "next";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
-import { format } from "date-fns-jalali";
 import { Clock } from "lucide-react";
 import { BlogBreadcrumb } from "@/components/blog-breadcrumb";
 import { calcReadTime } from "@/lib/utils";
@@ -119,17 +118,9 @@ export default async function BlogPostPage({ params }: PageProps) {
         <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight break-words">
           {post.title}
         </h1>
-        <div className="flex flex-wrap items-center gap-2 sm:gap-4 text-xs sm:text-sm text-muted-foreground">
-          <span>{post.author.name}</span>
-          <span>•</span>
-          <time dateTime={post.publishedAt?.toISOString()}>
-            {post.publishedAt ? format(post.publishedAt, "d MMMM yyyy") : ""}
-          </time>
-          <span>•</span>
-          <span className="flex items-center gap-1">
-            <Clock className="h-4 w-4" />
-            {calcReadTime(post.content)}
-          </span>
+        <div className="flex items-center gap-1.5 text-xs sm:text-sm text-muted-foreground">
+          <Clock className="h-4 w-4 text-primary" />
+          <span>زمان تقریبی مطالعه: {calcReadTime(post.content)}</span>
         </div>
       </header>
 

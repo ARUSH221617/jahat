@@ -10,7 +10,6 @@ import {
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { format } from "date-fns-jalali";
 import { BlogBreadcrumb } from "@/components/blog-breadcrumb";
 import { BlogToolbar } from "@/components/blog/blog-toolbar";
 import { cn, calcReadTime } from "@/lib/utils";
@@ -174,20 +173,16 @@ export default async function BlogPage({
                 {/* Spacer to push footer down */}
               </CardContent>
               <CardFooter className="text-sm text-muted-foreground justify-between border-t pt-4 mx-6 px-0 mb-0 pb-0 gap-2 flex-wrap sm:flex-nowrap">
-                <span className="truncate max-w-30 sm:max-w-none">
-                  {post.author.name}
-                </span>
-                <div className="flex items-center gap-2 sm:gap-3 shrink-0 text-xs sm:text-sm">
-                  <span className="flex items-center gap-1">
-                    <Clock className="h-3.5 w-3.5" />
-                    {calcReadTime(post.content)}
-                  </span>
-                  <time dateTime={post.publishedAt?.toISOString()}>
-                    {post.publishedAt
-                      ? format(post.publishedAt, "d MMMM yyyy")
-                      : ""}
-                  </time>
+                <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <Clock className="h-3.5 w-3.5 text-primary" />
+                  <span>زمان مطالعه: {calcReadTime(post.content)}</span>
                 </div>
+                <Link
+                  href={`/blog/${post.slug}`}
+                  className="text-xs font-semibold text-primary hover:underline"
+                >
+                  مطالعه مقاله
+                </Link>
               </CardFooter>
             </Card>
           ))}
