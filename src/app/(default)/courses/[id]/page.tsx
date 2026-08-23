@@ -547,7 +547,7 @@ export default function CourseDetailsPage() {
   // Include free preview lesson videos in the hero gallery
   chapters.forEach((chapter: Chapter) => {
     chapter.lessons?.forEach((lesson: Lesson) => {
-      const videoSrc = lesson.mediaAsset?.hlsMasterUrl || lesson.videoUrl;
+      const videoSrc = (lesson.mediaAsset?.hlsMasterUrl || lesson.videoUrl || "").trim();
       if (lesson.isFreePreview && videoSrc) {
         mediaList.push({
           type: "video",
@@ -717,14 +717,6 @@ export default function CourseDetailsPage() {
             <div className="lg:col-span-6 order-1 lg:order-2 flex flex-col gap-4">
               {activeMedia?.type === "video" ? (
                 <div className="w-full rounded-3xl overflow-hidden shadow-2xl bg-zinc-950 border border-white/10 ring-1 ring-black/5 relative">
-                  {activeMedia.isLessonPreview && (
-                    <div className="absolute top-3 right-3 z-30 pointer-events-none">
-                      <Badge className="bg-emerald-500/90 text-white border-none shadow-lg text-xs px-2.5 py-1 flex items-center gap-1.5 backdrop-blur-md">
-                        <Sparkles className="w-3.5 h-3.5 animate-pulse" />
-                        <span>پیش‌نمایش رایگان جلسه</span>
-                      </Badge>
-                    </div>
-                  )}
                   <GlassVideoPlayer
                     key={activeMedia.src}
                     src={activeMedia.src}
@@ -775,11 +767,10 @@ export default function CourseDetailsPage() {
                             />
                             <div className="absolute inset-0 bg-black/35 group-hover:bg-black/15 transition-colors flex items-center justify-center">
                               <div
-                                className={`w-7 h-7 rounded-full ${
-                                  item.isLessonPreview
-                                    ? "bg-emerald-600 text-white"
-                                    : "bg-blue-600 text-white"
-                                } flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform`}
+                                className={`w-7 h-7 rounded-full ${item.isLessonPreview
+                                  ? "bg-emerald-600 text-white"
+                                  : "bg-blue-600 text-white"
+                                  } flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform`}
                               >
                                 <Play className="w-3.5 h-3.5 fill-white translate-x-0.5" />
                               </div>
@@ -922,25 +913,23 @@ export default function CourseDetailsPage() {
                         {isOpen && hasLessons && (
                           <div className="mt-4 space-y-2 pr-1 sm:pr-3 text-sm text-white/90">
                             {ch.lessons!.map((les: Lesson) => {
-                              const videoSrc = les.mediaAsset?.hlsMasterUrl || les.videoUrl;
+                              const videoSrc = (les.mediaAsset?.hlsMasterUrl || les.videoUrl || "").trim();
                               const isFree = Boolean(les.isFreePreview && videoSrc);
 
                               return (
                                 <div
                                   key={les.id}
-                                  className={`flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3 rounded-2xl transition-all ${
-                                    isFree
-                                      ? "bg-white/15 hover:bg-white/20 border border-white/25 shadow-xs"
-                                      : "hover:bg-white/5 border border-transparent"
-                                  }`}
+                                  className={`flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3 rounded-2xl transition-all ${isFree
+                                    ? "bg-white/15 hover:bg-white/20 border border-white/25 shadow-xs"
+                                    : "hover:bg-white/5 border border-transparent"
+                                    }`}
                                 >
                                   <div className="flex items-center gap-3 min-w-0">
                                     <div
-                                      className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 ${
-                                        isFree
-                                          ? "bg-emerald-500/30 text-emerald-200 border border-emerald-300/40 shadow-xs"
-                                          : "bg-white/10 text-white/50"
-                                      }`}
+                                      className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 ${isFree
+                                        ? "bg-emerald-500/30 text-emerald-200 border border-emerald-300/40 shadow-xs"
+                                        : "bg-white/10 text-white/50"
+                                        }`}
                                     >
                                       {isFree ? (
                                         <Play className="w-3.5 h-3.5 fill-current translate-x-0.5" />
@@ -962,9 +951,6 @@ export default function CourseDetailsPage() {
 
                                     {isFree ? (
                                       <div className="flex items-center gap-2">
-                                        <Badge className="bg-emerald-400/25 text-emerald-100 border-emerald-300/40 text-[10px] px-2.5 py-0.5 font-medium hidden xs:inline-flex">
-                                          پیش‌نمایش رایگان
-                                        </Badge>
                                         <button
                                           type="button"
                                           onClick={() => setPreviewModalLesson({ lesson: les, chapterTitle: ch.title })}
@@ -1609,9 +1595,6 @@ export default function CourseDetailsPage() {
           <DialogContent className="max-w-4xl p-0 overflow-hidden bg-slate-950 border border-white/15 rounded-3xl text-white shadow-2xl sm:max-w-4xl">
             <DialogHeader className="p-4 sm:p-6 pb-3 flex flex-row items-center justify-between border-b border-white/10 text-right space-y-0">
               <div className="flex items-center gap-2.5 min-w-0 pr-2">
-                <Badge className="bg-emerald-500/20 text-emerald-300 border-emerald-500/40 text-xs px-2.5 py-0.5 font-medium shrink-0">
-                  پیش‌نمایش رایگان
-                </Badge>
                 <DialogTitle className="font-bold text-base sm:text-lg text-white truncate">
                   {previewModalLesson?.lesson.title}
                 </DialogTitle>

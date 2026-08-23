@@ -112,20 +112,20 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 export interface MediaRelation {
   entityType:
-    | "post"
-    | "post_action"
-    | "course"
-    | "lesson"
-    | "product"
-    | "book"
-    | "podcast"
-    | "user"
-    | "notification"
-    | "testimonial"
-    | "setting"
-    | "comment"
-    | "chat"
-    | "encoding";
+  | "post"
+  | "post_action"
+  | "course"
+  | "lesson"
+  | "product"
+  | "book"
+  | "podcast"
+  | "user"
+  | "notification"
+  | "testimonial"
+  | "setting"
+  | "comment"
+  | "chat"
+  | "encoding";
   entityId: string;
   entityTitle: string;
   field: string;
@@ -353,9 +353,8 @@ export default function MediaPage() {
     const hrs = Math.floor(mins / 60);
     if (hrs > 0) {
       const remMins = mins % 60;
-      return `${hrs}:${remMins < 10 ? "0" : ""}${remMins}:${
-        secs < 10 ? "0" : ""
-      }${secs}`;
+      return `${hrs}:${remMins < 10 ? "0" : ""}${remMins}:${secs < 10 ? "0" : ""
+        }${secs}`;
     }
     return `${mins < 10 ? "0" : ""}${mins}:${secs < 10 ? "0" : ""}${secs}`;
   };
@@ -969,7 +968,7 @@ export default function MediaPage() {
                 {Math.round(
                   (uploadQueue.filter((q) => q.status === "done").length /
                     uploadQueue.length) *
-                    100
+                  100
                 )}
                 %
               </span>
@@ -1201,11 +1200,10 @@ export default function MediaPage() {
             return (
               <Card
                 key={blob.url}
-                className={`overflow-hidden flex flex-col group relative rounded-xl transition-all duration-200 border bg-card hover:shadow-md ${
-                  isSelected
-                    ? "ring-2 ring-primary border-primary bg-primary/5"
-                    : "border-border/70"
-                }`}
+                className={`overflow-hidden flex flex-col group relative rounded-xl transition-all duration-200 border bg-card hover:shadow-md ${isSelected
+                  ? "ring-2 ring-primary border-primary bg-primary/5"
+                  : "border-border/70"
+                  }`}
               >
                 {/* Selection Checkbox (Top-Right) */}
                 <div className="absolute top-2 right-2 z-20">
@@ -1214,11 +1212,10 @@ export default function MediaPage() {
                       e.stopPropagation();
                       toggleSelectOne(blob.url);
                     }}
-                    className={`w-6 h-6 rounded-md flex items-center justify-center cursor-pointer transition-all ${
-                      isSelected
-                        ? "bg-primary text-primary-foreground shadow-md"
-                        : "bg-background/80 backdrop-blur-sm border text-transparent hover:text-muted-foreground group-hover:opacity-100 opacity-80"
-                    }`}
+                    className={`w-6 h-6 rounded-md flex items-center justify-center cursor-pointer transition-all ${isSelected
+                      ? "bg-primary text-primary-foreground shadow-md"
+                      : "bg-background/80 backdrop-blur-sm border text-transparent hover:text-muted-foreground group-hover:opacity-100 opacity-80"
+                      }`}
                   >
                     <Check className="w-3.5 h-3.5" />
                   </div>
@@ -1493,12 +1490,11 @@ export default function MediaPage() {
                 <TableHead className="w-12 text-center">
                   <div
                     onClick={toggleSelectAll}
-                    className={`w-4 h-4 mx-auto rounded flex items-center justify-center cursor-pointer border ${
-                      selectedUrls.length === filteredAndSortedBlobs.length &&
+                    className={`w-4 h-4 mx-auto rounded flex items-center justify-center cursor-pointer border ${selectedUrls.length === filteredAndSortedBlobs.length &&
                       filteredAndSortedBlobs.length > 0
-                        ? "bg-primary border-primary text-primary-foreground"
-                        : "border-muted-foreground/40"
-                    }`}
+                      ? "bg-primary border-primary text-primary-foreground"
+                      : "border-muted-foreground/40"
+                      }`}
                   >
                     {selectedUrls.length === filteredAndSortedBlobs.length &&
                       filteredAndSortedBlobs.length > 0 && (
@@ -1522,18 +1518,16 @@ export default function MediaPage() {
                 return (
                   <TableRow
                     key={blob.url}
-                    className={`hover:bg-muted/30 transition-colors ${
-                      isSelected ? "bg-primary/5" : ""
-                    }`}
+                    className={`hover:bg-muted/30 transition-colors ${isSelected ? "bg-primary/5" : ""
+                      }`}
                   >
                     <TableCell className="text-center">
                       <div
                         onClick={() => toggleSelectOne(blob.url)}
-                        className={`w-4 h-4 mx-auto rounded flex items-center justify-center cursor-pointer border ${
-                          isSelected
-                            ? "bg-primary border-primary text-primary-foreground"
-                            : "border-muted-foreground/40"
-                        }`}
+                        className={`w-4 h-4 mx-auto rounded flex items-center justify-center cursor-pointer border ${isSelected
+                          ? "bg-primary border-primary text-primary-foreground"
+                          : "border-muted-foreground/40"
+                          }`}
                       >
                         {isSelected && <Check className="w-3 h-3" />}
                       </div>
@@ -1938,7 +1932,7 @@ export default function MediaPage() {
                       </div>
 
                       {inspectorBlob.usage.relations &&
-                      inspectorBlob.usage.relations.length > 0 ? (
+                        inspectorBlob.usage.relations.length > 0 ? (
                         <div className="max-h-64 overflow-y-auto space-y-2 pr-1">
                           {inspectorBlob.usage.relations.map((rel, idx) => (
                             <div
@@ -2148,7 +2142,7 @@ export default function MediaPage() {
                           <Input
                             value={
                               inspectorBlob.isHls ||
-                              isVideo(inspectorBlob.pathname, inspectorBlob)
+                                isVideo(inspectorBlob.pathname, inspectorBlob)
                                 ? `<video src="${inspectorBlob.url}" controls></video>`
                                 : `<img src="${inspectorBlob.url}" alt="${inspectorBlob.pathname}" loading="lazy" />`
                             }

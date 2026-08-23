@@ -227,7 +227,7 @@ export function VideoPlayer({
             video
               .play()
               .then(() => setIsPlaying(true))
-              .catch(() => {});
+              .catch(() => { });
           }
         });
 
@@ -447,12 +447,12 @@ export function VideoPlayer({
       containerRef.current
         .requestFullscreen()
         .then(() => setIsFullscreen(true))
-        .catch(() => {});
+        .catch(() => { });
     } else {
       document
         .exitFullscreen()
         .then(() => setIsFullscreen(false))
-        .catch(() => {});
+        .catch(() => { });
     }
   };
 
@@ -640,30 +640,11 @@ export function VideoPlayer({
             ? "opacity-100 translate-y-0"
             : "opacity-0 -translate-y-2")
         }
+        dir="rtl"
       >
-        <div className="flex items-center gap-2 pointer-events-auto">
-          {isM3u8 && (
-            <Badge
-              variant="secondary"
-              className="text-[10px] bg-primary/20 backdrop-blur-md text-primary-foreground border-primary/30 font-mono shadow-xs"
-            >
-              HLS Stream
-            </Badge>
-          )}
-          {resolutions.length > 0 && (
-            <Badge
-              variant="outline"
-              className="text-[10px] bg-black/50 backdrop-blur-md text-white/90 border-white/20 font-mono shadow-xs"
-            >
-              {resolutions.join(" • ")}
-            </Badge>
-          )}
-        </div>
-
         {(title || currentChapterTitle) && (
           <div
             className="flex items-center gap-2 text-white drop-shadow-md text-xs md:text-sm font-semibold truncate max-w-[60%] pointer-events-auto"
-            dir="rtl"
           >
             <span className="truncate">{title}</span>
             {currentChapterTitle && (
