@@ -31,11 +31,25 @@ export async function GET(
         chapters: {
           include: {
             lessons: {
-              orderBy: { order: "asc" }
-            }
+              include: {
+                mediaAsset: {
+                  select: {
+                    id: true,
+                    title: true,
+                    hlsMasterUrl: true,
+                    thumbnailUrl: true,
+                    storyboardVttUrl: true,
+                    durationSec: true,
+                    resolutions: true,
+                    status: true,
+                  },
+                },
+              },
+              orderBy: { order: "asc" },
+            },
           },
-          orderBy: { order: "asc" }
-        }
+          orderBy: { order: "asc" },
+        },
       }
     });
 

@@ -40,6 +40,7 @@ export default async function BlogActionReviewPage(props: {
         metaTitle: orig.metaTitle,
         metaDescription: orig.metaDescription,
         published: orig.published,
+        status: (orig.status as "DRAFT" | "PREVIEW" | "PUBLISHED") || (orig.published ? "PUBLISHED" : "DRAFT"),
         publishedAt: orig.publishedAt,
         categoryIds: orig.categories.map((c) => c.id),
         tags: orig.tags.map((t) => t.name).join(", "),
@@ -57,6 +58,7 @@ export default async function BlogActionReviewPage(props: {
     metaTitle: actionData.metaTitle || "",
     metaDescription: actionData.metaDescription || "",
     published: actionData.published || false,
+    status: (actionData.status as "DRAFT" | "PREVIEW" | "PUBLISHED") || (actionData.published ? "PUBLISHED" : "DRAFT"),
     categoryIds: actionData.categoryIds || [],
     tags: Array.isArray(actionData.tags)
       ? actionData.tags.join(", ")

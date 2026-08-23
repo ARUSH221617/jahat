@@ -80,6 +80,19 @@ const markdownComponents = {
     }
     return <div className={className} {...props}>{children}</div>;
   },
+  a: ({ href, children, ...props }: any) => {
+    const isInternal = href && (href.startsWith('/') || href.startsWith('#'));
+    return (
+      <a
+        href={href}
+        className="text-primary font-semibold underline underline-offset-4 hover:opacity-80 transition-opacity"
+        {...(!isInternal ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+        {...props}
+      >
+        {children}
+      </a>
+    );
+  },
   table: ({ children, ...props }: any) => (
     <div className="overflow-x-auto my-6 rounded-lg border border-neutral-200 dark:border-neutral-800 shadow-xs">
       <table className="w-full text-sm text-right border-collapse" {...props}>

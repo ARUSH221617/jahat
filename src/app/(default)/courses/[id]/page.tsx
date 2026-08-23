@@ -3,6 +3,14 @@ import { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Badge } from "@/components/ui/badge";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
 import { AddToCartButton } from "@/components/add-to-cart-button";
 import { GlassVideoPlayer } from "@/components/ui/glass-video-player";
 import { MDXRenderer } from "@/components/mdx/MDXRenderer";
@@ -34,6 +42,8 @@ import {
   Video,
   ImageIcon,
   Eye,
+  Lock,
+  Sparkles,
 } from "lucide-react";
 
 // Fallback component for reliable image rendering
@@ -82,16 +92,34 @@ function CourseImage({
   );
 }
 
+interface LessonMediaAsset {
+  id: string;
+  title?: string | null;
+  hlsMasterUrl?: string | null;
+  thumbnailUrl?: string | null;
+  storyboardVttUrl?: string | null;
+  durationSec?: number;
+  resolutions?: string[];
+  status?: string;
+}
+
 interface Lesson {
   id: string;
   title: string;
   duration: number;
+  description?: string | null;
+  thumbnailImage?: string | null;
+  videoUrl?: string | null;
+  isFreePreview?: boolean;
+  order?: number;
+  mediaAsset?: LessonMediaAsset | null;
 }
 
 interface Chapter {
   id: string;
   title: string;
   description?: string;
+  order?: number;
   lessons?: Lesson[];
 }
 
@@ -186,6 +214,10 @@ export default function CourseDetailsPage() {
   const [error, setError] = useState<string | null>(null);
   const [activeAccordion, setActiveAccordion] = useState<string | null>(null);
   const [selectedMediaIdx, setSelectedMediaIdx] = useState<number>(0);
+  const [previewModalLesson, setPreviewModalLesson] = useState<{
+    lesson: Lesson;
+    chapterTitle?: string;
+  } | null>(null);
 
   // Connected Comment System States
   const [comments, setComments] = useState<CommentItem[]>([]);
@@ -483,7 +515,7 @@ export default function CourseDetailsPage() {
     : [];
   const hasVideo = Boolean(course.videoUrl && course.videoUrl.trim() !== "");
 
-  // Build unified media items (Video + Images)
+  // Build unified media items (Intro Video + Free Preview Lesson Videos + Images)
   type MediaItem =
     | {
       type: "video";
@@ -491,6 +523,11 @@ export default function CourseDetailsPage() {
       poster?: string;
       title: string;
       label: string;
+      chapterTitle?: string;
+      isLessonPreview?: boolean;
+      lessonId?: string;
+      durationSec?: number;
+      resolutions?: string[];
     }
     | { type: "image"; src: string; title: string; label: string };
 
@@ -503,8 +540,35 @@ export default function CourseDetailsPage() {
       poster: course.thumbnail || gallery[0],
       title: "ویدیوی معرفی دوره",
       label: "ویدیو معرفی",
+      chapterTitle: "معرفی دوره",
     });
   }
+
+  // Include free preview lesson videos in the hero gallery
+  chapters.forEach((chapter: Chapter) => {
+    chapter.lessons?.forEach((lesson: Lesson) => {
+      const videoSrc = lesson.mediaAsset?.hlsMasterUrl || lesson.videoUrl;
+      if (lesson.isFreePreview && videoSrc) {
+        mediaList.push({
+          type: "video",
+          src: videoSrc,
+          poster:
+            lesson.thumbnailImage ||
+            lesson.mediaAsset?.thumbnailUrl ||
+            course.thumbnail,
+          title: lesson.title,
+          label: `پیش‌نمایش: ${lesson.title}`,
+          chapterTitle: chapter.title,
+          isLessonPreview: true,
+          lessonId: lesson.id,
+          durationSec:
+            lesson.mediaAsset?.durationSec ||
+            (lesson.duration ? lesson.duration * 60 : 0),
+          resolutions: lesson.mediaAsset?.resolutions || [],
+        });
+      }
+    });
+  });
 
   if (course.thumbnail && !gallery.includes(course.thumbnail)) {
     mediaList.push({
@@ -652,12 +716,23 @@ export default function CourseDetailsPage() {
           {hasMedia && (
             <div className="lg:col-span-6 order-1 lg:order-2 flex flex-col gap-4">
               {activeMedia?.type === "video" ? (
-                <div className="w-full rounded-3xl overflow-hidden shadow-2xl bg-zinc-950 border border-white/10 ring-1 ring-black/5">
+                <div className="w-full rounded-3xl overflow-hidden shadow-2xl bg-zinc-950 border border-white/10 ring-1 ring-black/5 relative">
+                  {activeMedia.isLessonPreview && (
+                    <div className="absolute top-3 right-3 z-30 pointer-events-none">
+                      <Badge className="bg-emerald-500/90 text-white border-none shadow-lg text-xs px-2.5 py-1 flex items-center gap-1.5 backdrop-blur-md">
+                        <Sparkles className="w-3.5 h-3.5 animate-pulse" />
+                        <span>پیش‌نمایش رایگان جلسه</span>
+                      </Badge>
+                    </div>
+                  )}
                   <GlassVideoPlayer
+                    key={activeMedia.src}
                     src={activeMedia.src}
                     poster={activeMedia.poster || course.thumbnail}
-                    title={course.title}
-                    currentChapterTitle={"معرفی دوره"}
+                    title={activeMedia.title}
+                    currentChapterTitle={activeMedia.chapterTitle || "معرفی دوره"}
+                    resolutions={activeMedia.resolutions || []}
+                    durationSec={activeMedia.durationSec || 0}
                     className="w-full shadow-inner"
                   />
                 </div>
@@ -696,13 +771,24 @@ export default function CourseDetailsPage() {
                               alt={item.title}
                               className="w-full h-full object-cover"
                               fallbackIcon={Video}
-                              fallbackText="ویدیو معرفی"
+                              fallbackText={item.isLessonPreview ? item.title : "ویدیو معرفی"}
                             />
                             <div className="absolute inset-0 bg-black/35 group-hover:bg-black/15 transition-colors flex items-center justify-center">
-                              <div className="w-7 h-7 rounded-full bg-blue-600 text-white flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform">
+                              <div
+                                className={`w-7 h-7 rounded-full ${
+                                  item.isLessonPreview
+                                    ? "bg-emerald-600 text-white"
+                                    : "bg-blue-600 text-white"
+                                } flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform`}
+                              >
                                 <Play className="w-3.5 h-3.5 fill-white translate-x-0.5" />
                               </div>
                             </div>
+                            {item.isLessonPreview && (
+                              <div className="absolute top-1.5 right-1.5 bg-emerald-600/90 backdrop-blur-xs text-white text-[9px] font-bold px-1.5 py-0.5 rounded-md shadow-xs pointer-events-none">
+                                رایگان
+                              </div>
+                            )}
                           </>
                         ) : (
                           <>
@@ -792,9 +878,14 @@ export default function CourseDetailsPage() {
                   : "lg:col-span-12"
                   } rounded-3xl p-8 bg-[#00a99d] text-white`}
               >
-                <h3 className="text-xl font-bold text-white mb-8 text-right">
-                  سرفصل‌های دوره
-                </h3>
+                <div className="flex items-center justify-between mb-8">
+                  <h3 className="text-xl font-bold text-white text-right">
+                    سرفصل‌های دوره
+                  </h3>
+                  <span className="text-xs bg-white/20 px-3 py-1 rounded-full text-white font-medium">
+                    {chapters.reduce((acc, ch) => acc + (ch.lessons?.length || 0), 0).toLocaleString("fa-IR")} جلسه آموزشی
+                  </span>
+                </div>
                 <div className="space-y-4">
                   {chapters.map((ch: Chapter) => {
                     const isOpen = activeAccordion === ch.id;
@@ -806,34 +897,94 @@ export default function CourseDetailsPage() {
                         className="border-t border-white/20 py-4"
                       >
                         <div
-                          className="flex justify-between items-center cursor-pointer"
+                          className="flex justify-between items-center cursor-pointer select-none"
                           onClick={() =>
                             setActiveAccordion(isOpen ? null : ch.id)
                           }
                         >
-                          <span className="text-white font-bold">
-                            {ch.title}
-                          </span>
+                          <div className="flex items-center gap-3">
+                            <span className="text-white font-bold text-base">
+                              {ch.title}
+                            </span>
+                            {hasLessons && (
+                              <span className="text-xs bg-white/15 px-2 py-0.5 rounded-full text-white/80 font-normal">
+                                {ch.lessons!.length.toLocaleString("fa-IR")} جلسه
+                              </span>
+                            )}
+                          </div>
                           {hasLessons && (
                             <ChevronDown
-                              className={`w-5 h-5 text-white transition-transform ${isOpen ? "rotate-180" : ""
+                              className={`w-5 h-5 text-white transition-transform duration-200 ${isOpen ? "rotate-180" : ""
                                 }`}
                             />
                           )}
                         </div>
                         {isOpen && hasLessons && (
-                          <div className="mt-4 space-y-2 pr-4 text-sm text-white/90">
-                            {ch.lessons!.map((les: Lesson) => (
-                              <div
-                                key={les.id}
-                                className="flex justify-between items-center py-1"
-                              >
-                                <span>{les.title}</span>
-                                {les.duration ? (
-                                  <span>{les.duration} دقیقه</span>
-                                ) : null}
-                              </div>
-                            ))}
+                          <div className="mt-4 space-y-2 pr-1 sm:pr-3 text-sm text-white/90">
+                            {ch.lessons!.map((les: Lesson) => {
+                              const videoSrc = les.mediaAsset?.hlsMasterUrl || les.videoUrl;
+                              const isFree = Boolean(les.isFreePreview && videoSrc);
+
+                              return (
+                                <div
+                                  key={les.id}
+                                  className={`flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3 rounded-2xl transition-all ${
+                                    isFree
+                                      ? "bg-white/15 hover:bg-white/20 border border-white/25 shadow-xs"
+                                      : "hover:bg-white/5 border border-transparent"
+                                  }`}
+                                >
+                                  <div className="flex items-center gap-3 min-w-0">
+                                    <div
+                                      className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 ${
+                                        isFree
+                                          ? "bg-emerald-500/30 text-emerald-200 border border-emerald-300/40 shadow-xs"
+                                          : "bg-white/10 text-white/50"
+                                      }`}
+                                    >
+                                      {isFree ? (
+                                        <Play className="w-3.5 h-3.5 fill-current translate-x-0.5" />
+                                      ) : (
+                                        <Lock className="w-3.5 h-3.5" />
+                                      )}
+                                    </div>
+                                    <span className="font-medium text-sm text-white truncate">
+                                      {les.title}
+                                    </span>
+                                  </div>
+
+                                  <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0 mr-10 sm:mr-0">
+                                    {les.duration ? (
+                                      <span className="text-xs text-white/75">
+                                        {les.duration} دقیقه
+                                      </span>
+                                    ) : null}
+
+                                    {isFree ? (
+                                      <div className="flex items-center gap-2">
+                                        <Badge className="bg-emerald-400/25 text-emerald-100 border-emerald-300/40 text-[10px] px-2.5 py-0.5 font-medium hidden xs:inline-flex">
+                                          پیش‌نمایش رایگان
+                                        </Badge>
+                                        <button
+                                          type="button"
+                                          onClick={() => setPreviewModalLesson({ lesson: les, chapterTitle: ch.title })}
+                                          className="flex items-center gap-1 px-3 py-1 bg-white text-[#00a99d] font-bold text-xs rounded-xl shadow-sm hover:bg-emerald-50 active:scale-95 transition-all cursor-pointer"
+                                          title="پخش پیش‌نمایش ویدیو"
+                                        >
+                                          <Play className="w-3 h-3 fill-current" />
+                                          <span>مشاهده</span>
+                                        </button>
+                                      </div>
+                                    ) : (
+                                      <span className="text-[11px] text-white/50 flex items-center gap-1">
+                                        <Lock className="w-3 h-3" />
+                                        <span>قفل شده</span>
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+                              );
+                            })}
                           </div>
                         )}
                       </div>
@@ -1449,6 +1600,97 @@ export default function CourseDetailsPage() {
             </div>
           )}
         </section>
+
+        {/* Free Preview Video Dialog Modal */}
+        <Dialog
+          open={!!previewModalLesson}
+          onOpenChange={(open) => !open && setPreviewModalLesson(null)}
+        >
+          <DialogContent className="max-w-4xl p-0 overflow-hidden bg-slate-950 border border-white/15 rounded-3xl text-white shadow-2xl sm:max-w-4xl">
+            <DialogHeader className="p-4 sm:p-6 pb-3 flex flex-row items-center justify-between border-b border-white/10 text-right space-y-0">
+              <div className="flex items-center gap-2.5 min-w-0 pr-2">
+                <Badge className="bg-emerald-500/20 text-emerald-300 border-emerald-500/40 text-xs px-2.5 py-0.5 font-medium shrink-0">
+                  پیش‌نمایش رایگان
+                </Badge>
+                <DialogTitle className="font-bold text-base sm:text-lg text-white truncate">
+                  {previewModalLesson?.lesson.title}
+                </DialogTitle>
+              </div>
+              {previewModalLesson?.chapterTitle && (
+                <span className="text-xs text-slate-400 font-normal shrink-0 pl-6 hidden sm:inline">
+                  سرفصل: {previewModalLesson.chapterTitle}
+                </span>
+              )}
+              <DialogDescription className="sr-only">
+                پخش پیش‌نمایش رایگان جلسه {previewModalLesson?.lesson.title}
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="p-4 sm:p-6 pt-2 space-y-4">
+              {previewModalLesson && (
+                <div className="w-full rounded-2xl overflow-hidden shadow-2xl bg-black border border-white/10 aspect-video">
+                  <GlassVideoPlayer
+                    key={previewModalLesson.lesson.id}
+                    src={
+                      previewModalLesson.lesson.mediaAsset?.hlsMasterUrl ||
+                      previewModalLesson.lesson.videoUrl ||
+                      ""
+                    }
+                    poster={
+                      previewModalLesson.lesson.thumbnailImage ||
+                      previewModalLesson.lesson.mediaAsset?.thumbnailUrl ||
+                      course.thumbnail
+                    }
+                    title={previewModalLesson.lesson.title}
+                    currentChapterTitle={previewModalLesson.chapterTitle || "پیش‌نمایش رایگان"}
+                    resolutions={
+                      previewModalLesson.lesson.mediaAsset?.resolutions || []
+                    }
+                    durationSec={
+                      previewModalLesson.lesson.mediaAsset?.durationSec ||
+                      (previewModalLesson.lesson.duration
+                        ? previewModalLesson.lesson.duration * 60
+                        : 0)
+                    }
+                    autoPlay={true}
+                    className="w-full h-full"
+                  />
+                </div>
+              )}
+
+              {previewModalLesson?.lesson.description && (
+                <p className="text-xs sm:text-sm text-slate-300 leading-relaxed text-right bg-white/5 p-3.5 rounded-xl border border-white/5">
+                  {previewModalLesson.lesson.description}
+                </p>
+              )}
+
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-3 border-t border-white/10">
+                <div className="text-right text-xs text-slate-400">
+                  این ویدیو بخشی از دوره{" "}
+                  <span className="font-bold text-white">{course.title}</span>{" "}
+                  است. برای دسترسی به تمامی جلسات، در دوره ثبت‌نام نمایید.
+                </div>
+                <div className="flex items-center gap-2 w-full sm:w-auto">
+                  <AddToCartButton
+                    item={{
+                      id: course.id,
+                      productId: course.productId || course.id,
+                      slug: course.slug || undefined,
+                      title: course.title,
+                      price: course.price,
+                      currency: course.currency || "IRR",
+                      thumbnail: course.thumbnail,
+                      type: "course",
+                    }}
+                    size="sm"
+                    className="w-full sm:w-auto py-2.5 px-6 rounded-xl font-bold bg-[#2b3990] hover:bg-[#1a237e] text-white transition-colors"
+                    label="ثبت‌نام کامل در دوره"
+                  />
+                </div>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
       </main>
     </div>
   );

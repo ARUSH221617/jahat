@@ -245,6 +245,7 @@ model Post {
   content         String
   featuredImage   String?
   published       Boolean    @default(false)
+  status          String     @default("DRAFT") // DRAFT, PREVIEW, PUBLISHED
   publishedAt     DateTime?
   metaTitle       String?
   metaDescription String?

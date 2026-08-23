@@ -247,6 +247,18 @@ function cleanAccidentalEscapes(text: string): string {
 }
 
 /**
+ * Converts inline markdown (links and bold text) inside HTML blocks to valid HTML tags
+ */
+function convertInlineMarkdownInsideHtml(text: string): string {
+  if (!text || typeof text !== 'string') return '';
+  // Convert markdown links [text](url) -> <a href="url">text</a>
+  let converted = text.replace(/\[([^\]\n]+)\]\(([^)\s]+)\)/g, '<a href="$2">$1</a>');
+  // Convert bold **text** -> <strong>text</strong>
+  converted = converted.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
+  return converted;
+}
+
+/**
  * Transforms `:::type[Title] ... :::` into standard HTML callout wrapper for rehypeRaw
  */
 export function transformAdmonitionsToHtml(text: string): string {
@@ -256,11 +268,23 @@ export function transformAdmonitionsToHtml(text: string): string {
     'gi'
   );
 
-  return text.replace(directiveRegex, (_m, type, title, body) => {
+  let result = text.replace(directiveRegex, (_m, type, title, body) => {
     const cleanType = (type || 'note').toLowerCase();
     const cleanTitle = escapeHtmlAttribute((title || '').trim());
-    return `\n<div class="admonition-callout" data-type="${cleanType}" data-title="${cleanTitle}">\n\n${body.trim()}\n\n</div>\n`;
+    const formattedBody = convertInlineMarkdownInsideHtml(body.trim());
+    return `\n<div class="admonition-callout" data-type="${cleanType}" data-title="${cleanTitle}">\n\n${formattedBody}\n\n</div>\n`;
   });
+
+  // Also convert inline markdown inside existing raw HTML <div class="admonition-callout" ...>...</div> blocks
+  result = result.replace(
+    /(<div\b[^>]*?(?:class="admonition-callout"|data-type="[^"]+")[^>]*>)([\s\S]*?)(<\/div>)/gi,
+    (_m, openTag, body, closeTag) => {
+      const formattedBody = convertInlineMarkdownInsideHtml(body);
+      return `${openTag}\n${formattedBody}\n${closeTag}`;
+    }
+  );
+
+  return result;
 }
 
 /**

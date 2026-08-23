@@ -23,7 +23,9 @@ import {
   GitCompare,
   Wand2,
   Save,
+  Eye,
 } from "lucide-react";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -76,6 +78,7 @@ export interface BlogPostData {
   metaTitle?: string | null;
   metaDescription?: string | null;
   published: boolean;
+  status?: "DRAFT" | "PREVIEW" | "PUBLISHED";
   publishedAt?: Date | string | null;
   categoryIds?: string[];
   tags?: string | string[];
@@ -189,6 +192,9 @@ export function BlogPostEditor({
     initialPost?.metaDescription || ""
   );
   const [published, setPublished] = useState(initialPost?.published || false);
+  const [postStatus, setPostStatus] = useState<"DRAFT" | "PREVIEW" | "PUBLISHED">(
+    initialPost?.status || (initialPost?.published ? "PUBLISHED" : "DRAFT")
+  );
   const [selectedCategoryIds, setSelectedCategoryIds] = useState<string[]>(
     initialPost?.categoryIds || []
   );
@@ -695,10 +701,14 @@ export function BlogPostEditor({
   };
 
   // Handle Approve/Reject for Action Review
-  const handleActionDecision = async (decision: "APPROVE" | "REJECT") => {
+  const handleActionDecision = async (
+    decision: "APPROVE" | "REJECT",
+    targetStatus: "PUBLISHED" | "PREVIEW" | "DRAFT" = "PUBLISHED"
+  ) => {
     if (!actionReview?.actionId) return;
     setIsProcessingAction(true);
     try {
+      const isPub = targetStatus === "PUBLISHED";
       const payload = decision === "APPROVE" ? {
         title: title.trim(),
         slug: slug.trim() || generateSlug(title),
@@ -707,7 +717,8 @@ export function BlogPostEditor({
         featuredImage,
         metaTitle: metaTitle || title,
         metaDescription: metaDescription || excerpt,
-        published: true,
+        status: targetStatus,
+        published: isPub,
         categoryIds: selectedCategoryIds,
         tags: tagsInput,
       } : undefined;
@@ -719,7 +730,14 @@ export function BlogPostEditor({
       });
 
       if (res.ok) {
-        toast.success(decision === "APPROVE" ? "درخواست با موفقیت تایید و منتشر شد" : "درخواست رد شد");
+        const msg = decision === "APPROVE"
+          ? targetStatus === "PUBLISHED"
+            ? "درخواست با موفقیت تایید و منتشر شد"
+            : targetStatus === "PREVIEW"
+              ? "درخواست در حالت پیش‌نمایش تایید شد"
+              : "درخواست به عنوان پیش‌نویس ذخیره شد"
+          : "درخواست رد شد";
+        toast.success(msg);
         router.push("/admin/blog?tab=actions");
       } else {
         const errText = await res.text();
@@ -733,13 +751,14 @@ export function BlogPostEditor({
   };
 
   // Save / Update Handler
-  const handleSave = async (shouldPublish?: boolean) => {
+  const handleSave = async (targetStatus?: "DRAFT" | "PREVIEW" | "PUBLISHED") => {
     if (!title.trim()) {
       toast.error("عنوان مقاله الزامی است.");
       return;
     }
 
-    const isPub = shouldPublish !== undefined ? shouldPublish : published;
+    const effectiveStatus = targetStatus !== undefined ? targetStatus : postStatus;
+    const isPub = effectiveStatus === "PUBLISHED";
 
     const payload = {
       title: title.trim(),
@@ -749,6 +768,7 @@ export function BlogPostEditor({
       featuredImage,
       metaTitle: metaTitle || title,
       metaDescription: metaDescription || excerpt,
+      status: effectiveStatus,
       published: isPub,
       categoryIds: selectedCategoryIds,
       tags: tagsInput,
@@ -759,7 +779,7 @@ export function BlogPostEditor({
         const endpoint = isNew
           ? "/api/admin/blog"
           : `/api/admin/blog/${initialPost?.id}`;
-        const method = isNew ? "POST" : "PATCH";
+        const method = isNew ? "POST" : "PUT";
 
         const res = await fetch(endpoint, {
           method,
@@ -768,15 +788,17 @@ export function BlogPostEditor({
         });
 
         if (!res.ok) {
-          const errData = await res.json();
+          const errData = await res.json().catch(() => ({}));
           throw new Error(errData.error || "خطا در ذخیره‌سازی مقاله");
         }
 
-        toast.success(
-          isNew
-            ? "مقاله با موفقیت ایجاد شد."
-            : "مقاله با موفقیت به‌روزرسانی شد."
-        );
+        const statusLabels = {
+          DRAFT: "پیش‌نویس با موفقیت ذخیره شد.",
+          PREVIEW: "مقاله در حالت پیش‌نمایش ذخیره شد.",
+          PUBLISHED: isNew ? "مقاله با موفقیت منتشر شد." : "مقاله با موفقیت به‌روزرسانی شد.",
+        };
+
+        toast.success(statusLabels[effectiveStatus] || "عملیات با موفقیت انجام شد.");
         router.push("/admin/blog");
       } catch (err: any) {
         toast.error(err.message || "عملیات ناموفق بود");
@@ -1007,35 +1029,69 @@ export function BlogPostEditor({
                 className="gap-1.5"
               >
                 <X className="w-4 h-4" />
-                رد
+                رد درخواست
               </Button>
               <Button
-                onClick={() => handleActionDecision("APPROVE")}
+                variant="outline"
+                className="border-sky-500/40 text-sky-600 hover:bg-sky-500/10 gap-1.5"
+                onClick={() => handleActionDecision("APPROVE", "PREVIEW")}
+                loading={isProcessingAction}
+                loadingText="در حال تایید..."
+                disabled={isSavingActionDraft}
+              >
+                <Eye className="w-4 h-4" />
+                تایید در حالت پیش‌نمایش
+              </Button>
+              <Button
+                onClick={() => handleActionDecision("APPROVE", "PUBLISHED")}
                 loading={isProcessingAction}
                 loadingText="در حال تایید و انتشار..."
                 disabled={isSavingActionDraft}
                 className="bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5"
               >
                 <Check className="w-4 h-4" />
-                تایید
+                تایید و انتشار عمومی
               </Button>
             </>
           ) : (
             <>
               <Button
                 variant="secondary"
-                onClick={() => handleSave(false)}
+                onClick={() => {
+                  setPostStatus("DRAFT");
+                  setPublished(false);
+                  handleSave("DRAFT");
+                }}
                 loading={isPending}
                 loadingText="در حال ذخیره پیش‌نویس..."
               >
                 ذخیره پیش‌نویس
               </Button>
               <Button
-                onClick={() => handleSave(true)}
+                variant="outline"
+                className="border-sky-500/40 text-sky-600 hover:bg-sky-500/10 gap-1.5"
+                onClick={() => {
+                  setPostStatus("PREVIEW");
+                  setPublished(false);
+                  handleSave("PREVIEW");
+                }}
+                loading={isPending}
+                loadingText="در حال ذخیره پیش‌نمایش..."
+              >
+                <Eye className="w-4 h-4" />
+                ذخیره در حالت پیش‌نمایش
+              </Button>
+              <Button
+                onClick={() => {
+                  setPostStatus("PUBLISHED");
+                  setPublished(true);
+                  handleSave("PUBLISHED");
+                }}
                 loading={isPending}
                 loadingText={isNew ? "در حال انتشار..." : "در حال به‌روزرسانی..."}
+                className="bg-emerald-600 hover:bg-emerald-700 text-white"
               >
-                {isNew ? "انتشار مقاله" : "به‌روزرسانی و انتشار"}
+                {isNew ? "انتشار عمومی مقاله" : "به‌روزرسانی و انتشار"}
               </Button>
             </>
           )}
@@ -1170,26 +1226,106 @@ export function BlogPostEditor({
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="flex items-center justify-between">
-                <Label htmlFor="published-switch" className="text-sm">
-                  وضعیت انتشار عمومی
+              <div className="space-y-2">
+                <Label className="text-xs font-medium text-muted-foreground">
+                  سطح دسترسی و وضعیت انتشار
                 </Label>
-                <Switch
-                  id="published-switch"
-                  checked={published}
-                  onCheckedChange={setPublished}
-                />
+                <div className="grid grid-cols-3 gap-1.5 p-1 bg-muted/60 rounded-lg border text-xs">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPostStatus("DRAFT");
+                      setPublished(false);
+                    }}
+                    className={`py-1.5 px-2 rounded-md font-medium transition-all ${
+                      postStatus === "DRAFT"
+                        ? "bg-background text-foreground shadow-sm font-semibold"
+                        : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    پیش‌نویس
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPostStatus("PREVIEW");
+                      setPublished(false);
+                    }}
+                    className={`py-1.5 px-2 rounded-md font-medium transition-all flex items-center justify-center gap-1 ${
+                      postStatus === "PREVIEW"
+                        ? "bg-sky-500 text-white shadow-sm font-semibold"
+                        : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    <Eye className="w-3 h-3" />
+                    پیش‌نمایش
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPostStatus("PUBLISHED");
+                      setPublished(true);
+                    }}
+                    className={`py-1.5 px-2 rounded-md font-medium transition-all ${
+                      postStatus === "PUBLISHED"
+                        ? "bg-emerald-600 text-white shadow-sm font-semibold"
+                        : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    انتشار عمومی
+                  </button>
+                </div>
+                <p className="text-[11px] text-muted-foreground leading-relaxed pt-1">
+                  {postStatus === "DRAFT" && (
+                    "فقط در پنل مدیریت به عنوان پیش‌نویس ذخیره می‌شود و در سایت نمایش داده نمی‌شود."
+                  )}
+                  {postStatus === "PREVIEW" && (
+                    "تنها مدیران و نویسندگان می‌توانند این مقاله را در صفحه اصلی وبلاگ و صفحه اختصاصی آن مشاهده کنند."
+                  )}
+                  {postStatus === "PUBLISHED" && (
+                    "مقاله برای عموم کاربران و موتورهای جستجو منتشر و در دسترس قرار می‌گیرد."
+                  )}
+                </p>
               </div>
+
+              {slug && (
+                <div className="pt-2 border-t">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="w-full gap-1.5 text-xs text-sky-600 border-sky-500/30 hover:bg-sky-500/10"
+                    asChild
+                  >
+                    <Link
+                      href={actionReview?.actionId ? `/blog/${slug}?actionId=${actionReview.actionId}` : `/blog/${slug}`}
+                      target="_blank"
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                      مشاهده زنده در سایت (پیش‌نمایش)
+                    </Link>
+                  </Button>
+                </div>
+              )}
+
               <div className="pt-2 border-t flex flex-col gap-2">
-                <div className="text-xs text-muted-foreground flex justify-between">
-                  <span>وضعیت:</span>
+                <div className="text-xs text-muted-foreground flex justify-between items-center">
+                  <span>وضعیت نهایی:</span>
                   {actionReview ? (
                     <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-300 dark:bg-amber-950/40 dark:text-amber-300">
                       در انتظار بررسی
                     </Badge>
+                  ) : postStatus === "PUBLISHED" ? (
+                    <Badge variant="default" className="bg-emerald-600 text-white">
+                      منتشر شده
+                    </Badge>
+                  ) : postStatus === "PREVIEW" ? (
+                    <Badge variant="outline" className="bg-sky-500/10 text-sky-600 border-sky-500/30">
+                      👁 پیش‌نمایش نویسنده
+                    </Badge>
                   ) : (
-                    <Badge variant={published ? "default" : "secondary"}>
-                      {published ? "منتشر شده" : "پیش‌نویس"}
+                    <Badge variant="secondary">
+                      پیش‌نویس
                     </Badge>
                   )}
                 </div>

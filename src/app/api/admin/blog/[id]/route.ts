@@ -12,6 +12,7 @@ const postUpdateSchema = z.object({
   content: z.string().min(1),
   featuredImage: z.string().optional(),
   published: z.boolean().optional(),
+  status: z.enum(["DRAFT", "PREVIEW", "PUBLISHED"]).optional(),
   metaTitle: z.string().optional(),
   metaDescription: z.string().optional(),
   categoryIds: z.array(z.string()).optional(),
@@ -89,15 +90,25 @@ export async function PUT(
 
     const currentPost = await db.post.findUnique({
       where: { id: params.id },
-      select: { title: true, publishedAt: true },
+      select: { title: true, publishedAt: true, status: true },
     });
 
     if (!currentPost) {
       return new NextResponse("Not Found", { status: 404 });
     }
 
+    const effectiveStatus = body.status
+      ? body.status
+      : body.published !== undefined
+        ? body.published
+          ? "PUBLISHED"
+          : "DRAFT"
+        : (currentPost.status as "DRAFT" | "PREVIEW" | "PUBLISHED") || "DRAFT";
+
+    const isPublished = effectiveStatus === "PUBLISHED";
+
     let publishedAt = currentPost.publishedAt;
-    if (body.published && !publishedAt) {
+    if (isPublished && !publishedAt) {
       publishedAt = new Date();
     }
 
@@ -113,7 +124,8 @@ export async function PUT(
         excerpt: body.excerpt,
         content: body.content,
         featuredImage: body.featuredImage,
-        published: body.published,
+        status: effectiveStatus,
+        published: isPublished,
         publishedAt: publishedAt,
         metaTitle: body.metaTitle,
         metaDescription: body.metaDescription,
@@ -136,6 +148,13 @@ export async function PUT(
     console.error("[BLOG_PUT]", error);
     return new NextResponse("Internal Error", { status: 500 });
   }
+}
+
+export async function PATCH(
+  request: NextRequest,
+  props: { params: Promise<{ id: string }> }
+) {
+  return PUT(request, props);
 }
 
 export async function DELETE(

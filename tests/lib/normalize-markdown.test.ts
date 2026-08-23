@@ -102,16 +102,27 @@ Content inside code fence
     expect(normalized).toContain(':::warning[ایستگاه بازرسی انسانی]\nمتن هشدار مهم\n:::');
   });
 
-  it('transforms admonitions to html for rehypeRaw', () => {
+  it('transforms admonitions to html for rehypeRaw and converts inner markdown links', () => {
     const raw = `
-:::tip[نکته طلایی]
-این یک راهنمای عملی است.
+:::tip[دوره آموزشی پیشنهادی مرتبط]
+برای یادگیری گام‌به‌گام و تسلط بر این مبحث، سرفصل‌های [آموزش ریاضی هفتم](/courses/math-7) را مشاهده کنید.
 :::
 `;
 
     const normalized = normalizeMarkdown(raw, { transformAdmonitions: true });
-    expect(normalized).toContain('<div class="admonition-callout" data-type="tip" data-title="نکته طلایی">');
-    expect(normalized).toContain('این یک راهنمای عملی است.');
+    expect(normalized).toContain('<div class="admonition-callout" data-type="tip" data-title="دوره آموزشی پیشنهادی مرتبط">');
+    expect(normalized).toContain('<a href="/courses/math-7">آموزش ریاضی هفتم</a>');
+  });
+
+  it('converts markdown links inside existing raw HTML admonition callout divs', () => {
+    const raw = `
+<div class="admonition-callout" data-type="tip" data-title="دوره آموزشی پیشنهادی مرتبط">
+  برای یادگیری گام‌به‌گام و تسلط بر این مبحث، سرفصل‌های [آموزش ریاضی هفتم؛ مفهومی، ساده و قدم‌به‌قدم](/courses/math-7) را مشاهده کنید.
+</div>
+`;
+
+    const normalized = normalizeMarkdown(raw, { transformAdmonitions: true });
+    expect(normalized).toContain('<a href="/courses/math-7">آموزش ریاضی هفتم؛ مفهومی، ساده و قدم‌به‌قدم</a>');
   });
 
   it('converts ASCII bordered boxes to GFM markdown tables', () => {

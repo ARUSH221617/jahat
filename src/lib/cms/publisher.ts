@@ -1,4 +1,5 @@
 import { db } from "../db";
+import { generateSlug } from "../utils";
 
 export async function publishToCms({
   title,
@@ -40,10 +41,7 @@ export async function publishToCms({
     throw new Error("No user found to author the blog action.");
   }
 
-  const slug = title
-    .toLowerCase()
-    .replace(/[^a-z0-9؀-ۿ]+/g, "-")
-    .replace(/(^-|-$)+/g, "");
+  const slug = customSlug?.trim() || generateSlug(title);
 
   // High quality AI excerpt or fallback to clean content summary
   const cleanExcerpt =
@@ -67,7 +65,7 @@ export async function publishToCms({
       userId: authorUser.id,
       data: {
         title,
-        slug: `${slug || "post"}-${Date.now()}`,
+        slug: slug || generateSlug(title) || Date.now().toString(),
         content,
         featuredImage: imageUrl || "",
         imageUrl: imageUrl || "",

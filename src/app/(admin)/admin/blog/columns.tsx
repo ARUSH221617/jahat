@@ -11,6 +11,7 @@ export type BlogPost = {
   title: string;
   slug: string;
   published: boolean;
+  status?: "DRAFT" | "PREVIEW" | "PUBLISHED";
   publishedAt: string | null;
   author: {
     name: string | null;
@@ -46,12 +47,29 @@ export const getBlogColumns = (
   {
     key: "status",
     title: "وضعیت",
-    className: "w-[10%]",
-    render: (post: BlogPost) => (
-      <Badge variant={post.published ? "default" : "secondary"}>
-        {post.published ? "منتشر شده" : "پیش‌نویس"}
-      </Badge>
-    ),
+    className: "w-[12%]",
+    render: (post: BlogPost) => {
+      const st = post.status || (post.published ? "PUBLISHED" : "DRAFT");
+      if (st === "PUBLISHED") {
+        return (
+          <Badge variant="default" className="bg-emerald-600 hover:bg-emerald-700 text-xs">
+            منتشر شده
+          </Badge>
+        );
+      }
+      if (st === "PREVIEW") {
+        return (
+          <Badge variant="outline" className="bg-sky-500/10 text-sky-600 border-sky-500/30 text-xs font-medium">
+            👁 پیش‌نمایش
+          </Badge>
+        );
+      }
+      return (
+        <Badge variant="secondary" className="text-xs">
+          پیش‌نویس
+        </Badge>
+      );
+    },
   },
   {
     key: "categories",

@@ -32,6 +32,7 @@ export default async function PostInspectionPage(props: {
     metaTitle: post.metaTitle,
     metaDescription: post.metaDescription,
     published: post.published,
+    status: (post.status as "DRAFT" | "PREVIEW" | "PUBLISHED") || (post.published ? "PUBLISHED" : "DRAFT"),
     publishedAt: post.publishedAt,
     categoryIds: post.categories.map((c) => c.id),
     tags: post.tags.map((t) => t.name).join(", "),

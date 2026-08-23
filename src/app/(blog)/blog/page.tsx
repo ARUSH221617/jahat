@@ -17,6 +17,8 @@ import { Clock } from "lucide-react";
 
 import { Metadata } from "next";
 
+import { auth } from "@/lib/auth";
+
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
@@ -63,26 +65,37 @@ export default async function BlogPage({
 }) {
   const { page, category, search } = await searchParams;
 
+  const session = await auth();
+  const role = session?.user?.role;
+  const canSeePreview =
+    role === "ADMIN" || role === "SUPER_WRITER" || role === "WRITER";
+
   const pageNum = Number(page) || 1;
   const limit = 9;
   const skip = (pageNum - 1) * limit;
 
   // Build the where clause
-  const where: any = {
-    published: true,
-  };
+  const baseVisibility = canSeePreview
+    ? { OR: [{ published: true }, { status: "PREVIEW" }] }
+    : { published: true };
+
+  const andFilters: any[] = [baseVisibility];
 
   if (category) {
-    where.categories = { some: { slug: category } };
+    andFilters.push({ categories: { some: { slug: category } } });
   }
 
   if (search) {
-    where.OR = [
-      { title: { contains: search } },
-      { excerpt: { contains: search } },
-      { content: { contains: search } },
-    ];
+    andFilters.push({
+      OR: [
+        { title: { contains: search } },
+        { excerpt: { contains: search } },
+        { content: { contains: search } },
+      ],
+    });
   }
+
+  const where = { AND: andFilters };
 
   // Fetch posts, count, and categories in parallel
   const [posts, total, categories] = await Promise.all([
@@ -147,6 +160,14 @@ export default async function BlogPage({
               )}
               <CardHeader className="min-w-0">
                 <div className="flex flex-wrap gap-2 mb-2">
+                  {post.status === "PREVIEW" && (
+                    <Badge
+                      variant="outline"
+                      className="bg-sky-500/10 text-sky-600 border-sky-500/30 font-medium text-[11px]"
+                    >
+                      👁 پیش‌نمایش
+                    </Badge>
+                  )}
                   {post.categories.slice(0, 2).map((cat) => (
                     <Badge
                       key={cat.id}

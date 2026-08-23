@@ -52,6 +52,7 @@ export async function PATCH(
         body.metaDescription !== undefined
           ? body.metaDescription
           : existingData.metaDescription,
+      status: body.status !== undefined ? body.status : existingData.status,
       published:
         body.published !== undefined ? body.published : existingData.published,
       categoryIds:
@@ -144,6 +145,15 @@ export async function POST(
       });
     }
 
+    const effectiveStatus = body.status
+      ? body.status
+      : body.published !== undefined
+        ? body.published
+          ? "PUBLISHED"
+          : "DRAFT"
+        : "PUBLISHED";
+    const isPublished = effectiveStatus === "PUBLISHED";
+
     if (postAction.action === "CREATE") {
       const slug = body.slug?.trim()
         ? body.slug.trim()
@@ -156,8 +166,9 @@ export async function POST(
           excerpt: body.excerpt,
           content: body.content,
           featuredImage: resolvedImage,
-          published: true, // Approved posts are published
-          publishedAt: new Date(),
+          status: effectiveStatus,
+          published: isPublished,
+          publishedAt: isPublished ? new Date() : null,
           metaTitle: body.metaTitle,
           metaDescription: body.metaDescription,
           authorId: postAction.userId,
@@ -175,7 +186,7 @@ export async function POST(
         await db.scheduledPost
           .update({
             where: { id: body.scheduledPostId },
-            data: { status: "PUBLISHED" },
+            data: { status: isPublished ? "PUBLISHED" : "PENDING" },
           })
           .catch(() => {});
       }
@@ -185,7 +196,7 @@ export async function POST(
         select: { title: true, publishedAt: true },
       });
 
-      let publishedAt = currentPost?.publishedAt || new Date();
+      let publishedAt = currentPost?.publishedAt || (isPublished ? new Date() : null);
 
       const slug = body.slug?.trim()
         ? body.slug.trim()
@@ -203,7 +214,8 @@ export async function POST(
           excerpt: body.excerpt,
           content: body.content,
           featuredImage: resolvedImage,
-          published: body.published !== undefined ? body.published : true,
+          status: effectiveStatus,
+          published: isPublished,
           publishedAt: publishedAt,
           metaTitle: body.metaTitle,
           metaDescription: body.metaDescription,

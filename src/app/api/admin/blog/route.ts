@@ -11,6 +11,7 @@ const postCreateSchema = z.object({
   content: z.string().min(1),
   featuredImage: z.string().optional(),
   published: z.boolean().optional(),
+  status: z.enum(["DRAFT", "PREVIEW", "PUBLISHED"]).optional(),
   metaTitle: z.string().optional(),
   metaDescription: z.string().optional(),
   categoryIds: z.array(z.string()).optional(),
@@ -104,6 +105,14 @@ export async function POST(request: NextRequest) {
       ? body.slug.trim()
       : generateSlug(body.title);
 
+    const effectiveStatus = body.status
+      ? body.status
+      : body.published
+        ? "PUBLISHED"
+        : "DRAFT";
+
+    const isPublished = effectiveStatus === "PUBLISHED";
+
     const post = await db.post.create({
       data: {
         title: body.title,
@@ -111,8 +120,9 @@ export async function POST(request: NextRequest) {
         excerpt: body.excerpt,
         content: body.content,
         featuredImage: body.featuredImage,
-        published: body.published || false,
-        publishedAt: body.published ? new Date() : null,
+        status: effectiveStatus,
+        published: isPublished,
+        publishedAt: isPublished ? new Date() : null,
         metaTitle: body.metaTitle,
         metaDescription: body.metaDescription,
         authorId: userId,

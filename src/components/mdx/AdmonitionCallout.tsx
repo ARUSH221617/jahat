@@ -70,6 +70,59 @@ interface AdmonitionCalloutProps {
   children: React.ReactNode;
 }
 
+function renderContentWithMarkdownLinks(node: React.ReactNode): React.ReactNode {
+  if (typeof node === 'string') {
+    const linkRegex = /\[([^\]\n]+)\]\(([^)\s]+)\)/g;
+    if (!linkRegex.test(node)) {
+      return node;
+    }
+    const parts: React.ReactNode[] = [];
+    let lastIndex = 0;
+    let match: RegExpExecArray | null;
+    linkRegex.lastIndex = 0;
+
+    while ((match = linkRegex.exec(node)) !== null) {
+      if (match.index > lastIndex) {
+        parts.push(node.slice(lastIndex, match.index));
+      }
+      const label = match[1];
+      const url = match[2];
+      const isInternal = url.startsWith('/') || url.startsWith('#');
+      parts.push(
+        <a
+          key={`${match.index}-${url}`}
+          href={url}
+          className="text-primary font-semibold underline underline-offset-4 hover:opacity-80 transition-opacity"
+          {...(!isInternal ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+        >
+          {label}
+        </a>
+      );
+      lastIndex = linkRegex.lastIndex;
+    }
+
+    if (lastIndex < node.length) {
+      parts.push(node.slice(lastIndex));
+    }
+
+    return parts;
+  }
+
+  if (Array.isArray(node)) {
+    return node.map((child, idx) => (
+      <React.Fragment key={idx}>{renderContentWithMarkdownLinks(child)}</React.Fragment>
+    ));
+  }
+
+  if (React.isValidElement(node) && node.props && (node.props as any).children) {
+    return React.cloneElement(node as React.ReactElement<any>, {
+      children: renderContentWithMarkdownLinks((node.props as any).children),
+    });
+  }
+
+  return node;
+}
+
 export const AdmonitionCallout: React.FC<AdmonitionCalloutProps> = ({
   type = 'note',
   title,
@@ -97,7 +150,7 @@ export const AdmonitionCallout: React.FC<AdmonitionCalloutProps> = ({
         </span>
       </div>
       <div className="text-sm prose-p:my-1.5 prose-ul:my-2 prose-li:my-0.5 text-foreground/90 space-y-1.5 leading-relaxed">
-        {children}
+        {renderContentWithMarkdownLinks(children)}
       </div>
     </div>
   );
