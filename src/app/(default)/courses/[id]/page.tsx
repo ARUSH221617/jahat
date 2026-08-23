@@ -1043,7 +1043,7 @@ export default function CourseDetailsPage() {
             <h2 className="mb-8 text-3xl font-bold text-slate-900">
               درباره دوره {course.title}
             </h2>
-            <div className="prose prose-lg dark:prose-invert max-w-none break-words min-w-0 overflow-x-auto text-slate-700 leading-relaxed">
+            <div className="prose prose-lg dark:prose-invert max-w-none break-words min-w-0 text-slate-700 leading-relaxed">
               <MDXRenderer content={course.description} />
             </div>
           </section>

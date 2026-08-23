@@ -143,4 +143,99 @@ Content inside code fence
     expect(normalized).toContain('| --- | --- |');
     expect(normalized).toContain('| حذف استعاره‌های کلیشه‌ای | افزودن تجارب شکست و موفقیت |');
   });
+
+  it('converts multi-step arrow sequences with headings and descriptions to a Mermaid flowchart', () => {
+    const raw = `
+خودت سؤال حل میکنی.
+
+↓
+
+### بررسی
+
+اشتباهاتت رو پیدا میکنی.
+
+↓
+
+### مرور
+
+قسمتهایی که نیاز داری دوباره میبینی.
+
+↓
+
+### تسلط
+
+کمکم حل سؤال برات راحتتر میشه.
+`;
+    const normalized = normalizeMarkdown(raw, { transformAdmonitions: false });
+    expect(normalized).toContain('```mermaid\nflowchart TD');
+    expect(normalized).toContain('step_1["خودت سؤال حل میکنی."]');
+    expect(normalized).toContain('step_2["<b>بررسی</b><br/>اشتباهاتت رو پیدا میکنی."]');
+    expect(normalized).toContain('step_3["<b>مرور</b><br/>قسمتهایی که نیاز داری دوباره میبینی."]');
+    expect(normalized).toContain('step_4["<b>تسلط</b><br/>کمکم حل سؤال برات راحتتر میشه."]');
+    expect(normalized).toContain('step_1 --> step_2');
+    expect(normalized).toContain('step_2 --> step_3');
+    expect(normalized).toContain('step_3 --> step_4');
+  });
+
+  it('converts ASCII arrow flows while strictly preserving markdown headings like ### تمرین', () => {
+    const raw = `
+مرحله اول: تعریف صورت مسئله
+↓
+مرحله دوم: حل گام‌به‌گام
+
+### تمرین
+متن تمرین این بخش...
+`;
+    const normalized = normalizeMarkdown(raw, { transformAdmonitions: false });
+    expect(normalized).toContain('```mermaid\nflowchart TD\n    step_1["مرحله اول: تعریف صورت مسئله"]\n    step_2["مرحله دوم: حل گام‌به‌گام"]\n\n    step_1 --> step_2\n```');
+    expect(normalized).toContain('### تمرین');
+    expect(normalized).not.toContain('step_3["### تمرین"]');
+  });
+
+  it('converts multi-step flowchart without swallowing preceding text into step 1', () => {
+    const raw = `
+در این دوره روش تدریس ما به صورت زیر است:
+
+آموزش
+مفهوم رو یاد میگیری.
+↓
+تمرین
+خودت سؤال حل میکنی.
+↓
+بررسی
+اشتباهاتت رو پیدا میکنی.
+↓
+مرور
+قسمتهایی که نیاز داری دوباره میبینی.
+↓
+تسلط
+کمکم حل سؤال برات راحتتر میشه.
+`;
+    const normalized = normalizeMarkdown(raw, { transformAdmonitions: false });
+    expect(normalized).toContain('در این دوره روش تدریس ما به صورت زیر است:');
+    expect(normalized).toContain('```mermaid\nflowchart TD');
+    expect(normalized).toContain('step_1["<b>آموزش</b><br/>مفهوم رو یاد میگیری."]');
+    expect(normalized).toContain('step_2["<b>تمرین</b><br/>خودت سؤال حل میکنی."]');
+    expect(normalized).toContain('step_3["<b>بررسی</b><br/>اشتباهاتت رو پیدا میکنی."]');
+    expect(normalized).toContain('step_4["<b>مرور</b><br/>قسمتهایی که نیاز داری دوباره میبینی."]');
+    expect(normalized).toContain('step_5["<b>تسلط</b><br/>کمکم حل سؤال برات راحتتر میشه."]');
+    expect(normalized).toContain('step_1 --> step_2');
+    expect(normalized).toContain('step_2 --> step_3');
+    expect(normalized).toContain('step_3 --> step_4');
+    expect(normalized).toContain('step_4 --> step_5');
+  });
+
+  it('cleans leading markdown heading hashes inside Mermaid node labels', () => {
+    const raw = `
+\`\`\`mermaid
+flowchart TD
+    A["### تمرین"] --> B["## حل مسئله"]
+\`\`\`
+`;
+    const normalized = normalizeMarkdown(raw, { transformAdmonitions: false });
+    expect(normalized).toContain('A["تمرین"] --> B["حل مسئله"]');
+  });
 });
+
+
+

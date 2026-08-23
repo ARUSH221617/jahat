@@ -43,6 +43,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { generateSlug } from "@/lib/utils";
 import dynamic from "next/dynamic";
+import MDXRenderer from "@/components/mdx/MDXRenderer";
 import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
 import {
   oneDark,
@@ -56,25 +57,25 @@ export interface FieldDefinition {
   name: string;
   label: string;
   type:
-    | "text"
-    | "number"
-    | "textarea"
-    | "editor"
-    | "select"
-    | "combobox"
-    | "image"
-    | "video"
-    | "file"
-    | "instructor"
-    | "switch"
-    | "slug"
-    | "relation"
-    | "relation-badges"
-    | "date"
-    | "gallery"
-    | "features"
-    | "syllabus"
-    | "comments-selector";
+  | "text"
+  | "number"
+  | "textarea"
+  | "editor"
+  | "select"
+  | "combobox"
+  | "image"
+  | "video"
+  | "file"
+  | "instructor"
+  | "switch"
+  | "slug"
+  | "relation"
+  | "relation-badges"
+  | "date"
+  | "gallery"
+  | "features"
+  | "syllabus"
+  | "comments-selector";
   placeholder?: string;
   sourceField?: string;
   gridCols?: 1 | 2;
@@ -154,6 +155,10 @@ export function DynamicForm({
   const [generatedJsonStr, setGeneratedJsonStr] = useState("");
   const [formRevision, setFormRevision] = useState(0);
   const [previewTab, setPreviewTab] = useState<"edit" | "preview">("preview");
+  const [previewField, setPreviewField] = useState<{
+    label: string;
+    content: string;
+  } | null>(null);
 
   const [fieldAiPrompt, setFieldAiPrompt] = useState<Record<string, string>>(
     {},
@@ -221,9 +226,9 @@ export function DynamicForm({
               dynamicOptions[f.name] ||
               (f.type === "instructor"
                 ? instructors.map((i) => ({
-                    label: i.name || i.email,
-                    value: i.id,
-                  }))
+                  label: i.name || i.email,
+                  value: i.id,
+                }))
                 : undefined),
           })),
           prompt: formAiPrompt,
@@ -656,9 +661,8 @@ export function DynamicForm({
             onChange={(e) =>
               setFormData({ ...formData, [field.name]: e.target.value })
             }
-            className={`w-full p-2.5 border rounded bg-background ${
-              error ? "border-red-500" : "border-border"
-            }`}
+            className={`w-full p-2.5 border rounded bg-background ${error ? "border-red-500" : "border-border"
+              }`}
             placeholder={
               field.placeholder || `Enter ${field.label.toLowerCase()}`
             }
@@ -673,9 +677,8 @@ export function DynamicForm({
             onChange={(e) =>
               setFormData({ ...formData, [field.name]: e.target.value })
             }
-            className={`w-full p-2.5 border rounded bg-background ${
-              error ? "border-red-500" : "border-border"
-            }`}
+            className={`w-full p-2.5 border rounded bg-background ${error ? "border-red-500" : "border-border"
+              }`}
           />
         );
 
@@ -709,9 +712,8 @@ export function DynamicForm({
               onChange={(e) =>
                 setFormData({ ...formData, [field.name]: e.target.value })
               }
-              className={`w-full p-2.5 border rounded bg-background ${
-                error ? "border-red-500" : "border-border"
-              }`}
+              className={`w-full p-2.5 border rounded bg-background ${error ? "border-red-500" : "border-border"
+                }`}
               placeholder={field.placeholder || "0"}
               min="0"
               step="any"
@@ -734,9 +736,8 @@ export function DynamicForm({
             onChange={(e) =>
               setFormData({ ...formData, [field.name]: e.target.value })
             }
-            className={`w-full p-2.5 border rounded bg-background min-h-25 ${
-              error ? "border-red-500" : "border-border"
-            }`}
+            className={`w-full p-2.5 border rounded bg-background min-h-25 ${error ? "border-red-500" : "border-border"
+              }`}
             placeholder={
               field.placeholder || `Enter ${field.label.toLowerCase()}`
             }
@@ -980,7 +981,7 @@ export function DynamicForm({
         const badgeOptions = dynamicOptions[field.name] || [];
         const selectedValues = Array.isArray(value) ? value : [];
         const isCreatingBadge = isCreatingInline[field.name] || false;
-        
+
         // Combobox tag selector
         const unselectedOptions = badgeOptions.filter((opt) => !selectedValues.includes(opt.value));
         const selectedBadges = badgeOptions.filter((opt) => selectedValues.includes(opt.value));
@@ -1333,9 +1334,8 @@ export function DynamicForm({
                                 }
                                 setFormData({ ...formData, [field.name]: updated });
                               }}
-                              className={`flex items-start gap-3 p-3.5 border rounded-xl cursor-pointer transition-all hover:bg-accent/10 ${
-                                isSelected ? "border-primary bg-primary/5" : "border-border"
-                              }`}
+                              className={`flex items-start gap-3 p-3.5 border rounded-xl cursor-pointer transition-all hover:bg-accent/10 ${isSelected ? "border-primary bg-primary/5" : "border-border"
+                                }`}
                             >
                               <input
                                 type="checkbox"
@@ -1500,22 +1500,20 @@ export function DynamicForm({
                   <div className="flex bg-muted rounded-md p-0.5 text-xs">
                     <button
                       type="button"
-                      className={`px-3 py-1 rounded-md transition-all ${
-                        previewTab === "preview"
+                      className={`px-3 py-1 rounded-md transition-all ${previewTab === "preview"
                           ? "bg-background text-foreground shadow-xs font-medium"
                           : "text-muted-foreground hover:text-foreground"
-                      }`}
+                        }`}
                       onClick={() => setPreviewTab("preview")}
                     >
                       پیشنمایش
                     </button>
                     <button
                       type="button"
-                      className={`px-3 py-1 rounded-md transition-all ${
-                        previewTab === "edit"
+                      className={`px-3 py-1 rounded-md transition-all ${previewTab === "edit"
                           ? "bg-background text-foreground shadow-xs font-medium"
                           : "text-muted-foreground hover:text-foreground"
-                      }`}
+                        }`}
                       onClick={() => setPreviewTab("edit")}
                     >
                       ویرایش
@@ -1660,64 +1658,83 @@ export function DynamicForm({
                     {field.label}
                   </label>
 
-                  {/* Field-level AI Sparkles Icon */}
-                  {field.type !== "slug" && (
-                    <Popover>
-                      <PopoverTrigger asChild>
-                        <button
-                          type="button"
-                          className="text-muted-foreground hover:text-primary transition-colors p-1 rounded-full hover:bg-muted"
-                          title={`تولید ${field.label} با هوش مصنوعی`}
+                  <div className="flex items-center gap-1">
+                    {/* Field-level AI Sparkles Icon */}
+                    {field.type !== "slug" && (
+                      <Popover>
+                        <PopoverTrigger asChild>
+                          <button
+                            type="button"
+                            className="text-muted-foreground hover:text-primary transition-colors p-1 rounded-full hover:bg-muted inline-flex items-center justify-center cursor-pointer"
+                            title={`تولید ${field.label} با هوش مصنوعی`}
+                          >
+                            <Sparkles className="h-3.5 w-3.5" />
+                          </button>
+                        </PopoverTrigger>
+                        <PopoverContent
+                          className="w-80 p-3 space-y-3"
+                          align="end"
                         >
-                          <Sparkles className="h-3.5 w-3.5" />
-                        </button>
-                      </PopoverTrigger>
-                      <PopoverContent
-                        className="w-80 p-3 space-y-3"
-                        align="end"
+                          <div className="space-y-1">
+                            <h4 className="text-xs font-semibold">
+                              دستیار هوشمند: {field.label}
+                            </h4>
+                            <p className="text-[11px] text-muted-foreground">
+                              دستورالعمل مورد نظرتان را بنویسید یا روی دکمه تولید کلیک کنید تا بر اساس سایر فیلدها تکمیل شود.
+                            </p>
+                          </div>
+                          <textarea
+                            className="w-full p-2 text-xs border rounded bg-background min-h-16"
+                            placeholder={
+                              field.type === "image"
+                                ? "تصویر مورد نظر برای تولید را توصیف کنید"
+                                : "مثلاً: یک خلاصه کوتاه به زبان فارسی بنویس"
+                            }
+                            value={fieldAiPrompt[field.name] || ""}
+                            onChange={(e) =>
+                              setFieldAiPrompt({
+                                ...fieldAiPrompt,
+                                [field.name]: e.target.value,
+                              })
+                            }
+                          />
+                          <Button
+                            type="button"
+                            className="w-full text-xs h-8"
+                            size="sm"
+                            onClick={() => handleFieldAiFill(field)}
+                            disabled={isGeneratingField[field.name]}
+                          >
+                            {isGeneratingField[field.name] ? (
+                              <>
+                                <Loader2 className="h-3 w-3 animate-spin ml-1" />
+                                در حال تولید...
+                              </>
+                            ) : (
+                              "تولید"
+                            )}
+                          </Button>
+                        </PopoverContent>
+                      </Popover>
+                    )}
+
+                    {/* Field-level Preview Icon for editor fields */}
+                    {field.type === "editor" && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPreviewField({
+                            label: field.label,
+                            content: formData[field.name] || "",
+                          })
+                        }
+                        className="text-muted-foreground hover:text-primary transition-colors p-1 rounded-full hover:bg-muted inline-flex items-center justify-center cursor-pointer"
+                        title={`پیش‌نمایش ${field.label}`}
                       >
-                        <div className="space-y-1">
-                          <h4 className="text-xs font-semibold">
-                            دستیار هوشمند: {field.label}
-                          </h4>
-                          <p className="text-[11px] text-muted-foreground">
-                            دستورالعمل مورد نظرتان را بنویسید یا روی دکمه تولید کلیک کنید تا بر اساس سایر فیلدها تکمیل شود.
-                          </p>
-                        </div>
-                        <textarea
-                          className="w-full p-2 text-xs border rounded bg-background min-h-16"
-                          placeholder={
-                            field.type === "image"
-                              ? "تصویر مورد نظر برای تولید را توصیف کنید"
-                              : "مثلاً: یک خلاصه کوتاه به زبان فارسی بنویس"
-                          }
-                          value={fieldAiPrompt[field.name] || ""}
-                          onChange={(e) =>
-                            setFieldAiPrompt({
-                              ...fieldAiPrompt,
-                              [field.name]: e.target.value,
-                            })
-                          }
-                        />
-                        <Button
-                          type="button"
-                          className="w-full text-xs h-8"
-                          size="sm"
-                          onClick={() => handleFieldAiFill(field)}
-                          disabled={isGeneratingField[field.name]}
-                        >
-                          {isGeneratingField[field.name] ? (
-                            <>
-                              <Loader2 className="h-3 w-3 animate-spin ml-1" />
-                              در حال تولید...
-                            </>
-                          ) : (
-                            "تولید"
-                          )}
-                        </Button>
-                      </PopoverContent>
-                    </Popover>
-                  )}
+                        <Eye className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
                 </div>
                 {renderField(field)}
                 {formErrors[field.name] &&
@@ -1752,6 +1769,40 @@ export function DynamicForm({
           </Button>
         </div>
       </form>
+
+      {/* Field-level Live Preview Modal (MDXRenderer) */}
+      <Dialog
+        open={Boolean(previewField)}
+        onOpenChange={(open) => {
+          if (!open) setPreviewField(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-4xl max-h-[85vh] flex flex-col p-0 overflow-hidden bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl shadow-2xl z-50">
+          <DialogHeader className="px-6 py-4 border-b border-neutral-100 dark:border-neutral-800 bg-neutral-50/50 dark:bg-neutral-900/50 flex flex-row items-center justify-between">
+            <div className="space-y-1 text-right">
+              <DialogTitle className="text-base font-bold flex items-center gap-2">
+                <Eye className="h-4 w-4 text-primary" />
+                <span>پیش‌نمایش: {previewField?.label}</span>
+              </DialogTitle>
+              <DialogDescription className="text-xs text-muted-foreground">
+                نمایش واقعی محتوا بر اساس رندر نهایی سایت (همراه با فلوچارت، فرمول‌های ریاضی و کادرها)
+              </DialogDescription>
+            </div>
+          </DialogHeader>
+          <div className="flex-1 min-h-0 overflow-y-auto p-6 text-right" dir="rtl">
+            {previewField?.content?.trim() ? (
+              <div className="prose prose-slate dark:prose-invert max-w-none text-slate-800 dark:text-slate-200 leading-relaxed min-w-0 break-words">
+                <MDXRenderer content={previewField.content} />
+              </div>
+            ) : (
+              <div className="flex flex-col items-center justify-center h-48 text-muted-foreground text-xs gap-2">
+                <Eye className="h-8 w-8 text-neutral-300 dark:text-neutral-700" />
+                <span>محتوایی برای پیش‌نمایش این فیلد وجود ندارد.</span>
+              </div>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
@@ -2294,11 +2345,10 @@ function FeaturesFieldInput({
                                 textColor: preset.text,
                               })
                             }
-                            className={`w-6 h-6 rounded-full border-2 transition-transform hover:scale-110 flex items-center justify-center ${
-                              feat.backgroundColor === preset.bg
+                            className={`w-6 h-6 rounded-full border-2 transition-transform hover:scale-110 flex items-center justify-center ${feat.backgroundColor === preset.bg
                                 ? "border-primary ring-2 ring-primary/30 scale-105"
                                 : "border-transparent"
-                            }`}
+                              }`}
                             style={{ backgroundColor: preset.bg }}
                             title={preset.name}
                           >

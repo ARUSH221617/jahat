@@ -63,7 +63,7 @@ export function healMermaidSyntax(mermaidCode: string): string {
       if (/^[A-Za-z0-9_]+$/.test(trimmed)) {
         return `subgraph ${trimmed}`;
       }
-      const safeTitle = trimmed.replace(/"/g, "'");
+      const safeTitle = trimmed.replace(/"/g, "'").replace(/^#{1,6}\s+/, '');
       const subId = `sub_${subCounter++}`;
       return `subgraph ${subId} ["${safeTitle}"]`;
     }
@@ -73,52 +73,311 @@ export function healMermaidSyntax(mermaidCode: string): string {
   healed = healed.replace(
     /^[ \t]*subgraph[ \t]+([A-Za-z0-9_]+)[ \t]+\[([^\"\]]+)\][ \t]*$/gm,
     (_match, id, title) => {
-      const safeTitle = title.trim().replace(/"/g, "'");
+      const safeTitle = title.trim().replace(/"/g, "'").replace(/^#{1,6}\s+/, '');
       return `subgraph ${id} ["${safeTitle}"]`;
     }
   );
 
+  // 3. Clean leading markdown header hashes inside node labels: e.g. `["### تمرین"]` -> `["تمرین"]`
+  healed = healed.replace(/\[\s*"#{1,6}\s*([^"]+)"\s*\]/g, '["$1"]');
+  healed = healed.replace(/\[\s*'#{1,6}\s*([^']+)'\s*\]/g, '[\'$1\']');
+  healed = healed.replace(/\[\s*#{1,6}\s*([^\]]+)\s*\]/g, '["$1"]');
+
   return healed;
 }
 
+interface ParsedStep {
+  title?: string;
+  description?: string;
+  raw: string;
+}
+
+function parseStepLines(rawLines: string[]): ParsedStep | null {
+  const lines = rawLines.map((l) => l.trim()).filter(Boolean);
+  if (lines.length === 0) return null;
+
+  let title: string | undefined;
+  let descLines: string[] = [];
+
+  // Check if first line is a markdown heading: ### Title
+  const headingMatch = lines[0].match(/^#{1,6}\s+(.+)$/);
+  if (headingMatch) {
+    title = headingMatch[1].trim();
+    descLines = lines.slice(1);
+  } else {
+    // Check if first line is bracketed [Title] or (Title) or **Title**
+    const bracketMatch = lines[0].match(/^(?:\[([^\]]+)\]|\(([^\)]+)\)|\*\*([^*]+)\*\*)$/);
+    if (bracketMatch && lines.length > 1) {
+      title = (bracketMatch[1] || bracketMatch[2] || bracketMatch[3]).trim();
+      descLines = lines.slice(1);
+    } else {
+      if (lines.length === 1) {
+        const clean = lines[0].replace(/^\[\s*|\s*\]$/g, '').replace(/^\(\s*|\s*\)$/g, '').trim();
+        return { raw: clean };
+      }
+      title = lines[0].replace(/^\[\s*|\s*\]$/g, '').replace(/^\(\s*|\s*\)$/g, '').trim();
+      descLines = lines.slice(1);
+    }
+  }
+
+  const cleanDesc = descLines
+    .map((l) => l.replace(/^#{1,6}\s+/, '').replace(/^\[\s*|\s*\]$/g, '').trim())
+    .filter(Boolean);
+
+  if (title && cleanDesc.length > 0) {
+    return {
+      title,
+      description: cleanDesc.join('<br/>'),
+      raw: `${title}: ${cleanDesc.join(' ')}`,
+    };
+  }
+
+  if (title) {
+    return {
+      title,
+      raw: title,
+    };
+  }
+
+  return {
+    raw: lines.join('<br/>'),
+  };
+}
+
+function formatNodeContent(step: ParsedStep, idx: number): string {
+  if (step.title && step.description) {
+    const safeTitle = step.title.replace(/"/g, "'");
+    const safeDesc = step.description.replace(/"/g, "'");
+    return `    step_${idx + 1}["<b>${safeTitle}</b><br/>${safeDesc}"]`;
+  }
+  if (step.title) {
+    const safeTitle = step.title.replace(/"/g, "'");
+    return `    step_${idx + 1}["<b>${safeTitle}</b>"]`;
+  }
+  const safeRaw = step.raw.replace(/"/g, "'");
+  return `    step_${idx + 1}["${safeRaw}"]`;
+}
+
 /**
- * Converts ASCII / Unicode arrow step sequences (e.g. `[Step 1] \n ↓ \n [Step 2]`)
+ * Converts ASCII / Unicode arrow step sequences (e.g. `[Step 1] \n ↓ \n [Step 2]` or `Title \n Desc \n ↓ \n Title 2`)
  * into interactive Mermaid flowchart blocks.
  */
 export function convertAsciiArrowFlowsToMermaid(text: string): string {
-  // Regex to detect 2 or more steps separated by ↓, ⬇, -->, or -> with bracketed or bulleted text
-  const arrowBlockRegex = /(?:(?:\[[^\]]+\]|\([^\)]+\)|[^\r\n↓⬇]+)\s*\r?\n\s*(?:↓|⬇|\|\s*v|-->|->)\s*\r?\n)+(?:\[[^\]]+\]|\([^\)]+\)|[^\r\n]+)/g;
+  if (!text || typeof text !== 'string') return '';
 
-  return text.replace(arrowBlockRegex, (match) => {
-    // Split by lines and filter out empty ones
-    const rawLines = match.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-    const arrowSymbols = /^(?:↓|⬇|\|\s*v|-->|->|v)$/;
+  const arrowSymbols = /^(?:↓|⬇|\|\s*v|-->|->|v)$/;
+  const boundarySymbols = /^(?::::|---|\*{3}|```|<div|<table|\|)/;
 
-    const steps: string[] = [];
-    for (const line of rawLines) {
-      if (arrowSymbols.test(line)) continue;
-      // Strip outer brackets if present: [Title] -> Title
-      let stepContent = line.replace(/^\[\s*|\s*\]$/g, '').replace(/^\(\s*|\s*\)$/g, '').trim();
-      if (stepContent && !arrowSymbols.test(stepContent)) {
-        steps.push(stepContent);
+  const lines = text.split(/\r?\n/);
+  const result: string[] = [];
+  let i = 0;
+
+  while (i < lines.length) {
+    const rawLine = lines[i];
+    const trimmed = rawLine.trim();
+
+    // Skip empty lines or boundary lines
+    if (!trimmed || arrowSymbols.test(trimmed) || boundarySymbols.test(trimmed)) {
+      result.push(rawLine);
+      i++;
+      continue;
+    }
+
+    // Look ahead to find the first arrow symbol in the document after index i
+    let foundArrowIdx = -1;
+    for (let j = i + 1; j < lines.length; j++) {
+      const l = lines[j].trim();
+      if (!l) continue;
+      if (boundarySymbols.test(l)) break;
+      if (arrowSymbols.test(l)) {
+        foundArrowIdx = j;
+        break;
       }
     }
 
-    // Only convert if we have at least 2 distinct meaningful steps
-    if (steps.length < 2) return match;
-
-    const nodeLines = steps.map((step, idx) => {
-      const safeText = step.replace(/"/g, "'");
-      return `    step_${idx + 1}["${safeText}"]`;
-    });
-
-    const edgeLines: string[] = [];
-    for (let i = 0; i < steps.length - 1; i++) {
-      edgeLines.push(`    step_${i + 1} --> step_${i + 2}`);
+    if (foundArrowIdx === -1) {
+      result.push(rawLine);
+      i++;
+      continue;
     }
 
-    return `\`\`\`mermaid\nflowchart TD\n${nodeLines.join('\n')}\n\n${edgeLines.join('\n')}\n\`\`\``;
-  });
+    // Step 1 is ONLY the immediate block/paragraph right before foundArrowIdx.
+    // Find the true start of Step 1 by scanning backwards from foundArrowIdx - 1
+    let step1StartIdx = foundArrowIdx - 1;
+    while (step1StartIdx >= i && !lines[step1StartIdx].trim()) {
+      step1StartIdx--;
+    }
+
+    // Scan backwards across non-empty lines for this step (or a heading followed by description)
+    let seenHeading = false;
+    while (step1StartIdx > i) {
+      const prevLine = lines[step1StartIdx - 1].trim();
+      if (!prevLine) {
+        // If there is an empty line, check if the line before it is a heading for this step (e.g. ### Title \n\n Desc)
+        if (!seenHeading && step1StartIdx - 2 >= i && lines[step1StartIdx - 2].trim().startsWith('#')) {
+          step1StartIdx -= 2;
+          seenHeading = true;
+          continue;
+        }
+        break;
+      }
+      if (boundarySymbols.test(prevLine)) break;
+      if (prevLine.startsWith('#')) {
+        step1StartIdx--;
+        seenHeading = true;
+        break;
+      }
+      // If we already collected 2 description lines, stop going backwards
+      if (foundArrowIdx - step1StartIdx >= 3) break;
+      step1StartIdx--;
+    }
+
+    // If current index i is before step1StartIdx, i is regular preceding text!
+    if (i < step1StartIdx) {
+      result.push(rawLine);
+      i++;
+      continue;
+    }
+
+    // We are at step1StartIdx! Collect Step 1 lines
+    const collectedSteps: ParsedStep[] = [];
+    let lineIdx = step1StartIdx;
+    let lastProcessedLineIdx = step1StartIdx - 1;
+
+    const step1Lines: string[] = [];
+    while (lineIdx < foundArrowIdx) {
+      const l = lines[lineIdx].trim();
+      if (l && !boundarySymbols.test(l)) {
+        step1Lines.push(l);
+      }
+      lineIdx++;
+    }
+
+    const step1 = parseStepLines(step1Lines);
+    if (!step1) {
+      result.push(rawLine);
+      i++;
+      continue;
+    }
+    collectedSteps.push(step1);
+
+    // 2. Loop to collect (Arrow -> Step) pairs
+    while (lineIdx < lines.length) {
+      // Find the arrow line
+      while (lineIdx < lines.length && !lines[lineIdx].trim()) {
+        lineIdx++;
+      }
+      if (lineIdx >= lines.length || !arrowSymbols.test(lines[lineIdx].trim())) {
+        break;
+      }
+
+      // Consume the arrow line
+      lastProcessedLineIdx = lineIdx;
+      lineIdx++;
+
+      // Collect the destination step following this arrow
+      const currentStepLines: string[] = [];
+      let stepEnded = false;
+
+      while (lineIdx < lines.length) {
+        const cur = lines[lineIdx].trim();
+
+        if (!cur) {
+          // Empty line: check what follows
+          let nextNonEmpty = -1;
+          for (let k = lineIdx + 1; k < lines.length; k++) {
+            if (lines[k].trim()) {
+              nextNonEmpty = k;
+              break;
+            }
+          }
+          if (nextNonEmpty !== -1) {
+            const nextTrim = lines[nextNonEmpty].trim();
+            if (arrowSymbols.test(nextTrim)) {
+              // The next item is an arrow -> this step is complete
+              lineIdx = nextNonEmpty;
+              break;
+            }
+            if (currentStepLines.length > 0 && (nextTrim.startsWith('#') || boundarySymbols.test(nextTrim))) {
+              // Next item is a new heading or boundary -> check if it has an arrow after it
+              let nextHasArrow = false;
+              for (let k = nextNonEmpty + 1; k < lines.length; k++) {
+                const look = lines[k].trim();
+                if (!look) continue;
+                if (arrowSymbols.test(look)) {
+                  nextHasArrow = true;
+                  break;
+                }
+                if (boundarySymbols.test(look) || look.startsWith('#')) break;
+              }
+
+              if (!nextHasArrow) {
+                // Next heading is an independent section -> finish this step and stop flowchart
+                stepEnded = true;
+                break;
+              }
+            }
+          }
+          lineIdx++;
+          continue;
+        }
+
+        if (boundarySymbols.test(cur) || arrowSymbols.test(cur)) {
+          break;
+        }
+
+        if (cur.startsWith('#') && currentStepLines.some((l) => l.startsWith('#'))) {
+          // Encountered a second heading within the same step -> finish this step
+          break;
+        }
+
+        currentStepLines.push(cur);
+        lastProcessedLineIdx = lineIdx;
+        lineIdx++;
+
+        // Check if next non-empty line is an arrow
+        let nextNonEmpty = -1;
+        for (let k = lineIdx; k < lines.length; k++) {
+          if (lines[k].trim()) {
+            nextNonEmpty = k;
+            break;
+          }
+        }
+        if (nextNonEmpty !== -1 && arrowSymbols.test(lines[nextNonEmpty].trim())) {
+          lineIdx = nextNonEmpty;
+          break;
+        }
+      }
+
+      if (currentStepLines.length > 0) {
+        const parsed = parseStepLines(currentStepLines);
+        if (parsed) {
+          collectedSteps.push(parsed);
+        }
+      }
+
+      if (stepEnded) {
+        break;
+      }
+    }
+
+    if (collectedSteps.length >= 2) {
+      const nodeLines = collectedSteps.map((step, idx) => formatNodeContent(step, idx));
+      const edgeLines: string[] = [];
+      for (let s = 0; s < collectedSteps.length - 1; s++) {
+        edgeLines.push(`    step_${s + 1} --> step_${s + 2}`);
+      }
+
+      result.push(`\`\`\`mermaid\nflowchart TD\n${nodeLines.join('\n')}\n\n${edgeLines.join('\n')}\n\`\`\``);
+      i = lastProcessedLineIdx + 1;
+      continue;
+    }
+
+    result.push(rawLine);
+    i++;
+  }
+
+  return result.join('\n');
 }
 
 /**

@@ -24,6 +24,7 @@ import {
   Wand2,
   Save,
   Eye,
+  ExternalLink,
 } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -58,6 +59,7 @@ import {
   oneLight,
 } from "react-syntax-highlighter/dist/esm/styles/prism";
 import dynamic from "next/dynamic";
+import MDXRenderer from "@/components/mdx/MDXRenderer";
 
 const Editor = dynamic(() => import("@/components/ui/editor"), {
   ssr: false,
@@ -212,6 +214,7 @@ export function BlogPostEditor({
   const [formAiMode, setFormAiMode] = useState<"prompt" | "preview">("prompt");
   const [generatedJsonStr, setGeneratedJsonStr] = useState("");
   const [previewTab, setPreviewTab] = useState<"preview" | "edit">("preview");
+  const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [editorRevision, setEditorRevision] = useState(0);
 
   const [fieldAiPrompt, setFieldAiPrompt] = useState<Record<string, string>>({});
@@ -1045,55 +1048,25 @@ export function BlogPostEditor({
               <Button
                 onClick={() => handleActionDecision("APPROVE", "PUBLISHED")}
                 loading={isProcessingAction}
-                loadingText="در حال تایید و انتشار..."
+                loadingText="در حال ذخیره..."
                 disabled={isSavingActionDraft}
                 className="bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5"
               >
                 <Check className="w-4 h-4" />
-                تایید و انتشار عمومی
+                تایید و ذخیره
               </Button>
             </>
           ) : (
-            <>
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  setPostStatus("DRAFT");
-                  setPublished(false);
-                  handleSave("DRAFT");
-                }}
-                loading={isPending}
-                loadingText="در حال ذخیره پیش‌نویس..."
-              >
-                ذخیره پیش‌نویس
-              </Button>
-              <Button
-                variant="outline"
-                className="border-sky-500/40 text-sky-600 hover:bg-sky-500/10 gap-1.5"
-                onClick={() => {
-                  setPostStatus("PREVIEW");
-                  setPublished(false);
-                  handleSave("PREVIEW");
-                }}
-                loading={isPending}
-                loadingText="در حال ذخیره پیش‌نمایش..."
-              >
-                <Eye className="w-4 h-4" />
-                ذخیره در حالت پیش‌نمایش
-              </Button>
-              <Button
-                onClick={() => {
-                  setPostStatus("PUBLISHED");
-                  setPublished(true);
-                  handleSave("PUBLISHED");
-                }}
-                loading={isPending}
-                loadingText={isNew ? "در حال انتشار..." : "در حال به‌روزرسانی..."}
-                className="bg-emerald-600 hover:bg-emerald-700 text-white"
-              >
-                {isNew ? "انتشار عمومی مقاله" : "به‌روزرسانی و انتشار"}
-              </Button>
-            </>
+            <Button
+              onClick={() => {
+                handleSave();
+              }}
+              loading={isPending}
+              loadingText="در حال ذخیره..."
+              className="bg-emerald-600 hover:bg-emerald-700 text-white"
+            >
+              ذخیره
+            </Button>
           )}
         </div>
       </div>
@@ -1162,17 +1135,27 @@ export function BlogPostEditor({
                 <FileText className="w-4 h-4 text-primary" />
                 محتوای اصلی مقاله
               </Label>
-              <FieldAiPopover
-                fieldLabel="متن کامل مقاله"
-                fieldType="editor"
-                placeholder="مثلاً: یک راهنمای کامل، ساختاریافته همراه با تیترهای H2 و H3 و مثال‌های کاربردی بنویس"
-                prompt={fieldAiPrompt["content"] || ""}
-                onPromptChange={(val) =>
-                  setFieldAiPrompt((prev) => ({ ...prev, content: val }))
-                }
-                onGenerate={() => handleFieldAiFill("content", "متن کامل مقاله", "editor")}
-                isLoading={!!isGeneratingField["content"]}
-              />
+              <div className="flex items-center gap-1">
+                <FieldAiPopover
+                  fieldLabel="متن کامل مقاله"
+                  fieldType="editor"
+                  placeholder="مثلاً: یک راهنمای کامل، ساختاریافته همراه با تیترهای H2 و H3 و مثال‌های کاربردی بنویس"
+                  prompt={fieldAiPrompt["content"] || ""}
+                  onPromptChange={(val) =>
+                    setFieldAiPrompt((prev) => ({ ...prev, content: val }))
+                  }
+                  onGenerate={() => handleFieldAiFill("content", "متن کامل مقاله", "editor")}
+                  isLoading={!!isGeneratingField["content"]}
+                />
+                <button
+                  type="button"
+                  onClick={() => setIsPreviewOpen(true)}
+                  className="text-muted-foreground hover:text-primary transition-colors p-1 rounded-full hover:bg-muted/80 inline-flex items-center justify-center cursor-pointer"
+                  title="پیش‌نمایش محتوای مقاله"
+                >
+                  <Eye className="h-3.5 w-3.5" />
+                </button>
+              </div>
             </div>
             <div className="min-h-[500px]">
               <Editor
@@ -1220,10 +1203,20 @@ export function BlogPostEditor({
         <div className="lg:col-span-4 space-y-6">
           {/* Status & Publish Card */}
           <Card>
-            <CardHeader className="pb-3">
+            <CardHeader className="pb-3 flex flex-row items-center justify-between">
               <CardTitle className="text-sm font-semibold">
                 وضعیت و انتشار
               </CardTitle>
+              {slug && (
+                <Link
+                  href={actionReview?.actionId ? `/blog/${slug}?actionId=${actionReview.actionId}` : `/blog/${slug}`}
+                  target="_blank"
+                  className="text-muted-foreground hover:text-primary transition-colors p-1.5 rounded-md hover:bg-muted inline-flex items-center justify-center cursor-pointer"
+                  title="مشاهده زنده در سایت (پیش‌نمایش)"
+                >
+                  <ExternalLink className="w-4 h-4" />
+                </Link>
+              )}
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-2">
@@ -1287,26 +1280,6 @@ export function BlogPostEditor({
                   )}
                 </p>
               </div>
-
-              {slug && (
-                <div className="pt-2 border-t">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="w-full gap-1.5 text-xs text-sky-600 border-sky-500/30 hover:bg-sky-500/10"
-                    asChild
-                  >
-                    <Link
-                      href={actionReview?.actionId ? `/blog/${slug}?actionId=${actionReview.actionId}` : `/blog/${slug}`}
-                      target="_blank"
-                    >
-                      <Eye className="w-3.5 h-3.5" />
-                      مشاهده زنده در سایت (پیش‌نمایش)
-                    </Link>
-                  </Button>
-                </div>
-              )}
 
               <div className="pt-2 border-t flex flex-col gap-2">
                 <div className="text-xs text-muted-foreground flex justify-between items-center">
@@ -1759,6 +1732,35 @@ export function BlogPostEditor({
           </Card>
         </div>
       </div>
+
+      {/* Blog Content Live Preview Modal (MDXRenderer) */}
+      <Dialog open={isPreviewOpen} onOpenChange={setIsPreviewOpen}>
+        <DialogContent className="sm:max-w-4xl max-h-[85vh] flex flex-col p-0 overflow-hidden bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl shadow-2xl z-50">
+          <DialogHeader className="px-6 py-4 border-b border-neutral-100 dark:border-neutral-800 bg-neutral-50/50 dark:bg-neutral-900/50 flex flex-row items-center justify-between">
+            <div className="space-y-1 text-right">
+              <DialogTitle className="text-base font-bold flex items-center gap-2">
+                <Eye className="h-4 w-4 text-primary" />
+                <span>پیش‌نمایش مقاله: {title || "بدون عنوان"}</span>
+              </DialogTitle>
+              <DialogDescription className="text-xs text-muted-foreground">
+                نمایش واقعی محتوا بر اساس رندر نهایی سایت (همراه با فلوچارت، فرمول‌های ریاضی و کادرها)
+              </DialogDescription>
+            </div>
+          </DialogHeader>
+          <div className="flex-1 min-h-0 overflow-y-auto p-6 text-right" dir="rtl">
+            {content?.trim() ? (
+              <div className="prose prose-slate dark:prose-invert max-w-none text-slate-800 dark:text-slate-200 leading-relaxed min-w-0 break-words">
+                <MDXRenderer content={content} />
+              </div>
+            ) : (
+              <div className="flex flex-col items-center justify-center h-48 text-muted-foreground text-xs gap-2">
+                <Eye className="h-8 w-8 text-neutral-300 dark:text-neutral-700" />
+                <span>هنوز محتوایی برای پیش‌نمایش وارد نشده است.</span>
+              </div>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
