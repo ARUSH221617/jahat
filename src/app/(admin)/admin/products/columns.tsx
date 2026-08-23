@@ -1,7 +1,26 @@
 "use client";
 
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { format } from "date-fns-jalali";
+import {
+  GraduationCap,
+  BookOpen,
+  Headphones,
+  ShoppingBag,
+  Layers,
+  Edit,
+  Trash2,
+  MoreHorizontal,
+} from "lucide-react";
+import Link from "next/link";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 export type AdminProduct = {
   id: string;
@@ -10,6 +29,14 @@ export type AdminProduct = {
   type: string;
   currency?: string;
   createdAt: string;
+  courseId?: string | null;
+  bookId?: string | null;
+  podcastId?: string | null;
+  instructorName?: string | null;
+  gradeName?: string | null;
+  chaptersCount?: number;
+  pagesCount?: number | null;
+  episodesCount?: number | null;
   categories: {
     id: string;
     name: string;
@@ -25,8 +52,28 @@ export const getProductColumns = (
     title: "عنوان محصول",
     className: "w-[35%]",
     render: (product: AdminProduct) => (
-      <div className="flex flex-col">
-        <span className="font-medium line-clamp-1">{product.title}</span>
+      <div className="flex flex-col gap-0.5">
+        <span className="font-semibold text-foreground text-sm line-clamp-1">{product.title}</span>
+        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+          {product.instructorName && (
+            <span>مدرس: {product.instructorName}</span>
+          )}
+          {product.gradeName && (
+            <span className="bg-muted px-1.5 py-0.2 rounded text-[10px]">
+              {product.gradeName}
+            </span>
+          )}
+          {product.chaptersCount !== undefined && product.chaptersCount > 0 && (
+            <span className="text-[10px] text-sky-600">
+              {product.chaptersCount} فصل
+            </span>
+          )}
+          {product.episodesCount !== null && product.episodesCount !== undefined && (
+            <span className="text-[10px] text-purple-600">
+              {product.episodesCount} قسمت
+            </span>
+          )}
+        </div>
       </div>
     ),
   },
@@ -35,17 +82,42 @@ export const getProductColumns = (
     title: "نوع محصول",
     className: "w-[15%]",
     render: (product: AdminProduct) => {
-      const typeMap: Record<string, string> = {
-        BOOK: "کتاب الکترونیکی",
-        PODCAST: "پادکست صوتی",
-        BUNDLE: "بسته جامع",
-        COURSE: "دوره آموزشی",
-      };
-      return (
-        <Badge variant="outline" className="text-xs">
-          {typeMap[product.type] || product.type}
-        </Badge>
-      );
+      switch (product.type) {
+        case "COURSE":
+          return (
+            <Badge variant="outline" className="bg-blue-500/10 text-blue-600 border-blue-500/20 gap-1 text-xs font-medium">
+              <GraduationCap className="w-3 h-3" />
+              دوره آموزشی
+            </Badge>
+          );
+        case "BOOK":
+          return (
+            <Badge variant="outline" className="bg-emerald-500/10 text-emerald-600 border-emerald-500/20 gap-1 text-xs font-medium">
+              <BookOpen className="w-3 h-3" />
+              کتاب الکترونیکی
+            </Badge>
+          );
+        case "PODCAST":
+          return (
+            <Badge variant="outline" className="bg-purple-500/10 text-purple-600 border-purple-500/20 gap-1 text-xs font-medium">
+              <Headphones className="w-3 h-3" />
+              پادکست صوتی
+            </Badge>
+          );
+        case "BUNDLE":
+          return (
+            <Badge variant="outline" className="bg-amber-500/10 text-amber-600 border-amber-500/20 gap-1 text-xs font-medium">
+              <ShoppingBag className="w-3 h-3" />
+              بسته جامع
+            </Badge>
+          );
+        default:
+          return (
+            <Badge variant="outline" className="text-xs">
+              {product.type}
+            </Badge>
+          );
+      }
     },
   },
   {
@@ -53,26 +125,26 @@ export const getProductColumns = (
     title: "قیمت",
     className: "w-[15%]",
     render: (product: AdminProduct) => {
-      if (product.price === 0) return <span className="text-emerald-600 font-medium">رایگان</span>;
+      if (product.price === 0) return <span className="text-emerald-600 font-semibold text-xs">رایگان</span>;
       const isIrt = product.currency === "IRT";
       const displayPrice = isIrt ? Math.floor(product.price / 10) : product.price;
       const unit = isIrt ? "تومان" : "ریال";
-      return <span className="font-medium">{displayPrice.toLocaleString("fa-IR")} {unit}</span>;
+      return <span className="font-semibold text-xs">{displayPrice.toLocaleString("fa-IR")} {unit}</span>;
     },
   },
   {
     key: "categories",
     title: "دسته‌بندی‌ها",
-    className: "w-[20%] hidden md:table-cell",
+    className: "w-[15%] hidden md:table-cell",
     render: (product: AdminProduct) => (
       <div className="flex flex-wrap gap-1">
         {product.categories.slice(0, 2).map((cat) => (
-          <Badge key={cat.id} variant="secondary" className="text-xs">
+          <Badge key={cat.id} variant="secondary" className="text-[10px]">
             {cat.name}
           </Badge>
         ))}
         {product.categories.length > 2 && (
-          <span className="text-xs text-muted-foreground">+{product.categories.length - 2}</span>
+          <span className="text-[10px] text-muted-foreground">+{product.categories.length - 2}</span>
         )}
       </div>
     ),
@@ -80,8 +152,85 @@ export const getProductColumns = (
   {
     key: "createdAt",
     title: "تاریخ ثبت",
-    className: "w-[15%] hidden md:table-cell",
+    className: "w-[10%] hidden md:table-cell",
     render: (product: AdminProduct) =>
-      product.createdAt ? format(new Date(product.createdAt), "d MMMM yyyy") : "-",
+      product.createdAt ? (
+        <span className="text-xs text-muted-foreground">
+          {format(new Date(product.createdAt), "d MMMM yyyy")}
+        </span>
+      ) : "-",
+  },
+  {
+    key: "actions",
+    title: "عملیات",
+    className: "w-[10%]",
+    render: (product: AdminProduct) => {
+      const isCourse = product.type === "COURSE" && product.courseId;
+
+      return (
+        <div className="flex items-center gap-1">
+          {isCourse && (
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-7 px-2 text-xs gap-1 border-sky-500/30 text-sky-600 hover:bg-sky-500/10"
+              asChild
+            >
+              <Link href={`/admin/courses/${product.courseId}/curriculum`}>
+                <Layers className="w-3 h-3" />
+                <span className="hidden xl:inline">سرفصل‌ها</span>
+              </Link>
+            </Button>
+          )}
+
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon" className="h-7 w-7 p-0">
+                <MoreHorizontal className="h-4 w-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="text-xs">
+              {isCourse ? (
+                <>
+                  <DropdownMenuItem asChild>
+                    <Link href={`/admin/courses/${product.courseId}/curriculum`}>
+                      <Layers className="h-3.5 w-3.5 ml-2 text-sky-600" />
+                      مدیریت سرفصل‌ها و جلسات
+                    </Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => onEdit(product)}>
+                    <Edit className="h-3.5 w-3.5 ml-2 text-muted-foreground" />
+                    ویرایش مشخصات دوره
+                  </DropdownMenuItem>
+                </>
+              ) : product.type === "BOOK" && product.bookId ? (
+                <DropdownMenuItem onClick={() => onEdit(product)}>
+                  <Edit className="h-3.5 w-3.5 ml-2 text-muted-foreground" />
+                  ویرایش مشخصات کتاب
+                </DropdownMenuItem>
+              ) : product.type === "PODCAST" && product.podcastId ? (
+                <DropdownMenuItem onClick={() => onEdit(product)}>
+                  <Edit className="h-3.5 w-3.5 ml-2 text-muted-foreground" />
+                  ویرایش مشخصات پادکست
+                </DropdownMenuItem>
+              ) : (
+                <DropdownMenuItem onClick={() => onEdit(product)}>
+                  <Edit className="h-3.5 w-3.5 ml-2 text-muted-foreground" />
+                  ویرایش مشخصات محصول
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                onClick={() => onDelete(product)}
+                className="text-destructive focus:text-destructive"
+              >
+                <Trash2 className="h-3.5 w-3.5 ml-2" />
+                حذف محصول
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      );
+    },
   },
 ];

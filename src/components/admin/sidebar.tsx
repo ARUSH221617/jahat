@@ -108,39 +108,11 @@ export function Sidebar({ className, isCollapsed = false, toggleCollapse }: Side
       groupLabel: "محتوا و آموزش",
       items: [
         {
-          label: "دوره‌های آموزشی",
-          icon: GraduationCap,
-          href: "/admin/courses",
-          active: pathname.startsWith("/admin/courses"),
-          perm: "courses.access",
-        },
-        {
-          label: "کتاب‌ها",
-          icon: BookOpen,
-          href: "/admin/books",
-          active: pathname.startsWith("/admin/books"),
-          perm: "books.access",
-        },
-        {
-          label: "پادکست‌ها",
-          icon: Headphones,
-          href: "/admin/podcasts",
-          active: pathname.startsWith("/admin/podcasts"),
-          perm: "podcasts.access",
-        },
-        {
-          label: "دسته‌بندی‌ها",
+          label: "دسته‌بندی‌های سامانه",
           icon: BookOpen,
           href: "/admin/content-categories",
           active: pathname.startsWith("/admin/content-categories"),
           perm: "contentCategories.access",
-        },
-        {
-          label: "پایه‌های تحصیلی",
-          icon: GraduationCap,
-          href: "/admin/grades",
-          active: pathname.startsWith("/admin/grades"),
-          perm: "courses.access",
         },
         {
           label: "وبلاگ و مقالات",
@@ -159,21 +131,20 @@ export function Sidebar({ className, isCollapsed = false, toggleCollapse }: Side
       ],
     },
     {
-      groupLabel: "فروش و مالی",
+      groupLabel: "فروش و محصولات",
       items: [
         {
-          label: "محصولات",
+          label: "کاتالوگ و محصولات",
           icon: ShoppingBag,
           href: "/admin/products",
-          active: pathname.startsWith("/admin/products"),
+          active:
+            pathname.startsWith("/admin/products") ||
+            pathname.startsWith("/admin/courses") ||
+            pathname.startsWith("/admin/books") ||
+            pathname.startsWith("/admin/podcasts") ||
+            pathname.startsWith("/admin/grades") ||
+            pathname.startsWith("/admin/coupons"),
           perm: "products.access",
-        },
-        {
-          label: "کدهای تخفیف",
-          icon: Award,
-          href: "/admin/coupons",
-          active: pathname.startsWith("/admin/coupons"),
-          perm: "coupons.access",
         },
         {
           label: "تراکنش‌ها و سفارشات",

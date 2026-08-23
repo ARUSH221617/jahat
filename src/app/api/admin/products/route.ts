@@ -14,15 +14,21 @@ export async function GET(request: NextRequest) {
     const page = parseInt(searchParams.get("page") || "1");
     const limit = parseInt(searchParams.get("limit") || "10");
     const search = searchParams.get("search") || "";
+    const typeParam = searchParams.get("type"); // all, COURSE, BOOK, PODCAST, BUNDLE
     const skip = (page - 1) * limit;
 
-    const where: any = {
-      type: { not: "COURSE" },
-      OR: [
+    const where: any = {};
+
+    if (typeParam && typeParam !== "all") {
+      where.type = typeParam;
+    }
+
+    if (search.trim()) {
+      where.OR = [
         { title: { contains: search } },
         { description: { contains: search } },
-      ],
-    };
+      ];
+    }
 
     const [products, total] = await Promise.all([
       db.product.findMany({
@@ -38,10 +44,11 @@ export async function GET(request: NextRequest) {
           bundleItems: true,
           courses: {
             include: {
-              instructor: { select: { name: true } },
+              instructor: { select: { id: true, name: true } },
               grade: true,
-            }
-          }
+              chapters: { select: { id: true } },
+            },
+          },
         },
       }),
       db.product.count({ where }),
@@ -53,10 +60,24 @@ export async function GET(request: NextRequest) {
     });
     const currency = currencySetting?.value || "IRR";
 
-    const productsWithCurrency = products.map(product => ({
-      ...product,
-      currency
-    }));
+    const productsWithCurrency = products.map((product) => {
+      const course = product.courses?.[0];
+      const book = product.books?.[0];
+      const podcast = product.podcasts?.[0];
+
+      return {
+        ...product,
+        currency,
+        courseId: course?.id || null,
+        bookId: book?.id || null,
+        podcastId: podcast?.id || null,
+        instructorName: course?.instructor?.name || null,
+        gradeName: course?.grade?.name || null,
+        chaptersCount: course?.chapters?.length || 0,
+        pagesCount: book?.pages || null,
+        episodesCount: podcast?.episodes || null,
+      };
+    });
 
     return NextResponse.json({
       products: productsWithCurrency,
