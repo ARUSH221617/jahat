@@ -10,8 +10,7 @@ export type BlogPost = {
   id: string;
   title: string;
   slug: string;
-  published: boolean;
-  status?: "DRAFT" | "PREVIEW" | "PUBLISHED";
+  status: "DRAFT" | "PREVIEW" | "PUBLISHED";
   publishedAt: string | null;
   author: {
     name: string | null;
@@ -49,7 +48,7 @@ export const getBlogColumns = (
     title: "وضعیت",
     className: "w-[12%]",
     render: (post: BlogPost) => {
-      const st = post.status || (post.published ? "PUBLISHED" : "DRAFT");
+      const st = post.status || "DRAFT";
       if (st === "PUBLISHED") {
         return (
           <Badge variant="default" className="bg-emerald-600 hover:bg-emerald-700 text-xs">

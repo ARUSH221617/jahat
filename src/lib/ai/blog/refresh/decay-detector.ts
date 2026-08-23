@@ -25,7 +25,7 @@ export interface PostDecayAssessment {
 
 export async function assessAndRefreshDecayingContent(): Promise<PostDecayAssessment[]> {
   const publishedPosts = await db.post.findMany({
-    where: { published: true },
+    where: { status: "PUBLISHED" },
     select: {
       id: true,
       title: true,

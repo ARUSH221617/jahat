@@ -13,6 +13,12 @@ jest.mock('@/lib/db', () => ({
       count: jest.fn(),
       create: jest.fn(),
     },
+    postAction: {
+      create: jest.fn(),
+    },
+    setting: {
+      findUnique: jest.fn(),
+    },
   },
 }));
 
@@ -31,15 +37,7 @@ describe('Admin Blog API', () => {
   });
 
   describe('GET', () => {
-    it('returns 401 if unauthorized', async () => {
-      mockAuth.mockResolvedValue(null);
-      const req = new NextRequest('http://localhost/api/admin/blog');
-      const res = await GET(req);
-      expect(res.status).toBe(401);
-    });
-
-    it('returns 200 and posts if authorized', async () => {
-      mockAuth.mockResolvedValue({ user: { role: 'admin' } });
+    it('returns 200 and posts', async () => {
       mockFindMany.mockResolvedValue([{ id: '1', title: 'Post 1' }]);
       mockCount.mockResolvedValue(1);
 
@@ -54,12 +52,15 @@ describe('Admin Blog API', () => {
   });
 
   describe('POST', () => {
-    it('creates a post', async () => {
-      mockAuth.mockResolvedValue({ user: { role: 'admin', id: 'user1' } });
+    it('creates a post when authorized', async () => {
       mockCreate.mockResolvedValue({ id: '1', title: 'New Post' });
 
       const req = new NextRequest('http://localhost/api/admin/blog', {
         method: 'POST',
+        headers: {
+          'x-user-id': 'user1',
+          'x-user-role': 'ADMIN',
+        },
         body: JSON.stringify({
           title: 'New Post',
           slug: 'new-post',

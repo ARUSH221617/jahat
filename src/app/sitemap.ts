@@ -49,7 +49,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   try {
     // Dynamic blog post routes
     const posts = await db.post.findMany({
-      where: { published: true },
+      where: { status: "PUBLISHED" },
       select: {
         slug: true,
         updatedAt: true,

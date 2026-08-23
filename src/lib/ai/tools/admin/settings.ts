@@ -13,7 +13,7 @@ const checkAdmin = async () => {
 
 export const readSettings = tool({
   description: "Read global application settings. Requires admin privileges.",
-  parameters: z.object({}),
+  inputSchema: z.object({}),
   execute: async () => {
     await checkAdmin();
     const settings = await db.setting.findMany();
@@ -23,7 +23,7 @@ export const readSettings = tool({
 
 export const updateSetting = tool({
   description: "Update a global application setting. Requires admin privileges.",
-  parameters: z.object({
+  inputSchema: z.object({
     key: z.string(),
     value: z.string(),
   }),

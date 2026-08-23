@@ -53,8 +53,6 @@ export async function PATCH(
           ? body.metaDescription
           : existingData.metaDescription,
       status: body.status !== undefined ? body.status : existingData.status,
-      published:
-        body.published !== undefined ? body.published : existingData.published,
       categoryIds:
         body.categoryIds !== undefined
           ? body.categoryIds
@@ -167,7 +165,6 @@ export async function POST(
           content: body.content,
           featuredImage: resolvedImage,
           status: effectiveStatus,
-          published: isPublished,
           publishedAt: isPublished ? new Date() : null,
           metaTitle: body.metaTitle,
           metaDescription: body.metaDescription,
@@ -215,7 +212,6 @@ export async function POST(
           content: body.content,
           featuredImage: resolvedImage,
           status: effectiveStatus,
-          published: isPublished,
           publishedAt: publishedAt,
           metaTitle: body.metaTitle,
           metaDescription: body.metaDescription,

@@ -15,7 +15,7 @@ const checkAdmin = async () => {
 // Courses
 export const createCourse = tool({
   description: "Create a new course. Requires admin privileges. Supports AI image generation for thumbnail.",
-  parameters: z.object({
+  inputSchema: z.object({
     title: z.string(),
     description: z.string(),
     category: z.string(),
@@ -99,7 +99,7 @@ export const createCourse = tool({
 
 export const updateCourse = tool({
   description: "Update an existing course. Requires admin privileges.",
-  parameters: z.object({
+  inputSchema: z.object({
     id: z.string(),
     title: z.string().optional(),
     description: z.string().optional(),
@@ -192,7 +192,7 @@ export const updateCourse = tool({
 
 export const readCourses = tool({
   description: "List courses with optional filtering. Requires admin privileges.",
-  parameters: z.object({
+  inputSchema: z.object({
     query: z.string().optional().describe("Search by title or description"),
     category: z.string().optional(),
     limit: z.number().default(10),

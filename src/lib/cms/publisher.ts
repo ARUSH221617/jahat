@@ -72,7 +72,7 @@ export async function publishToCms({
         excerpt: cleanExcerpt,
         metaTitle: title,
         metaDescription: cleanExcerpt || title,
-        published: false,
+        status: "DRAFT",
         isAiGenerated: true,
         scheduledPostId: scheduledPostId || null,
         generationRunId: runId || null,

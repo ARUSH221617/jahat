@@ -45,7 +45,7 @@ export async function GET(request: NextRequest) {
           createdAt: true,
         },
       }),
-      db.post.count({ where: { published: true } }),
+      db.post.count({ where: { status: "PUBLISHED" } }),
     ]);
 
     const avgQuality =

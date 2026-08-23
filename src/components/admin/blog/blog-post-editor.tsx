@@ -79,8 +79,7 @@ export interface BlogPostData {
   featuredImage?: string | null;
   metaTitle?: string | null;
   metaDescription?: string | null;
-  published: boolean;
-  status?: "DRAFT" | "PREVIEW" | "PUBLISHED";
+  status: "DRAFT" | "PREVIEW" | "PUBLISHED";
   publishedAt?: Date | string | null;
   categoryIds?: string[];
   tags?: string | string[];
@@ -193,9 +192,8 @@ export function BlogPostEditor({
   const [metaDescription, setMetaDescription] = useState(
     initialPost?.metaDescription || ""
   );
-  const [published, setPublished] = useState(initialPost?.published || false);
   const [postStatus, setPostStatus] = useState<"DRAFT" | "PREVIEW" | "PUBLISHED">(
-    initialPost?.status || (initialPost?.published ? "PUBLISHED" : "DRAFT")
+    initialPost?.status || "DRAFT"
   );
   const [selectedCategoryIds, setSelectedCategoryIds] = useState<string[]>(
     initialPost?.categoryIds || []
@@ -672,7 +670,7 @@ export function BlogPostEditor({
         featuredImage,
         metaTitle: metaTitle || title,
         metaDescription: metaDescription || excerpt,
-        published,
+        status: postStatus,
         categoryIds: selectedCategoryIds,
         tags: tagsInput,
       };
@@ -711,7 +709,6 @@ export function BlogPostEditor({
     if (!actionReview?.actionId) return;
     setIsProcessingAction(true);
     try {
-      const isPub = targetStatus === "PUBLISHED";
       const payload = decision === "APPROVE" ? {
         title: title.trim(),
         slug: slug.trim() || generateSlug(title),
@@ -721,7 +718,6 @@ export function BlogPostEditor({
         metaTitle: metaTitle || title,
         metaDescription: metaDescription || excerpt,
         status: targetStatus,
-        published: isPub,
         categoryIds: selectedCategoryIds,
         tags: tagsInput,
       } : undefined;
@@ -761,7 +757,6 @@ export function BlogPostEditor({
     }
 
     const effectiveStatus = targetStatus !== undefined ? targetStatus : postStatus;
-    const isPub = effectiveStatus === "PUBLISHED";
 
     const payload = {
       title: title.trim(),
@@ -772,7 +767,6 @@ export function BlogPostEditor({
       metaTitle: metaTitle || title,
       metaDescription: metaDescription || excerpt,
       status: effectiveStatus,
-      published: isPub,
       categoryIds: selectedCategoryIds,
       tags: tagsInput,
     };
@@ -1228,7 +1222,6 @@ export function BlogPostEditor({
                     type="button"
                     onClick={() => {
                       setPostStatus("DRAFT");
-                      setPublished(false);
                     }}
                     className={`py-1.5 px-2 rounded-md font-medium transition-all ${
                       postStatus === "DRAFT"
@@ -1242,7 +1235,6 @@ export function BlogPostEditor({
                     type="button"
                     onClick={() => {
                       setPostStatus("PREVIEW");
-                      setPublished(false);
                     }}
                     className={`py-1.5 px-2 rounded-md font-medium transition-all flex items-center justify-center gap-1 ${
                       postStatus === "PREVIEW"
@@ -1257,7 +1249,6 @@ export function BlogPostEditor({
                     type="button"
                     onClick={() => {
                       setPostStatus("PUBLISHED");
-                      setPublished(true);
                     }}
                     className={`py-1.5 px-2 rounded-md font-medium transition-all ${
                       postStatus === "PUBLISHED"

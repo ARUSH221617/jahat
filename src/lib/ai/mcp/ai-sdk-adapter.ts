@@ -40,7 +40,7 @@ export async function getMcpAiTools(): Promise<Record<string, any>> {
           // Create dynamic Vercel AI SDK Tool
           mcpAiTools[sanitizedToolName] = tool({
             description: `[MCP: ${server.name}] ${t.description || t.name}`,
-            parameters: z.object({}).passthrough(),
+            inputSchema: z.object({}).passthrough(),
             execute: async (args: any) => {
               return await client.callTool(t.name, args);
             },

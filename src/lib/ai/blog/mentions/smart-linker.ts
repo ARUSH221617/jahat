@@ -157,7 +157,7 @@ export async function placeSmartMentions(
       take: 12,
     }),
     db.post.findMany({
-      where: { published: true },
+      where: { status: "PUBLISHED" },
       select: { id: true, title: true, slug: true, excerpt: true, metaTitle: true },
       orderBy: { createdAt: "desc" },
       take: 50,

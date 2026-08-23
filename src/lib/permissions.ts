@@ -128,7 +128,12 @@ export async function hasPermission(
   permission: PermissionKey
 ): Promise<boolean> {
   const upper = role.toUpperCase();
-  if (upper === "ADMIN") return true;
+  if (upper === "ADMIN") {
+    if (permission === "blog.needsApproval" || permission === "media.requestApproval") {
+      return false;
+    }
+    return true;
+  }
   const perms = await getPermissions();
   return perms[upper]?.[permission] ?? false;
 }

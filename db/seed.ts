@@ -365,7 +365,7 @@ async function main() {
       excerpt: "بررسی اهمیت تسلط بر ورد، اکسل و پاورپوینت در دوران تحصیل و آمادگی برای ورود به بازار کار.",
       content: "<h2>مقدمه‌ای بر مهارت‌های اداری</h2><p>امروزه تسلط بر ابزارهای اداری نظیر ورد و اکسل دیگر یک مزیت نیست، بلکه یک ضرورت است...</p>",
       authorId: instructor1.id,
-      published: true,
+      status: "PUBLISHED",
       publishedAt: new Date(),
       categories: { connect: [{ id: categories[0].id }] },
       tags: { connect: [{ id: tags[0].id }] },

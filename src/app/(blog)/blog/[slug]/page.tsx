@@ -59,7 +59,6 @@ async function getPreviewActionPost(actionId?: string, rawSlug?: string) {
         featuredImage: data.featuredImage || data.imageUrl || null,
         metaTitle: data.metaTitle || data.title,
         metaDescription: data.metaDescription || data.excerpt,
-        published: false,
         status: "PREVIEW" as const,
         publishedAt: postAction.createdAt,
         updatedAt: postAction.updatedAt,
@@ -101,7 +100,6 @@ async function getPreviewActionPost(actionId?: string, rawSlug?: string) {
         featuredImage: data.featuredImage || data.imageUrl || null,
         metaTitle: data.metaTitle || data.title,
         metaDescription: data.metaDescription || data.excerpt,
-        published: false,
         status: "PREVIEW" as const,
         publishedAt: postAction.createdAt,
         updatedAt: postAction.updatedAt,
@@ -140,7 +138,7 @@ export async function generateMetadata({
   }
 
   const isVisible =
-    post && (post.published || (post.status === "PREVIEW" && canSeePreview));
+    post && (post.status === "PUBLISHED" || (post.status === "PREVIEW" && canSeePreview));
 
   if (!post || !isVisible) {
     return { title: "مطلب یافت نشد" };
@@ -180,13 +178,13 @@ export default async function BlogPostPage({ params, searchParams }: PageProps) 
   }
 
   const isVisible =
-    post && (post.published || (post.status === "PREVIEW" && canSeePreview));
+    post && (post.status === "PUBLISHED" || (post.status === "PREVIEW" && canSeePreview));
 
   if (!post || !isVisible) {
     notFound();
   }
 
-  const isPreview = post.status === "PREVIEW" || (!post.published && canSeePreview);
+  const isPreview = post.status === "PREVIEW" || (post.status !== "PUBLISHED" && canSeePreview);
 
   // JSON-LD structured data
   const jsonLd = {

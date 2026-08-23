@@ -6,25 +6,25 @@ import { generateImage } from "@/lib/ai/generate-image";
 
 const checkAdmin = async () => {
   const session = await auth();
-  if (!session?.user || session.user.role !== "admin") {
+  if (!session?.user?.id || session.user.role !== "admin") {
     throw new Error("Unauthorized: Admin access required");
   }
-  return session;
+  return session as typeof session & { user: NonNullable<(typeof session)["user"]> & { id: string } };
 };
 
 // Post (Blog)
 export const createPost = tool({
   description: "Create a new blog post. Requires admin privileges.",
-  parameters: z.object({
+  inputSchema: z.object({
     title: z.string(),
     slug: z.string(),
     content: z.string(),
     excerpt: z.string().optional(),
     featuredImagePrompt: z.string().optional(),
     featuredImageUrl: z.string().optional(),
-    published: z.boolean().default(false),
+    status: z.enum(["DRAFT", "PREVIEW", "PUBLISHED"]).default("DRAFT"),
   }),
-  execute: async ({ title, slug, content, excerpt, featuredImagePrompt, featuredImageUrl, published }) => {
+  execute: async ({ title, slug, content, excerpt, featuredImagePrompt, featuredImageUrl, status }) => {
     const session = await checkAdmin();
 
     let featuredImage = featuredImageUrl || null;
@@ -36,6 +36,8 @@ export const createPost = tool({
         }
     }
 
+    const isPublished = status === "PUBLISHED";
+
     try {
         const post = await db.post.create({
             data: {
@@ -44,9 +46,9 @@ export const createPost = tool({
                 content,
                 excerpt,
                 featuredImage,
-                published,
+                status,
                 authorId: session.user.id,
-                publishedAt: published ? new Date() : null,
+                publishedAt: isPublished ? new Date() : null,
             }
         });
         return { success: true, post };
@@ -58,24 +60,24 @@ export const createPost = tool({
 
 export const updatePost = tool({
     description: "Update a blog post. Requires admin privileges.",
-    parameters: z.object({
+    inputSchema: z.object({
       id: z.string(),
       title: z.string().optional(),
       content: z.string().optional(),
       excerpt: z.string().optional(),
-      published: z.boolean().optional(),
+      status: z.enum(["DRAFT", "PREVIEW", "PUBLISHED"]).optional(),
       featuredImagePrompt: z.string().optional(),
       featuredImageUrl: z.string().optional(),
     }),
-    execute: async ({ id, title, content, excerpt, published, featuredImagePrompt, featuredImageUrl }) => {
+    execute: async ({ id, title, content, excerpt, status, featuredImagePrompt, featuredImageUrl }) => {
       await checkAdmin();
       const data: any = {};
       if (title) data.title = title;
       if (content) data.content = content;
       if (excerpt) data.excerpt = excerpt;
-      if (published !== undefined) {
-          data.published = published;
-          if (published) data.publishedAt = new Date();
+      if (status !== undefined) {
+          data.status = status;
+          if (status === "PUBLISHED") data.publishedAt = new Date();
       }
 
       if (featuredImageUrl) {
@@ -97,7 +99,7 @@ export const updatePost = tool({
 
 export const readPosts = tool({
     description: "List blog posts. Requires admin privileges.",
-    parameters: z.object({
+    inputSchema: z.object({
       query: z.string().optional(),
       limit: z.number().default(10),
     }),
@@ -118,7 +120,7 @@ export const readPosts = tool({
 // Testimonials
 export const createTestimonial = tool({
     description: "Create a testimonial. Requires admin privileges.",
-    parameters: z.object({
+    inputSchema: z.object({
         name: z.string(),
         role: z.string(),
         content: z.string(),
@@ -147,7 +149,7 @@ export const createTestimonial = tool({
 
 export const readTestimonials = tool({
     description: "List testimonials.",
-    parameters: z.object({ limit: z.number().default(10) }),
+    inputSchema: z.object({ limit: z.number().default(10) }),
     execute: async ({ limit }) => {
         await checkAdmin();
         const testimonials = await db.testimonial.findMany({ take: limit, orderBy: { createdAt: "desc" } });
@@ -159,7 +161,7 @@ export const readTestimonials = tool({
 // Contacts
 export const readContacts = tool({
     description: "Read contact form submissions.",
-    parameters: z.object({ limit: z.number().default(10) }),
+    inputSchema: z.object({ limit: z.number().default(10) }),
     execute: async ({ limit }) => {
         await checkAdmin();
         const contacts = await db.contact.findMany({ take: limit, orderBy: { createdAt: "desc" } });

@@ -9,7 +9,7 @@ export async function GET(request: NextRequest) {
     const category = searchParams.get("category") || undefined;
 
     const where: any = {
-      published: true,
+      status: "PUBLISHED",
     };
 
     if (category) {

@@ -108,7 +108,7 @@ jest.mock("@/lib/db", () => ({
             title: "چگونه در ریاضی پیشرفت کنیم؟",
             slug: "how-to-improve-in-math",
             excerpt: "راهنمای عملی ارتقای نمره ریاضی",
-            published: true,
+            status: "PUBLISHED",
           },
         ];
         if (args?.where?.slug?.in) {

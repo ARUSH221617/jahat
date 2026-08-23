@@ -178,7 +178,7 @@ describe("Admin Blog Action Review - PATCH & POST", () => {
             title: "Final Reviewed Title",
             content: "Final Polished Content",
             slug: "final-reviewed-title",
-            published: true,
+            status: "PUBLISHED",
           }),
         })
       );

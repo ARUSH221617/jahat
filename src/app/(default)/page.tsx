@@ -84,7 +84,7 @@ export default async function HomePage() {
 
     // 2. Published Posts
     db.post.findMany({
-      where: { published: true },
+      where: { status: "PUBLISHED" },
       take: 3,
       orderBy: { publishedAt: "desc" },
       include: {

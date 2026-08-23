@@ -76,8 +76,8 @@ export default async function BlogPage({
 
   // Build the where clause
   const baseVisibility = canSeePreview
-    ? { OR: [{ published: true }, { status: "PREVIEW" }] }
-    : { published: true };
+    ? { status: { in: ["PUBLISHED", "PREVIEW"] } }
+    : { status: "PUBLISHED" };
 
   const andFilters: any[] = [baseVisibility];
 

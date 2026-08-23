@@ -22,6 +22,15 @@ export const blogFields: FieldDefinition[] = [
   },
   { name: "tags", label: "برچسب‌ها (با کاما جدا کنید)", type: "text", placeholder: "نکست جی اس، ری‌اکت، سئو" },
   { name: "metaTitle", label: "عنوان متاتگ سئو (Meta Title)", type: "text", gridCols: 2, placeholder: "عنوان بهینه برای موتورهای جستجو" },
-  { name: "metaDescription", label: "توضیحات متاتگ سئو (Meta Description)", type: "textarea", gridCols: 2, placeholder: "توضیحات متاتگ برای گوگل (۱۲–۱۶۰ کاراکتر)" },
-  { name: "published", label: "وضعیت انتشار عمومی", type: "switch", placeholder: "انتشار فوری" },
+  {
+    name: "status",
+    label: "وضعیت انتشار",
+    type: "select",
+    options: [
+      { label: "پیش‌نویس (DRAFT)", value: "DRAFT" },
+      { label: "پیش‌نمایش (PREVIEW)", value: "PREVIEW" },
+      { label: "منتشر شده (PUBLISHED)", value: "PUBLISHED" },
+    ],
+    defaultValue: "DRAFT",
+  },
 ];

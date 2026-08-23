@@ -3,6 +3,7 @@ import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { tool } from "ai";
 import { normalizeUserRole } from "@/lib/validations";
+import type { UserRole } from "@prisma/client";
 
 const checkAdmin = async () => {
   const session = await auth();
@@ -15,7 +16,7 @@ const checkAdmin = async () => {
 // Users
 export const createUser = tool({
   description: "Create a new user. Requires admin privileges.",
-  parameters: z.object({
+  inputSchema: z.object({
     name: z.string().optional(),
     mobile: z.string().min(1),
     role: z.enum(["user", "admin", "writer", "agent"]).default("user"),
@@ -30,7 +31,7 @@ export const createUser = tool({
       data: {
         name,
         mobile,
-        role: normalizeUserRole(role),
+        role: normalizeUserRole(role) as UserRole,
       },
     });
     return { success: true, user: { id: user.id, mobile: user.mobile, name: user.name, role: user.role } };
@@ -39,7 +40,7 @@ export const createUser = tool({
 
 export const updateUser = tool({
   description: "Update an existing user. Requires admin privileges.",
-  parameters: z.object({
+  inputSchema: z.object({
     id: z.string(),
     name: z.string().optional(),
     mobile: z.string().min(1).optional(),
@@ -50,7 +51,7 @@ export const updateUser = tool({
     const data: any = {};
     if (name) data.name = name;
     if (mobile) data.mobile = mobile;
-    if (role) data.role = normalizeUserRole(role);
+    if (role) data.role = normalizeUserRole(role) as UserRole;
 
     try {
         const user = await db.user.update({
@@ -66,7 +67,7 @@ export const updateUser = tool({
 
 export const readUsers = tool({
   description: "List users with optional filtering. Requires admin privileges.",
-  parameters: z.object({
+  inputSchema: z.object({
     query: z.string().optional().describe("Search by name or mobile"),
     role: z.enum(["user", "admin", "writer", "agent"]).optional(),
     limit: z.number().default(10),
@@ -81,7 +82,7 @@ export const readUsers = tool({
       ];
     }
     if (role) {
-      where.role = normalizeUserRole(role);
+      where.role = normalizeUserRole(role) as UserRole;
     }
 
     const users = await db.user.findMany({

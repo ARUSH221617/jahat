@@ -90,6 +90,8 @@ export interface FieldDefinition {
   visibleWhen?: (formData: Record<string, any>) => boolean;
   /** Whether this field is disabled (read-only) */
   disabled?: boolean;
+  /** Optional initial default value for the field when creating a new record */
+  defaultValue?: any;
 }
 
 interface DynamicFormProps {
@@ -369,7 +371,9 @@ export function DynamicForm({
     const manualSlugs: Record<string, boolean> = {};
 
     fields.forEach((field) => {
-      if (field.type === "switch") {
+      if (field.defaultValue !== undefined) {
+        defaultData[field.name] = field.defaultValue;
+      } else if (field.type === "switch") {
         defaultData[field.name] = false;
       } else if (field.type === "number") {
         defaultData[field.name] = "";
@@ -409,9 +413,11 @@ export function DynamicForm({
         defaultData[field.name] =
           val !== undefined && val !== null
             ? val
-            : field.type === "relation-badges"
-              ? []
-              : "";
+            : field.defaultValue !== undefined
+              ? field.defaultValue
+              : field.type === "relation-badges"
+                ? []
+                : "";
         if (field.type === "slug" && val) {
           manualSlugs[field.name] = true;
         }

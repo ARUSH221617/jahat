@@ -88,7 +88,7 @@ export async function guardAgainst404Links(
       ? db.post.findMany({
           where: {
             slug: { in: Array.from(blogSlugs) },
-            published: true,
+            status: "PUBLISHED",
           },
           select: { slug: true },
         })
