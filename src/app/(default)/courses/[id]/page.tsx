@@ -533,6 +533,17 @@ export default function CourseDetailsPage() {
 
   const mediaList: MediaItem[] = [];
 
+  // 1. Featured Course Image (shown by default on page load)
+  if (course.thumbnail) {
+    mediaList.push({
+      type: "image",
+      src: course.thumbnail,
+      title: "تصویر شاخص دوره",
+      label: "تصویر شاخص",
+    });
+  }
+
+  // 2. Course Intro Video (if exists)
   if (hasVideo) {
     mediaList.push({
       type: "video",
@@ -544,7 +555,7 @@ export default function CourseDetailsPage() {
     });
   }
 
-  // Include free preview lesson videos in the hero gallery
+  // 3. Free Preview Lesson Videos
   chapters.forEach((chapter: Chapter) => {
     chapter.lessons?.forEach((lesson: Lesson) => {
       const videoSrc = (lesson.mediaAsset?.hlsMasterUrl || lesson.videoUrl || "").trim();
@@ -570,22 +581,16 @@ export default function CourseDetailsPage() {
     });
   });
 
-  if (course.thumbnail && !gallery.includes(course.thumbnail)) {
-    mediaList.push({
-      type: "image",
-      src: course.thumbnail,
-      title: "تصویر شاخص دوره",
-      label: "تصویر کاور",
-    });
-  }
-
+  // 4. Additional Gallery Images
   gallery.forEach((img: string, idx: number) => {
-    mediaList.push({
-      type: "image",
-      src: img,
-      title: `تصویر شماره ${idx + 1}`,
-      label: `تصویر ${idx + 1}`,
-    });
+    if (img !== course.thumbnail) {
+      mediaList.push({
+        type: "image",
+        src: img,
+        title: `تصویر شماره ${idx + 1}`,
+        label: `تصویر ${idx + 1}`,
+      });
+    }
   });
 
   const hasMedia = mediaList.length > 0;
