@@ -146,15 +146,8 @@ export function Sidebar({ className, isCollapsed = false, toggleCollapse }: Side
           label: "وبلاگ و مقالات",
           icon: BookOpen,
           href: "/admin/blog",
-          active: pathname === "/admin/blog" || pathname.startsWith("/admin/blog/new") || !!pathname.match(/^\/admin\/blog\/[^/]+\/edit$/),
+          active: pathname.startsWith("/admin/blog"),
           perm: "blog.create",
-        },
-        {
-          label: "درخواست‌های انتشار",
-          icon: BookOpen,
-          href: "/admin/blog/actions",
-          active: pathname.startsWith("/admin/blog/actions"),
-          perm: "blog.approveActions",
         },
         {
           label: "کتابخانه رسانه‌ها",

@@ -720,7 +720,7 @@ export function BlogPostEditor({
 
       if (res.ok) {
         toast.success(decision === "APPROVE" ? "درخواست با موفقیت تایید و منتشر شد" : "درخواست رد شد");
-        router.push("/admin/blog/actions");
+        router.push("/admin/blog?tab=actions");
       } else {
         const errText = await res.text();
         toast.error(errText || "خطا در پردازش درخواست");
@@ -991,7 +991,7 @@ export function BlogPostEditor({
 
           <Button
             variant="outline"
-            onClick={() => router.push(actionReview ? "/admin/blog/actions" : "/admin/blog")}
+            onClick={() => router.push(actionReview ? "/admin/blog?tab=actions" : "/admin/blog")}
             disabled={isPending || isSavingActionDraft || isProcessingAction}
           >
             انصراف

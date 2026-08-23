@@ -1,24 +1,35 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { DataTable } from "@/components/admin/data-table";
 import { toast } from "sonner";
 import { getBlogColumns, BlogPost } from "./columns";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { FileText, Send, Check, X, Eye } from "lucide-react";
 import useSWR from "swr";
 
 const fetcher = (url: string) => fetch(url).then((r) => r.json());
 
 export default function BlogAdminPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const activeTab = searchParams.get("tab") === "actions" ? "actions" : "posts";
+
   const [refreshTrigger, setRefreshTrigger] = useState(0);
+  const [processingAction, setProcessingAction] = useState<{
+    id: string;
+    action: "APPROVE" | "REJECT";
+  } | null>(null);
 
   const { data: permData } = useSWR("/api/permissions", fetcher, {
     revalidateOnFocus: false,
   });
   const perms: Record<string, boolean> = permData?.permissions || {};
 
-  const { data: actionsData } = useSWR(
+  const { data: actionsData, mutate: mutateActions } = useSWR(
     "/api/admin/blog/actions?limit=50",
     fetcher,
     { refreshInterval: 5000 }
@@ -38,7 +49,7 @@ export default function BlogAdminPage() {
     search: string;
   }) => {
     const response = await fetch(
-      `/api/admin/blog?page=${page}&limit=${limit}&search=${search}`,
+      `/api/admin/blog?page=${page}&limit=${limit}&search=${encodeURIComponent(search)}`,
     );
     if (!response.ok) {
       throw new Error("Failed to fetch posts");
@@ -46,6 +57,28 @@ export default function BlogAdminPage() {
     const data = await response.json();
     return {
       data: data.posts,
+      pagination: data.pagination,
+    };
+  };
+
+  const fetchActions = async ({
+    page,
+    limit,
+    search,
+  }: {
+    page: number;
+    limit: number;
+    search: string;
+  }) => {
+    const url =
+      `/api/admin/blog/actions?page=${page}&limit=${limit}&search=${encodeURIComponent(search)}`;
+    const response = await fetch(url);
+    if (!response.ok) {
+      throw new Error("Failed to fetch actions");
+    }
+    const data = await response.json();
+    return {
+      data: data.actions,
       pagination: data.pagination,
     };
   };
@@ -80,55 +113,220 @@ export default function BlogAdminPage() {
     }
   };
 
+  const handleAction = async (id: string, action: "APPROVE" | "REJECT") => {
+    setProcessingAction({ id, action });
+    try {
+      const response = await fetch(`/api/admin/blog/actions/${id}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action }),
+      });
+
+      if (response.ok) {
+        toast.success(
+          action === "APPROVE"
+            ? "درخواست با موفقیت تایید و اعمال شد"
+            : "درخواست رد شد",
+        );
+        mutateActions();
+        setRefreshTrigger((prev) => prev + 1);
+      } else {
+        const result = await response.text();
+        toast.error(result || "خطا در پردازش عملیات");
+      }
+    } catch (error) {
+      console.error("Error processing action:", error);
+      toast.error("خطایی رخ داد");
+    } finally {
+      setProcessingAction(null);
+    }
+  };
+
   const canDelete = perms["blog.delete"] === true;
   const canCreate = perms["blog.create"] !== false;
   const canEdit = perms["blog.edit"] !== false;
 
-  const columns = getBlogColumns(
+  const postColumns = getBlogColumns(
     canEdit ? handleEditPost : () => {},
     handleDeletePost
   );
 
-  return (
-    <div className="p-4 md:p-6 space-y-6">
-      {pendingActions.length > 0 && (
-        <div className="bg-amber-50/50 border border-amber-200 rounded-xl p-4 dark:bg-amber-950/20 dark:border-amber-900/50" dir="rtl">
-          <h3 className="text-sm font-bold text-amber-800 dark:text-amber-300 mb-3 flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full bg-amber-500 animate-pulse" />
-            نوشته‌های در انتظار تایید مدیریت
-          </h3>
-          <div className="space-y-2">
-            {pendingActions.map((action: any) => {
-              const postData = action.data as any || {};
-              return (
-                <div key={action.id} className="flex justify-between items-center bg-white dark:bg-slate-900 p-3 rounded-lg border text-sm">
-                  <div className="text-right">
-                    <span className="font-semibold text-slate-800 dark:text-slate-200 block">{postData.title}</span>
-                    <span className="text-xs text-slate-400 block mt-0.5">
-                      نوع درخواست: {action.action === "CREATE" ? "ایجاد نوشته جدید" : "ویرایش نوشته"} | تاریخ ثبت: {new Date(action.createdAt).toLocaleDateString("fa-IR")}
-                    </span>
-                  </div>
-                  <span className="px-2.5 py-0.5 text-xs font-semibold bg-amber-100 text-amber-800 rounded-full dark:bg-amber-950 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
-                    در انتظار تایید
-                  </span>
-                </div>
-              );
-            })}
+  const actionColumns = [
+    {
+      key: "user_name",
+      title: "نویسنده / مبدا",
+      render: (item: any) => {
+        const isAi = item?.data?.isAiGenerated;
+        return (
+          <div className="flex items-center gap-2">
+            <span className="font-medium text-sm">{item?.user?.name || "ناشناس"}</span>
+            {isAi && (
+              <Badge variant="outline" className="text-[11px] font-semibold bg-purple-500/10 text-purple-600 border-purple-500/20">
+                🤖 پلنر AI
+              </Badge>
+            )}
           </div>
-        </div>
-      )}
+        );
+      },
+    },
+    {
+      key: "title",
+      title: "عنوان نوشته",
+      render: (item: any) => (
+        <span className="font-semibold text-xs md:text-sm line-clamp-1">
+          {item?.data?.title || item?.post?.title || "بدون عنوان"}
+        </span>
+      ),
+    },
+    {
+      key: "action",
+      title: "نوع درخواست",
+      render: (item: any) => (
+        <Badge variant="secondary" className="font-mono text-xs">
+          {item.action === "CREATE"
+            ? "ایجاد نوشته"
+            : item.action === "EDIT"
+              ? "ویرایش نوشته"
+              : item.action}
+        </Badge>
+      ),
+    },
+    {
+      key: "status",
+      title: "وضعیت",
+      render: (item: any) => {
+        const statusMap: Record<
+          string,
+          { label: string; className: string }
+        > = {
+          PENDING: { label: "در انتظار بررسی", className: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border-amber-300" },
+          APPROVED: { label: "تایید شده", className: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border-emerald-300" },
+          REJECTED: { label: "رد شده", className: "bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 border-rose-300" },
+        };
+        const s = statusMap[item.status] || {
+          label: item.status,
+          className: "bg-muted text-muted-foreground",
+        };
+        return (
+          <Badge variant="outline" className={`text-xs px-2 py-0.5 rounded-full font-medium ${s.className}`}>
+            {s.label}
+          </Badge>
+        );
+      },
+    },
+    {
+      key: "createdAt",
+      title: "تاریخ ثبت",
+      className: "hidden md:table-cell",
+      render: (item: any) => (
+        <span className="text-xs text-muted-foreground">
+          {new Date(item.createdAt).toLocaleDateString("fa-IR")}
+        </span>
+      ),
+    },
+    {
+      key: "actions",
+      title: "عملیات",
+      render: (data: any) => {
+        return (
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-7 text-xs gap-1"
+              onClick={() => {
+                router.push(`/admin/blog/actions/${data.id}/review`);
+              }}
+            >
+              <Eye className="w-3.5 h-3.5" />
+              بررسی در ادیتور
+            </Button>
+            {data.status === "PENDING" && (
+              <>
+                <Button
+                  size="sm"
+                  className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700 text-white gap-1"
+                  onClick={() => handleAction(data.id, "APPROVE")}
+                  loading={processingAction?.id === data.id && processingAction?.action === "APPROVE"}
+                  disabled={Boolean(processingAction)}
+                >
+                  <Check className="w-3.5 h-3.5" />
+                  تایید
+                </Button>
+                <Button
+                  size="sm"
+                  variant="destructive"
+                  className="h-7 text-xs gap-1"
+                  onClick={() => handleAction(data.id, "REJECT")}
+                  loading={processingAction?.id === data.id && processingAction?.action === "REJECT"}
+                  disabled={Boolean(processingAction)}
+                >
+                  <X className="w-3.5 h-3.5" />
+                  رد
+                </Button>
+              </>
+            )}
+          </div>
+        );
+      },
+    },
+  ];
 
-      <DataTable
-        key={refreshTrigger}
-        title="وبلاگ و مقالات"
-        columns={columns}
-        fetchData={fetchPosts}
-        onAdd={canCreate ? handleAddPost : undefined}
-        onEdit={canEdit ? handleEditPost : undefined}
-        onDelete={canDelete ? handleDeletePost : undefined}
-        addButtonLabel="افزودن نوشته جدید"
-        searchPlaceholder="جستجوی مقالات..."
-      />
+  return (
+    <div className="p-4 md:p-6 space-y-4">
+      <Tabs
+        value={activeTab}
+        onValueChange={(val) => {
+          const url = val === "actions" ? "/admin/blog?tab=actions" : "/admin/blog";
+          router.replace(url);
+        }}
+        className="space-y-4"
+      >
+        <div className="flex items-center justify-between">
+          <TabsList className="grid grid-cols-2 w-full sm:w-80 h-10">
+            <TabsTrigger value="posts" className="gap-2 text-xs font-semibold">
+              <FileText className="w-4 h-4" />
+              مقالات وبلاگ
+            </TabsTrigger>
+            <TabsTrigger value="actions" className="gap-2 text-xs font-semibold">
+              <Send className="w-4 h-4" />
+              درخواست‌های انتشار
+              {pendingActions.length > 0 && (
+                <Badge
+                  variant="default"
+                  className="h-5 px-1.5 text-[10px] bg-amber-500 text-white hover:bg-amber-600"
+                >
+                  {pendingActions.length}
+                </Badge>
+              )}
+            </TabsTrigger>
+          </TabsList>
+        </div>
+
+        <TabsContent value="posts" className="m-0 space-y-4">
+          <DataTable
+            key={`posts-${refreshTrigger}`}
+            title="مدیریت مقالات وبلاگ"
+            columns={postColumns}
+            fetchData={fetchPosts}
+            onAdd={canCreate ? handleAddPost : undefined}
+            onEdit={canEdit ? handleEditPost : undefined}
+            onDelete={canDelete ? handleDeletePost : undefined}
+            addButtonLabel="افزودن نوشته جدید"
+            searchPlaceholder="جستجوی در عنوان مقالات..."
+          />
+        </TabsContent>
+
+        <TabsContent value="actions" className="m-0 space-y-4">
+          <DataTable
+            key={`actions-${refreshTrigger}`}
+            title="درخواست‌های انتشار و بازبینی مقالات"
+            columns={actionColumns}
+            fetchData={fetchActions}
+            searchPlaceholder="جستجو بر اساس نویسنده..."
+          />
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }
