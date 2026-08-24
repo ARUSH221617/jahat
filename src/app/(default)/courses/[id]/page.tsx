@@ -426,7 +426,7 @@ export default function CourseDetailsPage() {
     if (r === "instructor" || r === "teacher")
       return { label: "مدرس", className: "bg-purple-50 text-purple-600" };
     if (r === "student")
-      return { label: "دانشجو", className: "bg-orange-50 text-orange-500" };
+      return { label: "دانش آموز", className: "bg-orange-50 text-orange-500" };
     return { label: "کاربر", className: "bg-emerald-50 text-emerald-600" };
   };
 
@@ -671,7 +671,7 @@ export default function CourseDetailsPage() {
                 ) : null}
                 {course.students ? (
                   <span className="text-xs text-gray-400">
-                    ({course.students.toLocaleString("fa-IR")} دانشجو)
+                    ({course.students.toLocaleString("fa-IR")} دانش آموز)
                   </span>
                 ) : null}
               </div>
@@ -1255,7 +1255,7 @@ export default function CourseDetailsPage() {
                           <div className="flex items-center gap-3">
                             <Users className="h-8 w-8 text-blue-600" />
                             <span className="text-lg font-bold text-slate-900">
-                              تعداد کل دانشجویان
+                              تعداد کل دانش آموزان
                             </span>
                           </div>
                           <div className="text-4xl font-bold text-blue-600">

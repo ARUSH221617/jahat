@@ -137,13 +137,13 @@ export default function CoursesList({
   };
 
   const isFiltered =
-    search || selectedType !== "All" || selectedCategory !== "All" || selectedGrade !== "All";
+    search ||
+    selectedType !== "All" ||
+    selectedCategory !== "All" ||
+    selectedGrade !== "All";
 
   return (
-    <div
-      className="min-h-screen pb-20"
-      dir="rtl"
-    >
+    <div className="min-h-screen pb-20" dir="rtl">
       {/* ── Hero Banner ── */}
       <div className="relative pt-28 overflow-hidden bg-linear-to-l from-primary via-primary/80 to-primary/60 text-white">
         <div className="absolute -top-16 -right-16 w-64 h-64 bg-white/5 rounded-full blur-3xl" />
@@ -243,7 +243,9 @@ export default function CoursesList({
             <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
               <div className="px-5 py-4 border-b border-slate-50 flex items-center gap-2">
                 <GraduationCap className="h-4 w-4 text-primary" />
-                <h3 className="font-bold text-slate-800 text-sm">پایه تحصیلی</h3>
+                <h3 className="font-bold text-slate-800 text-sm">
+                  پایه تحصیلی
+                </h3>
               </div>
               <div className="p-3 space-y-1">
                 <FilterLink
@@ -259,9 +261,6 @@ export default function CoursesList({
                   { id: "grade-7", label: "پایه هفتم" },
                   { id: "grade-8", label: "پایه هشتم" },
                   { id: "grade-9", label: "پایه نهم" },
-                  { id: "grade-10", label: "پایه دهم" },
-                  { id: "grade-11", label: "پایه یازدهم" },
-                  { id: "grade-12", label: "پایه دوازدهم" },
                 ].map((g) => (
                   <FilterLink
                     key={g.id}
@@ -278,7 +277,8 @@ export default function CoursesList({
             </div>
 
             {/* Stats card */}
-            <div className="bg-linear-to-br from-primary to-primary/80 rounded-2xl p-5 text-white space-y-4">
+            {/* TODO: first add all courses */}
+            {/* <div className="bg-linear-to-br from-primary to-primary/80 rounded-2xl p-5 text-white space-y-4">
               <p className="text-xs font-semibold text-blue-200">
                 آمار دوره‌ها
               </p>
@@ -297,7 +297,7 @@ export default function CoursesList({
               <p className="text-xs text-blue-100 leading-relaxed">
                 بهترین دوره‌های آموزشی برای پیشرفت شما
               </p>
-            </div>
+            </div> */}
           </aside>
 
           {/* ── Courses Grid ── */}
@@ -351,25 +351,41 @@ export default function CoursesList({
                     const discountPercent = item.discountPercent;
 
                     const hasDiscount =
-                      (discountPrice !== undefined && discountPrice !== null && discountPrice > 0 && discountPrice < price) ||
-                      (discountPercent !== undefined && discountPercent !== null && discountPercent > 0 && discountPercent < 100);
+                      (discountPrice !== undefined &&
+                        discountPrice !== null &&
+                        discountPrice > 0 &&
+                        discountPrice < price) ||
+                      (discountPercent !== undefined &&
+                        discountPercent !== null &&
+                        discountPercent > 0 &&
+                        discountPercent < 100);
 
                     const effectiveFinalPrice = hasDiscount
-                      ? (discountPrice && discountPrice > 0 ? discountPrice : Math.round(price * (1 - (discountPercent || 0) / 100)))
+                      ? discountPrice && discountPrice > 0
+                        ? discountPrice
+                        : Math.round(price * (1 - (discountPercent || 0) / 100))
                       : price;
 
-                    const displayBasePrice = isIrt ? Math.floor(price / 10) : price;
-                    const displayFinalPrice = isIrt ? Math.floor(effectiveFinalPrice / 10) : effectiveFinalPrice;
+                    const displayBasePrice = isIrt
+                      ? Math.floor(price / 10)
+                      : price;
+                    const displayFinalPrice = isIrt
+                      ? Math.floor(effectiveFinalPrice / 10)
+                      : effectiveFinalPrice;
                     const calculatedDiscountPercent = hasDiscount
-                      ? (discountPercent || Math.round(((price - effectiveFinalPrice) / price) * 100))
+                      ? discountPercent ||
+                        Math.round(
+                          ((price - effectiveFinalPrice) / price) * 100,
+                        )
                       : null;
 
-                    const typeLabel = {
-                      COURSE: "دوره",
-                      BOOK: "کتاب",
-                      PODCAST: "پادکست",
-                      BUNDLE: "پکیج",
-                    }[item.type] || item.type;
+                    const typeLabel =
+                      {
+                        COURSE: "دوره",
+                        BOOK: "کتاب",
+                        PODCAST: "پادکست",
+                        BUNDLE: "پکیج",
+                      }[item.type] || item.type;
                     const href =
                       item.type === "COURSE"
                         ? `/courses/${item.slug || item.id}`
@@ -417,7 +433,10 @@ export default function CoursesList({
                           {hasDiscount && calculatedDiscountPercent ? (
                             <div className="absolute top-3 left-3">
                               <span className="inline-flex items-center text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-rose-500 text-white shadow-sm">
-                                ٪{calculatedDiscountPercent.toLocaleString("fa-IR")}
+                                ٪
+                                {calculatedDiscountPercent.toLocaleString(
+                                  "fa-IR",
+                                )}
                               </span>
                             </div>
                           ) : null}
@@ -434,12 +453,14 @@ export default function CoursesList({
                                   {displayBasePrice.toLocaleString("fa-IR")}
                                 </span>
                                 <span className="text-[11px] font-extrabold text-rose-600 leading-tight">
-                                  {displayFinalPrice.toLocaleString("fa-IR")} {unit}
+                                  {displayFinalPrice.toLocaleString("fa-IR")}{" "}
+                                  {unit}
                                 </span>
                               </div>
                             ) : (
                               <span className="inline-flex items-center text-[11px] font-bold px-2.5 py-1 rounded-full bg-white/90 text-slate-800 shadow-sm border">
-                                {displayBasePrice.toLocaleString("fa-IR")} {unit}
+                                {displayBasePrice.toLocaleString("fa-IR")}{" "}
+                                {unit}
                               </span>
                             )}
                           </div>
@@ -480,18 +501,30 @@ export default function CoursesList({
                           </div>
 
                           {/* Rating */}
-                          <div className="flex items-center gap-1">
-                            {Array.from({ length: 5 }).map((_, i) => (
-                              <Star
-                                key={i}
-                                className={`h-3 w-3 ${i < Math.round(item.rating || 0) ? "fill-amber-400 text-amber-400" : "text-slate-200"}`}
-                              />
-                            ))}
-                            <span className="text-[10px] text-slate-500 mr-1">
-                              {item.rating?.toFixed(1)} · {item.students}{" "}
-                              دانشجو
-                            </span>
-                          </div>
+                          {item.rating != null || item.students != null ? (
+                            <div className="flex items-center gap-1">
+                              {item.rating != null && (
+                                <>
+                                  {Array.from({ length: 5 }).map((_, i) => (
+                                    <Star
+                                      key={i}
+                                      className={`h-3 w-3 ${i < Math.round(item.rating || 0) ? "fill-amber-400 text-amber-400" : "text-slate-200"}`}
+                                    />
+                                  ))}
+                                  <span className="text-[10px] text-slate-500 mr-1">
+                                    {item.rating.toFixed(1)}
+                                  </span>
+                                </>
+                              )}
+                              {item.students != null && (
+                                <span className="text-[10px] text-slate-500">
+                                  {item.rating != null ? " · " : ""}
+                                  {item.students.toLocaleString("fa-IR")}{" "}
+                                  دانش‌آموز
+                                </span>
+                              )}
+                            </div>
+                          ) : null}
 
                           {/* CTA */}
                           <div className="flex items-center justify-between pt-3 border-t border-slate-50">

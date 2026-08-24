@@ -1401,7 +1401,7 @@ export function DynamicForm({
                                   const newTestimonial = {
                                     id: comment.id,
                                     name: comment.user?.name || "کاربر سایت",
-                                    role: comment.user?.role === "admin" ? "مدیر" : comment.user?.role === "student" ? "دانشجو" : "کاربر",
+                                    role: comment.user?.role === "admin" ? "مدیر" : comment.user?.role === "student" ? "دانش آموز" : "کاربر",
                                     content: comment.content,
                                     avatar: comment.user?.avatar || null,
                                     createdAt: comment.createdAt,
