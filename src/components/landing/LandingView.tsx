@@ -289,11 +289,6 @@ function CourseCard({ course }: { course: LandingCourse }) {
                     <span className="text-base font-extrabold text-[#004e75]">
                       {course.price}
                     </span>
-                    {course.discountPercent ? (
-                      <span className="bg-rose-50 text-rose-600 text-[10px] font-bold px-1.5 py-0.5 rounded-md border border-rose-200">
-                        {course.discountPercent.toLocaleString("fa-IR")}٪
-                      </span>
-                    ) : null}
                   </div>
                 </div>
               ) : (
