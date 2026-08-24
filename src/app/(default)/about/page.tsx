@@ -436,17 +436,20 @@ export default function AboutPage() {
               ارزش و فلسفه محوری مؤسسه جهت
             </div>
 
-            <div className="space-y-4">
-              <p className="text-sm sm:text-base font-semibold text-cyan-200 tracking-wider">
-                شعار جاودانه ما:
-              </p>
-              <h2 className="text-3xl sm:text-5xl font-black text-yellow-300 tracking-tight leading-snug font-serif">
-                « النَّجاحُ فِي الصِّدْق »
-              </h2>
-              <p className="text-lg sm:text-xl font-bold text-white/90">
-                (موفقیت در صداقت و راستی است)
-              </p>
-            </div>
+              <div className="space-y-4">
+                <p className="text-sm sm:text-base font-semibold text-cyan-200 tracking-wider">
+                  شعار جاودانه ما:
+                </p>
+                <h2
+                  className="text-3xl sm:text-5xl font-normal text-yellow-300 tracking-tight leading-snug font-quran"
+                  style={{ fontFamily: '"Amiri Quran", "Quran", serif' }}
+                >
+                  « النَّجاحُ فِي الصِّدْق »
+                </h2>
+                <p className="text-lg sm:text-xl font-bold text-white/90">
+                  (موفقیت در صداقت و راستی است)
+                </p>
+              </div>
 
             <div className="h-1 w-20 bg-yellow-400 mx-auto rounded-full" />
 
@@ -842,9 +845,9 @@ export default function AboutPage() {
 
               {/* Call to action mini box */}
               <div className="p-6 rounded-3xl bg-linear-to-br from-blue-50 to-indigo-50 border border-blue-100 space-y-3">
-                <h4 className="text-sm font-black text-[#004e75] flex items-center gap-2">
+                <h4 className="text-sm font-bold text-[#004e75] flex items-center gap-2">
                   <Sparkles className="w-4 h-4 text-amber-500" />
-                  النَّجاحُ فِي الصِّدْق
+                  <span className="font-quran text-base">« النَّجاحُ فِي الصِّدْق »</span>
                 </h4>
                 <p className="text-xs text-slate-600 leading-relaxed font-medium">
                   صداقت با دانش‌آموز و والدین اصل نخست ماست. با آموزش انیمیشنی و

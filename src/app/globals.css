@@ -55,12 +55,31 @@
   font-display: swap;
 }
 
+@font-face {
+  font-family: "Amiri Quran";
+  src: url("/fonts/quran/AmiriQuran.woff2") format("woff2"),
+       url("/fonts/quran/AmiriQuran-Regular.ttf") format("truetype");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Quran";
+  src: url("/fonts/quran/UthmanTN.woff2") format("woff2"),
+       url("/fonts/quran/Hafs.woff2") format("woff2");
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: "IRANSans", sans-serif;
+  --font-quran: "Amiri Quran", "Quran", "Amiri", "Scheherazade New", serif;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -218,6 +237,10 @@
       transparent 20px,
       black 21px
     );
+  }
+
+  .font-quran {
+    font-family: "Amiri Quran", "Quran", "Amiri", "Scheherazade New", serif !important;
   }
 }
 
