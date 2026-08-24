@@ -25,27 +25,6 @@ export type TaskType =
 
 export type ComplexityLevel = "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
 
-const DEFAULT_TASK_MODEL_MAP: Record<TaskType, string> = {
-  agentic_planner: "ag/gemini-3.7-flash-medium",
-  lightweight_outline: "aval/deepseek-v4-flash",
-  content_expansion: "ag/gemini-3.1-pro",
-  seo_audit: "ag/gemini-3.7-flash-medium",
-  content_visual_enhancer: "ag/gemini-3.7-flash-medium",
-  image_gen: "ag/gemini-3.1-flash-image",
-  search_intent: "ag/gemini-3.7-flash-medium",
-  cannibalization: "aval/deepseek-v4-flash",
-  research: "ag/gemini-3.1-pro",
-  fact_verification: "ag/gemini-3.1-pro",
-  quality_evaluation: "ag/gemini-3.1-pro",
-  semantic_seo: "ag/gemini-3.7-flash-medium",
-  entity_extraction: "aval/deepseek-v4-flash",
-  smart_mention: "ag/gemini-3.7-flash-medium",
-  content_refresh: "ag/gemini-3.7-flash-medium",
-  prompt_evaluation: "ag/gemini-3.1-pro",
-  web_search: "exa/search",
-  web_fetch: "exa/fetch",
-};
-
 // Approximate pricing per 1M tokens in USD
 const MODEL_PRICING: Record<string, { input: number; output: number }> = {
   "ag/gemini-3.7-flash-medium": { input: 0.15, output: 0.6 },
@@ -120,13 +99,21 @@ function assembleSSEStreamToJSON(sseText: string): any {
 }
 
 export async function getClientAndModel(task: TaskType, complexity?: ComplexityLevel) {
-  // Fetch routing config from DB
+  // 1. Fetch routing config from DB for this task
   const routingConfig = await db.modelRoutingConfig.findUnique({
     where: { taskName: task },
   });
 
-  let primaryModel = routingConfig?.primaryModelName || DEFAULT_TASK_MODEL_MAP[task] || "ag/gemini-3.7-flash-medium";
-  let fallbackModels = routingConfig?.fallbackModels || [];
+  if (!routingConfig?.primaryModelName || !routingConfig.primaryModelName.trim()) {
+    throw new Error(
+      `No model configured for task '${task}'. Please configure primary model in Admin Settings (/admin/settings/models).`
+    );
+  }
+
+  let primaryModel = routingConfig.primaryModelName.trim();
+  const fallbackModels = (routingConfig.fallbackModels || []).filter(
+    (m) => typeof m === "string" && m.trim().length > 0
+  );
 
   // Parse config JSON if present (effort, enableThinking, complexityModelMap, etc.)
   let extraConfig: any = {};
@@ -139,17 +126,21 @@ export async function getClientAndModel(task: TaskType, complexity?: ComplexityL
     } catch (e) {}
   }
 
-  // If complexity-based override is defined in config (PRD §35)
+  // If complexity-based override is defined in config
   if (complexity && extraConfig?.complexityModelMap?.[complexity]) {
     primaryModel = extraConfig.complexityModelMap[complexity];
-  } else if (complexity === "CRITICAL" && !primaryModel.includes("pro")) {
-    primaryModel = "ag/gemini-3.1-pro";
   }
 
   const modelCandidates = [primaryModel, ...fallbackModels];
 
-  // Fetch active AI provider from DB
+  // 2. Fetch active AI provider from DB
   const providers = await db.aIProvider.findMany({ where: { isActive: true } });
+  if (!providers || providers.length === 0) {
+    throw new Error(
+      "No active AI provider configured in DB. Please enable an active provider in /admin/settings/models."
+    );
+  }
+
   const activeProvider =
     providers.find((p) => p.name.toLowerCase().includes("9router")) ||
     providers.find((p) => p.name.toLowerCase().includes("liara")) ||
@@ -157,38 +148,21 @@ export async function getClientAndModel(task: TaskType, complexity?: ComplexityL
     providers.find((p) => p.name.toLowerCase().includes("openai")) ||
     providers[0];
 
-  let baseURL = activeProvider?.baseUrl
-    ? activeProvider.baseUrl.replace(/\/+$/, "")
-    : process.env.NINEROUTER_BASE_URL;
+  const baseURL = activeProvider?.baseUrl
+    ? activeProvider.baseUrl.trim().replace(/\/+$/, "")
+    : "";
 
-  let apiKey = activeProvider?.apiKey || process.env.NINEROUTER_API_KEY;
-
-  if (!baseURL && !apiKey) {
-    const openrouterKey =
-      (await getSetting("openrouterApiKey")) ||
-      (await getSetting("OPENROUTER_API_KEY")) ||
-      process.env.OPENROUTER_API_KEY;
-    if (openrouterKey) {
-      baseURL = "https://openrouter.ai/api/v1";
-      apiKey = openrouterKey;
-    } else {
-      const openaiKey =
-        (await getSetting("openaiApiKey")) ||
-        (await getSetting("OPENAI_API_KEY")) ||
-        process.env.OPENAI_API_KEY;
-      if (openaiKey) {
-        baseURL = "https://api.openai.com/v1";
-        apiKey = openaiKey;
-      }
-    }
+  if (!baseURL) {
+    throw new Error(
+      `Active AI provider '${activeProvider.name}' has no base URL configured in /admin/settings/models.`
+    );
   }
 
-  baseURL = baseURL || "http://ai-router.jahatedu.ir/v1";
-  apiKey = apiKey || "dummy";
+  const apiKey = activeProvider?.apiKey ? activeProvider.apiKey.trim() : "";
 
   const client = new OpenAI({
     baseURL,
-    apiKey,
+    apiKey: apiKey || "unspecified",
     fetch: async (url, options) => {
       let modifiedOptions = options;
       if (options && options.body) {

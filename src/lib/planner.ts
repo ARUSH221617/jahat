@@ -560,7 +560,8 @@ CRITICAL MDX WIDGET & SYNTAX RULES:
 3. Admonition Callouts: Use :::tip[Title], :::note[Title], :::info[Title], :::warning[Title] on single lines.
 4. GFM Markdown Tables: Use standard pipes (| Col 1 | Col 2 |).
 5. Checklists: Use interactive task lists (- [ ] item).
-6. NO BACKSLASH ESCAPING: Do NOT backslash-escape brackets, colons, underscores, or equals.`;
+6. NO BACKSLASH ESCAPING: Do NOT backslash-escape brackets, colons, underscores, or equals.
+7. STRICT NO EXTERNAL LINKS: NEVER output any external links (http://, https://, www., or external markdown/HTML links). Only cite tools and concepts as plain text.`;
 
         const expansionPreset = await getPresetPrompt("Content-Expansion", defaultExpansionPrompt);
         const expansionPrompt =

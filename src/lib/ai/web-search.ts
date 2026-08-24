@@ -89,33 +89,22 @@ export function normalize9RouterModel(modelName: string): string {
  * Retrieves base URL and API key from active database AIProvider or environment.
  */
 export async function get9RouterConfig(): Promise<{ baseUrl: string; apiKey: string }> {
-  try {
-    const providers = await db.aIProvider.findMany({ where: { isActive: true } });
-    const activeProvider =
-      providers.find((p) => p.name.toLowerCase().includes("9router")) ||
-      providers.find((p) => p.baseUrl && p.baseUrl.includes("ai-router")) ||
-      providers[0];
-
-    const baseUrl = (
-      activeProvider?.baseUrl ||
-      process.env.NINEROUTER_BASE_URL ||
-      process.env.OPENAI_API_BASE_URL ||
-      "http://ai-router.jahatedu.ir/v1"
-    ).replace(/\/+$/, "");
-
-    const apiKey =
-      activeProvider?.apiKey ||
-      process.env.NINEROUTER_API_KEY ||
-      process.env.OPENAI_API_KEY ||
-      "";
-
-    return { baseUrl, apiKey };
-  } catch (error) {
-    return {
-      baseUrl: (process.env.NINEROUTER_BASE_URL || "http://ai-router.jahatedu.ir/v1").replace(/\/+$/, ""),
-      apiKey: process.env.NINEROUTER_API_KEY || "",
-    };
+  const providers = await db.aIProvider.findMany({ where: { isActive: true } });
+  if (!providers || providers.length === 0) {
+    throw new Error("No active AI provider configured in DB for web search/fetch. Please configure in /admin/settings/models.");
   }
+  const activeProvider =
+    providers.find((p) => p.name.toLowerCase().includes("9router")) ||
+    providers.find((p) => p.baseUrl && p.baseUrl.includes("ai-router")) ||
+    providers[0];
+
+  const baseUrl = (activeProvider?.baseUrl || "").trim().replace(/\/+$/, "");
+  if (!baseUrl) {
+    throw new Error(`Active AI provider '${activeProvider.name}' has no base URL configured.`);
+  }
+
+  const apiKey = (activeProvider?.apiKey || "").trim();
+  return { baseUrl, apiKey };
 }
 
 /**
@@ -124,27 +113,25 @@ export async function get9RouterConfig(): Promise<{ baseUrl: string; apiKey: str
 export async function search9Router(options: SearchOptions): Promise<SearchResponse> {
   const { baseUrl, apiKey } = await get9RouterConfig();
 
-  // Determine candidate models
+  // Determine candidate models strictly from DB configuration
   let modelCandidates: string[] = [];
 
   if (options.model) {
     modelCandidates.push(options.model);
   } else {
-    try {
-      const routingConfig = await db.modelRoutingConfig.findUnique({
-        where: { taskName: "web_search" },
-      });
-      if (routingConfig?.primaryModelName) {
-        modelCandidates.push(routingConfig.primaryModelName);
-      }
-      if (Array.isArray(routingConfig?.fallbackModels)) {
-        modelCandidates.push(...routingConfig.fallbackModels);
-      }
-    } catch (e) {}
+    const routingConfig = await db.modelRoutingConfig.findUnique({
+      where: { taskName: "web_search" },
+    });
+    if (routingConfig?.primaryModelName?.trim()) {
+      modelCandidates.push(routingConfig.primaryModelName.trim());
+    }
+    if (Array.isArray(routingConfig?.fallbackModels)) {
+      modelCandidates.push(...routingConfig.fallbackModels.filter((m) => typeof m === "string" && m.trim().length > 0));
+    }
   }
 
   if (modelCandidates.length === 0) {
-    modelCandidates = ["exa", "tavily", "brave-search", "serper"];
+    throw new Error("No web_search model configured in DB. Please configure task 'web_search' in /admin/settings/models.");
   }
 
   console.log(`[AI Search] Starting search for query: "${options.query}" | Candidate models: ${modelCandidates.join(", ")}`);
@@ -240,27 +227,25 @@ export async function search9Router(options: SearchOptions): Promise<SearchRespo
 export async function fetch9RouterWeb(options: WebFetchOptions): Promise<WebFetchResponse | null> {
   const { baseUrl, apiKey } = await get9RouterConfig();
 
-  // Determine candidate models
+  // Determine candidate models strictly from DB configuration
   let modelCandidates: string[] = [];
 
   if (options.model) {
     modelCandidates.push(options.model);
   } else {
-    try {
-      const routingConfig = await db.modelRoutingConfig.findUnique({
-        where: { taskName: "web_fetch" },
-      });
-      if (routingConfig?.primaryModelName) {
-        modelCandidates.push(routingConfig.primaryModelName);
-      }
-      if (Array.isArray(routingConfig?.fallbackModels)) {
-        modelCandidates.push(...routingConfig.fallbackModels);
-      }
-    } catch (e) {}
+    const routingConfig = await db.modelRoutingConfig.findUnique({
+      where: { taskName: "web_fetch" },
+    });
+    if (routingConfig?.primaryModelName?.trim()) {
+      modelCandidates.push(routingConfig.primaryModelName.trim());
+    }
+    if (Array.isArray(routingConfig?.fallbackModels)) {
+      modelCandidates.push(...routingConfig.fallbackModels.filter((m) => typeof m === "string" && m.trim().length > 0));
+    }
   }
 
   if (modelCandidates.length === 0) {
-    modelCandidates = ["exa", "firecrawl"];
+    throw new Error("No web_fetch model configured in DB. Please configure task 'web_fetch' in /admin/settings/models.");
   }
 
   console.log(`[AI WebFetch] Starting fetch for URL: "${options.url}" | Candidate models: ${modelCandidates.join(", ")}`);

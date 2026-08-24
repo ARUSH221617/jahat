@@ -88,6 +88,24 @@ export interface Testimonial {
   content: string;
   /** URL to the person's avatar image. */
   avatar?: string;
+  /** Status for moderation. */
+  status?: "PENDING" | "APPROVED" | "REJECTED";
+  /** Whether to show this item on the landing page as a student testimonial. */
+  showOnLanding?: boolean;
+  /** Origin entity type. */
+  type?: string;
+  /** Origin entity ID / course ID. */
+  connectId?: string;
+  /** Rating score. */
+  rating?: number | null;
+  /** User details if linked to comment */
+  user?: {
+    id?: string;
+    name?: string | null;
+    avatar?: string | null;
+    role?: string | null;
+    mobile?: string | null;
+  };
   /** ISO timestamp of creation. */
   createdAt: string;
   /** ISO timestamp of last update. */

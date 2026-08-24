@@ -127,13 +127,16 @@ async function getProviderSource() {
       dbProviders.find((p) => p.name.toLowerCase().includes("openai")) ||
       dbProviders[0];
 
-    const baseURL = activeProvider.baseUrl || process.env.NINEROUTER_BASE_URL || "http://ai-router.jahatedu.ir/v1";
-    const apiKey = activeProvider.apiKey || process.env.NINEROUTER_API_KEY || "dummy";
+    const baseURL = activeProvider.baseUrl ? activeProvider.baseUrl.trim().replace(/\/+$/, "") : "";
+    if (!baseURL) {
+      throw new Error(`Active provider '${activeProvider.name}' has no baseUrl configured in /admin/settings/models.`);
+    }
 
+    const apiKey = activeProvider.apiKey ? activeProvider.apiKey.trim() : "";
     return createOpenAICompatibleClient(baseURL, apiKey);
   }
 
-  // 2. Fallback to settings table
+  // 2. Fallback to settings table if configured
   const openrouterKey = (await getSetting("openrouterApiKey")) || (await getSetting("OPENROUTER_API_KEY"));
   const openaiKey = (await getSetting("openaiApiKey")) || (await getSetting("OPENAI_API_KEY"));
 
@@ -145,11 +148,7 @@ async function getProviderSource() {
     return createOpenAICompatibleClient("https://api.openai.com/v1", openaiKey);
   }
 
-  // 3. Fallback to default internal gateway / NineRouter
-  const defaultBaseURL = process.env.NINEROUTER_BASE_URL || process.env.OPENAI_API_BASE_URL || "http://ai-router.jahatedu.ir/v1";
-  const defaultApiKey = process.env.NINEROUTER_API_KEY || process.env.OPENAI_API_KEY || "dummy";
-
-  return createOpenAICompatibleClient(defaultBaseURL, defaultApiKey);
+  throw new Error("No active AI provider configured in DB. Please configure one in /admin/settings/models.");
 }
 
 export const getMyProvider = async () => {
@@ -176,10 +175,13 @@ export const getMyProvider = async () => {
     return acc;
   }, {} as Record<string, string>);
 
-  const defaultModel = "ag/gemini-3.7-flash-medium";
-  const configuredChatModel = chatRoutingConfig?.primaryModelName || settingsMap["agentModel"] || defaultModel;
+  const configuredChatModel = chatRoutingConfig?.primaryModelName || settingsMap["agentModel"];
+  if (!configuredChatModel) {
+    throw new Error("No chat model configured in DB. Please configure task 'chat' in /admin/settings/models.");
+  }
+
   const agentModel = configuredChatModel;
-  const reasoningModel = settingsMap["reasoningModel"] || defaultModel;
+  const reasoningModel = settingsMap["reasoningModel"] || agentModel;
   const titleModel = settingsMap["titleModel"] || agentModel;
   const artifactModel = settingsMap["artifactModel"] || agentModel;
 

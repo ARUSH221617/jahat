@@ -45,7 +45,7 @@ export async function verifyArticleFacts(
   const evidenceContext = input.evidencePack.sources
     .map(
       (s) =>
-        `[Source ID: ${s.id}] Title: ${s.title}, URL: ${s.url}\nEvidence: ${s.snippet}`
+        `[Source ID: ${s.id}] Publisher: ${s.publisher}, Title: ${s.title}\nEvidence: ${s.snippet}`
     )
     .join("\n\n");
 
@@ -62,6 +62,7 @@ VERIFICATION PROTOCOL:
 2. For each claim, check if it is SUPPORTED, PARTIALLY_SUPPORTED, UNVERIFIED, or CONTRADICTED by evidence.
 3. List the supporting source IDs (e.g. ["source_1"]).
 4. If any claim is CONTRADICTED or critically UNVERIFIED, provide a corrected, accurate version of that sentence/claim.
+5. STRICT NO EXTERNAL LINKS: Under NO circumstances insert any external URLs (http://, https://, www) or external markdown/HTML links into the article or healedContent. Only plain text statements are allowed.
 
 Return strictly a JSON object:
 {

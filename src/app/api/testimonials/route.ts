@@ -11,7 +11,36 @@ export async function GET() {
       take: 6
     });
 
-    return NextResponse.json(testimonials);
+    const comments = await db.comment.findMany({
+      where: {
+        status: 'APPROVED',
+        showOnLanding: true,
+      },
+      include: {
+        user: {
+          select: {
+            name: true,
+            avatar: true,
+          },
+        },
+      },
+      orderBy: {
+        createdAt: 'desc',
+      },
+      take: 6,
+    });
+
+    const formattedComments = comments.map((c) => ({
+      id: `comment-${c.id}`,
+      name: c.user?.name || 'کاربر سایت',
+      role: 'دانش‌آموز دوره',
+      content: c.content,
+      avatar: c.user?.avatar || '',
+      createdAt: c.createdAt,
+      updatedAt: c.updatedAt,
+    }));
+
+    return NextResponse.json([...formattedComments, ...testimonials].slice(0, 6));
   } catch (error) {
     console.error('Error fetching testimonials:', error);
     return NextResponse.json(

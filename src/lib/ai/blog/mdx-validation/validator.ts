@@ -32,9 +32,13 @@ export async function validateAndHealMdx(
     content = healed;
   }
 
-  // 2. Run 404 broken link guard to prevent non-existent database links
-  await context.emitProgress(60, "بررسی و راستی‌آزمایی صحت تمام لینک‌های داخلی در برابر خطای ۴۰۴...");
+  // 2. Run broken link and external link guard
+  await context.emitProgress(60, "بررسی و راستی‌آزمایی صحت تمام لینک‌ها و حذف پیوندهای خارجی...");
   const guard = await guardAgainst404Links(content);
+  if (guard.removedExternalLinksCount > 0) {
+    fixesApplied.push(`حذف و پاکسازی ${guard.removedExternalLinksCount} پیوند خارجی نامجاز`);
+    content = guard.sanitizedContent;
+  }
   if (guard.removed404LinksCount > 0) {
     fixesApplied.push(`پاکسازی و اصلاح ${guard.removed404LinksCount} لینک داخلی ناموجود (جلوگیری از خطای ۴۰۴)`);
     content = guard.sanitizedContent;

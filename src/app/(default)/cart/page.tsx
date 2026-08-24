@@ -336,16 +336,7 @@ export default function CartPage() {
               <Link href="/courses">
                 <Button className="bg-linear-to-l from-primary to-primary/70 hover:from-primary/90 hover:to-primary/60 text-white font-bold px-8 py-6 rounded-2xl shadow-xl shadow-primary/20 transition-all duration-300 hover:scale-105 hover:shadow-2xl hover:shadow-primary/30 group">
                   <GraduationCap className="h-5 w-5 me-2 transition-transform group-hover:scale-110" />
-                  مشاهده دوره‌ها
-                </Button>
-              </Link>
-              <Link href="/courses">
-                <Button
-                  variant="outline"
-                  className="border-2 border-primary/20 text-primary hover:bg-primary/5 hover:border-primary/40 font-bold px-8 py-6 rounded-2xl transition-all duration-300 hover:scale-105 group"
-                >
-                  <ShoppingBag className="h-5 w-5 me-2 transition-transform group-hover:scale-110" />
-                  مشاهده دوره‌ها
+                  مشاهده دوره‌ها و محصولات
                 </Button>
               </Link>
             </div>
@@ -499,13 +490,13 @@ export default function CartPage() {
                       <span className="text-xs font-bold text-violet-700">دوره‌های آموزشی</span>
                     </div>
                   </Link>
-                  <Link href="/products">
+                  <Link href="/courses?type=PRODUCT">
                     <div className="flex items-center gap-2 bg-emerald-50/80 border border-emerald-100 hover:border-emerald-300 rounded-2xl px-4 py-2.5 transition-all duration-200 cursor-pointer hover:shadow-sm group">
                       <ShoppingBag className="h-4 w-4 text-emerald-600 transition-transform group-hover:scale-110" />
                       <span className="text-xs font-bold text-emerald-700">محصولات</span>
                     </div>
                   </Link>
-                  <Link href="/products?type=BOOK">
+                  <Link href="/courses?type=BOOK">
                     <div className="flex items-center gap-2 bg-amber-50/80 border border-amber-100 hover:border-amber-300 rounded-2xl px-4 py-2.5 transition-all duration-200 cursor-pointer hover:shadow-sm group">
                       <BookOpen className="h-4 w-4 text-amber-600 transition-transform group-hover:scale-110" />
                       <span className="text-xs font-bold text-amber-700">کتاب‌ها</span>

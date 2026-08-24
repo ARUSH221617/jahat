@@ -3,16 +3,18 @@ import { db } from "@/lib/db";
 export interface BrokenLinkGuardResult {
   sanitizedContent: string;
   removed404LinksCount: number;
+  removedExternalLinksCount: number;
   validLinksCount: number;
   removedLinks: Array<{ url: string; anchorText: string; reason: string }>;
   validLinks: Array<{ url: string; anchorText: string }>;
 }
 
 /**
- * Validates all internal markdown and HTML links against live database entities.
+ * Validates all markdown and HTML links:
+ * 1. Strictly eliminates/unwraps ANY external links (http://, https://, www., etc.) preserving anchor text.
+ * 2. Validates all internal links against live database entities.
  * If a link points to a non-existent blog post, course, or product (causing a 404),
- * it heals the content by safely unwrapping the link (leaving the anchor text intact)
- * so that no broken 404 links ever reach published content.
+ * it heals the content by safely unwrapping the link (leaving the anchor text intact).
  */
 export async function guardAgainst404Links(
   content: string
@@ -21,13 +23,43 @@ export async function guardAgainst404Links(
     return {
       sanitizedContent: content,
       removed404LinksCount: 0,
+      removedExternalLinksCount: 0,
       validLinksCount: 0,
       removedLinks: [],
       validLinks: [],
     };
   }
 
-  // 1. Extract all internal markdown links: [anchor](url)
+  let sanitizedContent = content;
+  const removedLinks: Array<{ url: string; anchorText: string; reason: string }> = [];
+
+  // Step A: Strip/Unwrap ALL external links (markdown and HTML)
+  // Markdown external links: [Anchor](https://...) or [Anchor](http://...) or [Anchor](//...)
+  const externalMdRegex = /\[([^\]]+)\]\(((?:https?:)?\/\/[^\s\)]+|www\.[^\s\)]+)\)/gi;
+  sanitizedContent = sanitizedContent.replace(externalMdRegex, (_match, anchor, url) => {
+    removedLinks.push({
+      url,
+      anchorText: anchor,
+      reason: "لینک‌های خارجی در مقالات مجاز نیستند و حذف شدند",
+    });
+    return anchor;
+  });
+
+  // HTML external links: <a href="https://...">Anchor</a>
+  const externalHtmlRegex = /<a\s+[^>]*href=["']((?:https?:)?\/\/[^"']+|www\.[^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi;
+  sanitizedContent = sanitizedContent.replace(externalHtmlRegex, (_match, url, anchor) => {
+    const cleanAnchor = anchor.trim();
+    removedLinks.push({
+      url,
+      anchorText: cleanAnchor,
+      reason: "لینک‌های خارجی در مقالات مجاز نیستند و حذف شدند",
+    });
+    return cleanAnchor;
+  });
+
+  const removedExternalLinksCount = removedLinks.length;
+
+  // Step B: Extract internal markdown links: [anchor](url)
   // Matches internal paths starting with /blog/, /courses/, /products/
   const mdLinkRegex = /\[([^\]]+)\]\((\/(?:blog|courses|products)\/[^\s\)]+)\)/g;
   const htmlLinkRegex = /<a\s+[^>]*href=["'](\/(?:blog|courses|products)\/[^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi;
@@ -35,7 +67,7 @@ export async function guardAgainst404Links(
   const internalLinks: Array<{ fullMatch: string; anchor: string; url: string; isHtml: boolean }> = [];
 
   let match: RegExpExecArray | null;
-  while ((match = mdLinkRegex.exec(content)) !== null) {
+  while ((match = mdLinkRegex.exec(sanitizedContent)) !== null) {
     internalLinks.push({
       fullMatch: match[0],
       anchor: match[1],
@@ -44,7 +76,7 @@ export async function guardAgainst404Links(
     });
   }
 
-  while ((match = htmlLinkRegex.exec(content)) !== null) {
+  while ((match = htmlLinkRegex.exec(sanitizedContent)) !== null) {
     internalLinks.push({
       fullMatch: match[0],
       anchor: match[2].trim(),
@@ -55,15 +87,16 @@ export async function guardAgainst404Links(
 
   if (internalLinks.length === 0) {
     return {
-      sanitizedContent: content,
+      sanitizedContent,
       removed404LinksCount: 0,
+      removedExternalLinksCount,
       validLinksCount: 0,
-      removedLinks: [],
+      removedLinks,
       validLinks: [],
     };
   }
 
-  // 2. Collect unique slugs to query in batch for performance
+  // Collect unique slugs to query in batch for performance
   const blogSlugs = new Set<string>();
   const courseSlugs = new Set<string>();
   const productSlugs = new Set<string>();
@@ -82,7 +115,7 @@ export async function guardAgainst404Links(
     }
   }
 
-  // 3. Query DB for existing entities
+  // Query DB for existing entities
   const [existingPosts, existingCourses, existingProducts] = await Promise.all([
     blogSlugs.size > 0
       ? db.post.findMany({
@@ -129,10 +162,9 @@ export async function guardAgainst404Links(
     if (p.slug) validProductSlugs.add(p.slug.toLowerCase());
   }
 
-  // 4. Verify each link and heal broken 404 links
-  let sanitizedContent = content;
-  const removedLinks: Array<{ url: string; anchorText: string; reason: string }> = [];
+  // Verify each internal link and heal broken 404 links
   const validLinks: Array<{ url: string; anchorText: string }> = [];
+  let removed404Count = 0;
 
   for (const item of internalLinks) {
     const cleanUrl = item.url.replace(/[?#].*$/, "");
@@ -156,25 +188,23 @@ export async function guardAgainst404Links(
     if (isValid) {
       validLinks.push({ url: item.url, anchorText: item.anchor });
     } else {
+      removed404Count++;
       removedLinks.push({ url: item.url, anchorText: item.anchor, reason: notFoundReason });
 
       // Heal: replace [Anchor](broken-url) with Anchor
-      if (item.isHtml) {
-        sanitizedContent = sanitizedContent.replace(item.fullMatch, item.anchor);
-      } else {
-        sanitizedContent = sanitizedContent.replace(item.fullMatch, item.anchor);
-      }
+      sanitizedContent = sanitizedContent.replace(item.fullMatch, item.anchor);
     }
   }
 
-  // 5. Clean up any empty callout blocks left without links
+  // Clean up any empty callout blocks left without links
   sanitizedContent = sanitizedContent
     .replace(/:::(?:info|tip)\[[^\]]*\]\s*\n(?:\s*-\s*\n)*\s*:::/g, "")
     .replace(/:::(?:info|tip)\[[^\]]*\]\s*:::/g, "");
 
   return {
     sanitizedContent,
-    removed404LinksCount: removedLinks.length,
+    removed404LinksCount: removed404Count,
+    removedExternalLinksCount,
     validLinksCount: validLinks.length,
     removedLinks,
     validLinks,

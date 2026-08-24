@@ -28,6 +28,8 @@ export async function GET(request: NextRequest) {
           select: {
             id: true,
             name: true,
+            avatar: true,
+            role: true,
             mobile: true,
           }
         }
@@ -67,20 +69,28 @@ export async function PUT(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { id, status } = body;
+    const { id, status, content, showOnLanding } = body;
 
-    if (!id || !status) {
+    if (!id) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
     }
 
+    const updateData: any = {};
+    if (status !== undefined) updateData.status = status;
+    if (content !== undefined) updateData.content = content;
+    if (showOnLanding !== undefined) updateData.showOnLanding = showOnLanding;
+
     const comment = await db.comment.update({
       where: { id },
-      data: { status },
+      data: updateData,
       include: {
         user: {
           select: {
             id: true,
             name: true,
+            avatar: true,
+            role: true,
+            mobile: true,
           }
         }
       }

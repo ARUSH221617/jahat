@@ -187,6 +187,19 @@ describe("Conversion-Aware Smart Linker & 404 Broken Link Guard", () => {
       expect(result.sanitizedContent).not.toContain("/courses/fake-course-404");
       expect(result.sanitizedContent).toContain("ولی دوره ناموجود وجود ندارد.");
     });
+
+    it("unwraps and removes all external links preserving anchor text", async () => {
+      const contentWithExternal = `# یادگیری پایتون\n\nبرای مستندات به [مستندات پایتون](https://docs.python.org/3/) مراجعه کنید.\nهمچنین لینک HTML <a href="http://example.com/test">وبسایت دیگر</a> را هم بررسی کنید.\nلینک داخلی [مقاله داخلی](/blog/how-to-improve-in-math) باید حفظ شود.`;
+
+      const result = await guardAgainst404Links(contentWithExternal);
+
+      expect(result.removedExternalLinksCount).toBe(2);
+      expect(result.sanitizedContent).not.toContain("https://docs.python.org/3/");
+      expect(result.sanitizedContent).not.toContain("http://example.com/test");
+      expect(result.sanitizedContent).toContain("برای مستندات به مستندات پایتون مراجعه کنید.");
+      expect(result.sanitizedContent).toContain("همچنین لینک HTML وبسایت دیگر را هم بررسی کنید.");
+      expect(result.sanitizedContent).toContain("[مقاله داخلی](/blog/how-to-improve-in-math)");
+    });
   });
 
   describe("placeSmartMentions integration", () => {

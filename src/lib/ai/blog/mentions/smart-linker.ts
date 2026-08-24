@@ -338,10 +338,11 @@ ${commercialCatalogStr}
 ${publishedBlogCatalogStr}
 
 ---
-### ABSOLUTE RULES AGAINST 404 BROKEN LINKS:
+### ABSOLUTE RULES AGAINST 404 BROKEN LINKS & EXTERNAL LINKS:
 1. **STRICT DB GROUNDING**: NEVER invent, guess, or hallucinate URLs or slugs. You MUST ONLY use the exact "Verified DB URL" paths provided in the lists above.
-2. **NO HYPOTHETICAL LINKS**: If no relevant existing post or course exists for a specific sentence, do NOT link it.
-3. **Link Formats**:
+2. **NO EXTERNAL LINKS**: STRICTLY NEVER output or retain any external links (http://, https://, www). Any external link is forbidden.
+3. **NO HYPOTHETICAL LINKS**: If no relevant existing post or course exists for a specific sentence, do NOT link it.
+4. **Link Formats**:
    - **Inline Contextual Anchors**: Integrate 1 to 3 natural Persian markdown links \`[متن انکر روان و مرتبط](verified_url)\` directly inside paragraphs where contextually valuable.
    - **Rich Course Callout (Optional - Max 1)**: If a course is highly relevant, you may add:
      \`\`\`markdown

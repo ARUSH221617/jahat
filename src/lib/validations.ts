@@ -104,6 +104,8 @@ export const testimonialSchema = z.object({
   role: z.string().min(1),
   content: z.string().min(1),
   avatar: z.string().optional().or(z.literal("")), // Relaxed url() validation
+  status: z.enum(["PENDING", "APPROVED", "REJECTED"]).optional(),
+  showOnLanding: z.boolean().optional(),
 });
 
 export const testimonialUpdateSchema = testimonialSchema.partial().extend({
@@ -118,11 +120,14 @@ export const commentSchema = z.object({
   parentId: z.string().optional().nullable(),
   rating: z.coerce.number().min(1).max(5).optional().nullable(),
   status: z.string().default("PENDING"),
+  showOnLanding: z.boolean().optional(),
 });
 
 export const commentUpdateSchema = z.object({
   id: z.string(),
   status: z.string().optional(),
+  content: z.string().optional(),
+  showOnLanding: z.boolean().optional(),
 });
 
 

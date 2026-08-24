@@ -239,19 +239,10 @@ export async function generateImage(optionsOrPrompt: string | GenerateImageOptio
     where: { taskName: "image_gen" },
   });
 
-  const configuredPrimary = routingConfig?.primaryModelName;
-  const configuredFallbacks = routingConfig?.fallbackModels || [];
-
-  // Top standard AI image generation models across 9Router, Liara, Google, OpenAI, and Replicate
-  const standardImageModels = [
-    "ag/gemini-3.1-flash-image",
-    "google/gemini-3-pro-image-preview",
-    "google/gemini-2.5-flash-image",
-    "gemini/gemini-3-pro-image-preview",
-    "openai/gpt-image-1",
-    "openai/gpt-image-1.5",
-    "openai/gpt-image-2",
-  ];
+  const configuredPrimary = routingConfig?.primaryModelName?.trim();
+  const configuredFallbacks = (routingConfig?.fallbackModels || []).filter(
+    (m) => typeof m === "string" && m.trim().length > 0
+  );
 
   // 3. Fetch Active Providers
   const providers = await db.aIProvider.findMany({
@@ -259,27 +250,18 @@ export async function generateImage(optionsOrPrompt: string | GenerateImageOptio
   });
 
   if (providers.length === 0) {
-    throw new Error("No active AI provider configured in DB.");
+    throw new Error("No active AI provider configured in DB. Please enable one in /admin/settings/models.");
   }
 
-  // Sort providers to prioritize 9Router, Liara, or OpenAI
-  const sortedProviders = [...providers].sort((a, b) => {
-    const aName = a.name.toLowerCase();
-    const bName = b.name.toLowerCase();
-    if (aName.includes("9router")) return -1;
-    if (bName.includes("9router")) return 1;
-    if (aName.includes("liara")) return -1;
-    if (bName.includes("liara")) return 1;
-    if (aName.includes("openai")) return -1;
-    if (bName.includes("openai")) return 1;
-    return 0;
-  });
+  // Sort providers to prioritize active provider
+  const sortedProviders = [...providers];
 
   let lastError: any = null;
 
   for (const provider of sortedProviders) {
-    const baseUrl = (provider.baseUrl || "http://ai-router.jahatedu.ir/v1").replace(/\/+$/, "");
-    const apiKey = provider.apiKey || "";
+    const baseUrl = provider.baseUrl ? provider.baseUrl.trim().replace(/\/+$/, "") : "";
+    if (!baseUrl) continue;
+    const apiKey = provider.apiKey ? provider.apiKey.trim() : "";
 
     // Dynamically discover image models from provider if available
     const liveDiscoveredModels = await discoverProviderImageModels(baseUrl, apiKey, provider.name);
@@ -289,9 +271,12 @@ export async function generateImage(optionsOrPrompt: string | GenerateImageOptio
         ...(configuredPrimary ? [configuredPrimary] : []),
         ...liveDiscoveredModels,
         ...configuredFallbacks,
-        ...standardImageModels,
       ])
     );
+
+    if (modelCandidates.length === 0) {
+      continue;
+    }
 
     const isLiara = provider.name.toLowerCase().includes("liara") || baseUrl.includes("liara");
 

@@ -71,7 +71,7 @@ EVALUATE:
 6. semanticCoverage (0-100)
 7. structure (0-100)
 8. brandCompliance (0-100)
-9. citationQuality (0-100)
+9. citationQuality (0-100: Evaluate factual depth and conceptual rigor. Note: External web links are strictly prohibited and MUST NOT be requested)
 10. internalLinkQuality (0-100)
 11. conversionQuality (0-100)
 12. originality (0-100)
@@ -158,6 +158,8 @@ Critique: ${JSON.stringify(quality.critique)}
 
 Original Content:
 ${currentContent}
+
+STRICT RULE: NEVER add any external links (http://, https://, www) or external markdown links.
 
 Output only the fully refined MDX article content.`;
 

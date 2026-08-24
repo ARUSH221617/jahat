@@ -34,7 +34,7 @@ jest.mock('@/lib/db', () => ({
     chat: { deleteMany: jest.fn().mockResolvedValue({}) },
     document: { deleteMany: jest.fn().mockResolvedValue({}) },
     suggestion: { deleteMany: jest.fn().mockResolvedValue({}) },
-    comment: { delete: jest.fn().mockResolvedValue({}), deleteMany: jest.fn().mockResolvedValue({}) },
+    comment: { findUnique: jest.fn().mockResolvedValue(null), delete: jest.fn().mockResolvedValue({}), deleteMany: jest.fn().mockResolvedValue({}) },
     certificate: { delete: jest.fn().mockResolvedValue({}), deleteMany: jest.fn().mockResolvedValue({}) },
     mediaAction: { deleteMany: jest.fn().mockResolvedValue({}) },
     postAction: { deleteMany: jest.fn().mockResolvedValue({}) },

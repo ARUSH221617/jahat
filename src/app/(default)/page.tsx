@@ -97,11 +97,11 @@ export default async function HomePage() {
       orderBy: { createdAt: "desc" },
     }),
 
-    // 4. Approved Comments with Ratings (supplement for testimonials)
+    // 4. Approved Comments marked for Landing only
     db.comment.findMany({
       where: {
         status: "APPROVED",
-        rating: { gte: 4 },
+        showOnLanding: true,
       },
       take: 6,
       orderBy: { createdAt: "desc" },
@@ -260,11 +260,27 @@ export default async function HomePage() {
     };
   });
 
-  // Map testimonials: combine db.testimonial + approved comments
+  // Map testimonials: only comments explicitly selected for landing (showOnLanding: true) + static testimonials
   const testimonials: LandingTestimonial[] = [];
 
+  // 1. Featured comments specifically selected by admin for landing page
+  for (const comment of rawComments) {
+    if (!comment.user?.name) continue;
+    if (testimonials.length >= 6) break;
+    testimonials.push({
+      id: `comment-${comment.id}`,
+      name: comment.user.name,
+      role: "دانش‌آموز جهت",
+      content: comment.content,
+      rating: comment.rating || 5,
+      avatar: comment.user?.avatar || null,
+    });
+  }
+
+  // 2. Add static testimonials
   if (rawTestimonials.length > 0) {
     for (const t of rawTestimonials) {
+      if (testimonials.length >= 6) break;
       testimonials.push({
         id: t.id,
         name: t.name,
@@ -272,22 +288,6 @@ export default async function HomePage() {
         content: t.content,
         rating: 5,
         avatar: t.avatar || null,
-      });
-    }
-  }
-
-  // Supplement with approved user reviews if testimonials are few
-  if (testimonials.length < 3 && rawComments.length > 0) {
-    for (const comment of rawComments) {
-      if (testimonials.length >= 6) break;
-      if (!comment.user?.name) continue;
-      testimonials.push({
-        id: `comment-${comment.id}`,
-        name: comment.user.name,
-        role: "",
-        content: comment.content,
-        rating: comment.rating || 0,
-        avatar: comment.user?.avatar || null,
       });
     }
   }

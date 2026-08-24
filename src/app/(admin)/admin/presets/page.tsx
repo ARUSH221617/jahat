@@ -164,6 +164,9 @@ Transform this article into a modern, interactive learning experience by activel
 7. NO BACKSLASH ESCAPING:
    - Do NOT backslash-escape brackets (\\[, \\]), colons (\\:::), underscores (\\_), or equals (\\=). Write natural markdown.
 
+8. STRICT NO EXTERNAL LINKS POLICY:
+   - NEVER generate any external markdown or HTML links (http://, https://, www., or <a> tags). Only refer to tools and technical concepts as plain text.
+
 TONE & LANGUAGE RULES:
 - Write in fluent, modern, natural Persian (اصیل، رسا و خوش‌خوان).
 - Avoid literal English translations and robotic passive voice.
@@ -191,7 +194,8 @@ Constraints & Formatting Rules:
    - Course Callout: Use ':::tip[دوره آموزشی پیشنهادی مرتبط] ... :::' where highest conversion value is provided.
    - Related Reading Box: Use ':::info[مطالعه بیشتر و مباحث مکمل] ... :::' for supplementary topic cluster links.
 3. Density: Maximum 1-2 course links and 2-3 topic cluster links per 1000 words.
-4. CRITICAL INTEGRITY: Preserve all \`\`\`mermaid charts, \`\`\`math ($...$) blocks, GFM tables, and code blocks completely untouched.`,
+4. STRICT NO EXTERNAL LINKS: Only use verified internal catalog URLs. Never add any external URLs.
+5. CRITICAL INTEGRITY: Preserve all \`\`\`mermaid charts, \`\`\`math ($...$) blocks, GFM tables, and code blocks completely untouched.`,
   },
   {
     pattern: "SEO-Audit",

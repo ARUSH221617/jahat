@@ -82,6 +82,13 @@ interface Column<T> {
   render?: (item: T) => React.ReactNode;
 }
 
+export interface CustomAction<T> {
+  label: string;
+  icon?: React.ComponentType<{ className?: string }>;
+  className?: string;
+  onClick: (item: T) => void;
+}
+
 /**
  * Props for the DataTable component.
  */
@@ -100,6 +107,8 @@ interface DataTableProps<T> {
   onEdit?: (item: T) => void;
   /** Callback function when the "Delete" action is clicked. */
   onDelete?: (item: T) => Promise<void>;
+  /** Custom extra actions for the dropdown menu */
+  customActions?: (item: T) => CustomAction<T>[];
   /** Callback function when the "Add" button is clicked. */
   onAdd?: () => void;
   /** Label for the "Add" button. */
@@ -127,6 +136,7 @@ function DataTableInner<T extends { id: string }>({
   onView,
   onEdit,
   onDelete,
+  customActions,
   onAdd,
   addButtonLabel = "Add New",
   exportData,
@@ -246,7 +256,7 @@ function DataTableInner<T extends { id: string }>({
     return (item as any)[column.key];
   };
 
-  const hasActions = onEdit || onDelete || onView;
+  const hasActions = onEdit || onDelete || onView || customActions;
 
   return (
     <div className="space-y-4">
@@ -401,6 +411,22 @@ function DataTableInner<T extends { id: string }>({
                                   ویرایش
                                 </DropdownMenuItem>
                               )}
+                              {customActions &&
+                                customActions(item)?.map((action, actionIdx) => {
+                                  const IconComponent = action.icon;
+                                  return (
+                                    <DropdownMenuItem
+                                      key={`custom-action-${actionIdx}`}
+                                      onClick={() => action.onClick(item)}
+                                      className={action.className}
+                                    >
+                                      {IconComponent && (
+                                        <IconComponent className="h-4 w-4 ml-2" />
+                                      )}
+                                      {action.label}
+                                    </DropdownMenuItem>
+                                  );
+                                })}
                               {onDelete && (
                                 <DropdownMenuItem
                                   onClick={() => handleDeleteItem(item)}

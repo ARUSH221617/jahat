@@ -75,6 +75,7 @@ export default function CoursesList({
 }: CoursesListProps) {
   const searchParams = useSearchParams();
   const gradeParam = searchParams.get("grade");
+  const typeParam = searchParams.get("type");
 
   const [search, setSearch] = useState("");
   const [selectedType, setSelectedType] = useState("All");
@@ -89,6 +90,14 @@ export default function CoursesList({
       setSelectedGrade("All");
     }
   }, [gradeParam]);
+
+  useEffect(() => {
+    if (typeParam) {
+      setSelectedType(typeParam.toUpperCase());
+    } else {
+      setSelectedType("All");
+    }
+  }, [typeParam]);
 
   const categoriesList = useMemo(() => ["All", ...categories], [categories]);
 
