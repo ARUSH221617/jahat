@@ -1199,8 +1199,8 @@ export function PlannerClient({ posts, currentDate }: PlannerClientProps) {
 
         {/* Selection & Batch Action Toolbar */}
         {selectablePosts.length > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/60 bg-muted/30 px-4 py-2.5">
-            <div className="flex items-center gap-3">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-xl border border-border/60 bg-muted/30 p-3 sm:px-4 sm:py-2.5">
+            <div className="flex items-center justify-between sm:justify-start gap-3">
               <Button
                 variant="ghost"
                 size="sm"
@@ -1222,11 +1222,11 @@ export function PlannerClient({ posts, currentDate }: PlannerClientProps) {
             </div>
 
             {selectedIds.length > 0 && (
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
                 <Button
                   variant="destructive"
                   size="sm"
-                  className="h-8 gap-1.5 text-xs shadow-sm"
+                  className="h-8 gap-1.5 text-xs shadow-sm flex-1 sm:flex-initial"
                   onClick={() => setBatchDeleteOpen(true)}
                   disabled={isBatchDeleting}
                 >

@@ -98,7 +98,6 @@ export interface LandingViewProps {
   grades: LandingGrade[];
   stats: LandingStats;
   sampleLessons: LandingSampleLesson[];
-  videoUrl?: string;
   videoData?: LandingVideoData;
 }
 
@@ -333,7 +332,6 @@ export function LandingView({
   grades,
   stats,
   sampleLessons,
-  videoUrl,
   videoData,
 }: LandingViewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -474,7 +472,7 @@ export function LandingView({
 
       // 5. Video & Samples Section
       if (
-        videoUrl &&
+        videoData?.src &&
         containerRef.current?.querySelector(".video-player-wrapper")
       ) {
         gsap.from(".video-player-wrapper", {
@@ -491,7 +489,7 @@ export function LandingView({
       }
 
       if (
-        (videoUrl || sampleLessons.length > 0) &&
+        (videoData?.src || sampleLessons.length > 0) &&
         containerRef.current?.querySelector(".video-details-wrapper")
       ) {
         gsap.from(".video-details-wrapper", {
@@ -593,7 +591,7 @@ export function LandingView({
       window.removeEventListener("scroll", handleScroll);
       ctx.revert();
     };
-  }, [courses, articles, testimonials, grades, sampleLessons, videoUrl]);
+  }, [courses, articles, testimonials, grades, sampleLessons, videoData]);
 
   const scrollToTop = () => {
     window.scrollTo({
@@ -645,8 +643,9 @@ export function LandingView({
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
             {/* Geometry Illustration Image Container */}
             <div
-              className={`relative flex justify-center transition-all duration-1000 delay-200 ${isLoaded ? "opacity-100 scale-100" : "opacity-0 scale-95"
-                }`}
+              className={`relative flex justify-center transition-all duration-1000 delay-200 ${
+                isLoaded ? "opacity-100 scale-100" : "opacity-0 scale-95"
+              }`}
             >
               <div className="relative w-full max-w-60 sm:max-w-80 lg:max-w-120 aspect-square">
                 <Image
@@ -661,10 +660,11 @@ export function LandingView({
             </div>
             {/* Right-to-Left Layout: Text on the right/first, Image on the left */}
             <div
-              className={`space-y-8 transition-all duration-1000 ${isLoaded
+              className={`space-y-8 transition-all duration-1000 ${
+                isLoaded
                   ? "opacity-100 translate-y-0"
                   : "opacity-0 translate-y-10"
-                }`}
+              }`}
             >
               <div className="space-y-4">
                 <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-[#004e75] leading-tight font-sans">
@@ -675,8 +675,8 @@ export function LandingView({
                 </h1>
                 <p className="text-sm text-slate-600 leading-relaxed max-w-xl">
                   آموزش مفهومی و ریشه‌ای ریاضی، سیستم مطالعه مفهومی و همراهی
-                  تحصیلی در مؤسسه «جهت»؛ تا مسیر یادگیری برات ساده‌تر، عمیق‌تر
-                  و هدفمندتر شه.
+                  تحصیلی در مؤسسه «جهت»؛ تا مسیر یادگیری برات ساده‌تر، عمیق‌تر و
+                  هدفمندتر شه.
                 </p>
               </div>
 
@@ -928,47 +928,35 @@ export function LandingView({
       </section>
 
       {/* Video & Samples Section — only show when there's a video or sample lessons */}
-      {(videoData?.src || videoUrl || sampleLessons.length > 0) && (
+      {(videoData?.src || sampleLessons.length > 0) && (
         <section className="py-20 bg-slate-50 overflow-hidden">
           <div className="container mx-auto px-4 sm:px-6 lg:px-8">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
               {/* Left Column: Video Player */}
-              {(videoData?.src || videoUrl) && (
+              {videoData?.src && (
                 <div className="video-player-wrapper lg:col-span-6 order-last lg:order-first">
                   <div className="relative w-full aspect-video rounded-3xl overflow-hidden shadow-2xl border border-slate-200 bg-slate-900 ring-1 ring-black/5">
-                    {(videoData?.src || videoUrl)!.includes("aparat.com") ||
-                    (videoData?.src || videoUrl)!.includes("youtube.com") ||
-                    (videoData?.src || videoUrl)!.includes("vimeo.com") ||
-                    (videoData?.src || videoUrl)!.includes("/embed/") ? (
-                      <iframe
-                        src={videoData?.src || videoUrl}
-                        allowFullScreen
-                        className="absolute top-0 left-0 w-full h-full border-0"
-                        title={videoData?.title || "آموزش ریاضی هفتم - نمونه تدریس رایگان"}
-                      />
-                    ) : (
-                      <GlassVideoPlayer
-                        key={videoData?.src || videoUrl}
-                        src={(videoData?.src || videoUrl)!}
-                        poster={videoData?.poster}
-                        title={videoData?.title || "جلسه اول: راهبردهای حل مسئله"}
-                        currentChapterTitle={videoData?.chapterTitle || "فصل اول: راهبردهای حل مسئله"}
-                        resolutions={videoData?.resolutions || []}
-                        durationSec={videoData?.durationSec || 0}
-                        className="w-full h-full shadow-inner"
-                      />
-                    )}
+                    <GlassVideoPlayer
+                      key={videoData.src}
+                      src={videoData.src}
+                      poster={videoData.poster}
+                      title={videoData.title}
+                      currentChapterTitle={videoData.chapterTitle}
+                      resolutions={videoData.resolutions || []}
+                      durationSec={videoData.durationSec || 0}
+                      className="w-full h-full shadow-inner"
+                    />
                   </div>
                 </div>
               )}
 
               {/* Right Column: Detailed List */}
               <div
-                className={`video-details-wrapper ${(videoData?.src || videoUrl) ? "lg:col-span-6" : "lg:col-span-12"} space-y-6`}
+                className={`video-details-wrapper ${videoData?.src ? "lg:col-span-6" : "lg:col-span-12"} space-y-6`}
               >
                 <div className="space-y-4">
                   <Badge className="bg-primary text-white font-bold rounded-lg px-2.5 py-1 text-xs">
-                    نمونه تدریس رایگان • {videoData?.courseTitle || "آموزش ریاضی هفتم"}
+                    نمونه تدریس رایگان
                   </Badge>
                   <h2 className="text-3xl font-extrabold text-primary">
                     کیفیت آموزش را بسنجید
@@ -976,7 +964,8 @@ export function LandingView({
                   <div className="h-1.5 w-24 bg-accent rounded-full" />
                   <p className="text-slate-500 font-medium leading-relaxed">
                     ما به کیفیت آموزش خود ایمان داریم. پیش از تهیه هر دوره،
-                    می‌توانید نمونه تدریس رایگان را تماشا کنید تا با زبان ساده، تدریس انیمیشنی و شیوه تدریس مفهومی مؤسسه جهت آشنا شوید:
+                    می‌توانید نمونه تدریس رایگان را تماشا کنید تا با زبان ساده،
+                    تدریس انیمیشنی و شیوه تدریس مفهومی مؤسسه جهت آشنا شوید:
                   </p>
                 </div>
 
@@ -1006,10 +995,12 @@ export function LandingView({
                 )}
 
                 <div className="pt-2">
-                  <Link href={`/courses/${videoData?.courseSlug || "آموزش-ریاضی-هفتم"}`}>
+                  <Link
+                    href={`/courses/${videoData?.courseSlug || "آموزش-ریاضی-هفتم"}`}
+                  >
                     <Button className="font-bold rounded-xl shadow-md gap-2">
                       <BookOpen className="w-4 h-4" />
-                      مشاهده دوره کامل {videoData?.courseTitle || "آموزش ریاضی هفتم"}
+                      مشاهده دوره کامل
                     </Button>
                   </Link>
                 </div>

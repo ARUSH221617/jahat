@@ -20,11 +20,12 @@ export default function LearnLayout({
       suppressHydrationWarning
       data-scroll-behavior="smooth"
     >
-      <body className="antialiased bg-background text-foreground font-sans min-h-screen flex flex-col">
+      <body className="antialiased bg-slate-50 text-slate-900 font-sans min-h-screen flex flex-col selection:bg-[#219ebc]/20 selection:text-[#004e75]">
         <main className="flex-1 min-h-screen">{children}</main>
         <Toaster />
       </body>
     </html>
   );
 }
+
 

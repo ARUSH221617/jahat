@@ -999,10 +999,10 @@ export default function MediaPage() {
       )}
 
       {/* Filter, Search & View Controls Bar */}
-      <Card className="p-3.5 shadow-sm border-border/70 space-y-3">
-        <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
+      <Card className="p-3 sm:p-3.5 shadow-sm border-border/70 space-y-3">
+        <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2.5 sm:gap-3">
           {/* Search Box */}
-          <div className="relative flex-1 min-w-[260px]">
+          <div className="relative flex-1 min-w-0">
             <Search className="absolute right-3 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input
               placeholder="جستجوی نام، مسیر فایل، یا موجودیت دیتابیس..."
@@ -1021,7 +1021,7 @@ export default function MediaPage() {
           </div>
 
           {/* Filters & Sorters */}
-          <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
+          <div className="grid grid-cols-2 sm:flex items-center gap-2">
             {/* Format Type Filter */}
             <Select value={filterType} onValueChange={setFilterType}>
               <SelectTrigger className="h-9 w-full sm:w-44 text-xs gap-1.5">
@@ -1055,7 +1055,7 @@ export default function MediaPage() {
 
             {/* Sort Order */}
             <Select value={sortBy} onValueChange={setSortBy}>
-              <SelectTrigger className="h-9 w-full sm:w-36 text-xs gap-1.5">
+              <SelectTrigger className="h-9 w-full sm:w-36 text-xs gap-1.5 col-span-1">
                 <ArrowUpDown className="w-3.5 h-3.5 text-muted-foreground" />
                 <SelectValue placeholder="مرتب‌سازی" />
               </SelectTrigger>
@@ -1069,7 +1069,7 @@ export default function MediaPage() {
             </Select>
 
             {/* View Mode Toggle */}
-            <div className="flex items-center rounded-lg border bg-muted/40 p-0.5 shrink-0">
+            <div className="flex items-center rounded-lg border bg-muted/40 p-0.5 shrink-0 justify-center">
               <Button
                 variant={viewMode === "grid" ? "secondary" : "ghost"}
                 size="icon"
@@ -1507,7 +1507,7 @@ export default function MediaPage() {
                 <TableHead className="w-28">حجم کل</TableHead>
                 <TableHead className="w-32">تاریخ بارگذاری</TableHead>
                 <TableHead className="w-28 text-center">استفاده در دیتابیس</TableHead>
-                <TableHead className="w-36 text-left">عملیات</TableHead>
+                <TableHead className="w-36 text-center">عملیات</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>

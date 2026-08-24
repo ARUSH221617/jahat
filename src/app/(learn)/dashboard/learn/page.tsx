@@ -4,46 +4,13 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { BookOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { LearnDashboardClient } from "./LearnDashboardClient";
 
 export const dynamic = "force-dynamic";
 
-export interface SerializedLesson {
-  id: string;
-  title: string;
-  description: string | null;
-  duration: number;
-  order: number;
-  isFreePreview: boolean;
-  videoUrl: string | null;
-  thumbnailImage: string | null;
-  attachmentUrl: string | null;
-  completed: boolean;
-  progress: number;
-  currentTime: number;
-}
-
-export interface SerializedChapter {
-  id: string;
-  title: string;
-  description: string | null;
-  order: number;
-  lessons: SerializedLesson[];
-}
-
-export interface EnrolledCourseItem {
-  id: string;
-  title: string;
-  slug: string;
-  thumbnail: string;
-  instructorName: string;
-  duration: string;
-}
-
-export default async function LearnPage({
+export default async function LearnRootPage({
   searchParams,
 }: {
-  searchParams: Promise<{ courseId?: string; lessonId?: string }>;
+  searchParams: Promise<{ courseId?: string; slug?: string; lesson?: string; lessonId?: string }>;
 }) {
   const session = await auth();
   const userId = session?.user?.id;
@@ -51,40 +18,28 @@ export default async function LearnPage({
   const isAdmin = userRole === "ADMIN";
 
   if (!userId) {
-    redirect("/login?redirectUrl=/dashboard/learn");
+    redirect("/login?redirectUrl=/dashboard/courses");
   }
 
-  const { courseId: requestedCourseId, lessonId: requestedLessonId } =
-    await searchParams;
+  const { slug, courseId, lesson, lessonId } = await searchParams;
+  const requestedLesson = lesson || lessonId;
 
-  // 1. Fetch all enrolled courses
-  let enrolledCourses: EnrolledCourseItem[] = [];
+  // 1. Fetch user enrolled courses
+  let enrolledCourses: { id: string; slug: string }[] = [];
 
   if (isAdmin) {
     const allCourses = await db.course.findMany({
       include: {
         product: {
           select: {
-            title: true,
             slug: true,
-            thumbnail: true,
-          },
-        },
-        instructor: {
-          select: {
-            name: true,
           },
         },
       },
     });
-
     enrolledCourses = allCourses.map((c) => ({
       id: c.id,
-      title: c.product?.title || "دوره آموزشی",
       slug: c.product?.slug || c.id,
-      thumbnail: c.product?.thumbnail || "/images/math_course_card.jpg",
-      instructorName: c.instructor?.name || "مدرس جهت",
-      duration: c.duration || "",
     }));
   } else {
     const orders = await db.order.findMany({
@@ -97,18 +52,10 @@ export default async function LearnPage({
           include: {
             product: {
               include: {
-                courses: {
-                  include: {
-                    instructor: { select: { name: true } },
-                  },
-                },
+                courses: true,
                 bundleItems: {
                   include: {
-                    courses: {
-                      include: {
-                        instructor: { select: { name: true } },
-                      },
-                    },
+                    courses: true,
                   },
                 },
               },
@@ -118,33 +65,25 @@ export default async function LearnPage({
       },
     });
 
-    const coursesMap = new Map<string, EnrolledCourseItem>();
-
-    const addCourse = (product: any, course: any) => {
-      if (!course || coursesMap.has(course.id)) return;
-      coursesMap.set(course.id, {
-        id: course.id,
-        title: product.title,
-        slug: product.slug || product.id,
-        thumbnail: product.thumbnail || "/images/math_course_card.jpg",
-        instructorName: course.instructor?.name || "مدرس جهت",
-        duration: course.duration || "",
-      });
-    };
+    const coursesMap = new Map<string, { id: string; slug: string }>();
 
     for (const order of orders) {
       for (const item of order.items) {
         const prod = item.product;
         if (prod.type === "COURSE" && prod.courses) {
           for (const c of prod.courses) {
-            addCourse(prod, c);
+            if (!coursesMap.has(c.id)) {
+              coursesMap.set(c.id, { id: c.id, slug: prod.slug || c.id });
+            }
           }
         }
         if (prod.type === "BUNDLE" && Array.isArray(prod.bundleItems)) {
           for (const bundleProd of prod.bundleItems) {
             if (bundleProd.courses) {
               for (const c of bundleProd.courses) {
-                addCourse(bundleProd, c);
+                if (!coursesMap.has(c.id)) {
+                  coursesMap.set(c.id, { id: c.id, slug: bundleProd.slug || c.id });
+                }
               }
             }
           }
@@ -182,114 +121,15 @@ export default async function LearnPage({
     );
   }
 
-  // 2. Resolve Active Course
-  const activeCourse =
-    enrolledCourses.find((c) => c.id === requestedCourseId) || enrolledCourses[0];
+  // Find target course
+  const targetCourse =
+    enrolledCourses.find((c) => c.slug === slug || c.id === slug || c.id === courseId) ||
+    enrolledCourses[0];
 
-  // 3. Fetch chapters & lessons for active course
-  const courseData = await db.course.findUnique({
-    where: { id: activeCourse.id },
-    include: {
-      product: {
-        select: {
-          id: true,
-          title: true,
-          description: true,
-          thumbnail: true,
-        },
-      },
-      chapters: {
-        orderBy: { order: "asc" },
-        include: {
-          lessons: {
-            orderBy: { order: "asc" },
-          },
-        },
-      },
-    },
-  });
+  const targetSlug = targetCourse.slug || targetCourse.id;
+  const targetUrl = requestedLesson
+    ? `/dashboard/learn/${encodeURIComponent(targetSlug)}?lesson=${encodeURIComponent(requestedLesson)}`
+    : `/dashboard/learn/${encodeURIComponent(targetSlug)}`;
 
-  if (!courseData) {
-    redirect("/dashboard/courses");
-  }
-
-  // 4. Fetch user's progress for all lessons in this course
-  const allLessonIds: string[] = [];
-  for (const chap of courseData.chapters) {
-    for (const l of chap.lessons) {
-      allLessonIds.push(l.id);
-    }
-  }
-
-  const userProgressRecords = await db.lessonProgress.findMany({
-    where: {
-      userId,
-      lessonId: { in: allLessonIds },
-    },
-  });
-
-  const progressMap = new Map<
-    string,
-    { completed: boolean; progress: number; currentTime: number }
-  >();
-  for (const prog of userProgressRecords) {
-    progressMap.set(prog.lessonId, {
-      completed: prog.completed,
-      progress: prog.progress,
-      currentTime: prog.currentTime,
-    });
-  }
-
-  // 5. Structure chapters and lessons
-  const serializedChapters: SerializedChapter[] = courseData.chapters.map(
-    (chap) => ({
-      id: chap.id,
-      title: chap.title,
-      description: chap.description,
-      order: chap.order,
-      lessons: chap.lessons.map((les) => {
-        const prog = progressMap.get(les.id);
-        return {
-          id: les.id,
-          title: les.title,
-          description: les.description,
-          duration: les.duration,
-          order: les.order,
-          isFreePreview: les.isFreePreview,
-          videoUrl: les.videoUrl,
-          thumbnailImage: les.thumbnailImage,
-          attachmentUrl: les.attachmentUrl,
-          completed: prog?.completed || false,
-          progress: prog?.progress || 0,
-          currentTime: prog?.currentTime || 0,
-        };
-      }),
-    })
-  );
-
-  // 6. Resolve Initial Lesson
-  let initialLessonId = requestedLessonId;
-  const flatLessons = serializedChapters.flatMap((c) => c.lessons);
-
-  if (!initialLessonId || !flatLessons.some((l) => l.id === initialLessonId)) {
-    const firstUncompleted = flatLessons.find((l) => !l.completed);
-    initialLessonId = firstUncompleted ? firstUncompleted.id : flatLessons[0]?.id || "";
-  }
-
-  const userMobile = (session?.user as any)?.mobile || "";
-  const userName = session?.user?.name || "کاربر";
-
-  return (
-    <LearnDashboardClient
-      enrolledCourses={enrolledCourses}
-      activeCourseId={activeCourse.id}
-      courseTitle={courseData.product?.title || activeCourse.title}
-      courseDescription={courseData.product?.description || null}
-      chapters={serializedChapters}
-      initialLessonId={initialLessonId}
-      userMobile={userMobile}
-      userName={userName}
-      userId={userId}
-    />
-  );
+  redirect(targetUrl);
 }

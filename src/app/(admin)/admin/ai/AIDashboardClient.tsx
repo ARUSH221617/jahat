@@ -209,26 +209,26 @@ export function AIDashboardClient({ initialData }: AIDashboardProps) {
   ];
 
   return (
-    <div className="p-4 md:p-6 lg:p-8 space-y-8 min-h-screen bg-gradient-to-b from-background via-background/95 to-muted/20" dir="rtl">
+    <div className="p-3 sm:p-5 md:p-6 lg:p-8 space-y-6 sm:space-y-8 min-h-screen bg-gradient-to-b from-background via-background/95 to-muted/20" dir="rtl">
       {/* Top Banner & Header */}
-      <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 pb-6 border-b border-border/60">
-        <div className="space-y-1.5">
-          <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-2xl bg-gradient-to-tr from-primary/20 via-primary/10 to-violet-500/20 text-primary border border-primary/20 shadow-sm">
-              <BrainCircuit className="w-7 h-7 animate-pulse" />
+      <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 pb-4 sm:pb-6 border-b border-border/60">
+        <div className="space-y-1.5 min-w-0">
+          <div className="flex items-center gap-2.5 sm:gap-3">
+            <div className="p-2 sm:p-2.5 rounded-2xl bg-gradient-to-tr from-primary/20 via-primary/10 to-violet-500/20 text-primary border border-primary/20 shadow-sm shrink-0">
+              <BrainCircuit className="w-6 h-6 sm:w-7 h-7 animate-pulse" />
             </div>
-            <div>
-              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight bg-gradient-to-l from-foreground via-foreground/90 to-primary bg-clip-text text-transparent">
+            <div className="min-w-0">
+              <h1 className="text-xl sm:text-2xl md:text-3xl font-extrabold tracking-tight bg-gradient-to-l from-foreground via-foreground/90 to-primary bg-clip-text text-transparent truncate">
                 مرکز هوش مصنوعی و خودکارسازی
               </h1>
-              <p className="text-sm text-muted-foreground mt-0.5">
+              <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
                 مرکز یکپارچه مدیریت مدل‌ها، برنامه‌ریزی خودکار محتوا، استودیو پرامپت‌ها و رصدخانه فرایندها
               </p>
             </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5 flex-wrap w-full lg:w-auto">
+        <div className="flex items-center gap-2 flex-wrap w-full lg:w-auto shrink-0">
           <Button
             variant="outline"
             size="sm"

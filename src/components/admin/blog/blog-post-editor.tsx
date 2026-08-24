@@ -806,18 +806,18 @@ export function BlogPostEditor({
   const orig = actionReview?.originalPost;
 
   return (
-    <div className="p-4 md:p-6 max-w-7xl mx-auto space-y-6">
+    <div className="p-3 sm:p-5 md:p-6 max-w-7xl mx-auto space-y-5 sm:space-y-6 text-right" dir="rtl">
       {/* Top Header Bar */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 pb-4 border-b">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 sm:gap-4 pb-4 border-b">
+        <div className="min-w-0">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight truncate">
             {actionReview ? `بررسی و ویرایش: ${title || initialPost?.title}` : isNew ? "ایجاد نوشته جدید" : `ویرایش نوشته: ${initialPost?.title}`}
           </h1>
-          <p className="text-sm text-muted-foreground mt-0.5">
+          <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
             محیط مدیریت و تولید محتوا به سبک وردپرس همراه با موتور آنالیز سئو و دستیار هوش مصنوعی
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           {/* Form-wide AI Fill Dialog Trigger */}
           <Dialog
             open={isFormAiOpen}

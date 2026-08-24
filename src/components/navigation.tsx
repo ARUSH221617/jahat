@@ -278,11 +278,11 @@ const Navigation = ({ mode }: NavigationProps) => {
               </SheetTrigger>
               <SheetContent
                 side="right"
-                className="w-75 sm:w-100 p-0 bg-white/90 backdrop-blur-xl border-l border-white/20 rounded-l-4xl shadow-2xl flex flex-col h-full overflow-hidden [&>button]:bg-transparent [&>button]:border-none [&>button]:focus:ring-0 [&>button]:focus:ring-offset-0 [&>button]:p-2 [&>button]:text-slate-500 [&>button]:hover:text-slate-900 [&>button]:hover:bg-slate-100/50 [&>button]:rounded-full [&>button]:transition-all [&>button]:right-auto [&>button]:left-6 [&>button]:top-6 [&>button_svg]:size-5"
+                className="w-75 sm:w-88 p-0 bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 rounded-l-3xl shadow-2xl flex flex-col h-full overflow-hidden [&>button]:bg-transparent [&>button]:border-none [&>button]:focus:ring-0 [&>button]:focus:ring-offset-0 [&>button]:p-2 [&>button]:text-slate-500 [&>button]:hover:text-slate-900 [&>button]:hover:bg-slate-100/50 [&>button]:rounded-full [&>button]:transition-all [&>button]:right-auto [&>button]:left-6 [&>button]:top-6 [&>button_svg]:size-5"
               >
                 {/* Scrollable list container */}
                 <div className="flex-1 overflow-y-auto px-6 pt-8 pb-4 space-y-6">
-                  <SheetHeader className="p-0 flex flex-row items-center justify-between border-b border-slate-100 pb-4">
+                  <SheetHeader className="p-0 flex flex-row items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-4">
                     <SheetTitle className="text-primary font-extrabold text-xl">
                       منو
                     </SheetTitle>
@@ -299,7 +299,7 @@ const Navigation = ({ mode }: NavigationProps) => {
                           className={`flex items-center justify-between text-base font-bold transition-all py-3.5 px-4 rounded-2xl ${
                             isActive
                               ? "text-primary bg-primary/5 font-extrabold border-r-4 border-primary rounded-r-none"
-                              : "text-slate-700 hover:text-primary hover:bg-slate-50"
+                              : "text-slate-700 dark:text-slate-200 hover:text-primary hover:bg-slate-50 dark:hover:bg-slate-800"
                           }`}
                           onClick={() => setIsOpen(false)}
                         >
@@ -319,7 +319,7 @@ const Navigation = ({ mode }: NavigationProps) => {
                 </div>
 
                 {/* Fixed bottom container */}
-                <div className="px-6 py-6 border-t border-slate-100 bg-white/90 backdrop-blur-md space-y-3">
+                <div className="px-6 py-6 border-t border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-3">
                   {session ? (
                     <Button
                       asChild

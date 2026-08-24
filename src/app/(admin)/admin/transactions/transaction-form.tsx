@@ -72,34 +72,34 @@ export function TransactionForm({
       );
 
       if (response.ok) {
-        toast.success("Transaction updated successfully");
+        toast.success("تراکنش با موفقیت بروزرسانی شد");
         onSuccess();
       } else {
         const errorData = await response.json();
-        toast.error(errorData.error || "Failed to update transaction");
+        toast.error(errorData.error || "خطا در بروزرسانی اطلاعات تراکنش");
       }
     } catch (error) {
       console.error("Error updating transaction:", error);
-      toast.error("An error occurred while updating the transaction");
+      toast.error("خطایی در ذخیره تغییرات رخ داد");
     } finally {
       setIsLoading(false);
     }
   };
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+    <form onSubmit={handleSubmit(onSubmit)} className="space-y-6 text-right" dir="rtl">
       <div className="space-y-4">
         {/* Order Status */}
         <div className="space-y-2">
-          <Label htmlFor="status">Order Status</Label>
+          <Label htmlFor="status">وضعیت سفارش</Label>
           <select
             id="status"
             {...register("status")}
             className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <option value="PENDING">Pending</option>
-            <option value="SUCCESS">Completed / Success</option>
-            <option value="FAILED">Failed</option>
+            <option value="PENDING">در انتظار پرداخت (Pending)</option>
+            <option value="SUCCESS">موفق / تکمیل شده (Success)</option>
+            <option value="FAILED">ناموفق / لغو شده (Failed)</option>
           </select>
           {errors.status && (
             <p className="text-sm text-red-500">{errors.status.message}</p>
@@ -109,14 +109,14 @@ export function TransactionForm({
         {/* Customer Names */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="space-y-2">
-            <Label htmlFor="firstName">First Name</Label>
+            <Label htmlFor="firstName">نام</Label>
             <Input id="firstName" {...register("firstName")} />
             {errors.firstName && (
               <p className="text-sm text-red-500">{errors.firstName.message}</p>
             )}
           </div>
           <div className="space-y-2">
-            <Label htmlFor="lastName">Last Name</Label>
+            <Label htmlFor="lastName">نام خانوادگی</Label>
             <Input id="lastName" {...register("lastName")} />
             {errors.lastName && (
               <p className="text-sm text-red-500">{errors.lastName.message}</p>
@@ -127,15 +127,15 @@ export function TransactionForm({
         {/* Contact info */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="space-y-2">
-            <Label htmlFor="phone">Phone Number</Label>
-            <Input id="phone" {...register("phone")} />
+            <Label htmlFor="phone">شماره تماس</Label>
+            <Input id="phone" {...register("phone")} dir="ltr" className="text-left font-mono" />
             {errors.phone && (
               <p className="text-sm text-red-500">{errors.phone.message}</p>
             )}
           </div>
           <div className="space-y-2">
-            <Label htmlFor="email">Email</Label>
-            <Input id="email" type="email" {...register("email")} />
+            <Label htmlFor="email">ایمیل</Label>
+            <Input id="email" type="email" {...register("email")} dir="ltr" className="text-left font-mono" />
             {errors.email && (
               <p className="text-sm text-red-500">{errors.email.message}</p>
             )}
@@ -144,12 +144,12 @@ export function TransactionForm({
 
         {/* Shipping Address */}
         <div className="space-y-2">
-          <Label htmlFor="address">Shipping Address</Label>
+          <Label htmlFor="address">آدرس پستی و توضیحات ارسال</Label>
           <Textarea
             id="address"
             rows={3}
             {...register("address")}
-            placeholder="Shipping address if physical products are ordered..."
+            placeholder="آدرس پستی دقیق جهت ارسال محصولات فیزیکی..."
           />
           {errors.address && (
             <p className="text-sm text-red-500">{errors.address.message}</p>
@@ -164,10 +164,10 @@ export function TransactionForm({
           onClick={onCancel}
           disabled={isLoading}
         >
-          Cancel
+          انصراف
         </Button>
         <Button type="submit" disabled={isLoading}>
-          {isLoading ? "Saving Changes..." : "Save Changes"}
+          {isLoading ? "در حال ذخیره‌سازی..." : "ذخیره تغییرات"}
         </Button>
       </div>
     </form>

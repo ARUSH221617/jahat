@@ -28,7 +28,7 @@ export default function EditTransactionPage({
         setTransaction(data);
       } catch (error) {
         console.error("Error fetching transaction:", error);
-        toast.error("Failed to load transaction details");
+        toast.error("خطا در دریافت اطلاعات تراکنش");
         router.push("/admin/transactions");
       } finally {
         setLoading(false);
@@ -40,22 +40,22 @@ export default function EditTransactionPage({
 
   if (loading) {
     return (
-      <div className="p-4 md:p-6 text-center text-muted-foreground">
-        Loading transaction details...
+      <div className="p-4 md:p-6 text-center text-muted-foreground text-xs">
+        در حال بارگذاری اطلاعات تراکنش...
       </div>
     );
   }
 
   return (
-    <div className="p-4 md:p-6">
+    <div className="p-4 md:p-6 text-right" dir="rtl">
       <div className="bg-card text-card-foreground rounded-lg border shadow-sm p-4 md:p-6 max-w-2xl mx-auto">
         <h2 className="text-xl font-semibold mb-6 border-b pb-4">
-          Edit Transaction
+          ویرایش اطلاعات تراکنش
         </h2>
         <TransactionForm
           initialData={transaction}
           onSuccess={() => {
-            toast.success("Transaction updated successfully");
+            toast.success("تراکنش با موفقیت بروزرسانی شد");
             router.push("/admin/transactions");
           }}
           onCancel={() => router.push("/admin/transactions")}

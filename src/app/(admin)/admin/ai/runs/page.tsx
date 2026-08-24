@@ -294,7 +294,7 @@ export default function WorkflowRunsDashboard() {
                 <th className="px-6 py-4">گام فعلی</th>
                 <th className="px-6 py-4">توکن / هزینه</th>
                 <th className="px-6 py-4">زمان ثبت</th>
-                <th className="px-6 py-4 text-left">عملیات</th>
+                <th className="px-6 py-4 text-center">عملیات</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border/40">
@@ -371,7 +371,7 @@ export default function WorkflowRunsDashboard() {
                           {new Date(run.createdAt).toLocaleDateString("fa-IR")}
                         </span>
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-left">
+                      <td className="px-6 py-4 whitespace-nowrap text-center">
                         <div className="flex items-center justify-end gap-2">
                           <Link href={`/admin/ai/runs/${run.id}`}>
                             <Button variant="ghost" size="sm" className="h-8 gap-1 text-xs">

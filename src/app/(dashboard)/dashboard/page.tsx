@@ -125,6 +125,7 @@ export default async function OverviewPage() {
 
               coursesMap.set(course.id, {
                 id: course.id,
+                slug: product.slug || course.id,
                 title: product.title,
                 instructor: course.instructor?.name || "مدرس جهت",
                 duration: course.duration,
@@ -230,7 +231,7 @@ export default async function OverviewPage() {
                     <div className="h-full bg-[#219ebc] rounded-full" style={{ width: `${course.progress}%` }} />
                   </div>
                 </div>
-                <Link href={`/dashboard/learn?courseId=${course.id}`}>
+                <Link href={`/dashboard/learn/${encodeURIComponent(course.slug)}`}>
                   <Button size="sm" className="bg-[#219ebc] hover:bg-[#1a8da9] text-white font-bold rounded-xl text-xs px-4">
                     ادامه
                   </Button>

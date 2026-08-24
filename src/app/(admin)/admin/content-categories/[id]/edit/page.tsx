@@ -27,7 +27,7 @@ export default function EditContentCategoryPage({ params }: EditContentCategoryP
         setCategory(data);
       } catch (error) {
         console.error("Error fetching category:", error);
-        toast.error("Failed to load category details");
+        toast.error("خطا در دریافت اطلاعات دسته‌بندی");
         router.push("/admin/content-categories");
       } finally {
         setLoading(false);

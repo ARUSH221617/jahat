@@ -234,10 +234,10 @@ export function Sidebar({ className, isCollapsed = false, toggleCollapse }: Side
           <Button
             variant="ghost"
             size="icon"
-            className={cn("h-6 w-6", isCollapsed ? "mx-auto" : "mr-auto")}
+            className={cn("h-6 w-6", isCollapsed ? "mx-auto" : "ml-auto")}
             onClick={toggleCollapse}
           >
-            {isCollapsed ? <ChevronLeft className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+            {isCollapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
           </Button>
         )}
       </div>
@@ -251,11 +251,11 @@ export function Sidebar({ className, isCollapsed = false, toggleCollapse }: Side
               {!isCollapsed && group.groupLabel && (
                 <button
                   onClick={() => toggleGroup(group.groupLabel)}
-                  className="w-full flex items-center justify-between px-3 py-1.5 text-[10px] font-semibold tracking-wider text-muted-foreground uppercase opacity-75 hover:opacity-100 hover:bg-muted/40 rounded-md transition-all text-left"
+                  className="w-full flex items-center justify-between px-3 py-1.5 text-[10px] font-semibold tracking-wider text-muted-foreground uppercase opacity-75 hover:opacity-100 hover:bg-muted/40 rounded-md transition-all text-right"
                 >
                   <span>{group.groupLabel}</span>
                   {isGroupCollapsed ? (
-                    <ChevronRight className="h-3 w-3 shrink-0" />
+                    <ChevronLeft className="h-3 w-3 shrink-0" />
                   ) : (
                     <ChevronDown className="h-3 w-3 shrink-0" />
                   )}
@@ -284,7 +284,7 @@ export function Sidebar({ className, isCollapsed = false, toggleCollapse }: Side
                               </Link>
                             </Button>
                           </TooltipTrigger>
-                          <TooltipContent side="right">
+                          <TooltipContent side="left">
                             {route.label}
                           </TooltipContent>
                         </Tooltip>
@@ -295,12 +295,15 @@ export function Sidebar({ className, isCollapsed = false, toggleCollapse }: Side
                       <Button
                         key={route.href}
                         variant={isActive ? "secondary" : "ghost"}
-                        className="w-full justify-start h-9"
+                        className={cn(
+                          "w-full justify-start h-10 md:h-9 text-xs sm:text-sm font-medium transition-colors",
+                          isActive && "bg-secondary/80 font-semibold"
+                        )}
                         asChild
                       >
-                        <Link href={route.href}>
-                          <route.icon className="mr-2 h-4 w-4" />
-                          {route.label}
+                        <Link href={route.href} className="flex items-center gap-2 w-full">
+                          <route.icon className={cn("h-4 w-4 shrink-0", isActive && "text-primary")} />
+                          <span className="truncate">{route.label}</span>
                         </Link>
                       </Button>
                     );
@@ -322,11 +325,11 @@ export function Sidebar({ className, isCollapsed = false, toggleCollapse }: Side
                 onClick={() => signOut({ callbackUrl: "/" })}
               >
                 <LogOut className="h-4 w-4" />
-                <span className="sr-only">Sign out</span>
+                <span className="sr-only">خروج از حساب</span>
               </Button>
             </TooltipTrigger>
-            <TooltipContent side="right">
-              Sign out
+            <TooltipContent side="left">
+              خروج از حساب
             </TooltipContent>
           </Tooltip>
         ) : (
@@ -335,8 +338,8 @@ export function Sidebar({ className, isCollapsed = false, toggleCollapse }: Side
             className="w-full justify-start text-red-500 hover:text-red-600 hover:bg-red-50"
             onClick={() => signOut({ callbackUrl: "/" })}
           >
-            <LogOut className="mr-2 h-4 w-4" />
-            Sign out
+            <LogOut className="ml-2 h-4 w-4" />
+            خروج از حساب
           </Button>
         )}
       </div>

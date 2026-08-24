@@ -78,11 +78,11 @@ export default function MemoryPage() {
     setIsLoading(true);
     try {
       const res = await fetch("/api/admin/memory");
-      if (!res.ok) throw new Error("Failed to load memories");
+      if (!res.ok) throw new Error("خطا در بارگذاری حافظه‌ها");
       const data = await res.json();
       setMemories(Array.isArray(data) ? data : []);
     } catch (err: any) {
-      toast.error(err.message || "Error loading brand memories");
+      toast.error(err.message || "خطا در دریافت اطلاعات حافظه برند");
     } finally {
       setIsLoading(false);
     }

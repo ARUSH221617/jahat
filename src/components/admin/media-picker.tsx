@@ -251,10 +251,10 @@ export function MediaPicker(props: MediaPickerProps) {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-4xl h-[80vh] flex flex-col p-0 gap-0">
-        <DialogHeader className="p-6 pb-2">
-          <DialogTitle>انتخاب از کتابخانه رسانه‌ها</DialogTitle>
-          <DialogDescription>
+      <DialogContent className="max-w-[95vw] sm:max-w-3xl lg:max-w-4xl h-[85vh] sm:h-[80vh] flex flex-col p-0 gap-0">
+        <DialogHeader className="p-4 sm:p-6 pb-2">
+          <DialogTitle className="text-base sm:text-lg">انتخاب از کتابخانه رسانه‌ها</DialogTitle>
+          <DialogDescription className="text-xs sm:text-sm">
             یک فایل یا تصویر از آرشیو انتخاب کنید یا فایل جدیدی آپلود نمایید.
           </DialogDescription>
         </DialogHeader>
@@ -263,17 +263,17 @@ export function MediaPicker(props: MediaPickerProps) {
           defaultValue="library"
           className="flex-1 flex flex-col overflow-hidden"
         >
-          <div className="px-6 border-b flex items-center justify-between bg-muted/30">
+          <div className="px-4 sm:px-6 border-b flex items-center justify-between bg-muted/30">
             <TabsList className="bg-transparent p-0 gap-4">
               <TabsTrigger
                 value="library"
-                className="data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:shadow-none rounded-none px-0 pb-2 text-xs"
+                className="data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:shadow-none rounded-none px-0 pb-2 text-xs font-semibold"
               >
                 آرشیو رسانه‌ها
               </TabsTrigger>
               <TabsTrigger
                 value="upload"
-                className="data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:shadow-none rounded-none px-0 pb-2 text-xs"
+                className="data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:shadow-none rounded-none px-0 pb-2 text-xs font-semibold"
               >
                 آپلود فایل جدید
               </TabsTrigger>
@@ -284,18 +284,18 @@ export function MediaPicker(props: MediaPickerProps) {
             value="library"
             className="flex-1 flex flex-col overflow-hidden p-0 m-0 data-[state=inactive]:hidden"
           >
-            <div className="p-4 border-b flex gap-4 bg-white dark:bg-neutral-900">
+            <div className="p-3 sm:p-4 border-b flex flex-col sm:flex-row gap-2.5 sm:gap-4 bg-white dark:bg-neutral-900">
               <div className="relative flex-1">
                 <Search className="absolute right-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                 <Input
                   placeholder="جستجوی فایل‌ها..."
-                  className="pr-9 text-xs"
+                  className="pr-9 text-xs h-9"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                 />
               </div>
               <Select value={filterType} onValueChange={setFilterType}>
-                <SelectTrigger className="w-37.5 text-xs">
+                <SelectTrigger className="w-full sm:w-36 text-xs h-9 shrink-0">
                   <SelectValue placeholder="نوع فایل" />
                 </SelectTrigger>
                 <SelectContent>
@@ -307,18 +307,18 @@ export function MediaPicker(props: MediaPickerProps) {
               </Select>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-4 bg-muted/20">
+            <div className="flex-1 overflow-y-auto p-3 sm:p-4 bg-muted/20">
               {loading ? (
                 <div className="flex h-full w-full items-center justify-center">
                   <Loader2 className="h-8 w-8 animate-spin text-primary" />
                 </div>
               ) : filteredBlobs.length === 0 ? (
-                <div className="flex flex-col items-center justify-center h-full text-muted-foreground">
+                <div className="flex flex-col items-center justify-center h-full text-muted-foreground py-12">
                   <ImageIcon className="h-12 w-12 mb-4 opacity-20" />
                   <p className="text-xs">هیچ فایلی یافت نشد.</p>
                 </div>
               ) : (
-                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5 sm:gap-4">
                   {filteredBlobs.map((blob) => {
                     const isSelected = selectedUrls.includes(blob.url);
                     return (

@@ -19,13 +19,13 @@ export function MobileNav() {
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
-        <Button variant="ghost" className="md:hidden" size="icon">
+        <Button variant="ghost" className="md:hidden h-9 w-9 p-0" size="icon">
           <Menu className="h-5 w-5" />
           <span className="sr-only">باز کردن منو</span>
         </Button>
       </SheetTrigger>
-      <SheetContent side="right" className="p-0">
-        <Sidebar className="border-none w-full" />
+      <SheetContent side="right" className="p-0 w-[85vw] max-w-[320px] flex flex-col h-full border-l">
+        <Sidebar className="border-none w-full h-full flex-1" />
       </SheetContent>
     </Sheet>
   );

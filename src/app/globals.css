@@ -316,6 +316,15 @@
 
 .my-editor-container .mdxeditor-root-contenteditable {
   flex: 1 !important;
+  direction: rtl !important;
+  text-align: right !important;
+}
+
+.my-editor-container .mdxeditor-root-contenteditable[dir="ltr"],
+.my-editor-container .mdxeditor-root-contenteditable pre,
+.my-editor-container .mdxeditor-root-contenteditable code {
+  direction: ltr !important;
+  text-align: left !important;
 }
 
 .my-editor-fullscreen {
@@ -406,3 +415,41 @@ body.editor-fullscreen-active {
   margin-right: 0 !important;
   margin-left: auto !important;
 }
+
+/* ─── Learn Dashboard & Shared Custom Scrollbars ────────────────────────────── */
+.custom-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: oklch(0.4417 0.2176 270.3 / 35%) transparent;
+}
+
+.custom-scrollbar::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: oklch(0.4417 0.2176 270.3 / 25%);
+  border-radius: 9999px;
+  transition: background 0.2s ease;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: oklch(0.4417 0.2176 270.3 / 60%);
+}
+
+.dark .custom-scrollbar {
+  scrollbar-color: oklch(0.55 0.18 270.3 / 40%) transparent;
+}
+
+.dark .custom-scrollbar::-webkit-scrollbar-thumb {
+  background: oklch(0.55 0.18 270.3 / 30%);
+}
+
+.dark .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: oklch(0.55 0.18 270.3 / 60%);
+}
+

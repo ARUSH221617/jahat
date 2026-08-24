@@ -52,7 +52,7 @@ export default function EditProductPage({ params }: EditProductPageProps) {
         setProduct(formData);
       } catch (error) {
         console.error("Error fetching product:", error);
-        toast.error("Failed to load product details");
+        toast.error("خطا در دریافت اطلاعات محصول");
         router.push("/admin/products");
       } finally {
         setLoading(false);

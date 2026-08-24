@@ -197,13 +197,13 @@ export function DynamicForm({
           ...prev,
           [fieldName]: result.url,
         }));
-        toast.success("Image generated successfully!");
+        toast.success("تصویر با موفقیت ایجاد شد!");
       } else {
-        toast.error(result.error || "Failed to generate image");
+        toast.error(result.error || "خطا در ایجاد تصویر");
       }
     } catch (err: any) {
       console.error("Image generation error:", err);
-      toast.error("Error generating image");
+      toast.error("خطا در تولید تصویر");
     } finally {
       setIsGeneratingImage((prev) => ({ ...prev, [fieldName]: false }));
     }
@@ -760,7 +760,7 @@ export function DynamicForm({
             className={`w-full p-2.5 border rounded bg-background ${error ? "border-red-500" : "border-border"
               }`}
             placeholder={
-              field.placeholder || `Enter ${field.label.toLowerCase()}`
+              field.placeholder || `ورود ${field.label}`
             }
           />
         );
@@ -828,7 +828,7 @@ export function DynamicForm({
             className={`w-full p-2.5 border rounded bg-background min-h-25 ${error ? "border-red-500" : "border-border"
               }`}
             placeholder={
-              field.placeholder || `Enter ${field.label.toLowerCase()}`
+              field.placeholder || `ورود ${field.label}`
             }
           />
         );
@@ -851,7 +851,7 @@ export function DynamicForm({
                 <Wand2 className="h-5 w-5 text-primary mt-0.5 shrink-0" />
                 <div className="flex-1 min-w-0">
                   <span className="text-xs font-semibold text-primary block mb-1">
-                    AI Prompt Ready
+                    پرامپت هوش مصنوعی آماده است
                   </span>
                   <p className="text-sm text-foreground/80 font-mono italic wrap-break-word">
                     {value}
@@ -870,10 +870,10 @@ export function DynamicForm({
                   {isGeneratingImage[field.name] ? (
                     <>
                       <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
-                      Generating...
+                      در حال تولید تصویر...
                     </>
                   ) : (
-                    "Generate Image"
+                    "تولید تصویر"
                   )}
                 </Button>
                 <Button
@@ -882,7 +882,7 @@ export function DynamicForm({
                   size="sm"
                   onClick={() => setFormData({ ...formData, [field.name]: "" })}
                 >
-                  Clear
+                  پاک کردن
                 </Button>
               </div>
             </div>
@@ -945,7 +945,7 @@ export function DynamicForm({
             }
             className="w-full p-2.5 border border-border bg-background rounded"
           >
-            <option value="">Select option...</option>
+            <option value="">انتخاب گزینه...</option>
             {selectOptions.map((opt) => (
               <option key={opt.value} value={opt.value}>
                 {opt.label}
@@ -963,7 +963,7 @@ export function DynamicForm({
             onChange={(val) =>
               setFormData({ ...formData, [field.name]: val })
             }
-            placeholder={field.placeholder || "Select option..."}
+            placeholder={field.placeholder || "انتخاب گزینه..."}
           />
         );
 
@@ -980,7 +980,7 @@ export function DynamicForm({
               id={field.name}
             />
             <label htmlFor={field.name} className="text-sm font-medium">
-              {field.placeholder || "Enable this option"}
+              {field.placeholder || "فعال‌سازی این گزینه"}
             </label>
           </div>
         );
@@ -998,23 +998,23 @@ export function DynamicForm({
                 onChange={(val) =>
                   setFormData({ ...formData, [field.name]: val })
                 }
-                placeholder={field.placeholder || "Select option..."}
+                placeholder={field.placeholder || "انتخاب گزینه..."}
               />
             </div>
             {field.inlineCreation && (
               <Popover>
                 <PopoverTrigger asChild>
-                  <Button type="button" variant="outline" size="icon">
+                  <Button type="button" variant="outline" size="icon" className="shrink-0">
                     <Plus className="h-4 w-4" />
                   </Button>
                 </PopoverTrigger>
-                <PopoverContent className="w-64 p-3 space-y-2">
+                <PopoverContent className="w-[calc(100vw-2rem)] sm:w-64 max-w-sm p-3 space-y-2" align="end">
                   <label className="text-xs font-semibold">
-                    New {field.inlineCreation.title}
+                    ایجاد {field.inlineCreation.title} جدید
                   </label>
                   <input
                     type="text"
-                    className="w-full p-1 text-sm border rounded bg-background"
+                    className="w-full p-1.5 text-sm border rounded bg-background"
                     value={inlineCreateName[field.name] || ""}
                     onChange={(e) => {
                       const val = e.target.value;
@@ -1034,7 +1034,7 @@ export function DynamicForm({
                   />
                   <input
                     type="text"
-                    className="w-full p-1 text-xs border rounded bg-background font-mono"
+                    className="w-full p-1.5 text-xs border rounded bg-background font-mono"
                     value={inlineCreateSlug[field.name] || ""}
                     onChange={(e) =>
                       setInlineCreateSlug((prev) => ({
@@ -1042,7 +1042,7 @@ export function DynamicForm({
                         [field.name]: e.target.value,
                       }))
                     }
-                    placeholder="Slug (e.g. url-slug)"
+                    placeholder="پیوند یکتا (slug)"
                     dir="ltr"
                   />
                   <Button
@@ -1087,8 +1087,8 @@ export function DynamicForm({
                       setFormData({ ...formData, [field.name]: [...selectedValues, val] });
                     }
                   }}
-                  placeholder={`Select ${field.label.toLowerCase()} to add...`}
-                  searchPlaceholder="Search options..."
+                  placeholder={`انتخاب ${field.label} جهت افزودن...`}
+                  searchPlaceholder="جستجوی گزینه‌ها..."
                 />
               </div>
               {field.inlineCreation && (
@@ -1098,13 +1098,13 @@ export function DynamicForm({
                       <Plus className="h-4 w-4" />
                     </Button>
                   </PopoverTrigger>
-                  <PopoverContent className="w-64 p-3 space-y-2" align="end">
+                  <PopoverContent className="w-[calc(100vw-2rem)] sm:w-64 max-w-sm p-3 space-y-2" align="end">
                     <label className="text-xs font-semibold">
-                      New {field.inlineCreation.title}
+                      ایجاد {field.inlineCreation.title} جدید
                     </label>
                     <input
                       type="text"
-                      className="w-full p-1 text-sm border rounded bg-background"
+                      className="w-full p-1.5 text-sm border rounded bg-background"
                       value={inlineCreateName[field.name] || ""}
                       onChange={(e) => {
                         const val = e.target.value;
@@ -1124,7 +1124,7 @@ export function DynamicForm({
                     />
                     <input
                       type="text"
-                      className="w-full p-1 text-xs border rounded bg-background font-mono"
+                      className="w-full p-1.5 text-xs border rounded bg-background font-mono"
                       value={inlineCreateSlug[field.name] || ""}
                       onChange={(e) =>
                         setInlineCreateSlug((prev) => ({
@@ -1132,7 +1132,7 @@ export function DynamicForm({
                           [field.name]: e.target.value,
                         }))
                       }
-                      placeholder="Slug (e.g. url-slug)"
+                      placeholder="پیوند یکتا (slug)"
                       dir="ltr"
                     />
                     <Button
@@ -1180,7 +1180,7 @@ export function DynamicForm({
                 ))
               ) : (
                 <span className="text-xs text-muted-foreground italic px-1">
-                  No items selected. Use the dropdown above to add items.
+                  هیچ موردی انتخاب نشده است. از منوی بالا برای افزودن استفاده کنید.
                 </span>
               )}
             </div>
@@ -1218,7 +1218,7 @@ export function DynamicForm({
                 <div className="flex gap-2">
                   <input
                     type="text"
-                    placeholder="Chapter Title"
+                    placeholder="عنوان فصل"
                     value={ch.title || ""}
                     onChange={(e) => {
                       const updated = [...chapters];
@@ -1237,15 +1237,15 @@ export function DynamicForm({
                       setFormData({ ...formData, [field.name]: updated });
                     }}
                   >
-                    Delete Chapter
+                    حذف فصل
                   </Button>
                 </div>
-                <div className="pl-6 space-y-2 border-l border-muted">
+                <div className="pr-6 space-y-2 border-r border-muted">
                   {ch.lessons?.map((les: any, lesIdx: number) => (
                     <div key={lesIdx} className="flex gap-2 items-center">
                       <input
                         type="text"
-                        placeholder="Lesson Title"
+                        placeholder="عنوان درس"
                         value={les.title || ""}
                         onChange={(e) => {
                           const updated = [...chapters];
@@ -1258,7 +1258,7 @@ export function DynamicForm({
                       />
                       <input
                         type="number"
-                        placeholder="Min"
+                        placeholder="دقیقه"
                         value={les.duration || 0}
                         onChange={(e) => {
                           const updated = [...chapters];
@@ -1301,7 +1301,7 @@ export function DynamicForm({
                       setFormData({ ...formData, [field.name]: updated });
                     }}
                   >
-                    + Add Lesson
+                    + افزودن درس
                   </Button>
                 </div>
               </div>
@@ -1317,7 +1317,7 @@ export function DynamicForm({
                 });
               }}
             >
-              + Add Chapter
+              + افزودن فصل جدید
             </Button>
           </div>
         );

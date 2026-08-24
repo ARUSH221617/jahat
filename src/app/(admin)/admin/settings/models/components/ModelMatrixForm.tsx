@@ -250,10 +250,10 @@ function ModelSelect({
         align="start"
       >
         <Command>
-          <CommandInput placeholder="Search models…" className="h-8 text-xs" />
+          <CommandInput placeholder="جستجوی مدل‌ها…" className="h-8 text-xs" />
           <CommandList className="max-h-64">
             <CommandEmpty className="py-4 text-xs text-center text-muted-foreground">
-              No models found.
+              مدلی یافت نشد.
             </CommandEmpty>
             {groups.map((group) => (
               <CommandGroup
@@ -565,18 +565,18 @@ export function ModelMatrixForm({
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 text-right" dir="rtl">
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-base font-semibold text-foreground">
-            Model Routing Matrix
+            ماتریس مسیریابی مدل‌های هوش مصنوعی
           </h2>
           <p className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1.5">
             {isFetchingModels ? (
               <>
                 <RefreshCw className="w-3 h-3 animate-spin" />
-                Fetching available models…
+                در حال دریافت مدل‌های فعال...
               </>
             ) : (
               <>
@@ -585,7 +585,7 @@ export function ModelMatrixForm({
                     flatModels.length > 0 ? "bg-emerald-500" : "bg-destructive"
                   }`}
                 />
-                {flatModels.length} models available
+                {flatModels.length.toLocaleString("fa-IR")} مدل فعال و در دسترس
               </>
             )}
           </p>
@@ -597,28 +597,28 @@ export function ModelMatrixForm({
           className="h-8 gap-1.5 text-xs font-medium"
         >
           {isPending ? (
-            <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+            <RefreshCw className="w-3.5 h-3.5 animate-spin ml-1" />
           ) : (
-            <Save className="w-3.5 h-3.5" />
+            <Save className="w-3.5 h-3.5 ml-1" />
           )}
-          {isPending ? "Saving…" : "Save All"}
+          {isPending ? "در حال ذخیره‌سازی..." : "ذخیره تمام تنظیمات"}
         </Button>
       </div>
 
       {/* Global Model Switcher */}
-      <div className="bg-muted/40 border border-border/80 rounded-xl p-3.5 flex items-center gap-3">
+      <div className="bg-muted/40 border border-border/80 rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-2 shrink-0">
           <Zap className="w-4 h-4 text-amber-500" />
           <span className="text-xs font-semibold text-foreground">
-            Set Primary Model for All Text Tasks:
+            تنظیم مدل اصلی برای تمام وظایف متنی:
           </span>
         </div>
-        <div className="flex-1 max-w-sm">
+        <div className="w-full sm:w-80">
           <ModelSelect
             groups={groupedTextModels}
             value=""
             onChange={(val, caps) => setGlobalPrimaryModel(val, caps)}
-            placeholder="Select model to apply globally…"
+            placeholder="انتخاب مدل اعمال سراسری..."
             disabled={isFetchingModels}
           />
         </div>
@@ -675,7 +675,7 @@ export function ModelMatrixForm({
                     )}
                   >
                     <Wrench className="w-2.5 h-2.5" />
-                    {hasToolsSupport ? "Tools Ready" : "Tools Needed"}
+                    {hasToolsSupport ? "پشتیبانی از ابزار" : "نیازمند ابزار"}
                   </Badge>
                 )}
 
@@ -684,6 +684,7 @@ export function ModelMatrixForm({
                   <Badge
                     variant="secondary"
                     className="text-[9px] h-4 px-1.5 font-mono bg-muted/60 text-muted-foreground font-normal"
+                    dir="ltr"
                   >
                     <Box className="w-2.5 h-2.5 mr-1" />
                     {formatContextWindow(ctxWindow)}
@@ -692,20 +693,20 @@ export function ModelMatrixForm({
 
                 <Badge
                   variant="secondary"
-                  className="text-[10px] h-4 px-1.5 bg-muted/60 text-muted-foreground font-normal ml-auto"
+                  className="text-[10px] h-4 px-1.5 bg-muted/60 text-muted-foreground font-normal mr-auto"
                 >
-                  {modelCount} model{modelCount !== 1 ? "s" : ""}
+                  {modelCount.toLocaleString("fa-IR")} مدل
                 </Badge>
               </div>
 
               {/* Model rows */}
               <div className="space-y-2">
                 {/* Primary */}
-                <div className="flex items-center gap-2">
+                <div className="flex flex-col sm:flex-row sm:items-center gap-2">
                   <div className="flex items-center gap-1.5 w-24 shrink-0">
                     <span className="inline-block w-2 h-2 rounded-full bg-primary shrink-0" />
                     <span className="text-[11px] font-semibold text-foreground">
-                      Primary
+                      مدل اصلی
                     </span>
                   </div>
                   <div className="flex-1">
@@ -717,7 +718,7 @@ export function ModelMatrixForm({
                       onChange={(val, caps) =>
                         updatePrimary(task.id, val, caps)
                       }
-                      placeholder="Select model…"
+                      placeholder="انتخاب مدل..."
                       disabled={isFetchingModels}
                     />
                   </div>
@@ -725,39 +726,39 @@ export function ModelMatrixForm({
 
                 {/* Reasoning Controls (effort / thinking toggle) */}
                 {isPrimaryReasoning && (
-                  <div className="flex items-center gap-4 pl-24 pt-1 pb-1 text-xs border-l-2 border-violet-500/30 ml-3.5 my-1">
+                  <div className="flex flex-wrap items-center gap-4 pr-2 sm:pr-24 pt-1 pb-1 text-xs border-r-2 border-violet-500/30 mr-1 sm:mr-3.5 my-1">
                     <div className="flex items-center gap-2">
                       <Sliders className="w-3.5 h-3.5 text-violet-500 shrink-0" />
                       <span className="text-[11px] font-medium text-muted-foreground">
-                        Reasoning Effort:
+                        سطح تفکر عمیق (Reasoning):
                       </span>
                       <Select
                         value={taskConfig.effort || "medium"}
                         onValueChange={(val) => updateEffort(task.id, val)}
                       >
                         <SelectTrigger className="h-7 text-xs w-28 border-border/60">
-                          <SelectValue placeholder="Effort" />
+                          <SelectValue placeholder="سطح تلاش" />
                         </SelectTrigger>
-                        <SelectContent>
+                        <SelectContent dir="rtl">
                           <SelectItem value="low" className="text-xs">
-                            Low
+                            کم (Low)
                           </SelectItem>
                           <SelectItem value="medium" className="text-xs">
-                            Medium
+                            متوسط (Medium)
                           </SelectItem>
                           <SelectItem value="high" className="text-xs">
-                            High
+                            زیاد (High)
                           </SelectItem>
                           <SelectItem value="max" className="text-xs">
-                            Max
+                            حداکثر (Max)
                           </SelectItem>
                         </SelectContent>
                       </Select>
                     </div>
 
-                    <div className="flex items-center gap-2 border-l border-border/50 pl-4">
+                    <div className="flex items-center gap-2 border-r border-border/50 pr-4">
                       <span className="text-[11px] font-medium text-muted-foreground">
-                        Enable Thinking:
+                        فعال‌سازی تفکر عمیق:
                       </span>
                       <Switch
                         checked={taskConfig.enableThinking ?? true}
@@ -771,11 +772,11 @@ export function ModelMatrixForm({
 
                 {/* Fallback rows */}
                 {fallbacks.map((fb: string, index: number) => (
-                  <div key={index} className="flex items-center gap-2">
+                  <div key={index} className="flex flex-col sm:flex-row sm:items-center gap-2">
                     <div className="flex items-center gap-1.5 w-24 shrink-0">
                       <GitBranch className="w-3 h-3 text-muted-foreground shrink-0" />
                       <span className="text-[11px] font-medium text-muted-foreground">
-                        Fallback {index + 1}
+                        پشتیبان { (index + 1).toLocaleString("fa-IR") }
                       </span>
                     </div>
                     <div className="flex-1 flex gap-1.5">
@@ -788,7 +789,7 @@ export function ModelMatrixForm({
                           onChange={(val) =>
                             updateFallback(task.id, index, val)
                           }
-                          placeholder="Select fallback…"
+                          placeholder="انتخاب مدل جایگزین..."
                           disabled={isFetchingModels}
                         />
                       </div>
@@ -806,15 +807,15 @@ export function ModelMatrixForm({
 
                 {/* Add fallback */}
                 <div className="flex items-center gap-2 pt-0.5">
-                  <div className="w-24 shrink-0" />
+                  <div className="w-24 shrink-0 hidden sm:block" />
                   <Button
                     variant="ghost"
                     size="sm"
                     className="h-7 text-xs text-muted-foreground hover:text-foreground gap-1 px-2"
                     onClick={() => addFallback(task.id)}
                   >
-                    <Plus className="h-3 w-3" />
-                    Add fallback
+                    <Plus className="h-3 w-3 ml-1" />
+                    افزودن مدل جایگزین (Fallback)
                   </Button>
                 </div>
               </div>

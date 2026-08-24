@@ -857,22 +857,22 @@ export function RolesMatrixClient({
 
       {/* Floating Save Toolbar when changes exist */}
       {hasChanges && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 rounded-2xl border border-primary/30 bg-card/95 p-3 px-5 shadow-2xl backdrop-blur-md animate-in slide-in-from-bottom-5">
+        <div className="fixed bottom-4 sm:bottom-6 left-1/2 -translate-x-1/2 z-50 flex flex-col sm:flex-row items-center gap-2 sm:gap-3 rounded-2xl border border-primary/30 bg-card/95 p-3 px-4 sm:px-5 shadow-2xl backdrop-blur-md animate-in slide-in-from-bottom-5 w-[92vw] sm:w-auto max-w-md">
           <div className="flex items-center gap-2">
-            <span className="relative flex h-3 w-3">
+            <span className="relative flex h-2.5 w-2.5 shrink-0">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-3 w-3 bg-primary"></span>
+              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-primary"></span>
             </span>
-            <span className="text-xs font-semibold text-foreground">
+            <span className="text-xs font-semibold text-foreground text-center sm:text-right">
               تغییرات جدید ذخیره نشده است
             </span>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center justify-center gap-2 w-full sm:w-auto">
             <Button
               variant="outline"
               size="sm"
-              className="h-8 text-xs"
+              className="h-8 text-xs flex-1 sm:flex-initial"
               onClick={handleDiscardChanges}
               disabled={isSaving}
             >
@@ -880,7 +880,7 @@ export function RolesMatrixClient({
             </Button>
             <Button
               size="sm"
-              className="h-8 text-xs font-semibold gap-1.5 shadow-md shadow-primary/20"
+              className="h-8 text-xs font-semibold gap-1.5 shadow-md shadow-primary/20 flex-1 sm:flex-initial"
               onClick={handleSave}
               disabled={isSaving}
             >

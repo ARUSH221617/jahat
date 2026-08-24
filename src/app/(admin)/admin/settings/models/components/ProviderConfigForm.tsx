@@ -100,20 +100,20 @@ export function ProviderConfigForm({ initialProviders }: any) {
       ...testResults,
       [p.id]: {
         success: res.success,
-        msg: res.success ? "Connection successful" : res.error || "Failed",
+        msg: res.success ? "اتصال برقرار است" : res.error || "خطا در برقراری اتصال",
       },
     });
     setLoadingTestId(null);
   };
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-3 text-right" dir="rtl">
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-base font-semibold text-foreground">AI Providers</h2>
+          <h2 className="text-base font-semibold text-foreground">ارائه‌دهندگان هوش مصنوعی (AI Providers)</h2>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Configure API keys and endpoints for each provider
+            پیکربندی کلیدهای API و اندپوینت‌های هر ارائه‌دهنده
           </p>
         </div>
         <Button
@@ -121,8 +121,8 @@ export function ProviderConfigForm({ initialProviders }: any) {
           onClick={addProvider}
           className="h-8 gap-1.5 text-xs font-medium"
         >
-          <Plus className="w-3.5 h-3.5" />
-          Add Provider
+          <Plus className="w-3.5 h-3.5 ml-1" />
+          افزودن ارائه‌دهنده
         </Button>
       </div>
 
@@ -130,8 +130,8 @@ export function ProviderConfigForm({ initialProviders }: any) {
       {providers.length === 0 && (
         <div className="flex flex-col items-center justify-center py-10 border border-dashed rounded-xl text-center">
           <Zap className="w-8 h-8 text-muted-foreground/40 mb-3" />
-          <p className="text-sm font-medium text-muted-foreground">No providers configured</p>
-          <p className="text-xs text-muted-foreground/70 mt-1">Add a provider to enable AI models</p>
+          <p className="text-sm font-medium text-muted-foreground">هیچ ارائه‌دهنده‌ای پیکربندی نشده است</p>
+          <p className="text-xs text-muted-foreground/70 mt-1">یک ارائه‌دهنده برای فعال‌سازی مدل‌های هوش مصنوعی اضافه کنید</p>
         </div>
       )}
 
@@ -169,9 +169,9 @@ export function ProviderConfigForm({ initialProviders }: any) {
                       onValueChange={(val) => updateProvider(index, "name", val)}
                     >
                       <SelectTrigger className="h-8 w-36 text-xs font-medium border-border/60">
-                        <SelectValue placeholder="Select provider" />
+                        <SelectValue placeholder="انتخاب ارائه‌دهنده" />
                       </SelectTrigger>
-                      <SelectContent>
+                      <SelectContent dir="rtl">
                         {PRESET_PROVIDERS.map((preset) => (
                           <SelectItem key={preset.name} value={preset.name} className="text-xs">
                             {preset.name}
@@ -184,7 +184,7 @@ export function ProviderConfigForm({ initialProviders }: any) {
                     {isCustom && (
                       <Input
                         className="h-8 w-36 text-xs border-border/60"
-                        placeholder="Provider name"
+                        placeholder="نام ارائه‌دهنده"
                         value={p.name === "Custom" ? "" : p.name}
                         onChange={(e) => updateProvider(index, "name", e.target.value)}
                       />
@@ -200,7 +200,7 @@ export function ProviderConfigForm({ initialProviders }: any) {
                       }`}
                       onClick={() => updateProvider(index, "isActive", !p.isActive)}
                     >
-                      {p.isActive ? "Active" : "Inactive"}
+                      {p.isActive ? "فعال" : "غیرفعال"}
                     </Badge>
 
                     {/* Test result indicator */}
@@ -216,7 +216,7 @@ export function ProviderConfigForm({ initialProviders }: any) {
                             testResult.success ? "text-emerald-600" : "text-destructive"
                           }`}
                         >
-                          {testResult.success ? "OK" : "Failed"}
+                          {testResult.success ? "موفق" : "ناموفق"}
                         </span>
                       </div>
                     )}
@@ -236,9 +236,9 @@ export function ProviderConfigForm({ initialProviders }: any) {
                         {loadingTestId === p.id ? (
                           <Loader2 className="w-3 h-3 animate-spin" />
                         ) : (
-                          <Zap className="w-3 h-3" />
+                          <Zap className="w-3 h-3 ml-1" />
                         )}
-                        Test
+                        تست اتصال
                       </Button>
                       <Button
                         size="sm"
@@ -247,9 +247,9 @@ export function ProviderConfigForm({ initialProviders }: any) {
                         disabled={loadingSaveId === p.id || !p.name}
                       >
                         {loadingSaveId === p.id ? (
-                          <Loader2 className="w-3 h-3 animate-spin" />
+                          <Loader2 className="w-3 h-3 animate-spin ml-1" />
                         ) : null}
-                        Save
+                        ذخیره
                       </Button>
                       <Button
                         variant="ghost"
@@ -263,28 +263,30 @@ export function ProviderConfigForm({ initialProviders }: any) {
                   </div>
 
                   {/* Row 2: Base URL + API Key */}
-                  <div className="grid grid-cols-2 gap-2">
-                    <div className="space-y-1">
-                      <label className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-                        Base URL
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2" dir="ltr">
+                    <div className="space-y-1 text-right">
+                      <label className="text-[10px] font-semibold tracking-wide text-muted-foreground block">
+                        Base URL (اندپوینت پایه)
                       </label>
                       <Input
-                        className="h-8 text-xs font-mono border-border/60 bg-muted/30"
+                        className="h-8 text-xs font-mono border-border/60 bg-muted/30 text-left"
                         placeholder="https://api.example.com/v1"
                         value={p.baseUrl || ""}
                         onChange={(e) => updateProvider(index, "baseUrl", e.target.value)}
+                        dir="ltr"
                       />
                     </div>
-                    <div className="space-y-1">
-                      <label className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-                        API Key
+                    <div className="space-y-1 text-right">
+                      <label className="text-[10px] font-semibold tracking-wide text-muted-foreground block">
+                        API Key (کلید دسترسی)
                       </label>
                       <Input
-                        className="h-8 text-xs font-mono border-border/60 bg-muted/30"
+                        className="h-8 text-xs font-mono border-border/60 bg-muted/30 text-left"
                         type="password"
                         placeholder="sk-••••••••••••••••"
                         value={p.apiKey || ""}
                         onChange={(e) => updateProvider(index, "apiKey", e.target.value)}
+                        dir="ltr"
                       />
                     </div>
                   </div>

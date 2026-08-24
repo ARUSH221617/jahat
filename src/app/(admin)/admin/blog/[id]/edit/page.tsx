@@ -37,5 +37,9 @@ export default async function PostInspectionPage(props: {
     tags: post.tags.map((t) => t.name).join(", "),
   };
 
-  return <BlogPostEditor initialPost={formattedPost} isNew={false} />;
+  return (
+    <div className="w-full text-right" dir="rtl">
+      <BlogPostEditor initialPost={formattedPost} isNew={false} />
+    </div>
+  );
 }

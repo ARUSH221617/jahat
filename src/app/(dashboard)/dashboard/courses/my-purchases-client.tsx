@@ -200,8 +200,10 @@ export function MyPurchasesClient({
                     {product.type === "COURSE" && (
                       <Link
                         href={
-                          product.courseId
-                            ? `/dashboard/learn?courseId=${product.courseId}`
+                          product.slug
+                            ? `/dashboard/learn/${encodeURIComponent(product.slug)}`
+                            : product.courseId
+                            ? `/dashboard/learn/${encodeURIComponent(product.courseId)}`
                             : `/dashboard/learn`
                         }
                         className="w-full"

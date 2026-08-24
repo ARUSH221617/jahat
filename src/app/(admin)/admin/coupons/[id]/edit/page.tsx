@@ -27,7 +27,7 @@ export default function EditCouponPage({ params }: EditCouponPageProps) {
         setCoupon(data);
       } catch (error) {
         console.error("Error fetching coupon:", error);
-        toast.error("Failed to load coupon details");
+        toast.error("خطا در دریافت اطلاعات کد تخفیف");
         router.push("/admin/coupons");
       } finally {
         setLoading(false);

@@ -2,7 +2,7 @@
 
 import React, { useState, useMemo, useEffect, useRef } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import {
   ChevronLeft,
   ChevronRight,
@@ -44,8 +44,9 @@ import type {
 } from "./page";
 
 interface LearnDashboardClientProps {
-  enrolledCourses: EnrolledCourseItem[];
+  enrolledCourses?: EnrolledCourseItem[];
   activeCourseId: string;
+  activeCourseSlug: string;
   courseTitle: string;
   courseDescription: string | null;
   chapters: SerializedChapter[];
@@ -69,8 +70,8 @@ interface CommentItem {
 }
 
 export function LearnDashboardClient({
-  enrolledCourses,
   activeCourseId,
+  activeCourseSlug,
   courseTitle,
   courseDescription,
   chapters,
@@ -80,26 +81,43 @@ export function LearnDashboardClient({
   userId,
 }: LearnDashboardClientProps) {
   const router = useRouter();
+  const searchParams = useSearchParams();
 
-  // State
-  const [activeLessonId, setActiveLessonId] = useState<string>(initialLessonId);
+  // Active lesson state initialized from prop or URL
+  const [activeLessonId, setActiveLessonId] = useState<string>(() => {
+    const urlLesson =
+      searchParams.get("lesson") || searchParams.get("lessonId");
+    return urlLesson || initialLessonId;
+  });
+
   const [searchQuery, setSearchQuery] = useState("");
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<string>("overview");
 
+  // Sync state with URL changes if searchParams update
+  useEffect(() => {
+    const urlLesson =
+      searchParams.get("lesson") || searchParams.get("lessonId");
+    if (urlLesson && urlLesson !== activeLessonId) {
+      setActiveLessonId(urlLesson);
+    }
+  }, [searchParams]);
+
   // Progress state mapping: lessonId -> boolean
-  const [completedMap, setCompletedMap] = useState<Record<string, boolean>>(() => {
-    const initialMap: Record<string, boolean> = {};
-    for (const chap of chapters) {
-      for (const les of chap.lessons) {
-        if (les.completed) {
-          initialMap[les.id] = true;
+  const [completedMap, setCompletedMap] = useState<Record<string, boolean>>(
+    () => {
+      const initialMap: Record<string, boolean> = {};
+      for (const chap of chapters) {
+        for (const les of chap.lessons) {
+          if (les.completed) {
+            initialMap[les.id] = true;
+          }
         }
       }
-    }
-    return initialMap;
-  });
+      return initialMap;
+    },
+  );
 
   const [savingProgress, setSavingProgress] = useState(false);
 
@@ -111,9 +129,7 @@ export function LearnDashboardClient({
   // Active Lesson
   const currentLesson = useMemo(() => {
     return (
-      allLessons.find((l) => l.id === activeLessonId) ||
-      allLessons[0] ||
-      null
+      allLessons.find((l) => l.id === activeLessonId) || allLessons[0] || null
     );
   }, [allLessons, activeLessonId]);
 
@@ -121,7 +137,7 @@ export function LearnDashboardClient({
   const currentChapter = useMemo(() => {
     if (!currentLesson) return null;
     return chapters.find((c) =>
-      c.lessons.some((l) => l.id === currentLesson.id)
+      c.lessons.some((l) => l.id === currentLesson.id),
     );
   }, [chapters, currentLesson]);
 
@@ -167,7 +183,7 @@ export function LearnDashboardClient({
       setLoadingComments(true);
       try {
         const res = await fetch(
-          `/api/comments?type=course&connectId=${activeCourseId}`
+          `/api/comments?type=course&connectId=${activeCourseId}`,
         );
         if (res.ok && !cancelled) {
           const data = await res.json();
@@ -234,12 +250,28 @@ export function LearnDashboardClient({
       }
       return true;
     } catch (err) {
-      console.error("Failed to update progress, reverting optimistic update:", err);
+      console.error(
+        "Failed to update progress, reverting optimistic update:",
+        err,
+      );
       setCompletedMap((prev) => ({ ...prev, [lessonId]: prevState }));
       return false;
     } finally {
       setSavingProgress(false);
     }
+  };
+
+  // Switch active lesson and update URL
+  const handleSelectLesson = (lessonId: string) => {
+    setActiveLessonId(lessonId);
+    setMobileSidebarOpen(false);
+
+    // Update URL shallowly or with router replace: /dashboard/learn/[slug]?lesson=[lessonId]
+    const currentBase = `/dashboard/learn/${encodeURIComponent(activeCourseSlug)}`;
+    router.replace(`${currentBase}?lesson=${encodeURIComponent(lessonId)}`, {
+      scroll: false,
+    });
+    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   // Video ended callback: mark completed and auto-advance
@@ -248,16 +280,8 @@ export function LearnDashboardClient({
       await handleToggleCompleted(currentLesson.id);
     }
     if (nextLesson) {
-      setActiveLessonId(nextLesson.id);
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      handleSelectLesson(nextLesson.id);
     }
-  };
-
-  // Switch active lesson
-  const handleSelectLesson = (lessonId: string) => {
-    setActiveLessonId(lessonId);
-    setMobileSidebarOpen(false);
-    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   // Filter lessons in sidebar
@@ -267,7 +291,7 @@ export function LearnDashboardClient({
     return chapters
       .map((chap) => {
         const matchingLessons = chap.lessons.filter((l) =>
-          l.title.toLowerCase().includes(query)
+          l.title.toLowerCase().includes(query),
         );
         return {
           ...chap,
@@ -280,55 +304,45 @@ export function LearnDashboardClient({
   return (
     <div
       dir="rtl"
-      className="min-h-screen bg-background text-foreground flex flex-col font-sans selection:bg-accent selection:text-foreground"
+      className="min-h-screen bg-slate-50 text-slate-900 flex flex-col font-sans selection:bg-[#219ebc]/20 selection:text-[#004e75]"
     >
       {/* Top Header Bar */}
-      <header className="h-16 border-b border-border bg-card/80 backdrop-blur-md sticky top-0 z-40 px-4 sm:px-6 flex items-center justify-between gap-4">
-        <div className="flex items-center gap-3 min-w-0">
+      <header className="h-16 border-b border-slate-200/80 bg-white/90 backdrop-blur-xl sticky top-0 z-40 px-4 sm:px-6 flex items-center justify-between gap-4 shadow-xs">
+        <div className="flex items-center gap-3.5 min-w-0">
           <Link
             href="/dashboard/courses"
-            className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground bg-muted hover:bg-muted/80 px-3.5 py-2 rounded-xl transition-all shrink-0 font-medium"
+            className="inline-flex items-center gap-2 text-xs font-bold text-slate-600 hover:text-[#004e75] bg-slate-100/80 hover:bg-slate-200/80 border border-slate-200 px-3.5 py-2 rounded-xl transition-all duration-200 shrink-0 group shadow-2xs"
           >
-            <ArrowRight className="h-4 w-4" />
+            <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5 text-[#219ebc]" />
             <span className="hidden sm:inline">بازگشت به پنل</span>
           </Link>
 
-          <div className="h-5 w-[1px] bg-border hidden sm:block" />
+          <div className="h-5 w-px bg-slate-200 hidden sm:block" />
 
-          {/* Course selector dropdown if multiple courses */}
-          {enrolledCourses.length > 1 ? (
-            <select
-              value={activeCourseId}
-              onChange={(e) => {
-                router.push(`/dashboard/learn?courseId=${e.target.value}`);
-              }}
-              className="bg-card text-foreground font-bold text-xs sm:text-sm rounded-xl px-3 py-2 border border-border focus:outline-none focus:ring-2 focus:ring-[#219ebc]/30 max-w-[200px] sm:max-w-xs truncate"
-            >
-              {enrolledCourses.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.title}
-                </option>
-              ))}
-            </select>
-          ) : (
-            <h1 className="text-xs sm:text-sm font-extrabold text-[#004e75] truncate max-w-[220px] sm:max-w-md">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <h1 className="text-xs sm:text-sm font-black text-[#004e75] tracking-tight truncate max-w-55 sm:max-w-md">
               {courseTitle}
             </h1>
-          )}
+          </div>
         </div>
 
         {/* Header Right / Stats & Toggle */}
         <div className="flex items-center gap-3 shrink-0">
           {/* Progress Indicator */}
-          <div className="hidden md:flex items-center gap-3 bg-muted/60 border border-border px-3.5 py-1.5 rounded-xl">
+          <div className="hidden md:flex items-center gap-3.5 bg-slate-100/80 border border-slate-200 px-4 py-2 rounded-2xl shadow-inner">
             <div className="text-right">
-              <p className="text-[10px] text-muted-foreground font-medium">پیشرفت دوره</p>
-              <p className="text-xs font-extrabold text-[#219ebc]">
+              <p className="text-[10px] text-slate-500 font-bold">
+                پیشرفت دوره
+              </p>
+              <p className="text-xs font-black text-[#219ebc]">
                 {completionPercentage.toLocaleString("fa-IR")}٪
               </p>
             </div>
-            <div className="w-20">
-              <Progress value={completionPercentage} className="h-1.5 bg-muted" />
+            <div className="w-24">
+              <Progress
+                value={completionPercentage}
+                className="h-1.5 bg-slate-200"
+              />
             </div>
           </div>
 
@@ -337,7 +351,7 @@ export function LearnDashboardClient({
             variant="ghost"
             size="icon"
             onClick={() => setMobileSidebarOpen(!mobileSidebarOpen)}
-            className="lg:hidden text-foreground hover:bg-muted rounded-xl"
+            className="lg:hidden text-slate-700 hover:text-[#004e75] hover:bg-slate-100 border border-slate-200 rounded-xl"
             title="سرفصل‌ها"
           >
             {mobileSidebarOpen ? (
@@ -352,13 +366,13 @@ export function LearnDashboardClient({
             variant="ghost"
             size="icon"
             onClick={() => setSidebarOpen(!sidebarOpen)}
-            className="hidden lg:flex text-muted-foreground hover:text-foreground hover:bg-muted rounded-xl"
+            className="hidden lg:flex text-slate-600 hover:text-[#004e75] hover:bg-slate-100 border border-slate-200 rounded-xl transition-colors"
             title={sidebarOpen ? "بستن سرفصل‌ها" : "باز کردن سرفصل‌ها"}
           >
             {sidebarOpen ? (
-              <PanelLeftClose className="h-5 w-5" />
+              <PanelLeftClose className="h-4.5 w-4.5" />
             ) : (
-              <PanelLeft className="h-5 w-5" />
+              <PanelLeft className="h-4.5 w-4.5" />
             )}
           </Button>
         </div>
@@ -372,8 +386,8 @@ export function LearnDashboardClient({
             sidebarOpen ? "lg:mr-0" : ""
           }`}
         >
-          {/* Video Player Container */}
-          <div className="w-full bg-slate-950 relative flex items-center justify-center aspect-video max-h-[75vh]">
+          {/* Video Player Container with ambient styling */}
+          <div className="w-full bg-slate-950 relative flex items-center justify-center aspect-video max-h-[72vh] border-b border-slate-200/80 shadow-md">
             {currentLesson?.videoUrl ? (
               <GlassVideoPlayer
                 key={currentLesson.id}
@@ -388,46 +402,51 @@ export function LearnDashboardClient({
               />
             ) : (
               <div className="flex flex-col items-center justify-center p-8 text-center text-slate-400 space-y-3">
-                <div className="w-16 h-16 rounded-full bg-slate-800/80 flex items-center justify-center">
-                  <Play className="h-8 w-8 text-slate-500" />
+                <div className="w-16 h-16 rounded-2xl bg-slate-900 border border-slate-800 flex items-center justify-center shadow-lg">
+                  <Play className="h-8 w-8 text-[#219ebc]" />
                 </div>
-                <p className="font-bold text-sm text-slate-300">
+                <p className="font-extrabold text-sm text-slate-200">
                   ویدیویی برای این درس بارگذاری نشده است.
                 </p>
-                <p className="text-xs text-slate-500 max-w-sm">
-                  می‌توانید از بخش توضیحات و منابع آموزشی این درس استفاده کنید.
+                <p className="text-xs text-slate-400 max-w-sm">
+                  می‌توانید از بخش توضیحات و فایل‌های ضمیمه این مبحث استفاده
+                  کنید.
                 </p>
               </div>
             )}
           </div>
 
           {/* Lesson Action Bar & Navigation */}
-          <div className="border-b border-border bg-card p-4 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div>
-              <div className="flex items-center gap-2 text-xs text-muted-foreground mb-1">
-                <span>{currentChapter?.title || "سرفصل دوره"}</span>
+          <div className="border-b border-slate-200/80 bg-white p-4 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-2xs">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 text-xs text-slate-500 mb-1.5 font-medium flex-wrap">
+                <span className="text-[#219ebc] font-bold truncate max-w-50 sm:max-w-none">
+                  {currentChapter?.title || "سرفصل دوره"}
+                </span>
                 <span>•</span>
-                <span className="flex items-center gap-1">
-                  <Clock className="h-3.5 w-3.5" />
-                  {currentLesson?.duration ? `${currentLesson.duration} دقیقه` : "زمان نامشخص"}
+                <span className="flex items-center gap-1 shrink-0">
+                  <Clock className="h-3.5 w-3.5 text-slate-400" />
+                  {currentLesson?.duration
+                    ? `${currentLesson.duration} دقیقه`
+                    : "مدت نامشخص"}
                 </span>
               </div>
-              <h2 className="text-base sm:text-lg font-extrabold text-[#004e75]">
+              <h2 className="text-base sm:text-lg font-black text-[#004e75] leading-snug">
                 {currentLesson?.title || "درسی انتخاب نشده است"}
               </h2>
             </div>
 
-            <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
+            <div className="flex items-center gap-1.5 w-full sm:w-auto shrink-0">
               {/* Prev Lesson */}
               <Button
                 variant="outline"
                 size="sm"
                 disabled={!prevLesson}
                 onClick={() => prevLesson && handleSelectLesson(prevLesson.id)}
-                className="rounded-xl text-xs"
+                className="flex-1 sm:flex-initial justify-center rounded-xl text-xs font-bold border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-[#004e75] disabled:opacity-40 px-2.5 sm:px-3.5 h-9"
               >
-                <ChevronRight className="h-4 w-4 ml-1" />
-                درس قبلی
+                <ChevronRight className="h-4 w-4 ml-1 text-slate-400 shrink-0" />
+                <span className="truncate">درس قبلی</span>
               </Button>
 
               {/* Toggle Completed Button */}
@@ -435,21 +454,21 @@ export function LearnDashboardClient({
                 <Button
                   size="sm"
                   onClick={() => handleToggleCompleted(currentLesson.id)}
-                  className={`rounded-xl text-xs font-bold transition-all ${
+                  className={`flex-1 sm:flex-initial justify-center rounded-xl text-[11px] sm:text-xs font-black transition-all shadow-md px-2.5 sm:px-3.5 h-9 ${
                     completedMap[currentLesson.id]
-                      ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/20"
-                      : "bg-[#219ebc] hover:bg-[#1a8da9] text-white shadow-sm"
+                      ? "bg-emerald-50 text-emerald-700 border border-emerald-300 hover:bg-emerald-100/80 shadow-emerald-100/50"
+                      : "bg-[#219ebc] hover:bg-[#1a8da9] text-white shadow-[#219ebc]/20"
                   }`}
                 >
                   {completedMap[currentLesson.id] ? (
                     <>
-                      <Check className="h-4 w-4 ml-1 text-emerald-600 dark:text-emerald-400" />
-                      تکمیل شده
+                      <Check className="h-4 w-4 ml-1 text-emerald-600 shrink-0" />
+                      <span className="truncate">تکمیل شد</span>
                     </>
                   ) : (
                     <>
-                      <CheckCircle2 className="h-4 w-4 ml-1" />
-                      علامت به عنوان تکمیل
+                      <CheckCircle2 className="h-4 w-4 ml-1 shrink-0" />
+                      <span className="truncate">ثبت تکمیل</span>
                     </>
                   )}
                 </Button>
@@ -461,10 +480,10 @@ export function LearnDashboardClient({
                 size="sm"
                 disabled={!nextLesson}
                 onClick={() => nextLesson && handleSelectLesson(nextLesson.id)}
-                className="rounded-xl text-xs"
+                className="flex-1 sm:flex-initial justify-center rounded-xl text-xs font-bold border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-[#004e75] disabled:opacity-40 px-2.5 sm:px-3.5 h-9"
               >
-                درس بعدی
-                <ChevronLeft className="h-4 w-4 mr-1" />
+                <span className="truncate">درس بعدی</span>
+                <ChevronLeft className="h-4 w-4 mr-1 text-slate-400 shrink-0" />
               </Button>
             </div>
           </div>
@@ -476,52 +495,69 @@ export function LearnDashboardClient({
               onValueChange={setActiveTab}
               className="space-y-6"
             >
-              <TabsList className="bg-muted p-1 rounded-2xl">
-                <TabsTrigger
-                  value="overview"
-                  className="rounded-xl text-xs font-bold data-[state=active]:bg-[#219ebc] data-[state=active]:text-white text-muted-foreground gap-1.5"
-                >
-                  <FileText className="h-4 w-4" />
-                  توضیحات و نکات
-                </TabsTrigger>
-                <TabsTrigger
-                  value="resources"
-                  className="rounded-xl text-xs font-bold data-[state=active]:bg-[#219ebc] data-[state=active]:text-white text-muted-foreground gap-1.5"
-                >
-                  <Download className="h-4 w-4" />
-                  فایل‌ها و پیوست‌ها
-                </TabsTrigger>
-                <TabsTrigger
-                  value="discussion"
-                  className="rounded-xl text-xs font-bold data-[state=active]:bg-[#219ebc] data-[state=active]:text-white text-muted-foreground gap-1.5"
-                >
-                  <MessageSquare className="h-4 w-4" />
-                  پرسش و پاسخ ({comments.length.toLocaleString("fa-IR")})
-                </TabsTrigger>
-              </TabsList>
+              <div className="overflow-x-auto pb-1.5 scrollbar-none">
+                <TabsList className="bg-slate-100 border border-slate-200 p-1 rounded-2xl inline-flex w-max sm:w-auto min-w-full sm:min-w-0 h-auto gap-1">
+                  <TabsTrigger
+                    value="overview"
+                    className="flex-1 sm:flex-initial shrink-0 rounded-xl text-xs font-bold data-[state=active]:bg-[#219ebc] data-[state=active]:text-white text-slate-600 gap-1.5 transition-all py-2 px-3 whitespace-nowrap"
+                  >
+                    <FileText className="h-4 w-4 shrink-0" />
+                    <span>توضیحات و مباحث</span>
+                  </TabsTrigger>
+                  <TabsTrigger
+                    value="resources"
+                    className="flex-1 sm:flex-initial shrink-0 rounded-xl text-xs font-bold data-[state=active]:bg-[#219ebc] data-[state=active]:text-white text-slate-600 gap-1.5 transition-all py-2 px-3 whitespace-nowrap"
+                  >
+                    <Download className="h-4 w-4 shrink-0" />
+                    <span>فایل‌های ضمیمه</span>
+                  </TabsTrigger>
+                  <TabsTrigger
+                    value="discussion"
+                    className="flex-1 sm:flex-initial shrink-0 rounded-xl text-xs font-bold data-[state=active]:bg-[#219ebc] data-[state=active]:text-white text-slate-600 gap-1.5 transition-all py-2 px-3 whitespace-nowrap"
+                  >
+                    <MessageSquare className="h-4 w-4 shrink-0" />
+                    <span>پرسش و پاسخ</span>
+                    <span className="text-[10px] bg-slate-200/80 data-[state=active]:bg-white/25 px-1.5 py-0.5 rounded-full mr-0.5 font-black">
+                      {comments.length.toLocaleString("fa-IR")}
+                    </span>
+                  </TabsTrigger>
+                </TabsList>
+              </div>
 
               {/* Tab 1: Overview & Notes */}
               <TabsContent value="overview" className="space-y-4">
-                <div className="bg-card border border-border rounded-3xl p-6 space-y-4 shadow-sm text-right" dir="rtl">
-                  <h3 className="text-sm font-bold text-[#004e75]">
-                    درباره این درس
-                  </h3>
+                <div
+                  className="bg-white border border-slate-100 rounded-3xl p-6 sm:p-8 space-y-6 shadow-sm text-right"
+                  dir="rtl"
+                >
+                  <div className="flex items-center gap-2 pb-3 border-b border-slate-100">
+                    <Sparkles className="h-4 w-4 text-[#219ebc]" />
+                    <h3 className="text-sm font-extrabold text-[#004e75]">
+                      درباره این جلسه
+                    </h3>
+                  </div>
                   {currentLesson?.description ? (
-                    <div className="text-sm text-foreground/90 leading-relaxed font-medium text-right prose prose-slate dark:prose-invert max-w-none" dir="rtl">
+                    <div
+                      className="text-sm text-slate-700 leading-loose font-normal text-right prose prose-slate max-w-none prose-p:my-2 prose-headings:text-[#004e75]"
+                      dir="rtl"
+                    >
                       <MDXRenderer content={currentLesson.description} />
                     </div>
                   ) : (
-                    <p className="text-xs text-muted-foreground font-medium">
+                    <p className="text-xs text-slate-400 font-medium">
                       توضیحات متنی برای این جلسه ثبت نشده است.
                     </p>
                   )}
 
                   {courseDescription && (
-                    <div className="pt-4 border-t border-border">
-                      <h4 className="text-xs font-bold text-muted-foreground mb-2">
-                        معرفی کلی دوره
+                    <div className="pt-6 border-t border-slate-100 space-y-3">
+                      <h4 className="text-xs font-extrabold text-slate-500">
+                        معرفی و اهداف کلی دوره
                       </h4>
-                      <div className="text-xs text-muted-foreground leading-relaxed text-right prose prose-slate dark:prose-invert max-w-none" dir="rtl">
+                      <div
+                        className="text-xs text-slate-600 leading-relaxed text-right prose prose-slate max-w-none"
+                        dir="rtl"
+                      >
                         <MDXRenderer content={courseDescription} />
                       </div>
                     </div>
@@ -531,22 +567,25 @@ export function LearnDashboardClient({
 
               {/* Tab 2: Resources & Attachments */}
               <TabsContent value="resources" className="space-y-4">
-                <div className="bg-card border border-border rounded-3xl p-6 space-y-4 shadow-sm">
-                  <h3 className="text-sm font-bold text-[#004e75]">
-                    فایل‌های ضمیمه و کدهای پروژه
-                  </h3>
+                <div className="bg-white border border-slate-100 rounded-3xl p-6 sm:p-8 space-y-6 shadow-sm">
+                  <div className="flex items-center gap-2 pb-3 border-b border-slate-100">
+                    <Download className="h-4 w-4 text-[#219ebc]" />
+                    <h3 className="text-sm font-extrabold text-[#004e75]">
+                      فایل‌های ضمیمه و منابع تمرینی
+                    </h3>
+                  </div>
                   {currentLesson?.attachmentUrl ? (
-                    <div className="flex items-center justify-between p-4 bg-muted/50 border border-border rounded-2xl">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-xl bg-[#219ebc]/10 text-[#219ebc] flex items-center justify-center">
+                    <div className="flex items-center justify-between p-4 sm:p-5 bg-slate-50 border border-slate-100 rounded-2xl">
+                      <div className="flex items-center gap-3.5">
+                        <div className="w-11 h-11 rounded-2xl bg-[#219ebc]/10 border border-[#219ebc]/20 text-[#219ebc] flex items-center justify-center shrink-0">
                           <Download className="h-5 w-5" />
                         </div>
                         <div>
-                          <p className="text-xs font-bold text-foreground">
+                          <p className="text-xs sm:text-sm font-extrabold text-[#004e75]">
                             پیوست درس {currentLesson.title}
                           </p>
-                          <p className="text-[11px] text-muted-foreground">
-                            فایل تمرین یا جزوه مربوط به این جلسه
+                          <p className="text-[11px] text-slate-400 mt-0.5">
+                            فایل تمرین، جزوه یا کدهای مربوط به این جلسه
                           </p>
                         </div>
                       </div>
@@ -556,15 +595,15 @@ export function LearnDashboardClient({
                         rel="noopener noreferrer"
                         download
                       >
-                        <Button className="bg-[#219ebc] hover:bg-[#1a8da9] text-white text-xs font-bold rounded-xl gap-2 shadow-sm">
+                        <Button className="bg-[#219ebc] hover:bg-[#1a8da9] text-white text-xs font-bold rounded-xl gap-2 shadow-md shadow-[#219ebc]/20">
                           <Download className="h-4 w-4" />
-                          دانلود فایل
+                          دانلود مستقیم
                         </Button>
                       </a>
                     </div>
                   ) : (
-                    <div className="text-center py-8 text-muted-foreground space-y-2">
-                      <Download className="h-10 w-10 mx-auto text-muted-foreground/40" />
+                    <div className="text-center py-10 text-slate-400 space-y-2">
+                      <Download className="h-10 w-10 mx-auto text-slate-300" />
                       <p className="text-xs">
                         فایل ضمیمه‌ای برای این درس تعریف نشده است.
                       </p>
@@ -575,44 +614,47 @@ export function LearnDashboardClient({
 
               {/* Tab 3: Q&A / Comments */}
               <TabsContent value="discussion" className="space-y-6">
-                <div className="bg-card border border-border rounded-3xl p-6 space-y-6 shadow-sm">
-                  <h3 className="text-sm font-bold text-[#004e75]">
-                    ارسال پرسش یا دیدگاه
-                  </h3>
+                <div className="bg-white border border-slate-100 rounded-3xl p-6 sm:p-8 space-y-6 shadow-sm">
+                  <div className="flex items-center gap-2 pb-3 border-b border-slate-100">
+                    <MessageSquare className="h-4 w-4 text-[#219ebc]" />
+                    <h3 className="text-sm font-extrabold text-[#004e75]">
+                      پرسش و پاسخ و رفع اشکال
+                    </h3>
+                  </div>
 
                   {/* Comment Form */}
                   <form onSubmit={handleCommentSubmit} className="space-y-3">
                     <textarea
                       value={newCommentText}
                       onChange={(e) => setNewCommentText(e.target.value)}
-                      placeholder="پرسش یا نظر خود را درباره این مبحث بنویسید..."
+                      placeholder="پرسش یا نکته آموزشی خود را درباره این جلسه بنویسید..."
                       rows={3}
-                      className="w-full bg-muted/40 border border-border rounded-2xl p-4 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-[#219ebc]/30 resize-none"
+                      className="w-full bg-slate-50 border border-slate-200 rounded-2xl p-4 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#219ebc] focus:ring-2 focus:ring-[#219ebc]/20 resize-none transition-all"
                     />
                     <div className="flex justify-end">
                       <Button
                         type="submit"
                         disabled={submittingComment || !newCommentText.trim()}
-                        className="bg-[#219ebc] hover:bg-[#1a8da9] text-white font-bold rounded-xl text-xs px-5 py-2.5 gap-2 shadow-sm"
+                        className="bg-[#219ebc] hover:bg-[#1a8da9] text-white font-bold rounded-xl text-xs px-5 py-2.5 gap-2 shadow-md shadow-[#219ebc]/20"
                       >
                         {submittingComment ? (
                           <Loader2 className="h-4 w-4 animate-spin" />
                         ) : (
                           <Send className="h-4 w-4" />
                         )}
-                        ارسال نظر
+                        ارسال پرسش
                       </Button>
                     </div>
                   </form>
 
                   {/* Comments List */}
-                  <div className="space-y-4 pt-4 border-t border-border">
-                    <h4 className="text-xs font-bold text-muted-foreground">
+                  <div className="space-y-4 pt-4 border-t border-slate-100">
+                    <h4 className="text-xs font-extrabold text-slate-500">
                       نظرات و پرسش‌های دانش آموزان
                     </h4>
 
                     {loadingComments ? (
-                      <div className="text-center py-6 text-muted-foreground text-xs">
+                      <div className="text-center py-6 text-slate-400 text-xs">
                         در حال بارگذاری نظرات...
                       </div>
                     ) : comments.length > 0 ? (
@@ -620,39 +662,39 @@ export function LearnDashboardClient({
                         {comments.map((comment) => (
                           <div
                             key={comment.id}
-                            className="bg-muted/30 border border-border rounded-2xl p-4 space-y-2 text-right"
+                            className="bg-slate-50/70 border border-slate-100 rounded-2xl p-4 sm:p-5 space-y-2.5 text-right"
                           >
                             <div className="flex items-center justify-between text-xs">
-                              <span className="font-bold text-foreground">
+                              <span className="font-extrabold text-[#004e75]">
                                 {comment.user?.name || "دانش‌آموز"}
                               </span>
-                              <span className="text-[10px] text-muted-foreground">
+                              <span className="text-[10px] text-slate-400">
                                 {new Date(comment.createdAt).toLocaleDateString(
-                                  "fa-IR"
+                                  "fa-IR",
                                 )}
                               </span>
                             </div>
-                            <p className="text-xs text-foreground/90 leading-relaxed font-medium">
+                            <p className="text-xs text-slate-700 leading-relaxed font-normal">
                               {comment.content}
                             </p>
 
                             {/* Replies */}
                             {comment.replies && comment.replies.length > 0 && (
-                              <div className="mr-4 mt-3 pt-3 border-r-2 border-[#219ebc]/40 pr-3 space-y-2">
+                              <div className="mr-4 mt-3 pt-3 border-r-2 border-[#219ebc] pr-3 space-y-2">
                                 {comment.replies.map((reply) => (
                                   <div key={reply.id} className="space-y-1">
                                     <div className="flex items-center justify-between text-[11px]">
-                                      <span className="font-bold text-[#219ebc]">
-                                        پاسخ مدرس (
-                                        {reply.user?.name || "استاد"})
+                                      <span className="font-extrabold text-[#219ebc]">
+                                        پاسخ مدرس ({reply.user?.name || "استاد"}
+                                        )
                                       </span>
-                                      <span className="text-[10px] text-muted-foreground">
+                                      <span className="text-[10px] text-slate-400">
                                         {new Date(
-                                          reply.createdAt
+                                          reply.createdAt,
                                         ).toLocaleDateString("fa-IR")}
                                       </span>
                                     </div>
-                                    <p className="text-xs text-foreground/90">
+                                    <p className="text-xs text-slate-600">
                                       {reply.content}
                                     </p>
                                   </div>
@@ -663,9 +705,9 @@ export function LearnDashboardClient({
                         ))}
                       </div>
                     ) : (
-                      <p className="text-center py-6 text-xs text-muted-foreground">
-                        هنوز پرسشی برای این دوره ثبت نشده است. اولین نفری باشید که
-                        دیدگاه خود را می‌نویسد!
+                      <p className="text-center py-8 text-xs text-slate-400">
+                        هنوز پرسشی برای این دوره ثبت نشده است. اولین نفری باشید
+                        که دیدگاه خود را می‌نویسد!
                       </p>
                     )}
                   </div>
@@ -677,17 +719,17 @@ export function LearnDashboardClient({
 
         {/* Desktop Sidebar Panel */}
         <aside
-          className={`w-80 xl:w-96 border-r border-border bg-card flex-col shrink-0 transition-all duration-300 sticky top-16 h-[calc(100vh-4rem)] overflow-hidden ${
+          className={`w-80 xl:w-96 border-r border-slate-200/80 bg-white flex-col shrink-0 transition-all duration-300 sticky top-16 h-[calc(100vh-4rem)] overflow-hidden shadow-sm ${
             sidebarOpen ? "hidden lg:flex" : "hidden"
           }`}
         >
           {/* Sidebar Top: Search & Course Overview */}
-          <div className="p-4 border-b border-border space-y-3 shrink-0">
+          <div className="p-4 border-b border-slate-100 space-y-3 shrink-0 bg-white/90 backdrop-blur-md">
             <div className="flex items-center justify-between">
-              <h3 className="text-xs font-extrabold text-[#004e75]">
+              <h3 className="text-xs font-black text-[#004e75]">
                 سرفصل‌های آموزشی
               </h3>
-              <span className="text-[11px] text-[#219ebc] font-bold">
+              <span className="text-[11px] text-[#219ebc] font-black">
                 {completedCount.toLocaleString("fa-IR")} از{" "}
                 {totalLessonsCount.toLocaleString("fa-IR")} درس
               </span>
@@ -695,46 +737,46 @@ export function LearnDashboardClient({
 
             {/* Search Input */}
             <div className="relative">
-              <Search className="h-3.5 w-3.5 absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+              <Search className="h-3.5 w-3.5 absolute right-3 top-1/2 -translate-y-1/2 text-slate-400" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="جستجو در درس‌ها..."
-                className="w-full bg-muted/40 border border-border rounded-xl pr-9 pl-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-[#219ebc]/30"
+                placeholder="جستجو در سرفصل‌ها..."
+                className="w-full bg-slate-50 border border-slate-200 rounded-xl pr-9 pl-3 py-2 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#219ebc] focus:ring-2 focus:ring-[#219ebc]/20 transition-all"
               />
             </div>
           </div>
 
           {/* Chapters and Lessons Tree */}
-          <div className="flex-1 overflow-y-auto p-3 space-y-2 scrollbar-thin scrollbar-thumb-muted">
+          <div className="flex-1 overflow-y-auto p-3 space-y-2.5 custom-scrollbar">
             <Accordion
               type="multiple"
               defaultValue={defaultAccordionValue}
-              className="space-y-2"
+              className="space-y-2.5"
             >
               {filteredChapters.map((chapter) => {
                 const chapterCompletedLessons = chapter.lessons.filter(
-                  (l) => completedMap[l.id]
+                  (l) => completedMap[l.id],
                 ).length;
 
                 return (
                   <AccordionItem
                     key={chapter.id}
                     value={chapter.id}
-                    className="border border-border rounded-2xl bg-card overflow-hidden shadow-xs"
+                    className="border border-slate-200/80 rounded-2xl bg-slate-50/50 overflow-hidden shadow-2xs"
                   >
-                    <AccordionTrigger className="px-4 py-3 text-xs font-bold text-foreground hover:bg-muted/50 hover:no-underline flex items-center justify-between">
+                    <AccordionTrigger className="px-4 py-3.5 text-xs font-extrabold text-[#004e75] hover:bg-slate-100/80 hover:no-underline flex items-center justify-between transition-colors">
                       <div className="flex items-center gap-2 text-right">
                         <span>{chapter.title}</span>
                       </div>
-                      <span className="text-[10px] text-muted-foreground font-normal ml-2">
+                      <span className="text-[10px] text-slate-500 font-bold ml-2 bg-slate-200/60 px-2 py-0.5 rounded-full">
                         {chapterCompletedLessons}/{chapter.lessons.length}
                       </span>
                     </AccordionTrigger>
 
-                    <AccordionContent className="p-0 border-t border-border bg-muted/20">
-                      <div className="divide-y divide-border">
+                    <AccordionContent className="p-0 border-t border-slate-200/60 bg-white">
+                      <div className="divide-y divide-slate-100">
                         {chapter.lessons.map((lesson) => {
                           const isActive = lesson.id === activeLessonId;
                           const isCompleted = completedMap[lesson.id];
@@ -745,8 +787,8 @@ export function LearnDashboardClient({
                               onClick={() => handleSelectLesson(lesson.id)}
                               className={`w-full text-right p-3.5 flex items-start gap-3 transition-colors text-xs ${
                                 isActive
-                                  ? "bg-[#219ebc]/10 text-[#004e75] font-bold border-r-4 border-[#219ebc]"
-                                  : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
+                                  ? "bg-[#219ebc]/10 text-[#004e75] font-black border-r-4 border-[#219ebc]"
+                                  : "text-slate-600 hover:bg-slate-50 hover:text-[#004e75]"
                               }`}
                             >
                               <div className="mt-0.5 shrink-0">
@@ -755,14 +797,14 @@ export function LearnDashboardClient({
                                 ) : isActive ? (
                                   <Play className="h-4 w-4 text-[#219ebc] fill-current" />
                                 ) : (
-                                  <Circle className="h-4 w-4 text-muted-foreground/40" />
+                                  <Circle className="h-4 w-4 text-slate-300" />
                                 )}
                               </div>
                               <div className="flex-1 min-w-0">
                                 <p className="leading-snug truncate">
                                   {lesson.title}
                                 </p>
-                                <div className="flex items-center gap-2 mt-1 text-[10px] text-muted-foreground font-medium">
+                                <div className="flex items-center gap-2 mt-1 text-[10px] text-slate-400 font-medium">
                                   <span>
                                     {lesson.duration
                                       ? `${lesson.duration} دقیقه`
@@ -771,7 +813,7 @@ export function LearnDashboardClient({
                                   {lesson.attachmentUrl && (
                                     <>
                                       <span>•</span>
-                                      <span className="flex items-center gap-0.5 text-foreground/70">
+                                      <span className="flex items-center gap-0.5 text-slate-500">
                                         <Download className="h-3 w-3" />
                                         فایل ضمیمه
                                       </span>
@@ -793,44 +835,44 @@ export function LearnDashboardClient({
 
         {/* Mobile Drawer / Bottom Sheet */}
         {mobileSidebarOpen && (
-          <div className="fixed inset-0 z-50 lg:hidden flex flex-col bg-background/95 backdrop-blur-md">
-            <div className="p-4 border-b border-border flex items-center justify-between">
-              <h3 className="text-sm font-extrabold text-[#004e75]">
+          <div className="fixed inset-0 z-50 lg:hidden flex flex-col bg-white/98 backdrop-blur-xl">
+            <div className="p-4 border-b border-slate-200 flex items-center justify-between">
+              <h3 className="text-sm font-black text-[#004e75]">
                 سرفصل‌های دوره
               </h3>
               <Button
                 variant="ghost"
                 size="icon"
                 onClick={() => setMobileSidebarOpen(false)}
-                className="text-muted-foreground hover:text-foreground rounded-xl"
+                className="text-slate-600 hover:text-[#004e75] rounded-xl"
               >
                 <X className="h-5 w-5" />
               </Button>
             </div>
 
-            <div className="p-4 border-b border-border">
+            <div className="p-4 border-b border-slate-200">
               <div className="relative">
-                <Search className="h-3.5 w-3.5 absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                <Search className="h-3.5 w-3.5 absolute right-3 top-1/2 -translate-y-1/2 text-slate-400" />
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="جستجو در درس‌ها..."
-                  className="w-full bg-muted/40 border border-border rounded-xl pr-9 pl-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-[#219ebc]/30"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl pr-9 pl-3 py-2 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#219ebc]"
                 />
               </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-4 space-y-3">
+            <div className="flex-1 overflow-y-auto p-4 space-y-3 custom-scrollbar">
               {filteredChapters.map((chapter) => (
                 <div
                   key={chapter.id}
-                  className="border border-border rounded-2xl bg-card overflow-hidden"
+                  className="border border-slate-200 rounded-2xl bg-white overflow-hidden shadow-2xs"
                 >
-                  <div className="p-3 bg-muted/60 font-bold text-xs text-[#004e75] border-b border-border">
+                  <div className="p-3 bg-slate-50 font-bold text-xs text-[#004e75] border-b border-slate-200">
                     {chapter.title}
                   </div>
-                  <div className="divide-y divide-border">
+                  <div className="divide-y divide-slate-100">
                     {chapter.lessons.map((lesson) => {
                       const isActive = lesson.id === activeLessonId;
                       const isCompleted = completedMap[lesson.id];
@@ -840,8 +882,8 @@ export function LearnDashboardClient({
                           onClick={() => handleSelectLesson(lesson.id)}
                           className={`w-full text-right p-3.5 flex items-start gap-3 text-xs ${
                             isActive
-                              ? "bg-[#219ebc]/10 text-[#004e75] font-bold"
-                              : "text-muted-foreground"
+                              ? "bg-[#219ebc]/10 text-[#004e75] font-black"
+                              : "text-slate-600"
                           }`}
                         >
                           <div className="mt-0.5 shrink-0">
@@ -850,12 +892,12 @@ export function LearnDashboardClient({
                             ) : isActive ? (
                               <Play className="h-4 w-4 text-[#219ebc] fill-current" />
                             ) : (
-                              <Circle className="h-4 w-4 text-muted-foreground/40" />
+                              <Circle className="h-4 w-4 text-slate-300" />
                             )}
                           </div>
                           <div className="flex-1">
                             <p>{lesson.title}</p>
-                            <span className="text-[10px] text-muted-foreground">
+                            <span className="text-[10px] text-slate-400">
                               {lesson.duration
                                 ? `${lesson.duration} دقیقه`
                                 : "ویدیو"}

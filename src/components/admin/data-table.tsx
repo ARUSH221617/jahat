@@ -55,6 +55,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
 import { useRouter, useSearchParams } from "next/navigation";
+import { cn } from "@/lib/utils";
 
 /**
  * Filter definition interface.
@@ -138,9 +139,9 @@ function DataTableInner<T extends { id: string }>({
   onDelete,
   customActions,
   onAdd,
-  addButtonLabel = "Add New",
+  addButtonLabel = "افزودن جدید",
   exportData,
-  searchPlaceholder = "Search...",
+  searchPlaceholder = "جستجو...",
   expandableRowRender,
 }: DataTableProps<T>) {
   const router = useRouter();
@@ -184,7 +185,7 @@ function DataTableInner<T extends { id: string }>({
       }
     } catch (error) {
       console.error("Failed to load data:", error);
-      toast.error("Failed to load data");
+      toast.error("خطا در بارگذاری اطلاعات");
       setData([]);
     } finally {
       setLoading(false);
@@ -259,48 +260,48 @@ function DataTableInner<T extends { id: string }>({
   const hasActions = onEdit || onDelete || onView || customActions;
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-        <div>
-          <h2 className="text-2xl font-bold tracking-tight">{title}</h2>
-          <p className="text-muted-foreground">
+    <div className="space-y-4 w-full min-w-0">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground truncate">{title}</h2>
+          <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
             مدیریت و مشاهده لیست {title}
           </p>
         </div>
-        <div className="flex flex-col sm:flex-row gap-2">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           {exportData && (
-            <Button variant="outline" onClick={exportData}>
-              <Download className="h-4 w-4 ml-2" />
+            <Button variant="outline" size="sm" onClick={exportData} className="text-xs h-9">
+              <Download className="h-4 w-4 ml-1.5" />
               خروجی اکسل
             </Button>
           )}
           {onAdd && (
-            <Button onClick={onAdd}>
-              <Plus className="h-4 w-4 ml-2" />
+            <Button size="sm" onClick={onAdd} className="text-xs h-9">
+              <Plus className="h-4 w-4 ml-1.5" />
               {addButtonLabel || "افزودن جدید"}
             </Button>
           )}
         </div>
       </div>
 
-      <div className="flex flex-col sm:flex-row gap-4">
-        <div className="relative flex-1">
+      <div className="flex flex-col sm:flex-row gap-2.5 sm:gap-3 items-stretch sm:items-center">
+        <div className="relative flex-1 min-w-0">
           <Search className="absolute right-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
           <Input
             placeholder={searchPlaceholder || "جستجو..."}
-            className="pr-8 text-xs"
+            className="pr-8 text-xs h-9"
             value={search}
             onChange={(e) => handleSearch(e.target.value)}
           />
         </div>
 
         {filters.map((filter) => (
-          <div key={filter.key} className="w-full sm:w-auto">
+          <div key={filter.key} className="w-full sm:w-auto shrink-0">
             <Select
               value={selectedFilters[filter.key] || ''}
               onValueChange={(value) => handleFilterChange(filter.key, value)}
             >
-              <SelectTrigger className="w-full sm:w-45 text-xs">
+              <SelectTrigger className="w-full sm:w-44 text-xs h-9">
                 <SelectValue placeholder={`فیلتر بر اساس ${filter.title}`} />
               </SelectTrigger>
               <SelectContent>
@@ -316,264 +317,273 @@ function DataTableInner<T extends { id: string }>({
         ))}
       </div>
 
-      <div className="rounded-md border overflow-hidden max-w-full">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              {expandableRowRender && <TableHead className="w-10" />}
-              {columns.map((column) => (
-                <TableHead key={column.key} className={column.className}>
-                  {column.title}
-                </TableHead>
-              ))}
-              {hasActions && <TableHead className="w-25 text-left">عملیات</TableHead>}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {loading ? (
-              Array.from({ length: Math.min(limit, 5) }).map((_, rIdx) => (
-                <TableRow key={`skeleton-row-${rIdx}`}>
-                  {expandableRowRender && (
-                    <TableCell className="w-10">
-                      <Skeleton className="h-6 w-6 rounded" />
-                    </TableCell>
-                  )}
-                  {columns.map((column, cIdx) => (
-                    <TableCell key={`skeleton-col-${rIdx}-${cIdx}`} className={column.className}>
-                      <Skeleton
-                        className="h-5 rounded"
-                        style={{
-                          width: `${Math.max(40, 90 - (cIdx * 15) - (rIdx * 5))}%`,
-                        }}
-                      />
-                    </TableCell>
-                  ))}
-                  {hasActions && (
-                    <TableCell className="text-left">
-                      <Skeleton className="h-8 w-8 rounded-md ml-auto" />
-                    </TableCell>
-                  )}
-                </TableRow>
-              ))
-            ) : data && data.length > 0 ? (
-              data.map((item: any, index) => {
-                const isExpanded = !!expandedRows[item.id];
-                return (
-                  <React.Fragment key={item.id || index}>
-                    <TableRow>
-                      {expandableRowRender && (
-                        <TableCell className="w-10">
-                          {item.isGroup && (
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="h-8 w-8 cursor-pointer"
-                              type="button"
-                              onClick={() =>
-                                setExpandedRows((prev) => ({
-                                  ...prev,
-                                  [item.id]: !prev[item.id],
-                                }))
-                              }
-                            >
-                              {isExpanded ? (
-                                <ChevronDown className="h-4 w-4" />
-                              ) : (
-                                <ChevronRight className="h-4 w-4" />
-                              )}
-                            </Button>
-                          )}
-                        </TableCell>
-                      )}
-                      {columns.map((column) => (
-                        <TableCell key={`${item.id || index}-${column.key}`} className={column.className}>
-                          {renderCell(item, column)}
-                        </TableCell>
-                      ))}
-                      {hasActions && (
-                        <TableCell className="text-left">
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <Button variant="ghost" className="h-8 w-8 p-0">
-                                <MoreHorizontal className="h-4 w-4" />
-                              </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                              {onView && (
-                                <DropdownMenuItem onClick={() => onView(item)}>
-                                  <Eye className="h-4 w-4 ml-2" />
-                                  مشاهده
-                                </DropdownMenuItem>
-                              )}
-                              {onEdit && (
-                                <DropdownMenuItem onClick={() => onEdit(item)}>
-                                  <Edit className="h-4 w-4 ml-2" />
-                                  ویرایش
-                                </DropdownMenuItem>
-                              )}
-                              {customActions &&
-                                customActions(item)?.map((action, actionIdx) => {
-                                  const IconComponent = action.icon;
-                                  return (
-                                    <DropdownMenuItem
-                                      key={`custom-action-${actionIdx}`}
-                                      onClick={() => action.onClick(item)}
-                                      className={action.className}
-                                    >
-                                      {IconComponent && (
-                                        <IconComponent className="h-4 w-4 ml-2" />
-                                      )}
-                                      {action.label}
-                                    </DropdownMenuItem>
-                                  );
-                                })}
-                              {onDelete && (
-                                <DropdownMenuItem
-                                  onClick={() => handleDeleteItem(item)}
-                                  className="text-red-600"
-                                >
-                                  <Trash2 className="h-4 w-4 ml-2" />
-                                  حذف
-                                </DropdownMenuItem>
-                              )}
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        </TableCell>
-                      )}
-                    </TableRow>
-                    {expandableRowRender && isExpanded && item.isGroup && (
-                      <TableRow className="bg-slate-50/50 dark:bg-slate-900/10">
-                        <TableCell
-                          colSpan={columns.length + (hasActions ? 1 : 0) + 1}
-                          className="p-4"
-                        >
-                          {expandableRowRender(item)}
-                        </TableCell>
-                      </TableRow>
-                    )}
-                  </React.Fragment>
-                );
-              })
-            ) : (
-              <TableRow>
-                <TableCell colSpan={columns.length + (hasActions ? 1 : 0)} className="h-24 text-center">
-                  داده‌ای برای نمایش یافت نشد.
-                </TableCell>
+      <div className="rounded-lg border bg-card overflow-hidden max-w-full">
+        <div className="overflow-x-auto w-full">
+          <Table>
+            <TableHeader>
+              <TableRow className="bg-muted/30">
+                {expandableRowRender && <TableHead className="w-10" />}
+                {columns.map((column) => (
+                  <TableHead key={column.key} className={cn("text-xs font-semibold py-3", column.className)}>
+                    {column.title}
+                  </TableHead>
+                ))}
+                {hasActions && <TableHead className="w-16 sm:w-20 text-center text-xs font-semibold py-3">عملیات</TableHead>}
               </TableRow>
-            )}
-          </TableBody>
-        </Table>
+            </TableHeader>
+            <TableBody>
+              {loading ? (
+                Array.from({ length: Math.min(limit, 5) }).map((_, rIdx) => (
+                  <TableRow key={`skeleton-row-${rIdx}`}>
+                    {expandableRowRender && (
+                      <TableCell className="w-10">
+                        <Skeleton className="h-6 w-6 rounded" />
+                      </TableCell>
+                    )}
+                    {columns.map((column, cIdx) => (
+                      <TableCell key={`skeleton-col-${rIdx}-${cIdx}`} className={column.className}>
+                        <Skeleton
+                          className="h-5 rounded"
+                          style={{
+                            width: `${Math.max(40, 90 - (cIdx * 15) - (rIdx * 5))}%`,
+                          }}
+                        />
+                      </TableCell>
+                    ))}
+                    {hasActions && (
+                      <TableCell className="text-center">
+                        <Skeleton className="h-8 w-8 rounded-md mx-auto" />
+                      </TableCell>
+                    )}
+                  </TableRow>
+                ))
+              ) : data && data.length > 0 ? (
+                data.map((item: any, index) => {
+                  const isExpanded = !!expandedRows[item.id];
+                  return (
+                    <React.Fragment key={item.id || index}>
+                      <TableRow className="hover:bg-muted/40 transition-colors">
+                        {expandableRowRender && (
+                          <TableCell className="w-10">
+                            {item.isGroup && (
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-8 w-8 cursor-pointer"
+                                type="button"
+                                onClick={() =>
+                                  setExpandedRows((prev) => ({
+                                    ...prev,
+                                    [item.id]: !prev[item.id],
+                                  }))
+                                }
+                              >
+                                {isExpanded ? (
+                                  <ChevronDown className="h-4 w-4" />
+                                ) : (
+                                  <ChevronRight className="h-4 w-4" />
+                                )}
+                              </Button>
+                            )}
+                          </TableCell>
+                        )}
+                        {columns.map((column) => (
+                          <TableCell key={`${item.id || index}-${column.key}`} className={cn("text-xs py-2.5", column.className)}>
+                            {renderCell(item, column)}
+                          </TableCell>
+                        ))}
+                        {hasActions && (
+                          <TableCell className="text-center py-2.5">
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <Button variant="ghost" className="h-8 w-8 p-0">
+                                  <MoreHorizontal className="h-4 w-4" />
+                                </Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="start" className="text-xs min-w-[130px] text-right">
+                                {onView && (
+                                  <DropdownMenuItem onClick={() => onView(item)}>
+                                    <Eye className="h-4 w-4 ml-2" />
+                                    مشاهده
+                                  </DropdownMenuItem>
+                                )}
+                                {onEdit && (
+                                  <DropdownMenuItem onClick={() => onEdit(item)}>
+                                    <Edit className="h-4 w-4 ml-2" />
+                                    ویرایش
+                                  </DropdownMenuItem>
+                                )}
+                                {customActions &&
+                                  customActions(item)?.map((action, actionIdx) => {
+                                    const IconComponent = action.icon;
+                                    return (
+                                      <DropdownMenuItem
+                                        key={`custom-action-${actionIdx}`}
+                                        onClick={() => action.onClick(item)}
+                                        className={action.className}
+                                      >
+                                        {IconComponent && (
+                                          <IconComponent className="h-4 w-4 ml-2" />
+                                        )}
+                                        {action.label}
+                                      </DropdownMenuItem>
+                                    );
+                                  })}
+                                {onDelete && (
+                                  <DropdownMenuItem
+                                    onClick={() => handleDeleteItem(item)}
+                                    className="text-red-600 focus:text-red-600"
+                                  >
+                                    <Trash2 className="h-4 w-4 ml-2" />
+                                    حذف
+                                  </DropdownMenuItem>
+                                )}
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                          </TableCell>
+                        )}
+                      </TableRow>
+                      {expandableRowRender && isExpanded && item.isGroup && (
+                        <TableRow className="bg-slate-50/50 dark:bg-slate-900/10">
+                          <TableCell
+                            colSpan={columns.length + (hasActions ? 1 : 0) + 1}
+                            className="p-3 sm:p-4"
+                          >
+                            {expandableRowRender(item)}
+                          </TableCell>
+                        </TableRow>
+                      )}
+                    </React.Fragment>
+                  );
+                })
+              ) : (
+                <TableRow>
+                  <TableCell colSpan={columns.length + (hasActions ? 1 : 0) + (expandableRowRender ? 1 : 0)} className="h-24 text-center text-xs text-muted-foreground">
+                    داده‌ای برای نمایش یافت نشد.
+                  </TableCell>
+                </TableRow>
+              )}
+            </TableBody>
+          </Table>
+        </div>
       </div>
 
       {pagination && pagination.totalPages > 1 && (
-        <div className="flex flex-col sm:flex-row items-center justify-between">
-          <div className="text-sm text-muted-foreground mb-2 sm:mb-0">
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-2.5 pt-1">
+          <div className="text-xs text-muted-foreground order-2 sm:order-1 text-center sm:text-right">
             نمایش {((pagination.page - 1) * pagination.limit) + 1} تا{' '}
             {Math.min(pagination.page * pagination.limit, pagination.totalCount)} از{' '}
             {pagination.totalCount} مورد
           </div>
-          <Pagination>
-            <PaginationContent>
-              <PaginationItem>
-                <PaginationPrevious
-                  onClick={() => setPage(Math.max(1, page - 1))}
-                  className={page <= 1 ? 'pointer-events-none opacity-50' : ''}
-                />
-              </PaginationItem>
-              
-              {/* Show page numbers with ellipsis for large page counts */}
-              {pagination.totalPages <= 7 ? (
-                Array.from({ length: pagination.totalPages }, (_, i) => i + 1).map((pageNum) => (
-                  <PaginationItem key={pageNum}>
-                    <PaginationLink
-                      onClick={() => setPage(pageNum)}
-                      isActive={page === pageNum}
-                    >
-                      {pageNum}
-                    </PaginationLink>
-                  </PaginationItem>
-                ))
-              ) : (
-                <>
-                  {page > 3 && (
-                    <>
-                      <PaginationItem>
-                        <PaginationLink onClick={() => setPage(1)}>1</PaginationLink>
-                      </PaginationItem>
-                      {page > 4 && (
-                        <PaginationItem>
-                          <span className="px-2">...</span>
+
+          <div className="order-1 sm:order-2 flex items-center gap-1">
+            <Pagination>
+              <PaginationContent className="gap-1 flex-wrap justify-center">
+                <PaginationItem>
+                  <PaginationPrevious
+                    onClick={() => setPage(Math.max(1, page - 1))}
+                    className={cn("h-8 px-2.5 text-xs", page <= 1 && "pointer-events-none opacity-40")}
+                  />
+                </PaginationItem>
+
+                {/* Compact display on small mobile */}
+                <div className="flex sm:hidden items-center px-2 text-xs text-muted-foreground">
+                  صفحه {page} از {pagination.totalPages}
+                </div>
+
+                <div className="hidden sm:flex items-center gap-1">
+                  {(() => {
+                    const total = pagination.totalPages;
+                    if (total <= 7) {
+                      return Array.from({ length: total }, (_, i) => i + 1).map((pageNum) => (
+                        <PaginationItem key={pageNum}>
+                          <PaginationLink
+                            onClick={() => setPage(pageNum)}
+                            isActive={page === pageNum}
+                            className="h-8 w-8 text-xs p-0"
+                          >
+                            {pageNum}
+                          </PaginationLink>
                         </PaginationItem>
-                      )}
-                    </>
-                  )}
-                  
-                  {Array.from({ length: 5 }, (_, i) => {
-                    const pageNum = Math.max(2, Math.min(pagination.totalPages - 1, page - 2 + i));
-                    return pageNum;
-                  })
-                  .filter((pageNum) => pageNum >= 2 && pageNum <= pagination.totalPages - 1)
-                  .map((pageNum) => (
-                    <PaginationItem key={pageNum}>
-                      <PaginationLink
-                        onClick={() => setPage(pageNum)}
-                        isActive={page === pageNum}
-                      >
-                        {pageNum}
-                      </PaginationLink>
-                    </PaginationItem>
-                  ))}
-                  
-                  {page < pagination.totalPages - 2 && (
-                    <>
-                      {page < pagination.totalPages - 3 && (
-                        <PaginationItem>
-                          <span className="px-2">...</span>
+                      ));
+                    }
+
+                    const items: (number | "ellipsis-start" | "ellipsis-end")[] = [1];
+                    const start = Math.max(2, page - 1);
+                    const end = Math.min(total - 1, page + 1);
+
+                    if (start > 2) {
+                      items.push("ellipsis-start");
+                    }
+                    for (let p = start; p <= end; p++) {
+                      items.push(p);
+                    }
+                    if (end < total - 1) {
+                      items.push("ellipsis-end");
+                    }
+                    items.push(total);
+
+                    return items.map((item) => {
+                      if (item === "ellipsis-start" || item === "ellipsis-end") {
+                        return (
+                          <PaginationItem key={item}>
+                            <span className="px-1.5 text-xs text-muted-foreground">...</span>
+                          </PaginationItem>
+                        );
+                      }
+                      return (
+                        <PaginationItem key={item}>
+                          <PaginationLink
+                            onClick={() => setPage(item)}
+                            isActive={page === item}
+                            className="h-8 w-8 text-xs p-0"
+                          >
+                            {item}
+                          </PaginationLink>
                         </PaginationItem>
-                      )}
-                      <PaginationItem>
-                        <PaginationLink onClick={() => setPage(pagination.totalPages)}>
-                          {pagination.totalPages}
-                        </PaginationLink>
-                      </PaginationItem>
-                    </>
-                  )}
-                </>
-              )}
-              
-              <PaginationItem>
-                <PaginationNext
-                  onClick={() => setPage(Math.min(pagination.totalPages, page + 1))}
-                  className={page >= pagination.totalPages ? 'pointer-events-none opacity-50' : ''}
-                />
-              </PaginationItem>
-            </PaginationContent>
-          </Pagination>
+                      );
+                    });
+                  })()}
+                </div>
+
+                <PaginationItem>
+                  <PaginationNext
+                    onClick={() => setPage(Math.min(pagination.totalPages, page + 1))}
+                    className={cn("h-8 px-2.5 text-xs", page >= pagination.totalPages && "pointer-events-none opacity-40")}
+                  />
+                </PaginationItem>
+              </PaginationContent>
+            </Pagination>
+          </div>
         </div>
       )}
 
       {/* Delete Confirmation Dialog */}
       <Dialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
-        <DialogContent>
+        <DialogContent className="max-w-[95vw] sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>تایید حذف آیتم</DialogTitle>
-            <DialogDescription>
+            <DialogTitle className="text-base sm:text-lg">تایید حذف آیتم</DialogTitle>
+            <DialogDescription className="text-xs sm:text-sm">
               آیا از حذف این آیتم اطمینان دارید؟ این عملیات غیرقابل بازگشت است.
             </DialogDescription>
           </DialogHeader>
-          <DialogFooter className="gap-2">
+          <DialogFooter className="flex-row justify-end gap-2 pt-2">
             <Button
               variant="outline"
+              size="sm"
               onClick={() => setShowDeleteDialog(false)}
               disabled={isDeleting}
+              className="text-xs"
             >
               انصراف
             </Button>
             <Button
               variant="destructive"
+              size="sm"
               onClick={confirmDelete}
               loading={isDeleting}
               loadingText="در حال حذف..."
+              className="text-xs"
             >
               تایید و حذف
             </Button>

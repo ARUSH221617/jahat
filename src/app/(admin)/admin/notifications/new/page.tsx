@@ -219,7 +219,7 @@ export default function NewNotificationPage() {
             </div>
 
             {/* Submit */}
-            <div className="flex gap-4 pt-4" dir="ltr">
+            <div className="flex items-center justify-end gap-3 pt-4">
               <Button type="button" variant="outline" onClick={() => router.push("/admin/notifications")}>
                 انصراف
               </Button>

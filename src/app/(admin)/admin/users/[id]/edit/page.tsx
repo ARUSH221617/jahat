@@ -28,7 +28,7 @@ export default function EditUserPage({ params }: EditUserPageProps) {
         setUser(data);
       } catch (error) {
         console.error("Error fetching user:", error);
-        toast.error("Failed to load user details");
+        toast.error("خطا در دریافت اطلاعات کاربر");
         router.push("/admin/users");
       } finally {
         setLoading(false);

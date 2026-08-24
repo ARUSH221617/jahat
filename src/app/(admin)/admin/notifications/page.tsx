@@ -45,17 +45,17 @@ export default function NotificationsPage() {
         method: "DELETE",
       });
       if (response.ok) {
-        toast.success("Notification log deleted");
+        toast.success("گزارش اعلان با موفقیت حذف شد");
         setRefreshTrigger((prev) => prev + 1);
         return Promise.resolve();
       } else {
         const result = await response.json();
-        toast.error(result.error || "Failed to delete log");
+        toast.error(result.error || "خطا در حذف اعلان");
         return Promise.reject();
       }
     } catch (error) {
       console.error("Error deleting log:", error);
-      toast.error("An error occurred");
+      toast.error("خطایی در انجام عملیات رخ داد");
       return Promise.reject();
     }
   };

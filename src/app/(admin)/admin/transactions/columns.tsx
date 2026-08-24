@@ -84,7 +84,7 @@ export const getTransactionColumns = (
   {
     key: "orderId",
     title: "شناسه سفارش",
-    className: "w-[10%]",
+    className: "w-[15%] sm:w-[10%]",
     render: (order: Order) => (
       <div className="flex flex-col gap-0.5">
         <TooltipProvider>
@@ -110,13 +110,13 @@ export const getTransactionColumns = (
   {
     key: "buyer",
     title: "نام خریدار",
-    className: "w-[15%]",
+    className: "w-[25%] sm:w-[15%]",
     render: (order: Order) => (
       <div className="flex flex-col">
-        <span className="font-semibold text-slate-800 dark:text-slate-200">
+        <span className="font-semibold text-slate-800 dark:text-slate-200 text-xs sm:text-sm">
           {order.firstName} {order.lastName}
         </span>
-        <span className="text-xs text-muted-foreground font-mono">{order.phone}</span>
+        <span className="text-[11px] text-muted-foreground font-mono">{order.phone}</span>
       </div>
     ),
   },

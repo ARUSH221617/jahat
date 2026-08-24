@@ -27,7 +27,7 @@ export default function EditTestimonialPage({ params }: EditTestimonialPageProps
         setTestimonial(data);
       } catch (error) {
         console.error("Error fetching testimonial:", error);
-        toast.error("Failed to load testimonial details");
+        toast.error("خطا در دریافت اطلاعات نظر");
         router.push("/admin/testimonials");
       } finally {
         setLoading(false);

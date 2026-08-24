@@ -130,8 +130,10 @@ export default function TestimonialsTable({
     <DataTable
       title={title}
       columns={tableColumns as any}
-      data={data}
-      searchKey="name"
+      fetchData={async (params) => {
+        const res = await fetchData();
+        return { data: res, pagination: { page: 1, limit: res.length, totalCount: res.length, totalPages: 1 } };
+      }}
       searchPlaceholder={searchPlaceholder}
       onAdd={onAdd}
       addButtonLabel={addButtonLabel}

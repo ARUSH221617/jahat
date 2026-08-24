@@ -27,7 +27,7 @@ export default function EditPodcastPage({ params }: EditPodcastPageProps) {
         setPodcast(data);
       } catch (error) {
         console.error("Error fetching podcast:", error);
-        toast.error("Failed to load podcast details");
+        toast.error("خطا در دریافت اطلاعات پادکست");
         router.push("/admin/podcasts");
       } finally {
         setLoading(false);

@@ -1143,11 +1143,12 @@ export const InitializedMDXEditor = forwardRef<
     return (
       <div
         className={cn(
-          "border border-gray-300 dark:border-neutral-800 rounded-md prose max-w-none flex flex-col bg-background transition-shadow duration-150 focus-within:ring-2 focus-within:ring-primary/40 focus-within:border-primary/50",
+          "border border-gray-300 dark:border-neutral-800 rounded-md prose max-w-none flex flex-col bg-background transition-shadow duration-150 focus-within:ring-2 focus-within:ring-primary/40 focus-within:border-primary/50 text-right",
           isFullscreen ? "my-editor-fullscreen" : "relative",
         )}
+        dir="rtl"
       >
-        <div className="my-editor-container relative flex flex-col flex-1 min-h-0">
+        <div className="my-editor-container relative flex flex-col flex-1 min-h-0 text-right" dir="rtl">
           <MDXEditor
             ref={ref}
             markdown={value}

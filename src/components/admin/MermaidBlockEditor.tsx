@@ -96,15 +96,15 @@ const DIAGRAM_TEMPLATES: DiagramTemplate[] = [
 
 // Snippet helpers to insert partial syntax
 const SNIPPET_HELPERS = [
-  { label: 'Node (گره)', symbol: 'A', value: 'A[متن]' },
-  { label: 'Round Node', symbol: '(A)', value: 'A(متن)' },
-  { label: 'Diamond (الماس)', symbol: '◇', value: 'A{تصمیم}' },
-  { label: 'Arrow (پیکان)', symbol: '→', value: ' --> ' },
-  { label: 'Dotted Arrow', symbol: '⇢', value: ' -.-> ' },
-  { label: 'Label Arrow', symbol: '→|x|', value: ' -->|برچسب| ' },
-  { label: 'Participant', symbol: '👤', value: 'participant X as نام' },
-  { label: 'Message', symbol: '💬', value: 'A->>B: پیام' },
-  { label: 'Subgraph', symbol: '📦', value: 'subgraph عنوان\n    \nend' },
+  { label: 'گره مستطیلی', symbol: 'A', value: 'A[متن]' },
+  { label: 'گره گرد', symbol: '(A)', value: 'A(متن)' },
+  { label: 'الماس (تصمیم)', symbol: '◇', value: 'A{تصمیم}' },
+  { label: 'پیکان ساده', symbol: '→', value: ' --> ' },
+  { label: 'پیکان خط‌چین', symbol: '⇢', value: ' -.-> ' },
+  { label: 'پیکان با برچسب', symbol: '→|x|', value: ' -->|برچسب| ' },
+  { label: 'شرکت‌کننده', symbol: '👤', value: 'participant X as نام' },
+  { label: 'پیام ترتیبی', symbol: '💬', value: 'A->>B: پیام' },
+  { label: 'زیرگروه (Subgraph)', symbol: '📦', value: 'subgraph عنوان\n    \nend' },
 ];
 
 export const MermaidBlockEditor: React.FC<CodeBlockEditorProps> = ({ code }) => {

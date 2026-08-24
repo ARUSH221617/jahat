@@ -155,7 +155,7 @@ export function getCoursesColumns(onEdit?: (course: CourseWithInstructor) => voi
       key: 'level',
       title: 'سطح',
       className: 'hidden md:table-cell',
-      render: (course: CourseWithInstructor) => course.level
+      render: (course: any) => course.level || "-"
     },
     {
       key: 'grade',

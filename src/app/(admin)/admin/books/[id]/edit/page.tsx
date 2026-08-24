@@ -27,7 +27,7 @@ export default function EditBookPage({ params }: EditBookPageProps) {
         setBook(data);
       } catch (error) {
         console.error("Error fetching book:", error);
-        toast.error("Failed to load book details");
+        toast.error("خطا در دریافت اطلاعات کتاب");
         router.push("/admin/books");
       } finally {
         setLoading(false);

@@ -425,7 +425,7 @@ export default function VideoEncodingTrackerPage() {
                 <TableHead className="hidden md:table-cell">دوره و جلسه مرتبط</TableHead>
                 <TableHead className="w-32">کیفیت‌ها</TableHead>
                 <TableHead className="w-40">وضعیت و پیشرفت</TableHead>
-                <TableHead className="w-36 text-left">عملیات</TableHead>
+                <TableHead className="w-36 text-center">عملیات</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -534,7 +534,7 @@ export default function VideoEncodingTrackerPage() {
                     </TableCell>
 
                     {/* Actions */}
-                    <TableCell className="text-left">
+                    <TableCell className="text-center">
                       <div className="flex items-center justify-end gap-1">
                         {/* Stop Button for queued or processing jobs */}
                         {(asset.status === "PROCESSING" || asset.status === "QUEUED") && (
