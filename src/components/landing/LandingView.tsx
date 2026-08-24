@@ -809,14 +809,17 @@ export function LandingView({
               </p>
             </div>
 
-            <div className="mx-auto max-w-4xl">
-              <div className="grade-card-grid grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-6 justify-items-center">
+            <div className="mx-auto max-w-5xl">
+              <div className="grade-card-grid flex flex-wrap justify-center gap-6">
                 {grades.map((grade, index) => {
                   const style =
                     gradeStylePresets[index % gradeStylePresets.length];
                   const IconComponent = style.icon;
                   return (
-                    <div key={grade.id} className="grade-card h-full w-full">
+                    <div
+                      key={grade.id}
+                      className="grade-card w-[calc(50%-0.75rem)] sm:w-44 md:w-48 flex-initial"
+                    >
                       <Link
                         href={`/courses?grade=${grade.slug || grade.id}`}
                         className="group block h-full w-full"
