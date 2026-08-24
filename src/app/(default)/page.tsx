@@ -405,9 +405,9 @@ export default async function HomePage() {
 
   // Static stats for landing page
   const stats: LandingStats = {
-    studentsCount: "۲,۵۰۰+",
-    coursesCount: "۸+",
-    hoursCount: "۷۲+",
+    studentsCount: "1,200+",
+    coursesCount: "4+",
+    hoursCount: "56+",
     satisfactionRate: "۹۶٪",
   };
 

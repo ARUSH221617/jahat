@@ -56,6 +56,15 @@ export default async function OverviewPage() {
                       name: true,
                     },
                   },
+                  chapters: {
+                    include: {
+                      lessons: {
+                        select: {
+                          id: true,
+                        },
+                      },
+                    },
+                  },
                 },
               },
             },
@@ -65,6 +74,42 @@ export default async function OverviewPage() {
     },
   });
 
+  // Extract all course IDs and their lesson IDs
+  const courseLessonsMap = new Map<string, string[]>();
+  for (const order of dbOrders) {
+    for (const item of order.items) {
+      const product = item.product;
+      if (product.type === "COURSE" && product.courses) {
+        for (const course of product.courses) {
+          if (!courseLessonsMap.has(course.id)) {
+            const lessonIds = course.chapters?.flatMap((ch) => ch.lessons.map((l) => l.id)) || [];
+            courseLessonsMap.set(course.id, lessonIds);
+          }
+        }
+      }
+    }
+  }
+
+  const allPurchasedLessonIds = Array.from(courseLessonsMap.values()).flat();
+
+  // Fetch user progress for these lessons
+  const userProgressList = allPurchasedLessonIds.length > 0
+    ? await db.lessonProgress.findMany({
+        where: {
+          userId,
+          lessonId: { in: allPurchasedLessonIds },
+        },
+        select: {
+          lessonId: true,
+          completed: true,
+        },
+      })
+    : [];
+
+  const completedLessonIds = new Set(
+    userProgressList.filter((p) => p.completed).map((p) => p.lessonId)
+  );
+
   const coursesMap = new Map();
   for (const order of dbOrders) {
     for (const item of order.items) {
@@ -73,15 +118,20 @@ export default async function OverviewPage() {
         if (product.courses && product.courses.length > 0) {
           for (const course of product.courses) {
             if (!coursesMap.has(course.id)) {
+              const lessonIds = courseLessonsMap.get(course.id) || [];
+              const totalLessons = lessonIds.length;
+              const completedCount = lessonIds.filter((id) => completedLessonIds.has(id)).length;
+              const progress = totalLessons > 0 ? Math.round((completedCount / totalLessons) * 100) : 0;
+
               coursesMap.set(course.id, {
                 id: course.id,
                 title: product.title,
                 instructor: course.instructor?.name || "مدرس جهت",
                 duration: course.duration,
                 thumbnail: product.thumbnail || "/images/math_course_card.jpg",
-                progress: 0,
-                completedLessons: 0,
-                lessonsCount: 12,
+                progress,
+                completedLessons: completedCount,
+                lessonsCount: totalLessons,
                 lastAccessed: "به‌تازگی",
               });
             }
