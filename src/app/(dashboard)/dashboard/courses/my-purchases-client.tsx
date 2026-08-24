@@ -198,7 +198,14 @@ export function MyPurchasesClient({
                   {/* Actions depending on product type */}
                   <div className="pt-2 border-t border-slate-100">
                     {product.type === "COURSE" && (
-                      <Link href={`/courses`} className="w-full">
+                      <Link
+                        href={
+                          product.courseId
+                            ? `/dashboard/learn?courseId=${product.courseId}`
+                            : `/dashboard/learn`
+                        }
+                        className="w-full"
+                      >
                         <Button className="w-full font-bold rounded-xl text-xs py-5 bg-[#219ebc] hover:bg-[#1a8da9] text-white flex items-center justify-center gap-2">
                           <Play className="h-4 w-4" />
                           ورود به دوره آموزشی

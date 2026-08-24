@@ -385,6 +385,7 @@ export function DynamicForm({
     });
 
     if (initialData) {
+      const isIrt = (initialData.currency || globalCurrency) === "IRT";
       fields.forEach((field) => {
         let val = initialData[field.name];
         if (field.type === "instructor" && initialData.instructor?.id) {
@@ -405,7 +406,12 @@ export function DynamicForm({
           val !== undefined &&
           val !== null
         ) {
-          val = val.toString();
+          // If this is a price field and current currency is IRT (Toman), convert IRR -> IRT for display
+          if ((field.name === "price" || field.name === "discountPrice") && isIrt && !isNaN(Number(val)) && Number(val) > 0) {
+            val = (Number(val) / 10).toString();
+          } else {
+            val = val.toString();
+          }
         } else if (field.type === "switch") {
           val = !!val;
         }
@@ -426,7 +432,7 @@ export function DynamicForm({
 
     setFormData(defaultData);
     setSlugManuallyEdited(manualSlugs);
-  }, [initialData, fields]);
+  }, [initialData, fields, globalCurrency]);
 
   // Fetch comments if comments-selector is in the fields
   useEffect(() => {
@@ -622,10 +628,16 @@ export function DynamicForm({
         payload.id = initialData.id;
       }
 
-      // Convert numbers
+      // Convert numbers & handle price currency conversion (IRT -> IRR for database storage)
+      const isIrt = globalCurrency === "IRT";
       fields.forEach((field) => {
         if (field.type === "number" && payload[field.name] !== undefined) {
-          payload[field.name] = parseFloat(payload[field.name]) || 0;
+          const parsed = parseFloat(payload[field.name]);
+          if ((field.name === "price" || field.name === "discountPrice") && isIrt) {
+            payload[field.name] = isNaN(parsed) ? 0 : Math.round(parsed * 10);
+          } else {
+            payload[field.name] = isNaN(parsed) ? 0 : parsed;
+          }
         }
       });
 

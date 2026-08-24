@@ -7,7 +7,7 @@ export const bookFields: FieldDefinition[] = [
   { name: "title", label: "عنوان کتاب", type: "text", gridCols: 2 },
   { name: "slug", label: "پیوند یکتا (Slug)", type: "slug", sourceField: "title", gridCols: 2 },
   { name: "description", label: "توضیحات و معرفی کتاب", type: "editor" },
-  { name: "price", label: "قیمت (ریال)", type: "number" },
+  { name: "price", label: "قیمت", type: "number" },
   {
     name: "categoryId",
     label: "دسته‌بندی موضوعی",

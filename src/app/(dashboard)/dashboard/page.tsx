@@ -180,7 +180,7 @@ export default async function OverviewPage() {
                     <div className="h-full bg-[#219ebc] rounded-full" style={{ width: `${course.progress}%` }} />
                   </div>
                 </div>
-                <Link href={`/courses`}>
+                <Link href={`/dashboard/learn?courseId=${course.id}`}>
                   <Button size="sm" className="bg-[#219ebc] hover:bg-[#1a8da9] text-white font-bold rounded-xl text-xs px-4">
                     ادامه
                   </Button>

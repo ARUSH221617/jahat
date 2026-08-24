@@ -23,7 +23,7 @@ export const productFields: FieldDefinition[] = [
     sourceField: "title",
     gridCols: 2,
   },
-  { name: "price", label: "قیمت (ریال)", type: "number" },
+  { name: "price", label: "قیمت", type: "number" },
   { name: "thumbnail", label: "تصویر کاور محصول", type: "image" },
 
   // ── Book-specific fields ──
