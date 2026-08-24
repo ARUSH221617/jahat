@@ -29,6 +29,8 @@ interface Course {
   grade?: string | null;
   duration: string | null;
   price: number;
+  discountPrice?: number | null;
+  discountPercent?: number | null;
   currency?: string;
   thumbnail: string | null;
   instructor?: string;
@@ -343,10 +345,25 @@ export default function CoursesList({
                 <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-5">
                   {visible.map((item) => {
                     const isIrt = item.currency === "IRT";
-                    const displayPrice = isIrt
-                      ? Math.floor(item.price / 10)
-                      : item.price;
                     const unit = isIrt ? "تومان" : "ریال";
+                    const price = item.price;
+                    const discountPrice = item.discountPrice;
+                    const discountPercent = item.discountPercent;
+
+                    const hasDiscount =
+                      (discountPrice !== undefined && discountPrice !== null && discountPrice > 0 && discountPrice < price) ||
+                      (discountPercent !== undefined && discountPercent !== null && discountPercent > 0 && discountPercent < 100);
+
+                    const effectiveFinalPrice = hasDiscount
+                      ? (discountPrice && discountPrice > 0 ? discountPrice : Math.round(price * (1 - (discountPercent || 0) / 100)))
+                      : price;
+
+                    const displayBasePrice = isIrt ? Math.floor(price / 10) : price;
+                    const displayFinalPrice = isIrt ? Math.floor(effectiveFinalPrice / 10) : effectiveFinalPrice;
+                    const calculatedDiscountPercent = hasDiscount
+                      ? (discountPercent || Math.round(((price - effectiveFinalPrice) / price) * 100))
+                      : null;
+
                     const typeLabel = {
                       COURSE: "دوره",
                       BOOK: "کتاب",
@@ -396,15 +413,33 @@ export default function CoursesList({
                             </span>
                           </div>
 
+                          {/* Discount percent badge */}
+                          {hasDiscount && calculatedDiscountPercent ? (
+                            <div className="absolute top-3 left-3">
+                              <span className="inline-flex items-center text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-rose-500 text-white shadow-sm">
+                                ٪{calculatedDiscountPercent.toLocaleString("fa-IR")}
+                              </span>
+                            </div>
+                          ) : null}
+
                           {/* Price badge */}
                           <div className="absolute bottom-3 left-3">
                             {item.price === 0 ? (
                               <span className="inline-flex items-center text-[11px] font-bold px-2.5 py-1 rounded-full bg-green-500 text-white shadow-sm">
                                 رایگان
                               </span>
+                            ) : hasDiscount ? (
+                              <div className="flex flex-col items-start bg-white/95 backdrop-blur-sm rounded-xl px-2.5 py-1 shadow-sm border border-slate-200/80">
+                                <span className="text-[10px] text-slate-400 line-through font-medium leading-none">
+                                  {displayBasePrice.toLocaleString("fa-IR")}
+                                </span>
+                                <span className="text-[11px] font-extrabold text-rose-600 leading-tight">
+                                  {displayFinalPrice.toLocaleString("fa-IR")} {unit}
+                                </span>
+                              </div>
                             ) : (
                               <span className="inline-flex items-center text-[11px] font-bold px-2.5 py-1 rounded-full bg-white/90 text-slate-800 shadow-sm border">
-                                {displayPrice.toLocaleString("fa-IR")} {unit}
+                                {displayBasePrice.toLocaleString("fa-IR")} {unit}
                               </span>
                             )}
                           </div>

@@ -26,6 +26,8 @@ export type AdminProduct = {
   id: string;
   title: string;
   price: number;
+  discountPrice?: number | null;
+  discountPercent?: number | null;
   type: string;
   currency?: string;
   createdAt: string;
@@ -127,9 +129,43 @@ export const getProductColumns = (
     render: (product: AdminProduct) => {
       if (product.price === 0) return <span className="text-emerald-600 font-semibold text-xs">رایگان</span>;
       const isIrt = product.currency === "IRT";
-      const displayPrice = isIrt ? Math.floor(product.price / 10) : product.price;
       const unit = isIrt ? "تومان" : "ریال";
-      return <span className="font-semibold text-xs">{displayPrice.toLocaleString("fa-IR")} {unit}</span>;
+      const price = product.price;
+      const discountPrice = product.discountPrice;
+      const discountPercent = product.discountPercent;
+
+      const hasDiscount =
+        (discountPrice !== undefined && discountPrice !== null && discountPrice > 0 && discountPrice < price) ||
+        (discountPercent !== undefined && discountPercent !== null && discountPercent > 0 && discountPercent < 100);
+
+      const effectiveFinalPrice = hasDiscount
+        ? (discountPrice && discountPrice > 0 ? discountPrice : Math.round(price * (1 - (discountPercent || 0) / 100)))
+        : price;
+
+      const displayBasePrice = isIrt ? Math.floor(price / 10) : price;
+      const displayFinalPrice = isIrt ? Math.floor(effectiveFinalPrice / 10) : effectiveFinalPrice;
+
+      if (hasDiscount) {
+        return (
+          <div className="flex flex-col items-start gap-0.5">
+            <span className="text-[11px] text-muted-foreground line-through">
+              {displayBasePrice.toLocaleString("fa-IR")}
+            </span>
+            <div className="flex items-center gap-1.5">
+              <span className="font-bold text-xs text-rose-600">
+                {displayFinalPrice.toLocaleString("fa-IR")} {unit}
+              </span>
+              {discountPercent ? (
+                <span className="bg-rose-100 text-rose-700 text-[10px] font-bold px-1.5 py-0.2 rounded">
+                  {discountPercent.toLocaleString("fa-IR")}٪
+                </span>
+              ) : null}
+            </div>
+          </div>
+        );
+      }
+
+      return <span className="font-semibold text-xs">{displayBasePrice.toLocaleString("fa-IR")} {unit}</span>;
     },
   },
   {

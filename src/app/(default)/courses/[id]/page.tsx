@@ -172,6 +172,8 @@ interface Course {
   duration: string;
   thumbnail: string;
   price: number;
+  discountPrice?: number | null;
+  discountPercent?: number | null;
   currency?: string;
   instructor?: {
     name: string;
@@ -675,46 +677,95 @@ export default function CourseDetailsPage() {
               </div>
             )}
 
-            <div className="bg-gray-50 p-4 rounded-xl flex items-center justify-between mb-6">
-              <div className="text-right">
-                <span className="text-xs text-gray-400 block mb-1">
-                  هزینه دوره
-                </span>
-                {course.price === 0 ? (
-                  <div className="text-2xl font-bold text-green-600">
-                    رایگان
-                  </div>
-                ) : (
-                  <div className="flex items-baseline gap-1">
-                    <span className="text-2xl font-bold text-primary">
-                      {(course.currency === "IRT"
-                        ? Math.floor(course.price / 10)
-                        : course.price
-                      ).toLocaleString("fa-IR")}
-                    </span>
-                    <span className="text-xs text-gray-500 font-medium">
-                      {course.currency === "IRT" ? "تومان" : "ریال"}
-                    </span>
-                  </div>
-                )}
-              </div>
-            </div>
+            {(() => {
+              const price = course.price;
+              const discountPrice = course.discountPrice;
+              const discountPercent = course.discountPercent;
 
-            <AddToCartButton
-              item={{
-                id: course.id,
-                productId: course.productId || course.id,
-                slug: course.slug || undefined,
-                title: course.title,
-                price: course.price,
-                currency: course.currency || "IRR",
-                thumbnail: course.thumbnail,
-                type: "course",
-              }}
-              size="lg"
-              className="w-full py-4 rounded-xl font-bold flex items-center justify-center gap-2 mb-4 hover:bg-brand-dark transition-colors"
-              label="افزودن به سبد خرید"
-            />
+              const hasDiscount =
+                (discountPrice !== undefined && discountPrice !== null && discountPrice > 0 && discountPrice < price) ||
+                (discountPercent !== undefined && discountPercent !== null && discountPercent > 0 && discountPercent < 100);
+
+              const effectiveFinalPrice = hasDiscount
+                ? (discountPrice && discountPrice > 0 ? discountPrice : Math.round(price * (1 - (discountPercent || 0) / 100)))
+                : price;
+
+              const calculatedDiscountPercent = hasDiscount
+                ? (discountPercent || Math.round(((price - effectiveFinalPrice) / price) * 100))
+                : null;
+
+              return (
+                <>
+                  <div className="bg-gray-50 p-4 rounded-xl flex items-center justify-between mb-6">
+                    <div className="text-right">
+                      <span className="text-xs text-gray-400 block mb-1">
+                        هزینه دوره
+                      </span>
+                      {course.price === 0 ? (
+                        <div className="text-2xl font-bold text-green-600">
+                          رایگان
+                        </div>
+                      ) : hasDiscount ? (
+                        <div className="flex flex-col items-start gap-1">
+                          <div className="flex items-center gap-2">
+                            <span className="text-sm text-gray-400 line-through font-medium">
+                              {(course.currency === "IRT"
+                                ? Math.floor(course.price / 10)
+                                : course.price
+                              ).toLocaleString("fa-IR")}
+                            </span>
+                            {calculatedDiscountPercent ? (
+                              <span className="bg-rose-500 text-white text-xs font-extrabold px-2 py-0.5 rounded-full shadow-sm">
+                                {calculatedDiscountPercent.toLocaleString("fa-IR")}٪ تخفیف
+                              </span>
+                            ) : null}
+                          </div>
+                          <div className="flex items-baseline gap-1">
+                            <span className="text-2xl font-extrabold text-primary">
+                              {(course.currency === "IRT"
+                                ? Math.floor(effectiveFinalPrice / 10)
+                                : effectiveFinalPrice
+                              ).toLocaleString("fa-IR")}
+                            </span>
+                            <span className="text-xs text-gray-500 font-medium">
+                              {course.currency === "IRT" ? "تومان" : "ریال"}
+                            </span>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="flex items-baseline gap-1">
+                          <span className="text-2xl font-bold text-primary">
+                            {(course.currency === "IRT"
+                              ? Math.floor(course.price / 10)
+                              : course.price
+                            ).toLocaleString("fa-IR")}
+                          </span>
+                          <span className="text-xs text-gray-500 font-medium">
+                            {course.currency === "IRT" ? "تومان" : "ریال"}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  <AddToCartButton
+                    item={{
+                      id: course.id,
+                      productId: course.productId || course.id,
+                      slug: course.slug || undefined,
+                      title: course.title,
+                      price: hasDiscount ? effectiveFinalPrice : course.price,
+                      currency: course.currency || "IRR",
+                      thumbnail: course.thumbnail,
+                      type: "course",
+                    }}
+                    size="lg"
+                    className="w-full py-4 rounded-xl font-bold flex items-center justify-center gap-2 mb-4 hover:bg-brand-dark transition-colors"
+                    label="افزودن به سبد خرید"
+                  />
+                </>
+              );
+            })()}
           </div>
 
           {/* Hero Video / Media Container */}
@@ -1659,21 +1710,35 @@ export default function CourseDetailsPage() {
                   است. برای دسترسی به تمامی جلسات، در دوره ثبت‌نام نمایید.
                 </div>
                 <div className="flex items-center gap-2 w-full sm:w-auto">
-                  <AddToCartButton
-                    item={{
-                      id: course.id,
-                      productId: course.productId || course.id,
-                      slug: course.slug || undefined,
-                      title: course.title,
-                      price: course.price,
-                      currency: course.currency || "IRR",
-                      thumbnail: course.thumbnail,
-                      type: "course",
-                    }}
-                    size="sm"
-                    className="w-full sm:w-auto py-2.5 px-6 rounded-xl font-bold bg-[#2b3990] hover:bg-[#1a237e] text-white transition-colors"
-                    label="ثبت‌نام کامل در دوره"
-                  />
+                  {(() => {
+                    const price = course.price;
+                    const discountPrice = course.discountPrice;
+                    const discountPercent = course.discountPercent;
+                    const hasDiscount =
+                      (discountPrice !== undefined && discountPrice !== null && discountPrice > 0 && discountPrice < price) ||
+                      (discountPercent !== undefined && discountPercent !== null && discountPercent > 0 && discountPercent < 100);
+                    const effectiveFinalPrice = hasDiscount
+                      ? (discountPrice && discountPrice > 0 ? discountPrice : Math.round(price * (1 - (discountPercent || 0) / 100)))
+                      : price;
+
+                    return (
+                      <AddToCartButton
+                        item={{
+                          id: course.id,
+                          productId: course.productId || course.id,
+                          slug: course.slug || undefined,
+                          title: course.title,
+                          price: hasDiscount ? effectiveFinalPrice : course.price,
+                          currency: course.currency || "IRR",
+                          thumbnail: course.thumbnail,
+                          type: "course",
+                        }}
+                        size="sm"
+                        className="w-full sm:w-auto py-2.5 px-6 rounded-xl font-bold bg-[#2b3990] hover:bg-[#1a237e] text-white transition-colors"
+                        label="ثبت‌نام کامل در دوره"
+                      />
+                    );
+                  })()}
                 </div>
               </div>
             </div>

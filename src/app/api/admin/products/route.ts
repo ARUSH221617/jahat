@@ -65,9 +65,19 @@ export async function GET(request: NextRequest) {
       const book = product.books?.[0];
       const podcast = product.podcasts?.[0];
 
+      const courseFeatures = course?.features as any;
+      let discountPrice = null;
+      let discountPercent = null;
+      if (courseFeatures && typeof courseFeatures === "object" && !Array.isArray(courseFeatures)) {
+        discountPrice = courseFeatures.discountPrice ?? null;
+        discountPercent = courseFeatures.discountPercent ?? null;
+      }
+
       return {
         ...product,
         currency,
+        discountPrice,
+        discountPercent,
         courseId: course?.id || null,
         bookId: book?.id || null,
         podcastId: podcast?.id || null,

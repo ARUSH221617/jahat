@@ -66,6 +66,15 @@ export default async function CoursesPage() {
     const rating = isCourse ? 4.5 + (hash % 6) / 10 : 0;
     const students = isCourse ? 100 + (hash % 301) : 0;
 
+    const courseFeatures = courseExtension?.features as any;
+    let discountPrice: number | null = null;
+    let discountPercent: number | null = null;
+
+    if (courseFeatures && typeof courseFeatures === "object" && !Array.isArray(courseFeatures)) {
+      discountPrice = courseFeatures.discountPrice ?? null;
+      discountPercent = courseFeatures.discountPercent ?? null;
+    }
+
     return {
       id: product.id,
       title: product.title,
@@ -79,6 +88,8 @@ export default async function CoursesPage() {
       rating,
       students,
       price: product.price,
+      discountPrice,
+      discountPercent,
       currency,
       type: isCourse ? "COURSE" : product.type,
     };

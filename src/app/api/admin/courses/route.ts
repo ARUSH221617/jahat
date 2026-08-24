@@ -43,7 +43,18 @@ export async function GET(request: NextRequest) {
       const currencySetting = await db.setting.findUnique({
         where: { key: "currency" }
       });
-      const currency = currencySetting?.value || "IRR";
+      const featuresData = course.features;
+      let discountPercent = null;
+      let discountPrice = null;
+      let featuresList = featuresData;
+
+      if (featuresData && typeof featuresData === "object" && !Array.isArray(featuresData)) {
+        const obj = featuresData as any;
+        discountPercent = obj.discountPercent ?? null;
+        discountPrice = obj.discountPrice ?? null;
+        featuresList = obj.items ?? [];
+      }
+
       return NextResponse.json({
         id: course.id,
         productId: course.productId,
@@ -51,16 +62,18 @@ export async function GET(request: NextRequest) {
         slug: course.product?.slug || "",
         description: course.product?.description || "",
         price: course.product?.price || 0,
+        discountPercent,
+        discountPrice,
         thumbnail: course.product?.thumbnail || "",
         duration: course.duration,
         grade: course.grade?.name || null,
-        gradeId: course.gradeId || "",
+        gradeId: course.gradeId || (course.grade ? course.grade.id : ""),
         instructorId: course.instructorId,
         instructor: course.instructor,
         category: course.category?.name || "Unknown",
-        categoryId: course.categoryId || "",
+        categoryId: course.categoryId || (course.category ? course.category.id : ""),
         targetAudience: course.targetAudience,
-        features: course.features,
+        features: featuresList,
         videoUrl: course.videoUrl,
         gallery: course.gallery,
         selectedComments: course.selectedComments,
@@ -117,25 +130,42 @@ export async function GET(request: NextRequest) {
     });
     const currency = currencySetting?.value || "IRR";
 
-    const mappedCourses = courses.map(c => ({
-      id: c.id,
-      productId: c.productId,
-      title: c.product?.title || "",
-      slug: c.product?.slug || "",
-      description: c.product?.description || "",
-      price: c.product?.price || 0,
-      thumbnail: c.product?.thumbnail || "",
-      duration: c.duration,
-      grade: c.grade?.name || null,
-      gradeId: c.gradeId || "",
-      instructorId: c.instructorId,
-      instructor: c.instructor,
-      category: c.category?.name || "Unknown",
-      categoryId: c.categoryId || "",
-      currency,
-      createdAt: c.product?.createdAt || new Date(),
-      updatedAt: c.product?.updatedAt || new Date(),
-    }));
+    const mappedCourses = courses.map((c) => {
+      const featuresData = c.features;
+      let discountPercent = null;
+      let discountPrice = null;
+      let featuresList = featuresData;
+
+      if (featuresData && typeof featuresData === "object" && !Array.isArray(featuresData)) {
+        const obj = featuresData as any;
+        discountPercent = obj.discountPercent ?? null;
+        discountPrice = obj.discountPrice ?? null;
+        featuresList = obj.items ?? [];
+      }
+
+      return {
+        id: c.id,
+        productId: c.productId,
+        title: c.product?.title || "",
+        slug: c.product?.slug || "",
+        description: c.product?.description || "",
+        price: c.product?.price || 0,
+        discountPercent,
+        discountPrice,
+        thumbnail: c.product?.thumbnail || "",
+        duration: c.duration,
+        grade: c.grade?.name || null,
+        gradeId: c.gradeId || (c.grade ? c.grade.id : ""),
+        instructorId: c.instructorId,
+        instructor: c.instructor,
+        category: c.category?.name || "Unknown",
+        categoryId: c.categoryId || (c.category ? c.category.id : ""),
+        features: featuresList,
+        currency,
+        createdAt: c.product?.createdAt || new Date(),
+        updatedAt: c.product?.updatedAt || new Date(),
+      };
+    });
 
     return NextResponse.json({
       courses: mappedCourses,
@@ -184,6 +214,8 @@ export async function POST(request: NextRequest) {
       slug: rawSlug,
       instructorId,
       price,
+      discountPercent,
+      discountPrice,
       categoryId,
       duration,
       gradeId,
@@ -215,6 +247,14 @@ export async function POST(request: NextRequest) {
       }
     });
 
+    const featuresPayload = features || discountPercent !== undefined || discountPrice !== undefined
+      ? {
+          items: Array.isArray(features) ? features : (features as any)?.items || [],
+          discountPercent: discountPercent !== undefined && discountPercent !== null && discountPercent !== "" ? Number(discountPercent) : null,
+          discountPrice: discountPrice !== undefined && discountPrice !== null && discountPrice !== "" ? Number(discountPrice) : null,
+        }
+      : null;
+
     // 2. Create Course subtype record
     const course = await db.course.create({
       data: {
@@ -224,7 +264,7 @@ export async function POST(request: NextRequest) {
         gradeId: gradeId || null,
         categoryId: categoryId || null,
         targetAudience: targetAudience || null,
-        features: features ? JSON.parse(JSON.stringify(features)) : null,
+        features: featuresPayload ? JSON.parse(JSON.stringify(featuresPayload)) : null,
         videoUrl: videoUrl || null,
         gallery: gallery ? JSON.parse(JSON.stringify(gallery)) : null,
         selectedComments: selectedComments ? JSON.parse(JSON.stringify(selectedComments)) : null,
@@ -337,6 +377,8 @@ export async function PUT(request: NextRequest) {
       slug: rawSlug,
       instructorId,
       price,
+      discountPercent,
+      discountPrice,
       categoryId,
       duration,
       gradeId,
@@ -381,6 +423,29 @@ export async function PUT(request: NextRequest) {
       }
     });
 
+    // Merge features payload with discount if provided
+    let featuresPayload: any = undefined;
+    if (features !== undefined || discountPercent !== undefined || discountPrice !== undefined) {
+      const existingFeatures = existingCourse.features as any;
+      const currentItems = Array.isArray(features)
+        ? features
+        : Array.isArray(existingFeatures)
+          ? existingFeatures
+          : existingFeatures?.items || [];
+      const currentDiscountPercent = discountPercent !== undefined
+        ? (discountPercent !== null && discountPercent !== "" ? Number(discountPercent) : null)
+        : existingFeatures?.discountPercent ?? null;
+      const currentDiscountPrice = discountPrice !== undefined
+        ? (discountPrice !== null && discountPrice !== "" ? Number(discountPrice) : null)
+        : existingFeatures?.discountPrice ?? null;
+
+      featuresPayload = {
+        items: currentItems,
+        discountPercent: currentDiscountPercent,
+        discountPrice: currentDiscountPrice,
+      };
+    }
+
     // 2. Update Course subtype
     const updatedCourse = await db.course.update({
       where: { id },
@@ -390,7 +455,7 @@ export async function PUT(request: NextRequest) {
         gradeId: gradeId !== undefined ? (gradeId || null) : undefined,
         categoryId: categoryId !== undefined ? (categoryId || null) : undefined,
         targetAudience: targetAudience !== undefined ? targetAudience : undefined,
-        features: features !== undefined ? (features ? JSON.parse(JSON.stringify(features)) : null) : undefined,
+        features: featuresPayload !== undefined ? JSON.parse(JSON.stringify(featuresPayload)) : undefined,
         videoUrl: videoUrl !== undefined ? videoUrl : undefined,
         gallery: gallery !== undefined ? (gallery ? JSON.parse(JSON.stringify(gallery)) : null) : undefined,
         selectedComments: selectedComments !== undefined ? (selectedComments ? JSON.parse(JSON.stringify(selectedComments)) : null) : undefined,

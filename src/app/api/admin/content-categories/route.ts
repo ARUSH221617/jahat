@@ -49,11 +49,12 @@ export async function GET(request: NextRequest) {
     }
 
     const searchFilter = search.trim().toLowerCase();
+    const typeUpper = typeParam ? typeParam.trim().toUpperCase() : undefined;
 
-    // Query each table based on typeParam
-    const shouldFetchContent = !typeParam || typeParam === "CONTENT" || typeParam === "all";
-    const shouldFetchBlog = !typeParam || typeParam === "BLOG" || typeParam === "all";
-    const shouldFetchGrade = !typeParam || typeParam === "GRADE" || typeParam === "all";
+    // Query each table based on typeParam (COURSE and CONTENT only query ContentCategory)
+    const shouldFetchContent = !typeUpper || typeUpper === "CONTENT" || typeUpper === "COURSE" || typeUpper === "ALL";
+    const shouldFetchBlog = (!typeUpper || typeUpper === "BLOG" || typeUpper === "POST" || typeUpper === "ALL") && typeUpper !== "CONTENT" && typeUpper !== "COURSE";
+    const shouldFetchGrade = (!typeUpper || typeUpper === "GRADE" || typeUpper === "ALL") && typeUpper !== "CONTENT" && typeUpper !== "COURSE";
 
     const [contentCategories, blogCategories, gradeCategories] = await Promise.all([
       shouldFetchContent
@@ -149,17 +150,19 @@ export async function GET(request: NextRequest) {
     // Sort alphabetically by name
     filtered.sort((a, b) => a.name.localeCompare(b.name, "fa"));
 
+    const isAll = searchParams.get("all") === "true" || (!searchParams.has("page") && !searchParams.has("limit"));
     const totalCount = filtered.length;
-    const skip = (page - 1) * limit;
-    const paginated = filtered.slice(skip, skip + limit);
+    const effectiveLimit = isAll ? totalCount || 1 : limit;
+    const skip = isAll ? 0 : (page - 1) * limit;
+    const paginated = isAll ? filtered : filtered.slice(skip, skip + limit);
 
     return NextResponse.json({
       categories: paginated,
       pagination: {
-        page,
-        limit,
+        page: isAll ? 1 : page,
+        limit: effectiveLimit,
         totalCount,
-        totalPages: Math.ceil(totalCount / limit) || 1,
+        totalPages: isAll ? 1 : Math.ceil(totalCount / limit) || 1,
       },
     });
   } catch (error) {

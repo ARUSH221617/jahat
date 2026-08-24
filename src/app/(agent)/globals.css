@@ -239,6 +239,16 @@
   }
 }
 
+::selection {
+  background-color: var(--accent);
+  color: #0f172a;
+}
+
+::-moz-selection {
+  background-color: var(--accent);
+  color: #0f172a;
+}
+
 @layer base {
   * {
     @apply border-border;

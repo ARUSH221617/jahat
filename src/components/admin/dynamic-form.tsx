@@ -389,8 +389,8 @@ export function DynamicForm({
         let val = initialData[field.name];
         if (field.type === "instructor" && initialData.instructor?.id) {
           val = initialData.instructor.id;
-        } else if (field.type === "relation" && initialData[field.name]) {
-          val = initialData[field.name];
+        } else if (field.type === "relation") {
+          val = initialData[field.name] || (initialData[field.name.replace(/Id$/, "")]?.id ?? "");
         } else if (field.type === "relation-badges") {
           val =
             initialData[field.name] ||
@@ -456,6 +456,10 @@ export function DynamicForm({
 
   // Fetch settings, instructors, and dynamic options
   useEffect(() => {
+    if (initialData?.currency) {
+      setGlobalCurrency(initialData.currency);
+    }
+
     const fetchSettings = async () => {
       try {
         const response = await fetch("/api/settings");
@@ -496,13 +500,19 @@ export function DynamicForm({
             const rawData = await response.json();
             const items = Array.isArray(rawData)
               ? rawData
-              : Array.isArray(rawData.categories)
-                ? rawData.categories
-                : Array.isArray(rawData.data)
-                  ? rawData.data
-                  : Array.isArray(rawData.users)
-                    ? rawData.users
-                    : [];
+              : Array.isArray(rawData.grades)
+                ? rawData.grades
+                : Array.isArray(rawData.courseGrades)
+                  ? rawData.courseGrades
+                  : Array.isArray(rawData.categories)
+                    ? rawData.categories
+                    : Array.isArray(rawData.data)
+                      ? rawData.data
+                      : Array.isArray(rawData.users)
+                        ? rawData.users
+                        : Array.isArray(rawData.items)
+                          ? rawData.items
+                          : [];
             const options = items.map((item: any) => ({
               label: item.name || item.title || item.code,
               value: item.id,
@@ -514,7 +524,7 @@ export function DynamicForm({
         }
       }
     });
-  }, [fields]);
+  }, [fields, initialData]);
 
   const handleCreateInlineRelation = async (
     fieldName: string,
@@ -653,6 +663,74 @@ export function DynamicForm({
     }
   };
 
+  const handleNumberChange = (fieldName: string, val: string) => {
+    if (fieldName === "price") {
+      const p = parseFloat(val);
+      const d = parseFloat(formData.discountPercent);
+      if (val === "" || isNaN(p) || p <= 0) {
+        setFormData((prev) => ({ ...prev, price: val, discountPrice: "" }));
+      } else if (!isNaN(d) && d > 0 && d <= 100) {
+        const dp = Math.round(p * (1 - d / 100));
+        setFormData((prev) => ({ ...prev, price: val, discountPrice: dp.toString() }));
+      } else {
+        setFormData((prev) => ({ ...prev, price: val }));
+      }
+    } else if (fieldName === "discountPercent") {
+      const d = parseFloat(val);
+      const p = parseFloat(formData.price) || 0;
+      if (val === "" || isNaN(d) || d <= 0) {
+        setFormData((prev) => ({ ...prev, discountPercent: val, discountPrice: "" }));
+      } else if (p > 0 && d <= 100) {
+        const dp = Math.round(p * (1 - d / 100));
+        setFormData((prev) => ({ ...prev, discountPercent: val, discountPrice: dp.toString() }));
+      } else {
+        setFormData((prev) => ({ ...prev, discountPercent: val }));
+      }
+    } else if (fieldName === "discountPrice") {
+      const dp = parseFloat(val);
+      const p = parseFloat(formData.price) || 0;
+      if (val === "" || isNaN(dp) || dp <= 0) {
+        setFormData((prev) => ({ ...prev, discountPrice: val, discountPercent: "" }));
+      } else if (p > 0 && dp < p) {
+        const d = Math.round(((p - dp) / p) * 100);
+        setFormData((prev) => ({ ...prev, discountPrice: val, discountPercent: d.toString() }));
+      } else {
+        setFormData((prev) => ({ ...prev, discountPrice: val }));
+      }
+    } else {
+      setFormData((prev) => ({ ...prev, [fieldName]: val }));
+    }
+  };
+
+  const renderPriceHint = (val: string, fieldName: string) => {
+    if (!val || isNaN(parseFloat(val))) return null;
+    const num = parseFloat(val);
+    if (num <= 0) return null;
+
+    const isIrt = globalCurrency === "IRT";
+    const prefix = fieldName === "discountPrice" ? "مبلغ نهایی با تخفیف:" : "مبلغ:";
+
+    if (isIrt) {
+      const rialVal = Math.round(num * 10);
+      return (
+        <p className="text-xs text-muted-foreground mt-1.5 flex items-center gap-1">
+          <span>{prefix}</span>
+          <span className="font-bold text-foreground">{num.toLocaleString("fa-IR")} تومان</span>
+          <span className="text-muted-foreground/70">(معادل {rialVal.toLocaleString("fa-IR")} ریال)</span>
+        </p>
+      );
+    } else {
+      const tomanVal = Math.floor(num / 10);
+      return (
+        <p className="text-xs text-muted-foreground mt-1.5 flex items-center gap-1">
+          <span>{prefix}</span>
+          <span className="font-bold text-foreground">{num.toLocaleString("fa-IR")} ریال</span>
+          <span className="text-muted-foreground/70">(معادل {tomanVal.toLocaleString("fa-IR")} تومان)</span>
+        </p>
+      );
+    }
+  };
+
   // Render individual field inputs
   const renderField = (field: FieldDefinition) => {
     const error = formErrors[field.name];
@@ -715,23 +793,16 @@ export function DynamicForm({
             <input
               type="number"
               value={value}
-              onChange={(e) =>
-                setFormData({ ...formData, [field.name]: e.target.value })
-              }
+              onChange={(e) => handleNumberChange(field.name, e.target.value)}
               className={`w-full p-2.5 border rounded bg-background ${error ? "border-red-500" : "border-border"
                 }`}
               placeholder={field.placeholder || "0"}
               min="0"
               step="any"
+              disabled={field.disabled}
             />
-            {field.name === "price" &&
-              value &&
-              !isNaN(parseFloat(value)) &&
-              globalCurrency === "IRT" && (
-                <p className="text-xs text-muted-foreground mt-1">
-                  Equivalent: {(parseFloat(value) / 10).toLocaleString()} تومان
-                </p>
-              )}
+            {(field.name === "price" || field.name === "discountPrice") &&
+              renderPriceHint(value, field.name)}
           </div>
         );
 
@@ -1662,6 +1733,11 @@ export function DynamicForm({
                 <div className="flex items-center justify-between mb-1.5">
                   <label className="block text-sm font-medium">
                     {field.label}
+                    {(field.name === "price" || field.name === "discountPrice") && (
+                      <span className="text-xs font-normal text-muted-foreground mr-1.5">
+                        ({globalCurrency === "IRT" ? "تومان" : "ریال"})
+                      </span>
+                    )}
                   </label>
 
                   <div className="flex items-center gap-1">

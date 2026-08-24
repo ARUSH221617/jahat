@@ -26,28 +26,47 @@ global.ResizeObserver = class ResizeObserver {
 // Mock db
 jest.mock('@/lib/db', () => ({
   db: {
-    course: {
+    product: {
       findMany: jest.fn().mockResolvedValue([
         {
-          id: 'course-1',
-          duration: '۶ هفته',
-          instructorId: 'inst-1',
-          productId: 'prod-1',
-          gradeId: 'grade-7',
-          product: {
-            id: 'prod-1',
-            title: 'آموزش جامع مهارت‌های اداری',
-            slug: 'office-skills',
-            description: 'یادگیری اکسل و ورد',
-            price: 1500000,
-            thumbnail: '/images/hero.png',
-          },
-          instructor: { name: 'استاد احمدی' },
-          category: { name: 'مهارتی' },
-          grade: { slug: 'grade-7', name: 'پایه هفتم' },
+          id: 'prod-1',
+          title: 'آموزش جامع مهارت‌های اداری',
+          slug: 'office-skills',
+          description: 'یادگیری اکسل و ورد',
+          price: 1500000,
+          thumbnail: '/images/hero.png',
+          courses: [
+            {
+              id: 'course-1',
+              duration: '۶ هفته',
+              instructorId: 'inst-1',
+              instructor: { name: 'استاد احمدی' },
+              category: { name: 'مهارتی' },
+              grade: { slug: 'grade-7', name: 'پایه هفتم' },
+            },
+          ],
         },
       ]),
-      count: jest.fn().mockResolvedValue(12),
+    },
+    course: {
+      findFirst: jest.fn().mockResolvedValue({
+        id: 'course-math-7',
+        chapters: [
+          {
+            id: 'chap-1',
+            title: 'فصل اول: راهبردهای حل مسئله',
+            lessons: [
+              {
+                id: 'les-1',
+                title: 'جلسه اول: راهبردهای حل مسئله (رسم شکل و الگوسازی)',
+                description: 'آموزش مفهومی روش‌های حل مسئله پایه هفتم',
+                videoUrl: 'https://www.w3schools.com/html/mov_bbb.mp4',
+              },
+            ],
+          },
+        ],
+      }),
+      findMany: jest.fn().mockResolvedValue([]),
     },
     post: {
       findMany: jest.fn().mockResolvedValue([

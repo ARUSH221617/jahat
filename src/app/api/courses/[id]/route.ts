@@ -97,6 +97,18 @@ export async function GET(
       }
     }
 
+    const featuresData = course.features;
+    let discountPercent = null;
+    let discountPrice = null;
+    let featuresList = featuresData;
+
+    if (featuresData && typeof featuresData === "object" && !Array.isArray(featuresData)) {
+      const obj = featuresData as any;
+      discountPercent = obj.discountPercent ?? null;
+      discountPrice = obj.discountPrice ?? null;
+      featuresList = obj.items ?? [];
+    }
+
     const mappedCourse = {
       id: course.id,
       productId: course.productId,
@@ -107,6 +119,8 @@ export async function GET(
       slug: course.product.slug,
       description: course.product.description,
       price: course.product.price,
+      discountPercent,
+      discountPrice,
       thumbnail: course.product.thumbnail,
       duration: course.duration,
       instructor: course.instructor,
@@ -114,7 +128,7 @@ export async function GET(
       level: course.grade?.name || "کلاس هفتم",
       grade: course.grade,
       targetAudience: course.targetAudience,
-      features: course.features,
+      features: featuresList,
       videoUrl: course.videoUrl,
       gallery: course.gallery,
       selectedComments: course.selectedComments,

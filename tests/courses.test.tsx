@@ -52,7 +52,29 @@ jest.mock('@/lib/db', () => ({
       findMany: jest.fn().mockResolvedValue([{ id: 'cat-1', name: 'Technology' }]),
     },
     product: {
-      findMany: jest.fn().mockResolvedValue([]),
+      findMany: jest.fn().mockResolvedValue([
+        {
+          id: 'prod-1',
+          title: 'Test Course 1',
+          slug: 'test-course-1',
+          description: 'Test Description 1',
+          price: 1000,
+          thumbnail: '/test-image.jpg',
+          type: 'COURSE',
+          categories: [{ id: 'cat-1', name: 'Technology', slug: 'technology' }],
+          courses: [
+            {
+              id: '1',
+              duration: '4 weeks',
+              instructorId: 'inst-1',
+              productId: 'prod-1',
+              grade: { slug: 'grade-7', name: 'پایه هفتم' },
+              category: { name: 'Technology' },
+              instructor: { name: 'Test Instructor 1' },
+            },
+          ],
+        },
+      ]),
     },
     setting: {
       findUnique: jest.fn().mockResolvedValue({ key: 'currency', value: 'IRR' }),

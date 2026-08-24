@@ -380,9 +380,8 @@ export default function AboutPage() {
                 return (
                   <div
                     key={idx}
-                    className={`relative flex flex-col md:flex-row items-center ${
-                      isEven ? "md:flex-row-reverse" : ""
-                    } gap-6 md:gap-10`}
+                    className={`relative flex flex-col md:flex-row items-center ${isEven ? "md:flex-row-reverse" : ""
+                      } gap-6 md:gap-10`}
                   >
                     {/* Content Card */}
                     <div className="w-full md:w-1/2">
@@ -795,7 +794,7 @@ export default function AboutPage() {
                         دفتر مرکزی
                       </p>
                       <p className="text-slate-500 text-xs mt-1 leading-relaxed font-medium">
-                        خرمشهر، استان خوزستان، مؤسسه آموزشی و شتاب‌دهنده جهت
+                        خرمشهر، مؤسسه آموزشی جهت
                       </p>
                     </div>
                   </div>

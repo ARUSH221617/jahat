@@ -21,7 +21,9 @@ import {
   ArrowUpRight,
   Video,
   Target,
+  Play,
 } from "lucide-react";
+import { GlassVideoPlayer } from "@/components/ui/glass-video-player";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 
@@ -32,9 +34,21 @@ export interface LandingCourse {
   instructor: string;
   price: string;
   originalPrice?: string;
+  discountPercent?: number;
   duration: string;
   badge?: string;
   thumbnail: string;
+}
+
+export interface LandingVideoData {
+  src: string;
+  poster?: string;
+  title: string;
+  chapterTitle?: string;
+  courseTitle?: string;
+  courseSlug?: string | null;
+  resolutions?: string[];
+  durationSec?: number;
 }
 
 export interface LandingArticle {
@@ -85,6 +99,7 @@ export interface LandingViewProps {
   stats: LandingStats;
   sampleLessons: LandingSampleLesson[];
   videoUrl?: string;
+  videoData?: LandingVideoData;
 }
 
 const gradeStylePresets = [
@@ -266,14 +281,27 @@ function CourseCard({ course }: { course: LandingCourse }) {
 
           <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between">
             <div className="text-right">
-              {course.originalPrice && (
-                <p className="text-xs text-slate-400 line-through font-medium">
-                  {course.originalPrice}
+              {course.originalPrice ? (
+                <div className="flex flex-col items-start">
+                  <span className="text-xs text-slate-400 line-through font-medium leading-none mb-1">
+                    {course.originalPrice}
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-base font-extrabold text-[#004e75]">
+                      {course.price}
+                    </span>
+                    {course.discountPercent ? (
+                      <span className="bg-rose-50 text-rose-600 text-[10px] font-bold px-1.5 py-0.5 rounded-md border border-rose-200">
+                        {course.discountPercent.toLocaleString("fa-IR")}٪
+                      </span>
+                    ) : null}
+                  </div>
+                </div>
+              ) : (
+                <p className="text-base font-extrabold text-[#004e75]">
+                  {course.price}
                 </p>
               )}
-              <p className="text-base font-extrabold text-[#004e75]">
-                {course.price}
-              </p>
             </div>
 
             <Link href={`/courses/${course.slug}`}>
@@ -306,6 +334,7 @@ export function LandingView({
   stats,
   sampleLessons,
   videoUrl,
+  videoData,
 }: LandingViewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [isLoaded, setIsLoaded] = useState(false);
@@ -616,9 +645,8 @@ export function LandingView({
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
             {/* Geometry Illustration Image Container */}
             <div
-              className={`relative flex justify-center transition-all duration-1000 delay-200 ${
-                isLoaded ? "opacity-100 scale-100" : "opacity-0 scale-95"
-              }`}
+              className={`relative flex justify-center transition-all duration-1000 delay-200 ${isLoaded ? "opacity-100 scale-100" : "opacity-0 scale-95"
+                }`}
             >
               <div className="relative w-full max-w-60 sm:max-w-80 lg:max-w-120 aspect-square">
                 <Image
@@ -633,23 +661,22 @@ export function LandingView({
             </div>
             {/* Right-to-Left Layout: Text on the right/first, Image on the left */}
             <div
-              className={`space-y-8 transition-all duration-1000 ${
-                isLoaded
+              className={`space-y-8 transition-all duration-1000 ${isLoaded
                   ? "opacity-100 translate-y-0"
                   : "opacity-0 translate-y-10"
-              }`}
+                }`}
             >
               <div className="space-y-4">
                 <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-[#004e75] leading-tight font-sans">
-                  برای یادگیری باید جهت گرفت
+                  برای موفقیت باید جهت گرفت
                   <span className="text-primary block mt-2">
-                    و برای پیشرفت حرکت کرد
+                    برای پیشرفت حرکت کرد
                   </span>
                 </h1>
                 <p className="text-sm text-slate-600 leading-relaxed max-w-xl">
                   آموزش مفهومی و ریشه‌ای ریاضی، سیستم مطالعه مفهومی و همراهی
-                  تحصیلی در مؤسسه «جهت»؛ تا مسیر یادگیری برایت ساده‌تر، عمیق‌تر
-                  و هدفمندتر شود.
+                  تحصیلی در مؤسسه «جهت»؛ تا مسیر یادگیری برات ساده‌تر، عمیق‌تر
+                  و هدفمندتر شه.
                 </p>
               </div>
 
@@ -695,7 +722,7 @@ export function LandingView({
                 </div>
                 <div>
                   <p className="text-sm font-bold text-slate-800">
-                    بیش از {stats.studentsCount} دانش‌آموز راضی
+                    بیش از ۲,۵۰۰ دانش‌آموز راضی
                   </p>
                   <p className="text-xs text-slate-500">
                     با جهت رسیدن به موفقیت خیلی آسونه
@@ -901,30 +928,47 @@ export function LandingView({
       </section>
 
       {/* Video & Samples Section — only show when there's a video or sample lessons */}
-      {(videoUrl || sampleLessons.length > 0) && (
+      {(videoData?.src || videoUrl || sampleLessons.length > 0) && (
         <section className="py-20 bg-slate-50 overflow-hidden">
           <div className="container mx-auto px-4 sm:px-6 lg:px-8">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
               {/* Left Column: Video Player */}
-              {videoUrl && (
+              {(videoData?.src || videoUrl) && (
                 <div className="video-player-wrapper lg:col-span-6 order-last lg:order-first">
-                  <div className="relative w-full aspect-video rounded-3xl overflow-hidden shadow-2xl border border-slate-200 bg-slate-900">
-                    <iframe
-                      src={videoUrl}
-                      allowFullScreen
-                      className="absolute top-0 left-0 w-full h-full border-0"
-                    />
+                  <div className="relative w-full aspect-video rounded-3xl overflow-hidden shadow-2xl border border-slate-200 bg-slate-900 ring-1 ring-black/5">
+                    {(videoData?.src || videoUrl)!.includes("aparat.com") ||
+                    (videoData?.src || videoUrl)!.includes("youtube.com") ||
+                    (videoData?.src || videoUrl)!.includes("vimeo.com") ||
+                    (videoData?.src || videoUrl)!.includes("/embed/") ? (
+                      <iframe
+                        src={videoData?.src || videoUrl}
+                        allowFullScreen
+                        className="absolute top-0 left-0 w-full h-full border-0"
+                        title={videoData?.title || "آموزش ریاضی هفتم - نمونه تدریس رایگان"}
+                      />
+                    ) : (
+                      <GlassVideoPlayer
+                        key={videoData?.src || videoUrl}
+                        src={(videoData?.src || videoUrl)!}
+                        poster={videoData?.poster}
+                        title={videoData?.title || "جلسه اول: راهبردهای حل مسئله"}
+                        currentChapterTitle={videoData?.chapterTitle || "فصل اول: راهبردهای حل مسئله"}
+                        resolutions={videoData?.resolutions || []}
+                        durationSec={videoData?.durationSec || 0}
+                        className="w-full h-full shadow-inner"
+                      />
+                    )}
                   </div>
                 </div>
               )}
 
               {/* Right Column: Detailed List */}
               <div
-                className={`video-details-wrapper ${videoUrl ? "lg:col-span-6" : "lg:col-span-12"} space-y-6`}
+                className={`video-details-wrapper ${(videoData?.src || videoUrl) ? "lg:col-span-6" : "lg:col-span-12"} space-y-6`}
               >
                 <div className="space-y-4">
                   <Badge className="bg-primary text-white font-bold rounded-lg px-2.5 py-1 text-xs">
-                    نمونه تدریس رایگان
+                    نمونه تدریس رایگان • {videoData?.courseTitle || "آموزش ریاضی هفتم"}
                   </Badge>
                   <h2 className="text-3xl font-extrabold text-primary">
                     کیفیت آموزش را بسنجید
@@ -932,15 +976,17 @@ export function LandingView({
                   <div className="h-1.5 w-24 bg-accent rounded-full" />
                   <p className="text-slate-500 font-medium leading-relaxed">
                     ما به کیفیت آموزش خود ایمان داریم. پیش از تهیه هر دوره،
-                    می‌توانید ویدیوها و نمونه تدریس مباحث درسی را به صورت رایگان
-                    تماشا کنید تا با زبان ساده و شیوه تدریس مفهومی ما آشنا شوید:
+                    می‌توانید نمونه تدریس رایگان را تماشا کنید تا با زبان ساده، تدریس انیمیشنی و شیوه تدریس مفهومی مؤسسه جهت آشنا شوید:
                   </p>
                 </div>
 
                 {sampleLessons.length > 0 && (
                   <div className="space-y-4 pt-2">
                     {sampleLessons.map((sample) => (
-                      <div key={sample.id} className="flex items-start gap-4">
+                      <div
+                        key={sample.id}
+                        className="flex items-start gap-4 p-3 rounded-2xl transition-colors hover:bg-slate-100/80"
+                      >
                         <div className="w-8 h-8 rounded-full bg-primary/10 text-primary font-bold flex items-center justify-center shrink-0 text-sm">
                           {sample.number.toLocaleString("fa-IR")}
                         </div>
@@ -949,7 +995,7 @@ export function LandingView({
                             {sample.title}
                           </h4>
                           {sample.description && (
-                            <p className="text-xs text-slate-500">
+                            <p className="text-xs text-slate-500 leading-relaxed">
                               {sample.description}
                             </p>
                           )}
@@ -958,6 +1004,15 @@ export function LandingView({
                     ))}
                   </div>
                 )}
+
+                <div className="pt-2">
+                  <Link href={`/courses/${videoData?.courseSlug || "آموزش-ریاضی-هفتم"}`}>
+                    <Button className="font-bold rounded-xl shadow-md gap-2">
+                      <BookOpen className="w-4 h-4" />
+                      مشاهده دوره کامل {videoData?.courseTitle || "آموزش ریاضی هفتم"}
+                    </Button>
+                  </Link>
+                </div>
               </div>
             </div>
           </div>

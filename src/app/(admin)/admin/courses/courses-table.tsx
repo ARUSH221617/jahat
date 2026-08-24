@@ -23,6 +23,8 @@ export interface CourseWithInstructor extends Omit<Course, 'instructor'> {
     name: string;
   };
   price: number;
+  discountPrice?: number | null;
+  discountPercent?: number | null;
   slug?: string;
   currency?: string;
   categoryId?: string;
@@ -65,11 +67,49 @@ export const columns: ColumnDef<CourseWithInstructor>[] = [
     header: "قیمت",
     cell: ({ row }) => {
       const price = row.original.price || 0;
-      const currency = row.original.currency || "ریال";
-      const displayPrice = currency === "IRT" ? price / 10 : price;
+      const discountPrice = row.original.discountPrice;
+      const discountPercent = row.original.discountPercent;
+      const currency = row.original.currency === "IRT" ? "تومان" : "ریال";
+      const isIrt = row.original.currency === "IRT";
+
+      const hasDiscount =
+        (discountPrice !== undefined && discountPrice !== null && discountPrice > 0 && discountPrice < price) ||
+        (discountPercent !== undefined && discountPercent !== null && discountPercent > 0 && discountPercent < 100);
+
+      const effectiveFinalPrice = hasDiscount
+        ? (discountPrice && discountPrice > 0 ? discountPrice : Math.round(price * (1 - (discountPercent || 0) / 100)))
+        : price;
+
+      const displayBasePrice = isIrt ? Math.floor(price / 10) : price;
+      const displayFinalPrice = isIrt ? Math.floor(effectiveFinalPrice / 10) : effectiveFinalPrice;
+
+      if (price === 0) {
+        return <span className="text-emerald-600 font-semibold text-xs">رایگان</span>;
+      }
+
+      if (hasDiscount) {
+        return (
+          <div className="flex flex-col items-start gap-0.5">
+            <span className="text-[11px] text-muted-foreground line-through">
+              {displayBasePrice.toLocaleString("fa-IR")}
+            </span>
+            <div className="flex items-center gap-1.5">
+              <span className="font-bold text-xs text-rose-600">
+                {displayFinalPrice.toLocaleString("fa-IR")} {currency}
+              </span>
+              {discountPercent ? (
+                <span className="bg-rose-100 text-rose-700 text-[10px] font-bold px-1.5 py-0.2 rounded">
+                  {discountPercent.toLocaleString("fa-IR")}٪
+                </span>
+              ) : null}
+            </div>
+          </div>
+        );
+      }
+
       return (
-        <div className="font-medium">
-          {displayPrice.toLocaleString("fa-IR")} {currency}
+        <div className="font-medium text-xs">
+          {displayBasePrice.toLocaleString("fa-IR")} {currency}
         </div>
       );
     }
@@ -128,11 +168,49 @@ export function getCoursesColumns(onEdit?: (course: CourseWithInstructor) => voi
       title: 'قیمت',
       render: (course: CourseWithInstructor) => {
         const price = course.price || 0;
-        const currency = course.currency || "ریال";
-        const displayPrice = currency === "IRT" ? price / 10 : price;
+        const discountPrice = course.discountPrice;
+        const discountPercent = course.discountPercent;
+        const currency = course.currency === "IRT" ? "تومان" : "ریال";
+        const isIrt = course.currency === "IRT";
+
+        const hasDiscount =
+          (discountPrice !== undefined && discountPrice !== null && discountPrice > 0 && discountPrice < price) ||
+          (discountPercent !== undefined && discountPercent !== null && discountPercent > 0 && discountPercent < 100);
+
+        const effectiveFinalPrice = hasDiscount
+          ? (discountPrice && discountPrice > 0 ? discountPrice : Math.round(price * (1 - (discountPercent || 0) / 100)))
+          : price;
+
+        const displayBasePrice = isIrt ? Math.floor(price / 10) : price;
+        const displayFinalPrice = isIrt ? Math.floor(effectiveFinalPrice / 10) : effectiveFinalPrice;
+
+        if (price === 0) {
+          return <span className="text-emerald-600 font-semibold text-xs">رایگان</span>;
+        }
+
+        if (hasDiscount) {
+          return (
+            <div className="flex flex-col items-start gap-0.5">
+              <span className="text-[11px] text-muted-foreground line-through">
+                {displayBasePrice.toLocaleString("fa-IR")}
+              </span>
+              <div className="flex items-center gap-1.5">
+                <span className="font-bold text-xs text-rose-600">
+                  {displayFinalPrice.toLocaleString("fa-IR")} {currency}
+                </span>
+                {discountPercent ? (
+                  <span className="bg-rose-100 text-rose-700 text-[10px] font-bold px-1.5 py-0.2 rounded">
+                    {discountPercent.toLocaleString("fa-IR")}٪
+                  </span>
+                ) : null}
+              </div>
+            </div>
+          );
+        }
+
         return (
-          <div className="font-medium">
-            {displayPrice.toLocaleString("fa-IR")} {currency}
+          <div className="font-medium text-xs">
+            {displayBasePrice.toLocaleString("fa-IR")} {currency}
           </div>
         );
       }

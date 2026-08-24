@@ -12,7 +12,7 @@ export const bookFields: FieldDefinition[] = [
     name: "categoryId",
     label: "دسته‌بندی موضوعی",
     type: "relation",
-    relationOptionsFetchUrl: "/api/admin/content-categories",
+    relationOptionsFetchUrl: "/api/admin/content-categories?type=CONTENT&all=true",
     inlineCreation: {
       title: "دسته‌بندی",
       placeholderName: "مثلاً: کتاب‌های کنکور",

@@ -21,8 +21,10 @@ export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
     const id = searchParams.get("id");
+    const isAll = searchParams.get("all") === "true";
+    const hasLimit = searchParams.has("limit");
     const page = parseInt(searchParams.get("page") || "1");
-    const limit = parseInt(searchParams.get("limit") || "10");
+    const limit = isAll ? 100 : hasLimit ? parseInt(searchParams.get("limit")!) : 100;
     const search = searchParams.get("search") || "";
 
     if (id) {

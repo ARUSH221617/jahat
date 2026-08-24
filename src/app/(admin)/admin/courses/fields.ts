@@ -7,8 +7,9 @@ export const courseFields: FieldDefinition[] = [
   { name: "title", label: "عنوان دوره", type: "text", gridCols: 2 },
   { name: "slug", label: "پیوند یکتا (Slug)", type: "slug", sourceField: "title", gridCols: 2 },
   { name: "description", label: "توضیحات و معرفی کامل دوره", type: "editor" },
-  { name: "instructorId", label: "مدرس دوره", type: "instructor" },
-  { name: "price", label: "قیمت (ریال)", type: "number" },
+  { name: "price", label: "قیمت اصلی", type: "number", gridCols: 2, placeholder: "۰" },
+  { name: "discountPercent", label: "درصد تخفیف (%)", type: "number", gridCols: 2, placeholder: "مثلاً: ۱۰" },
+  { name: "discountPrice", label: "قیمت با تخفیف (قیمت نهایی)", type: "number", gridCols: 2, placeholder: "محاسبه خودکار بر اساس درصد تخفیف" },
   { name: "duration", label: "مدت زمان دوره (مثلاً ۱۰ ساعت)", type: "text", gridCols: 2 },
   {
     name: "gradeId",
@@ -27,7 +28,7 @@ export const courseFields: FieldDefinition[] = [
     label: "دسته‌بندی موضوعی",
     type: "relation",
     gridCols: 2,
-    relationOptionsFetchUrl: "/api/admin/content-categories",
+    relationOptionsFetchUrl: "/api/admin/content-categories?type=CONTENT&all=true",
     inlineCreation: {
       title: "دسته‌بندی",
       placeholderName: "مثلاً: هوش مصنوعی، طراحی وب",

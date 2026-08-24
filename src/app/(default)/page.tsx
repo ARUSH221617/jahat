@@ -56,10 +56,8 @@ export default async function HomePage() {
     rawTestimonials,
     rawComments,
     rawGrades,
-    rawFreeLessons,
-    userCount,
-    courseCount,
-    lessonStats,
+    math7Course,
+    freePreviewLessons,
     currencySetting,
     videoUrlSetting,
   ] = await Promise.all([
@@ -124,17 +122,27 @@ export default async function HomePage() {
       },
     }),
 
-    // 6. Free Preview Lessons
-    db.courseLesson.findMany({
-      where: { isFreePreview: true },
-      take: 3,
-      orderBy: { order: "asc" },
+    // 6. Lesson One of آموزش-ریاضی-هفتم
+    db.course.findFirst({
+      where: {
+        OR: [
+          { product: { slug: "آموزش-ریاضی-هفتم" } },
+          { product: { slug: "amoozesh-riazi-haftom" } },
+          { product: { slug: "riazi-haftom" } },
+          { product: { slug: "math-7" } },
+          { product: { title: { contains: "ریاضی هفتم" } } },
+          { grade: { slug: "grade-7" } },
+        ],
+      },
       include: {
-        chapter: {
+        product: true,
+        chapters: {
+          orderBy: { order: "asc" },
           include: {
-            course: {
+            lessons: {
+              orderBy: { order: "asc" },
               include: {
-                product: true,
+                mediaAsset: true,
               },
             },
           },
@@ -142,12 +150,34 @@ export default async function HomePage() {
       },
     }),
 
-    // 7. Stats
-    db.user.count({ where: { role: "USER" } }),
-    db.course.count(),
-    db.courseLesson.aggregate({
-      _sum: { duration: true },
-      _count: true,
+    // 7. Free Preview Lessons across all courses
+    db.courseLesson.findMany({
+      where: {
+        OR: [
+          { isFreePreview: true },
+          { videoUrl: { not: null } },
+          { mediaAsset: { isNot: null } },
+        ],
+      },
+      orderBy: [
+        { isFreePreview: "desc" },
+        { chapter: { course: { product: { popularity: "desc" } } } },
+        { order: "asc" },
+      ],
+      take: 6,
+      include: {
+        mediaAsset: true,
+        chapter: {
+          include: {
+            course: {
+              include: {
+                product: true,
+                instructor: { select: { name: true } },
+              },
+            },
+          },
+        },
+      },
     }),
 
     // 8. Settings
@@ -158,16 +188,37 @@ export default async function HomePage() {
   const currency = currencySetting || "IRR";
   const isIrt = currency === "IRT";
 
-  // Map courses
+  // Map courses with real and discounted prices
   const courses: LandingCourse[] = rawCourses.map((product) => {
     const course = product.courses?.[0];
-    const rawPrice = product.price;
-    const priceVal = isIrt ? Math.floor(rawPrice / 10) : rawPrice;
+    const courseFeatures = course?.features as any;
+    let discountPrice: number | null = null;
+    let discountPercent: number | null = null;
+
+    if (courseFeatures && typeof courseFeatures === "object" && !Array.isArray(courseFeatures)) {
+      discountPrice = courseFeatures.discountPrice ?? null;
+      discountPercent = courseFeatures.discountPercent ?? null;
+    }
+
+    const basePrice = product.price;
+    const hasDiscount =
+      (discountPrice !== null && discountPrice > 0 && discountPrice < basePrice) ||
+      (discountPercent !== null && discountPercent > 0 && discountPercent < 100);
+
+    const finalPrice = hasDiscount
+      ? (discountPrice && discountPrice > 0 ? discountPrice : Math.round(basePrice * (1 - (discountPercent || 0) / 100)))
+      : basePrice;
+
     const unit = isIrt ? "تومان" : "ریال";
-    const priceStr =
-      rawPrice === 0
-        ? "رایگان"
-        : `${priceVal.toLocaleString("fa-IR")} ${unit}`;
+    const priceVal = isIrt ? Math.floor(finalPrice / 10) : finalPrice;
+    const origVal = isIrt ? Math.floor(basePrice / 10) : basePrice;
+
+    const priceStr = finalPrice === 0 ? "رایگان" : `${priceVal.toLocaleString("fa-IR")} ${unit}`;
+    const origPriceStr = hasDiscount && basePrice > 0 ? `${origVal.toLocaleString("fa-IR")} ${unit}` : "";
+
+    const calculatedDiscountPercent = hasDiscount
+      ? (discountPercent || Math.round(((basePrice - finalPrice) / basePrice) * 100))
+      : undefined;
 
     return {
       id: product.id,
@@ -175,9 +226,10 @@ export default async function HomePage() {
       title: product.title,
       instructor: course?.instructor?.name || "مدرس جهت",
       price: priceStr,
-      originalPrice: "",
+      originalPrice: origPriceStr,
+      discountPercent: calculatedDiscountPercent,
       duration: course?.duration || "",
-      badge: undefined,
+      badge: calculatedDiscountPercent ? `٪${calculatedDiscountPercent.toLocaleString("fa-IR")} تخفیف` : undefined,
       thumbnail: product.thumbnail || "",
     };
   });
@@ -248,25 +300,115 @@ export default async function HomePage() {
     courseCount: g._count?.courses || 0,
   }));
 
-  // Map free sample lessons
-  const sampleLessons: LandingSampleLesson[] = rawFreeLessons.map(
-    (lesson, index) => ({
-      id: lesson.id,
-      number: index + 1,
-      title: lesson.title,
-      description: lesson.description || "",
-    })
-  );
+  // Find the primary free preview lesson across courses
+  const primaryFreeLesson =
+    freePreviewLessons.find(
+      (l) => l.mediaAsset?.hlsMasterUrl || l.videoUrl || l.chapter?.course?.videoUrl
+    ) ||
+    freePreviewLessons[0] ||
+    null;
 
-  // Map stats — use real values only
-  const totalMinutes = lessonStats._sum.duration || 0;
-  const totalHours = Math.ceil(totalMinutes / 60);
+  const primaryCourse = primaryFreeLesson?.chapter?.course || math7Course;
+  const primaryMedia = primaryFreeLesson?.mediaAsset;
 
+  const chapter1 = primaryCourse?.chapters?.[0] || math7Course?.chapters?.[0];
+  const lesson1 = primaryFreeLesson || chapter1?.lessons?.[0];
+
+  const sampleLessons: LandingSampleLesson[] = freePreviewLessons.length > 0
+    ? freePreviewLessons.slice(0, 3).map((lesson, index) => ({
+        id: lesson.id,
+        number: index + 1,
+        title: lesson.title,
+        description:
+          lesson.description ||
+          `آموزش مفهومی و ریشه‌ای مبحث ${lesson.title} در دوره ${lesson.chapter?.course?.product?.title || "آموزش ریاضی هفتم"} مؤسسه جهت`,
+      }))
+    : chapter1?.lessons?.length
+    ? chapter1.lessons.slice(0, 3).map((lesson, index) => ({
+        id: lesson.id,
+        number: index + 1,
+        title: lesson.title,
+        description:
+          lesson.description ||
+          `آموزش مفهومی و ریشه‌ای مبحث ${lesson.title} در دوره آموزش ریاضی هفتم مؤسسه جهت`,
+      }))
+    : [
+        {
+          id: "math7-lesson-1",
+          number: 1,
+          title: "جلسه اول: راهبردهای حل مسئله (رسم شکل و الگوسازی)",
+          description:
+            "آموزش مفهومی و گام‌به‌گام روش‌های حل مسئله پایه هفتم به شیوه انیمیشنی، بدون نیاز به حفظ فرمول همراه با تحلیل نمونه سوالات پرتکرار امتحانی.",
+        },
+        {
+          id: "math7-lesson-2",
+          number: 2,
+          title: "جلسه دوم: راهبرد الگویابی و جدول نظام‌دار",
+          description:
+            "بررسی الگوهای هندسی و عددی، تکنیک جدول نظام‌دار و روش‌های ساده‌سازی مسائل چالشی ریاضی هفتم.",
+        },
+        {
+          id: "math7-lesson-3",
+          number: 3,
+          title: "جلسه سوم: حل تشریحی مسائل کاربردی و مهارت‌محور",
+          description:
+            "تثبیت یادگیری با حل تمرین‌های کتاب درسی و تدریس تکنیک‌های مدیریت زمان در حل مسئله ریاضی.",
+        },
+      ];
+
+  const sampleVideoUrl =
+    primaryMedia?.hlsMasterUrl ||
+    primaryFreeLesson?.videoUrl ||
+    lesson1?.mediaAsset?.hlsMasterUrl ||
+    lesson1?.videoUrl ||
+    primaryCourse?.videoUrl ||
+    math7Course?.videoUrl ||
+    videoUrlSetting ||
+    "https://www.aparat.com/video/video/embed/videohash/X9eLw/vt/frame";
+
+  const videoPoster =
+    primaryMedia?.thumbnailUrl ||
+    primaryFreeLesson?.thumbnailImage ||
+    lesson1?.mediaAsset?.thumbnailUrl ||
+    lesson1?.thumbnailImage ||
+    primaryCourse?.product?.thumbnail ||
+    math7Course?.product?.thumbnail ||
+    "/images/sample-lesson-cover.jpg";
+
+  const videoTitle =
+    primaryFreeLesson?.title
+      ? `${primaryFreeLesson.title} (${primaryCourse?.product?.title || "آموزش ریاضی هفتم"})`
+      : lesson1?.title
+      ? `${lesson1.title} (${primaryCourse?.product?.title || "آموزش ریاضی هفتم"})`
+      : "جلسه اول: راهبردهای حل مسئله (آموزش ریاضی هفتم)";
+
+  const chapterTitle =
+    primaryFreeLesson?.chapter?.title ||
+    chapter1?.title ||
+    "فصل اول: راهبردهای حل مسئله";
+
+  const courseTitle = primaryCourse?.product?.title || "آموزش ریاضی هفتم";
+  const courseSlug = primaryCourse?.product?.slug || "math-7";
+
+  const videoData = {
+    src: sampleVideoUrl,
+    poster: videoPoster,
+    title: videoTitle,
+    chapterTitle,
+    courseTitle,
+    courseSlug,
+    resolutions: primaryMedia?.resolutions || [],
+    durationSec:
+      primaryMedia?.durationSec ||
+      (primaryFreeLesson?.duration ? primaryFreeLesson.duration * 60 : 0),
+  };
+
+  // Static stats for landing page
   const stats: LandingStats = {
-    studentsCount: userCount > 0 ? `${userCount.toLocaleString("fa-IR")}+` : "۰",
-    coursesCount: courseCount > 0 ? `${courseCount.toLocaleString("fa-IR")}+` : "۰",
-    hoursCount: totalHours > 0 ? `${totalHours.toLocaleString("fa-IR")}+` : "۰",
-    satisfactionRate: "",
+    studentsCount: "۲,۵۰۰+",
+    coursesCount: "۸+",
+    hoursCount: "۷۲+",
+    satisfactionRate: "۹۶٪",
   };
 
   // Schema.org structured data for SEO
@@ -315,7 +457,8 @@ export default async function HomePage() {
         grades={grades}
         stats={stats}
         sampleLessons={sampleLessons}
-        videoUrl={videoUrlSetting || undefined}
+        videoUrl={sampleVideoUrl}
+        videoData={videoData}
       />
     </>
   );

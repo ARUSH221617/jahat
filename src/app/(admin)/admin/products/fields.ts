@@ -97,7 +97,7 @@ export const productFields: FieldDefinition[] = [
     name: "categoryIds",
     label: "دسته‌بندی‌ها",
     type: "relation-badges",
-    relationOptionsFetchUrl: "/api/admin/content-categories",
+    relationOptionsFetchUrl: "/api/admin/content-categories?type=CONTENT&all=true",
     inlineCreation: {
       title: "دسته‌بندی",
       placeholderName: "مثلاً: دیجیتال",
