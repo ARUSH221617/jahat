@@ -809,8 +809,8 @@ export function LandingView({
               </p>
             </div>
 
-            <div className="mx-auto max-w-4xl justify-items-center">
-              <div className="grade-card-grid grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-6">
+            <div className="mx-auto max-w-4xl">
+              <div className="grade-card-grid grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-6 justify-items-center">
                 {grades.map((grade, index) => {
                   const style =
                     gradeStylePresets[index % gradeStylePresets.length];

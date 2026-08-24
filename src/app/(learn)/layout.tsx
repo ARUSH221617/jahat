@@ -3,6 +3,7 @@ import "@/app/globals.css";
 import { Toaster } from "@/components/ui/toaster";
 
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.NEXT_PUBLIC_BASE_URL || "https://jahatedu.ir"),
   title: "میز یادگیری | مؤسسه آموزشی جهت",
   description: "داشبورد یادگیری و مشاهده ویدیوهای دوره مؤسسه آموزشی جهت.",
 };
@@ -17,11 +18,13 @@ export default function LearnLayout({
       lang="fa"
       dir="rtl"
       suppressHydrationWarning
+      data-scroll-behavior="smooth"
     >
-      <body className="antialiased bg-slate-900 text-slate-100 min-h-screen">
-        <main className="min-h-screen">{children}</main>
+      <body className="antialiased bg-background text-foreground font-sans min-h-screen flex flex-col">
+        <main className="flex-1 min-h-screen">{children}</main>
         <Toaster />
       </body>
     </html>
   );
 }
+

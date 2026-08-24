@@ -159,20 +159,20 @@ export default async function LearnPage({
     return (
       <div
         dir="rtl"
-        className="min-h-screen bg-slate-950 pt-28 pb-16 flex items-center justify-center px-4"
+        className="min-h-screen bg-background text-foreground pt-28 pb-16 flex items-center justify-center px-4"
       >
-        <div className="bg-slate-900 rounded-3xl border border-slate-800 p-8 sm:p-12 text-center max-w-md w-full shadow-sm space-y-4">
-          <BookOpen className="h-16 w-16 text-slate-600 mx-auto" />
-          <h2 className="text-lg font-extrabold text-white">
+        <div className="bg-card text-card-foreground rounded-3xl border border-border p-8 sm:p-12 text-center max-w-md w-full shadow-sm space-y-4">
+          <BookOpen className="h-16 w-16 text-muted-foreground/40 mx-auto" />
+          <h2 className="text-lg font-extrabold text-[#004e75]">
             دوره‌ای برای مشاهده یافت نشد
           </h2>
-          <p className="text-xs text-slate-400 font-medium leading-relaxed">
+          <p className="text-xs text-muted-foreground font-medium leading-relaxed">
             شما در حال حاضر در هیچ دوره‌ای ثبت‌نام نکرده‌اید. برای شروع یادگیری به
             فروشگاه دوره‌ها مراجعه نمایید.
           </p>
           <div className="pt-2">
             <Link href="/courses">
-              <Button className="bg-[#219ebc] hover:bg-[#1a8da9] text-white font-bold rounded-xl text-xs px-6 py-3">
+              <Button className="bg-[#219ebc] hover:bg-[#1a8da9] text-white font-bold rounded-xl text-xs px-6 py-3 shadow-md shadow-[#219ebc]/20">
                 مشاهده دوره‌های آموزشی
               </Button>
             </Link>
