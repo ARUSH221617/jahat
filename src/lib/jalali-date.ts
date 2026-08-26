@@ -1,8 +1,14 @@
 import { format, isValid, parse } from "date-fns-jalali";
 
-const PERSIAN_DIGITS = "۰۱۲۳۴۵۶۷۸۹";
-const ARABIC_DIGITS = "٠١٢٣٤٥٦٧٨٩";
 const TEHRAN_TIME_ZONE = "Asia/Tehran";
+
+// Map Persian and Arabic digits to ASCII digits for O(1) direct lookup
+const DIGIT_MAP: Record<string, string> = {
+  "۰": "0", "۱": "1", "۲": "2", "۳": "3", "۴": "4",
+  "۵": "5", "۶": "6", "۷": "7", "۸": "8", "۹": "9",
+  "٠": "0", "١": "1", "٢": "2", "٣": "3", "٤": "4",
+  "٥": "5", "٦": "6", "٧": "7", "٨": "8", "٩": "9",
+};
 
 const jalaliInputFormatter = new Intl.DateTimeFormat(
   "en-US-u-ca-persian-nu-latn",
@@ -32,8 +38,16 @@ const tehranOffsetFormatter = new Intl.DateTimeFormat("en-US", {
   hourCycle: "h23",
 });
 
+/**
+ * Fast helper to extract part value from DateTimeFormatPart array without closure allocation or Array.prototype.find overhead
+ */
 function getPart(parts: Intl.DateTimeFormatPart[], type: string): number {
-  return Number(parts.find((part) => part.type === type)?.value);
+  for (let i = 0; i < parts.length; i++) {
+    if (parts[i].type === type) {
+      return Number(parts[i].value);
+    }
+  }
+  return NaN;
 }
 
 function getTehranOffset(date: Date): number {
@@ -67,13 +81,12 @@ function fromTehranTime(
   return new Date(utcGuess - getTehranOffset(firstGuess));
 }
 
+/**
+ * Normalizes Persian and Arabic digit characters to ASCII standard digits (0-9).
+ * Uses a static dictionary mapping for fast O(1) lookup.
+ */
 export function normalizeDateDigits(value: string): string {
-  return value.replace(/[۰-۹٠-٩]/g, (digit) => {
-    const persianIndex = PERSIAN_DIGITS.indexOf(digit);
-    if (persianIndex >= 0) return String(persianIndex);
-
-    return String(ARABIC_DIGITS.indexOf(digit));
-  });
+  return value.replace(/[۰-۹٠-٩]/g, (digit) => DIGIT_MAP[digit] || digit);
 }
 
 export function toJalaliDateInput(value: string | Date): string {
