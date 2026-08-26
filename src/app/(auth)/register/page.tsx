@@ -181,7 +181,6 @@ function RegisterForm() {
           callbackUrl: "/",
         });
 
-        console.log("NextAuth Signin Result:", result);
 
         if (result?.error) {
           throw new Error("ثبت‌نام با خطا مواجه شد. لطفا دوباره تلاش کنید.");
