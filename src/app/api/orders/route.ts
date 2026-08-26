@@ -284,14 +284,6 @@ export async function POST(request: NextRequest) {
         zarinpal.sandbox = true;
       }
 
-      console.log(`[ZARINPAL_DEBUG] Initiating payment request for Order: ${newOrder.id}`, {
-        amountInToman,
-        merchantId: `${merchantId.slice(0, 8)}...`,
-        isSandbox,
-        callbackUrl: `${callbackUrl}?orderId=${newOrder.id}`,
-        mobile: phone,
-      });
-
       const paymentResponse = await zarinpal.paymentRequest({
         amount: amountInToman,
         description: `سفارش شماره ${newOrder.id} جهت`,
