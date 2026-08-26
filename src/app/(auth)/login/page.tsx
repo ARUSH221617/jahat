@@ -188,7 +188,6 @@ function LoginForm() {
           callbackUrl: "/",
         });
 
-        console.log("NextAuth Signin Result:", result);
 
         if (result?.error) {
           throw new Error("ورود با خطا مواجه شد. لطفا دوباره تلاش کنید.");
