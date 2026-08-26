@@ -119,7 +119,6 @@ export async function POST(request: Request) {
     } = requestBody;
 
     const session = await auth();
-    console.log("DEBUG: /api/chat session.user:", session?.user);
 
     if (!session?.user?.id) {
       return new ChatSDKError("unauthorized:chat").toResponse();
