@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { getSetting } from "@/lib/settings";
 
@@ -156,23 +157,14 @@ export async function ingestTranscript(opts: {
   await db.transcriptChunk.deleteMany({ where: { lessonId } });
 
   const vectorLiteral = (vec: number[]) => "[" + vec.join(",") + "]";
-  const inserts = rows
-    .map(
-      (r, i) =>
-        `($${i * 4 + 1}::text, $${i * 4 + 2}::text, $${i * 4 + 3}::int, $${i * 4 + 4}::int, $${i * 4 + 5}::text::vector)`,
-    )
-    .join(", ");
-
-  const params: unknown[] = [];
-  rows.forEach((r) => {
-    params.push(r.lessonId, r.text, r.startSecond, r.endSecond, vectorLiteral(r.embedding));
-  });
-
-  await db.$queryRawUnsafe(
-    `INSERT INTO "TranscriptChunk" ("lessonId", text, "startSecond", "endSecond", embedding)
-     VALUES ${inserts}`,
-    ...params,
+  const rowSqls = rows.map(
+    (r) =>
+      Prisma.sql`(${r.lessonId}::text, ${r.text}::text, ${r.startSecond}::int, ${r.endSecond}::int, ${vectorLiteral(r.embedding)}::vector)`
   );
+
+  await db.$queryRaw`
+    INSERT INTO "TranscriptChunk" ("lessonId", text, "startSecond", "endSecond", embedding)
+    VALUES ${Prisma.join(rowSqls, ", ")}`;
 
   return { chunks: rows.length };
 }
@@ -189,8 +181,9 @@ export async function searchCopilot(opts: {
   const queryVec = await embedText(opts.query);
   const vector = "[" + queryVec.join(",") + "]";
 
-  const lessonFilter = opts.lessonId ? `WHERE "lessonId" = $1` : "";
-  const params = opts.lessonId ? [opts.lessonId] : [];
+  const lessonFilter = opts.lessonId
+    ? Prisma.sql`WHERE "lessonId" = ${opts.lessonId}`
+    : Prisma.empty;
 
   const rows: Array<{
     lessonId: string;
@@ -198,16 +191,13 @@ export async function searchCopilot(opts: {
     startSecond: number;
     endSecond: number | null;
     score: number;
-  }> = await db.$queryRawUnsafe(
-    `SELECT "lessonId", text, "startSecond", "endSecond",
-            1 - ("embedding" <=> $${params.length + 1}::vector) AS score
+  }> = await db.$queryRaw`
+    SELECT "lessonId", text, "startSecond", "endSecond",
+            1 - ("embedding" <=> ${vector}::vector) AS score
      FROM "TranscriptChunk"
      ${lessonFilter}
-     ORDER BY "embedding" <=> $${params.length + 1}::vector
-     LIMIT ${topK}`,
-    ...params,
-    vector,
-  );
+     ORDER BY "embedding" <=> ${vector}::vector
+     LIMIT ${topK}`;
 
   return rows;
 }
