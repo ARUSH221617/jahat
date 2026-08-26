@@ -1,8 +1,12 @@
 import { format, isValid, parse } from "date-fns-jalali";
 
-const PERSIAN_DIGITS = "۰۱۲۳۴۵۶۷۸۹";
-const ARABIC_DIGITS = "٠١٢٣٤٥٦٧٨٩";
 const TEHRAN_TIME_ZONE = "Asia/Tehran";
+
+// O(1) direct lookup map for Persian and Arabic digit normalization to ASCII digits
+const PERSIAN_ARABIC_DIGIT_MAP: Record<string, string> = {
+  "۰": "0", "۱": "1", "۲": "2", "۳": "3", "۴": "4", "۵": "5", "۶": "6", "۷": "7", "۸": "8", "۹": "9",
+  "٠": "0", "١": "1", "٢": "2", "٣": "3", "٤": "4", "٥": "5", "٦": "6", "٧": "7", "٨": "8", "٩": "9",
+};
 
 const jalaliInputFormatter = new Intl.DateTimeFormat(
   "en-US-u-ca-persian-nu-latn",
@@ -68,12 +72,9 @@ function fromTehranTime(
 }
 
 export function normalizeDateDigits(value: string): string {
-  return value.replace(/[۰-۹٠-٩]/g, (digit) => {
-    const persianIndex = PERSIAN_DIGITS.indexOf(digit);
-    if (persianIndex >= 0) return String(persianIndex);
-
-    return String(ARABIC_DIGITS.indexOf(digit));
-  });
+  // Performance optimization: replace O(N) string.indexOf lookups inside regex replace
+  // callback with O(1) dictionary lookup, improving parsing efficiency.
+  return value.replace(/[۰-۹٠-٩]/g, (digit) => PERSIAN_ARABIC_DIGIT_MAP[digit] ?? digit);
 }
 
 export function toJalaliDateInput(value: string | Date): string {
