@@ -199,130 +199,133 @@ export async function POST(request: Request) {
 }
 
 async function updateDatabaseReferences(oldUrl: string, newUrl: string) {
-  // Update Product Thumbnails (covers courses and other products)
-  await db.product.updateMany({
-    where: { thumbnail: oldUrl },
-    data: { thumbnail: newUrl },
-  });
+  // Update single-field direct matches concurrently
+  await Promise.all([
+    db.product.updateMany({
+      where: { thumbnail: oldUrl },
+      data: { thumbnail: newUrl },
+    }),
+    db.book.updateMany({
+      where: { pdfUrl: oldUrl },
+      data: { pdfUrl: newUrl },
+    }),
+    db.course.updateMany({
+      where: { videoUrl: oldUrl },
+      data: { videoUrl: newUrl },
+    }),
+    db.post.updateMany({
+      where: { featuredImage: oldUrl },
+      data: { featuredImage: newUrl },
+    }),
+    db.podcast.updateMany({
+      where: { audioUrl: oldUrl },
+      data: { audioUrl: newUrl },
+    }),
+    db.user.updateMany({
+      where: { avatar: oldUrl },
+      data: { avatar: newUrl },
+    }),
+    db.notification.updateMany({
+      where: { image: oldUrl },
+      data: { image: newUrl },
+    }),
+    db.courseLesson.updateMany({
+      where: { thumbnailImage: oldUrl },
+      data: { thumbnailImage: newUrl },
+    }),
+    db.courseLesson.updateMany({
+      where: { videoUrl: oldUrl },
+      data: { videoUrl: newUrl },
+    }),
+    db.testimonial.updateMany({
+      where: { avatar: oldUrl },
+      data: { avatar: newUrl },
+    }),
+  ]);
 
-  // Update Book pdfUrl
-  await db.book.updateMany({
-    where: { pdfUrl: oldUrl },
-    data: { pdfUrl: newUrl },
-  });
+  // Concurrently find records containing oldUrl in array or rich-text fields
+  const [
+    coursesWithGallery,
+    productsWithDesc,
+    postsWithContent,
+    testimonialsWithContent,
+    contactsWithMessage,
+  ] = await Promise.all([
+    db.course.findMany({
+      where: { gallery: { path: [], array_contains: oldUrl } },
+    }),
+    db.product.findMany({
+      where: { description: { contains: oldUrl } },
+    }),
+    db.post.findMany({
+      where: { content: { contains: oldUrl } },
+    }),
+    db.testimonial.findMany({
+      where: { content: { contains: oldUrl } },
+    }),
+    db.contact.findMany({
+      where: { message: { contains: oldUrl } },
+    }),
+  ]);
 
-  // Update Course videoUrl
-  await db.course.updateMany({
-    where: { videoUrl: oldUrl },
-    data: { videoUrl: newUrl },
-  });
-
-  // Update Blog Post featuredImage
-  await db.post.updateMany({
-    where: { featuredImage: oldUrl },
-    data: { featuredImage: newUrl },
-  });
-
-  // Update Podcast audioUrl
-  await db.podcast.updateMany({
-    where: { audioUrl: oldUrl },
-    data: { audioUrl: newUrl },
-  });
-
-  // Update User avatar
-  await db.user.updateMany({
-    where: { avatar: oldUrl },
-    data: { avatar: newUrl },
-  });
-
-  // Update Notification image
-  await db.notification.updateMany({
-    where: { image: oldUrl },
-    data: { image: newUrl },
-  });
-
-  // Update CourseLesson thumbnailImage & videoUrl
-  await db.courseLesson.updateMany({
-    where: { thumbnailImage: oldUrl },
-    data: { thumbnailImage: newUrl },
-  });
-  await db.courseLesson.updateMany({
-    where: { videoUrl: oldUrl },
-    data: { videoUrl: newUrl },
-  });
-
-  // Update Course gallery JSON arrays
-  const coursesWithGallery = await db.course.findMany({
-    where: { gallery: { path: [], array_contains: oldUrl } },
-  });
+  // Concurrently update all matched records across entities
+  const updatePromises: Promise<any>[] = [];
 
   for (const course of coursesWithGallery) {
     if (Array.isArray(course.gallery)) {
       const updatedGallery = (course.gallery as string[]).map((url) =>
         url === oldUrl ? newUrl : url,
       );
-      await db.course.update({
-        where: { id: course.id },
-        data: { gallery: updatedGallery },
-      });
+      updatePromises.push(
+        db.course.update({
+          where: { id: course.id },
+          data: { gallery: updatedGallery },
+        }),
+      );
     }
   }
 
-  // Update Testimonial Avatars
-  await db.testimonial.updateMany({
-    where: { avatar: oldUrl },
-    data: { avatar: newUrl },
-  });
-
-  // Products Description (rich text replacement)
-  const productsWithDesc = await db.product.findMany({
-    where: { description: { contains: oldUrl } },
-  });
-
   for (const product of productsWithDesc) {
     const newDesc = product.description.replaceAll(oldUrl, newUrl);
-    await db.product.update({
-      where: { id: product.id },
-      data: { description: newDesc },
-    });
+    updatePromises.push(
+      db.product.update({
+        where: { id: product.id },
+        data: { description: newDesc },
+      }),
+    );
   }
-
-  // Blog Posts Content (rich text replacement)
-  const postsWithContent = await db.post.findMany({
-    where: { content: { contains: oldUrl } },
-  });
 
   for (const post of postsWithContent) {
     const newContent = post.content.replaceAll(oldUrl, newUrl);
-    await db.post.update({
-      where: { id: post.id },
-      data: { content: newContent },
-    });
+    updatePromises.push(
+      db.post.update({
+        where: { id: post.id },
+        data: { content: newContent },
+      }),
+    );
   }
-
-  // Testimonials Content
-  const testimonialsWithContent = await db.testimonial.findMany({
-    where: { content: { contains: oldUrl } },
-  });
 
   for (const testimonial of testimonialsWithContent) {
     const newContent = testimonial.content.replaceAll(oldUrl, newUrl);
-    await db.testimonial.update({
-      where: { id: testimonial.id },
-      data: { content: newContent },
-    });
+    updatePromises.push(
+      db.testimonial.update({
+        where: { id: testimonial.id },
+        data: { content: newContent },
+      }),
+    );
   }
-
-  // Contact Messages
-  const contactsWithMessage = await db.contact.findMany({
-    where: { message: { contains: oldUrl } },
-  });
 
   for (const contact of contactsWithMessage) {
     const newMessage = contact.message.replaceAll(oldUrl, newUrl);
-    await db.contact.update({
-      where: { id: contact.id },
-      data: { message: newMessage },
-    });
+    updatePromises.push(
+      db.contact.update({
+        where: { id: contact.id },
+        data: { message: newMessage },
+      }),
+    );
+  }
+
+  if (updatePromises.length > 0) {
+    await Promise.all(updatePromises);
   }
 }
