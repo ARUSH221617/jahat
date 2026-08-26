@@ -1,0 +1,3 @@
+## 2025-05-24 - Digit Normalization & Part Extraction Optimization
+**Learning:** String `.indexOf()` in repeated `.replace()` callbacks for Persian/Arabic digit normalization incurs unnecessary linear string scanning overhead, and `Array.prototype.find()` on small `Intl.DateTimeFormatPart` arrays creates callback allocations. Replacing `.indexOf()` with a static `Record<string, string>` dictionary lookup and replacing `.find()` with an indexed `for` loop improves performance in date parsing utilities.
+**Action:** Use static lookup dictionaries instead of `indexOf` or nested string searches when normalizing character sets in performance-sensitive utility functions.
