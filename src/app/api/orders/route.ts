@@ -62,7 +62,6 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    // TODO: return totalPrice,discountAmount = 0,priceAfterDiscount fields for becuse the copun code deleted after used completly
     const body = await request.json();
     const {
       items,
@@ -248,7 +247,13 @@ export async function POST(request: NextRequest) {
     // If order is free, immediately complete it
     if (priceAfterDiscount <= 0) {
       return NextResponse.json(
-        { redirectUrl: `/cart/complete?orderId=${newOrder.id}&refId=FREE` },
+        {
+          id: newOrder.id,
+          totalPrice,
+          discountAmount,
+          priceAfterDiscount,
+          redirectUrl: `/cart/complete?orderId=${newOrder.id}&refId=FREE`,
+        },
         { status: 201 },
       );
     }
@@ -310,7 +315,16 @@ export async function POST(request: NextRequest) {
           data: { authority },
         });
 
-        return NextResponse.json({ redirectUrl }, { status: 201 });
+        return NextResponse.json(
+          {
+            id: newOrder.id,
+            totalPrice,
+            discountAmount,
+            priceAfterDiscount,
+            redirectUrl,
+          },
+          { status: 201 },
+        );
       } else {
         const errorMsg =
           zarinpal.translateError(paymentResponse) ||
