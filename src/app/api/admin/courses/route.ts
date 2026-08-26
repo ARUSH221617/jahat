@@ -255,7 +255,30 @@ export async function POST(request: NextRequest) {
         }
       : null;
 
-    // 2. Create Course subtype record
+    // Build chapters nested create payload if chapters are provided
+    const chaptersCreatePayload = chapters && Array.isArray(chapters) && chapters.length > 0
+      ? {
+          create: chapters.map((ch) => ({
+            title: ch.title,
+            description: ch.description || null,
+            order: ch.order || 0,
+            lessons: ch.lessons && Array.isArray(ch.lessons) && ch.lessons.length > 0
+              ? {
+                  create: ch.lessons.map((les) => ({
+                    title: les.title,
+                    description: les.description || null,
+                    thumbnailImage: les.thumbnailImage || null,
+                    videoUrl: les.videoUrl || null,
+                    duration: les.duration || 0,
+                    order: les.order || 0,
+                  }))
+                }
+              : undefined,
+          }))
+        }
+      : undefined;
+
+    // 2. Create Course subtype record with nested chapters & lessons
     const course = await db.course.create({
       data: {
         duration,
@@ -270,6 +293,7 @@ export async function POST(request: NextRequest) {
         selectedComments: selectedComments ? JSON.parse(JSON.stringify(selectedComments)) : null,
         ratingMode: ratingMode || "approved_comments",
         manualRating: manualRating !== undefined ? manualRating : 5.0,
+        chapters: chaptersCreatePayload,
       },
       include: {
         product: true,
@@ -278,36 +302,6 @@ export async function POST(request: NextRequest) {
         category: true,
       }
     });
-
-    // 3. Create Chapters and Lessons if provided
-    if (chapters && Array.isArray(chapters)) {
-      for (const ch of chapters) {
-        const createdChapter = await db.courseChapter.create({
-          data: {
-            title: ch.title,
-            description: ch.description || null,
-            order: ch.order || 0,
-            courseId: course.id,
-          }
-        });
-
-        if (ch.lessons && Array.isArray(ch.lessons)) {
-          for (const les of ch.lessons) {
-            await db.courseLesson.create({
-              data: {
-                title: les.title,
-                description: les.description || null,
-                thumbnailImage: les.thumbnailImage || null,
-                videoUrl: les.videoUrl || null,
-                duration: les.duration || 0,
-                order: les.order || 0,
-                chapterId: createdChapter.id,
-              }
-            });
-          }
-        }
-      }
-    }
 
     const currencySetting = await db.setting.findUnique({ where: { key: "currency" } });
     const currency = currencySetting?.value || "IRR";
