@@ -312,9 +312,11 @@ export async function stopScheduledPostAction(
       },
     });
 
-    for (const run of activeRuns) {
-      await cancelRun(run.id, "فرایند تولید توسط مدیر متوقف شد.").catch(() => {});
-    }
+    await Promise.all(
+      activeRuns.map((run) =>
+        cancelRun(run.id, "فرایند تولید توسط مدیر متوقف شد.").catch(() => {})
+      )
+    );
 
     // Reset post status back to PENDING so it can be re-run, edited, or deleted
     await db.scheduledPost.update({
@@ -359,9 +361,11 @@ export async function stopAllGeneratingScheduledPostsAction(): Promise<PlannerAc
       },
     });
 
-    for (const run of activeRuns) {
-      await cancelRun(run.id, "فرایند تولید توسط مدیر به صورت گروهی متوقف شد.").catch(() => {});
-    }
+    await Promise.all(
+      activeRuns.map((run) =>
+        cancelRun(run.id, "فرایند تولید توسط مدیر به صورت گروهی متوقف شد.").catch(() => {})
+      )
+    );
 
     // Reset all generating posts back to PENDING
     const updated = await db.scheduledPost.updateMany({
