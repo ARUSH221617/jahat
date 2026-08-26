@@ -1,8 +1,6 @@
 import type { UseChatHelpers } from "@ai-sdk/react";
 import equal from "fast-deep-equal";
-import { AnimatePresence, motion } from "framer-motion";
 import { memo } from "react";
-// import { useMessages } from "@/hooks/use-messages"; // We don't have this, we'll adapt
 import type { Message } from "ai";
 import type { UIArtifact } from "@/hooks/use-artifact";
 import { MessageList } from "./message-list"; // Use our existing component
