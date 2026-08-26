@@ -42,13 +42,13 @@ export async function proxy(request: NextRequest) {
   const isProtectedPage = protectedPaths.some((path) =>
     pathname.startsWith(path),
   );
-  
+
   const isMediaApi = pathname.startsWith("/api/media");
 
   const isOnAdmin = pathname.startsWith("/admin");
   const isOnAdminApi = pathname.startsWith("/api/admin");
   const isOnChat = pathname.startsWith("/chat");
-  
+
   const role = (token?.role as string)?.toUpperCase();
   const isAdmin = role === "ADMIN";
   const isAgent = role === "AGENT";
@@ -65,7 +65,11 @@ export async function proxy(request: NextRequest) {
 
   // 5. If they are not logged in at all and try to access a protected page or API, reject/redirect
   if (!token) {
-    if (pathname.startsWith("/api/protected") || pathname.startsWith("/api/user") || pathname.startsWith("/api/admin")) {
+    if (
+      pathname.startsWith("/api/protected") ||
+      pathname.startsWith("/api/user") ||
+      pathname.startsWith("/api/admin")
+    ) {
       return new NextResponse("Unauthorized", { status: 401 });
     }
     if (isMediaApi && request.method !== "GET") {
@@ -128,13 +132,12 @@ export async function proxy(request: NextRequest) {
     }
   }
 
-  
   const requestHeaders = new Headers(request.headers);
   if (token?.id) {
-    requestHeaders.set('x-user-id', token.id as string);
+    requestHeaders.set("x-user-id", token.id as string);
   }
   if (token?.role) {
-    requestHeaders.set('x-user-role', token.role as string);
+    requestHeaders.set("x-user-role", token.role as string);
   }
 
   return NextResponse.next({
@@ -147,7 +150,7 @@ export async function proxy(request: NextRequest) {
 function isRouteAllowed(
   pathname: string,
   isApi: boolean,
-  hasPerm: (key: PermissionKey) => boolean
+  hasPerm: (key: PermissionKey) => boolean,
 ): boolean {
   // Dashboard page always allowed for any staff role
   if (pathname === "/admin" || pathname === "/admin/") return true;
@@ -157,8 +160,16 @@ function isRouteAllowed(
   if (isApi && pathname.startsWith("/api/admin/blog/actions/")) {
     return hasPerm("blog.approveActions");
   }
-  if (isApi && (pathname === "/api/admin/blog/actions" || pathname === "/api/admin/blog/actions/")) {
-    return hasPerm("blog.approveActions") || hasPerm("blog.create") || hasPerm("blog.edit");
+  if (
+    isApi &&
+    (pathname === "/api/admin/blog/actions" ||
+      pathname === "/api/admin/blog/actions/")
+  ) {
+    return (
+      hasPerm("blog.approveActions") ||
+      hasPerm("blog.create") ||
+      hasPerm("blog.edit")
+    );
   }
   if (isApi && pathname.startsWith("/api/admin/blog")) {
     return hasPerm("blog.create") || hasPerm("blog.edit");
@@ -176,64 +187,99 @@ function isRouteAllowed(
   }
 
   // Media
-  if (pathname.startsWith("/api/admin/media") || pathname.startsWith("/admin/media")) {
+  if (
+    pathname.startsWith("/api/admin/media") ||
+    pathname.startsWith("/admin/media")
+  ) {
     return hasPerm("media.access");
   }
 
-  // Courses
-  if (pathname.startsWith("/api/admin/courses") || pathname.startsWith("/admin/courses") ||
-      pathname.startsWith("/api/admin/content-categories") ||
-      pathname.startsWith("/api/admin/course-grades") ||
-      pathname.startsWith("/admin/grades")) {
+  // Courses & Lessons Studio
+  if (
+    pathname.startsWith("/api/admin/courses") ||
+    pathname.startsWith("/admin/courses") ||
+    pathname.startsWith("/api/admin/lessons") ||
+    pathname.startsWith("/admin/lessons") ||
+    pathname.startsWith("/api/admin/content-categories") ||
+    pathname.startsWith("/api/admin/course-grades") ||
+    pathname.startsWith("/admin/grades")
+  ) {
     return hasPerm("courses.access");
   }
 
   // Books
-  if (pathname.startsWith("/api/admin/books") || pathname.startsWith("/admin/books") ||
-      pathname.startsWith("/api/admin/content-categories")) {
+  if (
+    pathname.startsWith("/api/admin/books") ||
+    pathname.startsWith("/admin/books") ||
+    pathname.startsWith("/api/admin/content-categories")
+  ) {
     return hasPerm("books.access");
   }
 
   // Podcasts
-  if (pathname.startsWith("/api/admin/podcasts") || pathname.startsWith("/admin/podcasts") ||
-      pathname.startsWith("/api/admin/content-categories")) {
+  if (
+    pathname.startsWith("/api/admin/podcasts") ||
+    pathname.startsWith("/admin/podcasts") ||
+    pathname.startsWith("/api/admin/content-categories")
+  ) {
     return hasPerm("podcasts.access");
   }
 
   // Products
-  if (pathname.startsWith("/api/admin/products") || pathname.startsWith("/admin/products") ||
-      pathname.startsWith("/api/admin/content-categories") ||
-      pathname.startsWith("/api/admin/product-tags")) {
+  if (
+    pathname.startsWith("/api/admin/products") ||
+    pathname.startsWith("/admin/products") ||
+    pathname.startsWith("/api/admin/content-categories") ||
+    pathname.startsWith("/api/admin/product-tags")
+  ) {
     return hasPerm("products.access");
   }
 
   // Coupons
-  if (pathname.startsWith("/api/admin/coupons") || pathname.startsWith("/admin/coupons")) {
+  if (
+    pathname.startsWith("/api/admin/coupons") ||
+    pathname.startsWith("/admin/coupons")
+  ) {
     return hasPerm("coupons.access");
   }
 
   // Transactions
-  if (pathname.startsWith("/api/admin/transactions") || pathname.startsWith("/admin/transactions")) {
+  if (
+    pathname.startsWith("/api/admin/transactions") ||
+    pathname.startsWith("/admin/transactions")
+  ) {
     return hasPerm("transactions.access");
   }
 
   // Users
-  if (pathname.startsWith("/api/admin/users") || pathname.startsWith("/admin/users")) {
+  if (
+    pathname.startsWith("/api/admin/users") ||
+    pathname.startsWith("/admin/users")
+  ) {
     return hasPerm("users.access");
   }
 
   // Notifications
-  if (pathname.startsWith("/api/admin/notifications") || pathname.startsWith("/admin/notifications")) {
+  if (
+    pathname.startsWith("/api/admin/notifications") ||
+    pathname.startsWith("/admin/notifications")
+  ) {
     return hasPerm("notifications.access");
   }
 
   // Contacts
-  if (pathname.startsWith("/api/admin/contacts") || pathname.startsWith("/admin/contacts")) {
+  if (
+    pathname.startsWith("/api/admin/contacts") ||
+    pathname.startsWith("/admin/contacts")
+  ) {
     return hasPerm("contacts.access");
   }
 
   // Testimonials
-  if (pathname.startsWith("/api/admin/testimonials") || pathname.startsWith("/admin/testimonials")) {
+  if (
+    pathname.startsWith("/api/admin/testimonials") ||
+    pathname.startsWith("/admin/testimonials")
+  ) {
     return hasPerm("testimonials.access");
   }
 
@@ -257,7 +303,10 @@ function isRouteAllowed(
   }
 
   // AI Fill & Generate Image
-  if (pathname.startsWith("/api/admin/ai-fill") || pathname.startsWith("/api/admin/generate-image")) {
+  if (
+    pathname.startsWith("/api/admin/ai-fill") ||
+    pathname.startsWith("/api/admin/generate-image")
+  ) {
     return (
       hasPerm("blog.create") ||
       hasPerm("blog.edit") ||
@@ -280,7 +329,11 @@ function isRouteAllowed(
     pathname.startsWith("/api/admin/memory") ||
     pathname.startsWith("/admin/memory")
   ) {
-    return hasPerm("blog.create") || hasPerm("blog.edit") || hasPerm("settings.access");
+    return (
+      hasPerm("blog.create") ||
+      hasPerm("blog.edit") ||
+      hasPerm("settings.access")
+    );
   }
 
   return false;

@@ -193,7 +193,7 @@ src/app/(admin)/admin/
 - [ ] اتصال به APIهای `/api/v1/roadmap` و ذخیره ساختار درختی در دیتابیس.
 
 ### 🎥 فاز ۳: استودیوی ویدیوی تعاملی (Interactive Video Studio)
-- [ ] پیاده‌سازی صفحه `src/app/(admin)/admin/lessons/[id]/interactive/page.tsx`:
+- [x] پیاده‌سازی صفحه `src/app/(admin)/admin/lessons/[id]/interactive/page.tsx`:
   - پلیر ویدیوی ادمین با نوار تایم‌لاین ثانیه‌ای.
   - ابزار افزودن سرفصل (Chapter Marker) با تعیین زمان شروع/پایان و گزینه اسکیپ.
   - ابزار افزودن کوییز متوقف‌کننده ویدیو (In-Video Quiz Modal Creator) در تایم‌استمپ‌های خاص.

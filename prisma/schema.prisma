@@ -27,28 +27,30 @@ enum VideoStatus {
 }
 
 model User {
-  id                String             @id @default(cuid())
-  name              String?
-  avatar            String?
-  mobile            String             @unique
-  role              UserRole           @default(USER)
-  createdAt         DateTime           @default(now())
-  updatedAt         DateTime           @updatedAt
-  certificates      Certificate[]
-  chats             Chat[]
-  courses           Course[]
-  documents         Document[]
-  orders            Order[]
-  posts             Post[]
-  suggestions       Suggestion[]
-  notifications     Notification[]
-  pushSubscriptions PushSubscription[]
-  comments          Comment[]
-  postActions       PostAction[]
-  mediaActions      MediaAction[]
-  reviewedMediaActions MediaAction[] @relation("MediaActionReviewer")
-  devices           Device[]
-  lessonProgress    LessonProgress[]
+  id                   String              @id @default(cuid())
+  name                 String?
+  avatar               String?
+  mobile               String              @unique
+  role                 UserRole            @default(USER)
+  createdAt            DateTime            @default(now())
+  updatedAt            DateTime            @updatedAt
+  certificates         Certificate[]
+  chats                Chat[]
+  courses              Course[]
+  documents            Document[]
+  orders               Order[]
+  posts                Post[]
+  suggestions          Suggestion[]
+  notifications        Notification[]
+  pushSubscriptions    PushSubscription[]
+  comments             Comment[]
+  postActions          PostAction[]
+  mediaActions         MediaAction[]
+  reviewedMediaActions MediaAction[]       @relation("MediaActionReviewer")
+  devices              Device[]
+  lessonProgress       LessonProgress[]
+  inVideoAnswers       UserInVideoAnswer[]
+  videoComments        VideoComment[]
 }
 
 model Otp {
@@ -269,20 +271,20 @@ model PostAction {
 }
 
 model MediaAction {
-  id          String   @id @default(cuid())
-  mediaUrl    String
-  mediaKey    String?
-  action      String   // "DELETE", "EDIT", "RENAME"
-  data        Json?    // e.g. { newFilename?: string, altText?: string }
-  reason      String?
-  status      String   @default("PENDING") // PENDING, APPROVED, REJECTED
-  userId      String
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  reviewerId  String?
-  reviewer    User?    @relation("MediaActionReviewer", fields: [reviewerId], references: [id])
-  reviewNote  String?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id         String   @id @default(cuid())
+  mediaUrl   String
+  mediaKey   String?
+  action     String // "DELETE", "EDIT", "RENAME"
+  data       Json? // e.g. { newFilename?: string, altText?: string }
+  reason     String?
+  status     String   @default("PENDING") // PENDING, APPROVED, REJECTED
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reviewerId String?
+  reviewer   User?    @relation("MediaActionReviewer", fields: [reviewerId], references: [id])
+  reviewNote String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
 
   @@index([status])
   @@index([userId])
@@ -419,6 +421,9 @@ model CourseLesson {
   mediaAsset       MediaAsset?
   progress         LessonProgress[]
   transcriptChunks TranscriptChunk[]
+  videoChapters    VideoChapter[]
+  inVideoQuizzes   InVideoQuiz[]
+  videoComments    VideoComment[]
 }
 
 model MediaAsset {
@@ -453,15 +458,15 @@ model MediaKey {
 }
 
 model Comment {
-  id        String    @id @default(cuid())
-  content   String
-  userId    String
-  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  type      String // "course", "product", "post", etc.
-  connectId String // courseId, productId, postId, etc.
-  parentId  String?
-  parent    Comment?  @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
-  replies   Comment[] @relation("CommentReplies")
+  id            String    @id @default(cuid())
+  content       String
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type          String // "course", "product", "post", etc.
+  connectId     String // courseId, productId, postId, etc.
+  parentId      String?
+  parent        Comment?  @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies       Comment[] @relation("CommentReplies")
   status        String    @default("PENDING") // PENDING, APPROVED, REJECTED
   rating        Int?
   showOnLanding Boolean   @default(false)
@@ -492,13 +497,13 @@ model ScheduledPost {
 }
 
 model PromptPreset {
-  id               String                @id @default(cuid())
-  pattern          String                @unique
-  systemPrompt     String
-  version          Int                   @default(1)
-  createdAt        DateTime              @default(now())
-  updatedAt        DateTime              @updatedAt
-  versions         PromptPresetVersion[]
+  id           String                @id @default(cuid())
+  pattern      String                @unique
+  systemPrompt String
+  version      Int                   @default(1)
+  createdAt    DateTime              @default(now())
+  updatedAt    DateTime              @updatedAt
+  versions     PromptPresetVersion[]
 }
 
 model PromptPresetVersion {
@@ -515,12 +520,12 @@ model PromptPresetVersion {
 }
 
 model GenerationRun {
-  id              String   @id @default(cuid())
-  type            String   @default("SCHEDULED") // SCHEDULED, MANUAL, REBUILD, REFRESH
-  triggerSource   String   @default("cron") // cron, admin, api, decay_detector
-  status          String   @default("QUEUED") // QUEUED, RUNNING, WAITING_REVIEW, SUCCEEDED, FAILED, CANCELLED
+  id              String  @id @default(cuid())
+  type            String  @default("SCHEDULED") // SCHEDULED, MANUAL, REBUILD, REFRESH
+  triggerSource   String  @default("cron") // cron, admin, api, decay_detector
+  status          String  @default("QUEUED") // QUEUED, RUNNING, WAITING_REVIEW, SUCCEEDED, FAILED, CANCELLED
   currentStepKey  String?
-  progressPercent Int      @default(0)
+  progressPercent Int     @default(0)
 
   scheduledPostId String?
   postId          String?
@@ -546,11 +551,11 @@ model GenerationRun {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  steps               GenerationStep[]
-  events              GenerationEvent[]
-  sources             ResearchSource[]
-  claimVerifications  ClaimVerification[]
-  qualityEvaluations  ContentQualityEvaluation[]
+  steps              GenerationStep[]
+  events             GenerationEvent[]
+  sources            ResearchSource[]
+  claimVerifications ClaimVerification[]
+  qualityEvaluations ContentQualityEvaluation[]
 
   @@index([status])
   @@index([scheduledPostId])
@@ -669,21 +674,21 @@ model ContentQualityEvaluation {
 }
 
 model ContentPerformance {
-  id               String    @id @default(cuid())
+  id               String   @id @default(cuid())
   postId           String
   date             DateTime
-  impressions      Int?      @default(0)
-  clicks           Int?      @default(0)
-  ctr              Float?    @default(0)
+  impressions      Int?     @default(0)
+  clicks           Int?     @default(0)
+  ctr              Float?   @default(0)
   avgPosition      Float?
-  pageViews        Int?      @default(0)
-  engagementTime   Float?    @default(0)
-  scrollDepth      Float?    @default(0)
-  commercialClicks Int?      @default(0)
-  conversions      Int?      @default(0)
-  revenue          Decimal?  @default(0) @db.Decimal(12, 2)
-  createdAt        DateTime  @default(now())
-  updatedAt        DateTime  @updatedAt
+  pageViews        Int?     @default(0)
+  engagementTime   Float?   @default(0)
+  scrollDepth      Float?   @default(0)
+  commercialClicks Int?     @default(0)
+  conversions      Int?     @default(0)
+  revenue          Decimal? @default(0) @db.Decimal(12, 2)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
 
   @@unique([postId, date])
   @@index([postId])
@@ -717,14 +722,14 @@ model EntityRelation {
 }
 
 model BrandMemory {
-  id               String   @id @default(cuid())
-  title            String
-  url              String?
-  content          String
-  tags             String
-  vectorStatus     String   @default("PENDING")
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
+  id           String   @id @default(cuid())
+  title        String
+  url          String?
+  content      String
+  tags         String
+  vectorStatus String   @default("PENDING")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 }
 
 model AIProvider {
@@ -797,15 +802,76 @@ model TranscriptChunk {
 }
 
 model McpServer {
-  id          String   @id @default(cuid())
-  name        String   @unique
-  type        String   @default("sse") // "sse", "stdio", "http"
-  url         String?
-  command     String?
-  args        Json?    // string[]
-  env         Json?    // Record<string, string>
-  headers     Json?    // Record<string, string>
-  isEnabled   Boolean  @default(true)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id        String   @id @default(cuid())
+  name      String   @unique
+  type      String   @default("sse") // "sse", "stdio", "http"
+  url       String?
+  command   String?
+  args      Json? // string[]
+  env       Json? // Record<string, string>
+  headers   Json? // Record<string, string>
+  isEnabled Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model VideoChapter {
+  id          String       @id @default(cuid())
+  lessonId    String
+  title       String
+  startTime   Int // in seconds
+  endTime     Int // in seconds
+  order       Int          @default(0)
+  isSkippable Boolean      @default(false)
+  lesson      CourseLesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  createdAt   DateTime     @default(now())
+
+  @@index([lessonId, startTime])
+}
+
+model InVideoQuiz {
+  id           String              @id @default(cuid())
+  lessonId     String
+  timestampSec Int // trigger point in seconds
+  question     String
+  type         String              @default("MULTIPLE_CHOICE") // MULTIPLE_CHOICE, TRUE_FALSE
+  options      Json // Array of { id: string, text: string, isCorrect: boolean }
+  explanation  String?
+  xpReward     Int                 @default(10)
+  lesson       CourseLesson        @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  answers      UserInVideoAnswer[]
+  createdAt    DateTime            @default(now())
+
+  @@index([lessonId, timestampSec])
+}
+
+model UserInVideoAnswer {
+  id          String      @id @default(cuid())
+  userId      String
+  quizId      String
+  selectedOpt String
+  isCorrect   Boolean
+  xpEarned    Int         @default(0)
+  quiz        InVideoQuiz @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt   DateTime    @default(now())
+
+  @@unique([userId, quizId])
+}
+
+model VideoComment {
+  id           String         @id @default(cuid())
+  lessonId     String
+  userId       String
+  timestampSec Int // bound video second
+  content      String
+  parentId     String?
+  parent       VideoComment?  @relation("VideoCommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies      VideoComment[] @relation("VideoCommentReplies")
+  user         User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lesson       CourseLesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  @@index([lessonId, timestampSec])
 }
