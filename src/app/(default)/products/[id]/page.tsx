@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import sanitizeHtml from "sanitize-html";
 import { AddToCartButton } from "@/components/add-to-cart-button";
 
 export const dynamic = "force-dynamic";
@@ -195,7 +196,7 @@ export default async function ProductDetailsPage({
 
               <div className="prose max-w-none text-slate-600 leading-relaxed space-y-4">
                 <h3 className="text-lg font-bold text-slate-800">توضیحات محصول</h3>
-                <div dangerouslySetInnerHTML={{ __html: product.description }} />
+                <div dangerouslySetInnerHTML={{ __html: sanitizeHtml(product.description || "") }} />
               </div>
             </div>
 
