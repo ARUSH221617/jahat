@@ -119,6 +119,31 @@ describe("Planner Stop and Delete Actions", () => {
       });
     });
 
+    it("cancels multiple active runs in parallel", async () => {
+      const runCount = 10;
+      const mockRuns = Array.from({ length: runCount }, (_, i) => ({
+        id: `run-${i}`,
+        status: "RUNNING",
+      }));
+
+      (db.scheduledPost.findMany as jest.Mock).mockResolvedValue([
+        { id: "post-1", status: "GENERATING" },
+      ]);
+      (db.generationRun.findMany as jest.Mock).mockResolvedValue(mockRuns);
+      (db.scheduledPost.updateMany as jest.Mock).mockResolvedValue({ count: 1 });
+
+      (cancelRun as unknown as jest.Mock).mockImplementation(() =>
+        new Promise((resolve) => setTimeout(() => resolve({ status: "CANCELLED" }), 50))
+      );
+
+      const start = Date.now();
+      const result = await stopAllGeneratingScheduledPostsAction();
+      const duration = Date.now() - start;
+
+      expect(result.success).toBe(true);
+      expect(cancelRun).toHaveBeenCalledTimes(runCount);
+      console.log(`Duration for ${runCount} run cancellations: ${duration}ms`);
+    });
     it("returns message if no generating posts exist", async () => {
       (db.scheduledPost.findMany as jest.Mock).mockResolvedValue([]);
       const result = await stopAllGeneratingScheduledPostsAction();
