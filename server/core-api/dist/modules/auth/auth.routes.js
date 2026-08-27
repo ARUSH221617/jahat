@@ -1,0 +1,106 @@
+import { AuthService } from './auth.service.js';
+import { authenticate } from '../../middleware/auth.js';
+export const authRoutes = async (fastify) => {
+    // Send OTP
+    fastify.post('/send-otp', {
+        schema: {
+            tags: ['Auth'],
+            summary: 'Send OTP to mobile',
+            body: {
+                type: 'object',
+                required: ['mobile'],
+                properties: {
+                    mobile: { type: 'string' },
+                    flow: { type: 'string', enum: ['login', 'register'] },
+                },
+            },
+        },
+    }, async (request, reply) => {
+        const { mobile, flow } = request.body;
+        if (!mobile) {
+            return reply.status(400).send({ error: 'Mobile number is required' });
+        }
+        try {
+            const result = await AuthService.sendOtp(mobile, flow);
+            return result;
+        }
+        catch (err) {
+            return reply.status(400).send({ error: err.message || 'Failed to send OTP' });
+        }
+    });
+    // Verify OTP
+    fastify.post('/verify-otp', {
+        schema: {
+            tags: ['Auth'],
+            summary: 'Verify OTP and issue JWT session token',
+            body: {
+                type: 'object',
+                required: ['mobile', 'code'],
+                properties: {
+                    mobile: { type: 'string' },
+                    code: { type: 'number' },
+                    fingerprint: { type: 'string' },
+                },
+            },
+        },
+    }, async (request, reply) => {
+        const { mobile, code, fingerprint } = request.body;
+        if (!mobile || !code) {
+            return reply.status(400).send({ error: 'Mobile and code are required' });
+        }
+        try {
+            const { user, isNewUser } = await AuthService.verifyOtp(mobile, code);
+            const token = fastify.jwt.sign({ id: user.id, mobile: user.mobile, role: user.role, name: user.name }, { expiresIn: '30d' });
+            if (fingerprint) {
+                await AuthService.registerDeviceSession(user.id, fingerprint, token);
+            }
+            reply.setCookie('token', token, {
+                path: '/',
+                httpOnly: true,
+                secure: process.env.NODE_ENV === 'production',
+                sameSite: 'lax',
+                maxAge: 30 * 24 * 60 * 60,
+            });
+            return {
+                success: true,
+                token,
+                user: {
+                    id: user.id,
+                    mobile: user.mobile,
+                    role: user.role,
+                    name: user.name,
+                    avatar: user.avatar,
+                },
+                isNewUser,
+            };
+        }
+        catch (err) {
+            return reply.status(400).send({ error: err.message || 'OTP verification failed' });
+        }
+    });
+    // Logout
+    fastify.post('/logout', {
+        preHandler: [authenticate],
+        schema: {
+            tags: ['Auth'],
+            summary: 'Logout user and revoke session',
+        },
+    }, async (request, reply) => {
+        const token = request.headers.authorization?.replace('Bearer ', '') || request.cookies.token;
+        if (token) {
+            await AuthService.revokeSession(token);
+        }
+        reply.clearCookie('token', { path: '/' });
+        return { success: true, message: 'Logged out successfully' };
+    });
+    // Get current user session
+    fastify.get('/session', {
+        preHandler: [authenticate],
+        schema: {
+            tags: ['Auth'],
+            summary: 'Get active user session profile',
+        },
+    }, async (request) => {
+        return { user: request.authUser };
+    });
+};

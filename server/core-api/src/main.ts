@@ -1,43 +1,121 @@
 import Fastify from 'fastify';
 import cors from '@fastify/cors';
+import cookie from '@fastify/cookie';
+import jwt from '@fastify/jwt';
+import swagger from '@fastify/swagger';
+import swaggerUi from '@fastify/swagger-ui';
 import dotenv from 'dotenv';
-import { checkPgVector } from './database/index.js';
+
+import { authRoutes } from './modules/auth/auth.routes.js';
+import { userRoutes } from './modules/users/users.routes.js';
+import { courseRoutes } from './modules/courses/courses.routes.js';
+import { examRoutes } from './modules/exams/exams.routes.js';
+import { postRoutes } from './modules/posts/posts.routes.js';
+import { mediaRoutes } from './modules/media/media.routes.js';
+import { analyticsRoutes } from './modules/analytics/analytics.routes.js';
+import { settingsRoutes } from './modules/settings/settings.routes.js';
+import { healthRoutes } from './modules/health/health.routes.js';
 
 dotenv.config();
 
-const fastify = Fastify({
-  logger: true,
-});
+export async function buildApp() {
+  const fastify = Fastify({
+    logger: process.env.NODE_ENV !== 'test',
+  });
 
-await fastify.register(cors, {
-  origin: '*',
-});
+  await fastify.register(cors, {
+    origin: true,
+    credentials: true,
+  });
 
-fastify.get('/api/v1/health', async () => {
-  return { status: 'OK' };
-});
+  await fastify.register(cookie);
 
-fastify.get('/api/v1/health/ready', async (request, reply) => {
-  const isPgVector = await checkPgVector();
-  if (isPgVector) {
-    return { status: 'READY', database: 'OK', pgvector: 'OK' };
-  }
-  return reply.status(503).send({ status: 'NOT_READY', database: 'ERROR' });
-});
+  await fastify.register(jwt, {
+    secret: process.env.JWT_SECRET || 'jahat-core-secret-change-in-production-1234567890',
+  });
 
-fastify.get('/api/v1/health/live', async () => {
-  return { status: 'LIVE' };
-});
+  // Setup OpenAPI / Swagger specification
+  await fastify.register(swagger, {
+    openapi: {
+      info: {
+        title: 'Jahat Core API',
+        description: 'Authoritative backend REST API for Jahat Platform',
+        version: '1.0.0',
+      },
+      servers: [
+        {
+          url: 'http://localhost:3001',
+          description: 'Local Development Server',
+        },
+      ],
+      components: {
+        securitySchemes: {
+          bearerAuth: {
+            type: 'http',
+            scheme: 'bearer',
+            bearerFormat: 'JWT',
+          },
+          internalKeyAuth: {
+            type: 'apiKey',
+            name: 'X-Internal-Service-Key',
+            in: 'header',
+          },
+        },
+      },
+      tags: [
+        { name: 'Auth', description: 'Authentication and OTP verification' },
+        { name: 'Users', description: 'User accounts and RBAC' },
+        { name: 'Courses', description: 'Courses, chapters, and curriculum builder' },
+        { name: 'Exams', description: 'Quizzes, exams, and scoring' },
+        { name: 'Posts', description: 'Blog posts and publishing lifecycle' },
+        { name: 'Media', description: 'Media upload and transcoding metadata' },
+        { name: 'Analytics', description: 'Progress tracking and dashboard metrics' },
+        { name: 'Settings', description: 'System settings and gateway integrations' },
+        { name: 'Health', description: 'Service health and readiness checks' },
+      ],
+    },
+  });
+
+  await fastify.register(swaggerUi, {
+    routePrefix: '/docs',
+    uiConfig: {
+      docExpansion: 'list',
+      deepLinking: false,
+    },
+  });
+
+  // Register Module Routes under /api/v1
+  await fastify.register(authRoutes, { prefix: '/api/v1/auth' });
+  await fastify.register(userRoutes, { prefix: '/api/v1/users' });
+  await fastify.register(courseRoutes, { prefix: '/api/v1/courses' });
+  await fastify.register(examRoutes, { prefix: '/api/v1/exams' });
+  await fastify.register(postRoutes, { prefix: '/api/v1/posts' });
+  await fastify.register(mediaRoutes, { prefix: '/api/v1/media' });
+  await fastify.register(analyticsRoutes, { prefix: '/api/v1/analytics' });
+  await fastify.register(settingsRoutes, { prefix: '/api/v1/settings' });
+  await fastify.register(healthRoutes, { prefix: '/api/v1/health' });
+
+  fastify.get('/openapi.json', async () => {
+    return fastify.swagger();
+  });
+
+  return fastify;
+}
 
 const start = async () => {
   try {
+    const app = await buildApp();
     const port = process.env.PORT ? parseInt(process.env.PORT) : 3001;
     const host = process.env.HOST || '0.0.0.0';
-    await fastify.listen({ port, host });
+    await app.listen({ port, host });
+    app.log.info(`Core API server listening at http://${host}:${port}`);
+    app.log.info(`Swagger UI available at http://${host}:${port}/docs`);
   } catch (err) {
-    fastify.log.error(err);
+    console.error(err);
     process.exit(1);
   }
 };
 
-start();
+if (process.env.NODE_ENV !== 'test' && !process.env.GENERATE_OPENAPI) {
+  start();
+}

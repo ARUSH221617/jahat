@@ -1,0 +1,152 @@
+import { FastifyInstance, FastifyPluginAsync } from 'fastify';
+import { prisma } from '../../database/index.js';
+import { authenticate, requireRoles } from '../../middleware/auth.js';
+
+export const examRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) => {
+  // Get In-video Quizzes for a lesson
+  fastify.get(
+    '/lessons/:lessonId/quizzes',
+    {
+      schema: {
+        tags: ['Exams'],
+        summary: 'Get all in-video quizzes for a lesson',
+        params: {
+          type: 'object',
+          required: ['lessonId'],
+          properties: { lessonId: { type: 'string' } },
+        },
+      },
+    },
+    async (request) => {
+      const { lessonId } = request.params as { lessonId: string };
+      const quizzes = await prisma.inVideoQuiz.findMany({
+        where: { lessonId },
+        orderBy: { timestampSec: 'asc' },
+      });
+      return { quizzes };
+    }
+  );
+
+  // Admin/Instructor Create In-video Quiz
+  fastify.post(
+    '/lessons/:lessonId/quizzes',
+    {
+      preHandler: [requireRoles('ADMIN', 'SUPER_WRITER', 'WRITER')],
+      schema: {
+        tags: ['Exams'],
+        summary: 'Create an in-video quiz checkpoint',
+        params: {
+          type: 'object',
+          required: ['lessonId'],
+          properties: { lessonId: { type: 'string' } },
+        },
+        body: {
+          type: 'object',
+          required: ['timestampSec', 'question', 'options'],
+          properties: {
+            timestampSec: { type: 'number' },
+            question: { type: 'string' },
+            type: { type: 'string', default: 'MULTIPLE_CHOICE' },
+            options: {
+              type: 'array',
+              items: {
+                type: 'object',
+                required: ['id', 'text', 'isCorrect'],
+                properties: {
+                  id: { type: 'string' },
+                  text: { type: 'string' },
+                  isCorrect: { type: 'boolean' },
+                },
+              },
+            },
+            explanation: { type: 'string' },
+            xpReward: { type: 'number', default: 10 },
+          },
+        },
+      },
+    },
+    async (request, reply) => {
+      const { lessonId } = request.params as { lessonId: string };
+      const body = request.body as any;
+
+      const quiz = await prisma.inVideoQuiz.create({
+        data: {
+          lessonId,
+          timestampSec: body.timestampSec,
+          question: body.question,
+          type: body.type || 'MULTIPLE_CHOICE',
+          options: body.options,
+          explanation: body.explanation || null,
+          xpReward: body.xpReward || 10,
+        },
+      });
+
+      return reply.status(201).send({ quiz });
+    }
+  );
+
+  // Submit Answer & Scoring
+  fastify.post(
+    '/quizzes/:quizId/submit',
+    {
+      preHandler: [authenticate],
+      schema: {
+        tags: ['Exams'],
+        summary: 'Submit quiz answer and calculate score / XP',
+        params: {
+          type: 'object',
+          required: ['quizId'],
+          properties: { quizId: { type: 'string' } },
+        },
+        body: {
+          type: 'object',
+          required: ['selectedOptionId'],
+          properties: {
+            selectedOptionId: { type: 'string' },
+          },
+        },
+      },
+    },
+    async (request, reply) => {
+      const { quizId } = request.params as { quizId: string };
+      const { selectedOptionId } = request.body as { selectedOptionId: string };
+      const userId = request.authUser!.id;
+
+      const quiz = await prisma.inVideoQuiz.findUnique({
+        where: { id: quizId },
+      });
+
+      if (!quiz) {
+        return reply.status(404).send({ error: 'Quiz not found' });
+      }
+
+      const options = (quiz.options as Array<{ id: string; text: string; isCorrect: boolean }>) || [];
+      const chosen = options.find((o) => o.id === selectedOptionId);
+      const isCorrect = chosen?.isCorrect ?? false;
+      const xpEarned = isCorrect ? quiz.xpReward : 0;
+
+      const submission = await prisma.userInVideoAnswer.upsert({
+        where: { userId_quizId: { userId, quizId } },
+        update: {
+          selectedOpt: selectedOptionId,
+          isCorrect,
+          xpEarned,
+        },
+        create: {
+          userId,
+          quizId,
+          selectedOpt: selectedOptionId,
+          isCorrect,
+          xpEarned,
+        },
+      });
+
+      return {
+        isCorrect,
+        xpEarned,
+        explanation: quiz.explanation,
+        submission,
+      };
+    }
+  );
+};
