@@ -11,6 +11,7 @@ export const {
   signOut,
 } = NextAuth({
   ...authConfig,
+  trustHost: true,
   adapter: PrismaAdapter(db),
   session: { strategy: "jwt", maxAge: 24 * 60 * 60 },
   secret: process.env.JWT_SECRET,
