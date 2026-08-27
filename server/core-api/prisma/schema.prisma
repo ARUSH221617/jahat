@@ -1,7 +1,7 @@
 generator client {
   provider        = "prisma-client-js"
   engineType      = "binary"
-  previewFeatures = ["postgresqlExtensions"]
+  previewFeatures = ["postgresqlExtensions", "driverAdapters"]
 }
 
 datasource db {
@@ -32,6 +32,7 @@ model User {
   name                 String?
   avatar               String?
   mobile               String              @unique
+  telegramId           String?             @unique
   role                 UserRole            @default(USER)
   createdAt            DateTime            @default(now())
   updatedAt            DateTime            @updatedAt

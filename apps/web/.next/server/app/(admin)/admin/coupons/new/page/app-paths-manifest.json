@@ -1,0 +1,3 @@
+{
+  "/(admin)/admin/coupons/new/page": "app/(admin)/admin/coupons/new/page.js"
+}

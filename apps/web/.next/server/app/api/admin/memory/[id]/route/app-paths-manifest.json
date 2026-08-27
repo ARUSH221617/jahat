@@ -1,0 +1,3 @@
+{
+  "/api/admin/memory/[id]/route": "app/api/admin/memory/[id]/route.js"
+}

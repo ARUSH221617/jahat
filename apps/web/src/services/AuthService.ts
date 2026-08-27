@@ -1,6 +1,7 @@
 import { db } from "../lib/db";
 import BaleOTPService from "@/services/BaleOtp";
 import MelipayamakService from "@/services/Melipayamak";
+import TelegramOTPService from "@/services/TelegramOtp";
 import { randomInt } from "crypto";
 
 const OTP_EXPIRY_MINUTES = 3;
@@ -50,6 +51,8 @@ export class AuthService {
             "baleOtpActive",
             "baleGatewayUsername",
             "baleGatewayPassword",
+            "telegramOtpActive",
+            "telegramBotToken",
             "melipayamakOtpActive",
             "melipayamakUsername",
             "melipayamakPassword",
@@ -67,9 +70,22 @@ export class AuthService {
     }, {} as Record<string, string>);
 
     const baleActive = settingsMap["baleOtpActive"] !== undefined ? settingsMap["baleOtpActive"] === "true" : true;
+    const telegramActive = settingsMap["telegramOtpActive"] !== undefined ? settingsMap["telegramOtpActive"] === "true" : true;
     const melipayamakActive = settingsMap["melipayamakOtpActive"] === "true";
 
     const promises: Promise<unknown>[] = [];
+
+    if (telegramActive && user?.telegramId) {
+      const telegramOTP = new TelegramOTPService({
+        botToken: settingsMap["telegramBotToken"] || process.env.TELEGRAM_BOT_TOKEN,
+      });
+      promises.push(
+        telegramOTP.sendOtp(user.telegramId, code).catch((err) => {
+          console.error("Failed to send OTP via Telegram:", err);
+          return null;
+        })
+      );
+    }
 
     if (baleActive) {
       const baleOTP = new BaleOTPService({

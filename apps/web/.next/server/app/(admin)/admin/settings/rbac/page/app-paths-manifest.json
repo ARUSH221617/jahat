@@ -1,0 +1,3 @@
+{
+  "/(admin)/admin/settings/rbac/page": "app/(admin)/admin/settings/rbac/page.js"
+}

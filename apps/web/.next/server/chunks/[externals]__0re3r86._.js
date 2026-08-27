@@ -1,0 +1,3 @@
+module.exports=[410430,(e,r,t)=>{r.exports=e.x("async_hooks",()=>require("async_hooks"))},921517,(e,r,t)=>{r.exports=e.x("http",()=>require("http"))},524836,(e,r,t)=>{r.exports=e.x("https",()=>require("https"))},145706,(e,r,t)=>{r.exports=e.x("querystring",()=>require("querystring"))},406461,(e,r,t)=>{r.exports=e.x("zlib",()=>require("zlib"))},992097,(e,r,t)=>{r.exports=e.x("punycode",()=>require("punycode"))}];
+
+//# sourceMappingURL=%5Bexternals%5D__0re3r86._.js.map

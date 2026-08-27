@@ -11,7 +11,7 @@ export class RagEngine {
             max: 10,
         });
         this.openai = new OpenAI({
-            apiKey: process.env.OPENAI_API_KEY || '',
+            apiKey: process.env.OPENAI_API_KEY || 'dummy-key',
             baseURL: process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1',
         });
         this.embeddingModel = process.env.EMBEDDING_MODEL || 'text-embedding-3-small';

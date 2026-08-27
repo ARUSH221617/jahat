@@ -15,6 +15,7 @@ import { mediaRoutes } from './modules/media/media.routes.js';
 import { analyticsRoutes } from './modules/analytics/analytics.routes.js';
 import { settingsRoutes } from './modules/settings/settings.routes.js';
 import { healthRoutes } from './modules/health/health.routes.js';
+import { startTelegramBot } from './modules/auth/telegram.bot.js';
 
 dotenv.config();
 
@@ -110,6 +111,9 @@ const start = async () => {
     await app.listen({ port, host });
     app.log.info(`Core API server listening at http://${host}:${port}`);
     app.log.info(`Swagger UI available at http://${host}:${port}/docs`);
+
+    // Start Telegram bot instance in background
+    startTelegramBot();
   } catch (err) {
     console.error(err);
     process.exit(1);

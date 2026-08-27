@@ -1,0 +1,3 @@
+{
+  "/(admin)/admin/grades/[id]/edit/page": "app/(admin)/admin/grades/[id]/edit/page.js"
+}

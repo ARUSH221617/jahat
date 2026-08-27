@@ -23,6 +23,31 @@ export class AuthService {
             return `+98${clean.slice(1)}`;
         return `+${clean}`;
     }
+    static async sendTelegramOtp(telegramId, otp, config = {}) {
+        const botToken = config.botToken ||
+            process.env.TELEGRAM_BOT_TOKEN ||
+            '8835311057:AAFcMmLgU6cZXvyrDxXPKXLEE2EsVQhzXTQ';
+        if (!botToken || !telegramId) {
+            return { success: false, message: 'Telegram credentials or user chat id missing' };
+        }
+        try {
+            const text = `🔐 کد تایید ورود شما به سامانه جهت:\n\n👉 <code>${otp}</code> 👈\n\n⏰ اعتبار این کد ۲ دقیقه می‌باشد. از در اختیار گذاشتن این کد به دیگران اکیداً خودداری نمایید.`;
+            const res = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    chat_id: telegramId,
+                    text,
+                    parse_mode: 'HTML',
+                }),
+            });
+            const data = (await res.json());
+            return { success: data.ok, message: data.ok ? 'OTP sent via Telegram' : data.description };
+        }
+        catch (err) {
+            return { success: false, message: err.message };
+        }
+    }
     static async sendBaleOtp(phone, otp, config = {}) {
         const clientId = config.clientId || process.env.BALE_GATEWAY_USERNAME || '';
         const clientSecret = config.clientSecret || process.env.BALE_GATEWAY_PASSWORD || '';
@@ -130,6 +155,8 @@ export class AuthService {
                         'baleOtpActive',
                         'baleGatewayUsername',
                         'baleGatewayPassword',
+                        'telegramOtpActive',
+                        'telegramBotToken',
                         'melipayamakOtpActive',
                         'melipayamakUsername',
                         'melipayamakPassword',
@@ -145,8 +172,14 @@ export class AuthService {
             return acc;
         }, {});
         const baleActive = settingsMap['baleOtpActive'] !== 'false';
+        const telegramActive = settingsMap['telegramOtpActive'] !== 'false';
         const melipayamakActive = settingsMap['melipayamakOtpActive'] === 'true';
         const promises = [];
+        if (telegramActive && user?.telegramId) {
+            promises.push(this.sendTelegramOtp(user.telegramId, code, {
+                botToken: settingsMap['telegramBotToken'],
+            }));
+        }
         if (baleActive) {
             promises.push(this.sendBaleOtp(cleanMobile, code, {
                 clientId: settingsMap['baleGatewayUsername'],

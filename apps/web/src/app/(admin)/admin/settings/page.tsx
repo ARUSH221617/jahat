@@ -65,6 +65,10 @@ export default function AdminSettingsPage() {
   const [baleUsername, setBaleUsername] = useState("");
   const [balePassword, setBalePassword] = useState("");
 
+  // Telegram Bot OTP
+  const [telegramOtpActive, setTelegramOtpActive] = useState(true);
+  const [telegramBotToken, setTelegramBotToken] = useState("8835311057:AAFcMmLgU6cZXvyrDxXPKXLEE2EsVQhzXTQ");
+
   // Melipayamak OTP
   const [melipayamakActive, setMelipayamakActive] = useState(false);
   const [melipayamakUsername, setMelipayamakUsername] = useState("");
@@ -111,6 +115,9 @@ export default function AdminSettingsPage() {
           setBaleActive(data.baleActive === undefined ? true : String(data.baleActive) === "true");
           setBaleUsername(data.baleUsername || "");
           setBalePassword(data.balePassword || data.baleGatewayPassword || "");
+
+          setTelegramOtpActive(data.telegramOtpActive === undefined ? true : String(data.telegramOtpActive) === "true");
+          setTelegramBotToken(data.telegramBotToken || "8835311057:AAFcMmLgU6cZXvyrDxXPKXLEE2EsVQhzXTQ");
           setMelipayamakActive(String(data.melipayamakActive) === "true");
           setMelipayamakUsername(data.melipayamakUsername || "");
           setMelipayamakPassword(data.melipayamakPassword || "");
@@ -156,6 +163,8 @@ export default function AdminSettingsPage() {
             baleUsername,
             balePassword,
             baleGatewayPassword: balePassword,
+            telegramOtpActive: String(telegramOtpActive),
+            telegramBotToken,
             melipayamakActive: String(melipayamakActive),
             melipayamakUsername,
             melipayamakPassword,
@@ -546,6 +555,52 @@ export default function AdminSettingsPage() {
                   {checking ? "در حال بررسی..." : "تست مرچنت"}
                 </Button>
               </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Telegram Bot OTP Settings */}
+        <Card>
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <Send className="h-5 w-5 text-sky-500" />
+              <CardTitle>سامانه احراز هویت ربات تلگرام (Telegram OTP)</CardTitle>
+            </div>
+            <CardDescription>
+              ارسال مستقیم کد ورود یکبار مصرف به اکانت تلگرام متصل به شماره کاربر از طریق ربات رسمی جهت (@jahatedubot).
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-6">
+            <div className="flex items-center justify-between p-4 bg-muted/40 rounded-xl border max-w-lg">
+              <div className="space-y-0.5">
+                <Label htmlFor="tg-status" className="font-bold text-xs sm:text-sm">
+                  وضعیت ارسال کد با تلگرام
+                </Label>
+                <p className="text-xs text-muted-foreground">
+                  ارسال خودکار کد ورود به اکانت تلگرام کاربران
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <Switch
+                  id="tg-status"
+                  checked={telegramOtpActive}
+                  onCheckedChange={setTelegramOtpActive}
+                />
+                <span className={`text-xs font-bold ${telegramOtpActive ? "text-emerald-600" : "text-rose-500"}`}>
+                  {telegramOtpActive ? "فعال" : "غیرفعال"}
+                </span>
+              </div>
+            </div>
+
+            <div className="space-y-2 max-w-lg">
+              <label className="block text-sm font-medium">توکن ربات تلگرام (Bot Token)</label>
+              <input
+                type="text"
+                value={telegramBotToken}
+                onChange={(e) => setTelegramBotToken(e.target.value)}
+                className="w-full p-2 border rounded-md bg-background font-mono text-sm"
+                placeholder="8835311057:AAFcMmLgU6cZXvyrDxXPKXLEE2EsVQhzXTQ"
+              />
             </div>
           </CardContent>
         </Card>

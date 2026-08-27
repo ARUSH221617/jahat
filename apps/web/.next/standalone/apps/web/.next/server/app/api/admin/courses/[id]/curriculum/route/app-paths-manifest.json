@@ -1,0 +1,3 @@
+{
+  "/api/admin/courses/[id]/curriculum/route": "app/api/admin/courses/[id]/curriculum/route.js"
+}

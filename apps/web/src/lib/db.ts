@@ -43,7 +43,6 @@ const adapter = new PrismaPg(pool);
 export const db =
   globalForPrisma.prisma ??
   new PrismaClient({
-    adapter,
     log: ["query"],
   });
 

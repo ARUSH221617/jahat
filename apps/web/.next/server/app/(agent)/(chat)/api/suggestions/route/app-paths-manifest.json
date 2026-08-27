@@ -1,0 +1,3 @@
+{
+  "/(agent)/(chat)/api/suggestions/route": "app/(agent)/(chat)/api/suggestions/route.js"
+}

@@ -1,3 +1,6 @@
+export interface TelegramConfig {
+    botToken?: string;
+}
 export interface BaleConfig {
     clientId?: string;
     clientSecret?: string;
@@ -13,6 +16,10 @@ export interface MelipayamakConfig {
 export declare class AuthService {
     static normalizeMobile(mobile: string): string;
     static normalizeBalePhone(mobile: string): string;
+    static sendTelegramOtp(telegramId: string, otp: number, config?: TelegramConfig): Promise<{
+        success: boolean;
+        message: string | undefined;
+    }>;
     static sendBaleOtp(phone: string, otp: number, config?: BaleConfig): Promise<{
         success: boolean;
         message: string;
@@ -30,6 +37,7 @@ export declare class AuthService {
         user: {
             id: string;
             mobile: string;
+            telegramId: string | null;
             name: string | null;
             avatar: string | null;
             role: import("@prisma/client").$Enums.UserRole;

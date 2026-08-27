@@ -1,0 +1,65 @@
+{
+  "node": {
+    "408dbb089a6846e5909f914be39560d044e9678813": {
+      "workers": {
+        "app/(admin)/admin/settings/models/page": {
+          "moduleId": 307716,
+          "async": true,
+          "exportedName": "$$RSC_SERVER_ACTION_0",
+          "filename": "apps/web/src/app/(admin)/admin/settings/models/page.tsx"
+        }
+      },
+      "exportedName": "$$RSC_SERVER_ACTION_0",
+      "filename": "apps/web/src/app/(admin)/admin/settings/models/page.tsx"
+    },
+    "00140d2942892e56c3b261c4ebfd1e5ea334880eb2": {
+      "workers": {
+        "app/(admin)/admin/settings/models/page": {
+          "moduleId": 307716,
+          "async": true,
+          "exportedName": "getDynamicModels",
+          "filename": "apps/web/src/app/(admin)/admin/settings/models/actions.ts"
+        }
+      },
+      "exportedName": "getDynamicModels",
+      "filename": "apps/web/src/app/(admin)/admin/settings/models/actions.ts"
+    },
+    "40b57ef7efd0bcf9d98ab88b9f55622f43e36adf17": {
+      "workers": {
+        "app/(admin)/admin/settings/models/page": {
+          "moduleId": 307716,
+          "async": true,
+          "exportedName": "saveProviderConfig",
+          "filename": "apps/web/src/app/(admin)/admin/settings/models/actions.ts"
+        }
+      },
+      "exportedName": "saveProviderConfig",
+      "filename": "apps/web/src/app/(admin)/admin/settings/models/actions.ts"
+    },
+    "4059cd49e88da33d227a7d4fab96d2da0982a1c4eb": {
+      "workers": {
+        "app/(admin)/admin/settings/models/page": {
+          "moduleId": 307716,
+          "async": true,
+          "exportedName": "removeProvider",
+          "filename": "apps/web/src/app/(admin)/admin/settings/models/actions.ts"
+        }
+      },
+      "exportedName": "removeProvider",
+      "filename": "apps/web/src/app/(admin)/admin/settings/models/actions.ts"
+    },
+    "70ce28dc98e716d2ec7eea87cee0097345e0b6b03d": {
+      "workers": {
+        "app/(admin)/admin/settings/models/page": {
+          "moduleId": 307716,
+          "async": true,
+          "exportedName": "testProviderConnection",
+          "filename": "apps/web/src/app/(admin)/admin/settings/models/actions.ts"
+        }
+      },
+      "exportedName": "testProviderConnection",
+      "filename": "apps/web/src/app/(admin)/admin/settings/models/actions.ts"
+    }
+  },
+  "edge": {}
+}
