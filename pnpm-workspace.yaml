@@ -1,22 +1,15 @@
+packages:
+  - "apps/*"
+  - "server/*"
+  - "packages/*"
 allowBuilds:
-  '@parcel/watcher': true
-  '@prisma/engines': true
-  '@swc/core': true
-  es5-ext: true
-  esbuild: true
-  msgpackr-extract: true
-  msw: true
-  prisma: true
-  sharp: true
-  unrs-resolver: true
-onlyBuiltDependencies:
-  - '@parcel/watcher'
-  - '@prisma/engines'
-  - '@swc/core'
-  - es5-ext
-  - esbuild
-  - msgpackr-extract
-  - msw
-  - prisma
-  - sharp
-  - unrs-resolver
+  '@parcel/watcher': set this to true or false
+  '@prisma/engines': set this to true or false
+  '@swc/core': set this to true or false
+  es5-ext: set this to true or false
+  esbuild: set this to true or false
+  msgpackr-extract: set this to true or false
+  msw: set this to true or false
+  prisma: set this to true or false
+  sharp: set this to true or false
+  unrs-resolver: set this to true or false
