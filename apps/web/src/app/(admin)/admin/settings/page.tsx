@@ -559,25 +559,25 @@ export default function AdminSettingsPage() {
           </CardContent>
         </Card>
 
-        {/* Telegram Bot OTP Settings */}
+        {/* Telegram Bot Settings */}
         <Card>
           <CardHeader>
             <div className="flex items-center gap-2">
               <Send className="h-5 w-5 text-sky-500" />
-              <CardTitle>سامانه احراز هویت ربات تلگرام (Telegram OTP)</CardTitle>
+              <CardTitle>ربات رسمی تلگرام جهت (Telegram Bot @jahatedubot)</CardTitle>
             </div>
             <CardDescription>
-              ارسال مستقیم کد ورود یکبار مصرف به اکانت تلگرام متصل به شماره کاربر از طریق ربات رسمی جهت (@jahatedubot).
+              مدیریت اتصال ربات تلگرام، ارسال کدهای ورود، اعلانات، خدمات هوشمند و ارتباط با کاربران.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
             <div className="flex items-center justify-between p-4 bg-muted/40 rounded-xl border max-w-lg">
               <div className="space-y-0.5">
                 <Label htmlFor="tg-status" className="font-bold text-xs sm:text-sm">
-                  وضعیت ارسال کد با تلگرام
+                  وضعیت ربات تلگرام
                 </Label>
                 <p className="text-xs text-muted-foreground">
-                  ارسال خودکار کد ورود به اکانت تلگرام کاربران
+                  فعال‌سازی خدمات ربات تلگرام و ارسال کدهای ورود به کاربران متصل
                 </p>
               </div>
               <div className="flex items-center gap-2">
