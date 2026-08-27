@@ -51,30 +51,32 @@ export default async function ModelsPage() {
       throw new Error("Unauthorized: Admin access required");
     }
 
-    for (const [taskId, config] of Object.entries(newConfigs)) {
-      await db.modelRoutingConfig.upsert({
-        where: { taskName: taskId },
-        update: {
-          primaryModelName: config.primary || "",
-          fallbackModels: config.fallbacks.filter(Boolean),
-          config: JSON.stringify({
-            effort: config.effort,
-            enableThinking: config.enableThinking,
-            capabilities: config.capabilities,
-          }),
-        },
-        create: {
-          taskName: taskId,
-          primaryModelName: config.primary || "",
-          fallbackModels: config.fallbacks.filter(Boolean),
-          config: JSON.stringify({
-            effort: config.effort,
-            enableThinking: config.enableThinking,
-            capabilities: config.capabilities,
-          }),
-        },
-      });
-    }
+    await Promise.all(
+      Object.entries(newConfigs).map(([taskId, config]) =>
+        db.modelRoutingConfig.upsert({
+          where: { taskName: taskId },
+          update: {
+            primaryModelName: config.primary || "",
+            fallbackModels: config.fallbacks.filter(Boolean),
+            config: JSON.stringify({
+              effort: config.effort,
+              enableThinking: config.enableThinking,
+              capabilities: config.capabilities,
+            }),
+          },
+          create: {
+            taskName: taskId,
+            primaryModelName: config.primary || "",
+            fallbackModels: config.fallbacks.filter(Boolean),
+            config: JSON.stringify({
+              effort: config.effort,
+              enableThinking: config.enableThinking,
+              capabilities: config.capabilities,
+            }),
+          },
+        })
+      )
+    );
 
     revalidatePath("/admin/settings/models");
   }
