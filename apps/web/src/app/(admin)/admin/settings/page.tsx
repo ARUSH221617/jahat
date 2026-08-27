@@ -68,6 +68,7 @@ export default function AdminSettingsPage() {
   // Telegram Bot OTP
   const [telegramOtpActive, setTelegramOtpActive] = useState(true);
   const [telegramBotToken, setTelegramBotToken] = useState("8835311057:AAFcMmLgU6cZXvyrDxXPKXLEE2EsVQhzXTQ");
+  const [telegramBotUsername, setTelegramBotUsername] = useState("jahatedubot");
 
   // Melipayamak OTP
   const [melipayamakActive, setMelipayamakActive] = useState(false);
@@ -118,6 +119,7 @@ export default function AdminSettingsPage() {
 
           setTelegramOtpActive(data.telegramOtpActive === undefined ? true : String(data.telegramOtpActive) === "true");
           setTelegramBotToken(data.telegramBotToken || "8835311057:AAFcMmLgU6cZXvyrDxXPKXLEE2EsVQhzXTQ");
+          setTelegramBotUsername(data.telegramBotUsername || "jahatedubot");
           setMelipayamakActive(String(data.melipayamakActive) === "true");
           setMelipayamakUsername(data.melipayamakUsername || "");
           setMelipayamakPassword(data.melipayamakPassword || "");
@@ -165,6 +167,7 @@ export default function AdminSettingsPage() {
             baleGatewayPassword: balePassword,
             telegramOtpActive: String(telegramOtpActive),
             telegramBotToken,
+            telegramBotUsername,
             melipayamakActive: String(melipayamakActive),
             melipayamakUsername,
             melipayamakPassword,
@@ -564,7 +567,7 @@ export default function AdminSettingsPage() {
           <CardHeader>
             <div className="flex items-center gap-2">
               <Send className="h-5 w-5 text-sky-500" />
-              <CardTitle>ربات رسمی تلگرام جهت (Telegram Bot @jahatedubot)</CardTitle>
+              <CardTitle>ربات رسمی تلگرام جهت ({telegramBotUsername ? `@${telegramBotUsername.replace(/^@/, "")}` : "Telegram Bot"})</CardTitle>
             </div>
             <CardDescription>
               مدیریت اتصال ربات تلگرام، ارسال کدهای ورود، اعلانات، خدمات هوشمند و ارتباط با کاربران.
@@ -592,15 +595,27 @@ export default function AdminSettingsPage() {
               </div>
             </div>
 
-            <div className="space-y-2 max-w-lg">
-              <label className="block text-sm font-medium">توکن ربات تلگرام (Bot Token)</label>
-              <input
-                type="text"
-                value={telegramBotToken}
-                onChange={(e) => setTelegramBotToken(e.target.value)}
-                className="w-full p-2 border rounded-md bg-background font-mono text-sm"
-                placeholder="8835311057:AAFcMmLgU6cZXvyrDxXPKXLEE2EsVQhzXTQ"
-              />
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 max-w-lg">
+              <div className="space-y-2">
+                <label className="block text-sm font-medium">نام کاربری ربات (Username بدون @)</label>
+                <input
+                  type="text"
+                  value={telegramBotUsername}
+                  onChange={(e) => setTelegramBotUsername(e.target.value)}
+                  className="w-full p-2 border rounded-md bg-background font-mono text-sm"
+                  placeholder="jahatedubot"
+                />
+              </div>
+              <div className="space-y-2">
+                <label className="block text-sm font-medium">توکن ربات تلگرام (Bot Token)</label>
+                <input
+                  type="text"
+                  value={telegramBotToken}
+                  onChange={(e) => setTelegramBotToken(e.target.value)}
+                  className="w-full p-2 border rounded-md bg-background font-mono text-sm"
+                  placeholder="8835311057:AAFcMmLgU6cZXvyrDxXPKXLEE2EsVQhzXTQ"
+                />
+              </div>
             </div>
           </CardContent>
         </Card>
