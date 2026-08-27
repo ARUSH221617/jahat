@@ -473,30 +473,26 @@ export async function PUT(request: NextRequest) {
 
       // Re-create chapters and lessons
       for (const ch of chapters) {
-        const createdChapter = await db.courseChapter.create({
+        const lessonsData = Array.isArray(ch.lessons)
+          ? ch.lessons.map((les: any) => ({
+              title: les.title,
+              description: les.description || null,
+              thumbnailImage: les.thumbnailImage || null,
+              videoUrl: les.videoUrl || null,
+              duration: les.duration || 0,
+              order: les.order || 0,
+            }))
+          : [];
+
+        await db.courseChapter.create({
           data: {
             title: ch.title,
             description: ch.description || null,
             order: ch.order || 0,
             courseId: id,
+            lessons: lessonsData.length > 0 ? { create: lessonsData } : undefined,
           }
         });
-
-        if (ch.lessons && Array.isArray(ch.lessons)) {
-          for (const les of ch.lessons) {
-            await db.courseLesson.create({
-              data: {
-                title: les.title,
-                description: les.description || null,
-                thumbnailImage: les.thumbnailImage || null,
-                videoUrl: les.videoUrl || null,
-                duration: les.duration || 0,
-                order: les.order || 0,
-                chapterId: createdChapter.id,
-              }
-            });
-          }
-        }
       }
     }
 
