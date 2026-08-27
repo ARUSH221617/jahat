@@ -1,128 +1,179 @@
 "use client";
 
-import { useState } from "react";
+import React from "react";
+import Link from "next/link";
 import {
-  Terminal,
+  Calendar,
+  FileCode2,
   Activity,
-  Cpu,
-  Database,
-  Play,
-  RotateCw,
+  Server,
+  Brain,
+  TrendingUp,
+  Wrench,
+  MessageSquare,
   ArrowUpRight,
-  Shield,
-  Layers,
   Sparkles,
+  Zap,
 } from "lucide-react";
 
 export default function MinimalAIDashboard() {
-  const [filter, setFilter] = useState("all");
+  const modules = [
+    {
+      index: "01",
+      code: "PLANNER",
+      title: "پلنر و تقویم تولید خودکار محتوا",
+      desc: "برنامه‌ریزی استراتژیک تقویم، زمان‌بندی مقالات و خط لوله تولید خودکار.",
+      href: "/admin/planner",
+      status: "ACTIVE",
+      metrics: "5 SCHEDULED",
+    },
+    {
+      index: "02",
+      code: "PRESETS",
+      title: "استودیو الگوها و مهندسی پرامپت",
+      desc: "مدیریت پرامپت‌های سیستمی تمام مراحل ۱۲ گانه و تست متغیرها.",
+      href: "/admin/presets",
+      status: "STABLE",
+      metrics: "12 TEMPLATES",
+    },
+    {
+      index: "03",
+      code: "RUNS",
+      title: "رصدخانه فرایندها و مانیتورینگ لاگ‌ها",
+      desc: "پایش لحظه‌ای فرایندها، گام‌به‌گام مراحل، مصرف توکن‌ها و هزینه‌ها.",
+      href: "/admin/ai/runs",
+      status: "ONLINE",
+      metrics: "1,420 RUNS",
+    },
+    {
+      index: "04",
+      code: "MODELS",
+      title: "ماتریس مدل‌ها و مسیریابی وظایف",
+      desc: "پیکربندی ارائه‌دهندگان (OpenRouter, OpenAI, Claude, DeepSeek) برای هر تسک.",
+      href: "/admin/settings/models",
+      status: "ONLINE",
+      metrics: "4 PROVIDERS",
+    },
+    {
+      index: "05",
+      code: "MEMORY",
+      title: "حافظه برند و پایگاه دانش RAG",
+      desc: "مدیریت حقایق سازمان، قوانین نگارش برند و دیتابیس وکتور pgvector.",
+      href: "/admin/memory",
+      status: "SYNCED",
+      metrics: "2,340 CHUNKS",
+    },
+    {
+      index: "06",
+      code: "INTEL",
+      title: "هوش و استراتژی سئوی مقالات",
+      desc: "تحلیل موضوعات دارای پتانسیل، گراف موجودیت‌ها و ممیزی کیفیت.",
+      href: "/admin/blog/intelligence",
+      status: "READY",
+      metrics: "GRAPH ACTIVE",
+    },
+    {
+      index: "07",
+      code: "MCP",
+      title: "سرورها و ابزارهای پروتکل MCP",
+      desc: "یکپارچه‌سازی پروتکل زمینه مدل برای اتصال ابزارهای داخلی و خارجی.",
+      href: "/admin/settings/mcp",
+      status: "READY",
+      metrics: "3 SERVERS",
+    },
+    {
+      index: "08",
+      code: "AGENT",
+      title: "دستیار تعاملی AI Chat & Artifacts",
+      desc: "محیط مکالمه چندوجهی، ساخت مستقیم آرتیفکت‌ها و ایده‌پردازی زنده.",
+      href: "/chat",
+      status: "READY",
+      metrics: "LIVE STREAM",
+    },
+  ];
 
   return (
     <div className="p-8 max-w-6xl mx-auto space-y-12 font-mono text-xs" dir="rtl">
-      {/* Minimal Header */}
+      {/* Header */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-border pb-6">
         <div className="space-y-1">
-          <span className="text-[10px] text-muted-foreground uppercase tracking-widest">// AI SYSTEM KERNEL</span>
-          <h1 className="text-xl font-bold tracking-tight text-foreground font-sans">جهت AI Core • وضعیت مانیتورینگ</h1>
+          <span className="text-[10px] text-muted-foreground uppercase tracking-widest">// AI SYSTEM KERNEL DIRECTORY</span>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground font-sans">مرکز هدایت هوش مصنوعی جهت</h1>
         </div>
         <div className="flex items-center gap-3">
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-muted text-foreground border border-border">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-            ENGINE_ONLINE
-          </span>
-          <button className="px-3 py-1 bg-foreground text-background rounded hover:opacity-90 font-sans text-xs">
-            + اجرای پایپ‌لاین
-          </button>
+          <Link href="/admin/planner">
+            <button className="px-3 py-1.5 bg-foreground text-background rounded hover:opacity-90 font-sans text-xs font-semibold">
+              + ورود به پلنر
+            </button>
+          </Link>
+          <Link href="/chat">
+            <button className="px-3 py-1.5 border border-border rounded hover:bg-muted font-sans text-xs">
+              محیط چت ایجنت
+            </button>
+          </Link>
         </div>
       </div>
 
-      {/* Grid Status Metrics (Swiss / Monospace Style) */}
+      {/* Metric Tiles */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-px bg-border border border-border">
         {[
-          { label: "REQUESTS_24H", val: "14,850", sub: "99.98% SUCCESS" },
-          { label: "TOKEN_CONSUMPTION", val: "2,419,800", sub: "QUOTA: SAFE" },
-          { label: "AVG_LATENCY", val: "420ms", sub: "P95: 840ms" },
-          { label: "BULLMQ_ACTIVE_WORKERS", val: "4 QUEUES", sub: "0 FAILED" },
-        ].map((item, i) => (
-          <div key={i} className="bg-background p-5 space-y-2">
-            <span className="text-[10px] text-muted-foreground block">{item.label}</span>
-            <div className="text-xl font-bold tracking-tight">{item.val}</div>
-            <div className="text-[10px] text-emerald-600 font-semibold">{item.sub}</div>
+          { label: "MODULES_COUNT", val: "08 UNITS", status: "READY" },
+          { label: "TOKEN_VOLUME", val: "4.8M TOKENS", status: "MONTHLY" },
+          { label: "PIPELINE_STAGES", val: "12 STEPS", status: "OPTIMIZED" },
+          { label: "SYSTEM_HEALTH", val: "99.98%", status: "NORMAL" },
+        ].map((m, i) => (
+          <div key={i} className="bg-background p-5 space-y-1">
+            <span className="text-[10px] text-muted-foreground block">{m.label}</span>
+            <div className="text-xl font-bold tracking-tight">{m.val}</div>
+            <div className="text-[10px] text-emerald-600 font-semibold">{m.status}</div>
           </div>
         ))}
       </div>
 
-      {/* Pipelines & Routing Matrix */}
+      {/* 8 Core Modules List */}
       <div className="space-y-4">
         <div className="flex items-center justify-between border-b border-border pb-2">
           <span className="font-bold uppercase tracking-wider text-muted-foreground font-sans">
-            پایپ‌لاین‌ها و مدل‌های پیکربندی‌شده
+            فهرست ۸ ماژول هسته هوش مصنوعی
           </span>
-          <div className="flex gap-2">
-            {["all", "active", "idle"].map((t) => (
-              <button
-                key={t}
-                onClick={() => setFilter(t)}
-                className={`px-2 py-0.5 rounded text-[11px] ${
-                  filter === t ? "bg-muted font-bold text-foreground" : "text-muted-foreground"
-                }`}
-              >
-                [{t}]
-              </button>
-            ))}
-          </div>
+          <span className="text-[10px] text-muted-foreground">SELECT MODULE TO EXECUTE</span>
         </div>
 
         <div className="divide-y divide-border border border-border">
-          {[
-            { id: "PIPE-01", name: "Blog Auto-Generator", model: "openai/gpt-4o", circuit: "CLOSED", queue: "ai.blog.write", status: "PROCESSING" },
-            { id: "PIPE-02", name: "Interactive Exam Correction", model: "anthropic/claude-3.5-sonnet", circuit: "CLOSED", queue: "ai.exam.analyze", status: "READY" },
-            { id: "PIPE-03", name: "Student RAG Tutor Stream", model: "deepseek/deepseek-r1", circuit: "CLOSED", queue: "ai.tutor.stream", status: "STREAMING" },
-            { id: "PIPE-04", name: "pgvector Knowledge Sync", model: "openai/text-embedding-3-small", circuit: "CLOSED", queue: "ai.embeddings.sync", status: "READY" },
-          ].map((row, i) => (
-            <div
-              key={i}
-              className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:bg-muted/30 transition"
+          {modules.map((item) => (
+            <Link
+              key={item.index}
+              href={item.href}
+              className="p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:bg-muted/40 transition group block"
             >
-              <div className="flex items-center gap-4">
-                <span className="text-muted-foreground text-[10px]">{row.id}</span>
-                <div>
-                  <div className="font-bold text-foreground font-sans text-sm">{row.name}</div>
-                  <div className="text-[11px] text-muted-foreground">
-                    MODEL: {row.model} • QUEUE: {row.queue}
+              <div className="flex items-start md:items-center gap-4">
+                <span className="text-muted-foreground text-xs font-mono">{item.index}</span>
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <span className="font-bold text-foreground font-sans text-sm group-hover:text-primary transition">
+                      {item.title}
+                    </span>
+                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground border border-border/60 font-mono">
+                      {item.code}
+                    </span>
                   </div>
+                  <p className="text-xs text-muted-foreground font-sans leading-relaxed">
+                    {item.desc}
+                  </p>
                 </div>
               </div>
 
-              <div className="flex items-center gap-4 text-left">
-                <div className="text-[10px]">
-                  CIRCUIT: <span className="text-emerald-500 font-bold">{row.circuit}</span>
+              <div className="flex items-center gap-4 shrink-0 text-left">
+                <div className="text-[10px] text-muted-foreground font-mono">
+                  {item.metrics}
                 </div>
-                <div className="px-2 py-0.5 rounded bg-muted text-[10px] font-bold">
-                  {row.status}
+                <div className="px-2 py-0.5 rounded bg-muted text-[10px] font-bold text-foreground">
+                  {item.status}
                 </div>
-                <button className="p-1 hover:bg-muted rounded">
-                  <ArrowUpRight className="w-3.5 h-3.5 text-muted-foreground" />
-                </button>
+                <ArrowUpRight className="w-4 h-4 text-muted-foreground group-hover:text-foreground group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition" />
               </div>
-            </div>
+            </Link>
           ))}
-        </div>
-      </div>
-
-      {/* Terminal / Raw Event Logs Preview */}
-      <div className="border border-border p-4 bg-muted/10 space-y-3">
-        <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-          <span className="flex items-center gap-1.5">
-            <Terminal className="w-3.5 h-3.5" />
-            <span>REALTIME_LOGS // BullMQ & Fastify</span>
-          </span>
-          <span>AUTOSCROLL: ON</span>
-        </div>
-        <div className="space-y-1 font-mono text-[11px] text-muted-foreground">
-          <div>[23:20:12.140] INFO  (ai.blog.write): Stage 2 Research complete for topic: "بهترین روش‌های یادگیری برنامه‌نویسی"</div>
-          <div>[23:20:14.280] INFO  (ai.tutor.stream): Generating SSE tokens for user session `usr_9102` (DeepSeek-R1)</div>
-          <div>[23:20:18.910] DEBUG (pgvector): Cosine similarity query returned 4 chunks in 14ms (Course ID: #12)</div>
         </div>
       </div>
     </div>

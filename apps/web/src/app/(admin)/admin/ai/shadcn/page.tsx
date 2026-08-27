@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import React from "react";
+import Link from "next/link";
 import {
   Card,
   CardContent,
@@ -11,30 +12,100 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from "@/components/ui/tabs";
-import {
-  Bot,
+  Calendar,
+  FileCode2,
+  Activity,
+  Server,
   Brain,
-  Cpu,
-  Layers,
+  TrendingUp,
+  Wrench,
+  MessageSquare,
   Sparkles,
   Zap,
-  Activity,
-  CheckCircle2,
-  TrendingUp,
-  RefreshCw,
-  SlidersHorizontal,
+  Cpu,
+  Layers,
+  ChevronLeft,
   ArrowUpRight,
+  ShieldCheck,
   Database,
-  Search,
 } from "lucide-react";
-import Link from "next/link";
 
 export default function ShadcnAIDashboard() {
+  const modules = [
+    {
+      id: "planner",
+      title: "پلنر و تقویم تولید خودکار محتوا",
+      description: "برنامه‌ریزی استراتژیک تقویم، زمان‌بندی مقالات و اجرای خودکار خط لوله تولید محتوا.",
+      href: "/admin/planner",
+      icon: Calendar,
+      badge: "۵ وظیفه در صف",
+      badgeVariant: "default" as const,
+    },
+    {
+      id: "presets",
+      title: "استودیو الگوها و مهندسی پرامپت",
+      description: "مدیریت و نسخه‌بندی پرامپت‌های سیستمی تمام مراحل، تست زنده و تنظیم متغیرهای هوش مصنوعی.",
+      href: "/admin/presets",
+      icon: FileCode2,
+      badge: "۱۲ الگوی فعال",
+      badgeVariant: "secondary" as const,
+    },
+    {
+      id: "runs",
+      title: "رصدخانه فرایندها و لاگ‌های زنده",
+      description: "پایش لحظه‌ای فرایندهای در حال اجرا، بررسی گام‌به‌گام مراحل ۱۲ گانه، مصرف توکن‌ها و هزینه‌ها.",
+      href: "/admin/ai/runs",
+      icon: Activity,
+      badge: "مانیتورینگ و تله‌متری",
+      badgeVariant: "outline" as const,
+    },
+    {
+      id: "models",
+      title: "ماتریس مدل‌ها و مسیریابی وظایف",
+      description: "پیکربندی ارائه‌دهندگان (OpenRouter, OpenAI, Claude, Gemini, DeepSeek) و مسیریابی هوشمند.",
+      href: "/admin/settings/models",
+      icon: Server,
+      badge: "۴ ارائه‌دهنده متصل",
+      badgeVariant: "secondary" as const,
+    },
+    {
+      id: "memory",
+      title: "حافظه برند و پایگاه دانش RAG",
+      description: "مدیریت حقایق سازمان، قوانین نگارش برند، مستندات مرجع و ذخیره‌سازی بردارهای معنایی.",
+      href: "/admin/memory",
+      icon: Brain,
+      badge: "دیتابیس معنایی وکتور",
+      badgeVariant: "outline" as const,
+    },
+    {
+      id: "intelligence",
+      title: "هوش و استراتژی سئوی محتوا",
+      description: "تحلیل موضوعات دارای پتانسیل، گراف روابط موجودیت‌ها، نرخ تبدیل و سنجش کیفیت مقالات.",
+      href: "/admin/blog/intelligence",
+      icon: TrendingUp,
+      badge: "گراف دانش و رتبه‌بندی",
+      badgeVariant: "secondary" as const,
+    },
+    {
+      id: "mcp",
+      title: "سرورها و ابزارهای پروتکل MCP",
+      description: "یکپارچه‌سازی پروتکل زمینه مدل (Model Context Protocol) برای اتصال ابزارهای اختصاصی.",
+      href: "/admin/settings/mcp",
+      icon: Wrench,
+      badge: "پروتکل زمینه مدل",
+      badgeVariant: "outline" as const,
+    },
+    {
+      id: "chat",
+      title: "دستیار تعاملی هوش مصنوعی",
+      description: "محیط مکالمه چندوجهی، ساخت مستقیم آرتیفکت‌ها، ایده‌پردازی محتوا و مشاوره با Agent.",
+      href: "/chat",
+      icon: MessageSquare,
+      badge: "مکالمه زنده و کانتکس",
+      badgeVariant: "default" as const,
+    },
+  ];
+
   return (
     <div className="p-6 max-w-7xl mx-auto space-y-8 font-sans" dir="rtl">
       {/* Header */}
@@ -43,196 +114,126 @@ export default function ShadcnAIDashboard() {
           <div className="flex items-center gap-2">
             <h1 className="text-2xl font-bold tracking-tight">مرکز هوش مصنوعی و خودکارسازی</h1>
             <Badge variant="secondary" className="gap-1 bg-primary/10 text-primary border-primary/20">
-              <Sparkles className="w-3 h-3" /> v2 AI Service
+              <Sparkles className="w-3 h-3" /> Jahat AI Hub
             </Badge>
           </div>
           <p className="text-sm text-muted-foreground">
-            مدیریت ایجنت‌ها، صف‌های BullMQ، بردارسازی RAG و پایپ‌لاین‌های چند مدله.
+            دسترسی به ۸ ماژول هسته هوش مصنوعی، رصدخانه فرایندها و مدیریت ابزارها.
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Link href="/admin/settings/models">
-            <Button variant="outline" size="sm" className="gap-1.5 text-xs">
-              <SlidersHorizontal className="w-3.5 h-3.5" />
-              ماتریس مدل‌ها
+          <Link href="/admin/planner">
+            <Button size="sm" className="gap-1.5 text-xs shadow-xs">
+              <Calendar className="w-3.5 h-3.5" />
+              ورود به پلنر محتوا
             </Button>
           </Link>
-          <Button size="sm" className="gap-1.5 text-xs shadow-xs">
-            <Zap className="w-3.5 h-3.5" />
-            اجرای پایپ‌لاین دستی
-          </Button>
+          <Link href="/chat">
+            <Button variant="outline" size="sm" className="gap-1.5 text-xs">
+              <MessageSquare className="w-3.5 h-3.5" />
+              محیط گفتگو با ایجنت
+            </Button>
+          </Link>
         </div>
       </div>
 
-      {/* Metric Cards */}
+      {/* 4 Stats Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-xs font-medium text-muted-foreground">درخواست‌های امروز</CardTitle>
+            <CardTitle className="text-xs font-medium text-muted-foreground">فرایندهای فعال / کل</CardTitle>
             <Activity className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">۱۴,۸۵۰</div>
-            <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1 text-emerald-600 font-medium">
-              <TrendingUp className="w-3 h-3" /> ۱۸.۲٪+ نسبت به دیروز
+            <div className="text-2xl font-bold">۱,۴۲۰</div>
+            <p className="text-xs text-emerald-600 font-medium mt-1">
+              ۹۸.۴٪ نرخ اجرای موفق
             </p>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-xs font-medium text-muted-foreground">مصرف توکن کل</CardTitle>
+            <CardTitle className="text-xs font-medium text-muted-foreground">مصرف کل توکن‌ها</CardTitle>
             <Cpu className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">۲,۴۱۹,۸۰۰</div>
+            <div className="text-2xl font-bold">۴.۸M</div>
             <p className="text-xs text-muted-foreground mt-1 font-mono">
-              هزینه تقریبی: ~$۴.۸۰
+              هزینه تقریبی: ~$۹.۶۰
             </p>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-xs font-medium text-muted-foreground">ورکرهای صف (BullMQ)</CardTitle>
-            <Layers className="h-4 w-4 text-muted-foreground" />
+            <CardTitle className="text-xs font-medium text-muted-foreground">وظایف در صف پلنر</CardTitle>
+            <Zap className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">۵ صف فعال</div>
-            <p className="text-xs text-emerald-600 font-medium mt-1">
-              ۰ خطا در ۲۴ ساعت گذشته
+            <div className="text-2xl font-bold">۵ وظیفه</div>
+            <p className="text-xs text-muted-foreground mt-1">
+              ۲ مورد در حال نگارش خودکار
             </p>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-xs font-medium text-muted-foreground">تکه‌های وکتور RAG</CardTitle>
+            <CardTitle className="text-xs font-medium text-muted-foreground">پایگاه وکتور معنایی</CardTitle>
             <Database className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">۲,۳۴۰ تکه</div>
             <p className="text-xs text-muted-foreground mt-1 font-mono">
-              pgvector: HNSW Index
+              pgvector: HNSW Cosine
             </p>
           </CardContent>
         </Card>
       </div>
 
-      {/* Tabs */}
-      <Tabs defaultValue="pipelines" className="space-y-6">
-        <TabsList className="bg-muted/60 p-1">
-          <TabsTrigger value="pipelines" className="gap-1.5 text-xs">
-            <Bot className="w-3.5 h-3.5" />
-            پایپ‌لاین‌ها و ایجنت‌ها
-          </TabsTrigger>
-          <TabsTrigger value="rag" className="gap-1.5 text-xs">
-            <Brain className="w-3.5 h-3.5" />
-            دانشگاه RAG و وکتورها
-          </TabsTrigger>
-          <TabsTrigger value="circuit" className="gap-1.5 text-xs">
-            <Zap className="w-3.5 h-3.5" />
-            سرکیت بریکر و فال‌بک‌ها
-          </TabsTrigger>
-        </TabsList>
+      {/* 8 Core Shadcn Grid Cards */}
+      <div className="space-y-4">
+        <div className="flex items-center justify-between">
+          <h2 className="text-lg font-bold">ماژول‌های ۸ گانه هوش مصنوعی</h2>
+          <span className="text-xs text-muted-foreground">جهت مدیریت و سفارشی‌سازی ابزارها کلیک کنید</span>
+        </div>
 
-        <TabsContent value="pipelines" className="space-y-4">
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between">
-              <div>
-                <CardTitle className="text-base font-bold">ورکرهای پردازش هوش مصنوعی</CardTitle>
-                <CardDescription>فهرست صف‌های نام‌گذاری شده BullMQ و مدل‌های متصل</CardDescription>
-              </div>
-              <Button variant="ghost" size="icon">
-                <RefreshCw className="h-4 w-4" />
-              </Button>
-            </CardHeader>
-            <CardContent>
-              <div className="divide-y rounded-lg border">
-                {[
-                  {
-                    title: "تولید خودکار وبلاگ و مقاله",
-                    queue: "ai.blog.write",
-                    model: "GPT-4o (OpenAI)",
-                    fallback: "Claude 3.5 Sonnet",
-                    status: "در حال پردازش",
-                    badge: "success",
-                  },
-                  {
-                    title: "تحلیل آزمون و ارزیابی پاسخ‌ها",
-                    queue: "ai.exam.analyze",
-                    model: "Claude 3.5 Sonnet",
-                    fallback: "DeepSeek R1",
-                    status: "آماده به کار",
-                    badge: "secondary",
-                  },
-                  {
-                    title: "دستیار و مدرس هوشمند دانشجویان",
-                    queue: "ai.tutor.stream",
-                    model: "DeepSeek R1",
-                    fallback: "GPT-4o",
-                    status: "فعال",
-                    badge: "success",
-                  },
-                  {
-                    title: "بردارسازی و استخراج دانش دوره‌ها",
-                    queue: "ai.embeddings.sync",
-                    model: "text-embedding-3-small",
-                    fallback: "—",
-                    status: "پایدار",
-                    badge: "secondary",
-                  },
-                ].map((item, i) => (
-                  <div key={i} className="flex items-center justify-between p-4 hover:bg-muted/40 transition">
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <span className="font-semibold text-sm">{item.title}</span>
-                        <Badge variant="outline" className="font-mono text-[10px]">
-                          {item.queue}
-                        </Badge>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          {modules.map((mod) => {
+            const Icon = mod.icon;
+            return (
+              <Link key={mod.id} href={mod.href} className="group block h-full">
+                <Card className="h-full flex flex-col justify-between transition-all duration-200 group-hover:border-primary/50 group-hover:shadow-md">
+                  <CardHeader className="space-y-3 pb-3">
+                    <div className="flex items-center justify-between">
+                      <div className="p-2.5 rounded-xl bg-primary/10 text-primary">
+                        <Icon className="w-5 h-5" />
                       </div>
-                      <p className="text-xs text-muted-foreground">
-                        مدل اصلی: <span className="font-medium text-foreground">{item.model}</span> • پشتیبان: {item.fallback}
-                      </p>
-                    </div>
-
-                    <div className="flex items-center gap-3">
-                      <Badge variant={item.badge === "success" ? "default" : "secondary"}>
-                        {item.status}
+                      <Badge variant={mod.badgeVariant} className="text-[10px] px-2 py-0.5">
+                        {mod.badge}
                       </Badge>
-                      <Button variant="ghost" size="sm" className="h-8 px-2">
-                        <ArrowUpRight className="w-4 h-4 text-muted-foreground" />
-                      </Button>
                     </div>
-                  </div>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-        </TabsContent>
+                    <CardTitle className="text-base group-hover:text-primary transition">
+                      {mod.title}
+                    </CardTitle>
+                    <CardDescription className="text-xs leading-relaxed line-clamp-2">
+                      {mod.description}
+                    </CardDescription>
+                  </CardHeader>
 
-        <TabsContent value="rag">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">جستجوی معنایی در پایگاه وکتور (pgvector)</CardTitle>
-              <CardDescription>تست استخراج سریع بخش‌های مرتبط دروس از طریق Cosine Similarity</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  placeholder="جستجوی سوال یا موضوع در کتب و ویدیوها..."
-                  className="w-full p-2 text-sm border rounded-md bg-background"
-                />
-                <Button size="sm">
-                  <Search className="w-4 h-4 ml-1.5" />
-                  جستجو
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        </TabsContent>
-      </Tabs>
+                  <CardContent className="pt-0 mt-auto">
+                    <div className="pt-3 border-t flex items-center justify-between text-xs font-medium text-muted-foreground group-hover:text-primary transition">
+                      <span>ورود به بخش</span>
+                      <ArrowUpRight className="w-4 h-4 transition transform group-hover:translate-x-[-2px] group-hover:translate-y-[-2px]" />
+                    </div>
+                  </CardContent>
+                </Card>
+              </Link>
+            );
+          })}
+        </div>
+      </div>
     </div>
   );
 }
