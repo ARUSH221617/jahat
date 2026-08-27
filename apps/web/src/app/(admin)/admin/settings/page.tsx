@@ -562,119 +562,126 @@ export default function AdminSettingsPage() {
           </CardContent>
         </Card>
 
-        {/* Telegram Bot Settings */}
-        <Card>
-          <CardHeader>
-            <div className="flex items-center gap-2">
-              <Send className="h-5 w-5 text-sky-500" />
-              <CardTitle>ربات رسمی تلگرام جهت ({telegramBotUsername ? `@${telegramBotUsername.replace(/^@/, "")}` : "Telegram Bot"})</CardTitle>
-            </div>
-            <CardDescription>
-              مدیریت اتصال ربات تلگرام، ارسال کدهای ورود، اعلانات، خدمات هوشمند و ارتباط با کاربران.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-6">
-            <div className="flex items-center justify-between p-4 bg-muted/40 rounded-xl border max-w-lg">
-              <div className="space-y-0.5">
-                <Label htmlFor="tg-status" className="font-bold text-xs sm:text-sm">
-                  وضعیت ربات تلگرام
-                </Label>
-                <p className="text-xs text-muted-foreground">
-                  فعال‌سازی خدمات ربات تلگرام و ارسال کدهای ورود به کاربران متصل
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                <Switch
-                  id="tg-status"
-                  checked={telegramOtpActive}
-                  onCheckedChange={setTelegramOtpActive}
-                />
-                <span className={`text-xs font-bold ${telegramOtpActive ? "text-emerald-600" : "text-rose-500"}`}>
-                  {telegramOtpActive ? "فعال" : "غیرفعال"}
-                </span>
-              </div>
-            </div>
+        {/* Messengers & Bots: Telegram & Bale in one row */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {/* Telegram Bot Settings */}
+          <Card className="flex flex-col justify-between">
+            <div>
+              <CardHeader>
+                <div className="flex items-center gap-2">
+                  <Send className="h-5 w-5 text-sky-500" />
+                  <CardTitle>ربات رسمی تلگرام جهت ({telegramBotUsername ? `@${telegramBotUsername.replace(/^@/, "")}` : "Telegram Bot"})</CardTitle>
+                </div>
+                <CardDescription>
+                  مدیریت اتصال ربات تلگرام، ارسال کدهای ورود، اعلانات، خدمات هوشمند و ارتباط با کاربران.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                <div className="flex items-center justify-between p-4 bg-muted/40 rounded-xl border">
+                  <div className="space-y-0.5">
+                    <Label htmlFor="tg-status" className="font-bold text-xs sm:text-sm">
+                      وضعیت ربات تلگرام
+                    </Label>
+                    <p className="text-xs text-muted-foreground">
+                      ارسال خودکار کد ورود و اعلانات به کاربران
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Switch
+                      id="tg-status"
+                      checked={telegramOtpActive}
+                      onCheckedChange={setTelegramOtpActive}
+                    />
+                    <span className={`text-xs font-bold ${telegramOtpActive ? "text-emerald-600" : "text-rose-500"}`}>
+                      {telegramOtpActive ? "فعال" : "غیرفعال"}
+                    </span>
+                  </div>
+                </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 max-w-lg">
-              <div className="space-y-2">
-                <label className="block text-sm font-medium">نام کاربری ربات (Username بدون @)</label>
-                <input
-                  type="text"
-                  value={telegramBotUsername}
-                  onChange={(e) => setTelegramBotUsername(e.target.value)}
-                  className="w-full p-2 border rounded-md bg-background font-mono text-sm"
-                  placeholder="jahatedubot"
-                />
-              </div>
-              <div className="space-y-2">
-                <label className="block text-sm font-medium">توکن ربات تلگرام (Bot Token)</label>
-                <input
-                  type="text"
-                  value={telegramBotToken}
-                  onChange={(e) => setTelegramBotToken(e.target.value)}
-                  className="w-full p-2 border rounded-md bg-background font-mono text-sm"
-                  placeholder="8835311057:AAFcMmLgU6cZXvyrDxXPKXLEE2EsVQhzXTQ"
-                />
-              </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <label className="block text-sm font-medium">نام کاربری ربات (بدون @)</label>
+                    <input
+                      type="text"
+                      value={telegramBotUsername}
+                      onChange={(e) => setTelegramBotUsername(e.target.value)}
+                      className="w-full p-2 border rounded-md bg-background font-mono text-sm"
+                      placeholder="jahatedubot"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <label className="block text-sm font-medium">توکن ربات تلگرام (Bot Token)</label>
+                    <input
+                      type="text"
+                      value={telegramBotToken}
+                      onChange={(e) => setTelegramBotToken(e.target.value)}
+                      className="w-full p-2 border rounded-md bg-background font-mono text-sm"
+                      placeholder="8835311057:AAFcMmLgU6cZXvyrDxXPKXLEE2EsVQhzXTQ"
+                    />
+                  </div>
+                </div>
+              </CardContent>
             </div>
-          </CardContent>
-        </Card>
+          </Card>
 
-        {/* Bale OTP Settings */}
-        <Card>
-          <CardHeader>
-            <div className="flex items-center gap-2">
-              <Send className="h-5 w-5 text-emerald-600" />
-              <CardTitle>سامانه احراز هویت پیام‌رسان بله (Bale OTP)</CardTitle>
-            </div>
-            <CardDescription>
-              ارسال کد ورود و ثبت‌نام از طریق پیام‌رسان بله با هزینه اقتصادی‌تر و تحویل سریع‌تر.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-6">
-            <div className="flex items-center justify-between p-4 bg-muted/40 rounded-xl border max-w-lg">
-              <div className="space-y-0.5">
-                <Label htmlFor="bale-status" className="font-bold text-xs sm:text-sm">
-                  وضعیت وب‌سرویس بله
-                </Label>
-                <p className="text-xs text-muted-foreground">
-                  استفاده به عنوان ارائه‌دهنده اولویت اول ارسال کد یکبار مصرف
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                <Switch
-                  id="bale-status"
-                  checked={baleActive}
-                  onCheckedChange={setBaleActive}
-                />
-                <span className={`text-xs font-bold ${baleActive ? "text-emerald-600" : "text-rose-500"}`}>
-                  {baleActive ? "فعال" : "غیرفعال"}
-                </span>
-              </div>
-            </div>
+          {/* Bale OTP Settings */}
+          <Card className="flex flex-col justify-between">
+            <div>
+              <CardHeader>
+                <div className="flex items-center gap-2">
+                  <Send className="h-5 w-5 text-emerald-600" />
+                  <CardTitle>سامانه احراز هویت پیام‌رسان بله (Bale OTP)</CardTitle>
+                </div>
+                <CardDescription>
+                  ارسال کد ورود و ثبت‌نام از طریق پیام‌رسان بله با هزینه اقتصادی‌تر و تحویل سریع‌تر.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                <div className="flex items-center justify-between p-4 bg-muted/40 rounded-xl border">
+                  <div className="space-y-0.5">
+                    <Label htmlFor="bale-status" className="font-bold text-xs sm:text-sm">
+                      وضعیت وب‌سرویس بله
+                    </Label>
+                    <p className="text-xs text-muted-foreground">
+                      ارسال پیامک و کدهای احراز هویت از طریق بله
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Switch
+                      id="bale-status"
+                      checked={baleActive}
+                      onCheckedChange={setBaleActive}
+                    />
+                    <span className={`text-xs font-bold ${baleActive ? "text-emerald-600" : "text-rose-500"}`}>
+                      {baleActive ? "فعال" : "غیرفعال"}
+                    </span>
+                  </div>
+                </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 max-w-lg">
-              <div className="space-y-2">
-                <label className="block text-sm font-medium">نام کاربری وب‌سرویس بله</label>
-                <input
-                  type="text"
-                  value={baleUsername}
-                  onChange={(e) => setBaleUsername(e.target.value)}
-                  className="w-full p-2 border rounded-md bg-background font-mono text-sm"
-                />
-              </div>
-              <div className="space-y-2">
-                <label className="block text-sm font-medium">رمز عبور وب‌سرویس بله</label>
-                <input
-                  type="password"
-                  value={balePassword}
-                  onChange={(e) => setBalePassword(e.target.value)}
-                  className="w-full p-2 border rounded-md bg-background font-mono text-sm"
-                />
-              </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <label className="block text-sm font-medium">نام کاربری وب‌سرویس بله</label>
+                    <input
+                      type="text"
+                      value={baleUsername}
+                      onChange={(e) => setBaleUsername(e.target.value)}
+                      className="w-full p-2 border rounded-md bg-background font-mono text-sm"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <label className="block text-sm font-medium">رمز عبور وب‌سرویس بله</label>
+                    <input
+                      type="password"
+                      value={balePassword}
+                      onChange={(e) => setBalePassword(e.target.value)}
+                      className="w-full p-2 border rounded-md bg-background font-mono text-sm"
+                    />
+                  </div>
+                </div>
+              </CardContent>
             </div>
-          </CardContent>
-        </Card>
+          </Card>
+        </div>
 
         {/* MeliPayamak SMS Settings */}
         <Card>
