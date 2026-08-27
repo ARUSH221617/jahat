@@ -3,8 +3,6 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import {
-  BrainCircuit,
-  Sparkles,
   Calendar,
   FileCode2,
   Activity,
@@ -13,28 +11,19 @@ import {
   TrendingUp,
   Wrench,
   MessageSquare,
-  ArrowLeft,
+  Sparkles,
+  Zap,
+  Cpu,
+  ChevronLeft,
+  RefreshCw,
   CheckCircle2,
   Clock,
   AlertCircle,
   XCircle,
-  RefreshCw,
-  Zap,
-  Cpu,
-  Layers,
-  ShieldCheck,
-  ChevronLeft,
-  Bot,
-  Sliders,
-  Database,
-  ExternalLink,
-  Plus,
   Play,
+  Database,
+  ArrowUpRight,
 } from "lucide-react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Progress } from "@/components/ui/progress";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 
@@ -92,347 +81,276 @@ export function AIDashboardClient({ initialData }: AIDashboardProps) {
     }, 600);
   };
 
-  // 8 Core AI Modules
-  const aiModules = [
+  const modules = [
     {
       id: "planner",
-      title: "پلنر و تقویم تولید خودکار محتوا",
-      description: "برنامه‌ریزی استراتژیک تقویم، زمان‌بندی مقالات و اجرای خودکار خط لوله تولید محتوا.",
+      title: "پلنر تولید محتوا",
+      subtitle: "برنامه‌ریزی و تقویم خودکار مقالات",
       href: "/admin/planner",
       icon: Calendar,
-      accentColor: "from-blue-500/20 to-cyan-500/20 text-blue-500 border-blue-500/30",
-      badgeColor: "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-200 dark:border-blue-900",
-      badgeText: `${stats.scheduledPostsCount} وظیفه (${stats.scheduledGeneratingCount} در حال تولید)`,
-      actionLabel: "ورود به پلنر محتوا",
+      badge: `${stats.scheduledPostsCount} وظیفه (${stats.scheduledGeneratingCount} در حال اجرا)`,
+      accent: "bg-[#0381fe] text-white",
       highlight: stats.scheduledGeneratingCount > 0,
     },
     {
       id: "presets",
-      title: "استودیو الگوها و مهندسی پرامپت",
-      description: "مدیریت و نسخه‌بندی پرامپت‌های سیستمی تمام مراحل، تست زنده و تنظیم متغیرهای هوش مصنوعی.",
+      title: "استودیو الگوها و پرامپت‌ها",
+      subtitle: "مهندسی پرامپت‌های ۱۲ گانه و متغیرها",
       href: "/admin/presets",
       icon: FileCode2,
-      accentColor: "from-violet-500/20 to-purple-500/20 text-violet-500 border-violet-500/30",
-      badgeColor: "bg-violet-500/10 text-violet-600 dark:text-violet-400 border-violet-200 dark:border-violet-900",
-      badgeText: `${stats.promptPresetsCount} الگوی سیستمی فعال`,
-      actionLabel: "استودیو پرامپت و سندباکس",
+      badge: `${stats.promptPresetsCount} الگوی سیستمی`,
+      accent: "bg-[#7122fa] text-white",
       highlight: false,
     },
     {
       id: "runs",
-      title: "رصدخانه فرایندها و لاگ‌های زنده",
-      description: "پایش لحظه‌ای فرایندهای در حال اجرا، بررسی گام‌به‌گام مراحل ۱۲ گانه، مصرف توکن‌ها و هزینه‌ها.",
+      title: "رصدخانه فرایندها و لاگ‌ها",
+      subtitle: "پایش لحظه‌ای مراحل و هزینه‌ها",
       href: "/admin/ai/runs",
       icon: Activity,
-      accentColor: "from-amber-500/20 to-orange-500/20 text-amber-500 border-amber-500/30",
-      badgeColor: "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-200 dark:border-amber-900",
-      badgeText: `${stats.runningRuns} فرایند فعال / ${stats.totalRuns} کل`,
-      actionLabel: "مشاهده رصدخانه و لاگ‌ها",
+      badge: `${stats.runningRuns} در جریان / ${stats.totalRuns} کل`,
+      accent: "bg-[#00c9a7] text-white",
       highlight: stats.runningRuns > 0,
     },
     {
       id: "models",
-      title: "ماتریس مدل‌ها و مسیریابی وظایف",
-      description: "پیکربندی ارائه‌دهندگان (OpenRouter, OpenAI, Claude, Gemini, DeepSeek) و مسیریابی هوشمند برای هر تسک.",
+      title: "ماتریس مدل‌ها و روتر",
+      subtitle: "تخصیص مدل به وظایف و فال‌بک‌ها",
       href: "/admin/settings/models",
       icon: Server,
-      accentColor: "from-emerald-500/20 to-teal-500/20 text-emerald-500 border-emerald-500/30",
-      badgeColor: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900",
-      badgeText: `${stats.modelConfigsCount} نگاشت تسک / ${stats.activeProvidersCount} ارائه‌دهنده`,
-      actionLabel: "پیکربندی مدل‌ها و ارائه‌دهنده‌ها",
+      badge: `${stats.modelConfigsCount} تسک / ${stats.activeProvidersCount} ارائه‌دهنده`,
+      accent: "bg-[#ff647c] text-white",
       highlight: false,
     },
     {
       id: "memory",
-      title: "حافظه برند و پایگاه دانش RAG",
-      description: "مدیریت حقایق سازمان، قوانین نگارش برند، مستندات مرجع و ذخیره‌سازی بردارهای معنایی.",
+      title: "حافظه برند و پایگاه RAG",
+      subtitle: "بانک دانش سازمانی و وکتورها",
       href: "/admin/memory",
       icon: Brain,
-      accentColor: "from-pink-500/20 to-rose-500/20 text-pink-500 border-pink-500/30",
-      badgeColor: "bg-pink-500/10 text-pink-600 dark:text-pink-400 border-pink-200 dark:border-pink-900",
-      badgeText: `${stats.brandMemoriesCount} قطعه دانش برند`,
-      actionLabel: "مدیریت پایگاه دانش و حافظه",
+      badge: `${stats.brandMemoriesCount} قطعه دانش`,
+      accent: "bg-[#0381fe] text-white",
       highlight: false,
     },
     {
       id: "intelligence",
-      title: "هوش و استراتژی سئوی محتوا",
-      description: "تحلیل موضوعات دارای پتانسیل، گراف روابط موجودیت‌ها، نرخ تبدیل و سنجش کیفیت مقالات تولیدی.",
+      title: "هوش و استراتژی سئو",
+      subtitle: "گراف دانش و تحلیل کیفیت محتوا",
       href: "/admin/blog/intelligence",
       icon: TrendingUp,
-      accentColor: "from-indigo-500/20 to-blue-500/20 text-indigo-500 border-indigo-500/30",
-      badgeColor: "bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-200 dark:border-indigo-900",
-      badgeText: "گراف دانش و تحلیل رتبه‌بندی",
-      actionLabel: "مشاهده گزارش‌های استراتژی",
+      badge: "گراف و ممیزی",
+      accent: "bg-[#7122fa] text-white",
       highlight: false,
     },
     {
       id: "mcp",
       title: "سرورها و ابزارهای MCP",
-      description: "یکپارچه‌سازی پروتکل زمینه مدل (Model Context Protocol) برای اتصال ابزارهای اختصاصی و خارجی.",
+      subtitle: "یکپارچه‌سازی پروتکل زمینه مدل",
       href: "/admin/settings/mcp",
       icon: Wrench,
-      accentColor: "from-cyan-500/20 to-sky-500/20 text-cyan-500 border-cyan-500/30",
-      badgeColor: "bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border-cyan-200 dark:border-cyan-900",
-      badgeText: `${stats.activeMcpServersCount} از ${stats.mcpServersCount} سرور فعال`,
-      actionLabel: "مدیریت ابزارهای MCP",
+      badge: `${stats.activeMcpServersCount} از ${stats.mcpServersCount} سرور فعال`,
+      accent: "bg-[#00c9a7] text-white",
       highlight: false,
     },
     {
       id: "chat",
-      title: "دستیار تعاملی هوش مصنوعی",
-      description: "محیط مکالمه چندوجهی، ساخت مستقیم آرتیفکت‌ها، ایده‌پردازی محتوا و مشاوره مستقیم با Agent.",
+      title: "دستیار تعاملی AI Agent",
+      subtitle: "مکالمه زنده و ساخت آرتیفکت‌ها",
       href: "/chat",
       icon: MessageSquare,
-      accentColor: "from-fuchsia-500/20 to-purple-500/20 text-fuchsia-500 border-fuchsia-500/30",
-      badgeColor: "bg-fuchsia-500/10 text-fuchsia-600 dark:text-fuchsia-400 border-fuchsia-200 dark:border-fuchsia-900",
-      badgeText: "دستیار چندمنظوره زنده",
-      actionLabel: "ورود به چت هوش مصنوعی",
+      badge: "دستیار چندمنظوره",
+      accent: "bg-[#ff647c] text-white",
       highlight: false,
     },
   ];
 
-  // 12-Step Pipeline Architecture Blueprint
-  const pipelineSteps = [
-    { key: "editorial_planning", name: "برنامه‌ریزی و استراتژی", icon: Calendar },
-    { key: "search_intent", name: "تحلیل قصد کاربر", icon: TrendingUp },
-    { key: "cannibalization", name: "بررسی هم‌پوشانی", icon: Layers },
-    { key: "research", name: "تحقیق عمیق وب", icon: Zap },
-    { key: "outline", name: "معماری سرفصل‌ها", icon: FileCode2 },
-    { key: "content_expansion", name: "نگارش MDX عمیق", icon: Sparkles },
-    { key: "fact_check", name: "راستی‌آزمایی حقایق", icon: ShieldCheck },
-    { key: "entity_extraction", name: "استخراج گراف دانش", icon: BrainCircuit },
-    { key: "smart_mention", name: "لینک‌سازی هوشمند", icon: Database },
-    { key: "quality_evaluation", name: "ممیزی کیفیت و سئو", icon: Activity },
-    { key: "visual_enhancement", name: "تولید تصویر شاخص", icon: Sliders },
-    { key: "post_action", name: "پیش‌نویس و انتشار", icon: CheckCircle2 },
-  ];
-
   return (
-    <div className="p-3 sm:p-5 md:p-6 lg:p-8 space-y-6 sm:space-y-8 min-h-screen bg-gradient-to-b from-background via-background/95 to-muted/20" dir="rtl">
-      {/* Top Banner & Header */}
-      <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 pb-4 sm:pb-6 border-b border-border/60">
-        <div className="space-y-1.5 min-w-0">
-          <div className="flex items-center gap-2.5 sm:gap-3">
-            <div className="p-2 sm:p-2.5 rounded-2xl bg-gradient-to-tr from-primary/20 via-primary/10 to-violet-500/20 text-primary border border-primary/20 shadow-sm shrink-0">
-              <BrainCircuit className="w-6 h-6 sm:w-7 h-7 animate-pulse" />
+    <div className="p-6 md:p-8 max-w-7xl mx-auto space-y-8 font-sans" dir="rtl">
+      {/* Samsung One UI Style Hero Card */}
+      <div className="rounded-[32px] bg-gradient-to-b from-card to-muted/40 border border-border/80 p-8 shadow-xs space-y-6">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div className="space-y-2">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#0381fe]/10 text-[#0381fe] text-[11px] font-bold tracking-wide">
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Samsung One UI Architecture</span>
             </div>
-            <div className="min-w-0">
-              <h1 className="text-xl sm:text-2xl md:text-3xl font-extrabold tracking-tight bg-gradient-to-l from-foreground via-foreground/90 to-primary bg-clip-text text-transparent truncate">
-                مرکز هوش مصنوعی و خودکارسازی
-              </h1>
-              <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-                مرکز یکپارچه مدیریت مدل‌ها، برنامه‌ریزی خودکار محتوا، استودیو پرامپت‌ها و رصدخانه فرایندها
-              </p>
-            </div>
+            <h1 className="text-3xl font-extrabold tracking-tight text-foreground">
+              مرکز مدیریت هوش مصنوعی جهت
+            </h1>
+            <p className="text-xs text-muted-foreground max-w-xl leading-relaxed">
+              ۸ ماژول هماهنگ، رصدخانه فرایندهای هوشمند و مدیریت خط لوله‌های خودکارسازی در یک نگاه متمرکز.
+            </p>
+          </div>
+
+          <div className="flex items-center gap-3 shrink-0">
+            <button
+              onClick={handleRefresh}
+              disabled={isRefreshing}
+              className="p-3 rounded-[20px] bg-muted hover:bg-muted/80 text-muted-foreground transition border border-border"
+              title="بروزرسانی داده‌ها"
+            >
+              <RefreshCw className={`w-4 h-4 ${isRefreshing ? "animate-spin" : ""}`} />
+            </button>
+            <Link href="/admin/planner">
+              <button className="px-6 py-3 rounded-[24px] bg-[#0381fe] hover:bg-[#006bd1] text-white text-xs font-bold shadow-xs transition flex items-center gap-2">
+                <Calendar className="w-4 h-4" />
+                <span>پلنر محتوا</span>
+              </button>
+            </Link>
+            <Link href="/chat">
+              <button className="px-5 py-3 rounded-[24px] bg-muted hover:bg-muted/80 text-foreground text-xs font-bold border border-border transition flex items-center gap-2">
+                <MessageSquare className="w-4 h-4" />
+                <span>گفتگو با ایجنت</span>
+              </button>
+            </Link>
           </div>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap w-full lg:w-auto shrink-0">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleRefresh}
-            disabled={isRefreshing}
-            className="gap-2 h-9 text-xs"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? "animate-spin" : ""}`} />
-            تازه‌سازی وضعیت
-          </Button>
-
-          <Link href="/admin/planner">
-            <Button size="sm" variant="secondary" className="gap-2 h-9 text-xs">
-              <Plus className="w-3.5 h-3.5" />
-              تولید محتوای جدید
-            </Button>
-          </Link>
-
-          <Link href="/chat">
-            <Button size="sm" className="gap-2 h-9 text-xs shadow-md shadow-primary/20 bg-gradient-to-l from-primary to-violet-600 hover:from-primary/90 hover:to-violet-700">
-              <Bot className="w-4 h-4" />
-              دستیار چت زنده
-            </Button>
-          </Link>
+        {/* Samsung Large Curved Status Bar */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 pt-4 border-t border-border/50">
+          {[
+            {
+              label: "نرخ اجرای موفق",
+              val: `${stats.successRate}%`,
+              icon: Activity,
+              color: "text-[#00c9a7]",
+              sub: `${stats.succeededRuns} از ${stats.totalRuns} اجرا`,
+            },
+            {
+              label: "حجم مصرف توکن‌ها",
+              val: stats.totalTokens > 1000000 ? `${(stats.totalTokens / 1000000).toFixed(1)}M` : stats.totalTokens.toLocaleString("fa-IR"),
+              icon: Cpu,
+              color: "text-[#0381fe]",
+              sub: `هزینه: ~$${stats.totalEstimatedCost.toFixed(2)}`,
+            },
+            {
+              label: "وظایف در صف پلنر",
+              val: `${stats.scheduledPostsCount} وظیفه`,
+              icon: Zap,
+              color: "text-[#ff647c]",
+              sub: `${stats.scheduledGeneratingCount} در حال پردازش`,
+            },
+            {
+              label: "موتورهای متصل",
+              val: `${stats.activeProvidersCount} ارائه‌دهنده`,
+              icon: Server,
+              color: "text-[#7122fa]",
+              sub: `${stats.modelConfigsCount} تسک فعال`,
+            },
+          ].map((item, i) => {
+            const Icon = item.icon;
+            return (
+              <div key={i} className="p-4 rounded-[22px] bg-background border border-border/50 space-y-1">
+                <div className="flex items-center gap-2">
+                  <Icon className={`w-4 h-4 ${item.color}`} />
+                  <span className="text-[11px] text-muted-foreground font-medium">{item.label}</span>
+                </div>
+                <div className="text-xl font-bold tracking-tight text-foreground">{item.val}</div>
+                <span className="text-[10px] text-muted-foreground block">{item.sub}</span>
+              </div>
+            );
+          })}
         </div>
       </div>
 
-
-      {/* AI Subsystems & Modules Grid */}
+      {/* 8 Samsung Squircle Cards (One UI Grid) */}
       <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-lg font-bold tracking-tight flex items-center gap-2">
-              <Sparkles className="w-5 h-5 text-primary" />
-              ماژول‌ها و ابزارهای هوش مصنوعی
-            </h2>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              دسترسی یکپارچه به تمامی بخش‌های تخصصی، تنظیمات و اتوماسیون‌های هوش مصنوعی
-            </p>
-          </div>
+        <div className="flex items-center justify-between px-2">
+          <h2 className="text-base font-bold text-foreground">ماژول‌های ۸ گانه اکوسیستم هوش مصنوعی</h2>
+          <span className="text-xs text-muted-foreground">جهت مدیریت و اجرای ابزارها کلیک کنید</span>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          {aiModules.map((module) => {
-            const Icon = module.icon;
+          {modules.map((item) => {
+            const Icon = item.icon;
             return (
-              <Link key={module.id} href={module.href} className="group">
-                <Card className={`h-full flex flex-col justify-between border-border/70 bg-card/60 backdrop-blur-sm hover:bg-card hover:border-primary/50 hover:shadow-lg transition-all duration-300 ${module.highlight ? "ring-1 ring-primary/40 border-primary/40 bg-primary/5" : ""}`}>
-                  <CardHeader className="p-5 pb-3">
-                    <div className="flex items-start justify-between gap-3 mb-2">
-                      <div className={`p-2.5 rounded-2xl bg-gradient-to-tr ${module.accentColor} border transition-transform duration-300 group-hover:scale-110`}>
+              <Link key={item.id} href={item.href} className="group block h-full">
+                <div className={`h-full rounded-[28px] bg-card border border-border/70 p-6 shadow-xs hover:shadow-md hover:border-[#0381fe]/60 transition duration-200 flex flex-col justify-between space-y-5 ${item.highlight ? "ring-2 ring-[#0381fe]/30" : ""}`}>
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between">
+                      <div className={`p-3.5 rounded-[20px] ${item.accent} shadow-xs`}>
                         <Icon className="w-5 h-5" />
                       </div>
-                      <Badge variant="outline" className={`text-[11px] px-2 py-0.5 font-medium ${module.badgeColor}`}>
-                        {module.badgeText}
-                      </Badge>
+                      <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-muted text-foreground border border-border/60">
+                        {item.badge}
+                      </span>
                     </div>
-                    <CardTitle className="text-sm font-bold group-hover:text-primary transition-colors">
-                      {module.title}
-                    </CardTitle>
-                    <CardDescription className="text-xs line-clamp-2 mt-1 leading-relaxed text-muted-foreground">
-                      {module.description}
-                    </CardDescription>
-                  </CardHeader>
 
-                  <CardContent className="p-5 pt-0">
-                    <div className="pt-3 border-t border-border/40 flex items-center justify-between text-xs font-semibold text-primary group-hover:underline">
-                      <span>{module.actionLabel}</span>
-                      <ChevronLeft className="w-4 h-4 transition-transform group-hover:-translate-x-1" />
+                    <div className="space-y-1">
+                      <h3 className="text-base font-bold text-foreground group-hover:text-[#0381fe] transition">
+                        {item.title}
+                      </h3>
+                      <p className="text-xs text-muted-foreground leading-relaxed">
+                        {item.subtitle}
+                      </p>
                     </div>
-                  </CardContent>
-                </Card>
+                  </div>
+
+                  <div className="pt-3 border-t border-border/40 flex items-center justify-between text-xs font-bold text-[#0381fe]">
+                    <span>ورود به ماژول</span>
+                    <ChevronLeft className="w-4 h-4 transform group-hover:-translate-x-1 transition" />
+                  </div>
+                </div>
               </Link>
             );
           })}
         </div>
       </div>
 
-      {/* 12-Step Automated Pipeline Visualization */}
-      <Card className="border-border/60 bg-card/40 backdrop-blur-sm overflow-hidden">
-        <CardHeader className="p-5 pb-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <div className="p-1.5 rounded-lg bg-primary/10 text-primary">
-                <Layers className="w-4 h-4" />
-              </div>
-              <div>
-                <CardTitle className="text-sm font-bold">معماری خط لوله ۱۲ گانه تولید هوشمند محتوا</CardTitle>
-                <CardDescription className="text-xs">جریان اجرای خودکار از استراتژی تا نگارش عمیق MDX و ممیزی سئو</CardDescription>
-              </div>
-            </div>
-            <Link href="/admin/presets">
-              <Button variant="ghost" size="sm" className="text-xs gap-1.5 h-8">
-                پیکربندی پرامپت گام‌ها
-                <ArrowLeft className="w-3.5 h-3.5" />
-              </Button>
-            </Link>
-          </div>
-        </CardHeader>
-        <CardContent className="p-5 pt-2">
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2.5">
-            {pipelineSteps.map((step, idx) => {
-              const StepIcon = step.icon;
-              return (
-                <div
-                  key={step.key}
-                  className="p-2.5 rounded-xl bg-background/80 border border-border/60 hover:border-primary/40 transition-colors flex items-center gap-2.5 text-right"
-                >
-                  <div className="w-6 h-6 rounded-lg bg-muted flex items-center justify-center text-[11px] font-mono font-bold text-muted-foreground shrink-0">
-                    {idx + 1}
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-xs font-semibold truncate text-foreground">{step.name}</p>
-                    <p className="text-[10px] font-mono text-muted-foreground truncate">{step.key}</p>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Recent AI Runs & Activity Feed */}
-      <div className="space-y-4">
+      {/* Recent Telemetry & Active Runs */}
+      <div className="rounded-[28px] bg-card border border-border/70 p-6 space-y-5 shadow-xs">
         <div className="flex items-center justify-between">
           <div>
-            <h2 className="text-lg font-bold tracking-tight flex items-center gap-2">
-              <Activity className="w-5 h-5 text-amber-500" />
-              آخرین فرایندهای پردازش و اجرای هوش مصنوعی
-            </h2>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              وضعیت آخرین چرخه‌های تولید، زمان اجرا و هزینه‌های تخمینی
-            </p>
+            <h3 className="text-base font-bold text-foreground">آخرین فرایندهای پردازش‌شده هوش مصنوعی</h3>
+            <p className="text-xs text-muted-foreground">وضعیت زنده اجراها، مراحل ۱۲ گانه و جزئیات توکن‌ها</p>
           </div>
           <Link href="/admin/ai/runs">
-            <Button variant="outline" size="sm" className="text-xs gap-1.5 h-8">
-              مشاهده همه لاگ‌ها
-              <ExternalLink className="w-3.5 h-3.5" />
-            </Button>
+            <button className="px-4 py-2 rounded-full bg-muted hover:bg-muted/80 text-foreground text-xs font-semibold border border-border transition flex items-center gap-1.5">
+              <span>مشاهده تمام فرایندها</span>
+              <ArrowUpRight className="w-3.5 h-3.5" />
+            </button>
           </Link>
         </div>
 
         {recentRuns.length === 0 ? (
-          <Card className="p-8 text-center bg-card/40 border-dashed">
-            <Bot className="w-10 h-10 text-muted-foreground mx-auto mb-2 opacity-50" />
-            <p className="text-sm font-semibold text-muted-foreground">تاکنون هیچ فرایندی ثبت نشده است</p>
-            <p className="text-xs text-muted-foreground mt-1">با ایجاد وظیفه در پلنر، چرخه‌های هوش مصنوعی فعال خواهند شد.</p>
-            <Link href="/admin/planner" className="inline-block mt-4">
-              <Button size="sm" variant="secondary" className="text-xs gap-1.5">
-                <Plus className="w-3.5 h-3.5" />
-                ایجاد اولین وظیفه محتوایی
-              </Button>
-            </Link>
-          </Card>
+          <div className="p-8 text-center text-xs text-muted-foreground border border-dashed rounded-[20px]">
+            هنوز فرایندی ثبت نشده است. از پلنر یا اجرای خودکار برای شروع استفاده نمایید.
+          </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
-            {recentRuns.map((run) => (
-              <Link key={run.id} href={`/admin/ai/runs/${run.id}`} className="group">
-                <Card className="p-4 bg-card/60 backdrop-blur-sm border-border/60 hover:border-primary/40 hover:shadow-md transition-all duration-200">
-                  <div className="flex items-start justify-between gap-2 mb-2">
-                    <div className="min-w-0">
-                      <p className="text-xs font-bold truncate group-hover:text-primary transition-colors">
-                        {run.topic}
-                      </p>
-                      <p className="text-[11px] text-muted-foreground font-mono truncate mt-0.5">
-                        کد رهگیری: {run.id.slice(0, 8)}...
-                      </p>
-                    </div>
-                    {run.status === "SUCCEEDED" && (
-                      <Badge variant="outline" className="text-[10px] bg-emerald-500/10 text-emerald-600 border-emerald-200 shrink-0">
-                        تکمیل شد
-                      </Badge>
-                    )}
-                    {run.status === "RUNNING" && (
-                      <Badge variant="outline" className="text-[10px] bg-amber-500/10 text-amber-600 border-amber-200 animate-pulse shrink-0">
-                        در حال اجرا
-                      </Badge>
-                    )}
-                    {run.status === "FAILED" && (
-                      <Badge variant="outline" className="text-[10px] bg-rose-500/10 text-rose-600 border-rose-200 shrink-0">
-                        خطا
-                      </Badge>
-                    )}
-                    {run.status === "QUEUED" && (
-                      <Badge variant="outline" className="text-[10px] bg-blue-500/10 text-blue-600 border-blue-200 shrink-0">
-                        در صف
-                      </Badge>
-                    )}
+          <div className="divide-y divide-border/60 border border-border/60 rounded-[20px] overflow-hidden">
+            {recentRuns.slice(0, 5).map((run) => (
+              <div key={run.id} className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:bg-muted/30 transition">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <span className="font-bold text-sm text-foreground">{run.topic}</span>
+                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                      run.status === "SUCCEEDED"
+                        ? "bg-[#00c9a7]/10 text-[#00c9a7]"
+                        : run.status === "RUNNING"
+                        ? "bg-[#0381fe]/10 text-[#0381fe] animate-pulse"
+                        : "bg-[#ff647c]/10 text-[#ff647c]"
+                    }`}>
+                      {run.status === "SUCCEEDED" ? "موفق" : run.status === "RUNNING" ? "در حال اجرا" : "ناموفق"}
+                    </span>
                   </div>
+                  <p className="text-xs text-muted-foreground font-mono">
+                    {run.type} • {run.inputTokens + run.outputTokens} توکن • ${(run.totalCost || 0).toFixed(4)}
+                  </p>
+                </div>
 
-                  <div className="space-y-1.5 my-3">
-                    <div className="flex justify-between text-[11px] text-muted-foreground">
-                      <span>پیشرفت گام‌ها:</span>
-                      <span className="font-mono">{run.progressPercent}%</span>
+                <div className="flex items-center gap-3 shrink-0">
+                  {run.status === "RUNNING" && (
+                    <div className="w-24 h-2 rounded-full bg-muted overflow-hidden">
+                      <div className="h-full bg-[#0381fe] rounded-full" style={{ width: `${run.progressPercent}%` }} />
                     </div>
-                    <Progress value={run.progressPercent} className="h-1 bg-muted" />
-                  </div>
-
-                  <div className="pt-2 border-t border-border/40 flex items-center justify-between text-[11px] text-muted-foreground font-mono">
-                    <span>{new Date(run.createdAt).toLocaleDateString("fa-IR")}</span>
-                    <span>{run.inputTokens + run.outputTokens > 0 ? `${(run.inputTokens + run.outputTokens).toLocaleString("fa-IR")} توکن` : "—"}</span>
-                  </div>
-                </Card>
-              </Link>
+                  )}
+                  <Link href={`/admin/ai/runs/${run.id}`}>
+                    <button className="px-3 py-1.5 rounded-full bg-muted hover:bg-muted/80 text-foreground text-xs font-semibold transition">
+                      جزئیات
+                    </button>
+                  </Link>
+                </div>
+              </div>
             ))}
           </div>
         )}
