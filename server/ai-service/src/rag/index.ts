@@ -1,0 +1,136 @@
+import pg from 'pg';
+import { OpenAI } from 'openai';
+
+const { Pool } = pg;
+
+export interface KnowledgeChunk {
+  id: string;
+  sourceType: 'course' | 'chapter' | 'lesson' | 'article' | 'custom';
+  sourceId: string;
+  title: string;
+  content: string;
+  similarity?: number;
+  metadata?: Record<string, any>;
+}
+
+export class RagEngine {
+  private pool: pg.Pool;
+  private openai: OpenAI;
+  private embeddingModel: string;
+
+  constructor() {
+    this.pool = new Pool({
+      connectionString: process.env.DATABASE_URL || 'postgresql://postgres:postgres@localhost:5432/jahat',
+      max: 10,
+    });
+    this.openai = new OpenAI({
+      apiKey: process.env.OPENAI_API_KEY || '',
+      baseURL: process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1',
+    });
+    this.embeddingModel = process.env.EMBEDDING_MODEL || 'text-embedding-3-small';
+  }
+
+  /**
+   * Generate vector embedding for text
+   */
+  public async generateEmbedding(text: string): Promise<number[]> {
+    const cleanText = text.replace(/\n+/g, ' ').trim();
+    if (!cleanText) {
+      return new Array(1536).fill(0);
+    }
+    const response = await this.openai.embeddings.create({
+      model: this.embeddingModel,
+      input: cleanText,
+    });
+    return response.data[0].embedding;
+  }
+
+  /**
+   * Semantic vector search across course transcripts and knowledge chunks
+   */
+  public async search(
+    query: string,
+    options: {
+      limit?: number;
+      minSimilarity?: number;
+      courseId?: string;
+      lessonId?: string;
+    } = {}
+  ): Promise<KnowledgeChunk[]> {
+    const { limit = 5, minSimilarity = 0.5, lessonId } = options;
+    const queryVector = await this.generateEmbedding(query);
+    const vectorString = `[${queryVector.join(',')}]`;
+
+    try {
+      // Query CourseLessonTranscript embeddings with pgvector cosine distance
+      let querySql = `
+        SELECT 
+          t.id,
+          'lesson' AS "sourceType",
+          t."lessonId" AS "sourceId",
+          l.title AS title,
+          t.text AS content,
+          1 - (t.embedding <=> $1::vector) AS similarity,
+          json_build_object('startSecond', t."startSecond", 'endSecond', t."endSecond") AS metadata
+        FROM "CourseLessonTranscript" t
+        JOIN "CourseLesson" l ON t."lessonId" = l.id
+        WHERE t.embedding IS NOT NULL
+      `;
+
+      const params: any[] = [vectorString];
+
+      if (lessonId) {
+        params.push(lessonId);
+        querySql += ` AND t."lessonId" = $${params.length}`;
+      }
+
+      querySql += `
+        AND 1 - (t.embedding <=> $1::vector) >= ${minSimilarity}
+        ORDER BY t.embedding <=> $1::vector ASC
+        LIMIT ${limit};
+      `;
+
+      const { rows } = await this.pool.query(querySql, params);
+
+      return rows.map((r) => ({
+        id: r.id,
+        sourceType: r.sourceType,
+        sourceId: r.sourceId,
+        title: r.title,
+        content: r.content,
+        similarity: parseFloat(r.similarity),
+        metadata: r.metadata,
+      }));
+    } catch (err: any) {
+      console.error('[RAG] Error querying vector database:', err?.message || err);
+      return [];
+    }
+  }
+
+  /**
+   * Store transcript / chunk with embedding
+   */
+  public async storeLessonChunk(
+    lessonId: string,
+    text: string,
+    startSecond: number = 0,
+    endSecond?: number
+  ): Promise<void> {
+    const embedding = await this.generateEmbedding(text);
+    const vectorString = `[${embedding.join(',')}]`;
+
+    await this.pool.query(
+      `
+      INSERT INTO "CourseLessonTranscript" ("id", "lessonId", "text", "startSecond", "endSecond", "embedding", "createdAt")
+      VALUES (gen_random_uuid(), $1, $2, $3, $4, $5::vector, NOW())
+      `,
+      [lessonId, text, startSecond, endSecond || null, vectorString]
+    );
+  }
+
+  public async close() {
+    await this.pool.end();
+  }
+}
+
+export const ragEngine = new RagEngine();
