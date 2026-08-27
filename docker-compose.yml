@@ -2,25 +2,77 @@ services:
   web:
     build:
       context: .
-      dockerfile: Dockerfile.dev
+      dockerfile: apps/web/Dockerfile
     container_name: jahat-web
     restart: always
     ports:
       - "3000:3000"
     environment:
-      - NODE_ENV=development
+      - NODE_ENV=production
       - PORT=3000
-      - DATABASE_URL=postgresql://postgres:postgres@postgres:5432/jahat
+      - CORE_API_URL=http://core-api:4000
+      - AI_API_URL=http://ai-service:5000
     env_file:
       - .env
-    volumes:
-      - .:/app
-      - /app/node_modules
-      - /app/.next
+    depends_on:
+      core-api:
+        condition: service_healthy
+      ai-service:
+        condition: service_healthy
+
+  core-api:
+    build:
+      context: .
+      dockerfile: server/core-api/Dockerfile
+    container_name: jahat-core-api
+    restart: always
+    ports:
+      - "4000:4000"
+    environment:
+      - NODE_ENV=production
+      - PORT=4000
+      - DATABASE_URL=postgresql://postgres:postgres_password@postgres:5432/jahat?schema=public
+      - REDIS_URL=redis://redis:6379
+    env_file:
+      - .env
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:4000/api/v1/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
     depends_on:
       postgres:
         condition: service_healthy
       redis:
+        condition: service_healthy
+
+  ai-service:
+    build:
+      context: .
+      dockerfile: server/ai-service/Dockerfile
+    container_name: jahat-ai-service
+    restart: always
+    ports:
+      - "5000:5000"
+    environment:
+      - NODE_ENV=production
+      - PORT=5000
+      - DATABASE_URL=postgresql://postgres:postgres_password@postgres:5432/jahat?schema=public
+      - REDIS_URL=redis://redis:6379
+      - CORE_API_URL=http://core-api:4000
+    env_file:
+      - .env
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:5000/ai/v1/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      core-api:
         condition: service_healthy
 
   postgres:
@@ -29,15 +81,15 @@ services:
     restart: always
     environment:
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_PASSWORD: postgres_password
       POSTGRES_DB: jahat
     ports:
       - "5432:5432"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - pgdata:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d jahat"]
-      interval: 10s
+      interval: 5s
       timeout: 5s
       retries: 5
 
@@ -45,14 +97,13 @@ services:
     image: redis:7-alpine
     container_name: jahat-redis
     restart: always
-    command: redis-server --appendonly yes
     ports:
       - "6379:6379"
     volumes:
-      - redis_data:/data
+      - redisdata:/data
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
-      interval: 10s
+      interval: 5s
       timeout: 5s
       retries: 5
 
@@ -60,22 +111,22 @@ services:
     image: minio/minio:latest
     container_name: jahat-minio
     restart: always
-    command: server /data --console-address ":9001"
     environment:
       MINIO_ROOT_USER: minioadmin
       MINIO_ROOT_PASSWORD: minioadminpassword
+    command: server /data --console-address ":9001"
     ports:
       - "9000:9000"
       - "9001:9001"
     volumes:
-      - minio_data:/data
+      - miniodata:/data
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
-      interval: 15s
-      timeout: 10s
+      interval: 10s
+      timeout: 5s
       retries: 5
 
 volumes:
-  postgres_data:
-  redis_data:
-  minio_data:
+  pgdata:
+  redisdata:
+  miniodata:
