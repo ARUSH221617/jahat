@@ -12,7 +12,6 @@ import {
   Check,
   X,
   Sparkles,
-  Info,
   Layers,
   LayoutGrid,
   Table as TableIcon,
@@ -25,18 +24,10 @@ import {
   AlertTriangle,
   Lock,
   ArrowRight,
+  ChevronLeft,
 } from "lucide-react";
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -49,6 +40,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import type { PermissionKey, PermissionMap } from "@/lib/permissions";
+import { cn } from "@/lib/utils";
 
 interface PermissionItem {
   key: PermissionKey;
@@ -64,7 +56,7 @@ interface PermissionCategory {
   description: string;
   icon: React.ComponentType<{ className?: string }>;
   accentColor: string;
-  bgLight: string;
+  accentBg: string;
   permissions: PermissionItem[];
 }
 
@@ -74,8 +66,8 @@ const CATEGORIES: PermissionCategory[] = [
     title: "مدیریت مقالات و انتشار محتوا",
     description: "کنترل کامل چرخه حیات مقالات وبلاگ، رسانه‌ها و گردش کار بازبینی",
     icon: FileText,
-    accentColor: "text-blue-500",
-    bgLight: "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-200 dark:border-blue-900/50",
+    accentColor: "text-[#0381fe]",
+    accentBg: "bg-[#0381fe]/10 border-[#0381fe]/20",
     permissions: [
       {
         key: "blog.create",
@@ -153,8 +145,8 @@ const CATEGORIES: PermissionCategory[] = [
     title: "دوره‌ها و محصولات آموزشی",
     description: "اختیارات مربوط به دوره‌های آموزشی، کتاب‌ها، پادکست‌ها و فروشگاه",
     icon: GraduationCap,
-    accentColor: "text-emerald-500",
-    bgLight: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900/50",
+    accentColor: "text-[#00c9a7]",
+    accentBg: "bg-[#00c9a7]/10 border-[#00c9a7]/20",
     permissions: [
       {
         key: "courses.access",
@@ -193,8 +185,8 @@ const CATEGORIES: PermissionCategory[] = [
     title: "کاربران، تراکنش‌ها و امور مالی",
     description: "اطلاعات حساس مالی، فاکتورها و فهرست کاربران سامانه",
     icon: Users,
-    accentColor: "text-violet-500",
-    bgLight: "bg-violet-500/10 text-violet-600 dark:text-violet-400 border-violet-200 dark:border-violet-900/50",
+    accentColor: "text-[#7122fa]",
+    accentBg: "bg-[#7122fa]/10 border-[#7122fa]/20",
     permissions: [
       {
         key: "transactions.access",
@@ -215,8 +207,8 @@ const CATEGORIES: PermissionCategory[] = [
     title: "سیستم، پیام‌ها و تنظیمات کلان",
     description: "ارسال اعلان‌ها، پیام‌های دریافتی، نظرات و پیکربندی‌های اصلی",
     icon: Sliders,
-    accentColor: "text-amber-500",
-    bgLight: "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-200 dark:border-amber-900/50",
+    accentColor: "text-[#ffa100]",
+    accentBg: "bg-[#ffa100]/10 border-[#ffa100]/20",
     permissions: [
       {
         key: "notifications.access",
@@ -252,30 +244,30 @@ const ROLES_INFO = [
     title: "مدیر ارشد سامانه",
     subtitle: "دسترسی نامحدود و سیستمی به تمامی امکانات",
     badge: "سیستمی",
-    badgeVariant: "default" as const,
     editable: false,
-    color: "from-red-500/20 via-primary/10 to-transparent",
-    accent: "text-primary",
+    color: "bg-[#ff647c]/5 border-[#ff647c]/20",
+    accent: "text-[#ff647c]",
+    accentBg: "bg-[#ff647c]/10",
   },
   {
     id: "SUPER_WRITER",
     title: "سوپر نویسنده (سردبیر)",
     subtitle: "اختیار انتشار و تایید مقالات با دسترسی‌های گسترده",
     badge: "قابل ویرایش",
-    badgeVariant: "secondary" as const,
     editable: true,
-    color: "from-blue-500/20 via-blue-500/5 to-transparent",
-    accent: "text-blue-600 dark:text-blue-400",
+    color: "bg-[#0381fe]/5 border-[#0381fe]/20",
+    accent: "text-[#0381fe]",
+    accentBg: "bg-[#0381fe]/10",
   },
   {
     id: "WRITER",
     title: "نویسنده عادی",
     subtitle: "نگارش محتوا با امکان نظارت و تایید قبل از انتشار",
     badge: "قابل ویرایش",
-    badgeVariant: "secondary" as const,
     editable: true,
-    color: "from-emerald-500/20 via-emerald-500/5 to-transparent",
-    accent: "text-emerald-600 dark:text-emerald-400",
+    color: "bg-[#00c9a7]/5 border-[#00c9a7]/20",
+    accent: "text-[#00c9a7]",
+    accentBg: "bg-[#00c9a7]/10",
   },
 ];
 
@@ -295,12 +287,10 @@ export function RolesMatrixClient({
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [viewMode, setViewMode] = useState<"cards" | "table">("cards");
 
-  // Check if there are unsaved changes
   const hasChanges = useMemo(() => {
     return JSON.stringify(permissions) !== JSON.stringify(savedPermissions);
   }, [permissions, savedPermissions]);
 
-  // Count active permissions per role
   const stats = useMemo(() => {
     const totalPerms = CATEGORIES.flatMap((c) => c.permissions).length;
     const calcActive = (role: string) => {
@@ -315,7 +305,6 @@ export function RolesMatrixClient({
     };
   }, [permissions]);
 
-  // Filtered categories and permissions based on search query & selected category
   const filteredCategories = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
 
@@ -369,21 +358,6 @@ export function RolesMatrixClient({
     );
   };
 
-  const handleToggleCategoryForRole = (
-    role: string,
-    categoryPerms: PermissionItem[],
-    grant: boolean
-  ) => {
-    const updatedRolePerms = { ...(permissions[role] || {}) };
-    for (const p of categoryPerms) {
-      updatedRolePerms[p.key] = grant;
-    }
-    setPermissions((prev) => ({
-      ...prev,
-      [role]: updatedRolePerms,
-    }));
-  };
-
   const handleResetToDefaults = () => {
     setPermissions(JSON.parse(JSON.stringify(defaultPermissions)));
     toast.success("ماتریس دسترسی‌ها به تنظیمات پیش‌فرض کارخانه بازنشانی شد.");
@@ -418,80 +392,80 @@ export function RolesMatrixClient({
   };
 
   return (
-    <div className="mx-auto max-w-7xl space-y-8 p-4 font-sans text-right sm:p-6 lg:p-8" dir="rtl">
-      {/* Header Banner */}
-      <section className="relative overflow-hidden rounded-3xl border border-primary/20 bg-gradient-to-bl from-primary/10 via-card to-card p-6 shadow-sm sm:p-8">
-        <div
-          aria-hidden="true"
-          className="absolute -left-20 -top-24 h-64 w-64 rounded-full bg-primary/10 blur-3xl"
-        />
-        <div className="relative flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
-          <div className="max-w-2xl space-y-3">
-            <div className="flex items-center gap-2 text-xs font-semibold text-primary">
+    <div className="p-4 sm:p-6 md:p-8 space-y-8 max-w-7xl mx-auto font-sans text-right" dir="rtl">
+      {/* Samsung One UI Header / Hero Banner */}
+      <section className="rounded-[32px] bg-gradient-to-b from-card to-muted/40 border border-border/80 p-6 sm:p-8 shadow-xs space-y-6">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div className="space-y-2 max-w-2xl">
+            <div className="flex items-center gap-2 text-[11px] font-bold tracking-widest text-[#0381fe] uppercase">
               <Link
                 href="/admin/settings"
-                className="flex items-center gap-1 hover:underline text-muted-foreground hover:text-primary transition-colors"
+                className="hover:underline text-muted-foreground hover:text-[#0381fe] transition"
               >
-                تنظیمات عمومی
-                <ArrowRight className="h-3.5 w-3.5 rotate-180" />
+                تنظیمات سیستم
               </Link>
-              <span>/</span>
-              <span className="flex h-7 items-center gap-1.5 rounded-md bg-primary/10 px-2.5 py-1 text-primary">
-                <ShieldCheck className="h-4 w-4" />
-                کنترل دسترسی نقش‌ها (RBAC)
-              </span>
+              <span>•</span>
+              <span>Galaxy AI Security (RBAC)</span>
             </div>
-            <div>
-              <h1 className="text-2xl font-black tracking-tight text-foreground sm:text-3xl">
-                ماتریس دسترسی نقش‌های نویسندگان
-              </h1>
-              <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                تعیین دقیق و گرانولار اختیارات برای نقش‌های نویسنده عادی (`WRITER`) و سوپر نویسنده (`SUPER_WRITER`) در بخش‌های مختلف پنل مدیریت و محتوا.
-              </p>
-            </div>
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground flex items-center gap-3">
+              <div className="p-2.5 rounded-[18px] bg-[#0381fe]/10 text-[#0381fe]">
+                <ShieldCheck className="w-7 h-7" />
+              </div>
+              ماتریس دسترسی نقش‌های نویسندگان
+            </h1>
+            <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
+              تعیین دقیق اختیارات برای نقش‌های نویسنده عادی (`WRITER`) و سوپر نویسنده (`SUPER_WRITER`) در بخش‌های مختلف پنل مدیریت.
+            </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3 shrink-0">
             <AlertDialog>
               <AlertDialogTrigger asChild>
-                <Button variant="outline" className="gap-2 text-xs h-10">
-                  <RotateCcw className="h-4 w-4 text-muted-foreground" />
-                  بازنشانی به پیش‌فرض
-                </Button>
+                <button
+                  type="button"
+                  className="px-5 py-3 rounded-[24px] bg-card hover:bg-muted border border-border/80 text-foreground text-xs font-bold shadow-xs transition flex items-center gap-2"
+                >
+                  <RotateCcw className="w-4 h-4 text-muted-foreground" />
+                  <span>بازنشانی به پیش‌فرض</span>
+                </button>
               </AlertDialogTrigger>
-              <AlertDialogContent dir="rtl" className="text-right sm:max-w-md">
+              <AlertDialogContent dir="rtl" className="text-right rounded-[28px] border-border/80">
                 <AlertDialogHeader className="text-right sm:text-right">
-                  <div className="mb-2 flex h-11 w-11 items-center justify-center rounded-xl bg-amber-500/10 text-amber-500">
+                  <div className="mb-2 flex h-11 w-11 items-center justify-center rounded-[18px] bg-[#ffa100]/10 text-[#ffa100]">
                     <AlertTriangle className="h-5 w-5" />
                   </div>
-                  <AlertDialogTitle>بازنشانی سطوح دسترسی</AlertDialogTitle>
-                  <AlertDialogDescription>
+                  <AlertDialogTitle className="text-base font-bold">بازنشانی سطوح دسترسی</AlertDialogTitle>
+                  <AlertDialogDescription className="text-xs text-muted-foreground leading-relaxed">
                     آیا از بازنشانی کلیه سطوح دسترسی نقش‌ها به تنظیمات استاندارد و اولیه سامانه اطمینان دارید؟
                   </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter className="gap-2 sm:justify-start">
-                  <AlertDialogAction onClick={handleResetToDefaults}>
+                  <AlertDialogAction
+                    onClick={handleResetToDefaults}
+                    className="rounded-[20px] bg-[#ff647c] hover:bg-[#e0536a] text-white text-xs font-bold"
+                  >
                     بله، بازنشانی شود
                   </AlertDialogAction>
-                  <AlertDialogCancel>انصراف</AlertDialogCancel>
+                  <AlertDialogCancel className="rounded-[20px] text-xs font-bold">انصراف</AlertDialogCancel>
                 </AlertDialogFooter>
               </AlertDialogContent>
             </AlertDialog>
 
-            <Button
+            <button
+              type="button"
               onClick={handleSave}
               disabled={isSaving || !hasChanges}
-              className="gap-2 text-xs font-semibold h-10 shadow-md shadow-primary/20"
+              className="px-6 py-3 rounded-[24px] bg-[#0381fe] hover:bg-[#006bd1] disabled:opacity-50 text-white text-xs font-bold shadow-xs transition flex items-center gap-2"
             >
-              <Save className="h-4 w-4" />
-              {isSaving ? "در حال ذخیره‌سازی..." : "ذخیره تغییرات ماتریس"}
-            </Button>
+              <Save className="w-4 h-4" />
+              <span>{isSaving ? "در حال ذخیره‌سازی..." : "ذخیره تغییرات ماتریس"}</span>
+            </button>
           </div>
         </div>
       </section>
 
       {/* Role Summary KPI Cards */}
-      <section className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <section className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6">
         {ROLES_INFO.map((role) => {
           const activeCount =
             role.id === "ADMIN"
@@ -502,303 +476,294 @@ export function RolesMatrixClient({
           const percentage = Math.round((activeCount / stats.total) * 100);
 
           return (
-            <Card
+            <div
               key={role.id}
-              className={`relative overflow-hidden border-border/70 bg-gradient-to-b ${role.color} transition-all`}
+              className={`rounded-[28px] border p-6 shadow-xs ${role.color} flex flex-col justify-between space-y-4`}
             >
-              <CardContent className="p-5">
+              <div>
                 <div className="flex items-start justify-between">
-                  <div>
+                  <div className="space-y-1">
                     <div className="flex items-center gap-2">
-                      <h2 className="font-bold text-foreground">{role.title}</h2>
-                      <Badge variant={role.badgeVariant} className="text-[10px] px-1.5 py-0.5">
+                      <h2 className="font-bold text-base text-foreground">{role.title}</h2>
+                      <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-background/80 border border-border/60">
                         {role.badge}
-                      </Badge>
+                      </span>
                     </div>
-                    <p className="mt-1 text-xs text-muted-foreground line-clamp-1">
+                    <p className="text-xs text-muted-foreground line-clamp-1">
                       {role.subtitle}
                     </p>
                   </div>
-                  <div
-                    className={`flex h-9 w-9 items-center justify-center rounded-xl bg-background/80 shadow-sm ring-1 ring-border/50 ${role.accent}`}
-                  >
+                  <div className={`p-3 rounded-[20px] ${role.accentBg} ${role.accent} shadow-xs`}>
                     {role.id === "ADMIN" ? (
-                      <Lock className="h-4 w-4" />
+                      <Lock className="w-5 h-5" />
                     ) : (
-                      <Shield className="h-4 w-4" />
+                      <Shield className="w-5 h-5" />
                     )}
                   </div>
                 </div>
 
                 <div className="mt-4 flex items-end justify-between">
                   <div>
-                    <span className="text-2xl font-black">{activeCount.toLocaleString("fa-IR")}</span>
-                    <span className="mr-1 text-xs text-muted-foreground">
+                    <span className="text-2xl font-black text-foreground">{activeCount.toLocaleString("fa-IR")}</span>
+                    <span className="mr-1.5 text-xs text-muted-foreground">
                       از {stats.total.toLocaleString("fa-IR")} مجوز فعال
                     </span>
                   </div>
-                  <Badge variant="outline" className="font-mono text-xs">
+                  <span className="text-xs font-bold font-mono px-2 py-0.5 rounded-full bg-background/80 border border-border/60 text-foreground">
                     {percentage.toLocaleString("fa-IR")}%
-                  </Badge>
+                  </span>
                 </div>
+              </div>
 
-                {role.editable && (
-                  <div className="mt-4 flex items-center gap-2 border-t border-border/50 pt-3">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="h-7 text-[11px] gap-1 px-2 text-muted-foreground hover:text-foreground"
-                      onClick={() => handleGrantAllRole(role.id, true)}
-                    >
-                      <CheckCheck className="h-3.5 w-3.5 text-emerald-500" />
-                      فعال‌سازی همه
-                    </Button>
-                    <span className="text-border">|</span>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="h-7 text-[11px] gap-1 px-2 text-muted-foreground hover:text-destructive"
-                      onClick={() => handleGrantAllRole(role.id, false)}
-                    >
-                      <XCircle className="h-3.5 w-3.5 text-destructive" />
-                      سلب همه
-                    </Button>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
+              {role.editable && (
+                <div className="pt-3 border-t border-border/40 flex items-center gap-2">
+                  <button
+                    type="button"
+                    className="px-3 py-1.5 rounded-[16px] bg-background/80 hover:bg-background border border-border/60 text-[11px] font-bold text-[#00c9a7] flex items-center gap-1.5 transition"
+                    onClick={() => handleGrantAllRole(role.id, true)}
+                  >
+                    <CheckCheck className="w-3.5 h-3.5" />
+                    فعال‌سازی همه
+                  </button>
+                  <button
+                    type="button"
+                    className="px-3 py-1.5 rounded-[16px] bg-background/80 hover:bg-background border border-border/60 text-[11px] font-bold text-[#ff647c] flex items-center gap-1.5 transition"
+                    onClick={() => handleGrantAllRole(role.id, false)}
+                  >
+                    <XCircle className="w-3.5 h-3.5" />
+                    سلب همه
+                  </button>
+                </div>
+              )}
+            </div>
           );
         })}
       </section>
 
       {/* Filter and Search Toolbar */}
-      <section className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between rounded-2xl border border-border/60 bg-card p-4 shadow-sm">
+      <section className="rounded-[28px] bg-card border border-border/70 p-4 sm:p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="relative flex-1 max-w-md">
-          <Search className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
+          <Search className="absolute right-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+          <input
+            type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="جستجوی عنوان دسترسی، کلیدواژه یا شناسه..."
-            className="pr-9 text-xs"
+            className="w-full pr-10 pl-8 p-3 rounded-[20px] bg-muted/30 border border-border/70 focus:border-[#0381fe] focus:ring-1 focus:ring-[#0381fe] text-xs outline-none transition"
           />
           {searchQuery && (
             <button
               onClick={() => setSearchQuery("")}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground hover:text-foreground"
+              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
             >
-              <X className="h-3.5 w-3.5" />
+              <X className="w-3.5 h-3.5" />
             </button>
           )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           {/* Category Filter Pills */}
-          <div className="flex flex-wrap items-center gap-1.5 rounded-xl bg-muted/40 p-1 border border-border/50">
-            <Button
-              variant={selectedCategory === "all" ? "secondary" : "ghost"}
-              size="sm"
-              className="h-8 text-xs px-2.5"
+          <div className="flex flex-wrap items-center gap-1.5 rounded-[22px] bg-muted/40 p-1 border border-border/50">
+            <button
+              type="button"
+              className={cn(
+                "px-3.5 py-1.5 rounded-[18px] text-xs font-bold transition",
+                selectedCategory === "all"
+                  ? "bg-[#0381fe] text-white shadow-xs"
+                  : "text-muted-foreground hover:text-foreground"
+              )}
               onClick={() => setSelectedCategory("all")}
             >
               همه ({CATEGORIES.flatMap((c) => c.permissions).length})
-            </Button>
+            </button>
             {CATEGORIES.map((cat) => (
-              <Button
+              <button
                 key={cat.id}
-                variant={selectedCategory === cat.id ? "secondary" : "ghost"}
-                size="sm"
-                className="h-8 text-xs px-2.5 gap-1.5"
+                type="button"
+                className={cn(
+                  "px-3 py-1.5 rounded-[18px] text-xs font-bold transition flex items-center gap-1.5",
+                  selectedCategory === cat.id
+                    ? "bg-[#0381fe] text-white shadow-xs"
+                    : "text-muted-foreground hover:text-foreground"
+                )}
                 onClick={() => setSelectedCategory(cat.id)}
               >
-                <cat.icon className={`h-3.5 w-3.5 ${cat.accentColor}`} />
-                {cat.title.split(" ")[0]}
-              </Button>
+                <cat.icon className="w-3.5 h-3.5" />
+                <span>{cat.title.split(" ")[0]}</span>
+              </button>
             ))}
           </div>
 
           {/* View Mode Toggle */}
-          <div className="flex items-center rounded-lg bg-muted/50 p-1 border border-border/50">
-            <Button
-              variant={viewMode === "cards" ? "secondary" : "ghost"}
-              size="icon"
-              className="h-8 w-8"
+          <div className="flex items-center rounded-[20px] bg-muted/40 p-1 border border-border/50">
+            <button
+              type="button"
+              className={cn(
+                "p-2 rounded-[16px] transition",
+                viewMode === "cards" ? "bg-card text-[#0381fe] shadow-xs" : "text-muted-foreground hover:text-foreground"
+              )}
               onClick={() => setViewMode("cards")}
               title="نمای کارت‌های دسته‌بندی‌شده"
             >
-              <LayoutGrid className="h-4 w-4" />
-            </Button>
-            <Button
-              variant={viewMode === "table" ? "secondary" : "ghost"}
-              size="icon"
-              className="h-8 w-8"
+              <LayoutGrid className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              className={cn(
+                "p-2 rounded-[16px] transition",
+                viewMode === "table" ? "bg-card text-[#0381fe] shadow-xs" : "text-muted-foreground hover:text-foreground"
+              )}
               onClick={() => setViewMode("table")}
               title="نمای ماتریس جدولی"
             >
-              <TableIcon className="h-4 w-4" />
-            </Button>
+              <TableIcon className="w-4 h-4" />
+            </button>
           </div>
         </div>
       </section>
 
       {/* Main Permissions Content */}
       {filteredCategories.length === 0 ? (
-        <Card className="border-dashed p-12 text-center">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-muted text-muted-foreground">
-            <Search className="h-7 w-7" />
+        <div className="rounded-[28px] bg-card border border-dashed border-border/80 p-12 text-center space-y-3">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-[22px] bg-muted text-muted-foreground">
+            <Search className="w-7 h-7" />
           </div>
-          <h3 className="mt-4 text-base font-bold">هیچ مجوزی یافت نشد</h3>
-          <p className="mt-1 text-xs text-muted-foreground">
+          <h3 className="text-base font-bold text-foreground">هیچ مجوزی یافت نشد</h3>
+          <p className="text-xs text-muted-foreground">
             عبارت جستجو شده با هیچ یک از مجوزهای سامانه مطابقت ندارد.
           </p>
-          <Button
-            variant="outline"
-            size="sm"
-            className="mt-4 text-xs"
+          <button
+            type="button"
+            className="px-4 py-2 rounded-[20px] bg-muted hover:bg-muted/80 text-xs font-bold text-foreground transition"
             onClick={() => {
               setSearchQuery("");
               setSelectedCategory("all");
             }}
           >
             پاکسازی فیلترها
-          </Button>
-        </Card>
+          </button>
+        </div>
       ) : viewMode === "cards" ? (
         <div className="space-y-6">
           {filteredCategories.map((category) => (
-            <Card
+            <div
               key={category.id}
-              className="overflow-hidden border-border/70 shadow-sm transition-all"
+              className="rounded-[28px] bg-card border border-border/70 overflow-hidden shadow-xs"
             >
-              <CardHeader className="bg-muted/30 border-b border-border/50 p-4 sm:px-6">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="flex items-center gap-3">
-                    <div
-                      className={`flex h-10 w-10 items-center justify-center rounded-xl border ${category.bgLight}`}
-                    >
-                      <category.icon className="h-5 w-5" />
-                    </div>
-                    <div>
-                      <CardTitle className="text-base font-bold text-foreground">
-                        {category.title}
-                      </CardTitle>
-                      <CardDescription className="text-xs text-muted-foreground">
-                        {category.description}
-                      </CardDescription>
-                    </div>
+              <div className="bg-muted/20 border-b border-border/40 p-5 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-3.5">
+                  <div className={`p-3 rounded-[20px] ${category.accentBg} ${category.accentColor}`}>
+                    <category.icon className="w-5 h-5" />
                   </div>
-
-                  <div className="flex items-center gap-2 text-xs">
-                    <span className="text-muted-foreground font-medium">
-                      {category.permissions.length.toLocaleString("fa-IR")} مجوز
-                    </span>
+                  <div>
+                    <h3 className="text-base font-bold text-foreground">{category.title}</h3>
+                    <p className="text-xs text-muted-foreground mt-0.5">{category.description}</p>
                   </div>
                 </div>
-              </CardHeader>
 
-              <CardContent className="p-0">
-                <div className="divide-y divide-border/40">
-                  {category.permissions.map((perm) => {
-                    const superWriterChecked = permissions["SUPER_WRITER"]?.[perm.key] ?? false;
-                    const writerChecked = permissions["WRITER"]?.[perm.key] ?? false;
+                <span className="text-xs font-bold px-3 py-1 rounded-full bg-muted/60 text-muted-foreground border border-border/50 self-start sm:self-auto">
+                  {category.permissions.length.toLocaleString("fa-IR")} دسترسی
+                </span>
+              </div>
 
-                    return (
-                      <div
-                        key={perm.key}
-                        className="flex flex-col gap-4 p-4 transition-colors hover:bg-muted/20 sm:flex-row sm:items-center sm:justify-between sm:px-6"
-                      >
-                        <div className="space-y-1 max-w-xl">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-semibold text-sm text-foreground">
-                              {perm.label}
+              <div className="divide-y divide-border/30">
+                {category.permissions.map((perm) => {
+                  const superWriterChecked = permissions["SUPER_WRITER"]?.[perm.key] ?? false;
+                  const writerChecked = permissions["WRITER"]?.[perm.key] ?? false;
+
+                  return (
+                    <div
+                      key={perm.key}
+                      className="p-5 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-muted/10 transition"
+                    >
+                      <div className="space-y-1 max-w-xl">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-bold text-sm text-foreground">{perm.label}</span>
+                          <code className="px-2 py-0.5 rounded-[10px] bg-muted text-[10px] font-mono text-muted-foreground">
+                            {perm.key}
+                          </code>
+                          {perm.badge && (
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#0381fe]/10 text-[#0381fe] border border-[#0381fe]/20">
+                              {perm.badge}
                             </span>
-                            <code className="rounded bg-muted px-1.5 py-0.5 text-[11px] font-mono text-muted-foreground">
-                              {perm.key}
-                            </code>
-                            {perm.badge && (
-                              <Badge variant="outline" className="text-[10px] px-1.5 py-0 bg-primary/5 text-primary border-primary/20">
-                                {perm.badge}
-                              </Badge>
-                            )}
-                            {perm.riskLevel === "high" && (
-                              <Badge variant="destructive" className="text-[10px] px-1.5 py-0">
-                                حساس
-                              </Badge>
-                            )}
-                          </div>
-                          <p className="text-xs text-muted-foreground leading-relaxed">
-                            {perm.description}
-                          </p>
+                          )}
+                          {perm.riskLevel === "high" && (
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#ff647c]/10 text-[#ff647c] border border-[#ff647c]/20">
+                              حساس
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-muted-foreground leading-relaxed">
+                          {perm.description}
+                        </p>
+                      </div>
+
+                      {/* Switches for Roles */}
+                      <div className="flex items-center gap-6 self-end sm:self-center shrink-0">
+                        {/* Super Writer Switch */}
+                        <div className="flex items-center gap-2.5 p-2 px-3 rounded-[18px] bg-muted/20 border border-border/40">
+                          <span className="text-xs font-bold text-[#0381fe]">
+                            سوپر نویسنده:
+                          </span>
+                          <Switch
+                            checked={superWriterChecked}
+                            onCheckedChange={() => togglePermission("SUPER_WRITER", perm.key)}
+                          />
                         </div>
 
-                        {/* Role Switches */}
-                        <div className="flex items-center gap-6 self-end sm:self-center">
-                          {/* Super Writer Switch */}
-                          <div className="flex items-center gap-2.5">
-                            <span className="text-xs font-medium text-blue-600 dark:text-blue-400">
-                              سوپر نویسنده:
-                            </span>
-                            <Switch
-                              checked={superWriterChecked}
-                              onCheckedChange={() => togglePermission("SUPER_WRITER", perm.key)}
-                              aria-label={`دسترسی ${perm.label} برای سوپر نویسنده`}
-                            />
-                          </div>
-
-                          {/* Writer Switch */}
-                          <div className="flex items-center gap-2.5">
-                            <span className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
-                              نویسنده عادی:
-                            </span>
-                            <Switch
-                              checked={writerChecked}
-                              onCheckedChange={() => togglePermission("WRITER", perm.key)}
-                              aria-label={`دسترسی ${perm.label} برای نویسنده عادی`}
-                            />
-                          </div>
+                        {/* Writer Switch */}
+                        <div className="flex items-center gap-2.5 p-2 px-3 rounded-[18px] bg-muted/20 border border-border/40">
+                          <span className="text-xs font-bold text-[#00c9a7]">
+                            نویسنده عادی:
+                          </span>
+                          <Switch
+                            checked={writerChecked}
+                            onCheckedChange={() => togglePermission("WRITER", perm.key)}
+                          />
                         </div>
                       </div>
-                    );
-                  })}
-                </div>
-              </CardContent>
-            </Card>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
           ))}
         </div>
       ) : (
         /* Full Matrix Table View */
-        <Card className="overflow-hidden border-border/70 shadow-sm">
+        <div className="rounded-[28px] bg-card border border-border/70 overflow-hidden shadow-xs">
           <div className="overflow-x-auto">
             <table className="w-full text-sm text-right border-collapse">
               <thead>
-                <tr className="border-b bg-muted/60 text-xs text-muted-foreground">
-                  <th className="p-4 font-semibold w-1/2">بخش و عنوان مجوز</th>
-                  <th className="p-4 font-semibold text-center w-36">
+                <tr className="border-b border-border/50 bg-muted/40 text-xs text-muted-foreground">
+                  <th className="p-4 sm:px-6 font-bold w-1/2">بخش و عنوان دسترسی</th>
+                  <th className="p-4 font-bold text-center w-36">
                     <div className="flex flex-col items-center">
                       <span className="font-bold text-foreground">مدیر کل (ADMIN)</span>
                       <span className="text-[10px] text-muted-foreground">دسترسی پیش‌فرض</span>
                     </div>
                   </th>
-                  <th className="p-4 font-semibold text-center w-36">
+                  <th className="p-4 font-bold text-center w-36">
                     <div className="flex flex-col items-center">
-                      <span className="font-bold text-blue-600 dark:text-blue-400">سوپر نویسنده</span>
+                      <span className="font-bold text-[#0381fe]">سوپر نویسنده</span>
                       <span className="text-[10px] text-muted-foreground">SUPER_WRITER</span>
                     </div>
                   </th>
-                  <th className="p-4 font-semibold text-center w-36">
+                  <th className="p-4 font-bold text-center w-36">
                     <div className="flex flex-col items-center">
-                      <span className="font-bold text-emerald-600 dark:text-emerald-400">نویسنده عادی</span>
+                      <span className="font-bold text-[#00c9a7]">نویسنده عادی</span>
                       <span className="text-[10px] text-muted-foreground">WRITER</span>
                     </div>
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border/40">
+              <tbody className="divide-y divide-border/30">
                 {filteredCategories.map((category) => (
                   <React.Fragment key={category.id}>
-                    <tr className="bg-muted/30">
-                      <td colSpan={4} className="p-3 text-xs font-bold text-foreground">
+                    <tr className="bg-muted/20">
+                      <td colSpan={4} className="p-3.5 sm:px-6 text-xs font-bold text-foreground">
                         <div className="flex items-center gap-2">
-                          <category.icon className={`h-4 w-4 ${category.accentColor}`} />
+                          <category.icon className={`w-4 h-4 ${category.accentColor}`} />
                           <span>{category.title}</span>
                           <span className="text-muted-foreground text-[11px] font-normal">
                             ({category.permissions.length} مورد)
@@ -807,25 +772,25 @@ export function RolesMatrixClient({
                       </td>
                     </tr>
                     {category.permissions.map((perm) => (
-                      <tr key={perm.key} className="hover:bg-muted/10 transition-colors">
-                        <td className="p-4">
+                      <tr key={perm.key} className="hover:bg-muted/10 transition">
+                        <td className="p-4 sm:px-6">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-medium text-foreground">{perm.label}</span>
-                            <code className="text-[10px] font-mono text-muted-foreground">
+                            <span className="font-bold text-foreground text-xs sm:text-sm">{perm.label}</span>
+                            <code className="text-[10px] font-mono text-muted-foreground px-1.5 py-0.5 rounded bg-muted">
                               {perm.key}
                             </code>
                             {perm.badge && (
-                              <Badge variant="outline" className="text-[10px] px-1 py-0">
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#0381fe]/10 text-[#0381fe] border border-[#0381fe]/20">
                                 {perm.badge}
-                              </Badge>
+                              </span>
                             )}
                           </div>
-                          <p className="mt-0.5 text-xs text-muted-foreground">{perm.description}</p>
+                          <p className="mt-1 text-xs text-muted-foreground">{perm.description}</p>
                         </td>
                         <td className="p-4 text-center">
                           <div className="flex justify-center">
-                            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary/10 text-primary">
-                              <Check className="h-3.5 w-3.5" />
+                            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#ff647c]/10 text-[#ff647c]">
+                              <Check className="w-3.5 h-3.5" />
                             </span>
                           </div>
                         </td>
@@ -852,41 +817,39 @@ export function RolesMatrixClient({
               </tbody>
             </table>
           </div>
-        </Card>
+        </div>
       )}
 
       {/* Floating Save Toolbar when changes exist */}
       {hasChanges && (
-        <div className="fixed bottom-4 sm:bottom-6 left-1/2 -translate-x-1/2 z-50 flex flex-col sm:flex-row items-center gap-2 sm:gap-3 rounded-2xl border border-primary/30 bg-card/95 p-3 px-4 sm:px-5 shadow-2xl backdrop-blur-md animate-in slide-in-from-bottom-5 w-[92vw] sm:w-auto max-w-md">
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex flex-col sm:flex-row items-center gap-3 rounded-[24px] border border-[#0381fe]/30 bg-card/95 p-3.5 px-5 shadow-2xl backdrop-blur-md animate-in slide-in-from-bottom-5 w-[92vw] sm:w-auto max-w-md">
           <div className="flex items-center gap-2">
             <span className="relative flex h-2.5 w-2.5 shrink-0">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-primary"></span>
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#0381fe] opacity-75"></span>
+              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#0381fe]"></span>
             </span>
-            <span className="text-xs font-semibold text-foreground text-center sm:text-right">
+            <span className="text-xs font-bold text-foreground text-center sm:text-right">
               تغییرات جدید ذخیره نشده است
             </span>
           </div>
 
           <div className="flex items-center justify-center gap-2 w-full sm:w-auto">
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-8 text-xs flex-1 sm:flex-initial"
+            <button
+              type="button"
+              className="px-4 py-2 rounded-[18px] bg-muted hover:bg-muted/80 text-foreground text-xs font-bold transition flex-1 sm:flex-initial"
               onClick={handleDiscardChanges}
               disabled={isSaving}
             >
-              لغو تغییرات
-            </Button>
-            <Button
-              size="sm"
-              className="h-8 text-xs font-semibold gap-1.5 shadow-md shadow-primary/20 flex-1 sm:flex-initial"
+              لغو
+            </button>
+            <button
+              type="button"
+              className="px-5 py-2 rounded-[18px] bg-[#0381fe] hover:bg-[#006bd1] text-white text-xs font-bold shadow-xs transition flex-1 sm:flex-initial"
               onClick={handleSave}
               disabled={isSaving}
             >
-              <Save className="h-3.5 w-3.5" />
-              {isSaving ? "در حال ذخیره..." : "ذخیره ماتریس"}
-            </Button>
+              {isSaving ? "در حال ذخیره..." : "ذخیره تغییرات"}
+            </button>
           </div>
         </div>
       )}

@@ -2,13 +2,6 @@
 
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
@@ -18,18 +11,16 @@ import {
   Coins,
   CreditCard,
   Save,
-  Shield,
   ShieldCheck,
   MessageSquare,
   Send,
   Bot,
   Database,
-  Cloud,
   Globe,
   Check,
   ChevronsUpDown,
   SlidersHorizontal,
-  ArrowLeft,
+  ChevronLeft,
 } from "lucide-react";
 import Link from "next/link";
 import {
@@ -76,8 +67,7 @@ export default function AdminSettingsPage() {
   const [melipayamakPassword, setMelipayamakPassword] = useState("");
   const [melipayamakApiKey, setMelipayamakApiKey] = useState("");
   const [melipayamakCallerNumber, setMelipayamakCallerNumber] = useState("");
-  const [melipayamakSmsPatternCode, setMelipayamakSmsPatternCode] =
-    useState("");
+  const [melipayamakSmsPatternCode, setMelipayamakSmsPatternCode] = useState("");
 
   // Vercel Blob
   const [blobStoreId, setBlobStoreId] = useState("");
@@ -243,548 +233,604 @@ export default function AdminSettingsPage() {
 
   if (loading) {
     return (
-      <div className="p-4 md:p-6">
-        <div className="mb-8">
-          <h1 className="text-3xl font-bold flex items-center gap-2">
-            <Settings className="h-8 w-8 animate-spin" />
-            تنظیمات
-          </h1>
-          <p className="text-muted-foreground">در حال بارگذاری اطلاعات تنظیمات...</p>
+      <div className="p-6 md:p-10 space-y-6 max-w-7xl mx-auto" dir="rtl">
+        <div className="rounded-[32px] bg-gradient-to-b from-card to-muted/40 border border-border/80 p-8 shadow-xs animate-pulse space-y-4">
+          <div className="h-4 w-32 bg-muted rounded-full" />
+          <div className="h-8 w-64 bg-muted rounded-2xl" />
+          <div className="h-4 w-96 bg-muted rounded-full" />
         </div>
       </div>
     );
   }
 
   return (
-    <div className="p-4 md:p-6 font-sans space-y-8 max-w-6xl mx-auto">
-      {/* Header and Save Button */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b pb-6">
-        <div>
-          <h1 className="text-3xl font-bold flex items-center gap-2">
-            <Settings className="h-8 w-8 text-primary" />
-            تنظیمات عمومی سامانه
-          </h1>
-          <p className="text-muted-foreground mt-1">
-            مدیریت درگاه‌های پرداخت، پیامک، احراز هویت، هوش مصنوعی و فضاهای ذخیره‌سازی
-          </p>
+    <div className="p-4 sm:p-6 md:p-8 space-y-8 max-w-7xl mx-auto font-sans text-right" dir="rtl">
+      {/* Samsung One UI Hero / Header Banner */}
+      <section className="rounded-[32px] bg-gradient-to-b from-card to-muted/40 border border-border/80 p-6 sm:p-8 shadow-xs space-y-6">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div className="space-y-2">
+            <span className="text-[11px] font-bold tracking-widest text-[#0381fe] uppercase">
+              System Settings • Samsung One UI
+            </span>
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground flex items-center gap-3">
+              <div className="p-2.5 rounded-[18px] bg-[#0381fe]/10 text-[#0381fe]">
+                <Settings className="w-7 h-7" />
+              </div>
+              تنظیمات عمومی و سیستمی سامانه
+            </h1>
+            <p className="text-xs sm:text-sm text-muted-foreground max-w-2xl leading-relaxed">
+              پیکربندی جامع درگاه‌های پرداخت، احراز هویت پیامکی و ربات‌ها، هوش مصنوعی و فضاهای ذخیره‌سازی ابری.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3 shrink-0">
+            <Link href="/admin/settings/roles">
+              <button
+                type="button"
+                className="px-5 py-3 rounded-[24px] bg-card hover:bg-muted border border-border/80 text-foreground text-xs font-bold shadow-xs transition flex items-center gap-2"
+              >
+                <ShieldCheck className="w-4 h-4 text-[#0381fe]" />
+                <span>ماتریس دسترسی‌ها (RBAC)</span>
+              </button>
+            </Link>
+
+            <button
+              type="button"
+              onClick={handleSave}
+              disabled={saving}
+              className="px-6 py-3 rounded-[24px] bg-[#0381fe] hover:bg-[#006bd1] disabled:opacity-50 text-white text-xs font-bold shadow-xs transition flex items-center gap-2"
+            >
+              <Save className="w-4 h-4" />
+              <span>{saving ? "در حال ذخیره‌سازی..." : "ذخیره تغییرات"}</span>
+            </button>
+          </div>
         </div>
-        <Button
-          onClick={handleSave}
-          loading={saving}
-          loadingText="در حال ذخیره‌سازی..."
-          className="w-full md:w-auto"
-        >
-          <Save className="ml-2 h-4 w-4" />
-          ذخیره تنظیمات
-        </Button>
-      </div>
+      </section>
 
-      <div className="grid gap-6">
-        {/* Currency Settings */}
-        <Card>
-          <CardHeader>
-            <div className="flex items-center gap-2">
-              <Coins className="h-5 w-5 text-amber-500" />
-              <CardTitle>تنظیمات واحد پول</CardTitle>
-            </div>
-            <CardDescription>
-              واحد پول پیش‌فرض برای نمایش قیمت‌ها در کل سایت و پرداخت‌ها.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="flex items-center space-x-2 rtl:space-x-reverse">
-              <input
-                type="radio"
-                id="irr"
-                name="currency"
-                value="IRR"
-                checked={currency === "IRR"}
-                onChange={(e) => setCurrency(e.target.value)}
-                className="text-primary focus:ring-primary"
-              />
-              <label htmlFor="irr" className="text-sm font-medium">
-                ریال (IRR)
-              </label>
-            </div>
-            <div className="flex items-center space-x-2 rtl:space-x-reverse">
-              <input
-                type="radio"
-                id="irt"
-                name="currency"
-                value="IRT"
-                checked={currency === "IRT"}
-                onChange={(e) => setCurrency(e.target.value)}
-                className="text-primary focus:ring-primary"
-              />
-              <label htmlFor="irt" className="text-sm font-medium">
-                تومان (IRT)
-              </label>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* AI Language & Model Management */}
-        <Card>
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Bot className="h-5 w-5 text-purple-600" />
-                <CardTitle>تنظیمات هوش مصنوعی و تولید خودکار محتوا</CardTitle>
-              </div>
-              <Link href="/admin/settings/models">
-                <Button variant="outline" size="sm" className="gap-1.5 text-xs">
-                  <SlidersHorizontal className="w-3.5 h-3.5" />
-                  مدیریت ارائه‌دهندگان و ماتریس مدل‌ها
-                </Button>
-              </Link>
-            </div>
-            <CardDescription>
-              پیکربندی زبان خروجی ایجنت‌های هوش مصنوعی (پلنر، تولید محتوا، سئو و ویزوال) و دسترسی به ماتریس هوشمند مدل‌ها.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {/* AI Output Language Selection */}
-            <div className="space-y-2">
-              <div className="flex items-center gap-2">
-                <Globe className="h-4 w-4 text-purple-500" />
-                <label className="block text-sm font-medium">
-                  زبان خروجی سیستم خودکارسازی و ایجنت‌های هوش مصنوعی (AI Agents Language)
-                </label>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                تمام ایجنت‌های هوش مصنوعی (پلنر هفته، تولید مقاله، ساختار، سئو و پرامپت‌ها) خروجی خود را طبق این زبان تولید خواهند کرد.
-              </p>
-              <div className="max-w-lg">
-                <Popover open={langComboboxOpen} onOpenChange={setLangComboboxOpen}>
-                  <PopoverTrigger asChild>
-                    <Button
-                      variant="outline"
-                      role="combobox"
-                      aria-expanded={langComboboxOpen}
-                      className="w-full justify-between bg-background font-normal"
-                    >
-                      {(() => {
-                        const currentLang = getLanguageByCode(aiOutputLanguage);
-                        return (
-                          <span className="flex items-center gap-2 text-sm">
-                            <span className="text-base">{currentLang.flag}</span>
-                            <span className="font-medium">{currentLang.nativeName}</span>
-                            <span className="text-muted-foreground text-xs">({currentLang.name})</span>
-                          </span>
-                        );
-                      })()}
-                      <ChevronsUpDown className="mr-2 h-4 w-4 shrink-0 opacity-50" />
-                    </Button>
-                  </PopoverTrigger>
-                  <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
-                    <Command
-                      filter={(value, search) => {
-                        const lang = LANGUAGES.find((l) => l.code === value);
-                        if (!lang) return 0;
-                        const matchStr = `${lang.name} ${lang.nativeName} ${lang.code}`.toLowerCase();
-                        return matchStr.includes(search.toLowerCase()) ? 1 : 0;
-                      }}
-                    >
-                      <CommandInput placeholder="جستجوی زبان بر اساس نام یا کد..." className="h-9" />
-                      <CommandList className="max-h-60">
-                        <CommandEmpty>زبانی با این مشخصات یافت نشد.</CommandEmpty>
-                        <CommandGroup>
-                          {LANGUAGES.map((lang) => (
-                            <CommandItem
-                              key={lang.code}
-                              value={lang.code}
-                              onSelect={(currentValue) => {
-                                setAiOutputLanguage(currentValue || DEFAULT_AI_LANGUAGE);
-                                setLangComboboxOpen(false);
-                              }}
-                              className="flex items-center justify-between cursor-pointer py-2"
-                            >
-                              <div className="flex items-center gap-2">
-                                <span className="text-base">{lang.flag}</span>
-                                <span className="font-medium text-sm">{lang.nativeName}</span>
-                                <span className="text-xs text-muted-foreground">({lang.name})</span>
-                              </div>
-                              <Check
-                                className={cn(
-                                  "h-4 w-4 text-purple-600",
-                                  aiOutputLanguage === lang.code ? "opacity-100" : "opacity-0"
-                                )}
-                              />
-                            </CommandItem>
-                          ))}
-                        </CommandGroup>
-                      </CommandList>
-                    </Command>
-                  </PopoverContent>
-                </Popover>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* S3 Storage Settings */}
-        <Card>
-          <CardHeader>
-            <div className="flex items-center gap-2">
-              <Database className="h-5 w-5 text-blue-600" />
-              <CardTitle>تنظیمات ذخیره‌سازی ابری S3 / MinIO</CardTitle>
-            </div>
-            <CardDescription>
-              مشخصات اتصال به فضای ذخیره‌سازی ابری برای آپلود تصاویر و فایل‌های رسانه.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <label className="block text-sm font-medium">
-                  آدرس اندپوینت S3 (Endpoint)
-                </label>
-                <input
-                  type="text"
-                  value={s3Endpoint}
-                  onChange={(e) => setS3Endpoint(e.target.value)}
-                  placeholder="https://s3.amazonaws.com یا https://minio.jahat.ir"
-                  className="w-full p-2 border rounded-md bg-background font-mono text-sm"
-                />
-              </div>
-
-              <div className="space-y-2">
-                <label className="block text-sm font-medium">
-                  نام باکت (Bucket Name)
-                </label>
-                <input
-                  type="text"
-                  value={s3BucketName}
-                  onChange={(e) => setS3BucketName(e.target.value)}
-                  placeholder="jahat-media"
-                  className="w-full p-2 border rounded-md bg-background font-mono text-sm"
-                />
-              </div>
-
-              <div className="space-y-2">
-                <label className="block text-sm font-medium">
-                  Access Key ID
-                </label>
-                <input
-                  type="text"
-                  value={s3AccessKeyId}
-                  onChange={(e) => setS3AccessKeyId(e.target.value)}
-                  className="w-full p-2 border rounded-md bg-background font-mono text-sm"
-                />
-              </div>
-
-              <div className="space-y-2">
-                <label className="block text-sm font-medium">
-                  Secret Access Key
-                </label>
-                <input
-                  type="password"
-                  value={s3SecretAccessKey}
-                  onChange={(e) => setS3SecretAccessKey(e.target.value)}
-                  className="w-full p-2 border rounded-md bg-background font-mono text-sm"
-                />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* ZarinPal Gateway Settings */}
-        <Card>
-          <CardHeader>
-            <div className="flex items-center gap-2">
-              <CreditCard className="h-5 w-5 text-[#219ebc]" />
-              <CardTitle>درگاه پرداخت زرین‌پال (ZarinPal)</CardTitle>
-            </div>
-            <CardDescription>
-              تنظیمات درگاه بانکی برای تسویه حساب و خرید دوره‌ها توسط کاربران.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-6">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="flex items-center justify-between p-4 bg-muted/40 rounded-xl border">
-                <div className="space-y-0.5">
-                  <Label htmlFor="gateway-status" className="font-bold text-xs sm:text-sm">
-                    وضعیت درگاه پرداخت
-                  </Label>
-                  <p className="text-xs text-muted-foreground">
-                    فعال یا غیرفعال‌سازی سراسری درگاه در سایت
+      {/* Quick Access Matrix Links */}
+      <section className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
+        {/* Roles RBAC Squircle Link */}
+        <Link href="/admin/settings/roles" className="group">
+          <div className="h-full rounded-[28px] bg-card border border-border/70 p-6 shadow-xs hover:shadow-md hover:border-[#0381fe]/60 transition duration-200 flex flex-col justify-between space-y-4">
+            <div className="flex items-start justify-between">
+              <div className="flex items-center gap-3.5">
+                <div className="p-3.5 rounded-[22px] bg-[#0381fe]/10 text-[#0381fe] shadow-xs">
+                  <ShieldCheck className="w-6 h-6" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-base font-bold text-foreground group-hover:text-[#0381fe] transition">
+                      ماتریس دسترسی نقش‌ها (RBAC)
+                    </h3>
+                    <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
+                      امنیت
+                    </span>
+                  </div>
+                  <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
+                    تنظیم گرانولار اختیارات نویسندگان و دسترسی به بخش‌های مختلف پنل.
                   </p>
                 </div>
-                <div className="flex items-center gap-2">
-                  <Switch
-                    id="gateway-status"
-                    checked={zarinpalActive}
-                    onCheckedChange={setZarinpalActive}
-                  />
-                  <span className={`text-xs font-bold ${zarinpalActive ? "text-emerald-600" : "text-rose-500"}`}>
-                    {zarinpalActive ? "فعال" : "غیرفعال"}
-                  </span>
-                </div>
               </div>
+            </div>
+            <div className="pt-3 border-t border-border/40 flex items-center justify-between text-xs font-bold text-[#0381fe]">
+              <span>مدیریت ماتریس دسترسی</span>
+              <ChevronLeft className="w-4 h-4 transform group-hover:-translate-x-1 transition" />
+            </div>
+          </div>
+        </Link>
 
-              <div className="flex items-center justify-between p-4 bg-muted/40 rounded-xl border">
-                <div className="space-y-0.5">
-                  <Label htmlFor="sandbox-status" className="font-bold text-xs sm:text-sm">
-                    حالت تستی (سندباکس)
-                  </Label>
-                  <p className="text-xs text-muted-foreground">
-                    استفاده از محیط آزمایشی زرین‌پال
+        {/* AI Models Matrix Squircle Link */}
+        <Link href="/admin/settings/models" className="group">
+          <div className="h-full rounded-[28px] bg-card border border-border/70 p-6 shadow-xs hover:shadow-md hover:border-[#7122fa]/60 transition duration-200 flex flex-col justify-between space-y-4">
+            <div className="flex items-start justify-between">
+              <div className="flex items-center gap-3.5">
+                <div className="p-3.5 rounded-[22px] bg-[#7122fa]/10 text-[#7122fa] shadow-xs">
+                  <SlidersHorizontal className="w-6 h-6" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-base font-bold text-foreground group-hover:text-[#7122fa] transition">
+                      ماتریس مدل‌های هوش مصنوعی
+                    </h3>
+                    <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-[#7122fa]/10 text-[#7122fa] border border-[#7122fa]/20">
+                      Galaxy AI
+                    </span>
+                  </div>
+                  <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
+                    پیکربندی ارائه‌دهندگان، مسیریابی تسک‌ها و توکن‌های OpenRouter و OpenAI.
                   </p>
                 </div>
-                <Switch
-                  id="sandbox-status"
-                  checked={zarinpalSandbox}
-                  onCheckedChange={setZarinpalSandbox}
+              </div>
+            </div>
+            <div className="pt-3 border-t border-border/40 flex items-center justify-between text-xs font-bold text-[#7122fa]">
+              <span>مدیریت ارائه‌دهندگان و مدل‌ها</span>
+              <ChevronLeft className="w-4 h-4 transform group-hover:-translate-x-1 transition" />
+            </div>
+          </div>
+        </Link>
+      </section>
+
+      {/* Main Settings Form Grid */}
+      <div className="space-y-6">
+        {/* Currency & Base Settings */}
+        <div className="rounded-[28px] bg-card border border-border/70 p-6 sm:p-8 shadow-xs space-y-6">
+          <div className="flex items-center gap-3.5 pb-4 border-b border-border/40">
+            <div className="p-3 rounded-[20px] bg-[#ffa100]/10 text-[#ffa100]">
+              <Coins className="w-6 h-6" />
+            </div>
+            <div>
+              <h2 className="text-lg font-bold text-foreground">تنظیمات واحد پول و مالی</h2>
+              <p className="text-xs text-muted-foreground">واحد پول پیش‌فرض برای نمایش قیمت‌ها در کل سامانه و فاکتورها</p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-md">
+            <label
+              className={cn(
+                "flex items-center justify-between p-4 rounded-[20px] border cursor-pointer transition",
+                currency === "IRR"
+                  ? "bg-[#0381fe]/5 border-[#0381fe] text-foreground font-bold shadow-xs"
+                  : "bg-muted/30 border-border/60 hover:bg-muted/50 text-muted-foreground"
+              )}
+            >
+              <div className="flex items-center gap-3">
+                <input
+                  type="radio"
+                  name="currency"
+                  value="IRR"
+                  checked={currency === "IRR"}
+                  onChange={(e) => setCurrency(e.target.value)}
+                  className="w-4 h-4 text-[#0381fe] focus:ring-[#0381fe]"
                 />
+                <span className="text-sm">ریال (IRR)</span>
+              </div>
+              <span className="text-xs font-normal opacity-70">پیش‌فرض سیستم</span>
+            </label>
+
+            <label
+              className={cn(
+                "flex items-center justify-between p-4 rounded-[20px] border cursor-pointer transition",
+                currency === "IRT"
+                  ? "bg-[#0381fe]/5 border-[#0381fe] text-foreground font-bold shadow-xs"
+                  : "bg-muted/30 border-border/60 hover:bg-muted/50 text-muted-foreground"
+              )}
+            >
+              <div className="flex items-center gap-3">
+                <input
+                  type="radio"
+                  name="currency"
+                  value="IRT"
+                  checked={currency === "IRT"}
+                  onChange={(e) => setCurrency(e.target.value)}
+                  className="w-4 h-4 text-[#0381fe] focus:ring-[#0381fe]"
+                />
+                <span className="text-sm">تومان (IRT)</span>
+              </div>
+              <span className="text-xs font-normal opacity-70">نمایش ساده‌تر</span>
+            </label>
+          </div>
+        </div>
+
+        {/* AI Agents Language Configuration */}
+        <div className="rounded-[28px] bg-card border border-border/70 p-6 sm:p-8 shadow-xs space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-border/40">
+            <div className="flex items-center gap-3.5">
+              <div className="p-3 rounded-[20px] bg-[#7122fa]/10 text-[#7122fa]">
+                <Bot className="w-6 h-6" />
+              </div>
+              <div>
+                <h2 className="text-lg font-bold text-foreground">زبان تولید خودکار محتوای هوش مصنوعی</h2>
+                <p className="text-xs text-muted-foreground">تعیین زبان پیش‌فرض خروجی برای کلیه ایجنت‌های هوش مصنوعی، پلنر و سئو</p>
               </div>
             </div>
 
-            <div className="space-y-2">
-              <label className="block text-sm font-medium">کد مرچنت زرین‌پال (Merchant ID)</label>
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  value={merchantId}
-                  onChange={(e) => setMerchantId(e.target.value)}
-                  placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
-                  className="w-full max-w-lg p-2 border rounded-md bg-background font-mono text-sm"
-                />
-                <Button
+            <Link href="/admin/settings/models">
+              <button
+                type="button"
+                className="px-4 py-2 rounded-[20px] bg-[#7122fa]/10 hover:bg-[#7122fa]/20 text-[#7122fa] text-xs font-bold transition flex items-center gap-2 self-start sm:self-auto"
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5" />
+                <span>پیکربندی ماتریس مدل‌ها</span>
+              </button>
+            </Link>
+          </div>
+
+          <div className="space-y-3 max-w-xl">
+            <Label className="text-xs font-bold text-foreground flex items-center gap-2">
+              <Globe className="w-4 h-4 text-[#7122fa]" />
+              <span>زبان خروجی ایجنت‌ها (AI Output Language)</span>
+            </Label>
+            <Popover open={langComboboxOpen} onOpenChange={setLangComboboxOpen}>
+              <PopoverTrigger asChild>
+                <button
                   type="button"
-                  variant="outline"
-                  onClick={handleCheckMerchantId}
-                  disabled={checking}
+                  role="combobox"
+                  aria-expanded={langComboboxOpen}
+                  className="w-full flex items-center justify-between p-3.5 rounded-[20px] bg-muted/30 hover:bg-muted/50 border border-border/70 text-right text-xs font-medium transition"
                 >
-                  {checking ? "در حال بررسی..." : "تست مرچنت"}
-                </Button>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Messengers & Bots: Telegram & Bale in one row */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Telegram Bot Settings */}
-          <Card className="flex flex-col justify-between">
-            <div>
-              <CardHeader>
-                <div className="flex items-center gap-2">
-                  <Send className="h-5 w-5 text-sky-500" />
-                  <CardTitle>ربات رسمی تلگرام جهت ({telegramBotUsername ? `@${telegramBotUsername.replace(/^@/, "")}` : "Telegram Bot"})</CardTitle>
-                </div>
-                <CardDescription>
-                  مدیریت اتصال ربات تلگرام، ارسال کدهای ورود، اعلانات، خدمات هوشمند و ارتباط با کاربران.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-6">
-                <div className="flex items-center justify-between p-4 bg-muted/40 rounded-xl border">
-                  <div className="space-y-0.5">
-                    <Label htmlFor="tg-status" className="font-bold text-xs sm:text-sm">
-                      وضعیت ربات تلگرام
-                    </Label>
-                    <p className="text-xs text-muted-foreground">
-                      ارسال خودکار کد ورود و اعلانات به کاربران
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Switch
-                      id="tg-status"
-                      checked={telegramOtpActive}
-                      onCheckedChange={setTelegramOtpActive}
-                    />
-                    <span className={`text-xs font-bold ${telegramOtpActive ? "text-emerald-600" : "text-rose-500"}`}>
-                      {telegramOtpActive ? "فعال" : "غیرفعال"}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <label className="block text-sm font-medium">نام کاربری ربات (بدون @)</label>
-                    <input
-                      type="text"
-                      value={telegramBotUsername}
-                      onChange={(e) => setTelegramBotUsername(e.target.value)}
-                      className="w-full p-2 border rounded-md bg-background font-mono text-sm"
-                      placeholder="jahatedubot"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <label className="block text-sm font-medium">توکن ربات تلگرام (Bot Token)</label>
-                    <input
-                      type="text"
-                      value={telegramBotToken}
-                      onChange={(e) => setTelegramBotToken(e.target.value)}
-                      className="w-full p-2 border rounded-md bg-background font-mono text-sm"
-                      placeholder="8835311057:AAFcMmLgU6cZXvyrDxXPKXLEE2EsVQhzXTQ"
-                    />
-                  </div>
-                </div>
-              </CardContent>
-            </div>
-          </Card>
-
-          {/* Bale OTP Settings */}
-          <Card className="flex flex-col justify-between">
-            <div>
-              <CardHeader>
-                <div className="flex items-center gap-2">
-                  <Send className="h-5 w-5 text-emerald-600" />
-                  <CardTitle>سامانه احراز هویت پیام‌رسان بله (Bale OTP)</CardTitle>
-                </div>
-                <CardDescription>
-                  ارسال کد ورود و ثبت‌نام از طریق پیام‌رسان بله با هزینه اقتصادی‌تر و تحویل سریع‌تر.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-6">
-                <div className="flex items-center justify-between p-4 bg-muted/40 rounded-xl border">
-                  <div className="space-y-0.5">
-                    <Label htmlFor="bale-status" className="font-bold text-xs sm:text-sm">
-                      وضعیت وب‌سرویس بله
-                    </Label>
-                    <p className="text-xs text-muted-foreground">
-                      ارسال پیامک و کدهای احراز هویت از طریق بله
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Switch
-                      id="bale-status"
-                      checked={baleActive}
-                      onCheckedChange={setBaleActive}
-                    />
-                    <span className={`text-xs font-bold ${baleActive ? "text-emerald-600" : "text-rose-500"}`}>
-                      {baleActive ? "فعال" : "غیرفعال"}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <label className="block text-sm font-medium">نام کاربری وب‌سرویس بله</label>
-                    <input
-                      type="text"
-                      value={baleUsername}
-                      onChange={(e) => setBaleUsername(e.target.value)}
-                      className="w-full p-2 border rounded-md bg-background font-mono text-sm"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <label className="block text-sm font-medium">رمز عبور وب‌سرویس بله</label>
-                    <input
-                      type="password"
-                      value={balePassword}
-                      onChange={(e) => setBalePassword(e.target.value)}
-                      className="w-full p-2 border rounded-md bg-background font-mono text-sm"
-                    />
-                  </div>
-                </div>
-              </CardContent>
-            </div>
-          </Card>
+                  {(() => {
+                    const currentLang = getLanguageByCode(aiOutputLanguage);
+                    return (
+                      <div className="flex items-center gap-2.5">
+                        <span className="text-lg">{currentLang.flag}</span>
+                        <span className="font-bold text-foreground text-sm">{currentLang.nativeName}</span>
+                        <span className="text-muted-foreground text-xs">({currentLang.name})</span>
+                      </div>
+                    );
+                  })()}
+                  <ChevronsUpDown className="w-4 h-4 text-muted-foreground opacity-60" />
+                </button>
+              </PopoverTrigger>
+              <PopoverContent className="w-[--radix-popover-trigger-width] p-0 rounded-[24px] shadow-lg border-border/80" align="start" dir="rtl">
+                <Command
+                  filter={(value, search) => {
+                    const lang = LANGUAGES.find((l) => l.code === value);
+                    if (!lang) return 0;
+                    const matchStr = `${lang.name} ${lang.nativeName} ${lang.code}`.toLowerCase();
+                    return matchStr.includes(search.toLowerCase()) ? 1 : 0;
+                  }}
+                >
+                  <CommandInput placeholder="جستجوی زبان بر اساس نام یا کد..." className="h-10 text-xs text-right" />
+                  <CommandList className="max-h-60 p-1">
+                    <CommandEmpty className="p-4 text-xs text-center text-muted-foreground">زبانی با این مشخصات یافت نشد.</CommandEmpty>
+                    <CommandGroup>
+                      {LANGUAGES.map((lang) => (
+                        <CommandItem
+                          key={lang.code}
+                          value={lang.code}
+                          onSelect={(currentValue) => {
+                            setAiOutputLanguage(currentValue || DEFAULT_AI_LANGUAGE);
+                            setLangComboboxOpen(false);
+                          }}
+                          className="flex items-center justify-between cursor-pointer py-2.5 px-3 rounded-[16px]"
+                        >
+                          <div className="flex items-center gap-2.5">
+                            <span className="text-base">{lang.flag}</span>
+                            <span className="font-bold text-xs">{lang.nativeName}</span>
+                            <span className="text-[11px] text-muted-foreground">({lang.name})</span>
+                          </div>
+                          <Check
+                            className={cn(
+                              "w-4 h-4 text-[#7122fa]",
+                              aiOutputLanguage === lang.code ? "opacity-100" : "opacity-0"
+                            )}
+                          />
+                        </CommandItem>
+                      ))}
+                    </CommandGroup>
+                  </CommandList>
+                </Command>
+              </PopoverContent>
+            </Popover>
+          </div>
         </div>
 
-        {/* MeliPayamak SMS Settings */}
-        <Card>
-          <CardHeader>
-            <div className="flex items-center gap-2">
-              <MessageSquare className="h-5 w-5 text-primary" />
-              <CardTitle>سامانه پیامک ملی‌پیامک (MeliPayamak)</CardTitle>
+        {/* ZarinPal Payment Gateway */}
+        <div className="rounded-[28px] bg-card border border-border/70 p-6 sm:p-8 shadow-xs space-y-6">
+          <div className="flex items-center gap-3.5 pb-4 border-b border-border/40">
+            <div className="p-3 rounded-[20px] bg-[#00c9a7]/10 text-[#00c9a7]">
+              <CreditCard className="w-6 h-6" />
             </div>
-            <CardDescription>
-              ارسال پیامک‌های خدماتی و اعتبارسنجی OTP از طریق خط خدماتی ملی‌پیامک.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-6">
-            <div className="flex items-center justify-between p-4 bg-muted/40 rounded-xl border max-w-lg">
-              <div className="space-y-0.5">
-                <Label htmlFor="meli-status" className="font-bold text-xs sm:text-sm">
-                  وضعیت وب‌سرویس ملی‌پیامک
-                </Label>
-                <p className="text-xs text-muted-foreground">
-                  استفاده به عنوان ارائه‌دهنده پیامک OTP
-                </p>
+            <div>
+              <h2 className="text-lg font-bold text-foreground">درگاه پرداخت زرین‌پال (ZarinPal)</h2>
+              <p className="text-xs text-muted-foreground">پیکربندی مرچنت کد، تست اتصال و تسویه حساب‌های بانکی</p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="flex items-center justify-between p-4 bg-muted/30 rounded-[22px] border border-border/60">
+              <div className="space-y-1">
+                <span className="font-bold text-xs sm:text-sm text-foreground block">وضعیت درگاه پرداخت</span>
+                <p className="text-[11px] text-muted-foreground">فعال‌سازی سراسری درگاه در فرآیند خرید دوره‌ها</p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2.5">
                 <Switch
-                  id="meli-status"
-                  checked={melipayamakActive}
-                  onCheckedChange={setMelipayamakActive}
+                  checked={zarinpalActive}
+                  onCheckedChange={setZarinpalActive}
                 />
-                <span className={`text-xs font-bold ${melipayamakActive ? "text-emerald-600" : "text-rose-500"}`}>
-                  {melipayamakActive ? "فعال" : "غیرفعال"}
+                <span className={cn("text-xs font-bold", zarinpalActive ? "text-[#00c9a7]" : "text-rose-500")}>
+                  {zarinpalActive ? "فعال" : "غیرفعال"}
                 </span>
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <label className="block text-sm font-medium">نام کاربری ملی‌پیامک</label>
-                <input
-                  type="text"
-                  value={melipayamakUsername}
-                  onChange={(e) => setMelipayamakUsername(e.target.value)}
-                  className="w-full p-2 border rounded-md bg-background font-mono text-sm"
-                />
+            <div className="flex items-center justify-between p-4 bg-muted/30 rounded-[22px] border border-border/60">
+              <div className="space-y-1">
+                <span className="font-bold text-xs sm:text-sm text-foreground block">حالت تستی (سندباکس)</span>
+                <p className="text-[11px] text-muted-foreground">شبیه‌سازی تراکنش‌ها بدون تبادل مالی واقعی</p>
               </div>
-              <div className="space-y-2">
-                <label className="block text-sm font-medium">رمز عبور ملی‌پیامک</label>
-                <input
-                  type="password"
-                  value={melipayamakPassword}
-                  onChange={(e) => setMelipayamakPassword(e.target.value)}
-                  className="w-full p-2 border rounded-md bg-background font-mono text-sm"
-                />
-              </div>
-              <div className="space-y-2">
-                <label className="block text-sm font-medium">API Key ملی‌پیامک (اختیاری)</label>
-                <input
-                  type="password"
-                  value={melipayamakApiKey}
-                  onChange={(e) => setMelipayamakApiKey(e.target.value)}
-                  className="w-full p-2 border rounded-md bg-background font-mono text-sm"
-                />
-              </div>
-              <div className="space-y-2">
-                <label className="block text-sm font-medium">کد الگوی پیامک احراز هویت (Pattern Code)</label>
-                <input
-                  type="text"
-                  value={melipayamakSmsPatternCode}
-                  onChange={(e) => setMelipayamakSmsPatternCode(e.target.value)}
-                  placeholder="مثلاً: 12345"
-                  className="w-full p-2 border rounded-md bg-background font-mono text-sm"
-                />
-              </div>
+              <Switch
+                checked={zarinpalSandbox}
+                onCheckedChange={setZarinpalSandbox}
+              />
             </div>
-          </CardContent>
-        </Card>
+          </div>
 
-        {/* Roles and Permissions Matrix Link */}
-        <Card className="relative overflow-hidden border-primary/20 bg-gradient-to-l from-primary/5 via-card to-card">
-          <CardHeader>
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-              <div className="flex items-center gap-3.5">
-                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary ring-1 ring-primary/20">
-                  <ShieldCheck className="h-6 w-6" />
+          <div className="space-y-2">
+            <Label className="text-xs font-bold text-foreground">کد مرچنت زرین‌پال (Merchant ID)</Label>
+            <div className="flex flex-col sm:flex-row gap-3 max-w-2xl">
+              <input
+                type="text"
+                value={merchantId}
+                onChange={(e) => setMerchantId(e.target.value)}
+                placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+                className="flex-1 p-3 rounded-[18px] bg-muted/30 border border-border/70 focus:border-[#0381fe] focus:ring-1 focus:ring-[#0381fe] font-mono text-xs outline-none transition"
+              />
+              <button
+                type="button"
+                onClick={handleCheckMerchantId}
+                disabled={checking}
+                className="px-5 py-3 rounded-[18px] bg-card hover:bg-muted border border-border/80 text-foreground text-xs font-bold shadow-xs transition shrink-0"
+              >
+                {checking ? "در حال بررسی..." : "تست مرچنت"}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Telegram & Bale OTP Services Row */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {/* Telegram Bot */}
+          <div className="rounded-[28px] bg-card border border-border/70 p-6 sm:p-8 shadow-xs flex flex-col justify-between space-y-6">
+            <div className="space-y-6">
+              <div className="flex items-center gap-3.5 pb-4 border-b border-border/40">
+                <div className="p-3 rounded-[20px] bg-[#0381fe]/10 text-[#0381fe]">
+                  <Send className="w-6 h-6" />
                 </div>
                 <div>
-                  <div className="flex items-center gap-2">
-                    <CardTitle className="text-base sm:text-lg font-bold">ماتریس دسترسی نقش‌های نویسندگان (RBAC)</CardTitle>
-                    <Badge variant="secondary" className="text-[10px] px-1.5 py-0.5">صفحه اختصاصی</Badge>
-                  </div>
-                  <CardDescription className="mt-1 text-xs sm:text-sm">
-                    پیکربندی پیشرفته و گرانولار سطوح دسترسی نویسندگان، سوپر نویسندگان و اختیارات بخش‌های مختلف پنل.
-                  </CardDescription>
+                  <h2 className="text-base sm:text-lg font-bold text-foreground">
+                    ربات تلگرام ({telegramBotUsername ? `@${telegramBotUsername.replace(/^@/, "")}` : "Telegram Bot"})
+                  </h2>
+                  <p className="text-xs text-muted-foreground">ارسال خودکار کد ورود، اعلان‌ها و احراز هویت دوعاملی</p>
                 </div>
               </div>
-              <Link href="/admin/settings/roles" className="shrink-0">
-                <Button variant="default" className="gap-2 font-semibold shadow-sm w-full sm:w-auto text-xs">
-                  مدیریت ماتریس دسترسی‌ها
-                  <ArrowLeft className="h-4 w-4" />
-                </Button>
-              </Link>
+
+              <div className="flex items-center justify-between p-4 bg-muted/30 rounded-[22px] border border-border/60">
+                <div className="space-y-1">
+                  <span className="font-bold text-xs sm:text-sm text-foreground block">سرویس تلگرام OTP</span>
+                  <p className="text-[11px] text-muted-foreground">ارسال کد تایید پیامکی از طریق ربات تلگرام</p>
+                </div>
+                <div className="flex items-center gap-2.5">
+                  <Switch
+                    checked={telegramOtpActive}
+                    onCheckedChange={setTelegramOtpActive}
+                  />
+                  <span className={cn("text-xs font-bold", telegramOtpActive ? "text-[#00c9a7]" : "text-rose-500")}>
+                    {telegramOtpActive ? "فعال" : "غیرفعال"}
+                  </span>
+                </div>
+              </div>
+
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <Label className="text-xs font-bold text-foreground">نام کاربری ربات (بدون @)</Label>
+                  <input
+                    type="text"
+                    value={telegramBotUsername}
+                    onChange={(e) => setTelegramBotUsername(e.target.value)}
+                    className="w-full p-3 rounded-[18px] bg-muted/30 border border-border/70 focus:border-[#0381fe] focus:ring-1 focus:ring-[#0381fe] font-mono text-xs outline-none transition"
+                    placeholder="jahatedubot"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label className="text-xs font-bold text-foreground">توکن ربات تلگرام (Bot Token)</Label>
+                  <input
+                    type="text"
+                    value={telegramBotToken}
+                    onChange={(e) => setTelegramBotToken(e.target.value)}
+                    className="w-full p-3 rounded-[18px] bg-muted/30 border border-border/70 focus:border-[#0381fe] focus:ring-1 focus:ring-[#0381fe] font-mono text-xs outline-none transition"
+                    placeholder="8835311057:AAFcMmLgU6cZXvyrDxXPKXLEE2EsVQhzXTQ"
+                  />
+                </div>
+              </div>
             </div>
-          </CardHeader>
-        </Card>
+          </div>
+
+          {/* Bale OTP */}
+          <div className="rounded-[28px] bg-card border border-border/70 p-6 sm:p-8 shadow-xs flex flex-col justify-between space-y-6">
+            <div className="space-y-6">
+              <div className="flex items-center gap-3.5 pb-4 border-b border-border/40">
+                <div className="p-3 rounded-[20px] bg-[#00c9a7]/10 text-[#00c9a7]">
+                  <Send className="w-6 h-6" />
+                </div>
+                <div>
+                  <h2 className="text-base sm:text-lg font-bold text-foreground">پیام‌رسان بله (Bale OTP)</h2>
+                  <p className="text-xs text-muted-foreground">احراز هویت اقتصادی و ارسال آنی کدهای تایید در بله</p>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between p-4 bg-muted/30 rounded-[22px] border border-border/60">
+                <div className="space-y-1">
+                  <span className="font-bold text-xs sm:text-sm text-foreground block">وب‌سرویس بله</span>
+                  <p className="text-[11px] text-muted-foreground">استفاده از گیت‌وی پیام‌رسان بله برای لاگین</p>
+                </div>
+                <div className="flex items-center gap-2.5">
+                  <Switch
+                    checked={baleActive}
+                    onCheckedChange={setBaleActive}
+                  />
+                  <span className={cn("text-xs font-bold", baleActive ? "text-[#00c9a7]" : "text-rose-500")}>
+                    {baleActive ? "فعال" : "غیرفعال"}
+                  </span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label className="text-xs font-bold text-foreground">نام کاربری بله</Label>
+                  <input
+                    type="text"
+                    value={baleUsername}
+                    onChange={(e) => setBaleUsername(e.target.value)}
+                    className="w-full p-3 rounded-[18px] bg-muted/30 border border-border/70 focus:border-[#0381fe] focus:ring-1 focus:ring-[#0381fe] font-mono text-xs outline-none transition"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label className="text-xs font-bold text-foreground">رمز عبور بله</Label>
+                  <input
+                    type="password"
+                    value={balePassword}
+                    onChange={(e) => setBalePassword(e.target.value)}
+                    className="w-full p-3 rounded-[18px] bg-muted/30 border border-border/70 focus:border-[#0381fe] focus:ring-1 focus:ring-[#0381fe] font-mono text-xs outline-none transition"
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* MeliPayamak SMS Gateway */}
+        <div className="rounded-[28px] bg-card border border-border/70 p-6 sm:p-8 shadow-xs space-y-6">
+          <div className="flex items-center gap-3.5 pb-4 border-b border-border/40">
+            <div className="p-3 rounded-[20px] bg-[#ff647c]/10 text-[#ff647c]">
+              <MessageSquare className="w-6 h-6" />
+            </div>
+            <div>
+              <h2 className="text-lg font-bold text-foreground">سامانه پیامک ملی‌پیامک (MeliPayamak)</h2>
+              <p className="text-xs text-muted-foreground">خط خدماتی، ارسال پترن‌های تایید شماره و نوتیفیکیشن‌های پیامکی</p>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between p-4 bg-muted/30 rounded-[22px] border border-border/60 max-w-md">
+            <div className="space-y-1">
+              <span className="font-bold text-xs sm:text-sm text-foreground block">وضعیت وب‌سرویس ملی‌پیامک</span>
+              <p className="text-[11px] text-muted-foreground">ارسال پیامک از خط خدماتی اختصاصی</p>
+            </div>
+            <div className="flex items-center gap-2.5">
+              <Switch
+                checked={melipayamakActive}
+                onCheckedChange={setMelipayamakActive}
+              />
+              <span className={cn("text-xs font-bold", melipayamakActive ? "text-[#00c9a7]" : "text-rose-500")}>
+                {melipayamakActive ? "فعال" : "غیرفعال"}
+              </span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="space-y-2">
+              <Label className="text-xs font-bold text-foreground">نام کاربری</Label>
+              <input
+                type="text"
+                value={melipayamakUsername}
+                onChange={(e) => setMelipayamakUsername(e.target.value)}
+                className="w-full p-3 rounded-[18px] bg-muted/30 border border-border/70 focus:border-[#0381fe] focus:ring-1 focus:ring-[#0381fe] font-mono text-xs outline-none transition"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label className="text-xs font-bold text-foreground">رمز عبور</Label>
+              <input
+                type="password"
+                value={melipayamakPassword}
+                onChange={(e) => setMelipayamakPassword(e.target.value)}
+                className="w-full p-3 rounded-[18px] bg-muted/30 border border-border/70 focus:border-[#0381fe] focus:ring-1 focus:ring-[#0381fe] font-mono text-xs outline-none transition"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label className="text-xs font-bold text-foreground">API Key (اختیاری)</Label>
+              <input
+                type="password"
+                value={melipayamakApiKey}
+                onChange={(e) => setMelipayamakApiKey(e.target.value)}
+                className="w-full p-3 rounded-[18px] bg-muted/30 border border-border/70 focus:border-[#0381fe] focus:ring-1 focus:ring-[#0381fe] font-mono text-xs outline-none transition"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label className="text-xs font-bold text-foreground">کد پترن احراز هویت</Label>
+              <input
+                type="text"
+                value={melipayamakSmsPatternCode}
+                onChange={(e) => setMelipayamakSmsPatternCode(e.target.value)}
+                placeholder="مثال: 12345"
+                className="w-full p-3 rounded-[18px] bg-muted/30 border border-border/70 focus:border-[#0381fe] focus:ring-1 focus:ring-[#0381fe] font-mono text-xs outline-none transition"
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* S3 Storage & Infrastructure */}
+        <div className="rounded-[28px] bg-card border border-border/70 p-6 sm:p-8 shadow-xs space-y-6">
+          <div className="flex items-center gap-3.5 pb-4 border-b border-border/40">
+            <div className="p-3 rounded-[20px] bg-[#0381fe]/10 text-[#0381fe]">
+              <Database className="w-6 h-6" />
+            </div>
+            <div>
+              <h2 className="text-lg font-bold text-foreground">ذخیره‌سازی ابری S3 / MinIO و ردیس</h2>
+              <p className="text-xs text-muted-foreground">فضای بارگذاری مدیا، استریم ویدیوها و آدرس پایگاه کش Redis</p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="space-y-2">
+              <Label className="text-xs font-bold text-foreground">آدرس اندپوینت S3 (Endpoint)</Label>
+              <input
+                type="text"
+                value={s3Endpoint}
+                onChange={(e) => setS3Endpoint(e.target.value)}
+                placeholder="https://s3.amazonaws.com"
+                className="w-full p-3 rounded-[18px] bg-muted/30 border border-border/70 focus:border-[#0381fe] focus:ring-1 focus:ring-[#0381fe] font-mono text-xs outline-none transition"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label className="text-xs font-bold text-foreground">نام باکت (Bucket Name)</Label>
+              <input
+                type="text"
+                value={s3BucketName}
+                onChange={(e) => setS3BucketName(e.target.value)}
+                placeholder="jahat-media"
+                className="w-full p-3 rounded-[18px] bg-muted/30 border border-border/70 focus:border-[#0381fe] focus:ring-1 focus:ring-[#0381fe] font-mono text-xs outline-none transition"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label className="text-xs font-bold text-foreground">آدرس اتصال Redis URL</Label>
+              <input
+                type="text"
+                value={redisUrl}
+                onChange={(e) => setRedisUrl(e.target.value)}
+                placeholder="redis://127.0.0.1:6379"
+                className="w-full p-3 rounded-[18px] bg-muted/30 border border-border/70 focus:border-[#0381fe] focus:ring-1 focus:ring-[#0381fe] font-mono text-xs outline-none transition"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label className="text-xs font-bold text-foreground">Access Key ID</Label>
+              <input
+                type="text"
+                value={s3AccessKeyId}
+                onChange={(e) => setS3AccessKeyId(e.target.value)}
+                className="w-full p-3 rounded-[18px] bg-muted/30 border border-border/70 focus:border-[#0381fe] focus:ring-1 focus:ring-[#0381fe] font-mono text-xs outline-none transition"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label className="text-xs font-bold text-foreground">Secret Access Key</Label>
+              <input
+                type="password"
+                value={s3SecretAccessKey}
+                onChange={(e) => setS3SecretAccessKey(e.target.value)}
+                className="w-full p-3 rounded-[18px] bg-muted/30 border border-border/70 focus:border-[#0381fe] focus:ring-1 focus:ring-[#0381fe] font-mono text-xs outline-none transition"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label className="text-xs font-bold text-foreground">منطقه ابری (Region)</Label>
+              <input
+                type="text"
+                value={s3Region}
+                onChange={(e) => setS3Region(e.target.value)}
+                placeholder="us-east-1"
+                className="w-full p-3 rounded-[18px] bg-muted/30 border border-border/70 focus:border-[#0381fe] focus:ring-1 focus:ring-[#0381fe] font-mono text-xs outline-none transition"
+              />
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   );
