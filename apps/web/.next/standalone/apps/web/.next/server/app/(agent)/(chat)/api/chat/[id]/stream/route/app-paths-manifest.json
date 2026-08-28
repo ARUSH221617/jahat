@@ -1,3 +1,0 @@
-{
-  "/(agent)/(chat)/api/chat/[id]/stream/route": "app/(agent)/(chat)/api/chat/[id]/stream/route.js"
-}

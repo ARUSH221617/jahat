@@ -1,3 +1,0 @@
-(globalThis.TURBOPACK||(globalThis.TURBOPACK=[])).push(["chunks/[root-of-the-server]__08l3c3h._.js",687769,(e,n,t)=>{n.exports=e.x("node:events",()=>require("node:events"))},478500,(e,n,t)=>{n.exports=e.x("node:async_hooks",()=>require("node:async_hooks"))},909799,(e,n,t)=>{self._ENTRIES||={};let o=Promise.resolve().then(()=>e.i(73784));o.catch(()=>{}),self._ENTRIES.middleware_instrumentation=new Proxy(o,{get(e,n){if("then"===n)return(n,t)=>e.then(n,t);let t=(...t)=>e.then(e=>(0,e[n])(...t));return t.then=(t,o)=>e.then(e=>e[n]).then(t,o),t}})}]);
-
-//# sourceMappingURL=%5Broot-of-the-server%5D__08l3c3h._.js.map

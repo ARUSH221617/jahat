@@ -1,8 +1,0 @@
-User-Agent: *
-Allow: /
-Disallow: /admin/
-Disallow: /api/
-Disallow: /dashboard/
-Disallow: /cart/
-
-Sitemap: https://test.jahatedu.ir/sitemap.xml

@@ -757,8 +757,7 @@ export function DynamicForm({
             onChange={(e) =>
               setFormData({ ...formData, [field.name]: e.target.value })
             }
-            className={`w-full p-2.5 border rounded bg-background ${error ? "border-red-500" : "border-border"
-              }`}
+            className={`w-full px-4 py-3 border rounded-[16px] bg-card text-foreground focus-visible:outline-none focus:ring-2 focus:ring-[#0381fe]/30 transition ${error ? "border-[#ff647c]" : "border-border/80"}`}
             placeholder={
               field.placeholder || `ورود ${field.label}`
             }
@@ -773,8 +772,7 @@ export function DynamicForm({
             onChange={(e) =>
               setFormData({ ...formData, [field.name]: e.target.value })
             }
-            className={`w-full p-2.5 border rounded bg-background ${error ? "border-red-500" : "border-border"
-              }`}
+            className={`w-full px-4 py-3 border rounded-[16px] bg-card text-foreground focus-visible:outline-none focus:ring-2 focus:ring-[#0381fe]/30 transition ${error ? "border-[#ff647c]" : "border-border/80"}`}
           />
         );
 
@@ -792,7 +790,7 @@ export function DynamicForm({
                 });
                 setFormData({ ...formData, [field.name]: val });
               }}
-              className="w-full p-2.5 border border-border bg-background rounded font-mono text-sm"
+              className="w-full px-4 py-3 border border-border/80 bg-card rounded-[16px] font-mono text-sm focus-visible:outline-none focus:ring-2 focus:ring-[#0381fe]/30 transition"
               placeholder={field.placeholder || "url-slug"}
               dir="ltr"
             />
@@ -806,8 +804,7 @@ export function DynamicForm({
               type="number"
               value={value}
               onChange={(e) => handleNumberChange(field.name, e.target.value)}
-              className={`w-full p-2.5 border rounded bg-background ${error ? "border-red-500" : "border-border"
-                }`}
+              className={`w-full px-4 py-3 border rounded-[16px] bg-card text-foreground focus-visible:outline-none focus:ring-2 focus:ring-[#0381fe]/30 transition ${error ? "border-[#ff647c]" : "border-border/80"}`}
               placeholder={field.placeholder || "0"}
               min="0"
               step="any"
@@ -825,8 +822,7 @@ export function DynamicForm({
             onChange={(e) =>
               setFormData({ ...formData, [field.name]: e.target.value })
             }
-            className={`w-full p-2.5 border rounded bg-background min-h-25 ${error ? "border-red-500" : "border-border"
-              }`}
+            className={`w-full px-4 py-3 border rounded-[16px] bg-card min-h-28 text-foreground focus-visible:outline-none focus:ring-2 focus:ring-[#0381fe]/30 transition ${error ? "border-[#ff647c]" : "border-border/80"}`}
             placeholder={
               field.placeholder || `ورود ${field.label}`
             }
@@ -943,7 +939,7 @@ export function DynamicForm({
             onChange={(e) =>
               setFormData({ ...formData, [field.name]: e.target.value })
             }
-            className="w-full p-2.5 border border-border bg-background rounded"
+            className="w-full px-4 py-3 border border-border/80 bg-card rounded-[16px] text-foreground focus-visible:outline-none focus:ring-2 focus:ring-[#0381fe]/30 transition"
           >
             <option value="">انتخاب گزینه...</option>
             {selectOptions.map((opt) => (
@@ -1526,7 +1522,7 @@ export function DynamicForm({
   }, [formData, fields, slugManuallyEdited]);
 
   return (
-    <div className="bg-card text-card-foreground rounded-lg border shadow-sm p-6 max-w-4xl mx-auto">
+    <div className="bg-card text-card-foreground rounded-[28px] border border-border/80 shadow-xs p-6 md:p-8 max-w-4xl mx-auto">
       <div className="flex items-center justify-between mb-6 border-b pb-4 gap-4">
         <div className="flex items-center gap-2">
           {Icon && <Icon className="h-6 w-6 text-primary" />}
@@ -1843,12 +1839,13 @@ export function DynamicForm({
           })}
         </div>
 
-        <div className="flex justify-end gap-3 border-t pt-6">
+        <div className="flex justify-end gap-3 border-t border-border/60 pt-6">
           <Button
             type="button"
             variant="outline"
             onClick={onCancel}
             disabled={loading}
+            className="rounded-full px-6 h-10 text-xs font-bold"
           >
             انصراف
           </Button>
@@ -1856,6 +1853,7 @@ export function DynamicForm({
             type="submit"
             loading={loading}
             loadingText={initialData ? `در حال به‌روزرسانی ${title}...` : `در حال ایجاد ${title}...`}
+            className="rounded-full px-7 h-10 text-xs font-bold bg-[#0381fe] hover:bg-[#006bd1] text-white shadow-xs"
           >
             {initialData
               ? `ذخیره تغییرات ${title}`

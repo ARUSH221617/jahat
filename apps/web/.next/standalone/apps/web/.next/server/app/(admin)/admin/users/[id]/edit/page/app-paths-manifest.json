@@ -1,3 +1,0 @@
-{
-  "/(admin)/admin/users/[id]/edit/page": "app/(admin)/admin/users/[id]/edit/page.js"
-}

@@ -1,3 +1,0 @@
-module.exports=[814747,(e,r,s)=>{r.exports=e.x("path",()=>require("path"))},792509,(e,r,s)=>{r.exports=e.x("url",()=>require("url"))},362562,(e,r,s)=>{r.exports=e.x("module",()=>require("module"))},887097,e=>{e.v(r=>Promise.all(["server/chunks/[root-of-the-server]__0lq6th1._.js","server/chunks/_024j1b0._.js","server/chunks/_09aklzt._.js"].map(r=>e.l(r))).then(()=>r(378007)))}];
-
-//# sourceMappingURL=%5Broot-of-the-server%5D__0_ht8wt._.js.map

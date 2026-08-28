@@ -1,3 +1,0 @@
-module.exports=[233619,(e,o,d)=>{}];
-
-//# sourceMappingURL=apps_web__next-internal_server_app_api_admin_categories_route_actions_0l1ylup.js.map

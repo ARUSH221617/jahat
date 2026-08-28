@@ -1,3 +1,0 @@
-module.exports=[857764,(a,b,c)=>{b.exports=a.x("node:url",()=>require("node:url"))},761095,(a,b,c)=>{b.exports=a.x("node:net",()=>require("node:net"))},410430,(a,b,c)=>{b.exports=a.x("async_hooks",()=>require("async_hooks"))},870722,(a,b,c)=>{b.exports=a.x("tty",()=>require("tty"))},921517,(a,b,c)=>{b.exports=a.x("http",()=>require("http"))},347299,(a,b,c)=>{b.exports=a.x("node:http",()=>require("node:http"))},81111,(a,b,c)=>{b.exports=a.x("node:stream",()=>require("node:stream"))},743698,(a,b,c)=>{b.exports=a.x("node:https",()=>require("node:https"))},727028,(a,b,c)=>{b.exports=a.x("node:zlib",()=>require("node:zlib"))},837566,(a,b,c)=>{b.exports=a.x("_http_common",()=>require("_http_common"))}];
-
-//# sourceMappingURL=%5Bexternals%5D__02myymp._.js.map

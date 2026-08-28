@@ -1,1 +1,0 @@
-(globalThis.TURBOPACK||(globalThis.TURBOPACK=[])).push(["object"==typeof document?document.currentScript:void 0,683928,t=>{"use strict";var e=t.i(676851),u=t.i(972988);t.s(["default",0,function(){let t=(0,u.useRouter)();return(0,e.useEffect)(()=>{t.replace("/admin/blog?tab=actions")},[t]),null}])}]);

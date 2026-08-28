@@ -123,7 +123,7 @@ interface DataTableProps<T> {
 }
 
 /**
- * A reusable data table component with search, filtering, pagination, and actions.
+ * A reusable Samsung One UI data table component with search, filtering, pagination, and actions.
  *
  * @template T The type of the data items.
  * @param {DataTableProps<T>} props - The component props.
@@ -260,36 +260,47 @@ function DataTableInner<T extends { id: string }>({
   const hasActions = onEdit || onDelete || onView || customActions;
 
   return (
-    <div className="space-y-4 w-full min-w-0">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+    <div className="space-y-5 w-full min-w-0">
+      {/* Header Bar */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div className="min-w-0">
-          <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground truncate">{title}</h2>
+          <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight text-foreground truncate">{title}</h2>
           <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-            مدیریت و مشاهده لیست {title}
+            مدیریت و پیکربندی لیست {title}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
           {exportData && (
-            <Button variant="outline" size="sm" onClick={exportData} className="text-xs h-9">
-              <Download className="h-4 w-4 ml-1.5" />
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={exportData}
+              className="text-xs h-10 px-4 rounded-full border-border/80 hover:bg-muted/50 transition font-bold"
+            >
+              <Download className="h-4 w-4 ml-1.5 text-muted-foreground" />
               خروجی اکسل
             </Button>
           )}
           {onAdd && (
-            <Button size="sm" onClick={onAdd} className="text-xs h-9">
-              <Plus className="h-4 w-4 ml-1.5" />
+            <Button
+              size="sm"
+              onClick={onAdd}
+              className="text-xs h-10 px-5 rounded-full bg-[#0381fe] hover:bg-[#006bd1] text-white shadow-xs font-bold transition flex items-center gap-1.5"
+            >
+              <Plus className="h-4 w-4" />
               {addButtonLabel || "افزودن جدید"}
             </Button>
           )}
         </div>
       </div>
 
-      <div className="flex flex-col sm:flex-row gap-2.5 sm:gap-3 items-stretch sm:items-center">
+      {/* Filter and Search Bar */}
+      <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center">
         <div className="relative flex-1 min-w-0">
-          <Search className="absolute right-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+          <Search className="absolute right-3.5 top-3 h-4 w-4 text-muted-foreground" />
           <Input
             placeholder={searchPlaceholder || "جستجو..."}
-            className="pr-8 text-xs h-9"
+            className="pr-10 text-xs h-10 rounded-full border-border/80 bg-card focus-visible:ring-[#0381fe]/30"
             value={search}
             onChange={(e) => handleSearch(e.target.value)}
           />
@@ -301,10 +312,10 @@ function DataTableInner<T extends { id: string }>({
               value={selectedFilters[filter.key] || ''}
               onValueChange={(value) => handleFilterChange(filter.key, value)}
             >
-              <SelectTrigger className="w-full sm:w-44 text-xs h-9">
+              <SelectTrigger className="w-full sm:w-48 text-xs h-10 rounded-full border-border/80 bg-card">
                 <SelectValue placeholder={`فیلتر بر اساس ${filter.title}`} />
               </SelectTrigger>
-              <SelectContent>
+              <SelectContent className="rounded-[18px]">
                 <SelectItem value="">همه {filter.title}ها</SelectItem>
                 {filter.options.map((option) => (
                   <SelectItem key={option.value} value={option.value}>
@@ -317,33 +328,34 @@ function DataTableInner<T extends { id: string }>({
         ))}
       </div>
 
-      <div className="rounded-lg border bg-card overflow-hidden max-w-full">
+      {/* One UI Squircle Table Container */}
+      <div className="rounded-[26px] border border-border/80 bg-card overflow-hidden max-w-full shadow-xs">
         <div className="overflow-x-auto w-full">
           <Table>
             <TableHeader>
-              <TableRow className="bg-muted/30">
+              <TableRow className="bg-muted/40 hover:bg-muted/40 border-b border-border/70">
                 {expandableRowRender && <TableHead className="w-10" />}
                 {columns.map((column) => (
-                  <TableHead key={column.key} className={cn("text-xs font-semibold py-3", column.className)}>
+                  <TableHead key={column.key} className={cn("text-xs font-bold py-3.5 text-foreground/80", column.className)}>
                     {column.title}
                   </TableHead>
                 ))}
-                {hasActions && <TableHead className="w-16 sm:w-20 text-center text-xs font-semibold py-3">عملیات</TableHead>}
+                {hasActions && <TableHead className="w-16 sm:w-20 text-center text-xs font-bold py-3.5 text-foreground/80">عملیات</TableHead>}
               </TableRow>
             </TableHeader>
             <TableBody>
               {loading ? (
                 Array.from({ length: Math.min(limit, 5) }).map((_, rIdx) => (
-                  <TableRow key={`skeleton-row-${rIdx}`}>
+                  <TableRow key={`skeleton-row-${rIdx}`} className="border-b border-border/40">
                     {expandableRowRender && (
                       <TableCell className="w-10">
-                        <Skeleton className="h-6 w-6 rounded" />
+                        <Skeleton className="h-6 w-6 rounded-lg" />
                       </TableCell>
                     )}
                     {columns.map((column, cIdx) => (
                       <TableCell key={`skeleton-col-${rIdx}-${cIdx}`} className={column.className}>
                         <Skeleton
-                          className="h-5 rounded"
+                          className="h-5 rounded-lg"
                           style={{
                             width: `${Math.max(40, 90 - (cIdx * 15) - (rIdx * 5))}%`,
                           }}
@@ -352,7 +364,7 @@ function DataTableInner<T extends { id: string }>({
                     ))}
                     {hasActions && (
                       <TableCell className="text-center">
-                        <Skeleton className="h-8 w-8 rounded-md mx-auto" />
+                        <Skeleton className="h-8 w-8 rounded-[14px] mx-auto" />
                       </TableCell>
                     )}
                   </TableRow>
@@ -362,14 +374,14 @@ function DataTableInner<T extends { id: string }>({
                   const isExpanded = !!expandedRows[item.id];
                   return (
                     <React.Fragment key={item.id || index}>
-                      <TableRow className="hover:bg-muted/40 transition-colors">
+                      <TableRow className="hover:bg-muted/40 transition-colors border-b border-border/40 last:border-0">
                         {expandableRowRender && (
                           <TableCell className="w-10">
                             {item.isGroup && (
                               <Button
                                 variant="ghost"
                                 size="icon"
-                                className="h-8 w-8 cursor-pointer"
+                                className="h-8 w-8 rounded-[12px] cursor-pointer hover:bg-muted"
                                 type="button"
                                 onClick={() =>
                                   setExpandedRows((prev) => ({
@@ -388,28 +400,28 @@ function DataTableInner<T extends { id: string }>({
                           </TableCell>
                         )}
                         {columns.map((column) => (
-                          <TableCell key={`${item.id || index}-${column.key}`} className={cn("text-xs py-2.5", column.className)}>
+                          <TableCell key={`${item.id || index}-${column.key}`} className={cn("text-xs py-3.5", column.className)}>
                             {renderCell(item, column)}
                           </TableCell>
                         ))}
                         {hasActions && (
-                          <TableCell className="text-center py-2.5">
+                          <TableCell className="text-center py-3.5">
                             <DropdownMenu>
                               <DropdownMenuTrigger asChild>
-                                <Button variant="ghost" className="h-8 w-8 p-0">
-                                  <MoreHorizontal className="h-4 w-4" />
+                                <Button variant="ghost" className="h-8 w-8 p-0 rounded-[14px] hover:bg-muted">
+                                  <MoreHorizontal className="h-4 w-4 text-muted-foreground" />
                                 </Button>
                               </DropdownMenuTrigger>
-                              <DropdownMenuContent align="start" className="text-xs min-w-[130px] text-right">
+                              <DropdownMenuContent align="start" className="text-xs min-w-[140px] text-right rounded-[18px] p-1.5 shadow-md border-border/80">
                                 {onView && (
-                                  <DropdownMenuItem onClick={() => onView(item)}>
-                                    <Eye className="h-4 w-4 ml-2" />
+                                  <DropdownMenuItem onClick={() => onView(item)} className="rounded-[12px] cursor-pointer">
+                                    <Eye className="h-4 w-4 ml-2 text-[#0381fe]" />
                                     مشاهده
                                   </DropdownMenuItem>
                                 )}
                                 {onEdit && (
-                                  <DropdownMenuItem onClick={() => onEdit(item)}>
-                                    <Edit className="h-4 w-4 ml-2" />
+                                  <DropdownMenuItem onClick={() => onEdit(item)} className="rounded-[12px] cursor-pointer">
+                                    <Edit className="h-4 w-4 ml-2 text-[#7122fa]" />
                                     ویرایش
                                   </DropdownMenuItem>
                                 )}
@@ -420,7 +432,7 @@ function DataTableInner<T extends { id: string }>({
                                       <DropdownMenuItem
                                         key={`custom-action-${actionIdx}`}
                                         onClick={() => action.onClick(item)}
-                                        className={action.className}
+                                        className={cn("rounded-[12px] cursor-pointer", action.className)}
                                       >
                                         {IconComponent && (
                                           <IconComponent className="h-4 w-4 ml-2" />
@@ -432,7 +444,7 @@ function DataTableInner<T extends { id: string }>({
                                 {onDelete && (
                                   <DropdownMenuItem
                                     onClick={() => handleDeleteItem(item)}
-                                    className="text-red-600 focus:text-red-600"
+                                    className="rounded-[12px] cursor-pointer text-[#ff647c] focus:text-[#ff647c] focus:bg-[#ff647c]/10"
                                   >
                                     <Trash2 className="h-4 w-4 ml-2" />
                                     حذف
@@ -444,10 +456,10 @@ function DataTableInner<T extends { id: string }>({
                         )}
                       </TableRow>
                       {expandableRowRender && isExpanded && item.isGroup && (
-                        <TableRow className="bg-slate-50/50 dark:bg-slate-900/10">
+                        <TableRow className="bg-muted/20 border-b border-border/40">
                           <TableCell
                             colSpan={columns.length + (hasActions ? 1 : 0) + 1}
-                            className="p-3 sm:p-4"
+                            className="p-4"
                           >
                             {expandableRowRender(item)}
                           </TableCell>
@@ -458,7 +470,7 @@ function DataTableInner<T extends { id: string }>({
                 })
               ) : (
                 <TableRow>
-                  <TableCell colSpan={columns.length + (hasActions ? 1 : 0) + (expandableRowRender ? 1 : 0)} className="h-24 text-center text-xs text-muted-foreground">
+                  <TableCell colSpan={columns.length + (hasActions ? 1 : 0) + (expandableRowRender ? 1 : 0)} className="h-28 text-center text-xs text-muted-foreground">
                     داده‌ای برای نمایش یافت نشد.
                   </TableCell>
                 </TableRow>
@@ -468,9 +480,10 @@ function DataTableInner<T extends { id: string }>({
         </div>
       </div>
 
+      {/* Pagination */}
       {pagination && pagination.totalPages > 1 && (
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-2.5 pt-1">
-          <div className="text-xs text-muted-foreground order-2 sm:order-1 text-center sm:text-right">
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2">
+          <div className="text-xs font-medium text-muted-foreground order-2 sm:order-1 text-center sm:text-right">
             نمایش {((pagination.page - 1) * pagination.limit) + 1} تا{' '}
             {Math.min(pagination.page * pagination.limit, pagination.totalCount)} از{' '}
             {pagination.totalCount} مورد
@@ -478,20 +491,20 @@ function DataTableInner<T extends { id: string }>({
 
           <div className="order-1 sm:order-2 flex items-center gap-1">
             <Pagination>
-              <PaginationContent className="gap-1 flex-wrap justify-center">
+              <PaginationContent className="gap-1.5 flex-wrap justify-center">
                 <PaginationItem>
                   <PaginationPrevious
                     onClick={() => setPage(Math.max(1, page - 1))}
-                    className={cn("h-8 px-2.5 text-xs", page <= 1 && "pointer-events-none opacity-40")}
+                    className={cn("h-9 px-3 text-xs rounded-full border border-border/60 hover:bg-muted", page <= 1 && "pointer-events-none opacity-40")}
                   />
                 </PaginationItem>
 
                 {/* Compact display on small mobile */}
-                <div className="flex sm:hidden items-center px-2 text-xs text-muted-foreground">
+                <div className="flex sm:hidden items-center px-2 text-xs font-bold text-muted-foreground">
                   صفحه {page} از {pagination.totalPages}
                 </div>
 
-                <div className="hidden sm:flex items-center gap-1">
+                <div className="hidden sm:flex items-center gap-1.5">
                   {(() => {
                     const total = pagination.totalPages;
                     if (total <= 7) {
@@ -500,7 +513,7 @@ function DataTableInner<T extends { id: string }>({
                           <PaginationLink
                             onClick={() => setPage(pageNum)}
                             isActive={page === pageNum}
-                            className="h-8 w-8 text-xs p-0"
+                            className={cn("h-9 w-9 text-xs rounded-full transition font-bold", page === pageNum && "bg-[#0381fe] text-white hover:bg-[#006bd1] hover:text-white")}
                           >
                             {pageNum}
                           </PaginationLink>
@@ -536,7 +549,7 @@ function DataTableInner<T extends { id: string }>({
                           <PaginationLink
                             onClick={() => setPage(item)}
                             isActive={page === item}
-                            className="h-8 w-8 text-xs p-0"
+                            className={cn("h-9 w-9 text-xs rounded-full transition font-bold", page === item && "bg-[#0381fe] text-white hover:bg-[#006bd1] hover:text-white")}
                           >
                             {item}
                           </PaginationLink>
@@ -549,7 +562,7 @@ function DataTableInner<T extends { id: string }>({
                 <PaginationItem>
                   <PaginationNext
                     onClick={() => setPage(Math.min(pagination.totalPages, page + 1))}
-                    className={cn("h-8 px-2.5 text-xs", page >= pagination.totalPages && "pointer-events-none opacity-40")}
+                    className={cn("h-9 px-3 text-xs rounded-full border border-border/60 hover:bg-muted", page >= pagination.totalPages && "pointer-events-none opacity-40")}
                   />
                 </PaginationItem>
               </PaginationContent>
@@ -560,20 +573,20 @@ function DataTableInner<T extends { id: string }>({
 
       {/* Delete Confirmation Dialog */}
       <Dialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
-        <DialogContent className="max-w-[95vw] sm:max-w-md">
+        <DialogContent className="max-w-[95vw] sm:max-w-md rounded-[28px] p-6 border-border/80">
           <DialogHeader>
-            <DialogTitle className="text-base sm:text-lg">تایید حذف آیتم</DialogTitle>
-            <DialogDescription className="text-xs sm:text-sm">
+            <DialogTitle className="text-base sm:text-lg font-bold">تایید حذف آیتم</DialogTitle>
+            <DialogDescription className="text-xs sm:text-sm text-muted-foreground">
               آیا از حذف این آیتم اطمینان دارید؟ این عملیات غیرقابل بازگشت است.
             </DialogDescription>
           </DialogHeader>
-          <DialogFooter className="flex-row justify-end gap-2 pt-2">
+          <DialogFooter className="flex-row justify-end gap-2.5 pt-4">
             <Button
               variant="outline"
               size="sm"
               onClick={() => setShowDeleteDialog(false)}
               disabled={isDeleting}
-              className="text-xs"
+              className="text-xs rounded-full h-9 px-4"
             >
               انصراف
             </Button>
@@ -583,7 +596,7 @@ function DataTableInner<T extends { id: string }>({
               onClick={confirmDelete}
               loading={isDeleting}
               loadingText="در حال حذف..."
-              className="text-xs"
+              className="text-xs rounded-full h-9 px-4 bg-[#ff647c] hover:bg-[#e05269]"
             >
               تایید و حذف
             </Button>
@@ -596,9 +609,8 @@ function DataTableInner<T extends { id: string }>({
 
 export function DataTable<T extends { id: string }>(props: DataTableProps<T>) {
   return (
-    <React.Suspense fallback={<div>در حال بارگذاری جدول...</div>}>
+    <React.Suspense fallback={<div className="p-4 text-xs text-muted-foreground">در حال بارگذاری جدول...</div>}>
       <DataTableInner {...props} />
     </React.Suspense>
   );
 }
-

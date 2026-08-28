@@ -1,3 +1,0 @@
-{
-  "/api/admin/ai/runs/[runId]/steps/[stepKey]/cancel/route": "app/api/admin/ai/runs/[runId]/steps/[stepKey]/cancel/route.js"
-}

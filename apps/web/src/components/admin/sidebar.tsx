@@ -223,18 +223,28 @@ export function Sidebar({ className, isCollapsed = false, toggleCollapse }: Side
   }).filter(group => group.items.length > 0);
 
   return (
-    <div className={cn("h-full border-l bg-background flex flex-col justify-between", className)}>
-      <div className={cn("py-4 flex items-center justify-between border-b shrink-0 transition-all", isCollapsed ? "px-2" : "px-4")}>
+    <div className={cn("h-full border-l bg-background flex flex-col justify-between select-none", className)}>
+      <div className={cn("py-4 flex items-center justify-between border-b border-border/60 shrink-0 transition-all", isCollapsed ? "px-2" : "px-4")}>
         {!isCollapsed && (
-          <h2 className="text-lg font-bold tracking-tight whitespace-nowrap overflow-hidden px-1">
-            پنل مدیریت جهت
-          </h2>
+          <div className="flex items-center gap-2.5 px-1 overflow-hidden">
+            <div className="w-8 h-8 rounded-[14px] bg-[#0381fe] flex items-center justify-center text-white shrink-0 shadow-xs">
+              <Sparkles className="w-4 h-4" />
+            </div>
+            <div className="flex flex-col min-w-0">
+              <h2 className="text-sm font-extrabold tracking-tight whitespace-nowrap overflow-hidden text-foreground">
+                پنل مدیریت جهت
+              </h2>
+              <span className="text-[10px] font-semibold text-[#0381fe] tracking-wider uppercase">
+                One UI Admin
+              </span>
+            </div>
+          </div>
         )}
         {toggleCollapse && (
           <Button
             variant="ghost"
             size="icon"
-            className={cn("h-6 w-6", isCollapsed ? "mx-auto" : "ml-auto")}
+            className={cn("h-8 w-8 rounded-[12px] hover:bg-[#0381fe]/10 hover:text-[#0381fe] transition-colors", isCollapsed ? "mx-auto" : "mr-auto")}
             onClick={toggleCollapse}
           >
             {isCollapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
@@ -242,7 +252,7 @@ export function Sidebar({ className, isCollapsed = false, toggleCollapse }: Side
         )}
       </div>
 
-      <div className={cn("flex-1 overflow-y-auto py-4 space-y-6 transition-all", isCollapsed ? "px-2" : "px-4")}>
+      <div className={cn("flex-1 overflow-y-auto py-4 space-y-5 transition-all scrollbar-none", isCollapsed ? "px-2" : "px-3")}>
         {filteredGroups.map((group, groupIdx) => {
           const isGroupCollapsed = !isCollapsed && collapsedGroups[group.groupLabel];
 
@@ -251,18 +261,18 @@ export function Sidebar({ className, isCollapsed = false, toggleCollapse }: Side
               {!isCollapsed && group.groupLabel && (
                 <button
                   onClick={() => toggleGroup(group.groupLabel)}
-                  className="w-full flex items-center justify-between px-3 py-1.5 text-[10px] font-semibold tracking-wider text-muted-foreground uppercase opacity-75 hover:opacity-100 hover:bg-muted/40 rounded-md transition-all text-right"
+                  className="w-full flex items-center justify-between px-3 py-1.5 text-[11px] font-bold text-muted-foreground/80 hover:text-foreground rounded-[14px] hover:bg-muted/50 transition-all text-right"
                 >
                   <span>{group.groupLabel}</span>
                   {isGroupCollapsed ? (
-                    <ChevronLeft className="h-3 w-3 shrink-0" />
+                    <ChevronLeft className="h-3.5 w-3.5 shrink-0 opacity-70" />
                   ) : (
-                    <ChevronDown className="h-3 w-3 shrink-0" />
+                    <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-70" />
                   )}
                 </button>
               )}
               {isCollapsed && groupIdx > 0 && (
-                <div className="my-2 border-t border-muted/50" />
+                <div className="my-2 border-t border-border/40 mx-2" />
               )}
               {!isGroupCollapsed && (
                 <div className="space-y-1">
@@ -274,17 +284,22 @@ export function Sidebar({ className, isCollapsed = false, toggleCollapse }: Side
                         <Tooltip key={route.href} delayDuration={0}>
                           <TooltipTrigger asChild>
                             <Button
-                              variant={isActive ? "secondary" : "ghost"}
-                              className="w-full justify-center px-2"
+                              variant="ghost"
+                              className={cn(
+                                "w-full justify-center px-0 h-10 rounded-[20px] transition-all",
+                                isActive
+                                  ? "bg-[#0381fe]/10 text-[#0381fe] font-bold shadow-xs"
+                                  : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
+                              )}
                               asChild
                             >
                               <Link href={route.href}>
-                                <route.icon className={cn("h-4 w-4", isActive && "text-primary")} />
+                                <route.icon className={cn("h-5 w-5", isActive ? "text-[#0381fe]" : "text-muted-foreground")} />
                                 <span className="sr-only">{route.label}</span>
                               </Link>
                             </Button>
                           </TooltipTrigger>
-                          <TooltipContent side="left">
+                          <TooltipContent side="left" className="rounded-[14px] font-medium text-xs">
                             {route.label}
                           </TooltipContent>
                         </Tooltip>
@@ -294,15 +309,17 @@ export function Sidebar({ className, isCollapsed = false, toggleCollapse }: Side
                     return (
                       <Button
                         key={route.href}
-                        variant={isActive ? "secondary" : "ghost"}
+                        variant="ghost"
                         className={cn(
-                          "w-full justify-start h-10 md:h-9 text-xs sm:text-sm font-medium transition-colors",
-                          isActive && "bg-secondary/80 font-semibold"
+                          "w-full justify-start h-10 px-3.5 text-xs font-semibold rounded-[20px] transition-all duration-200",
+                          isActive
+                            ? "bg-[#0381fe]/10 text-[#0381fe] font-bold shadow-xs"
+                            : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
                         )}
                         asChild
                       >
-                        <Link href={route.href} className="flex items-center gap-2 w-full">
-                          <route.icon className={cn("h-4 w-4 shrink-0", isActive && "text-primary")} />
+                        <Link href={route.href} className="flex items-center gap-3 w-full">
+                          <route.icon className={cn("h-4.5 w-4.5 shrink-0 transition-colors", isActive ? "text-[#0381fe]" : "text-muted-foreground")} />
                           <span className="truncate">{route.label}</span>
                         </Link>
                       </Button>
@@ -315,30 +332,30 @@ export function Sidebar({ className, isCollapsed = false, toggleCollapse }: Side
         })}
       </div>
 
-      <div className={cn("py-4 border-t shrink-0 transition-all", isCollapsed ? "px-2" : "px-4")}>
+      <div className={cn("py-3 border-t border-border/60 shrink-0 transition-all", isCollapsed ? "px-2" : "px-3")}>
         {isCollapsed ? (
           <Tooltip delayDuration={0}>
             <TooltipTrigger asChild>
               <Button
                 variant="ghost"
-                className="w-full justify-center px-2 text-red-500 hover:text-red-600 hover:bg-red-50"
+                className="w-full justify-center px-0 h-10 rounded-[20px] text-red-500 hover:text-red-600 hover:bg-red-500/10 transition-all"
                 onClick={() => signOut({ callbackUrl: "/" })}
               >
-                <LogOut className="h-4 w-4" />
+                <LogOut className="h-5 w-5" />
                 <span className="sr-only">خروج از حساب</span>
               </Button>
             </TooltipTrigger>
-            <TooltipContent side="left">
+            <TooltipContent side="left" className="rounded-[14px] font-medium text-xs">
               خروج از حساب
             </TooltipContent>
           </Tooltip>
         ) : (
           <Button
             variant="ghost"
-            className="w-full justify-start text-red-500 hover:text-red-600 hover:bg-red-50"
+            className="w-full justify-start h-10 px-3.5 rounded-[20px] text-xs font-semibold text-red-500 hover:text-red-600 hover:bg-red-500/10 transition-all"
             onClick={() => signOut({ callbackUrl: "/" })}
           >
-            <LogOut className="ml-2 h-4 w-4" />
+            <LogOut className="ml-2.5 h-4.5 w-4.5 shrink-0" />
             خروج از حساب
           </Button>
         )}

@@ -38,16 +38,16 @@ export function AdminShell({ children }: AdminShellProps) {
           isCollapsed ? "md:pr-[80px]" : "md:pr-64"
         )}
       >
-        <header className="md:hidden flex items-center justify-between h-14 border-b px-3 sm:px-4 shrink-0 bg-background/95 backdrop-blur sticky top-0 z-40">
-          <div className="flex items-center gap-2.5">
+        <header className="md:hidden flex items-center justify-between h-16 border-b border-border/60 px-4 shrink-0 bg-background/95 backdrop-blur sticky top-0 z-40">
+          <div className="flex items-center gap-3">
             <MobileNav />
-            <div className="font-bold text-sm sm:text-base tracking-tight text-foreground flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-primary inline-block"></span>
+            <div className="font-bold text-sm sm:text-base tracking-tight text-foreground flex items-center gap-2 select-none">
+              <span className="w-2.5 h-2.5 rounded-full bg-[#0381fe] inline-block shadow-xs shadow-[#0381fe]/50"></span>
               پنل مدیریت جهت
             </div>
           </div>
         </header>
-        <main className="flex-1 min-w-0 overflow-y-auto overflow-x-hidden p-3 sm:p-5 md:p-6">
+        <main className="flex-1 min-w-0 overflow-y-auto overflow-x-hidden p-4 sm:p-6 md:p-8 bg-muted/20">
           {children}
         </main>
       </div>
