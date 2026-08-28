@@ -9,7 +9,7 @@ import {
   UndoIcon,
 } from "../icons";
 // import { CodeEditor } from "@/components/code-editor"; // Need to replace with a simple code editor or textarea
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/ui/admin/button";
 
 // Simple Code Editor replacement
 const CodeEditor = ({ value, onChange, language }: any) => (

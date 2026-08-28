@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { DynamicForm } from "@/components/admin/dynamic-form";
 import { courseFields, courseIcon } from "../../fields";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/ui/admin/button";
 import { Layers } from "lucide-react";
 import Link from "next/link";
 

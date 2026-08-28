@@ -7,6 +7,10 @@ const nextConfig: NextConfig = {
   typescript: {
     ignoreBuildErrors: true,
   },
+  experimental: {
+    cpus: 1,
+    workerThreads: false,
+  },
   reactStrictMode: false,
   webpack: (config, { dev }) => {
     if (dev) {

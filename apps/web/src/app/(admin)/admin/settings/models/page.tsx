@@ -3,7 +3,7 @@ import { auth } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
 import { ModelMatrixForm } from "./components/ModelMatrixForm";
 import { ProviderConfigForm } from "./components/ProviderConfigForm";
-import { Separator } from "@/components/ui/separator";
+import { Separator } from "@/components/ui/admin/separator";
 import { redirect } from "next/navigation";
 
 const defaultTasks = [

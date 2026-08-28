@@ -5,9 +5,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { DataTable } from "@/components/admin/data-table";
 import { toast } from "sonner";
 import { getBlogColumns, BlogPost } from "./columns";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/admin/tabs";
+import { Badge } from "@/components/ui/admin/badge";
+import { Button } from "@/components/ui/admin/button";
 import { FileText, Send, Check, X, Eye } from "lucide-react";
 import useSWR from "swr";
 
@@ -273,28 +273,29 @@ export default function BlogAdminPage() {
   ];
 
   return (
-    <div className="p-4 md:p-6 space-y-4 text-right" dir="rtl">
+    <div className="p-4 sm:p-6 md:p-8 space-y-6 max-w-7xl mx-auto font-sans text-right" dir="rtl">
       <Tabs
         value={activeTab}
         onValueChange={(val) => {
           const url = val === "actions" ? "/admin/blog?tab=actions" : "/admin/blog";
           router.replace(url);
         }}
-        className="space-y-4"
+        className="space-y-6"
+        dir="rtl"
       >
         <div className="flex items-center justify-between">
-          <TabsList className="grid grid-cols-2 w-full sm:w-80 h-10">
-            <TabsTrigger value="posts" className="gap-2 text-xs font-semibold">
+          <TabsList className="grid grid-cols-2 w-full sm:w-80 h-11 rounded-[22px]">
+            <TabsTrigger value="posts" className="gap-2 text-xs font-bold rounded-[18px]">
               <FileText className="w-4 h-4" />
               مقالات وبلاگ
             </TabsTrigger>
-            <TabsTrigger value="actions" className="gap-2 text-xs font-semibold">
+            <TabsTrigger value="actions" className="gap-2 text-xs font-bold rounded-[18px]">
               <Send className="w-4 h-4" />
               درخواست‌های انتشار
               {pendingActions.length > 0 && (
                 <Badge
                   variant="default"
-                  className="h-5 px-1.5 text-[10px] bg-amber-500 text-white hover:bg-amber-600"
+                  className="h-5 px-2 text-[10px] bg-amber-500 text-white hover:bg-amber-600 rounded-full"
                 >
                   {pendingActions.length}
                 </Badge>

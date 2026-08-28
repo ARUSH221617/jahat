@@ -1,7 +1,7 @@
 "use client";
 
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/admin/avatar";
+import { Badge } from "@/components/ui/admin/badge";
 import { Testimonial } from "@/types";
 import { Check, X, Clock, Sparkles } from "lucide-react";
 

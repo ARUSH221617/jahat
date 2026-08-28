@@ -11,8 +11,8 @@ import {
   UndoIcon,
 } from "../icons";
 // import { Editor } from "@/components/text-editor"; // Using our Editor
-import Editor from "@/components/ui/editor";
-import { Button } from "@/components/ui/button";
+import Editor from "@/components/ui/admin/editor";
+import { Button } from "@/components/ui/admin/button";
 
 type TextArtifactMetadata = {
   suggestions: any[];

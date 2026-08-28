@@ -8,11 +8,11 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Checkbox } from "@/components/ui/checkbox";
+} from "@/components/ui/admin/alert-dialog";
+import { Badge } from "@/components/ui/admin/badge";
+import { Button } from "@/components/ui/admin/button";
+import { Card, CardContent } from "@/components/ui/admin/card";
+import { Checkbox } from "@/components/ui/admin/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -20,19 +20,19 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
+} from "@/components/ui/admin/dialog";
+import { Input } from "@/components/ui/admin/input";
+import { Label } from "@/components/ui/admin/label";
+import { Textarea } from "@/components/ui/admin/textarea";
 import { useToast } from "@/hooks/use-toast";
 import {
   parseJalaliDateTime,
   toJalaliDateInput,
   toTimeInput,
 } from "@/lib/jalali-date";
-import { Switch } from "@/components/ui/switch";
-import { Slider } from "@/components/ui/slider";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Switch } from "@/components/ui/admin/switch";
+import { Slider } from "@/components/ui/admin/slider";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/admin/tabs";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import {

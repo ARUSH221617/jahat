@@ -14,19 +14,19 @@ import {
   Sparkles,
   Check,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { Badge } from "@/components/ui/badge";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Button } from "@/components/ui/admin/button";
+import { Input } from "@/components/ui/admin/input";
+import { Label } from "@/components/ui/admin/label";
+import { Textarea } from "@/components/ui/admin/textarea";
+import { Badge } from "@/components/ui/admin/badge";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/admin/radio-group";
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
   DialogFooter,
-} from "@/components/ui/dialog";
+} from "@/components/ui/admin/dialog";
 import { toast } from "sonner";
 
 export interface QuizOption {

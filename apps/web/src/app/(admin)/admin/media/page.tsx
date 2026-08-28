@@ -63,15 +63,15 @@ import {
   CardHeader,
   CardTitle,
   CardDescription,
-} from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+} from "@/components/ui/admin/card";
+import { Button } from "@/components/ui/admin/button";
 import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
-} from "@/components/ui/tooltip";
-import { Badge } from "@/components/ui/badge";
+} from "@/components/ui/admin/tooltip";
+import { Badge } from "@/components/ui/admin/badge";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -82,7 +82,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
+} from "@/components/ui/admin/alert-dialog";
 import {
   Dialog,
   DialogContent,
@@ -90,16 +90,16 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+} from "@/components/ui/admin/dialog";
+import { Input } from "@/components/ui/admin/input";
+import { Label } from "@/components/ui/admin/label";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select";
+} from "@/components/ui/admin/select";
 import {
   Table,
   TableBody,
@@ -107,8 +107,8 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+} from "@/components/ui/admin/table";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/admin/tabs";
 
 export interface MediaRelation {
   entityType:
@@ -119,328 +119,250 @@ export interface MediaRelation {
   | "product"
   | "book"
   | "podcast"
-  | "user"
-  | "notification"
   | "testimonial"
+  | "user"
+  | "category"
+  | "grade"
+  | "bundle"
+  | "notification"
   | "setting"
   | "comment"
-  | "chat"
   | "encoding";
   entityId: string;
   entityTitle: string;
   field: string;
+  isDirectMatch?: boolean;
   adminUrl?: string;
-  isDirectMatch: boolean;
 }
 
-export interface HlsAssetDetails {
-  assetId: string;
-  masterUrl: string;
-  thumbnailUrl?: string;
-  resolutions: string[];
-  segmentsCount: number;
-  durationSec?: number;
-  status?: string;
-  lessonTitle?: string;
-  courseTitle?: string;
-}
-
-export interface MediaBlob {
+export interface BlobItem {
   url: string;
   pathname: string;
   size: number;
   uploadedAt: string;
-  isHls?: boolean;
-  hlsDetails?: HlsAssetDetails;
+  mediaAsset?: {
+    id: string;
+    filename: string;
+    mimeType: string;
+    size: number;
+    thumbnailUrl?: string | null;
+    isProtected: boolean;
+    courseId?: string | null;
+    lessonId?: string | null;
+    uploaderId?: string | null;
+  } | null;
   usage: {
     count: number;
     locations: string[];
     relations?: MediaRelation[];
   };
-  mediaAsset?: any;
+  isHls?: boolean;
+  hlsDetails?: {
+    masterPlaylistUrl: string;
+    segmentUrls: string[];
+    variantUrls: string[];
+    keyFileUrls: string[];
+    resolutions: string[];
+    totalHlsSize: number;
+    segmentsCount: number;
+    durationSec?: number;
+    thumbnailUrl?: string;
+    lessonTitle?: string;
+    courseTitle?: string;
+    lessonId?: string;
+  };
 }
 
-export default function MediaPage() {
-  const [blobs, setBlobs] = useState<MediaBlob[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [processing, setProcessing] = useState<string | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const uploadInputRef = useRef<HTMLInputElement>(null);
-  const [replaceTarget, setReplaceTarget] = useState<string | null>(null);
+interface UploadQueueItem {
+  file: File;
+  name: string;
+  progress: number;
+  status: "pending" | "uploading" | "done" | "error";
+  error?: string;
+  url?: string;
+}
 
-  // View mode
+export default function MediaManagerPage() {
+  const [blobs, setBlobs] = useState<BlobItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState("");
+  const [filterType, setFilterType] = useState<string>("all");
+  const [usageFilter, setUsageFilter] = useState<string>("all");
+  const [sortBy, setSortBy] = useState<string>("date-desc");
   const [viewMode, setViewMode] = useState<"grid" | "table">("grid");
 
-  // Selection state
+  // Selection & bulk
   const [selectedUrls, setSelectedUrls] = useState<string[]>([]);
   const [isBulkDeleting, setIsBulkDeleting] = useState(false);
-  const [isBulkOptimizing, setIsBulkOptimizing] = useState(false);
 
-  // Pagination & Search State
-  const [search, setSearch] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [cursor, setCursor] = useState<string | undefined>(undefined);
-  const [history, setHistory] = useState<string[]>([]);
-  const [hasMore, setHasMore] = useState(false);
-  const [filterType, setFilterType] = useState<string>("all");
-  const [usageFilter, setUsageFilter] = useState<string>("all"); // all, used, unused
-  const [sortBy, setSortBy] = useState<string>("date-desc"); // date-desc, date-asc, size-desc, size-asc, usage-desc
-
-  // Rename state
-  const [renamingBlob, setRenamingBlob] = useState<MediaBlob | null>(null);
+  // Inspector & modals
+  const [inspectorBlob, setInspectorBlob] = useState<BlobItem | null>(null);
+  const [renamingBlob, setRenamingBlob] = useState<BlobItem | null>(null);
   const [newFilename, setNewFilename] = useState("");
   const [isRenaming, setIsRenaming] = useState(false);
+  const [processing, setProcessing] = useState<string | null>(null);
 
-  // Detail / Inspector Modal State
-  const [inspectorBlob, setInspectorBlob] = useState<MediaBlob | null>(null);
-
-  // Multi-upload state
+  // Multi-file drag and upload queue
+  const [uploadQueue, setUploadQueue] = useState<UploadQueueItem[]>([]);
   const [isDragging, setIsDragging] = useState(false);
-  const [uploadQueue, setUploadQueue] = useState<
-    Array<{
-      name: string;
-      progress: number;
-      status: "pending" | "uploading" | "done" | "error";
-    }>
-  >([]);
   const [isUploadingMultiple, setIsUploadingMultiple] = useState(false);
 
+  // Pagination cursor
+  const [cursor, setCursor] = useState<string | null>(null);
+  const [hasMore, setHasMore] = useState(false);
+  const [history, setHistory] = useState<string[]>([]);
+
   // Permissions state
-  const [permissions, setPermissions] = useState({
+  const [permissions, setPermissions] = useState<{
+    canViewAll: boolean;
+    canDeleteDirect: boolean;
+    canEditDirect: boolean;
+    canRequestApproval: boolean;
+    canApproveActions: boolean;
+  }>({
     canViewAll: true,
     canDeleteDirect: true,
     canEditDirect: true,
-    canRequestApproval: true,
-    canApproveActions: false,
+    canRequestApproval: false,
+    canApproveActions: true,
   });
 
-  // Request approval modal state for restricted roles
+  // Request workflow state
   const [requestTarget, setRequestTarget] = useState<{
-    blob: MediaBlob;
+    blob: BlobItem;
     action: "DELETE" | "RENAME" | "EDIT";
   } | null>(null);
   const [requestReason, setRequestReason] = useState("");
   const [requestNewFilename, setRequestNewFilename] = useState("");
   const [isSubmittingRequest, setIsSubmittingRequest] = useState(false);
 
-  // Next page cursor
-  const [nextPageCursor, setNextPageCursor] = useState<string | undefined>(
-    undefined
-  );
+  // Stats
+  const [stats, setStats] = useState({
+    totalCount: 0,
+    totalSize: 0,
+    hlsCount: 0,
+    webpPercentage: 0,
+    unusedCount: 0,
+  });
 
-  // Debounce search input
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setDebouncedSearch(search);
-      setCursor(undefined);
-      setHistory([]);
-      setSelectedUrls([]);
-    }, 400);
-    return () => clearTimeout(timer);
-  }, [search]);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const uploadInputRef = useRef<HTMLInputElement>(null);
 
-  const loadMedia = useCallback(
-    async (currentCursor?: string) => {
-      setLoading(true);
-      try {
-        const params = new URLSearchParams();
-        if (currentCursor) params.append("cursor", currentCursor);
-        if (debouncedSearch) params.append("search", debouncedSearch);
-        params.append("limit", "48");
-
-        const res = await fetch(`/api/admin/media?${params.toString()}`);
-        if (!res.ok) throw new Error("خطا در دریافت رسانه‌ها");
+  // Load permissions
+  const loadPermissions = async () => {
+    try {
+      const res = await fetch("/api/admin/permissions");
+      if (res.ok) {
         const data = await res.json();
-        setBlobs(data.blobs || []);
-        setHasMore(data.hasMore);
-        setNextPageCursor(data.nextCursor);
-        if (data.permissions) {
-          setPermissions(data.permissions);
+        if (data.effectivePermissions) {
+          const ep = data.effectivePermissions;
+          setPermissions({
+            canViewAll: ep["media.viewAll"] ?? true,
+            canDeleteDirect: ep["media.deleteDirect"] ?? true,
+            canEditDirect: ep["media.editDirect"] ?? true,
+            canRequestApproval: ep["media.requestApproval"] ?? false,
+            canApproveActions: ep["media.approveActions"] ?? true,
+          });
         }
-      } catch (error) {
-        toast.error("خطا در بارگذاری لیست رسانه‌ها");
-        console.error(error);
-      } finally {
-        setLoading(false);
       }
-    },
-    [debouncedSearch]
-  );
+    } catch (e) {
+      console.error("Failed to load media permissions", e);
+    }
+  };
 
   useEffect(() => {
-    loadMedia(cursor);
-  }, [cursor, debouncedSearch, loadMedia]);
+    loadPermissions();
+  }, []);
 
-  const handleNextPage = () => {
-    if (nextPageCursor) {
-      setHistory((prev) => [...prev, cursor || ""]);
-      setCursor(nextPageCursor);
-      setSelectedUrls([]);
+  const loadMedia = useCallback(async (targetCursor: string | null = null) => {
+    try {
+      setLoading(true);
+      const url = targetCursor
+        ? `/api/admin/media?cursor=${encodeURIComponent(targetCursor)}&limit=60`
+        : `/api/admin/media?limit=60`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error("Failed to load media");
+      const data = await res.json();
+
+      setBlobs(data.blobs || []);
+      setHasMore(data.hasMore || false);
+
+      if (data.stats) {
+        setStats(data.stats);
+      }
+    } catch (error) {
+      console.error(error);
+      toast.error("خطا در دریافت لیست فایل‌ها");
+    } finally {
+      setLoading(false);
     }
+  }, []);
+
+  useEffect(() => {
+    loadMedia();
+  }, [loadMedia]);
+
+  // Pagination handlers
+  const handleNextPage = () => {
+    if (!hasMore || blobs.length === 0) return;
+    const lastBlob = blobs[blobs.length - 1];
+    setHistory((prev) => [...prev, cursor || ""]);
+    setCursor(lastBlob.url);
+    loadMedia(lastBlob.url);
   };
 
   const handlePrevPage = () => {
-    if (history.length > 0) {
-      const prevCursor = history[history.length - 1];
-      setHistory((prev) => prev.slice(0, -1));
-      setCursor(prevCursor === "" ? undefined : prevCursor);
-      setSelectedUrls([]);
-    }
+    if (history.length === 0) return;
+    const prevCursor = history[history.length - 1];
+    setHistory((prev) => prev.slice(0, -1));
+    setCursor(prevCursor || null);
+    loadMedia(prevCursor || null);
   };
 
-  // Helper file checks
+  // Helper type detections
+  const isImage = (pathname: string) =>
+    /\.(jpg|jpeg|png|gif|webp|svg|bmp|ico|avif)$/i.test(pathname);
+  const isWebP = (pathname: string) => /\.webp$/i.test(pathname);
+  const isVideo = (pathname: string, blob?: BlobItem) =>
+    blob?.isHls || /\.(mp4|webm|ogg|mov|mkv|m4v|m3u8|ts)$/i.test(pathname);
+  const isAudio = (pathname: string) =>
+    /\.(mp3|wav|ogg|aac|flac|m4a)$/i.test(pathname);
+  const isPdfOrDoc = (pathname: string) =>
+    /\.(pdf|doc|docx|zip|rar|txt|json|csv)$/i.test(pathname);
+
   const getFileExtension = (pathname: string) => {
-    return pathname.split(".").pop()?.toLowerCase() || "";
+    const ext = pathname.split(".").pop();
+    return ext ? ext.toLowerCase() : "";
   };
-
-  const isImage = (pathname: string) => {
-    const ext = getFileExtension(pathname);
-    return [
-      "jpg",
-      "jpeg",
-      "png",
-      "gif",
-      "webp",
-      "svg",
-      "bmp",
-      "tiff",
-      "ico",
-      "avif",
-    ].includes(ext);
-  };
-
-  const isVideo = (pathname: string, blob?: MediaBlob) => {
-    if (blob?.isHls || pathname.endsWith(".m3u8")) return true;
-    const ext = getFileExtension(pathname);
-    return ["mp4", "webm", "ogg", "mov", "mkv", "m4v", "ts"].includes(ext);
-  };
-
-  const isAudio = (pathname: string) => {
-    const ext = getFileExtension(pathname);
-    return ["mp3", "wav", "aac", "m4a", "flac", "oga"].includes(ext);
-  };
-
-  const isDocument = (pathname: string) => {
-    const ext = getFileExtension(pathname);
-    return [
-      "pdf",
-      "doc",
-      "docx",
-      "xls",
-      "xlsx",
-      "ppt",
-      "pptx",
-      "txt",
-      "zip",
-      "rar",
-    ].includes(ext);
-  };
-
-  const isWebP = (pathname: string) => pathname.toLowerCase().endsWith(".webp");
 
   const formatSize = (bytes: number) => {
-    if (!bytes || bytes === 0) return "0 B";
+    if (bytes === 0) return "0 بایت";
     const k = 1024;
-    const sizes = ["B", "KB", "MB", "GB"];
+    const sizes = ["بایت", "کیلوبایت", "مگابایت", "گیگابایت"];
     const i = Math.floor(Math.log(bytes) / Math.log(k));
-    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + " " + sizes[i];
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + " " + sizes[i];
   };
 
   const formatDuration = (seconds?: number) => {
-    if (!seconds || seconds <= 0) return null;
-    const mins = Math.floor(seconds / 60);
-    const secs = Math.floor(seconds % 60);
-    const hrs = Math.floor(mins / 60);
-    if (hrs > 0) {
-      const remMins = mins % 60;
-      return `${hrs}:${remMins < 10 ? "0" : ""}${remMins}:${secs < 10 ? "0" : ""
-        }${secs}`;
-    }
-    return `${mins < 10 ? "0" : ""}${mins}:${secs < 10 ? "0" : ""}${secs}`;
+    if (!seconds) return "";
+    const m = Math.floor(seconds / 60);
+    const s = Math.floor(seconds % 60);
+    return `${m}:${s < 10 ? "0" : ""}${s}`;
   };
 
-  // Copy to clipboard helper
-  const copyToClipboard = (text: string, label = "آدرس فایل") => {
+  // Copy helper
+  const copyToClipboard = (text: string, label: string = "آدرس فایل") => {
     navigator.clipboard.writeText(text);
-    toast.success(`${label} با موفقیت در کلیپ‌بورد کپی شد`, {
-      icon: <Check className="w-4 h-4 text-emerald-500" />,
-    });
+    toast.success(`${label} در کلیپ‌بورد کپی شد`);
   };
 
-  // Filter and Sort Blobs
-  const filteredAndSortedBlobs = useMemo(() => {
-    let result = blobs.filter((blob) => {
-      // Type filter
-      if (filterType === "hls" && !blob.isHls && !blob.pathname.endsWith(".m3u8"))
-        return false;
-      if (filterType === "image" && !isImage(blob.pathname)) return false;
-      if (filterType === "video" && !isVideo(blob.pathname, blob)) return false;
-      if (filterType === "audio" && !isAudio(blob.pathname)) return false;
-      if (filterType === "document" && !isDocument(blob.pathname)) return false;
-      if (filterType === "webp" && !isWebP(blob.pathname)) return false;
-      if (
-        filterType === "non-webp" &&
-        (!isImage(blob.pathname) || isWebP(blob.pathname))
-      )
-        return false;
+  // Select item helpers
+  const toggleSelectOne = (url: string) => {
+    setSelectedUrls((prev) =>
+      prev.includes(url) ? prev.filter((u) => u !== url) : [...prev, url]
+    );
+  };
 
-      // Usage filter
-      if (usageFilter === "used" && blob.usage.count === 0) return false;
-      if (usageFilter === "unused" && blob.usage.count > 0) return false;
-
-      return true;
-    });
-
-    // Sorting
-    result.sort((a, b) => {
-      if (sortBy === "date-desc") {
-        return (
-          new Date(b.uploadedAt).getTime() - new Date(a.uploadedAt).getTime()
-        );
-      }
-      if (sortBy === "date-asc") {
-        return (
-          new Date(a.uploadedAt).getTime() - new Date(b.uploadedAt).getTime()
-        );
-      }
-      if (sortBy === "size-desc") {
-        return b.size - a.size;
-      }
-      if (sortBy === "size-asc") {
-        return a.size - b.size;
-      }
-      if (sortBy === "usage-desc") {
-        return b.usage.count - a.usage.count;
-      }
-      return 0;
-    });
-
-    return result;
-  }, [blobs, filterType, usageFilter, sortBy]);
-
-  // Storage Stats Summary
-  const stats = useMemo(() => {
-    const totalCount = blobs.length;
-    const totalSize = blobs.reduce((acc, b) => acc + (b.size || 0), 0);
-    const unusedCount = blobs.filter((b) => b.usage.count === 0).length;
-    const hlsCount = blobs.filter(
-      (b) => b.isHls || b.pathname.endsWith(".m3u8")
-    ).length;
-    const imageCount = blobs.filter((b) => isImage(b.pathname)).length;
-    const webpCount = blobs.filter((b) => isWebP(b.pathname)).length;
-    const webpPercentage =
-      imageCount > 0 ? Math.round((webpCount / imageCount) * 100) : 0;
-
-    return {
-      totalCount,
-      totalSize,
-      unusedCount,
-      hlsCount,
-      webpPercentage,
-    };
-  }, [blobs]);
-
-  // Bulk Selection Handlers
   const toggleSelectAll = () => {
     if (selectedUrls.length === filteredAndSortedBlobs.length) {
       setSelectedUrls([]);
@@ -449,89 +371,30 @@ export default function MediaPage() {
     }
   };
 
-  const toggleSelectOne = (url: string) => {
-    setSelectedUrls((prev) =>
-      prev.includes(url) ? prev.filter((u) => u !== url) : [...prev, url]
-    );
-  };
-
-  // Submit Media Request (for writers/super writers without direct edit/delete perms)
-  const handleCreateMediaRequest = async () => {
-    if (!requestTarget) return;
-    setIsSubmittingRequest(true);
-    try {
-      const payload: any = {
-        mediaUrl: requestTarget.blob.url,
-        action: requestTarget.action,
-        reason: requestReason,
-      };
-      if (requestTarget.action === "RENAME") {
-        payload.data = { newFilename: requestNewFilename };
-      }
-
-      const res = await fetch("/api/admin/media/requests", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "خطا در ارسال درخواست");
-
-      toast.success(
-        data.message || "درخواست شما با موفقیت ثبت و به صف بررسی ارسال شد"
-      );
-      setRequestTarget(null);
-      setRequestReason("");
-      setRequestNewFilename("");
-    } catch (err: any) {
-      toast.error(err.message || "خطا در ثبت درخواست");
-    } finally {
-      setIsSubmittingRequest(false);
-    }
-  };
-
-  // Bulk Delete
-  const handleBulkDelete = async () => {
-    if (selectedUrls.length === 0) return;
-    if (!permissions.canDeleteDirect) {
-      toast.error(
-        "شما مجوز حذف مستقیم فایل‌ها را ندارید. لطفاً برای هر فایل درخواست حذف ثبت نمایید."
-      );
-      return;
-    }
-    try {
-      setIsBulkDeleting(true);
-      const res = await fetch("/api/admin/media/actions", {
-        method: "DELETE",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ urls: selectedUrls }),
-      });
-
-      if (!res.ok) throw new Error("خطا در حذف دسته‌ای فایل‌ها");
-      toast.success(`${selectedUrls.length} فایل با موفقیت حذف شدند`);
-      setSelectedUrls([]);
-      loadMedia(cursor);
-    } catch (err: any) {
-      toast.error(err.message || "خطا در حذف گروهی");
-    } finally {
-      setIsBulkDeleting(false);
-    }
-  };
-
   // Single Delete
   const handleDelete = async (url: string) => {
-    const targetBlob = blobs.find((b) => b.url === url);
+    const blobToDelete = blobs.find((b) => b.url === url);
+    if (!blobToDelete) return;
+
     if (!permissions.canDeleteDirect) {
-      if (targetBlob) {
-        setRequestTarget({ blob: targetBlob, action: "DELETE" });
-      }
+      setRequestTarget({
+        blob: blobToDelete,
+        action: "DELETE",
+      });
+      setRequestReason("");
       return;
+    }
+
+    if (blobToDelete.usage.count > 0) {
+      const confirmForce = confirm(
+        `توجه: این فایل در ${blobToDelete.usage.count} بخش دیتابیس (مانند دوره‌ها، وبلاگ یا کاربران) استفاده شده است.\nآیا مطمئنید می‌خواهید آن را حذف کنید؟ این عمل ممکن است باعث شکستن تصاویر سایت شود.`
+      );
+      if (!confirmForce) return;
     }
 
     try {
       setProcessing(url);
-      const res = await fetch("/api/admin/media/actions", {
+      const res = await fetch("/api/admin/media", {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ url }),
@@ -539,140 +402,190 @@ export default function MediaPage() {
 
       if (!res.ok) throw new Error("Failed to delete");
 
-      toast.success("فایل با موفقیت حذف شد");
+      toast.success(
+        blobToDelete.isHls
+          ? "پکیج ویدیوی استریم و تمام چانک‌ها با موفقیت حذف شدند"
+          : "فایل با موفقیت حذف شد"
+      );
+      setBlobs((prev) => prev.filter((b) => b.url !== url));
       if (inspectorBlob?.url === url) setInspectorBlob(null);
-      setSelectedUrls((prev) => prev.filter((u) => u !== url));
-      loadMedia(cursor);
     } catch (error) {
+      console.error(error);
       toast.error("خطا در حذف فایل");
     } finally {
       setProcessing(null);
     }
   };
 
-  // Single Optimize
-  const handleOptimize = async (url: string) => {
-    if (!permissions.canEditDirect) {
-      toast.error("بهینه‌سازی و تبدیل فایل‌ها فقط برای مدیران ارشد مجاز است.");
-      return;
+  // Bulk Delete
+  const handleBulkDelete = async () => {
+    if (selectedUrls.length === 0) return;
+
+    try {
+      setIsBulkDeleting(true);
+      const res = await fetch("/api/admin/media", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ urls: selectedUrls }),
+      });
+
+      if (!res.ok) throw new Error("Failed to delete bulk");
+
+      toast.success(`${selectedUrls.length} فایل با موفقیت حذف شدند`);
+      setBlobs((prev) => prev.filter((b) => !selectedUrls.includes(b.url)));
+      setSelectedUrls([]);
+      if (inspectorBlob && selectedUrls.includes(inspectorBlob.url)) {
+        setInspectorBlob(null);
+      }
+    } catch (error) {
+      console.error(error);
+      toast.error("خطا در حذف گروهی فایل‌ها");
+    } finally {
+      setIsBulkDeleting(false);
     }
+  };
+
+  // Optimize (Convert to WebP)
+  const handleOptimize = async (url: string) => {
     try {
       setProcessing(url);
+      toast.info("در حال پردازش و فشرده‌سازی تصویر به WebP...");
+
       const res = await fetch("/api/admin/media/actions", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "optimize", url }),
+        body: JSON.stringify({ action: "optimize_webp", url }),
       });
 
-      if (!res.ok) throw new Error("Failed to optimize");
-      toast.success("تصویر با موفقیت به WebP تبدیل و فشرده شد");
-      if (inspectorBlob?.url === url) setInspectorBlob(null);
+      if (!res.ok) throw new Error("Optimization failed");
+      const data = await res.json();
+
+      toast.success(
+        `تبدیل به WebP با موفقیت انجام شد (${data.savedPercentage}% کاهش حجم)`
+      );
       loadMedia(cursor);
     } catch (error) {
+      console.error(error);
       toast.error("خطا در بهینه‌سازی تصویر");
     } finally {
       setProcessing(null);
     }
   };
 
-  // Upload Handlers
+  // Upload multiple files
   const handleUploadFiles = async (files: FileList | File[]) => {
-    if (!files || files.length === 0) return;
+    const fileArray = Array.from(files);
+    if (fileArray.length === 0) return;
 
-    setIsUploadingMultiple(true);
-    const newItems = Array.from(files).map((f) => ({
-      name: f.name,
-      progress: 10,
-      status: "uploading" as const,
+    const newQueueItems: UploadQueueItem[] = fileArray.map((file) => ({
+      file,
+      name: file.name,
+      progress: 0,
+      status: "pending",
     }));
-    setUploadQueue(newItems);
 
-    let successCount = 0;
-    for (let i = 0; i < files.length; i++) {
-      const file = files[i];
+    setUploadQueue((prev) => [...prev, ...newQueueItems]);
+    setIsUploadingMultiple(true);
+
+    for (let i = 0; i < fileArray.length; i++) {
+      const file = fileArray[i];
+      setUploadQueue((prev) =>
+        prev.map((item) =>
+          item.name === file.name && item.status === "pending"
+            ? { ...item, status: "uploading", progress: 20 }
+            : item
+        )
+      );
+
       try {
+        const uploadResult = await uploadFile(file);
         setUploadQueue((prev) =>
-          prev.map((item, idx) =>
-            idx === i ? { ...item, progress: 40 } : item
+          prev.map((item) =>
+            item.name === file.name
+              ? {
+                ...item,
+                status: "done",
+                progress: 100,
+                url: uploadResult.url,
+              }
+              : item
           )
         );
-        await uploadFile(file);
+      } catch (err: any) {
+        console.error("Failed to upload", file.name, err);
         setUploadQueue((prev) =>
-          prev.map((item, idx) =>
-            idx === i ? { ...item, progress: 100, status: "done" } : item
+          prev.map((item) =>
+            item.name === file.name
+              ? {
+                ...item,
+                status: "error",
+                error: err.message || "Upload failed",
+              }
+              : item
           )
         );
-        successCount++;
-      } catch (e) {
-        setUploadQueue((prev) =>
-          prev.map((item, idx) =>
-            idx === i ? { ...item, status: "error" } : item
-          )
-        );
-        toast.error(`خطا در آپلود ${file.name}`);
       }
     }
 
-    if (successCount > 0) {
-      toast.success(`${successCount} فایل جدید با موفقیت بارگذاری شد`);
-      loadMedia(cursor);
-    }
     setIsUploadingMultiple(false);
-    setTimeout(() => setUploadQueue([]), 4000);
+    toast.success("آپلود کلیه فایل‌ها پایان یافت");
+    loadMedia(null);
+    setTimeout(() => {
+      setUploadQueue([]);
+    }, 4000);
   };
 
-  // Replace Single File
-  const triggerReplace = (url: string) => {
-    if (!permissions.canEditDirect) {
-      toast.error(
-        "جایگزینی مستقیم فایل برای نقش شما فعال نیست. لطفاً درخواست ویرایش ثبت نمایید."
-      );
-      return;
+  // Handle single file input upload
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files.length > 0) {
+      handleUploadFiles(e.target.files);
     }
-    setReplaceTarget(url);
-    fileInputRef.current?.click();
+    e.target.value = "";
   };
 
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file || !replaceTarget) return;
+  // Rename single file
+  const handleRenameClick = (blob: BlobItem) => {
+    setRenamingBlob(blob);
+    setNewFilename(blob.pathname);
+  };
+
+  // Workflow Media Request Submission
+  const handleCreateMediaRequest = async () => {
+    if (!requestTarget) return;
 
     try {
-      setProcessing(replaceTarget);
-      toast.info("در حال بارگذاری فایل جایگزین...");
-
-      const newBlob = await uploadFile(file);
-      toast.info("در حال به‌روزرسانی تمام ارجاعات در دیتابیس...");
-
-      const res = await fetch("/api/admin/media/actions", {
+      setIsSubmittingRequest(true);
+      const res = await fetch("/api/admin/media/requests", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          action: "replace_confirm",
-          oldUrl: replaceTarget,
-          newUrl: newBlob.url,
+          mediaUrl: requestTarget.blob.url,
+          mediaPathname: requestTarget.blob.pathname,
+          mediaSize: requestTarget.blob.size,
+          mediaAssetId: requestTarget.blob.mediaAsset?.id,
+          requestType: requestTarget.action,
+          reason: requestReason,
+          payload:
+            requestTarget.action === "RENAME"
+              ? { newFilename: requestNewFilename }
+              : {},
         }),
       });
 
-      if (!res.ok) throw new Error("Failed to update references");
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.error || "Failed to submit request");
+      }
 
-      toast.success("فایل با موفقیت جایگزین شد و ارجاعات بروز شدند");
-      if (inspectorBlob?.url === replaceTarget) setInspectorBlob(null);
-      loadMedia(cursor);
-    } catch (error) {
-      console.error(error);
-      toast.error("خطا در جایگزینی فایل");
+      toast.success("درخواست شما با موفقیت برای مدیر ارشد ارسال شد");
+      setRequestTarget(null);
+      setRequestReason("");
+      setRequestNewFilename("");
+    } catch (e: any) {
+      toast.error(e.message || "خطا در ارسال درخواست");
     } finally {
-      setProcessing(null);
-      setReplaceTarget(null);
-      if (fileInputRef.current) fileInputRef.current.value = "";
+      setIsSubmittingRequest(false);
     }
-  };
-
-  // Rename Handlers
-  const handleRenameClick = (blob: MediaBlob) => {
-    setRenamingBlob(blob);
-    setNewFilename(blob.pathname);
   };
 
   const handleRenameSubmit = async () => {
@@ -766,13 +679,64 @@ export default function MediaPage() {
       case "comment":
         return <MessageSquare className="w-3.5 h-3.5 text-cyan-500 shrink-0" />;
       default:
-        return <Globe className="w-3.5 h-3.5 text-primary shrink-0" />;
+        return <Globe className="w-3.5 h-3.5 text-[#0381fe] shrink-0" />;
     }
   };
 
+  // Filter and Sort Blobs
+  const filteredAndSortedBlobs = useMemo(() => {
+    return blobs
+      .filter((blob) => {
+        // Search Filter
+        const searchLower = search.toLowerCase();
+        const matchesName = blob.pathname.toLowerCase().includes(searchLower);
+        const matchesLesson =
+          blob.hlsDetails?.lessonTitle?.toLowerCase().includes(searchLower) || false;
+        const matchesRelation =
+          blob.usage.relations?.some((r) =>
+            r.entityTitle.toLowerCase().includes(searchLower)
+          ) || false;
+        const matchesSearch =
+          !search || matchesName || matchesLesson || matchesRelation;
+
+        if (!matchesSearch) return false;
+
+        // Type Filter
+        if (filterType === "hls") return blob.isHls;
+        if (filterType === "image") return isImage(blob.pathname);
+        if (filterType === "webp") return isWebP(blob.pathname);
+        if (filterType === "non-webp")
+          return isImage(blob.pathname) && !isWebP(blob.pathname);
+        if (filterType === "video") return isVideo(blob.pathname, blob);
+        if (filterType === "audio") return isAudio(blob.pathname);
+        if (filterType === "document") return isPdfOrDoc(blob.pathname);
+
+        // Usage Filter
+        if (usageFilter === "used") return blob.usage.count > 0;
+        if (usageFilter === "unused") return blob.usage.count === 0;
+
+        return true;
+      })
+      .sort((a, b) => {
+        if (sortBy === "date-desc")
+          return (
+            new Date(b.uploadedAt).getTime() - new Date(a.uploadedAt).getTime()
+          );
+        if (sortBy === "date-asc")
+          return (
+            new Date(a.uploadedAt).getTime() - new Date(b.uploadedAt).getTime()
+          );
+        if (sortBy === "size-desc") return b.size - a.size;
+        if (sortBy === "size-asc") return a.size - b.size;
+        if (sortBy === "usage-desc") return b.usage.count - a.usage.count;
+        return 0;
+      });
+  }, [blobs, search, filterType, usageFilter, sortBy]);
+
   return (
     <div
-      className="p-4 md:p-6 space-y-6 min-h-screen relative"
+      className="p-4 sm:p-6 md:p-8 space-y-8 min-h-screen relative font-sans text-right max-w-7xl mx-auto"
+      dir="rtl"
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
@@ -797,223 +761,226 @@ export default function MediaPage() {
 
       {/* Drag & Drop Overlay */}
       {isDragging && (
-        <div className="fixed inset-0 z-50 bg-primary/20 backdrop-blur-sm border-4 border-dashed border-primary flex flex-col items-center justify-center pointer-events-none">
-          <div className="p-8 bg-background/90 rounded-3xl shadow-2xl border flex flex-col items-center gap-4 text-center">
-            <div className="p-4 rounded-full bg-primary/20 text-primary animate-bounce">
-              <Upload className="w-12 h-12" />
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-md border-4 border-dashed border-[#0381fe] flex flex-col items-center justify-center pointer-events-none p-4">
+          <div className="p-8 sm:p-10 bg-card rounded-[32px] shadow-2xl border border-border/80 flex flex-col items-center gap-4 text-center max-w-md">
+            <div className="p-5 rounded-[24px] bg-[#0381fe]/15 text-[#0381fe] animate-bounce shadow-xs">
+              <Upload className="w-10 h-10" />
             </div>
-            <h2 className="text-2xl font-bold text-foreground">
+            <h2 className="text-xl sm:text-2xl font-black text-foreground">
               فایل‌ها را اینجا رها کنید
             </h2>
-            <p className="text-sm text-muted-foreground">
-              آپلود سریع مستقیم در کتابخانه رسانه‌ها
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              آپلود آنی و مستقیم فایل‌ها، ویدیوها و اسناد به مخزن رسانه سامانه
             </p>
           </div>
         </div>
       )}
 
-      {/* Header & Main Actions */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-3">
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight flex items-center gap-3">
-              <Layers className="w-8 h-8 text-primary" />
-              کتابخانه رسانه‌ها و فایل‌ها
+      {/* Hero Banner / Main Container */}
+      <section className="rounded-[32px] bg-gradient-to-b from-card to-muted/40 border border-border/80 p-6 sm:p-8 shadow-xs space-y-6">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div className="space-y-2">
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] font-bold tracking-widest text-[#0381fe] uppercase">
+                Media Engine • Samsung One UI
+              </span>
+              {!permissions.canViewAll && (
+                <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-[#ffa100]/10 text-[#ffa100] border border-[#ffa100]/20 flex items-center gap-1">
+                  <User className="w-3 h-3" />
+                  رسانه‌های اختصاصی من
+                </span>
+              )}
+            </div>
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground flex items-center gap-3">
+              <div className="p-2.5 rounded-[18px] bg-[#0381fe]/10 text-[#0381fe]">
+                <Layers className="w-7 h-7" />
+              </div>
+              کتابخانه و مخزن یکپارچه رسانه‌ها
             </h1>
-            {!permissions.canViewAll && (
-              <Badge
-                variant="secondary"
-                className="text-xs gap-1 bg-amber-500/10 text-amber-600 border-amber-200"
-              >
-                <User className="w-3 h-3" />
-                رسانه‌های اختصاصی من
-              </Badge>
-            )}
+            <p className="text-xs sm:text-sm text-muted-foreground max-w-2xl leading-relaxed">
+              {!permissions.canViewAll
+                ? "مشاهده و مدیریت فایل‌های رسانه‌ای بارگذاری‌شده توسط حساب شما با امکان ارسال درخواست تغییرات و بهینه‌سازی خودکار."
+                : "مرکز مدیریت جامع دارایی‌های چندرسانه‌ای، تجمیع ویدیوهای HLS، ردیابی هوشمند اتصالات دیتابیس و تبدیل WebP."}
+            </p>
           </div>
-          <p className="text-muted-foreground text-sm mt-1">
-            {!permissions.canViewAll
-              ? "مشاهده و مدیریت فایل‌های رسانه‌ای بارگذاری‌شده توسط حساب شما با امکان ارسال درخواست تغییرات"
-              : "مرکز مدیریت یکپارچه، تجمیع ویدیوهای HLS، ردگیری دقیق اتصالات دیتابیس و بهینه‌سازی WebP"}
-          </p>
-        </div>
 
-        <div className="flex items-center gap-2.5 flex-wrap">
-          <Link href="/admin/media/requests">
-            <Button
-              variant="outline"
-              size="sm"
-              className="gap-1.5 h-9 text-xs border-primary/30 hover:bg-primary/10"
+          <div className="flex flex-wrap items-center gap-3 shrink-0">
+            <Link href="/admin/media/requests">
+              <button
+                type="button"
+                className="px-5 py-3 rounded-[24px] bg-card hover:bg-muted border border-border/80 text-foreground text-xs font-bold shadow-xs transition flex items-center gap-2"
+              >
+                <ShieldCheck className="w-4 h-4 text-[#0381fe]" />
+                <span>درخواست‌های رسانه</span>
+              </button>
+            </Link>
+
+            <Link href="/admin/media/encoding">
+              <button
+                type="button"
+                className="px-5 py-3 rounded-[24px] bg-card hover:bg-muted border border-border/80 text-foreground text-xs font-bold shadow-xs transition flex items-center gap-2"
+              >
+                <Film className="w-4 h-4 text-[#7122fa]" />
+                <span>انکودینگ ویدیو</span>
+              </button>
+            </Link>
+
+            <button
+              type="button"
+              onClick={() => loadMedia(cursor)}
+              disabled={loading}
+              className="px-4 py-3 rounded-[24px] bg-card hover:bg-muted border border-border/80 text-foreground text-xs font-bold shadow-xs transition flex items-center gap-2 disabled:opacity-50"
             >
-              <ShieldCheck className="w-4 h-4 text-primary" />
-              درخواست‌های رسانه
-            </Button>
-          </Link>
+              <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin text-[#0381fe]" : ""}`} />
+              <span>تازه‌سازی</span>
+            </button>
 
-          <Link href="/admin/media/encoding">
-            <Button
-              variant="outline"
-              size="sm"
-              className="gap-1.5 h-9 text-xs border-primary/30 hover:bg-primary/10"
+            <button
+              type="button"
+              onClick={() => uploadInputRef.current?.click()}
+              disabled={isUploadingMultiple}
+              className="px-6 py-3 rounded-[24px] bg-[#0381fe] hover:bg-[#006bd1] text-white text-xs font-bold shadow-xs transition flex items-center gap-2 disabled:opacity-50"
             >
-              <Film className="w-4 h-4 text-primary" />
-              انکودینگ ویدیو
-            </Button>
-          </Link>
-
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => loadMedia(cursor)}
-            disabled={loading}
-            className="gap-1.5 h-9"
-          >
-            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
-            تازه‌سازی
-          </Button>
-
-          <Button
-            onClick={() => uploadInputRef.current?.click()}
-            disabled={isUploadingMultiple}
-            className="gap-2 h-9 shadow-md shadow-primary/20"
-          >
-            {isUploadingMultiple ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
-            ) : (
-              <Upload className="w-4 h-4" />
-            )}
-            بارگذاری رسانه جدید
-          </Button>
+              {isUploadingMultiple ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Upload className="w-4 h-4" />
+              )}
+              <span>بارگذاری رسانه جدید</span>
+            </button>
+          </div>
         </div>
-      </div>
+      </section>
 
       {/* Storage & Health Metric Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <Card className="p-4 bg-card/60 backdrop-blur-sm border-border/60 hover:border-primary/40 transition-colors">
+      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+        <div className="rounded-[28px] bg-card border border-border/70 p-6 shadow-xs flex flex-col justify-between space-y-4">
           <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs text-muted-foreground font-medium">
-                تعداد کل فایل‌ها
-              </p>
-              <p className="text-xl font-bold mt-1 font-mono">
-                {stats.totalCount}
-              </p>
+            <div className="p-3.5 rounded-[22px] bg-[#0381fe]/10 text-[#0381fe] shadow-xs">
+              <HardDrive className="w-6 h-6" />
             </div>
-            <div className="p-2.5 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400">
-              <HardDrive className="w-5 h-5" />
-            </div>
+            <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-[#0381fe]/10 text-[#0381fe] border border-[#0381fe]/20">
+              کل دارایی‌ها
+            </span>
           </div>
-        </Card>
+          <div>
+            <span className="text-2xl sm:text-3xl font-black text-foreground font-mono">
+              {stats.totalCount.toLocaleString("fa-IR")}
+            </span>
+            <p className="text-xs text-muted-foreground mt-1">تعداد کل فایل‌های مخزن</p>
+          </div>
+        </div>
 
-        <Card className="p-4 bg-card/60 backdrop-blur-sm border-border/60 hover:border-primary/40 transition-colors">
+        <div className="rounded-[28px] bg-card border border-border/70 p-6 shadow-xs flex flex-col justify-between space-y-4">
           <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs text-muted-foreground font-medium">
-                ویدیوهای HLS تجمیع‌شده
-              </p>
-              <p className="text-xl font-bold mt-1 font-mono text-purple-600 dark:text-purple-400">
-                {stats.hlsCount} پکیج استریم
-              </p>
+            <div className="p-3.5 rounded-[22px] bg-[#7122fa]/10 text-[#7122fa] shadow-xs">
+              <Film className="w-6 h-6" />
             </div>
-            <div className="p-2.5 rounded-xl bg-purple-500/10 text-purple-600 dark:text-purple-400">
-              <Film className="w-5 h-5" />
-            </div>
+            <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-[#7122fa]/10 text-[#7122fa] border border-[#7122fa]/20">
+              ویدیو HLS
+            </span>
           </div>
-        </Card>
+          <div>
+            <span className="text-2xl sm:text-3xl font-black text-foreground font-mono">
+              {stats.hlsCount.toLocaleString("fa-IR")}
+            </span>
+            <p className="text-xs text-muted-foreground mt-1">پکیج استریم چندکیفیتی</p>
+          </div>
+        </div>
 
-        <Card className="p-4 bg-card/60 backdrop-blur-sm border-border/60 hover:border-primary/40 transition-colors">
+        <div className="rounded-[28px] bg-card border border-border/70 p-6 shadow-xs flex flex-col justify-between space-y-4">
           <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs text-muted-foreground font-medium">
-                پوشش تصاویر WebP
-              </p>
-              <p className="text-xl font-bold mt-1 font-mono text-emerald-600 dark:text-emerald-400">
-                {stats.webpPercentage}%
-              </p>
+            <div className="p-3.5 rounded-[22px] bg-[#00c9a7]/10 text-[#00c9a7] shadow-xs">
+              <Zap className="w-6 h-6" />
             </div>
-            <div className="p-2.5 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-              <Zap className="w-5 h-5" />
-            </div>
+            <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-[#00c9a7]/10 text-[#00c9a7] border border-[#00c9a7]/20">
+              بهینه‌سازی
+            </span>
           </div>
-        </Card>
+          <div>
+            <span className="text-2xl sm:text-3xl font-black text-foreground font-mono">
+              {stats.webpPercentage.toLocaleString("fa-IR")}٪
+            </span>
+            <p className="text-xs text-muted-foreground mt-1">پوشش تصاویر نسل جدید WebP</p>
+          </div>
+        </div>
 
-        <Card className="p-4 bg-card/60 backdrop-blur-sm border-border/60 hover:border-primary/40 transition-colors">
+        <div className="rounded-[28px] bg-card border border-border/70 p-6 shadow-xs flex flex-col justify-between space-y-4">
           <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs text-muted-foreground font-medium">
-                فایل‌های بلااستفاده (Orphan)
-              </p>
-              <p className="text-xl font-bold mt-1 font-mono text-amber-600 dark:text-amber-400">
-                {stats.unusedCount}
-              </p>
+            <div className="p-3.5 rounded-[22px] bg-[#ffa100]/10 text-[#ffa100] shadow-xs">
+              <AlertCircle className="w-6 h-6" />
             </div>
-            <div className="p-2.5 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400">
-              <AlertCircle className="w-5 h-5" />
-            </div>
+            <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-[#ffa100]/10 text-[#ffa100] border border-[#ffa100]/20">
+              بدون ارجاع
+            </span>
           </div>
-        </Card>
-      </div>
+          <div>
+            <span className="text-2xl sm:text-3xl font-black text-foreground font-mono">
+              {stats.unusedCount.toLocaleString("fa-IR")}
+            </span>
+            <p className="text-xs text-muted-foreground mt-1">فایل‌های بلااستفاده (Orphan)</p>
+          </div>
+        </div>
+      </section>
 
       {/* Upload Queue Overlay Status */}
       {uploadQueue.length > 0 && (
-        <Card className="p-4 bg-primary/5 border-primary/20 animate-in fade-in slide-in-from-top-2">
-          <div className="space-y-2">
-            <div className="flex items-center justify-between text-xs font-semibold">
-              <span className="flex items-center gap-2">
-                <Upload className="w-3.5 h-3.5 text-primary" />
-                در حال پردازش آپلود (
-                {uploadQueue.filter((q) => q.status === "done").length} از{" "}
-                {uploadQueue.length})
-              </span>
-              <span>
-                {Math.round(
-                  (uploadQueue.filter((q) => q.status === "done").length /
-                    uploadQueue.length) *
-                  100
-                )}
-                %
-              </span>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
-              {uploadQueue.map((item, i) => (
-                <div
-                  key={i}
-                  className="flex items-center justify-between text-xs p-2 rounded-lg bg-background border"
-                >
-                  <span className="truncate max-w-[180px] font-mono text-[11px]">
-                    {item.name}
-                  </span>
-                  {item.status === "uploading" && (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin text-primary" />
-                  )}
-                  {item.status === "done" && (
-                    <Check className="w-3.5 h-3.5 text-emerald-500" />
-                  )}
-                  {item.status === "error" && (
-                    <AlertCircle className="w-3.5 h-3.5 text-destructive" />
-                  )}
-                </div>
-              ))}
-            </div>
+        <div className="rounded-[28px] bg-card border border-[#0381fe]/30 p-6 shadow-xs space-y-4 animate-in fade-in slide-in-from-top-2">
+          <div className="flex items-center justify-between text-xs font-bold">
+            <span className="flex items-center gap-2 text-foreground">
+              <div className="p-2 rounded-[14px] bg-[#0381fe]/10 text-[#0381fe]">
+                <Upload className="w-4 h-4" />
+              </div>
+              در حال پردازش و بارگذاری ({uploadQueue.filter((q) => q.status === "done").length} از {uploadQueue.length})
+            </span>
+            <span className="font-mono text-[#0381fe]">
+              {Math.round(
+                (uploadQueue.filter((q) => q.status === "done").length / uploadQueue.length) * 100
+              )}
+              %
+            </span>
           </div>
-        </Card>
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+            {uploadQueue.map((item, i) => (
+              <div
+                key={i}
+                className="flex items-center justify-between text-xs p-3 rounded-[20px] bg-muted/30 border border-border/70"
+              >
+                <span className="truncate max-w-[180px] font-mono text-[11px] text-foreground">
+                  {item.name}
+                </span>
+                {item.status === "uploading" && (
+                  <Loader2 className="w-4 h-4 animate-spin text-[#0381fe]" />
+                )}
+                {item.status === "done" && (
+                  <Check className="w-4 h-4 text-[#00c9a7]" />
+                )}
+                {item.status === "error" && (
+                  <AlertCircle className="w-4 h-4 text-[#ff647c]" />
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
       )}
 
       {/* Filter, Search & View Controls Bar */}
-      <Card className="p-3 sm:p-3.5 shadow-sm border-border/70 space-y-3">
-        <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2.5 sm:gap-3">
+      <section className="rounded-[28px] bg-card border border-border/70 p-4 sm:p-6 shadow-xs space-y-4">
+        <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
           {/* Search Box */}
           <div className="relative flex-1 min-w-0">
-            <Search className="absolute right-3 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder="جستجوی نام، مسیر فایل، یا موجودیت دیتابیس..."
-              className="pr-9 h-9 text-xs"
+            <Search className="absolute right-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+            <input
+              type="text"
+              placeholder="جستجوی نام، مسیر فایل یا موجودیت دیتابیس..."
+              className="w-full pr-10 pl-8 p-3 rounded-[20px] bg-muted/30 border border-border/70 focus:border-[#0381fe] focus:ring-1 focus:ring-[#0381fe] text-xs outline-none transition"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
             {search && (
               <button
                 onClick={() => setSearch("")}
-                className="absolute left-3 top-2.5 text-muted-foreground hover:text-foreground"
+                className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1021,14 +988,14 @@ export default function MediaPage() {
           </div>
 
           {/* Filters & Sorters */}
-          <div className="grid grid-cols-2 sm:flex items-center gap-2">
+          <div className="grid grid-cols-2 sm:flex items-center gap-2.5">
             {/* Format Type Filter */}
             <Select value={filterType} onValueChange={setFilterType}>
-              <SelectTrigger className="h-9 w-full sm:w-44 text-xs gap-1.5">
+              <SelectTrigger className="h-11 w-full sm:w-44 text-xs rounded-[20px] bg-muted/30 border-border/70">
                 <Filter className="w-3.5 h-3.5 text-muted-foreground" />
                 <SelectValue placeholder="نوع فایل" />
               </SelectTrigger>
-              <SelectContent>
+              <SelectContent className="rounded-[20px]" dir="rtl">
                 <SelectItem value="all">همه فرمت‌ها</SelectItem>
                 <SelectItem value="hls">ویدیوهای HLS چندکیفیتی</SelectItem>
                 <SelectItem value="image">تصاویر (تمام فرمت‌ها)</SelectItem>
@@ -1042,11 +1009,11 @@ export default function MediaPage() {
 
             {/* Usage Status Filter */}
             <Select value={usageFilter} onValueChange={setUsageFilter}>
-              <SelectTrigger className="h-9 w-full sm:w-36 text-xs gap-1.5">
+              <SelectTrigger className="h-11 w-full sm:w-36 text-xs rounded-[20px] bg-muted/30 border-border/70">
                 <Info className="w-3.5 h-3.5 text-muted-foreground" />
                 <SelectValue placeholder="وضعیت ارجاع" />
               </SelectTrigger>
-              <SelectContent>
+              <SelectContent className="rounded-[20px]" dir="rtl">
                 <SelectItem value="all">همه وضعیت‌ها</SelectItem>
                 <SelectItem value="used">فایل‌های دارای استفاده</SelectItem>
                 <SelectItem value="unused">فایل‌های بلااستفاده (Orphan)</SelectItem>
@@ -1055,11 +1022,11 @@ export default function MediaPage() {
 
             {/* Sort Order */}
             <Select value={sortBy} onValueChange={setSortBy}>
-              <SelectTrigger className="h-9 w-full sm:w-36 text-xs gap-1.5 col-span-1">
+              <SelectTrigger className="h-11 w-full sm:w-36 text-xs rounded-[20px] bg-muted/30 border-border/70">
                 <ArrowUpDown className="w-3.5 h-3.5 text-muted-foreground" />
                 <SelectValue placeholder="مرتب‌سازی" />
               </SelectTrigger>
-              <SelectContent>
+              <SelectContent className="rounded-[20px]" dir="rtl">
                 <SelectItem value="date-desc">جدیدترین</SelectItem>
                 <SelectItem value="date-asc">قدیمی‌ترین</SelectItem>
                 <SelectItem value="size-desc">بیشترین حجم</SelectItem>
@@ -1069,58 +1036,51 @@ export default function MediaPage() {
             </Select>
 
             {/* View Mode Toggle */}
-            <div className="flex items-center rounded-lg border bg-muted/40 p-0.5 shrink-0 justify-center">
-              <Button
-                variant={viewMode === "grid" ? "secondary" : "ghost"}
-                size="icon"
-                className="h-8 w-8"
+            <div className="flex items-center rounded-[20px] bg-muted/40 p-1 border border-border/50 shrink-0 justify-center">
+              <button
+                type="button"
+                className={`p-2 rounded-[16px] transition ${viewMode === "grid" ? "bg-card text-[#0381fe] shadow-xs" : "text-muted-foreground hover:text-foreground"}`}
                 onClick={() => setViewMode("grid")}
                 title="نمای شبکه‌ای (Grid)"
               >
                 <LayoutGrid className="w-4 h-4" />
-              </Button>
-              <Button
-                variant={viewMode === "table" ? "secondary" : "ghost"}
-                size="icon"
-                className="h-8 w-8"
+              </button>
+              <button
+                type="button"
+                className={`p-2 rounded-[16px] transition ${viewMode === "table" ? "bg-card text-[#0381fe] shadow-xs" : "text-muted-foreground hover:text-foreground"}`}
                 onClick={() => setViewMode("table")}
                 title="نمای جدولی (Table)"
               >
                 <ListIcon className="w-4 h-4" />
-              </Button>
+              </button>
             </div>
           </div>
         </div>
 
         {/* Bulk Action Bar (When Items Selected) */}
         {selectedUrls.length > 0 && (
-          <div className="flex items-center justify-between p-2.5 bg-primary/10 border border-primary/20 rounded-lg animate-in fade-in">
-            <div className="flex items-center gap-3 text-xs font-semibold text-primary">
-              <Badge
-                variant="secondary"
-                className="bg-primary text-primary-foreground"
-              >
-                {selectedUrls.length} فایل انتخاب شده
-              </Badge>
+          <div className="flex flex-col sm:flex-row items-center justify-between p-3.5 bg-[#0381fe]/10 border border-[#0381fe]/20 rounded-[22px] gap-3 animate-in fade-in">
+            <div className="flex items-center gap-3 text-xs font-bold text-[#0381fe]">
+              <span className="bg-[#0381fe] text-white px-2.5 py-0.5 rounded-full">
+                {selectedUrls.length.toLocaleString("fa-IR")} فایل انتخاب شده
+              </span>
               <span>می‌توانید عملیات گروهی را روی موارد انتخابی اعمال کنید.</span>
             </div>
 
             <div className="flex items-center gap-2">
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-8 text-xs"
+              <button
+                type="button"
+                className="px-4 py-2 rounded-[18px] bg-card hover:bg-muted text-xs font-bold text-foreground transition"
                 onClick={() => setSelectedUrls([])}
               >
                 لغو انتخاب
-              </Button>
+              </button>
 
               <AlertDialog>
                 <AlertDialogTrigger asChild>
-                  <Button
-                    variant="destructive"
-                    size="sm"
-                    className="h-8 text-xs gap-1.5 shadow-sm"
+                  <button
+                    type="button"
+                    className="px-4 py-2 rounded-[18px] bg-[#ff647c] hover:bg-[#e0536a] text-white text-xs font-bold shadow-xs transition flex items-center gap-1.5 disabled:opacity-50"
                     disabled={isBulkDeleting}
                   >
                     {isBulkDeleting ? (
@@ -1128,66 +1088,63 @@ export default function MediaPage() {
                     ) : (
                       <Trash2 className="w-3.5 h-3.5" />
                     )}
-                    حذف {selectedUrls.length} مورد
-                  </Button>
+                    <span>حذف {selectedUrls.length.toLocaleString("fa-IR")} مورد</span>
+                  </button>
                 </AlertDialogTrigger>
-                <AlertDialogContent>
-                  <AlertDialogHeader>
-                    <AlertDialogTitle>
+                <AlertDialogContent className="rounded-[28px]" dir="rtl">
+                  <AlertDialogHeader className="text-right">
+                    <AlertDialogTitle className="text-base font-bold">
                       حذف گروهی {selectedUrls.length} فایل؟
                     </AlertDialogTitle>
-                    <AlertDialogDescription>
-                      آیا از حذف دائمی این {selectedUrls.length} فایل رسانه‌ای
-                      اطمینان دارید؟ اگر پکیج HLS انتخاب شده باشد، تمام قطعات آن
-                      به‌طور خودکار پاک خواهند شد.
+                    <AlertDialogDescription className="text-xs text-muted-foreground leading-relaxed">
+                      آیا از حذف دائمی این {selectedUrls.length} فایل رسانه‌ای اطمینان دارید؟ در صورت انتخاب پکیج HLS، تمام قطعات آن به‌طور خودکار پاک خواهند شد.
                     </AlertDialogDescription>
                   </AlertDialogHeader>
-                  <AlertDialogFooter>
-                    <AlertDialogCancel>انصراف</AlertDialogCancel>
+                  <AlertDialogFooter className="gap-2 sm:justify-start">
                     <AlertDialogAction
                       onClick={handleBulkDelete}
-                      className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                      className="rounded-[20px] bg-[#ff647c] hover:bg-[#e0536a] text-white text-xs font-bold"
                     >
                       تایید و حذف گروهی
                     </AlertDialogAction>
+                    <AlertDialogCancel className="rounded-[20px] text-xs font-bold">انصراف</AlertDialogCancel>
                   </AlertDialogFooter>
                 </AlertDialogContent>
               </AlertDialog>
             </div>
           </div>
         )}
-      </Card>
+      </section>
 
       {/* Main Content Area */}
       {loading ? (
         <div className="flex flex-col h-72 w-full items-center justify-center gap-3">
-          <Loader2 className="h-9 w-9 animate-spin text-primary" />
-          <p className="text-xs text-muted-foreground">
+          <Loader2 className="h-9 w-9 animate-spin text-[#0381fe]" />
+          <p className="text-xs text-muted-foreground font-bold">
             در حال بارگذاری و تجمیع فایل‌های رسانه...
           </p>
         </div>
       ) : filteredAndSortedBlobs.length === 0 ? (
-        <Card className="p-12 text-center flex flex-col items-center justify-center gap-3 border-dashed">
-          <div className="p-4 rounded-full bg-muted text-muted-foreground">
-            <ImageIcon className="w-10 h-10" />
+        <div className="rounded-[28px] bg-card border border-dashed border-border/80 p-12 text-center flex flex-col items-center justify-center gap-3">
+          <div className="p-4 rounded-[22px] bg-muted text-muted-foreground">
+            <ImageIcon className="w-8 h-8" />
           </div>
-          <h3 className="text-lg font-bold">هیچ فایلی یافت نشد</h3>
-          <p className="text-xs text-muted-foreground max-w-sm">
+          <h3 className="text-base font-bold text-foreground">هیچ فایلی یافت نشد</h3>
+          <p className="text-xs text-muted-foreground max-w-sm leading-relaxed">
             فایلی مطابق با فیلترها و کلمه جستجوی فعلی در این صفحه موجود نیست.
           </p>
-          <Button
-            variant="outline"
-            size="sm"
+          <button
+            type="button"
             onClick={() => {
               setSearch("");
               setFilterType("all");
               setUsageFilter("all");
             }}
-            className="mt-2"
+            className="mt-2 px-5 py-2.5 rounded-[20px] bg-muted hover:bg-muted/80 text-xs font-bold text-foreground transition"
           >
             پاک کردن فیلترها
-          </Button>
-        </Card>
+          </button>
+        </div>
       ) : viewMode === "grid" ? (
         /* GRID VIEW */
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
@@ -1198,23 +1155,23 @@ export default function MediaPage() {
               blob.hlsDetails?.thumbnailUrl || blob.mediaAsset?.thumbnailUrl;
 
             return (
-              <Card
+              <div
                 key={blob.url}
-                className={`overflow-hidden flex flex-col group relative rounded-xl transition-all duration-200 border bg-card hover:shadow-md ${isSelected
-                  ? "ring-2 ring-primary border-primary bg-primary/5"
+                className={`overflow-hidden flex flex-col group relative rounded-[24px] transition-all duration-200 border bg-card hover:shadow-md hover:border-[#0381fe]/60 ${isSelected
+                  ? "ring-2 ring-[#0381fe] border-[#0381fe] bg-[#0381fe]/5"
                   : "border-border/70"
                   }`}
               >
                 {/* Selection Checkbox (Top-Right) */}
-                <div className="absolute top-2 right-2 z-20">
+                <div className="absolute top-2.5 right-2.5 z-20">
                   <div
                     onClick={(e) => {
                       e.stopPropagation();
                       toggleSelectOne(blob.url);
                     }}
-                    className={`w-6 h-6 rounded-md flex items-center justify-center cursor-pointer transition-all ${isSelected
-                      ? "bg-primary text-primary-foreground shadow-md"
-                      : "bg-background/80 backdrop-blur-sm border text-transparent hover:text-muted-foreground group-hover:opacity-100 opacity-80"
+                    className={`w-6 h-6 rounded-[10px] flex items-center justify-center cursor-pointer transition-all ${isSelected
+                      ? "bg-[#0381fe] text-white shadow-xs"
+                      : "bg-background/80 backdrop-blur-sm border border-border/70 text-transparent hover:text-muted-foreground group-hover:opacity-100 opacity-80"
                       }`}
                   >
                     <Check className="w-3.5 h-3.5" />
@@ -1222,30 +1179,21 @@ export default function MediaPage() {
                 </div>
 
                 {/* Usage Badge (Top-Left) */}
-                <div className="absolute top-2 left-2 z-20 flex flex-col gap-1 items-start">
+                <div className="absolute top-2.5 left-2.5 z-20 flex flex-col gap-1 items-start">
                   {blob.usage.count > 0 ? (
-                    <Badge
-                      variant="secondary"
-                      className="bg-emerald-500/90 text-white dark:bg-emerald-600/90 backdrop-blur-sm text-[10px] px-1.5 py-0 h-5"
-                    >
-                      {blob.usage.count} استفاده
-                    </Badge>
+                    <span className="bg-[#00c9a7] text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-xs">
+                      {blob.usage.count.toLocaleString("fa-IR")} استفاده
+                    </span>
                   ) : (
-                    <Badge
-                      variant="outline"
-                      className="bg-background/80 backdrop-blur-sm text-muted-foreground text-[10px] px-1.5 py-0 h-5 border-dashed"
-                    >
+                    <span className="bg-background/80 backdrop-blur-sm text-muted-foreground text-[10px] font-bold px-2 py-0.5 rounded-full border border-dashed border-border/80">
                       بلااستفاده
-                    </Badge>
+                    </span>
                   )}
 
                   {isHlsVideo && (
-                    <Badge
-                      variant="default"
-                      className="bg-primary/95 text-primary-foreground text-[9px] px-1.5 py-0 h-4.5 font-mono shadow-sm"
-                    >
+                    <span className="bg-[#7122fa] text-white text-[9px] font-bold px-2 py-0.5 rounded-full font-mono shadow-xs">
                       HLS استریم
-                    </Badge>
+                    </span>
                   )}
                 </div>
 
@@ -1266,17 +1214,17 @@ export default function MediaPage() {
                           loading="lazy"
                         />
                         <div className="absolute inset-0 bg-black/30 flex items-center justify-center">
-                          <div className="p-2.5 rounded-full bg-primary/90 text-white shadow-lg group-hover:scale-110 transition-transform">
+                          <div className="p-2.5 rounded-[18px] bg-[#0381fe] text-white shadow-lg group-hover:scale-110 transition-transform">
                             <PlayCircle className="w-6 h-6" />
                           </div>
                         </div>
                       </div>
                     ) : (
-                      <div className="flex flex-col items-center justify-center gap-1.5 text-primary p-2 text-center">
-                        <div className="p-3 rounded-full bg-primary/10 text-primary">
-                          <Film className="w-7 h-7" />
+                      <div className="flex flex-col items-center justify-center gap-1.5 text-[#0381fe] p-2 text-center">
+                        <div className="p-3 rounded-[20px] bg-[#0381fe]/10 text-[#0381fe]">
+                          <Film className="w-6 h-6" />
                         </div>
-                        <span className="text-[10px] font-mono font-bold bg-primary/15 px-2 py-0.5 rounded-full">
+                        <span className="text-[10px] font-mono font-bold bg-[#0381fe]/10 text-[#0381fe] px-2 py-0.5 rounded-full">
                           {blob.hlsDetails?.resolutions.join(" • ") || "HLS Video"}
                         </span>
                       </div>
@@ -1291,68 +1239,66 @@ export default function MediaPage() {
                       loading="lazy"
                     />
                   ) : isVideo(blob.pathname, blob) ? (
-                    <div className="flex flex-col items-center justify-center gap-1 text-primary">
-                      <Film className="w-10 h-10 stroke-1" />
-                      <span className="text-[10px] font-mono uppercase bg-primary/10 px-1.5 py-0.5 rounded">
+                    <div className="flex flex-col items-center justify-center gap-1 text-[#0381fe]">
+                      <Film className="w-8 h-8 stroke-1" />
+                      <span className="text-[10px] font-mono uppercase bg-[#0381fe]/10 text-[#0381fe] px-2 py-0.5 rounded-full">
                         {getFileExtension(blob.pathname)}
                       </span>
                     </div>
                   ) : isAudio(blob.pathname) ? (
-                    <div className="flex flex-col items-center justify-center gap-1 text-amber-500">
-                      <Music className="w-10 h-10 stroke-1" />
-                      <span className="text-[10px] font-mono uppercase bg-amber-500/10 px-1.5 py-0.5 rounded">
+                    <div className="flex flex-col items-center justify-center gap-1 text-[#ffa100]">
+                      <Music className="w-8 h-8 stroke-1" />
+                      <span className="text-[10px] font-mono uppercase bg-[#ffa100]/10 text-[#ffa100] px-2 py-0.5 rounded-full">
                         {getFileExtension(blob.pathname)}
                       </span>
                     </div>
                   ) : (
                     <div className="flex flex-col items-center justify-center gap-1 text-muted-foreground">
-                      <FileText className="w-10 h-10 stroke-1" />
-                      <span className="text-[10px] font-mono uppercase bg-muted px-1.5 py-0.5 rounded">
+                      <FileText className="w-8 h-8 stroke-1" />
+                      <span className="text-[10px] font-mono uppercase bg-muted px-2 py-0.5 rounded-full">
                         {getFileExtension(blob.pathname)}
                       </span>
                     </div>
                   )}
 
-                  {/* Duration overlay if available */}
+                  {/* Duration overlay */}
                   {blob.hlsDetails?.durationSec ? (
-                    <div className="absolute bottom-1.5 right-1.5 bg-black/75 backdrop-blur-md text-white text-[10px] px-1.5 py-0.5 rounded font-mono z-10">
+                    <div className="absolute bottom-2 right-2 bg-black/75 backdrop-blur-md text-white text-[10px] px-2 py-0.5 rounded-full font-mono z-10">
                       {formatDuration(blob.hlsDetails.durationSec)}
                     </div>
                   ) : null}
 
                   {/* Hover Quick Overlay */}
                   <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
-                    <Button
-                      size="icon"
-                      variant="secondary"
-                      className="h-8 w-8 rounded-full shadow-lg bg-background/90 hover:bg-background"
+                    <button
+                      type="button"
+                      className="p-2 rounded-full bg-card/90 hover:bg-card text-foreground shadow-md transition"
                       onClick={(e) => {
                         e.stopPropagation();
                         setInspectorBlob(blob);
                       }}
                       title="مشاهده جزئیات کامل"
                     >
-                      <Eye className="w-4 h-4 text-foreground" />
-                    </Button>
-                    <Button
-                      size="icon"
-                      variant="secondary"
-                      className="h-8 w-8 rounded-full shadow-lg bg-background/90 hover:bg-background"
+                      <Eye className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      className="p-2 rounded-full bg-card/90 hover:bg-card text-foreground shadow-md transition"
                       onClick={(e) => {
                         e.stopPropagation();
                         copyToClipboard(blob.url);
                       }}
                       title="کپی لینک مستقیم"
                     >
-                      <Copy className="w-4 h-4 text-foreground" />
-                    </Button>
+                      <Copy className="w-4 h-4" />
+                    </button>
                   </div>
                 </div>
 
                 {/* Card Info */}
-                <CardContent className="p-2.5 flex-1 flex flex-col gap-1">
+                <div className="p-3.5 flex-1 flex flex-col gap-1.5">
                   <div
-                    className="truncate font-medium text-xs leading-tight font-mono text-foreground hover:text-primary cursor-pointer"
+                    className="truncate font-bold text-xs font-mono text-foreground hover:text-[#0381fe] cursor-pointer"
                     title={blob.hlsDetails?.lessonTitle || blob.pathname}
                     onClick={() => setInspectorBlob(blob)}
                   >
@@ -1360,7 +1306,7 @@ export default function MediaPage() {
                       ? `${blob.hlsDetails.lessonTitle}`
                       : blob.pathname}
                   </div>
-                  <div className="flex justify-between items-center text-[10px] text-muted-foreground mt-auto pt-1.5 font-mono border-t border-border/40">
+                  <div className="flex justify-between items-center text-[10px] text-muted-foreground mt-auto pt-2 font-mono border-t border-border/40">
                     <span>
                       {formatSize(blob.size)}
                       {blob.hlsDetails?.segmentsCount
@@ -1371,128 +1317,83 @@ export default function MediaPage() {
                       {new Date(blob.uploadedAt).toLocaleDateString("fa-IR")}
                     </span>
                   </div>
-                </CardContent>
+                </div>
 
                 {/* Card Footer Actions */}
-                <CardFooter className="p-1.5 px-2 flex justify-between items-center gap-1 border-t bg-muted/20">
-                  <div className="flex items-center gap-0.5">
-                    {/* Copy URL */}
-                    <TooltipProvider>
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            className="h-7 w-7 text-muted-foreground hover:text-primary"
-                            onClick={() => copyToClipboard(blob.url)}
-                          >
-                            <Copy className="h-3.5 w-3.5" />
-                          </Button>
-                        </TooltipTrigger>
-                        <TooltipContent>کپی آدرس فایل</TooltipContent>
-                      </Tooltip>
-                    </TooltipProvider>
+                <div className="p-2 px-3 flex justify-between items-center gap-1 border-t border-border/40 bg-muted/20">
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      className="p-1.5 rounded-[12px] text-muted-foreground hover:text-[#0381fe] hover:bg-muted transition"
+                      onClick={() => copyToClipboard(blob.url)}
+                      title="کپی آدرس فایل"
+                    >
+                      <Copy className="w-3.5 h-3.5" />
+                    </button>
 
-                    {/* Download */}
-                    <TooltipProvider>
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            className="h-7 w-7 text-muted-foreground hover:text-primary"
-                            asChild
-                          >
-                            <a href={blob.url} download>
-                              <Download className="h-3.5 w-3.5" />
-                            </a>
-                          </Button>
-                        </TooltipTrigger>
-                        <TooltipContent>دانلود فایل</TooltipContent>
-                      </Tooltip>
-                    </TooltipProvider>
+                    <a
+                      href={blob.url}
+                      download
+                      className="p-1.5 rounded-[12px] text-muted-foreground hover:text-[#0381fe] hover:bg-muted transition"
+                      title="دانلود فایل"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                    </a>
 
-                    {/* Optimize (WebP) */}
                     {isImage(blob.pathname) && !isWebP(blob.pathname) && (
-                      <TooltipProvider>
-                        <Tooltip>
-                          <TooltipTrigger asChild>
-                            <Button
-                              size="icon"
-                              variant="ghost"
-                              className="h-7 w-7 text-purple-600 hover:text-purple-700 hover:bg-purple-50"
-                              onClick={() => handleOptimize(blob.url)}
-                              disabled={processing === blob.url}
-                            >
-                              {processing === blob.url ? (
-                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                              ) : (
-                                <Zap className="h-3.5 w-3.5" />
-                              )}
-                            </Button>
-                          </TooltipTrigger>
-                          <TooltipContent>تبدیل به WebP مدرن</TooltipContent>
-                        </Tooltip>
-                      </TooltipProvider>
+                      <button
+                        type="button"
+                        className="p-1.5 rounded-[12px] text-[#7122fa] hover:bg-[#7122fa]/10 transition"
+                        onClick={() => handleOptimize(blob.url)}
+                        disabled={processing === blob.url}
+                        title="تبدیل به WebP مدرن"
+                      >
+                        {processing === blob.url ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Zap className="w-3.5 h-3.5" />
+                        )}
+                      </button>
                     )}
                   </div>
 
-                  {/* Actions (Rename / Delete) */}
-                  <div className="flex items-center gap-0.5">
-                    <TooltipProvider>
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            className="h-7 w-7 text-muted-foreground hover:text-primary"
-                            onClick={() => handleRenameClick(blob)}
-                          >
-                            <Pencil className="h-3.5 w-3.5" />
-                          </Button>
-                        </TooltipTrigger>
-                        <TooltipContent>تغییر نام</TooltipContent>
-                      </Tooltip>
-                    </TooltipProvider>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      className="p-1.5 rounded-[12px] text-muted-foreground hover:text-[#0381fe] hover:bg-muted transition"
+                      onClick={() => handleRenameClick(blob)}
+                      title="تغییر نام"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                    </button>
 
-                    <TooltipProvider>
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            className="h-7 w-7 text-muted-foreground hover:text-destructive"
-                            onClick={() => handleDelete(blob.url)}
-                            disabled={processing === blob.url}
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </Button>
-                        </TooltipTrigger>
-                        <TooltipContent>
-                          {permissions.canDeleteDirect
-                            ? "حذف فایل"
-                            : "درخواست حذف"}
-                        </TooltipContent>
-                      </Tooltip>
-                    </TooltipProvider>
+                    <button
+                      type="button"
+                      className="p-1.5 rounded-[12px] text-muted-foreground hover:text-[#ff647c] hover:bg-[#ff647c]/10 transition"
+                      onClick={() => handleDelete(blob.url)}
+                      disabled={processing === blob.url}
+                      title={permissions.canDeleteDirect ? "حذف فایل" : "درخواست حذف"}
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
                   </div>
-                </CardFooter>
-              </Card>
+                </div>
+              </div>
             );
           })}
         </div>
       ) : (
         /* TABLE VIEW */
-        <Card className="overflow-hidden border-border/70 shadow-sm">
-          <Table dir="rtl">
-            <TableHeader className="bg-muted/50">
-              <TableRow>
+        <div className="rounded-[28px] bg-card border border-border/70 overflow-hidden shadow-xs">
+          <Table>
+            <TableHeader>
+              <TableRow className="border-b border-border/50 bg-muted/40 text-xs text-muted-foreground">
                 <TableHead className="w-12 text-center">
                   <div
                     onClick={toggleSelectAll}
-                    className={`w-4 h-4 mx-auto rounded flex items-center justify-center cursor-pointer border ${selectedUrls.length === filteredAndSortedBlobs.length &&
-                      filteredAndSortedBlobs.length > 0
-                      ? "bg-primary border-primary text-primary-foreground"
+                    className={`w-4 h-4 mx-auto rounded-[6px] flex items-center justify-center cursor-pointer border ${selectedUrls.length > 0 &&
+                      selectedUrls.length === filteredAndSortedBlobs.length
+                      ? "bg-[#0381fe] border-[#0381fe] text-white"
                       : "border-muted-foreground/40"
                       }`}
                   >
@@ -1510,7 +1411,7 @@ export default function MediaPage() {
                 <TableHead className="w-36 text-center">عملیات</TableHead>
               </TableRow>
             </TableHeader>
-            <TableBody>
+            <TableBody className="divide-y divide-border/30">
               {filteredAndSortedBlobs.map((blob) => {
                 const isSelected = selectedUrls.includes(blob.url);
                 const isHlsVideo = blob.isHls;
@@ -1518,14 +1419,13 @@ export default function MediaPage() {
                 return (
                   <TableRow
                     key={blob.url}
-                    className={`hover:bg-muted/30 transition-colors ${isSelected ? "bg-primary/5" : ""
-                      }`}
+                    className={`hover:bg-muted/10 transition ${isSelected ? "bg-[#0381fe]/5" : ""}`}
                   >
                     <TableCell className="text-center">
                       <div
                         onClick={() => toggleSelectOne(blob.url)}
-                        className={`w-4 h-4 mx-auto rounded flex items-center justify-center cursor-pointer border ${isSelected
-                          ? "bg-primary border-primary text-primary-foreground"
+                        className={`w-4 h-4 mx-auto rounded-[6px] flex items-center justify-center cursor-pointer border ${isSelected
+                          ? "bg-[#0381fe] border-[#0381fe] text-white"
                           : "border-muted-foreground/40"
                           }`}
                       >
@@ -1534,23 +1434,23 @@ export default function MediaPage() {
                     </TableCell>
                     <TableCell>
                       <div
-                        className="w-10 h-10 rounded-lg overflow-hidden bg-muted/60 flex items-center justify-center cursor-pointer relative border"
+                        className="w-11 h-11 rounded-[16px] overflow-hidden bg-muted/60 flex items-center justify-center cursor-pointer relative border border-border/60 shadow-xs"
                         onClick={() => setInspectorBlob(blob)}
                       >
                         {isHlsVideo ? (
-                          <Film className="w-5 h-5 text-primary" />
+                          <Film className="w-5 h-5 text-[#0381fe]" />
                         ) : isImage(blob.pathname) ? (
                           <Image
                             src={blob.url}
                             alt={blob.pathname}
                             fill
                             className="object-cover"
-                            sizes="40px"
+                            sizes="44px"
                           />
                         ) : isVideo(blob.pathname, blob) ? (
-                          <Film className="w-5 h-5 text-primary" />
+                          <Film className="w-5 h-5 text-[#0381fe]" />
                         ) : isAudio(blob.pathname) ? (
-                          <Music className="w-5 h-5 text-amber-500" />
+                          <Music className="w-5 h-5 text-[#ffa100]" />
                         ) : (
                           <FileText className="w-5 h-5 text-muted-foreground" />
                         )}
@@ -1558,7 +1458,7 @@ export default function MediaPage() {
                     </TableCell>
                     <TableCell>
                       <div
-                        className="font-medium text-xs font-mono truncate max-w-xs md:max-w-md hover:text-primary cursor-pointer"
+                        className="font-bold text-xs font-mono truncate max-w-xs md:max-w-md hover:text-[#0381fe] cursor-pointer"
                         onClick={() => setInspectorBlob(blob)}
                         title={blob.pathname}
                       >
@@ -1566,26 +1466,20 @@ export default function MediaPage() {
                           ? `${blob.hlsDetails.lessonTitle} (${blob.pathname})`
                           : blob.pathname}
                       </div>
-                      <div className="text-[11px] text-muted-foreground flex items-center gap-1.5 mt-0.5">
+                      <div className="text-[11px] text-muted-foreground flex items-center gap-1.5 mt-1">
                         {isHlsVideo ? (
-                          <Badge
-                            variant="secondary"
-                            className="text-[9px] py-0 px-1.5 bg-primary/10 text-primary border-primary/20 font-mono"
-                          >
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#7122fa]/10 text-[#7122fa] border border-[#7122fa]/20 font-mono">
                             HLS Stream ({blob.hlsDetails?.resolutions.join(", ")})
-                          </Badge>
+                          </span>
                         ) : (
-                          <span className="font-mono uppercase">
+                          <span className="font-mono uppercase text-[10px] px-1.5 py-0.5 rounded bg-muted">
                             {getFileExtension(blob.pathname)}
                           </span>
                         )}
                         {isWebP(blob.pathname) && (
-                          <Badge
-                            variant="outline"
-                            className="text-[9px] py-0 px-1 text-emerald-600 border-emerald-300"
-                          >
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#00c9a7]/10 text-[#00c9a7] border border-[#00c9a7]/20">
                             WebP
-                          </Badge>
+                          </span>
                         )}
                       </div>
                     </TableCell>
@@ -1597,60 +1491,52 @@ export default function MediaPage() {
                     </TableCell>
                     <TableCell className="text-center">
                       {blob.usage.count > 0 ? (
-                        <Badge
-                          variant="secondary"
-                          className="bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-200 text-xs cursor-pointer"
+                        <span
+                          className="px-2.5 py-0.5 rounded-full bg-[#00c9a7]/10 text-[#00c9a7] border border-[#00c9a7]/20 text-xs font-bold cursor-pointer inline-block"
                           onClick={() => setInspectorBlob(blob)}
                         >
-                          {blob.usage.count} بخش متصل
-                        </Badge>
+                          {blob.usage.count.toLocaleString("fa-IR")} بخش متصل
+                        </span>
                       ) : (
-                        <Badge
-                          variant="outline"
-                          className="text-xs text-muted-foreground border-dashed"
-                        >
+                        <span className="px-2.5 py-0.5 rounded-full border border-dashed border-border/80 text-xs text-muted-foreground">
                           بلااستفاده
-                        </Badge>
+                        </span>
                       )}
                     </TableCell>
                     <TableCell>
-                      <div className="flex items-center gap-1 justify-end">
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          className="h-8 w-8 text-muted-foreground hover:text-primary"
+                      <div className="flex items-center gap-1 justify-center">
+                        <button
+                          type="button"
+                          className="p-1.5 rounded-[12px] text-muted-foreground hover:text-[#0381fe] hover:bg-muted transition"
                           onClick={() => copyToClipboard(blob.url)}
                           title="کپی آدرس"
                         >
-                          <Copy className="h-3.5 w-3.5" />
-                        </Button>
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          className="h-8 w-8 text-muted-foreground hover:text-primary"
+                          <Copy className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          className="p-1.5 rounded-[12px] text-muted-foreground hover:text-[#0381fe] hover:bg-muted transition"
                           onClick={() => setInspectorBlob(blob)}
                           title="مشاهده جزئیات"
                         >
-                          <Eye className="h-3.5 w-3.5" />
-                        </Button>
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          className="h-8 w-8 text-muted-foreground hover:text-primary"
+                          <Eye className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          className="p-1.5 rounded-[12px] text-muted-foreground hover:text-[#0381fe] hover:bg-muted transition"
                           onClick={() => handleRenameClick(blob)}
                           title="تغییر نام"
                         >
-                          <Pencil className="h-3.5 w-3.5" />
-                        </Button>
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          className="p-1.5 rounded-[12px] text-muted-foreground hover:text-[#ff647c] hover:bg-[#ff647c]/10 transition"
                           onClick={() => handleDelete(blob.url)}
                           title="حذف"
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </Button>
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
                       </div>
                     </TableCell>
                   </TableRow>
@@ -1658,35 +1544,33 @@ export default function MediaPage() {
               })}
             </TableBody>
           </Table>
-        </Card>
+        </div>
       )}
 
       {/* Pagination Controls */}
-      <div className="flex items-center justify-between pt-2 border-t border-border/50">
-        <div className="text-xs text-muted-foreground">
-          نمایش {filteredAndSortedBlobs.length} فایل تجمیع‌شده در این صفحه
+      <div className="flex items-center justify-between pt-4 border-t border-border/50">
+        <div className="text-xs text-muted-foreground font-bold">
+          نمایش {filteredAndSortedBlobs.length.toLocaleString("fa-IR")} فایل تجمیع‌شده در این صفحه
         </div>
         <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
+          <button
+            type="button"
             onClick={handlePrevPage}
             disabled={history.length === 0 || loading}
-            className="gap-1 text-xs"
+            className="px-4 py-2 rounded-[20px] bg-card hover:bg-muted border border-border/80 text-foreground text-xs font-bold shadow-xs transition flex items-center gap-1 disabled:opacity-40"
           >
             <ChevronRight className="h-4 w-4" />
-            صفحه قبلی
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
+            <span>صفحه قبلی</span>
+          </button>
+          <button
+            type="button"
             onClick={handleNextPage}
             disabled={!hasMore || loading}
-            className="gap-1 text-xs"
+            className="px-4 py-2 rounded-[20px] bg-card hover:bg-muted border border-border/80 text-foreground text-xs font-bold shadow-xs transition flex items-center gap-1 disabled:opacity-40"
           >
-            صفحه بعدی
+            <span>صفحه بعدی</span>
             <ChevronLeft className="h-4 w-4" />
-          </Button>
+          </button>
         </div>
       </div>
 
@@ -1695,37 +1579,42 @@ export default function MediaPage() {
         open={!!renamingBlob}
         onOpenChange={(open) => !open && setRenamingBlob(null)}
       >
-        <DialogContent className="sm:max-w-md" dir="rtl">
-          <DialogHeader>
-            <DialogTitle>تغییر نام فایل</DialogTitle>
-            <DialogDescription>
-              نام جدید برای فایل رسانه‌ای را وارد کنید. کلیه ارجاعات در دیتابیس
-              خودکار به‌روزرسانی می‌شوند.
+        <DialogContent className="sm:max-w-md rounded-[28px]" dir="rtl">
+          <DialogHeader className="text-right">
+            <DialogTitle className="text-base font-bold text-foreground">تغییر نام فایل</DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground leading-relaxed">
+              نام جدید برای فایل رسانه‌ای را وارد کنید. کلیه ارجاعات در دیتابیس خودکار به‌روزرسانی می‌شوند.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-2">
             <div className="space-y-2">
-              <Label htmlFor="filename">نام فایل و پسوند</Label>
-              <Input
+              <Label htmlFor="filename" className="text-xs font-bold text-foreground">نام فایل و پسوند</Label>
+              <input
                 id="filename"
                 value={newFilename}
                 onChange={(e) => setNewFilename(e.target.value)}
-                className="font-mono text-left text-xs"
+                className="w-full p-3 rounded-[18px] bg-muted/30 border border-border/70 focus:border-[#0381fe] focus:ring-1 focus:ring-[#0381fe] font-mono text-left text-xs outline-none transition"
                 dir="ltr"
               />
             </div>
           </div>
-          <DialogFooter className="gap-2 sm:gap-0">
-            <Button variant="outline" onClick={() => setRenamingBlob(null)}>
-              انصراف
-            </Button>
-            <Button
+          <DialogFooter className="gap-2 sm:justify-start">
+            <button
+              type="button"
+              className="px-5 py-2 rounded-[18px] bg-[#0381fe] hover:bg-[#006bd1] text-white text-xs font-bold shadow-xs transition flex items-center gap-2 disabled:opacity-50"
               onClick={handleRenameSubmit}
               disabled={isRenaming || !newFilename.trim()}
             >
-              {isRenaming && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
-              ذخیره نام جدید
-            </Button>
+              {isRenaming && <Loader2 className="w-4 h-4 animate-spin" />}
+              <span>ذخیره نام جدید</span>
+            </button>
+            <button
+              type="button"
+              className="px-4 py-2 rounded-[18px] bg-muted hover:bg-muted/80 text-foreground text-xs font-bold transition"
+              onClick={() => setRenamingBlob(null)}
+            >
+              انصراف
+            </button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -1736,29 +1625,28 @@ export default function MediaPage() {
         onOpenChange={(open) => !open && setInspectorBlob(null)}
       >
         <DialogContent
-          className="w-[95vw] sm:max-w-4xl md:max-w-5xl lg:max-w-6xl max-h-[92vh] p-0 overflow-hidden border-border/80 shadow-2xl bg-card flex flex-col gap-0"
+          className="w-[95vw] sm:max-w-4xl md:max-w-5xl lg:max-w-6xl max-h-[92vh] p-0 overflow-hidden border-border/80 shadow-2xl bg-card flex flex-col gap-0 rounded-[32px]"
           dir="rtl"
         >
           {inspectorBlob && (
             <div className="flex flex-col h-full max-h-[92vh] min-h-0 overflow-hidden">
               {/* Modal Top Header */}
-              <div className="p-4 px-6 border-b bg-muted/20 flex items-center justify-between gap-4 shrink-0 ps-6 pe-14">
-                <div className="flex items-center gap-3 overflow-hidden min-w-0">
-                  <div className="p-2.5 rounded-xl bg-primary/10 text-primary shrink-0">
+              <div className="p-4 px-6 border-b border-border/40 bg-muted/20 flex items-center justify-between gap-4 shrink-0 ps-6 pe-14">
+                <div className="flex items-center gap-3.5 overflow-hidden min-w-0">
+                  <div className="p-3 rounded-[20px] bg-[#0381fe]/10 text-[#0381fe] shrink-0 shadow-xs">
                     {inspectorBlob.isHls ? (
                       <Film className="w-5 h-5" />
                     ) : isImage(inspectorBlob.pathname) ? (
                       <ImageIcon className="w-5 h-5" />
                     ) : isAudio(inspectorBlob.pathname) ? (
-                      <Music className="w-5 h-5 text-amber-500" />
+                      <Music className="w-5 h-5 text-[#ffa100]" />
                     ) : (
                       <FileText className="w-5 h-5 text-muted-foreground" />
                     )}
                   </div>
                   <div className="min-w-0 flex-1">
                     <DialogTitle className="font-bold text-sm md:text-base font-mono truncate text-foreground leading-snug">
-                      {inspectorBlob.hlsDetails?.lessonTitle ||
-                        inspectorBlob.pathname}
+                      {inspectorBlob.hlsDetails?.lessonTitle || inspectorBlob.pathname}
                     </DialogTitle>
                     <div className="flex items-center gap-2 mt-1 flex-wrap">
                       <span className="text-[11px] text-muted-foreground font-mono">
@@ -1766,40 +1654,31 @@ export default function MediaPage() {
                       </span>
                       <span className="text-[11px] text-muted-foreground">•</span>
                       <span className="text-[11px] text-muted-foreground">
-                        {new Date(inspectorBlob.uploadedAt).toLocaleDateString(
-                          "fa-IR"
-                        )}
+                        {new Date(inspectorBlob.uploadedAt).toLocaleDateString("fa-IR")}
                       </span>
                       {inspectorBlob.isHls && (
-                        <Badge
-                          variant="secondary"
-                          className="text-[10px] bg-primary/15 text-primary font-mono py-0 px-1.5 h-5"
-                        >
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#7122fa]/10 text-[#7122fa] border border-[#7122fa]/20 font-mono">
                           پکیج استریم HLS
-                        </Badge>
+                        </span>
                       )}
                       {isWebP(inspectorBlob.pathname) && (
-                        <Badge
-                          variant="outline"
-                          className="text-[10px] text-emerald-600 border-emerald-300 py-0 px-1.5 h-5"
-                        >
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#00c9a7]/10 text-[#00c9a7] border border-[#00c9a7]/20">
                           WebP مدرن
-                        </Badge>
+                        </span>
                       )}
                     </div>
                   </div>
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="h-8 text-xs gap-1.5"
+                  <button
+                    type="button"
+                    className="px-4 py-2 rounded-[18px] bg-card hover:bg-muted border border-border/80 text-foreground text-xs font-bold shadow-xs transition flex items-center gap-1.5"
                     onClick={() => copyToClipboard(inspectorBlob.url, "لینک فایل")}
                   >
-                    <Copy className="w-3.5 h-3.5" />
+                    <Copy className="w-3.5 h-3.5 text-[#0381fe]" />
                     <span className="hidden sm:inline">کپی لینک CDN</span>
-                  </Button>
+                  </button>
                 </div>
               </div>
 
@@ -1814,41 +1693,37 @@ export default function MediaPage() {
                           src={inspectorBlob.url}
                           poster={
                             inspectorBlob.hlsDetails?.thumbnailUrl ||
-                            inspectorBlob.mediaAsset?.thumbnailUrl
+                            inspectorBlob.mediaAsset?.thumbnailUrl ||
+                            undefined
                           }
                           resolutions={inspectorBlob.hlsDetails?.resolutions}
-                          durationSec={inspectorBlob.hlsDetails?.durationSec}
-                          title={
-                            inspectorBlob.hlsDetails?.lessonTitle ||
-                            inspectorBlob.pathname
-                          }
                         />
                       </div>
                     ) : isImage(inspectorBlob.pathname) ? (
-                      <div className="relative w-full aspect-video md:aspect-4/3 max-h-[340px] rounded-xl overflow-hidden shadow-sm border bg-background/50 flex items-center justify-center p-2">
+                      <div className="relative w-full aspect-square max-h-72 rounded-[24px] overflow-hidden bg-muted/40 border border-border/60 shadow-xs">
                         <Image
                           src={inspectorBlob.url}
                           alt={inspectorBlob.pathname}
                           fill
-                          className="object-contain"
                           sizes="(max-width: 1024px) 100vw, 40vw"
+                          className="object-contain"
                         />
                       </div>
                     ) : isAudio(inspectorBlob.pathname) ? (
-                      <div className="w-full p-6 rounded-xl bg-background border shadow-xs flex flex-col items-center justify-center gap-3 text-center">
-                        <div className="p-3.5 rounded-full bg-amber-500/10 text-amber-500">
+                      <div className="w-full p-6 rounded-[24px] bg-card border border-border/80 flex flex-col items-center gap-4 text-center">
+                        <div className="p-4 rounded-[20px] bg-[#ffa100]/10 text-[#ffa100]">
                           <Music className="w-10 h-10" />
                         </div>
                         <audio
-                          src={inspectorBlob.url}
                           controls
+                          src={inspectorBlob.url}
                           className="w-full mt-2"
                         />
                       </div>
                     ) : (
-                      <div className="w-full p-8 rounded-xl bg-background border shadow-xs flex flex-col items-center justify-center gap-3 text-center">
+                      <div className="w-full p-8 rounded-[24px] bg-card border border-border/80 flex flex-col items-center gap-3 text-center">
                         <FileText className="w-12 h-12 text-muted-foreground" />
-                        <span className="font-mono text-xs font-bold uppercase text-muted-foreground bg-muted px-2 py-0.5 rounded">
+                        <span className="font-mono text-xs font-bold uppercase text-muted-foreground bg-muted px-2 py-0.5 rounded-full">
                           {getFileExtension(inspectorBlob.pathname)}
                         </span>
                       </div>
@@ -1856,61 +1731,52 @@ export default function MediaPage() {
                   </div>
 
                   {/* Preview Action Buttons */}
-                  <div className="flex items-center gap-2 w-full pt-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="flex-1 gap-1.5 text-xs h-9"
-                      asChild
+                  <div className="flex items-center gap-2.5 w-full pt-2">
+                    <a
+                      href={inspectorBlob.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex-1 px-4 py-2.5 rounded-[18px] bg-card hover:bg-muted border border-border/80 text-foreground text-xs font-bold shadow-xs transition flex items-center justify-center gap-1.5"
                     >
-                      <a
-                        href={inspectorBlob.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
-                        <ExternalLink className="w-3.5 h-3.5" />
-                        مشاهده در تب جدید
-                      </a>
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="flex-1 gap-1.5 text-xs h-9"
-                      asChild
+                      <ExternalLink className="w-3.5 h-3.5 text-[#0381fe]" />
+                      <span>مشاهده در تب جدید</span>
+                    </a>
+                    <a
+                      href={inspectorBlob.url}
+                      download
+                      className="flex-1 px-4 py-2.5 rounded-[18px] bg-card hover:bg-muted border border-border/80 text-foreground text-xs font-bold shadow-xs transition flex items-center justify-center gap-1.5"
                     >
-                      <a href={inspectorBlob.url} download>
-                        <Download className="w-3.5 h-3.5" />
-                        دانلود مستقیم فایل
-                      </a>
-                    </Button>
+                      <Download className="w-3.5 h-3.5 text-[#00c9a7]" />
+                      <span>دانلود مستقیم</span>
+                    </a>
                   </div>
                 </div>
 
                 {/* Column 2: Details & Tabs (7 cols on desktop) */}
                 <div className="lg:col-span-7 p-5 md:p-6 flex flex-col justify-between space-y-5 min-w-0 bg-card">
                   <Tabs defaultValue="relations" className="w-full space-y-4" dir="rtl">
-                    <TabsList className="grid grid-cols-3 w-full bg-muted/70 p-1 rounded-xl h-auto gap-1">
+                    <TabsList className="grid grid-cols-3 w-full bg-muted/40 p-1 rounded-[20px] h-auto gap-1 border border-border/50">
                       <TabsTrigger
                         value="relations"
-                        className="text-xs font-medium py-2 px-2 gap-1.5 flex items-center justify-center truncate rounded-lg data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-xs"
+                        className="text-xs font-bold py-2.5 px-2 gap-1.5 flex items-center justify-center truncate rounded-[16px] data-[state=active]:bg-card data-[state=active]:text-[#0381fe] data-[state=active]:shadow-xs"
                       >
-                        <Globe className="w-3.5 h-3.5 shrink-0 text-primary" />
+                        <Globe className="w-3.5 h-3.5 shrink-0" />
                         <span className="truncate">
                           اتصالات دیتابیس ({inspectorBlob.usage.count})
                         </span>
                       </TabsTrigger>
                       <TabsTrigger
                         value="specs"
-                        className="text-xs font-medium py-2 px-2 gap-1.5 flex items-center justify-center truncate rounded-lg data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-xs"
+                        className="text-xs font-bold py-2.5 px-2 gap-1.5 flex items-center justify-center truncate rounded-[16px] data-[state=active]:bg-card data-[state=active]:text-[#0381fe] data-[state=active]:shadow-xs"
                       >
-                        <Info className="w-3.5 h-3.5 shrink-0 text-blue-500" />
+                        <Info className="w-3.5 h-3.5 shrink-0" />
                         <span className="truncate">مشخصات فنی</span>
                       </TabsTrigger>
                       <TabsTrigger
                         value="embed"
-                        className="text-xs font-medium py-2 px-2 gap-1.5 flex items-center justify-center truncate rounded-lg data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-xs"
+                        className="text-xs font-bold py-2.5 px-2 gap-1.5 flex items-center justify-center truncate rounded-[16px] data-[state=active]:bg-card data-[state=active]:text-[#0381fe] data-[state=active]:shadow-xs"
                       >
-                        <Code className="w-3.5 h-3.5 shrink-0 text-purple-500" />
+                        <Code className="w-3.5 h-3.5 shrink-0" />
                         <span className="truncate">کدهای جاگذاری</span>
                       </TabsTrigger>
                     </TabsList>
@@ -1921,14 +1787,9 @@ export default function MediaPage() {
                         <span className="text-xs font-bold text-foreground">
                           بخش‌های متصل در سامانه و وبلاگ:
                         </span>
-                        <Badge
-                          variant={
-                            inspectorBlob.usage.count > 0 ? "secondary" : "outline"
-                          }
-                          className="text-xs font-mono"
-                        >
+                        <span className="text-xs font-mono font-bold px-2.5 py-0.5 rounded-full bg-[#00c9a7]/10 text-[#00c9a7] border border-[#00c9a7]/20">
                           {inspectorBlob.usage.count} اتصال فعال
-                        </Badge>
+                        </span>
                       </div>
 
                       {inspectorBlob.usage.relations &&
@@ -1937,10 +1798,10 @@ export default function MediaPage() {
                           {inspectorBlob.usage.relations.map((rel, idx) => (
                             <div
                               key={idx}
-                              className="p-3 rounded-xl bg-card border border-border/80 shadow-xs flex items-center justify-between gap-3 hover:border-primary/40 transition-colors"
+                              className="p-3 rounded-[20px] bg-card border border-border/80 shadow-xs flex items-center justify-between gap-3 hover:border-[#0381fe]/40 transition-colors"
                             >
                               <div className="flex items-center gap-2.5 min-w-0">
-                                <div className="p-2 rounded-lg bg-muted/60 shrink-0">
+                                <div className="p-2 rounded-[14px] bg-muted/60 shrink-0">
                                   {renderEntityIcon(rel.entityType)}
                                 </div>
                                 <div className="min-w-0">
@@ -1948,281 +1809,194 @@ export default function MediaPage() {
                                     {rel.entityTitle}
                                   </span>
                                   <span className="text-[11px] text-muted-foreground flex items-center gap-1.5 flex-wrap">
-                                    <span className="text-primary font-medium">
+                                    <span className="text-[#0381fe] font-bold">
                                       {rel.field}
                                     </span>
                                     {rel.isDirectMatch && (
-                                      <Badge
-                                        variant="outline"
-                                        className="text-[9px] py-0 px-1 border-emerald-300 text-emerald-600"
-                                      >
+                                      <span className="text-[9px] font-bold px-1.5 py-0.2 rounded-full border border-emerald-300 text-emerald-600 bg-emerald-50/50">
                                         مستقیم
-                                      </Badge>
+                                      </span>
                                     )}
                                   </span>
                                 </div>
                               </div>
 
                               {rel.adminUrl && (
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  className="h-8 text-xs gap-1 text-primary hover:text-primary hover:bg-primary/10 shrink-0"
-                                  asChild
+                                <Link
+                                  href={rel.adminUrl}
+                                  className="px-3 py-1.5 rounded-[14px] bg-muted hover:bg-muted/80 text-foreground text-[11px] font-bold transition flex items-center gap-1 shrink-0"
                                 >
-                                  <Link href={rel.adminUrl}>
-                                    ویرایش
-                                    <ChevronLeft className="w-3.5 h-3.5" />
-                                  </Link>
-                                </Button>
+                                  <span>مدیریت</span>
+                                  <ChevronLeft className="w-3.5 h-3.5" />
+                                </Link>
                               )}
                             </div>
                           ))}
                         </div>
-                      ) : inspectorBlob.usage.locations.length > 0 ? (
-                        <div className="max-h-64 overflow-y-auto space-y-1.5 p-2 rounded-xl bg-muted/30 border text-xs">
-                          {inspectorBlob.usage.locations.map((loc, i) => (
-                            <div
-                              key={i}
-                              className="flex items-center gap-2 py-2 px-2.5 rounded-lg bg-card border text-muted-foreground"
-                            >
-                              <Check className="w-4 h-4 text-emerald-500 shrink-0" />
-                              <span className="truncate">{loc}</span>
-                            </div>
-                          ))}
-                        </div>
                       ) : (
-                        <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-900 dark:text-amber-200 text-xs flex items-start gap-3">
-                          <AlertCircle className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-                          <div className="space-y-1">
-                            <span className="font-bold text-sm block text-amber-800 dark:text-amber-300">
-                              فایل بلااستفاده (Orphan)
-                            </span>
-                            <p className="leading-relaxed text-muted-foreground">
-                              این فایل در هیچ یک از مقالات، دوره‌ها، جلسات، کاربران
-                              یا تنظیمات سایت شناسایی نشد. در صورت عدم نیاز،
-                              می‌توانید آن را با خیال راحت حذف نمایید.
-                            </p>
-                          </div>
+                        <div className="p-8 rounded-[24px] bg-muted/20 border border-dashed border-border/80 text-center space-y-2">
+                          <AlertCircle className="w-6 h-6 text-[#ffa100] mx-auto" />
+                          <p className="text-xs font-bold text-foreground">
+                            این فایل در هیچ رکورد یا مقاله‌ای از دیتابیس استفاده نشده است.
+                          </p>
+                          <p className="text-[11px] text-muted-foreground">
+                            می‌توانید با اطمینان آن را حذف کرده یا جهت استفاده در مقالات جدید نگه دارید.
+                          </p>
                         </div>
                       )}
                     </TabsContent>
 
                     {/* TAB 2: Technical Specs */}
                     <TabsContent value="specs" className="space-y-3 pt-1">
-                      <div className="grid grid-cols-2 gap-2.5 p-3.5 rounded-xl bg-muted/40 border text-xs">
-                        <div>
-                          <span className="text-muted-foreground text-[11px] block mb-0.5">
-                            حجم فایل:
+                      <div className="rounded-[24px] bg-muted/20 border border-border/70 p-4 space-y-3 font-mono text-xs">
+                        <div className="flex justify-between items-center py-1.5 border-b border-border/40">
+                          <span className="text-muted-foreground font-sans text-xs">
+                            مسیر فایل (Pathname):
                           </span>
-                          <span className="font-mono font-semibold text-foreground">
-                            {formatSize(inspectorBlob.size)}
-                          </span>
-                        </div>
-                        <div>
-                          <span className="text-muted-foreground text-[11px] block mb-0.5">
-                            فرمت / نوع:
-                          </span>
-                          <span className="font-mono font-semibold uppercase text-foreground">
-                            {inspectorBlob.isHls
-                              ? "HLS Playlist (m3u8)"
-                              : getFileExtension(inspectorBlob.pathname)}
+                          <span className="font-bold text-foreground text-left truncate max-w-xs" dir="ltr">
+                            {inspectorBlob.pathname}
                           </span>
                         </div>
-                        <div>
-                          <span className="text-muted-foreground text-[11px] block mb-0.5">
-                            تاریخ بارگذاری:
-                          </span>
-                          <span className="font-mono text-foreground">
-                            {new Date(
-                              inspectorBlob.uploadedAt
-                            ).toLocaleDateString("fa-IR")}
+                        <div className="flex justify-between items-center py-1.5 border-b border-border/40">
+                          <span className="text-muted-foreground font-sans text-xs">حجم دقیق:</span>
+                          <span className="font-bold text-foreground">
+                            {formatSize(inspectorBlob.size)} ({inspectorBlob.size.toLocaleString("fa-IR")} بایت)
                           </span>
                         </div>
-                        <div>
-                          <span className="text-muted-foreground text-[11px] block mb-0.5">
-                            وضعیت بهینگی:
+                        <div className="flex justify-between items-center py-1.5 border-b border-border/40">
+                          <span className="text-muted-foreground font-sans text-xs">تاریخ ایجاد:</span>
+                          <span className="font-bold text-foreground">
+                            {new Date(inspectorBlob.uploadedAt).toLocaleString("fa-IR")}
                           </span>
-                          <span className="font-semibold">
-                            {inspectorBlob.isHls ? (
-                              <span className="text-purple-600 dark:text-purple-400">
-                                استریم انکودشده ({inspectorBlob.hlsDetails?.resolutions.length || 3} کیفیت)
+                        </div>
+                        <div className="flex justify-between items-center py-1.5 border-b border-border/40">
+                          <span className="text-muted-foreground font-sans text-xs">
+                            نوع فایل / Mime:
+                          </span>
+                          <span className="font-bold text-foreground uppercase">
+                            {getFileExtension(inspectorBlob.pathname)}
+                          </span>
+                        </div>
+
+                        {inspectorBlob.isHls && inspectorBlob.hlsDetails && (
+                          <>
+                            <div className="flex justify-between items-center py-1.5 border-b border-border/40 text-[#7122fa]">
+                              <span className="font-sans text-xs">کیفیت‌های HLS:</span>
+                              <span className="font-bold">
+                                {inspectorBlob.hlsDetails.resolutions.join(", ")}
                               </span>
-                            ) : isWebP(inspectorBlob.pathname) ? (
-                              <span className="text-emerald-600 dark:text-emerald-400">WebP استاندارد</span>
-                            ) : (
-                              <span className="text-amber-600 dark:text-amber-400">فرمت معمولی</span>
-                            )}
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* S3 Key */}
-                      <div className="space-y-1">
-                        <Label className="text-xs">مسیر ذخیره‌سازی ابری (S3 Key):</Label>
-                        <div className="flex items-center gap-1.5">
-                          <Input
-                            value={inspectorBlob.pathname}
-                            readOnly
-                            className="font-mono text-left text-xs bg-muted/30 h-8.5"
-                            dir="ltr"
-                          />
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            className="h-8.5 px-3 text-xs gap-1 shrink-0"
-                            onClick={() => copyToClipboard(inspectorBlob.pathname, "مسیر فایل")}
-                          >
-                            <Copy className="w-3.5 h-3.5" />
-                            کپی
-                          </Button>
-                        </div>
-                      </div>
-
-                      {/* CDN Direct URL */}
-                      <div className="space-y-1">
-                        <Label className="text-xs">آدرس عمومی مستقیم (CDN URL):</Label>
-                        <div className="flex items-center gap-1.5">
-                          <Input
-                            value={inspectorBlob.url}
-                            readOnly
-                            className="font-mono text-left text-xs bg-muted/30 h-8.5"
-                            dir="ltr"
-                          />
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            className="h-8.5 px-3 text-xs gap-1 shrink-0"
-                            onClick={() => copyToClipboard(inspectorBlob.url, "لینک CDN")}
-                          >
-                            <Copy className="w-3.5 h-3.5" />
-                            کپی
-                          </Button>
-                        </div>
+                            </div>
+                            <div className="flex justify-between items-center py-1.5 border-b border-border/40 text-[#7122fa]">
+                              <span className="font-sans text-xs">مدت زمان استریم:</span>
+                              <span className="font-bold">
+                                {formatDuration(inspectorBlob.hlsDetails.durationSec)}
+                              </span>
+                            </div>
+                            <div className="flex justify-between items-center py-1.5 text-[#7122fa]">
+                              <span className="font-sans text-xs">تعداد چانک‌های TS:</span>
+                              <span className="font-bold">
+                                {inspectorBlob.hlsDetails.segmentsCount} فایل
+                              </span>
+                            </div>
+                          </>
+                        )}
                       </div>
                     </TabsContent>
 
                     {/* TAB 3: Embed Snippets */}
                     <TabsContent value="embed" className="space-y-3 pt-1">
-                      {/* Markdown Embed */}
-                      <div className="space-y-1.5">
-                        <Label className="text-xs font-semibold">
-                          کد مارک‌داون (Markdown):
+                      <div className="space-y-2">
+                        <Label className="text-xs font-bold text-foreground">
+                          آدرس مستقیم CDN:
                         </Label>
-                        <div className="flex items-center gap-1.5">
-                          <Input
-                            value={`![${inspectorBlob.pathname}](${inspectorBlob.url})`}
+                        <div className="flex items-center gap-2">
+                          <input
                             readOnly
-                            className="font-mono text-left text-xs bg-muted/30 h-8.5"
+                            value={inspectorBlob.url}
+                            className="w-full p-2.5 rounded-[16px] bg-muted/30 border border-border/70 font-mono text-xs text-left outline-none"
                             dir="ltr"
                           />
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            className="h-8.5 px-3 text-xs gap-1 shrink-0"
-                            onClick={() =>
-                              copyToClipboard(
-                                `![${inspectorBlob.pathname}](${inspectorBlob.url})`,
-                                "کد مارک‌داون"
-                              )
-                            }
+                          <button
+                            type="button"
+                            className="p-2.5 rounded-[16px] bg-card hover:bg-muted border border-border/80 text-foreground transition"
+                            onClick={() => copyToClipboard(inspectorBlob.url, "آدرس CDN")}
                           >
-                            <Copy className="w-3.5 h-3.5" />
-                            کپی
-                          </Button>
+                            <Copy className="w-4 h-4 text-[#0381fe]" />
+                          </button>
                         </div>
                       </div>
 
-                      {/* HTML Tag Embed */}
-                      <div className="space-y-1.5">
-                        <Label className="text-xs font-semibold">
-                          کد HTML تگ جاگذاری:
-                        </Label>
-                        <div className="flex items-center gap-1.5">
-                          <Input
-                            value={
-                              inspectorBlob.isHls ||
-                                isVideo(inspectorBlob.pathname, inspectorBlob)
-                                ? `<video src="${inspectorBlob.url}" controls></video>`
-                                : `<img src="${inspectorBlob.url}" alt="${inspectorBlob.pathname}" loading="lazy" />`
-                            }
-                            readOnly
-                            className="font-mono text-left text-xs bg-muted/30 h-8.5"
-                            dir="ltr"
-                          />
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            className="h-8.5 px-3 text-xs gap-1 shrink-0"
-                            onClick={() =>
-                              copyToClipboard(
-                                inspectorBlob.isHls ||
-                                  isVideo(inspectorBlob.pathname, inspectorBlob)
-                                  ? `<video src="${inspectorBlob.url}" controls></video>`
-                                  : `<img src="${inspectorBlob.url}" alt="${inspectorBlob.pathname}" loading="lazy" />`,
-                                "کد HTML"
-                              )
-                            }
-                          >
-                            <Copy className="w-3.5 h-3.5" />
-                            کپی
-                          </Button>
+                      {isImage(inspectorBlob.pathname) && (
+                        <div className="space-y-2">
+                          <Label className="text-xs font-bold text-foreground">
+                            کد Markdown تصویر:
+                          </Label>
+                          <div className="flex items-center gap-2">
+                            <input
+                              readOnly
+                              value={`![${inspectorBlob.pathname}](${inspectorBlob.url})`}
+                              className="w-full p-2.5 rounded-[16px] bg-muted/30 border border-border/70 font-mono text-xs text-left outline-none"
+                              dir="ltr"
+                            />
+                            <button
+                              type="button"
+                              className="p-2.5 rounded-[16px] bg-card hover:bg-muted border border-border/80 text-foreground transition"
+                              onClick={() =>
+                                copyToClipboard(
+                                  `![${inspectorBlob.pathname}](${inspectorBlob.url})`,
+                                  "کد مارک‌داون"
+                                )
+                              }
+                            >
+                              <Copy className="w-4 h-4 text-[#0381fe]" />
+                            </button>
+                          </div>
                         </div>
-                      </div>
+                      )}
                     </TabsContent>
                   </Tabs>
 
-                  {/* Operations Action Bar in Inspector Footer */}
-                  <div className="pt-4 border-t border-border/60 flex flex-wrap gap-2 justify-between items-center mt-auto shrink-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="text-xs gap-1.5 h-9"
-                        onClick={() => {
-                          setInspectorBlob(null);
-                          handleRenameClick(inspectorBlob);
-                        }}
+                  {/* Modal Action Bar */}
+                  <div className="pt-4 border-t border-border/40 flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        className="px-4 py-2 rounded-[18px] bg-card hover:bg-muted border border-border/80 text-foreground text-xs font-bold shadow-xs transition flex items-center gap-1.5"
+                        onClick={() => handleRenameClick(inspectorBlob)}
                       >
-                        <Pencil className="w-3.5 h-3.5" />
-                        تغییر نام
-                      </Button>
-
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="text-xs gap-1.5 h-9"
-                        onClick={() => triggerReplace(inspectorBlob.url)}
-                      >
-                        <RefreshCw className="w-3.5 h-3.5" />
-                        جایگزینی هوشمند
-                      </Button>
+                        <Pencil className="w-3.5 h-3.5 text-[#0381fe]" />
+                        <span>تغییر نام</span>
+                      </button>
 
                       {isImage(inspectorBlob.pathname) &&
                         !isWebP(inspectorBlob.pathname) && (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="text-xs gap-1.5 h-9 text-purple-600 hover:text-purple-700 hover:bg-purple-50 dark:hover:bg-purple-950/30"
+                          <button
+                            type="button"
+                            className="px-4 py-2 rounded-[18px] bg-[#7122fa]/10 hover:bg-[#7122fa]/20 text-[#7122fa] text-xs font-bold transition flex items-center gap-1.5 disabled:opacity-50"
                             onClick={() => handleOptimize(inspectorBlob.url)}
+                            disabled={processing === inspectorBlob.url}
                           >
-                            <Zap className="w-3.5 h-3.5" />
-                            تبدیل به WebP
-                          </Button>
+                            {processing === inspectorBlob.url ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            ) : (
+                              <Zap className="w-3.5 h-3.5" />
+                            )}
+                            <span>تبدیل به WebP</span>
+                          </button>
                         )}
                     </div>
 
-                    <Button
-                      variant="destructive"
-                      size="sm"
-                      className="text-xs gap-1.5 h-9"
+                    <button
+                      type="button"
+                      className="px-4 py-2 rounded-[18px] bg-[#ff647c]/10 hover:bg-[#ff647c]/20 text-[#ff647c] text-xs font-bold transition flex items-center gap-1.5 disabled:opacity-50"
                       onClick={() => handleDelete(inspectorBlob.url)}
+                      disabled={processing === inspectorBlob.url}
                     >
                       <Trash2 className="w-3.5 h-3.5" />
-                      {permissions.canDeleteDirect
-                        ? "حذف کامل فایل"
-                        : "ثبت درخواست حذف"}
-                    </Button>
+                      <span>
+                        {permissions.canDeleteDirect ? "حذف فایل" : "درخواست حذف"}
+                      </span>
+                    </button>
                   </div>
                 </div>
               </div>
@@ -2231,17 +2005,17 @@ export default function MediaPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Media Action Request Dialog for Writers / Super Writers */}
+      {/* REQUEST MODAL */}
       <Dialog
         open={!!requestTarget}
         onOpenChange={(open) => !open && setRequestTarget(null)}
       >
-        <DialogContent dir="rtl" className="text-right sm:max-w-md">
+        <DialogContent className="sm:max-w-md rounded-[28px]" dir="rtl">
           <DialogHeader className="text-right sm:text-right">
-            <div className="mb-2 flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
+            <div className="mb-2 flex h-11 w-11 items-center justify-center rounded-[18px] bg-[#0381fe]/10 text-[#0381fe]">
               <ShieldCheck className="h-5 w-5" />
             </div>
-            <DialogTitle>
+            <DialogTitle className="text-base font-bold text-foreground">
               {requestTarget?.action === "DELETE" &&
                 "ارسال درخواست حذف رسانه به مدیر"}
               {requestTarget?.action === "RENAME" &&
@@ -2249,7 +2023,7 @@ export default function MediaPage() {
               {requestTarget?.action === "EDIT" &&
                 "ارسال درخواست ویرایش رسانه به مدیر"}
             </DialogTitle>
-            <DialogDescription>
+            <DialogDescription className="text-xs text-muted-foreground leading-relaxed">
               با توجه به سطح دسترسی شما، این تغییر پس از بررسی و تایید مدیر ارشد
               سامانه بر روی فایل اعمال خواهد شد.
             </DialogDescription>
@@ -2257,55 +2031,59 @@ export default function MediaPage() {
 
           <div className="space-y-4 py-3">
             <div className="space-y-1">
-              <Label className="text-xs">فایل انتخابی:</Label>
-              <p className="text-xs font-mono text-muted-foreground break-all bg-muted/40 p-2 rounded-lg border">
+              <Label className="text-xs font-bold text-foreground">فایل انتخابی:</Label>
+              <p className="text-xs font-mono text-muted-foreground break-all bg-muted/40 p-3 rounded-[18px] border border-border/70">
                 {requestTarget?.blob.pathname}
               </p>
             </div>
 
             {requestTarget?.action === "RENAME" && (
               <div className="space-y-1.5">
-                <Label className="text-xs">نام جدید درخواستی:</Label>
-                <Input
+                <Label className="text-xs font-bold text-foreground">نام جدید درخواستی:</Label>
+                <input
                   value={requestNewFilename}
                   onChange={(e) => setRequestNewFilename(e.target.value)}
                   placeholder="new-name.jpg"
-                  className="font-mono text-xs"
+                  className="w-full p-3 rounded-[18px] bg-muted/30 border border-border/70 focus:border-[#0381fe] focus:ring-1 focus:ring-[#0381fe] font-mono text-xs text-left outline-none"
+                  dir="ltr"
                 />
               </div>
             )}
 
             <div className="space-y-1.5">
-              <Label className="text-xs">علت یا توضیحات درخواست (اختیاری):</Label>
-              <Input
+              <Label className="text-xs font-bold text-foreground">علت یا توضیحات درخواست (اختیاری):</Label>
+              <textarea
                 value={requestReason}
                 onChange={(e) => setRequestReason(e.target.value)}
                 placeholder="مثلاً: تصویر منسوخ شده است و نیاز به حذف دارد..."
-                className="text-xs"
+                className="w-full p-3 rounded-[18px] bg-muted/30 border border-border/70 focus:border-[#0381fe] focus:ring-1 focus:ring-[#0381fe] text-xs outline-none min-h-[80px]"
+                rows={3}
               />
             </div>
           </div>
 
           <DialogFooter className="gap-2 sm:justify-start">
-            <Button
+            <button
+              type="button"
               onClick={handleCreateMediaRequest}
               disabled={isSubmittingRequest}
-              className="gap-1.5"
+              className="px-5 py-2.5 rounded-[18px] bg-[#0381fe] hover:bg-[#006bd1] text-white text-xs font-bold shadow-xs transition flex items-center gap-1.5 disabled:opacity-50"
             >
               {isSubmittingRequest ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
+                <Loader2 className="w-4 h-4 animate-spin" />
               ) : (
-                <Send className="h-4 w-4" />
+                <Send className="w-4 h-4" />
               )}
-              ثبت و ارسال درخواست
-            </Button>
-            <Button
-              variant="outline"
+              <span>ثبت و ارسال درخواست</span>
+            </button>
+            <button
+              type="button"
+              className="px-4 py-2.5 rounded-[18px] bg-muted hover:bg-muted/80 text-foreground text-xs font-bold transition"
               onClick={() => setRequestTarget(null)}
               disabled={isSubmittingRequest}
             >
               انصراف
-            </Button>
+            </button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

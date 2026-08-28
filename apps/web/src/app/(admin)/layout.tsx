@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import "@/app/globals.css";
 import "katex/dist/katex.min.css";
-import { Toaster } from "@/components/ui/toaster";
+import { Toaster } from "@/components/ui/admin/toaster";
 import { AdminShell } from "@/components/admin/admin-shell";
-import { TooltipProvider } from "@/components/ui/tooltip";
+import { TooltipProvider } from "@/components/ui/admin/tooltip";
 import { SessionProvider } from "next-auth/react";
 import { SessionMonitor } from "@/components/auth/session-monitor";
 import { AdminTopLoader } from "@/components/admin/admin-top-loader";

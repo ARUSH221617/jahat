@@ -1,4 +1,6 @@
-import React from 'react';
+"use client";
+
+import React, { useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkMath from 'remark-math';
 import remarkGfm from 'remark-gfm';
@@ -8,9 +10,75 @@ import katex from 'katex';
 import Mermaid from './Mermaid';
 import AdmonitionCallout from './AdmonitionCallout';
 import { normalizeMarkdown } from '@/lib/markdown/normalize-markdown';
+import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
+import {
+  oneDark,
+} from 'react-syntax-highlighter/dist/esm/styles/prism';
+import { Copy, Check } from 'lucide-react';
 
 interface MDXRendererProps {
   content: string;
+}
+
+function CodeHighlightBlock({
+  language,
+  code,
+}: {
+  language: string;
+  code: string;
+}) {
+  const [copied, setCopied] = useState(false);
+
+  const handleCopy = () => {
+    navigator.clipboard.writeText(code);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  return (
+    <div className="relative my-6 rounded-2xl overflow-hidden border border-neutral-800 bg-[#1e1e1e] shadow-md font-mono text-xs" dir="ltr">
+      <div className="flex items-center justify-between px-4 py-2 bg-neutral-900/90 border-b border-neutral-800 text-neutral-400 text-[11px]">
+        <span className="uppercase font-bold tracking-wider text-neutral-300">{language || 'code'}</span>
+        <button
+          type="button"
+          onClick={handleCopy}
+          className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-neutral-800/80 hover:bg-neutral-700 text-neutral-300 transition text-[11px] font-sans"
+        >
+          {copied ? (
+            <>
+              <Check className="w-3.5 h-3.5 text-emerald-400" />
+              <span>کپی شد</span>
+            </>
+          ) : (
+            <>
+              <Copy className="w-3.5 h-3.5" />
+              <span>کپی</span>
+            </>
+          )}
+        </button>
+      </div>
+      <div className="overflow-x-auto">
+        <SyntaxHighlighter
+          language={language || 'text'}
+          style={oneDark}
+          customStyle={{
+            margin: 0,
+            padding: '1.25rem',
+            fontSize: '0.85rem',
+            background: 'transparent',
+            lineHeight: '1.6',
+          }}
+          codeTagProps={{
+            style: {
+              fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace',
+            },
+          }}
+        >
+          {code}
+        </SyntaxHighlighter>
+      </div>
+    </div>
+  );
 }
 
 const parseMeta = (metaStr: string) => {
@@ -36,16 +104,61 @@ const MathRenderer = ({ code, inline, align }: { code: string; inline?: boolean;
   }
 };
 
+function extractTextFromChildren(children: any): string {
+  if (typeof children === 'string') return children;
+  if (typeof children === 'number') return String(children);
+  if (Array.isArray(children)) {
+    return children.map(extractTextFromChildren).join('');
+  }
+  if (React.isValidElement(children)) {
+    return extractTextFromChildren((children.props as any)?.children);
+  }
+  return '';
+}
+
+function detectCodeLanguage(className?: string, text?: string): string {
+  const match = /language-(\w+)/.exec(className || '');
+  if (match) return match[1];
+
+  if (!text) return 'text';
+  const trimmed = text.trim();
+  if (trimmed.startsWith('git ') || trimmed.startsWith('npm ') || trimmed.startsWith('pnpm ') || trimmed.startsWith('pip ') || trimmed.startsWith('docker ') || trimmed.startsWith('curl ') || trimmed.startsWith('cd ') || trimmed.startsWith('python') || trimmed.startsWith('node ')) {
+    return 'bash';
+  }
+  if (trimmed.startsWith('import ') || trimmed.startsWith('def ') || trimmed.startsWith('class ') || trimmed.includes('print(')) {
+    return 'python';
+  }
+  if (trimmed.startsWith('const ') || trimmed.startsWith('let ') || trimmed.startsWith('function ') || trimmed.includes('=>')) {
+    return 'javascript';
+  }
+  return 'text';
+}
+
 const markdownComponents = {
-  pre: ({ children, ...props }: any) => {
+  pre: ({ children, className, ...props }: any) => {
     if (React.isValidElement(children)) {
       const childProps = children.props as any;
-      const className = childProps?.className || '';
-      if (className.includes('language-mermaid') || className.includes('language-math') || className.includes('language-latex')) {
+      const childClassName = childProps?.className || '';
+      if (childClassName.includes('language-mermaid') || childClassName.includes('language-math') || childClassName.includes('language-latex')) {
         return <>{children}</>;
       }
     }
-    return <pre {...props}>{children}</pre>;
+
+    const rawText = extractTextFromChildren(children).replace(/^`+|`+$/g, '').trim();
+    if (rawText) {
+      const lang = detectCodeLanguage(className, rawText);
+      return <CodeHighlightBlock language={lang} code={rawText} />;
+    }
+
+    return (
+      <pre
+        dir="ltr"
+        className={`text-left font-mono my-4 overflow-x-auto p-4 rounded-xl bg-neutral-900 text-neutral-100 ${className || ''}`}
+        {...props}
+      >
+        {children}
+      </pre>
+    );
   },
   code: ({ className, children, node, ...props }: any) => {
     const match = /language-(\w+)/.exec(className || '');
@@ -64,8 +177,31 @@ const markdownComponents = {
         const { isInline, align } = parseMeta(metaStr);
         return <MathRenderer code={String(children).trim()} inline={isInline} align={align} />;
       }
+      return (
+        <CodeHighlightBlock
+          language={match[1]}
+          code={String(children).replace(/\n$/, '')}
+        />
+      );
     }
-    return <code className={className} {...props}>{children}</code>;
+    const isMultiLine = typeof children === 'string' && children.includes('\n');
+    if (isMultiLine) {
+      return (
+        <CodeHighlightBlock
+          language={detectCodeLanguage(className, String(children))}
+          code={String(children).replace(/\n$/, '')}
+        />
+      );
+    }
+    return (
+      <code
+        dir="ltr"
+        className="font-mono text-left inline-block px-1.5 py-0.5 rounded-md bg-muted text-[0.875em] text-foreground"
+        {...props}
+      >
+        {children}
+      </code>
+    );
   },
   div: ({ className, children, ...props }: any) => {
     if (

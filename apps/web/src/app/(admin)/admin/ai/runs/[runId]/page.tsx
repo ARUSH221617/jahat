@@ -35,11 +35,11 @@ import {
   Maximize2,
   Minimize2,
 } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Progress } from "@/components/ui/progress";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/admin/card";
+import { Button } from "@/components/ui/admin/button";
+import { Badge } from "@/components/ui/admin/badge";
+import { Progress } from "@/components/ui/admin/progress";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/admin/tabs";
 import { toast } from "sonner";
 import { STEP_ORDER_MAP } from "@/lib/ai/blog/orchestrator/weights";
 

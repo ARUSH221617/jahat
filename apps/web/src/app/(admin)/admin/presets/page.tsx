@@ -18,11 +18,11 @@ import {
   Layers,
   Wand2,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/admin/button";
+import { Input } from "@/components/ui/admin/input";
+import { Textarea } from "@/components/ui/admin/textarea";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/admin/card";
+import { Badge } from "@/components/ui/admin/badge";
 import {
   Dialog,
   DialogContent,
@@ -30,8 +30,8 @@ import {
   DialogTitle,
   DialogFooter,
   DialogDescription,
-} from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
+} from "@/components/ui/admin/dialog";
+import { Label } from "@/components/ui/admin/label";
 
 interface PromptPreset {
   id?: string;

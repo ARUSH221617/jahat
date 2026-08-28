@@ -2,18 +2,18 @@
 
 import React, { useState } from "react";
 import { Bookmark, Plus, Edit2, Trash2, Play, Check, X, Clock, FastForward } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
-import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/admin/button";
+import { Input } from "@/components/ui/admin/input";
+import { Label } from "@/components/ui/admin/label";
+import { Switch } from "@/components/ui/admin/switch";
+import { Badge } from "@/components/ui/admin/badge";
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
   DialogFooter,
-} from "@/components/ui/dialog";
+} from "@/components/ui/admin/dialog";
 import { toast } from "sonner";
 
 export interface ChapterItem {

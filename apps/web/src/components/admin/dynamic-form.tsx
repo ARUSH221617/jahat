@@ -19,18 +19,18 @@ import {
   Check,
   Award
 } from "lucide-react";
-import ImageUpload from "@/components/ui/image-upload";
-import FileUpload from "@/components/ui/file-upload";
-import { InstructorSelect } from "@/components/ui/instructor-select";
-import { Button } from "@/components/ui/button";
-import { Combobox } from "@/components/ui/combobox";
+import ImageUpload from "@/components/ui/admin/image-upload";
+import FileUpload from "@/components/ui/admin/file-upload";
+import { InstructorSelect } from "@/components/ui/admin/instructor-select";
+import { Button } from "@/components/ui/admin/button";
+import { Combobox } from "@/components/ui/admin/combobox";
 import { MediaPicker } from "@/components/admin/media-picker";
 import { uploadFile } from "@/lib/upload-client";
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-} from "@/components/ui/popover";
+} from "@/components/ui/admin/popover";
 import {
   Dialog,
   DialogContent,
@@ -39,8 +39,8 @@ import {
   DialogTrigger,
   DialogDescription,
   DialogFooter,
-} from "@/components/ui/dialog";
-import { Badge } from "@/components/ui/badge";
+} from "@/components/ui/admin/dialog";
+import { Badge } from "@/components/ui/admin/badge";
 import { generateSlug } from "@/lib/utils";
 import dynamic from "next/dynamic";
 import MDXRenderer from "@/components/mdx/MDXRenderer";
@@ -51,7 +51,7 @@ import {
 } from "react-syntax-highlighter/dist/esm/styles/prism";
 
 // Dynamically import Editor to avoid SSR issues
-const Editor = dynamic(() => import("@/components/ui/editor"), { ssr: false });
+const Editor = dynamic(() => import("@/components/ui/admin/editor"), { ssr: false });
 
 export interface FieldDefinition {
   name: string;

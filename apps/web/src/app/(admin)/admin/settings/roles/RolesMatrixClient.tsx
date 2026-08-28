@@ -27,7 +27,7 @@ import {
   ChevronLeft,
 } from "lucide-react";
 import Link from "next/link";
-import { Switch } from "@/components/ui/switch";
+import { Switch } from "@/components/ui/admin/switch";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -38,7 +38,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
+} from "@/components/ui/admin/alert-dialog";
 import type { PermissionKey, PermissionMap } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 
@@ -405,7 +405,7 @@ export function RolesMatrixClient({
                 تنظیمات سیستم
               </Link>
               <span>•</span>
-              <span>Galaxy AI Security (RBAC)</span>
+              <span>Security (RBAC)</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground flex items-center gap-3">
               <div className="p-2.5 rounded-[18px] bg-[#0381fe]/10 text-[#0381fe]">

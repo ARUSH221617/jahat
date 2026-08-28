@@ -2,10 +2,10 @@
 
 import React, { useState } from "react";
 import { MessageSquare, Play, Trash2, Reply, Send, UserCheck, Clock } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/admin/button";
+import { Textarea } from "@/components/ui/admin/textarea";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/admin/avatar";
+import { Badge } from "@/components/ui/admin/badge";
 import { toast } from "sonner";
 
 export interface CommentUser {

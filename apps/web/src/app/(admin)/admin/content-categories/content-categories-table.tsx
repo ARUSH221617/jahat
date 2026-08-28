@@ -1,4 +1,4 @@
-import { Badge } from "@/components/ui/badge";
+import { Badge } from "@/components/ui/admin/badge";
 
 export type ContentCategoryAdminData = {
   id: string;

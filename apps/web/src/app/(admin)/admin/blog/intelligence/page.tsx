@@ -18,10 +18,10 @@ import {
   AlertTriangle,
   CheckCircle2,
 } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Progress } from "@/components/ui/progress";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/admin/card";
+import { Button } from "@/components/ui/admin/button";
+import { Badge } from "@/components/ui/admin/badge";
+import { Progress } from "@/components/ui/admin/progress";
 import { toast } from "sonner";
 
 interface IntelligenceData {

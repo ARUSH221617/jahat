@@ -12,8 +12,8 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
-import { Badge } from "@/components/ui/badge";
+} from "@/components/ui/admin/dialog";
+import { Badge } from "@/components/ui/admin/badge";
 import { format } from "date-fns-jalali";
 import {
   Calendar,

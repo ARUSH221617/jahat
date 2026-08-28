@@ -27,13 +27,13 @@ import {
   ExternalLink,
 } from "lucide-react";
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Switch } from "@/components/ui/switch";
-import { Label } from "@/components/ui/label";
+import { Button } from "@/components/ui/admin/button";
+import { Input } from "@/components/ui/admin/input";
+import { Textarea } from "@/components/ui/admin/textarea";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/admin/card";
+import { Badge } from "@/components/ui/admin/badge";
+import { Switch } from "@/components/ui/admin/switch";
+import { Label } from "@/components/ui/admin/label";
 import { MediaPicker } from "@/components/admin/media-picker";
 import { generateSlug } from "@/lib/utils";
 import { analyzePostSeo } from "@/lib/seo/client-analyzer";
@@ -47,12 +47,12 @@ import {
   DialogTrigger,
   DialogDescription,
   DialogFooter,
-} from "@/components/ui/dialog";
+} from "@/components/ui/admin/dialog";
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-} from "@/components/ui/popover";
+} from "@/components/ui/admin/popover";
 import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
 import {
   oneDark,
@@ -61,7 +61,7 @@ import {
 import dynamic from "next/dynamic";
 import MDXRenderer from "@/components/mdx/MDXRenderer";
 
-const Editor = dynamic(() => import("@/components/ui/editor"), {
+const Editor = dynamic(() => import("@/components/ui/admin/editor"), {
   ssr: false,
   loading: () => (
     <div className="border rounded-md h-96 bg-neutral-50 dark:bg-neutral-900 animate-pulse flex items-center justify-center text-xs text-muted-foreground">

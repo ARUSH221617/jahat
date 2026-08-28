@@ -15,9 +15,9 @@ import {
 import { toast } from "sonner";
 import { uploadFile } from "@/lib/upload-client";
 
-import { Card, CardContent, CardFooter } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardFooter } from "@/components/ui/admin/card";
+import { Button } from "@/components/ui/admin/button";
+import { Badge } from "@/components/ui/admin/badge";
 import {
   Dialog,
   DialogContent,
@@ -25,16 +25,16 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
+} from "@/components/ui/admin/dialog";
+import { Input } from "@/components/ui/admin/input";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+} from "@/components/ui/admin/select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/admin/tabs";
 import Image from "next/image";
 
 interface MediaBlob {

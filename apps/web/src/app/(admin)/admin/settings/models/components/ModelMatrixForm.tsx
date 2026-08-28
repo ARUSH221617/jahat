@@ -2,8 +2,8 @@
 
 import { useState, useEffect, useTransition } from "react";
 import * as React from "react";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/admin/button";
+import { Badge } from "@/components/ui/admin/badge";
 import {
   Plus,
   X,
@@ -21,7 +21,7 @@ import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-} from "@/components/ui/popover";
+} from "@/components/ui/admin/popover";
 import {
   Command,
   CommandEmpty,
@@ -29,15 +29,15 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
-} from "@/components/ui/command";
+} from "@/components/ui/admin/command";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select";
-import { Switch } from "@/components/ui/switch";
+} from "@/components/ui/admin/select";
+import { Switch } from "@/components/ui/admin/switch";
 import { cn } from "@/lib/utils";
 import { getDynamicModels } from "../actions";
 import type { ModelCapabilities, ModelOption } from "@/lib/ai/model-discovery";

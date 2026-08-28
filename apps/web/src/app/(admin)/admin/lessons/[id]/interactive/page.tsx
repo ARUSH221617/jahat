@@ -15,10 +15,10 @@ import {
   Video,
   ExternalLink,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { VideoPlayer } from "@/components/ui/video-player";
+import { Button } from "@/components/ui/admin/button";
+import { Badge } from "@/components/ui/admin/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/admin/tabs";
+import { VideoPlayer } from "@/components/ui/admin/video-player";
 import { StudioTimeline } from "@/components/admin/interactive-video/studio-timeline";
 import { ChaptersManager } from "@/components/admin/interactive-video/chapters-manager";
 import { QuizManager } from "@/components/admin/interactive-video/quiz-manager";

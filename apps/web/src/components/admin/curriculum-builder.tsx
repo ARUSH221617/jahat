@@ -36,18 +36,18 @@ import {
   FileUp,
   Lock,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { Switch } from "@/components/ui/switch";
-import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/admin/button";
+import { Input } from "@/components/ui/admin/input";
+import { Textarea } from "@/components/ui/admin/textarea";
+import { Switch } from "@/components/ui/admin/switch";
+import { Badge } from "@/components/ui/admin/badge";
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
   DialogFooter,
-} from "@/components/ui/dialog";
+} from "@/components/ui/admin/dialog";
 import { VideoAssetUploader } from "./video-asset-uploader";
 import { toast } from "sonner";
 import Link from "next/link";

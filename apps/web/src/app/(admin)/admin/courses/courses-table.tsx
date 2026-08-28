@@ -1,17 +1,17 @@
 "use client";
 
-import { DataTable } from "@/components/ui/data-table";
+import { DataTable } from "@/components/ui/admin/data-table";
 import { Course } from "@/types";
 import { ColumnDef } from "@tanstack/react-table";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/admin/badge";
+import { Button } from "@/components/ui/admin/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
   DropdownMenuSeparator,
-} from "@/components/ui/dropdown-menu";
+} from "@/components/ui/admin/dropdown-menu";
 import { MoreHorizontal, Edit, Trash2, BookOpen, Layers } from "lucide-react";
 import React from "react";
 import Link from "next/link";

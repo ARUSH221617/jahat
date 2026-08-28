@@ -2,8 +2,8 @@
 
 import React, { useRef } from "react";
 import { Bookmark, HelpCircle, MessageSquare, Plus, Flag } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/admin/badge";
+import { Button } from "@/components/ui/admin/button";
 
 export interface TimelineChapter {
   id: string;

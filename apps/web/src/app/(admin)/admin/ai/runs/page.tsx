@@ -19,12 +19,12 @@ import {
   Cpu,
   Bot,
 } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Progress } from "@/components/ui/progress";
-import { Input } from "@/components/ui/input";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/admin/card";
+import { Button } from "@/components/ui/admin/button";
+import { Badge } from "@/components/ui/admin/badge";
+import { Progress } from "@/components/ui/admin/progress";
+import { Input } from "@/components/ui/admin/input";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/admin/tabs";
 import { toast } from "sonner";
 
 interface StepSummary {

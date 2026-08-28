@@ -1,4 +1,4 @@
-import { Skeleton } from "@/components/ui/skeleton";
+import { Skeleton } from "@/components/ui/admin/skeleton";
 
 export default function AdminLoading() {
   return (

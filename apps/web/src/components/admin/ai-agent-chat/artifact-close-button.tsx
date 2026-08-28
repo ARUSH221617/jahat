@@ -1,7 +1,7 @@
 import { memo } from "react";
 import { initialArtifactData, useArtifact } from "@/hooks/use-artifact";
 import { X as CrossIcon } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/ui/admin/button";
 
 function PureArtifactCloseButton() {
   const { setArtifact } = useArtifact();

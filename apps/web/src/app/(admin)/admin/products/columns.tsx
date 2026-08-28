@@ -1,7 +1,7 @@
 "use client";
 
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/admin/badge";
+import { Button } from "@/components/ui/admin/button";
 import { format } from "date-fns-jalali";
 import {
   GraduationCap,
@@ -20,7 +20,7 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+} from "@/components/ui/admin/dropdown-menu";
 
 export type AdminProduct = {
   id: string;
@@ -205,52 +205,38 @@ export const getProductColumns = (
 
       return (
         <div className="flex items-center gap-1">
-          {isCourse && (
-            <Button
-              size="sm"
-              variant="outline"
-              className="h-7 px-2 text-xs gap-1 border-sky-500/30 text-sky-600 hover:bg-sky-500/10"
-              asChild
-            >
-              <Link href={`/admin/courses/${product.courseId}/curriculum`}>
-                <Layers className="w-3 h-3" />
-                <span className="hidden xl:inline">سرفصل‌ها</span>
-              </Link>
-            </Button>
-          )}
-
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" size="icon" className="h-7 w-7 p-0">
                 <MoreHorizontal className="h-4 w-4" />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="text-xs">
+            <DropdownMenuContent align="start" className="text-xs min-w-44 text-right">
               {isCourse ? (
                 <>
-                  <DropdownMenuItem asChild>
+                  <DropdownMenuItem asChild className="cursor-pointer">
                     <Link href={`/admin/courses/${product.courseId}/curriculum`}>
                       <Layers className="h-3.5 w-3.5 ml-2 text-sky-600" />
                       مدیریت سرفصل‌ها و جلسات
                     </Link>
                   </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => onEdit(product)}>
+                  <DropdownMenuItem onClick={() => onEdit(product)} className="cursor-pointer">
                     <Edit className="h-3.5 w-3.5 ml-2 text-muted-foreground" />
                     ویرایش مشخصات دوره
                   </DropdownMenuItem>
                 </>
               ) : product.type === "BOOK" && product.bookId ? (
-                <DropdownMenuItem onClick={() => onEdit(product)}>
+                <DropdownMenuItem onClick={() => onEdit(product)} className="cursor-pointer">
                   <Edit className="h-3.5 w-3.5 ml-2 text-muted-foreground" />
                   ویرایش مشخصات کتاب
                 </DropdownMenuItem>
               ) : product.type === "PODCAST" && product.podcastId ? (
-                <DropdownMenuItem onClick={() => onEdit(product)}>
+                <DropdownMenuItem onClick={() => onEdit(product)} className="cursor-pointer">
                   <Edit className="h-3.5 w-3.5 ml-2 text-muted-foreground" />
                   ویرایش مشخصات پادکست
                 </DropdownMenuItem>
               ) : (
-                <DropdownMenuItem onClick={() => onEdit(product)}>
+                <DropdownMenuItem onClick={() => onEdit(product)} className="cursor-pointer">
                   <Edit className="h-3.5 w-3.5 ml-2 text-muted-foreground" />
                   ویرایش مشخصات محصول
                 </DropdownMenuItem>
@@ -258,7 +244,7 @@ export const getProductColumns = (
               <DropdownMenuSeparator />
               <DropdownMenuItem
                 onClick={() => onDelete(product)}
-                className="text-destructive focus:text-destructive"
+                className="text-destructive focus:text-destructive cursor-pointer"
               >
                 <Trash2 className="h-3.5 w-3.5 ml-2" />
                 حذف محصول

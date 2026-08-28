@@ -3,8 +3,8 @@
 import { useEffect, useState, use } from "react";
 import { useRouter } from "next/navigation";
 import { CurriculumBuilder, CurriculumChapter } from "@/components/admin/curriculum-builder";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/admin/button";
+import { Badge } from "@/components/ui/admin/badge";
 import { ArrowRight, GraduationCap, Edit, ExternalLink } from "lucide-react";
 import Link from "next/link";
 import { toast } from "sonner";

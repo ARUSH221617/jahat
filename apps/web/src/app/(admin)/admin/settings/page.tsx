@@ -1,10 +1,10 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
-import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/admin/button";
+import { Switch } from "@/components/ui/admin/switch";
+import { Label } from "@/components/ui/admin/label";
+import { Badge } from "@/components/ui/admin/badge";
 import { toast } from "sonner";
 import {
   Settings,
@@ -32,7 +32,7 @@ import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-} from "@/components/ui/popover";
+} from "@/components/ui/admin/popover";
 import {
   Command,
   CommandEmpty,
@@ -40,7 +40,7 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
-} from "@/components/ui/command";
+} from "@/components/ui/admin/command";
 import { cn } from "@/lib/utils";
 
 export default function AdminSettingsPage() {
@@ -332,9 +332,6 @@ export default function AdminSettingsPage() {
                     <h3 className="text-base font-bold text-foreground group-hover:text-[#7122fa] transition">
                       ماتریس مدل‌های هوش مصنوعی
                     </h3>
-                    <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-[#7122fa]/10 text-[#7122fa] border border-[#7122fa]/20">
-                      Galaxy AI
-                    </span>
                   </div>
                   <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
                     پیکربندی ارائه‌دهندگان، مسیریابی تسک‌ها و توکن‌های OpenRouter و OpenAI.
@@ -352,156 +349,151 @@ export default function AdminSettingsPage() {
 
       {/* Main Settings Form Grid */}
       <div className="space-y-6">
-        {/* Currency & Base Settings */}
-        <div className="rounded-[28px] bg-card border border-border/70 p-6 sm:p-8 shadow-xs space-y-6">
-          <div className="flex items-center gap-3.5 pb-4 border-b border-border/40">
-            <div className="p-3 rounded-[20px] bg-[#ffa100]/10 text-[#ffa100]">
-              <Coins className="w-6 h-6" />
-            </div>
-            <div>
-              <h2 className="text-lg font-bold text-foreground">تنظیمات واحد پول و مالی</h2>
-              <p className="text-xs text-muted-foreground">واحد پول پیش‌فرض برای نمایش قیمت‌ها در کل سامانه و فاکتورها</p>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-md">
-            <label
-              className={cn(
-                "flex items-center justify-between p-4 rounded-[20px] border cursor-pointer transition",
-                currency === "IRR"
-                  ? "bg-[#0381fe]/5 border-[#0381fe] text-foreground font-bold shadow-xs"
-                  : "bg-muted/30 border-border/60 hover:bg-muted/50 text-muted-foreground"
-              )}
-            >
-              <div className="flex items-center gap-3">
-                <input
-                  type="radio"
-                  name="currency"
-                  value="IRR"
-                  checked={currency === "IRR"}
-                  onChange={(e) => setCurrency(e.target.value)}
-                  className="w-4 h-4 text-[#0381fe] focus:ring-[#0381fe]"
-                />
-                <span className="text-sm">ریال (IRR)</span>
+        {/* Currency & AI Language Settings in One Row */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {/* Currency & Base Settings */}
+          <div className="rounded-[28px] bg-card border border-border/70 p-6 sm:p-8 shadow-xs flex flex-col justify-between space-y-6">
+            <div className="space-y-6">
+              <div className="flex items-center gap-3.5 pb-4 border-b border-border/40">
+                <div className="p-3 rounded-[20px] bg-[#ffa100]/10 text-[#ffa100]">
+                  <Coins className="w-6 h-6" />
+                </div>
+                <div>
+                  <h2 className="text-lg font-bold text-foreground">تنظیمات واحد پول و مالی</h2>
+                  <p className="text-xs text-muted-foreground">واحد پول پیش‌فرض برای نمایش قیمت‌ها در کل سامانه و فاکتورها</p>
+                </div>
               </div>
-              <span className="text-xs font-normal opacity-70">پیش‌فرض سیستم</span>
-            </label>
 
-            <label
-              className={cn(
-                "flex items-center justify-between p-4 rounded-[20px] border cursor-pointer transition",
-                currency === "IRT"
-                  ? "bg-[#0381fe]/5 border-[#0381fe] text-foreground font-bold shadow-xs"
-                  : "bg-muted/30 border-border/60 hover:bg-muted/50 text-muted-foreground"
-              )}
-            >
-              <div className="flex items-center gap-3">
-                <input
-                  type="radio"
-                  name="currency"
-                  value="IRT"
-                  checked={currency === "IRT"}
-                  onChange={(e) => setCurrency(e.target.value)}
-                  className="w-4 h-4 text-[#0381fe] focus:ring-[#0381fe]"
-                />
-                <span className="text-sm">تومان (IRT)</span>
-              </div>
-              <span className="text-xs font-normal opacity-70">نمایش ساده‌تر</span>
-            </label>
-          </div>
-        </div>
-
-        {/* AI Agents Language Configuration */}
-        <div className="rounded-[28px] bg-card border border-border/70 p-6 sm:p-8 shadow-xs space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-border/40">
-            <div className="flex items-center gap-3.5">
-              <div className="p-3 rounded-[20px] bg-[#7122fa]/10 text-[#7122fa]">
-                <Bot className="w-6 h-6" />
-              </div>
-              <div>
-                <h2 className="text-lg font-bold text-foreground">زبان تولید خودکار محتوای هوش مصنوعی</h2>
-                <p className="text-xs text-muted-foreground">تعیین زبان پیش‌فرض خروجی برای کلیه ایجنت‌های هوش مصنوعی، پلنر و سئو</p>
-              </div>
-            </div>
-
-            <Link href="/admin/settings/models">
-              <button
-                type="button"
-                className="px-4 py-2 rounded-[20px] bg-[#7122fa]/10 hover:bg-[#7122fa]/20 text-[#7122fa] text-xs font-bold transition flex items-center gap-2 self-start sm:self-auto"
-              >
-                <SlidersHorizontal className="w-3.5 h-3.5" />
-                <span>پیکربندی ماتریس مدل‌ها</span>
-              </button>
-            </Link>
-          </div>
-
-          <div className="space-y-3 max-w-xl">
-            <Label className="text-xs font-bold text-foreground flex items-center gap-2">
-              <Globe className="w-4 h-4 text-[#7122fa]" />
-              <span>زبان خروجی ایجنت‌ها (AI Output Language)</span>
-            </Label>
-            <Popover open={langComboboxOpen} onOpenChange={setLangComboboxOpen}>
-              <PopoverTrigger asChild>
-                <button
-                  type="button"
-                  role="combobox"
-                  aria-expanded={langComboboxOpen}
-                  className="w-full flex items-center justify-between p-3.5 rounded-[20px] bg-muted/30 hover:bg-muted/50 border border-border/70 text-right text-xs font-medium transition"
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <label
+                  className={cn(
+                    "flex items-center justify-between p-4 rounded-[20px] border cursor-pointer transition",
+                    currency === "IRR"
+                      ? "bg-[#0381fe]/5 border-[#0381fe] text-foreground font-bold shadow-xs"
+                      : "bg-muted/30 border-border/60 hover:bg-muted/50 text-muted-foreground"
+                  )}
                 >
-                  {(() => {
-                    const currentLang = getLanguageByCode(aiOutputLanguage);
-                    return (
-                      <div className="flex items-center gap-2.5">
-                        <span className="text-lg">{currentLang.flag}</span>
-                        <span className="font-bold text-foreground text-sm">{currentLang.nativeName}</span>
-                        <span className="text-muted-foreground text-xs">({currentLang.name})</span>
-                      </div>
-                    );
-                  })()}
-                  <ChevronsUpDown className="w-4 h-4 text-muted-foreground opacity-60" />
-                </button>
-              </PopoverTrigger>
-              <PopoverContent className="w-[--radix-popover-trigger-width] p-0 rounded-[24px] shadow-lg border-border/80" align="start" dir="rtl">
-                <Command
-                  filter={(value, search) => {
-                    const lang = LANGUAGES.find((l) => l.code === value);
-                    if (!lang) return 0;
-                    const matchStr = `${lang.name} ${lang.nativeName} ${lang.code}`.toLowerCase();
-                    return matchStr.includes(search.toLowerCase()) ? 1 : 0;
-                  }}
+                  <div className="flex items-center gap-3">
+                    <input
+                      type="radio"
+                      name="currency"
+                      value="IRR"
+                      checked={currency === "IRR"}
+                      onChange={(e) => setCurrency(e.target.value)}
+                      className="w-4 h-4 text-[#0381fe] focus:ring-[#0381fe]"
+                    />
+                    <span className="text-sm">ریال (IRR)</span>
+                  </div>
+                  <span className="text-xs font-normal opacity-70">پیش‌فرض سیستم</span>
+                </label>
+
+                <label
+                  className={cn(
+                    "flex items-center justify-between p-4 rounded-[20px] border cursor-pointer transition",
+                    currency === "IRT"
+                      ? "bg-[#0381fe]/5 border-[#0381fe] text-foreground font-bold shadow-xs"
+                      : "bg-muted/30 border-border/60 hover:bg-muted/50 text-muted-foreground"
+                  )}
                 >
-                  <CommandInput placeholder="جستجوی زبان بر اساس نام یا کد..." className="h-10 text-xs text-right" />
-                  <CommandList className="max-h-60 p-1">
-                    <CommandEmpty className="p-4 text-xs text-center text-muted-foreground">زبانی با این مشخصات یافت نشد.</CommandEmpty>
-                    <CommandGroup>
-                      {LANGUAGES.map((lang) => (
-                        <CommandItem
-                          key={lang.code}
-                          value={lang.code}
-                          onSelect={(currentValue) => {
-                            setAiOutputLanguage(currentValue || DEFAULT_AI_LANGUAGE);
-                            setLangComboboxOpen(false);
-                          }}
-                          className="flex items-center justify-between cursor-pointer py-2.5 px-3 rounded-[16px]"
-                        >
+                  <div className="flex items-center gap-3">
+                    <input
+                      type="radio"
+                      name="currency"
+                      value="IRT"
+                      checked={currency === "IRT"}
+                      onChange={(e) => setCurrency(e.target.value)}
+                      className="w-4 h-4 text-[#0381fe] focus:ring-[#0381fe]"
+                    />
+                    <span className="text-sm">تومان (IRT)</span>
+                  </div>
+                  <span className="text-xs font-normal opacity-70">نمایش ساده‌تر</span>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          {/* AI Agents Language Configuration */}
+          <div className="rounded-[28px] bg-card border border-border/70 p-6 sm:p-8 shadow-xs flex flex-col justify-between space-y-6">
+            <div className="space-y-6">
+              <div className="flex items-center gap-3.5 pb-4 border-b border-border/40">
+                <div className="p-3 rounded-[20px] bg-[#7122fa]/10 text-[#7122fa]">
+                  <Bot className="w-6 h-6" />
+                </div>
+                <div>
+                  <h2 className="text-lg font-bold text-foreground">زبان تولید خودکار محتوای هوش مصنوعی</h2>
+                  <p className="text-xs text-muted-foreground">تعیین زبان پیش‌فرض خروجی برای کلیه ایجنت‌های هوش مصنوعی، پلنر و سئو</p>
+                </div>
+              </div>
+
+              <div className="space-y-3">
+                <Label className="text-xs font-bold text-foreground flex items-center gap-2">
+                  <Globe className="w-4 h-4 text-[#7122fa]" />
+                  <span>زبان خروجی ایجنت‌ها (AI Output Language)</span>
+                </Label>
+                <Popover open={langComboboxOpen} onOpenChange={setLangComboboxOpen}>
+                  <PopoverTrigger asChild>
+                    <button
+                      type="button"
+                      role="combobox"
+                      aria-expanded={langComboboxOpen}
+                      className="w-full flex items-center justify-between p-3.5 rounded-[20px] bg-muted/30 hover:bg-muted/50 border border-border/70 text-right text-xs font-medium transition"
+                    >
+                      {(() => {
+                        const currentLang = getLanguageByCode(aiOutputLanguage);
+                        return (
                           <div className="flex items-center gap-2.5">
-                            <span className="text-base">{lang.flag}</span>
-                            <span className="font-bold text-xs">{lang.nativeName}</span>
-                            <span className="text-[11px] text-muted-foreground">({lang.name})</span>
+                            <span className="text-lg">{currentLang.flag}</span>
+                            <span className="font-bold text-foreground text-sm">{currentLang.nativeName}</span>
+                            <span className="text-muted-foreground text-xs">({currentLang.name})</span>
                           </div>
-                          <Check
-                            className={cn(
-                              "w-4 h-4 text-[#7122fa]",
-                              aiOutputLanguage === lang.code ? "opacity-100" : "opacity-0"
-                            )}
-                          />
-                        </CommandItem>
-                      ))}
-                    </CommandGroup>
-                  </CommandList>
-                </Command>
-              </PopoverContent>
-            </Popover>
+                        );
+                      })()}
+                      <ChevronsUpDown className="w-4 h-4 text-muted-foreground opacity-60" />
+                    </button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-[--radix-popover-trigger-width] p-0 rounded-[24px] shadow-lg border-border/80" align="start" dir="rtl">
+                    <Command
+                      filter={(value, search) => {
+                        const lang = LANGUAGES.find((l) => l.code === value);
+                        if (!lang) return 0;
+                        const matchStr = `${lang.name} ${lang.nativeName} ${lang.code}`.toLowerCase();
+                        return matchStr.includes(search.toLowerCase()) ? 1 : 0;
+                      }}
+                    >
+                      <CommandInput placeholder="جستجوی زبان بر اساس نام یا کد..." className="h-10 text-xs text-right" />
+                      <CommandList className="max-h-60 p-1">
+                        <CommandEmpty className="p-4 text-xs text-center text-muted-foreground">زبانی با این مشخصات یافت نشد.</CommandEmpty>
+                        <CommandGroup>
+                          {LANGUAGES.map((lang) => (
+                            <CommandItem
+                              key={lang.code}
+                              value={lang.code}
+                              onSelect={(currentValue) => {
+                                setAiOutputLanguage(currentValue || DEFAULT_AI_LANGUAGE);
+                                setLangComboboxOpen(false);
+                              }}
+                              className="flex items-center justify-between cursor-pointer py-2.5 px-3 rounded-[16px]"
+                            >
+                              <div className="flex items-center gap-2.5">
+                                <span className="text-base">{lang.flag}</span>
+                                <span className="font-bold text-xs">{lang.nativeName}</span>
+                                <span className="text-[11px] text-muted-foreground">({lang.name})</span>
+                              </div>
+                              <Check
+                                className={cn(
+                                  "w-4 h-4 text-[#7122fa]",
+                                  aiOutputLanguage === lang.code ? "opacity-100" : "opacity-0"
+                                )}
+                              />
+                            </CommandItem>
+                          ))}
+                        </CommandGroup>
+                      </CommandList>
+                    </Command>
+                  </PopoverContent>
+                </Popover>
+              </div>
+            </div>
           </div>
         </div>
 

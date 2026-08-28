@@ -1,6 +1,6 @@
 "use client";
 
-import { Badge } from "@/components/ui/badge";
+import { Badge } from "@/components/ui/admin/badge";
 import { format } from "date-fns-jalali";
 
 export type Coupon = {

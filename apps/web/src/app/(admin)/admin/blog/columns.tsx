@@ -1,7 +1,7 @@
 "use client";
 
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/admin/badge";
+import { Button } from "@/components/ui/admin/button";
 import { format } from "date-fns-jalali";
 import { Edit, Eye, Trash2 } from "lucide-react";
 import Link from "next/link";
@@ -51,14 +51,14 @@ export const getBlogColumns = (
       const st = post.status || "DRAFT";
       if (st === "PUBLISHED") {
         return (
-          <Badge variant="default" className="bg-emerald-600 hover:bg-emerald-700 text-xs">
+          <Badge variant="success" className="text-xs">
             منتشر شده
           </Badge>
         );
       }
       if (st === "PREVIEW") {
         return (
-          <Badge variant="outline" className="bg-sky-500/10 text-sky-600 border-sky-500/30 text-xs font-medium">
+          <Badge variant="default" className="text-xs font-medium">
             👁 پیش‌نمایش
           </Badge>
         );

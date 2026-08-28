@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/ui/admin/button";
 import { signOut, useSession } from "next-auth/react";
 import useSWR from "swr";
 import {
@@ -37,7 +37,7 @@ import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from "@/components/ui/tooltip";
+} from "@/components/ui/admin/tooltip";
 
 const fetcher = (url: string) => fetch(url).then((r) => r.json());
 

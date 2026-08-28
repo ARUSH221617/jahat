@@ -26,12 +26,12 @@ import {
   Send,
   Loader2,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Button } from "@/components/ui/admin/button";
+import { Input } from "@/components/ui/admin/input";
+import { Textarea } from "@/components/ui/admin/textarea";
+import { Badge } from "@/components/ui/admin/badge";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/admin/card";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/admin/tabs";
 import {
   Dialog,
   DialogContent,
@@ -39,7 +39,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/ui/admin/dialog";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -49,9 +49,9 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Label } from "@/components/ui/label";
+} from "@/components/ui/admin/alert-dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/admin/select";
+import { Label } from "@/components/ui/admin/label";
 
 interface MediaRequestItem {
   id: string;

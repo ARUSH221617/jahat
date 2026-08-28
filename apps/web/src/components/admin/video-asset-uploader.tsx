@@ -1,9 +1,9 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
-import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
-import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/admin/button";
+import { Progress } from "@/components/ui/admin/progress";
+import { Badge } from "@/components/ui/admin/badge";
 import { toast } from "sonner";
 import {
   UploadCloud,

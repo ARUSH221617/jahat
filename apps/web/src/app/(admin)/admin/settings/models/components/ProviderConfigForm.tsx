@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/admin/button";
+import { Input } from "@/components/ui/admin/input";
+import { Badge } from "@/components/ui/admin/badge";
 import { Plus, X, CheckCircle2, XCircle, Loader2, Zap } from "lucide-react";
 import { saveProviderConfig, removeProvider, testProviderConnection } from "../actions";
 import {
@@ -12,7 +12,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select";
+} from "@/components/ui/admin/select";
 
 const PRESET_PROVIDERS = [
   { name: "OpenAI", baseUrl: "https://api.openai.com/v1", color: "bg-emerald-500" },

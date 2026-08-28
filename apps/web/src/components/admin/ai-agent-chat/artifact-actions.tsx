@@ -4,8 +4,8 @@ import { cn } from "@/lib/utils";
 import { type UIArtifact } from "@/hooks/use-artifact";
 import { artifactDefinitions } from "./artifact-definitions";
 import type { ArtifactActionContext } from "./create-artifact";
-import { Button } from "@/components/ui/button";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { Button } from "@/components/ui/admin/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/admin/tooltip";
 
 type ArtifactActionsProps = {
   artifact: UIArtifact;

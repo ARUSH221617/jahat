@@ -2,13 +2,13 @@
 
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
-import { Label } from "@/components/ui/label";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { Button } from "@/components/ui/button";
+import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/admin/card";
+import { Label } from "@/components/ui/admin/label";
+import { Input } from "@/components/ui/admin/input";
+import { Textarea } from "@/components/ui/admin/textarea";
+import { Button } from "@/components/ui/admin/button";
 import { toast } from "sonner";
-import ImageUpload from "@/components/ui/image-upload";
+import ImageUpload from "@/components/ui/admin/image-upload";
 
 interface UserOption {
   id: string;

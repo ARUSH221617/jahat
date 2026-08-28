@@ -7,14 +7,14 @@ import { toast } from "sonner";
 import { getProductColumns, AdminProduct } from "./columns";
 import { getCourseGradeColumns, CourseGradeAdminData } from "../grades/grades-table";
 import { getCouponColumns, Coupon } from "../coupons/columns";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/admin/tabs";
+import { Button } from "@/components/ui/admin/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+} from "@/components/ui/admin/dropdown-menu";
 import {
   ShoppingBag,
   GraduationCap,
@@ -198,7 +198,7 @@ export default function ProductsAdminPage() {
   const couponColumns = getCouponColumns(handleEditCoupon, handleDeleteCoupon);
 
   return (
-    <div className="p-4 md:p-6 space-y-4">
+    <div className="p-4 md:p-6 space-y-4 font-sans text-right" dir="rtl">
       <Tabs
         value={activeTab}
         onValueChange={(val) => {
@@ -206,6 +206,7 @@ export default function ProductsAdminPage() {
           router.replace(url);
         }}
         className="space-y-4"
+        dir="rtl"
       >
         <div className="flex items-center justify-between flex-wrap gap-3">
           <TabsList className="grid grid-cols-3 w-full sm:w-96 h-10">
@@ -232,20 +233,20 @@ export default function ProductsAdminPage() {
                   افزودن محصول جدید
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="text-xs min-w-44">
-                <DropdownMenuItem onClick={() => router.push("/admin/courses/new")}>
+              <DropdownMenuContent align="start" className="text-xs min-w-44 text-right">
+                <DropdownMenuItem onClick={() => router.push("/admin/courses/new")} className="cursor-pointer">
                   <GraduationCap className="w-4 h-4 ml-2 text-blue-600" />
                   دوره آموزشی جدید
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => router.push("/admin/books/new")}>
+                <DropdownMenuItem onClick={() => router.push("/admin/books/new")} className="cursor-pointer">
                   <BookOpen className="w-4 h-4 ml-2 text-emerald-600" />
                   کتاب الکترونیکی جدید
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => router.push("/admin/podcasts/new")}>
+                <DropdownMenuItem onClick={() => router.push("/admin/podcasts/new")} className="cursor-pointer">
                   <Headphones className="w-4 h-4 ml-2 text-purple-600" />
                   پادکست صوتی جدید
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => router.push("/admin/products/new")}>
+                <DropdownMenuItem onClick={() => router.push("/admin/products/new")} className="cursor-pointer">
                   <Package className="w-4 h-4 ml-2 text-amber-600" />
                   بسته جامع یا محصول فیزیکی
                 </DropdownMenuItem>

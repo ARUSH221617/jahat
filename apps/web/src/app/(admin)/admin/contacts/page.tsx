@@ -8,7 +8,7 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/ui/admin/dialog";
 import { getContactsColumns, ContactAdminData } from "./contacts-table";
 
 export default function AdminContactsPage() {

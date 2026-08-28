@@ -3,15 +3,15 @@
 import { useState, useEffect } from "react";
 import { DataTable } from "@/components/admin/data-table";
 import { Testimonial } from "@/types";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/ui/admin/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+} from "@/components/ui/admin/dropdown-menu";
 import { MoreHorizontal, Edit, Trash2 } from "lucide-react";
-import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/admin/avatar";
 
 interface TestimonialsTableProps {
   title: string;
