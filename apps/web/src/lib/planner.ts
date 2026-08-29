@@ -723,25 +723,25 @@ CRITICAL MDX WIDGET & SYNTAX RULES:
       forceRerun: options?.forceRerun,
     });
 
-    // Step 13: Hero Image Generation (9:16 Vertical Portrait)
+    // Step 13: Hero Image Generation (16:9 Widescreen)
     const heroImageUrl = await executeWorkflowStep({
       runId,
       stepKey: "hero_image",
       input: { topic: post.topic, primaryKeyword: post.primaryKeyword },
       fn: async (context, { topic, primaryKeyword }) => {
-        await context.emitProgress(20, "طراحی پرامپت مفهومی تصویر شاخص ۹:۱۶...");
+        await context.emitProgress(20, "طراحی پرامپت مفهومی تصویر شاخص ۱۶:۹...");
 
         // 1. Use LLM to craft a concise, evocative English 3D visual scene description (matching content-visual-agent)
         let visualScenePrompt = "";
         try {
           const promptCraftingInstruction = `You are an expert 3D visual concept artist for modern educational illustrations (Jahat platform).
-Generate a concise, 1-sentence English visual scene description for a 9:16 vertical portrait conceptual 3D blog banner representing this topic:
+Generate a concise, 1-sentence English visual scene description for a 16:9 widescreen conceptual 3D blog banner representing this topic:
 Topic: "${topic}"
 Primary Keyword: "${primaryKeyword}"
 
 Design Guidelines:
 - Visual Metaphor: 3D conceptual workspace, glowing geometric shapes, futuristic isometric education elements, floating data/conceptual nodes.
-- Composition: Vertical portrait orientation (9:16 aspect ratio), centered aesthetic visual elements.
+- Composition: Widescreen horizontal orientation (16:9 aspect ratio), cinematic landscape composition.
 - Colors: Jahat brand palette (#023047 deep navy, #219ebc sky cyan, #ffb703 warm gold accents).
 - Strictly NO text, no letters, no words, no titles, no typography, no watermarks.
 - Output ONLY the single English visual scene description sentence without quotes or intro text.`;
@@ -764,17 +764,17 @@ Design Guidelines:
         }
 
         if (!visualScenePrompt) {
-          visualScenePrompt = `3D modern conceptual educational illustration representing ${topic}. Modern isometric studio render with glowing conceptual shapes, vertical portrait composition (9:16 aspect ratio), deep navy #023047 and sky cyan #219ebc lighting with warm gold #ffb703 accents, soft cinematic depth of field`;
+          visualScenePrompt = `3D modern conceptual educational illustration representing ${topic}. Modern isometric studio render with glowing conceptual shapes, 16:9 widescreen horizontal composition, deep navy #023047 and sky cyan #219ebc lighting with warm gold #ffb703 accents, soft cinematic depth of field`;
         }
 
-        // Clean & enforce 9:16 vertical and strict no-text directives
+        // Clean & enforce 16:9 and strict no-text directives
         visualScenePrompt = visualScenePrompt
           .replace(/\b(?:with text|with title|labeled|written|typography|captioned|saying)\s*["'][^"']*["']/gi, "")
           .trim();
 
         const additions: string[] = [];
-        if (!visualScenePrompt.toLowerCase().includes("9:16") && !visualScenePrompt.toLowerCase().includes("portrait") && !visualScenePrompt.toLowerCase().includes("vertical")) {
-          additions.push("9:16 vertical portrait aspect ratio, tall mobile wallpaper composition");
+        if (!visualScenePrompt.toLowerCase().includes("16:9") && !visualScenePrompt.toLowerCase().includes("widescreen") && !visualScenePrompt.toLowerCase().includes("landscape")) {
+          additions.push("16:9 widescreen aspect ratio, horizontal composition");
         }
         if (!visualScenePrompt.toLowerCase().includes("no text")) {
           additions.push("pure visual 3D art render, strictly no text, no letters, no words, no labels, no typography, no watermark");
@@ -783,7 +783,7 @@ Design Guidelines:
           visualScenePrompt += `, ${additions.join(", ")}`;
         }
 
-        await context.emitProgress(60, "تولید تصویر شاخص ۹:۱۶ با موتور هوش مصنوعی...");
+        await context.emitProgress(60, "تولید تصویر شاخص ۱۶:۹ با موتور هوش مصنوعی...");
 
         // 2. Call image generation
         const res = await runBlogTaskWithMetrics({

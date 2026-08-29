@@ -5,7 +5,7 @@ import { s3Put } from "@/lib/s3-storage";
 export const generateImageSchema = z.object({
   prompt: z.string().describe("The prompt to generate the image from."),
   n: z.number().optional().default(1),
-  size: z.string().optional().default("9:16"),
+  size: z.string().optional().default("16:9"),
   quality: z.string().optional().default("standard"),
   background: z.string().optional(),
   imageDetail: z.string().optional(),
@@ -224,8 +224,8 @@ export async function generateImage(optionsOrPrompt: string | GenerateImageOptio
   const lowerPrompt = enhancedPrompt.toLowerCase();
   const additions: string[] = [];
 
-  if (!lowerPrompt.includes("9:16") && !lowerPrompt.includes("portrait") && !lowerPrompt.includes("aspect ratio") && !lowerPrompt.includes("vertical")) {
-    additions.push("9:16 vertical portrait aspect ratio, tall mobile wallpaper composition");
+  if (!lowerPrompt.includes("16:9") && !lowerPrompt.includes("widescreen") && !lowerPrompt.includes("aspect ratio") && !lowerPrompt.includes("landscape")) {
+    additions.push("16:9 widescreen aspect ratio, horizontal banner composition");
   }
   if (!lowerPrompt.includes("no text") && !lowerPrompt.includes("no typography")) {
     additions.push("strictly no text, no words, no letters, no labels, no typography, no watermarks, pure clean visual 3D render");
