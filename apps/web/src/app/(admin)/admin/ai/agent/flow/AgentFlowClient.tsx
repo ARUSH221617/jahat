@@ -27,6 +27,7 @@ import {
   Settings,
   Workflow,
   Check,
+  ShieldAlert,
 } from "lucide-react";
 import { Badge } from "@/components/ui/admin/badge";
 
@@ -47,8 +48,8 @@ interface FlowStepInfo {
 }
 
 const STAGES = [
-  { id: "all", label: "تمام مراحل (۱۶ گام)" },
-  { id: "strategy", label: "۱. استراتژی و نیازسنجی" },
+  { id: "all", label: "تمام مراحل (۱۷ گام)" },
+  { id: "strategy", label: "۱. استراتژی، گارد عنوان و نیازسنجی" },
   { id: "research", label: "۲. تحقیق عمیق وب" },
   { id: "creation", label: "۳. تولید و نگارش محتوا" },
   { id: "verification", label: "۴. راستی‌آزمایی و کیفیت" },
@@ -62,7 +63,7 @@ const FLOW_STEPS: FlowStepInfo[] = [
     key: "editorial_planning",
     nameFa: "برنامه‌ریزی محتوایی و تقویم",
     nameEn: "Editorial Planning",
-    weight: 4,
+    weight: 3,
     stage: "strategy",
     color: "#0381fe",
     icon: Calendar,
@@ -74,6 +75,21 @@ const FLOW_STEPS: FlowStepInfo[] = [
   },
   {
     stepNumber: 2,
+    key: "title_guard",
+    nameFa: "گارد بررسی تکرار عنوان و توقف برای تایید مدیر",
+    nameEn: "Title Collision Guard Agent",
+    weight: 3,
+    stage: "strategy",
+    color: "#ff647c",
+    icon: ShieldAlert,
+    description: "نرمال‌سازی پیشرفته متن و سنجش شباهت ژاکارد با ۲۵۰ مقاله اخیر؛ در صورت تشخیص تکرار، پایپ‌لاین فورا متوقف شده و با ارائه عنوان جایگزین منتظر تصمیم تایید یا لغو (Approve / Deny) مدیر می‌ماند.",
+    inputs: ["عنوان تولید شده", "آرشیو مقالات منتشرشده و در صف", "کلمات کلیدی اصلی"],
+    outputs: ["تصمیم امنیتی (ALLOW یا STOP_FOR_APPROVAL)", "عنوان پیشنهادی جایگزین", "گزارش شباهت به مدیر"],
+    aiModelRole: "Title Collision & Hallucination Guard LLM",
+    technicalDetails: "اجرای سه لایه فیلتر: ۱. نرمال‌سازی حروف و ارقام ۲. ضریب شباهت توکن‌ها (Jaccard >= 0.65) ۳. تحلیل کانتکست معنایی LLM و توقف جریان تا زمان اقدام دستی ادمین.",
+  },
+  {
+    stepNumber: 3,
     key: "search_intent",
     nameFa: "تحلیل قصد جستجو (Search Intent)",
     nameEn: "Search Intent Analysis",
@@ -88,11 +104,11 @@ const FLOW_STEPS: FlowStepInfo[] = [
     technicalDetails: "طبقه‌بندی جستجوی مخاطب جهت جلوگیری از نگارش محتوای نامرتبط با نیاز واقعی کاربر.",
   },
   {
-    stepNumber: 3,
+    stepNumber: 4,
     key: "cannibalization",
     nameFa: "بررسی هم‌پوشانی محتوا (Cannibalization)",
     nameEn: "Cannibalization Check",
-    weight: 4,
+    weight: 3,
     stage: "strategy",
     color: "#0381fe",
     icon: ShieldCheck,
@@ -103,7 +119,7 @@ const FLOW_STEPS: FlowStepInfo[] = [
     technicalDetails: "اجرای جستجوی شباهت معنایی روی مقالات پیشین و تفکیک زوایای محتوا برای جلوگیری از Keyword Cannibalization.",
   },
   {
-    stepNumber: 4,
+    stepNumber: 5,
     key: "research",
     nameFa: "تحقیق عمیق وب و استخراج منابع",
     nameEn: "Deep Web Research",
@@ -118,7 +134,7 @@ const FLOW_STEPS: FlowStepInfo[] = [
     technicalDetails: "ارسال چندین کوئری پیشرفته به موتورهای جستجو، استخراج متن صفحات، نمره‌دهی به اعتبار دامنه‌ها و خلاصه‌سازی داده‌ها.",
   },
   {
-    stepNumber: 5,
+    stepNumber: 6,
     key: "outline",
     nameFa: "طراحی ساختار مقاله (Outline Architecture)",
     nameEn: "Outline Architecture",
@@ -133,7 +149,7 @@ const FLOW_STEPS: FlowStepInfo[] = [
     technicalDetails: "چینش سلسه‌مراتبی و استاندارد سرفصل‌ها برای پوشش حداکثری ریزمباحث و جلب رضایت الگوریتم‌های رتبه‌بندی.",
   },
   {
-    stepNumber: 6,
+    stepNumber: 7,
     key: "brand_memory",
     nameFa: "بازیابی حافظه و هویت برند (Brand Memory)",
     nameEn: "Brand Memory Retrieval",
@@ -148,11 +164,11 @@ const FLOW_STEPS: FlowStepInfo[] = [
     technicalDetails: "فراخوانی تنظیمات سیستم و حافظه بلندمدت آکادمی جهت تضمین یکدستی لحن مقالات منتشرشده.",
   },
   {
-    stepNumber: 7,
+    stepNumber: 8,
     key: "content_expansion",
     nameFa: "تولید و نگارش کامل مقاله (Content Expansion)",
     nameEn: "Content Expansion",
-    weight: 22,
+    weight: 20,
     stage: "creation",
     color: "#7122fa",
     icon: FileCode,
@@ -163,7 +179,7 @@ const FLOW_STEPS: FlowStepInfo[] = [
     technicalDetails: "نگارش زنجیره‌ای بخش‌ها با کنترل حداکثر توکن و دقت فنی بالا جهت ایجاد جامع‌ترین مقاله تخصصی وب فارسی.",
   },
   {
-    stepNumber: 8,
+    stepNumber: 9,
     key: "fact_check",
     nameFa: "راستی‌آزمایی ادعاها (Fact Verification)",
     nameEn: "Claim Fact Verification",
@@ -178,7 +194,7 @@ const FLOW_STEPS: FlowStepInfo[] = [
     technicalDetails: "تطبیق ادعاهای کلیدی با مقالات و مستندات رسمی برای جلوگیری از هذیان مدل (Hallucination) و ارتقای اعتبار علمی.",
   },
   {
-    stepNumber: 9,
+    stepNumber: 10,
     key: "entity_extraction",
     nameFa: "استخراج موجودیت‌ها و گراف دانش",
     nameEn: "Entity & Knowledge Graph",
@@ -193,7 +209,7 @@ const FLOW_STEPS: FlowStepInfo[] = [
     technicalDetails: "ایجاد ارتباطات معنایی بین اصطلاحات تخصصی و بهبود ساختار داده‌های معنایی (Semantic Schema).",
   },
   {
-    stepNumber: 10,
+    stepNumber: 11,
     key: "smart_mention",
     nameFa: "لینک‌سازی هوشمند و معرفی دوره‌ها",
     nameEn: "Smart Internal Linking",
@@ -208,7 +224,7 @@ const FLOW_STEPS: FlowStepInfo[] = [
     technicalDetails: "بررسی پتانسیل تجاری هر سرفصل و معرفی دوره آموزشی مناسب با بیشترین ارتباط مفهومی و کمترین مزاحمت برای خواننده.",
   },
   {
-    stepNumber: 11,
+    stepNumber: 12,
     key: "quality_evaluation",
     nameFa: "ارزیابی چندبعدی کیفیت (Quality Evaluation)",
     nameEn: "Quality Evaluation",
@@ -223,7 +239,7 @@ const FLOW_STEPS: FlowStepInfo[] = [
     technicalDetails: "سنجش دقیق خروجی بر اساس استانداردهای Google Helpful Content و E-E-A-T جهت تضمین رتبه‌گیری در نتایج اول.",
   },
   {
-    stepNumber: 12,
+    stepNumber: 13,
     key: "semantic_seo",
     nameFa: "بهینه‌سازی سئو معنایی (Semantic SEO)",
     nameEn: "Semantic SEO Audit",
@@ -238,7 +254,7 @@ const FLOW_STEPS: FlowStepInfo[] = [
     technicalDetails: "محاسبه طول بهینه متاتگ‌ها و ساخت فایل اسکیما JSON-LD جهت نمایش ریچ‌اسنیپت در نتایج سرچ گوگل.",
   },
   {
-    stepNumber: 13,
+    stepNumber: 14,
     key: "visual_enhancement",
     nameFa: "تولید تصاویر درون‌متنی (Visual Enhancement)",
     nameEn: "Visual Enhancement",
@@ -253,7 +269,7 @@ const FLOW_STEPS: FlowStepInfo[] = [
     technicalDetails: "تولید یا فراخوانی مدل‌های تصویرساز برای تنوع‌بخشی به محتوا و افزایش میانگین زمان حضور کاربر (Time on Page).",
   },
   {
-    stepNumber: 14,
+    stepNumber: 15,
     key: "hero_image",
     nameFa: "تولید تصویر شاخص اصلی (Hero Image)",
     nameEn: "Hero Image Generation",
@@ -268,7 +284,7 @@ const FLOW_STEPS: FlowStepInfo[] = [
     technicalDetails: "ایجاد کاور شاخص با پالت رنگی هماهنگ جهت جذابیت در کارت‌های وبلاگ و اشتراک‌گذاری اجتماعی.",
   },
   {
-    stepNumber: 15,
+    stepNumber: 16,
     key: "mdx_validation",
     nameFa: "اعتبارسنجی MDX و سینتکس کدها",
     nameEn: "MDX & Syntax Validation",
@@ -283,11 +299,11 @@ const FLOW_STEPS: FlowStepInfo[] = [
     technicalDetails: "پارس Abstract Syntax Tree برای اطمینان از رندر بدون خطای کامپوننت‌های تعاملی و بلوک‌های کد در Next.js.",
   },
   {
-    stepNumber: 16,
+    stepNumber: 17,
     key: "post_action",
     nameFa: "ثبت در صف بررسی تحریریه و انتشار",
     nameEn: "CMS Submission",
-    weight: 2,
+    weight: 3,
     stage: "publishing",
     color: "#00c9a7",
     icon: CheckCircle2,
@@ -301,7 +317,7 @@ const FLOW_STEPS: FlowStepInfo[] = [
 
 export function AgentFlowClient() {
   const [activeStage, setActiveStage] = useState<string>("all");
-  const [expandedStep, setExpandedStep] = useState<string | null>("content_expansion");
+  const [expandedStep, setExpandedStep] = useState<string | null>("title_guard");
 
   const filteredSteps =
     activeStage === "all"
@@ -347,7 +363,7 @@ export function AgentFlowClient() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
           <div className="space-y-2">
             <span className="text-[11px] font-bold tracking-widest text-[#0381fe] uppercase">
-              Orchestrator Architecture • 16-Step Autonomous Pipeline
+              Orchestrator Architecture • 17-Step Autonomous Pipeline
             </span>
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground flex items-center gap-3">
               <div className="p-2.5 rounded-[18px] bg-[#0381fe]/10 text-[#0381fe]">
@@ -356,18 +372,18 @@ export function AgentFlowClient() {
               جریان کامل تولید خودکار مقالات هوش مصنوعی
             </h1>
             <p className="text-xs sm:text-sm text-muted-foreground max-w-3xl leading-relaxed">
-              این پایپ‌لاین ۱۶ گامی، از تحلیل قصد جستجو و تحقیق زنده وب تا راستی‌آزمایی ادعاها، سئو معنایی، تولید کد و تصاویر را به صورت کاملاً خودکار و خودران مدیریت می‌کند.
+              این پایپ‌لاین ۱۷ گامی، از گارد بررسی تکرار عنوان و توقف برای تایید مدیر تا تحقیق زنده وب، راستی‌آزمایی ادعاها، سئو معنایی، تولید کد و تصاویر را به صورت کاملاً هوشمند مدیریت می‌کند.
             </p>
           </div>
 
           <div className="grid grid-cols-2 sm:flex sm:flex-col gap-2 shrink-0">
             <div className="px-4 py-2 rounded-[18px] bg-[#0381fe]/10 border border-[#0381fe]/20 text-center sm:text-left">
               <span className="text-[10px] text-muted-foreground block">تعداد کل گام‌ها</span>
-              <span className="font-mono text-sm font-bold text-[#0381fe]">۱۶ مرحله مستقل</span>
+              <span className="font-mono text-sm font-bold text-[#0381fe]">۱۷ مرحله مستقل</span>
             </div>
-            <div className="px-4 py-2 rounded-[18px] bg-[#00c9a7]/10 border border-[#00c9a7]/20 text-center sm:text-left">
-              <span className="text-[10px] text-muted-foreground block">راستی‌آزمایی و ارزیابی</span>
-              <span className="font-mono text-sm font-bold text-[#00c9a7]">۱۰ معیار E-E-A-T</span>
+            <div className="px-4 py-2 rounded-[18px] bg-[#ff647c]/10 border border-[#ff647c]/20 text-center sm:text-left">
+              <span className="text-[10px] text-muted-foreground block">گارد برخورد عنوان</span>
+              <span className="font-mono text-sm font-bold text-[#ff647c]">توقف و تایید مدیر</span>
             </div>
           </div>
         </div>
@@ -429,7 +445,7 @@ export function AgentFlowClient() {
                   <div className="min-w-0 space-y-1">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-mono text-[11px] font-bold text-muted-foreground">
-                        گام {step.stepNumber} از ۱۶
+                        گام {step.stepNumber} از ۱۷
                       </span>
                       <span className="text-foreground font-extrabold text-sm sm:text-base truncate">
                         {step.nameFa}
