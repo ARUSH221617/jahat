@@ -1,0 +1,401 @@
+import 'dart:async';
+import 'package:jahat/provider/theme_provider.dart';
+import 'package:jahat/utils/env.dart';
+import 'package:jahat/utils/xor_cipher.dart';
+import 'package:flutter/material.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:jahat/services/database_service.dart';
+import 'package:jahat/services/api.dart';
+import 'package:jahat/services/logger/logger.dart';
+import 'package:jahat/hooks/configurators/use_deep_linking.dart';
+import 'package:jahat/config/routes/app_routes.dart';
+import 'package:jahat/config/providers/auth_state_provider.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:jahat/config/theme.dart'
+    as theme_provider; // Import theme provider
+import 'package:flutter_localizations/flutter_localizations.dart';
+
+import 'package:flutter_hooks/flutter_hooks.dart';
+import 'package:jahat/services/notification_service.dart';
+import 'package:jahat/services/logger/startup_audit_service.dart';
+import 'package:jahat/services/push_notification_router.dart';
+
+/// The main entry point of the application.
+Future<void> main(List<String> rawArgs) async {
+  final startupAudit = StartupAuditService();
+  startupAudit.phaseStarted('logger_init');
+  AppLogger.initialize(true);
+  startupAudit.phasePassed('logger_init');
+
+  AppLogger.runZoned(() async {
+    WidgetsFlutterBinding.ensureInitialized();
+
+    runApp(
+      ProviderScope(
+        observers: const [AppLoggerProviderObserver()],
+        child: StartupGate(
+          initializeAppFn: initializeApp,
+          initialLink: parseInitialLink(rawArgs),
+          startupAudit: startupAudit,
+        ),
+      ),
+    );
+  });
+}
+
+/// Parses the initial link from the command line arguments.
+String? parseInitialLink(List<String> args) {
+  if (args.isEmpty) return null;
+  for (final arg in args) {
+    if (arg.startsWith('arush://')) {
+      return arg;
+    }
+  }
+  return null;
+}
+
+/// A provider for the [GoRouter].
+final routerProvider = Provider((ref) {
+  final authNotifier = ref.read(authStateProvider);
+
+  return GoRouter(
+    navigatorKey: rootNavigatorKey,
+    initialLocation: authNotifier.isLoggedIn ? '/dashboard' : '/',
+    refreshListenable: authNotifier,
+    redirect: (context, state) {
+      final isLoggedIn = authNotifier.isLoggedIn;
+      final location = state.matchedLocation;
+
+      // Public routes
+      if (!isLoggedIn && location != '/' && location != '/login') {
+        return '/';
+      }
+
+      // Authenticated routes
+      if (isLoggedIn && (location == '/' || location == '/login')) {
+        return '/dashboard';
+      }
+
+      return null;
+    },
+    routes: routes,
+  );
+});
+
+/// A provider for the initial authentication state.
+final initialAuthProvider = Provider<bool>((ref) => false);
+
+/// The root widget of the application.
+class ALC extends HookConsumerWidget {
+  /// The initial deep link, if any.
+  final String? initialLink;
+
+  /// Creates an [ALC] widget.
+  const ALC({super.key, this.initialLink});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final router = ref.watch(routerProvider);
+
+    useDeepLinking(context, ref, router, initialLink);
+
+    useEffect(() {
+      unawaited(PushNotificationRouter.instance.initialize());
+      return null;
+    }, const []);
+
+    useEffect(() {
+      PushNotificationRouter.instance.tryHandlePending(router);
+      return null;
+    }, [router]);
+
+    final themeMode = ref.watch(themeProvider);
+
+    return MaterialApp.router(
+      routerConfig: router,
+      theme: theme_provider.lightTheme,
+      darkTheme: theme_provider.darkTheme,
+      themeMode: themeMode,
+      debugShowCheckedModeBanner: false,
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      supportedLocales: const [Locale('fa', 'IR'), Locale('en', 'US')],
+      locale: const Locale('fa', 'IR'),
+    );
+  }
+}
+
+class StartupGate extends HookConsumerWidget {
+  final String? initialLink;
+  final StartupAuditService startupAudit;
+  final Future<StartupResult> Function(StartupAuditService startupAudit)
+      initializeAppFn;
+  final Widget Function(String? initialLink) appBuilder;
+
+  const StartupGate({
+    super.key,
+    this.initialLink,
+    required this.startupAudit,
+    required this.initializeAppFn,
+    this.appBuilder = _defaultAppBuilder,
+  });
+
+  static Widget _defaultAppBuilder(String? initialLink) =>
+      ALC(initialLink: initialLink);
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final retryKey = useState(0);
+    final continueAnyway = useState(false);
+
+    final startupFuture = useMemoized(
+      () => initializeAppFn(startupAudit),
+      [retryKey.value],
+    );
+    final snapshot = useFuture(startupFuture);
+
+    if (continueAnyway.value) {
+      return appBuilder(initialLink);
+    }
+
+    if (snapshot.connectionState != ConnectionState.done) {
+      return _StartupScreen(
+        title: 'در حال آماده‌سازی برنامه...',
+        subtitle: 'لطفاً کمی صبر کنید.',
+        showRetry: false,
+        onRetry: null,
+        onContinue: null,
+      );
+    }
+
+    final result = snapshot.data ?? const StartupResult(errors: ['Unknown']);
+    if (result.errors.isNotEmpty) {
+      return _StartupScreen(
+        title: 'خطا در راه‌اندازی برنامه',
+        subtitle: result.errors.join('\n'),
+        showRetry: true,
+        onRetry: () => retryKey.value++,
+        onContinue: () => continueAnyway.value = true,
+      );
+    }
+
+    return appBuilder(initialLink);
+  }
+}
+
+class StartupDependencies {
+  final Future<void> Function() loadEnv;
+  final Future<void> Function() initializeXorCipher;
+  final Future<void> Function() initializeNotifications;
+  final Future<void> Function() initializeDatabase;
+  final Future<bool> Function() checkServerHealth;
+
+  const StartupDependencies({
+    required this.loadEnv,
+    required this.initializeNotifications,
+    required this.initializeXorCipher,
+    required this.initializeDatabase,
+    required this.checkServerHealth,
+  });
+
+  factory StartupDependencies.production() {
+    return StartupDependencies(
+      loadEnv: () async {
+        await dotenv.load(fileName: '.env');
+      },
+      initializeXorCipher: () async {
+        XorCipher(Env.get("XOR_CIPHER_KEY"));
+      },
+      initializeNotifications: () async {
+        await NotificationService().initialize();
+      },
+      initializeDatabase: () async {
+        await DatabaseService().database;
+      },
+      checkServerHealth: () async {
+        final container = ProviderContainer();
+        try {
+          final api = container.read(apiServiceProvider);
+          return await api.checkHealth();
+        } finally {
+          container.dispose();
+        }
+      },
+    );
+  }
+}
+
+Future<StartupResult> initializeApp(
+  StartupAuditService startupAudit, {
+  StartupDependencies? dependencies,
+}) async {
+  final startupDependencies = dependencies ?? StartupDependencies.production();
+  final errors = <String>[];
+
+  await _safeInit(
+    startupAudit: startupAudit,
+    label: 'Env',
+    phase: 'env_load',
+    userSafeError: 'تنظیمات برنامه بارگذاری نشد. لطفاً مجدداً تلاش کنید.',
+    errors: errors,
+    action: () async {
+      await startupDependencies.loadEnv();
+    },
+  );
+
+  await _safeInit(
+    startupAudit: startupAudit,
+    label: 'XorCipher',
+    phase: 'xor_cipher_init',
+    userSafeError:
+        'سرویس رمزگذاری آماده نشد. برخی فایل ها ممکن است قابل نمایش نباشند.',
+    errors: errors,
+    action: () async {
+      await startupDependencies.initializeXorCipher();
+    },
+  );
+
+  await _safeInit(
+    startupAudit: startupAudit,
+    label: 'Notifications',
+    phase: 'notifications_init',
+    userSafeError:
+        'سرویس اعلان‌ها آماده نشد. برخی اعلان‌ها ممکن است فعال نباشند.',
+    errors: errors,
+    action: () async {
+      await startupDependencies.initializeNotifications();
+    },
+  );
+
+  await _safeInit(
+    startupAudit: startupAudit,
+    label: 'Database',
+    phase: 'database_init',
+    userSafeError:
+        'پایگاه داده محلی آماده نشد. لطفاً برنامه را دوباره اجرا کنید.',
+    errors: errors,
+    action: () async {
+      await startupDependencies.initializeDatabase();
+    },
+  );
+
+  await _safeInit(
+    startupAudit: startupAudit,
+    label: 'Server health gate',
+    phase: 'server_health_gate',
+    userSafeError:
+        'سرور در حال حاضر در دسترس نیست. می‌توانید با محدودیت ادامه دهید یا بعداً دوباره تلاش کنید.',
+    errors: errors,
+    action: () async {
+      final isHealthy = await startupDependencies.checkServerHealth();
+      if (!isHealthy) {
+        throw Exception('Server health check failed');
+      }
+    },
+  );
+
+  return StartupResult(errors: errors);
+}
+
+Future<void> _safeInit({
+  required StartupAuditService startupAudit,
+  required String label,
+  required String phase,
+  required String userSafeError,
+  required List<String> errors,
+  required Future<void> Function() action,
+  Duration timeout = const Duration(seconds: 20),
+}) async {
+  startupAudit.phaseStarted(phase, context: {'label': label});
+  try {
+    await action().timeout(timeout);
+    startupAudit.phasePassed(phase, context: {'label': label});
+  } catch (e, st) {
+    await startupAudit.phaseFailed(
+      phase,
+      error: e,
+      stackTrace: st,
+      context: {'label': label},
+      reasonCode: '${phase}_failed',
+    );
+    errors.add('$label: $userSafeError');
+  }
+}
+
+class StartupResult {
+  final List<String> errors;
+
+  const StartupResult({required this.errors});
+}
+
+class _StartupScreen extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  final bool showRetry;
+  final VoidCallback? onRetry;
+  final VoidCallback? onContinue;
+
+  const _StartupScreen({
+    required this.title,
+    required this.subtitle,
+    required this.showRetry,
+    required this.onRetry,
+    required this.onContinue,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      theme: theme_provider.lightTheme,
+      darkTheme: theme_provider.darkTheme,
+      debugShowCheckedModeBanner: false,
+      home: Scaffold(
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (!showRetry) ...[
+                  const CircularProgressIndicator(),
+                  const SizedBox(height: 24),
+                ],
+                Text(
+                  title,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                if (subtitle.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    subtitle,
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+                if (showRetry) ...[
+                  const SizedBox(height: 24),
+                  ElevatedButton(
+                    onPressed: onRetry,
+                    child: const Text('تلاش مجدد'),
+                  ),
+                  const SizedBox(height: 12),
+                  TextButton(
+                    onPressed: onContinue,
+                    child: const Text('ادامه با محدودیت'),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
