@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback, use } from "react";
+import React, { useState, useEffect, useCallback, useMemo, use } from "react";
 import Link from "next/link";
 import {
   Activity,
@@ -180,6 +180,49 @@ function isLikelyImageUrl(str: any): string | null {
   return null;
 }
 
+function extractMediaFromOutput(output: any): Array<{ url: string; title: string; stepKey?: string }> {
+  const mediaList: Array<{ url: string; title: string; stepKey?: string }> = [];
+  if (!output) return mediaList;
+
+  const checkAndAdd = (urlCandidate: any, title = "تصویر تولید شده") => {
+    const verified = isLikelyImageUrl(urlCandidate);
+    if (verified && !mediaList.some((m) => m.url === verified)) {
+      mediaList.push({ url: verified, title });
+    }
+  };
+
+  if (typeof output === "string") {
+    checkAndAdd(output);
+    // Find all markdown images: ![alt](url)
+    const mdImageRegex = /!\[([^\]]*)\]\((https?:\/\/[^\s\)]+|\/api\/media\/[^\s\)]+)\)/g;
+    let match;
+    while ((match = mdImageRegex.exec(output)) !== null) {
+      checkAndAdd(match[2], match[1] || "تصویر درون‌متنی مقاله");
+    }
+    // Find HTML images: <img src="..." />
+    const htmlImgRegex = /<img\b[^>]*?src=["'](https?:\/\/[^"'\s]+|\/api\/media\/[^"'\s]+)["'][^>]*>/gi;
+    while ((match = htmlImgRegex.exec(output)) !== null) {
+      checkAndAdd(match[1], "تصویر درون‌متنی HTML");
+    }
+  } else if (typeof output === "object") {
+    if (output.imageUrl) checkAndAdd(output.imageUrl, "تصویر شاخص Hero");
+    if (output.heroImageUrl) checkAndAdd(output.heroImageUrl, "تصویر شاخص Hero");
+    if (output.url) checkAndAdd(output.url, "فایل رسانه");
+    if (output.content) {
+      const nested = extractMediaFromOutput(output.content);
+      nested.forEach((n) => checkAndAdd(n.url, n.title));
+    }
+    if (Array.isArray(output.images)) {
+      output.images.forEach((img: any) => {
+        if (typeof img === "string") checkAndAdd(img, "تصویر بخش");
+        else if (img?.url) checkAndAdd(img.url, img.alt || "تصویر بخش");
+      });
+    }
+  }
+
+  return mediaList;
+}
+
 export default function WorkflowRunDetailPage({
   params,
 }: {
@@ -198,6 +241,23 @@ export default function WorkflowRunDetailPage({
   const [expandedStepKeys, setExpandedStepKeys] = useState<Set<string>>(new Set());
   const [activeStepTabs, setActiveStepTabs] = useState<Record<string, "output" | "input" | "logs">>({});
   const [stepActionLoading, setStepActionLoading] = useState<Record<string, boolean>>({});
+
+  const generatedMedia = useMemo(() => {
+    const items: Array<{ url: string; title: string; stepKey?: string; stepName?: string }> = [];
+    steps.forEach((s) => {
+      const extracted = extractMediaFromOutput(s.output);
+      extracted.forEach((e) => {
+        if (!items.some((i) => i.url === e.url)) {
+          items.push({
+            ...e,
+            stepKey: s.key,
+            stepName: s.name,
+          });
+        }
+      });
+    });
+    return items;
+  }, [steps]);
 
   const toggleStepExpanded = (key: string) => {
     setExpandedStepKeys((prev) => {
@@ -498,21 +558,25 @@ export default function WorkflowRunDetailPage({
       {/* Main Tabs */}
       <Tabs defaultValue="timeline" className="space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <TabsList className="grid grid-cols-4 w-full sm:w-auto">
-            <TabsTrigger value="timeline" className="gap-2">
+          <TabsList className="grid grid-cols-2 sm:grid-cols-5 w-full sm:w-auto h-auto p-1 gap-1">
+            <TabsTrigger value="timeline" className="gap-2 text-xs font-bold">
               <Layers className="w-4 h-4" />
               خط زمانی گام‌ها ({steps.length})
             </TabsTrigger>
-            <TabsTrigger value="quality" className="gap-2">
-              <Sparkles className="w-4 h-4" />
+            <TabsTrigger value="media" className="gap-2 text-xs font-bold">
+              <ImageIcon className="w-4 h-4 text-sky-500" />
+              رسانه‌های تولید شده ({generatedMedia.length})
+            </TabsTrigger>
+            <TabsTrigger value="quality" className="gap-2 text-xs font-bold">
+              <Sparkles className="w-4 h-4 text-purple-500" />
               ارزیابی کیفیت {quality ? `(${quality.overall})` : ""}
             </TabsTrigger>
-            <TabsTrigger value="sources" className="gap-2">
-              <BookOpen className="w-4 h-4" />
+            <TabsTrigger value="sources" className="gap-2 text-xs font-bold">
+              <BookOpen className="w-4 h-4 text-emerald-500" />
               منابع معتبر ({sources.length})
             </TabsTrigger>
-            <TabsTrigger value="claims" className="gap-2">
-              <ShieldCheck className="w-4 h-4" />
+            <TabsTrigger value="claims" className="gap-2 text-xs font-bold">
+              <ShieldCheck className="w-4 h-4 text-amber-500" />
               راستی‌آزمایی ({claims.length})
             </TabsTrigger>
           </TabsList>
@@ -921,7 +985,84 @@ export default function WorkflowRunDetailPage({
           </div>
         </TabsContent>
 
-        {/* 2. Quality Evaluation Tab */}
+        {/* 2. Media Tab */}
+        <TabsContent value="media" className="space-y-4">
+          {generatedMedia.length > 0 ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+              {generatedMedia.map((media, i) => (
+                <Card
+                  key={i}
+                  className="rounded-[24px] border border-border/70 bg-card overflow-hidden shadow-xs hover:shadow-md transition-all flex flex-col justify-between group"
+                >
+                  <div className="relative aspect-video w-full bg-muted/40 overflow-hidden flex items-center justify-center">
+                    <img
+                      src={media.url}
+                      alt={media.title}
+                      className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                      loading="lazy"
+                    />
+                    <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
+                      <Button
+                        size="icon"
+                        variant="secondary"
+                        className="h-8 w-8 rounded-full shadow-md bg-background/90"
+                        asChild
+                      >
+                        <a href={media.url} target="_blank" rel="noopener noreferrer" title="مشاهده تصویر بزرگ">
+                          <Eye className="w-4 h-4" />
+                        </a>
+                      </Button>
+                      <Button
+                        size="icon"
+                        variant="secondary"
+                        className="h-8 w-8 rounded-full shadow-md bg-background/90"
+                        asChild
+                      >
+                        <a href={media.url} download title="دانلود تصویر">
+                          <Download className="w-4 h-4" />
+                        </a>
+                      </Button>
+                    </div>
+                  </div>
+
+                  <div className="p-4 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-xs text-foreground truncate" title={media.title}>
+                        {media.title}
+                      </span>
+                      {media.stepName && (
+                        <Badge variant="outline" className="text-[9px] font-mono shrink-0">
+                          {media.stepName}
+                        </Badge>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2 pt-2 border-t border-border/40">
+                      <Input
+                        readOnly
+                        value={media.url}
+                        className="h-8 text-[11px] font-mono text-left bg-muted/30"
+                        dir="ltr"
+                      />
+                      <CopyButton text={media.url} label="" />
+                    </div>
+                  </div>
+                </Card>
+              ))}
+            </div>
+          ) : (
+            <Card className="rounded-[28px] p-12 text-center text-muted-foreground border-dashed">
+              <div className="w-12 h-12 rounded-[20px] bg-sky-500/10 text-sky-500 flex items-center justify-center mx-auto mb-3">
+                <ImageIcon className="w-6 h-6" />
+              </div>
+              <h3 className="font-bold text-foreground text-sm">تصویر یا رسانه‌ای یافت نشد</h3>
+              <p className="text-xs text-muted-foreground mt-1">
+                هنوز تصویری در خروجی این فرایند تولید و ذخیره نشده است.
+              </p>
+            </Card>
+          )}
+        </TabsContent>
+
+        {/* 3. Quality Evaluation Tab */}
         <TabsContent value="quality" className="space-y-4">
           {quality ? (
             <div className="space-y-6">

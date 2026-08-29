@@ -125,6 +125,16 @@ export async function POST(
           .catch(() => {});
       }
 
+      // If tied to a generation run, mark run as CANCELLED or FAILED
+      if (body?.generationRunId) {
+        await db.generationRun
+          .update({
+            where: { id: body.generationRunId },
+            data: { status: "FAILED", errorMessage: "توسط تحریریه رد شد." },
+          })
+          .catch(() => {});
+      }
+
       return new NextResponse(null, { status: 200 });
     }
 
@@ -234,6 +244,20 @@ export async function POST(
         data: body,
       },
     });
+
+    // Update corresponding GenerationRun to SUCCEEDED once reviewed and approved
+    if (body?.generationRunId) {
+      await db.generationRun
+        .update({
+          where: { id: body.generationRunId },
+          data: {
+            status: "SUCCEEDED",
+            progressPercent: 100,
+            completedAt: new Date(),
+          },
+        })
+        .catch(() => {});
+    }
 
     return new NextResponse(null, { status: 200 });
   } catch (error) {

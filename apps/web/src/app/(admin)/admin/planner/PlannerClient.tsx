@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -140,6 +141,15 @@ function getStatusMeta(status: string) {
         badgeClass:
           "border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
         accentClass: "bg-emerald-500",
+      };
+    case "WAITING_APPROVAL":
+    case "WAITING_REVIEW":
+      return {
+        label: "در انتظار بازبینی",
+        icon: CheckCircle2,
+        badgeClass:
+          "border-sky-500/20 bg-sky-500/10 text-sky-700 dark:text-sky-300",
+        accentClass: "bg-sky-500",
       };
     case "GENERATING":
       return {
@@ -846,6 +856,7 @@ export function PlannerClient({ posts, currentDate }: PlannerClientProps) {
       if (post.status === "PUBLISHED") result.published += 1;
       else if (post.status === "GENERATING") result.generating += 1;
       else if (post.status === "FAILED") result.failed += 1;
+      else if (post.status === "WAITING_APPROVAL" || post.status === "WAITING_REVIEW") result.pending += 1;
       else result.pending += 1;
       return result;
     },
@@ -1032,29 +1043,15 @@ export function PlannerClient({ posts, currentDate }: PlannerClientProps) {
           </div>
 
           <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
-            <Button
-              className="h-11 gap-2 bg-gradient-to-r from-primary via-primary/90 to-violet-600 px-5 text-white shadow-md shadow-primary/25 hover:opacity-95"
-              onClick={() => setCustomPlanOpen(true)}
-              disabled={isTopActionRunning}
-            >
-              <Sparkles className="h-4 w-4" />
-              برنامه‌ریزی سفارشی محتوا
-            </Button>
-            <Button
-              variant="outline"
-              className="h-11 gap-2 bg-background/70 px-4 backdrop-blur-sm"
-              onClick={() => runTopAction("research", researchWeeklyPlanAction)}
-              disabled={isTopActionRunning}
-            >
-              {loadingAction === "research" ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <WandSparkles className="h-4 w-4 text-violet-500" />
-              )}
-              {loadingAction === "research"
-                ? "در حال تحقیق و برنامه‌ریزی..."
-                : "برنامه سریع ۷ روزه"}
-            </Button>
+            <Link href="/admin/planner/new">
+              <Button
+                className="h-11 w-full sm:w-auto gap-2 bg-gradient-to-r from-primary via-primary/90 to-violet-600 px-5 text-white shadow-md shadow-primary/25 hover:opacity-95"
+                disabled={isTopActionRunning}
+              >
+                <Sparkles className="h-4 w-4" />
+                برنامه‌ریزی محتوا
+              </Button>
+            </Link>
             <Button
               variant="secondary"
               className="h-11 gap-2 px-4 border border-border/70"
@@ -1394,97 +1391,97 @@ export function PlannerClient({ posts, currentDate }: PlannerClientProps) {
 
       {/* Customizable Plan Modal */}
       <Dialog open={customPlanOpen} onOpenChange={setCustomPlanOpen}>
-        <DialogContent className="max-w-3xl max-h-[92vh] overflow-y-auto p-0 gap-0 border-border/80 shadow-2xl rounded-2xl" dir="rtl">
+        <DialogContent className="max-w-3xl max-h-[92vh] overflow-y-auto p-0 gap-0 border-border/80 shadow-2xl rounded-[32px]" dir="rtl">
           {/* Header Banner */}
-          <div className="p-5 pb-4 border-b bg-gradient-to-l from-primary/10 via-background to-violet-500/10">
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-tr from-primary to-violet-600 text-white shadow-md shadow-primary/25">
-                  <Sparkles className="h-5 w-5" />
+          <div className="p-6 sm:p-7 border-b border-border/40 bg-gradient-to-b from-card to-muted/40 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-center gap-3.5">
+                <div className="flex h-12 w-12 items-center justify-center rounded-[20px] bg-[#0381fe]/10 text-[#0381fe] shadow-xs shrink-0">
+                  <Sparkles className="h-6 w-6" />
                 </div>
                 <div>
-                  <DialogTitle className="text-base sm:text-lg font-bold">
+                  <DialogTitle className="text-lg sm:text-xl font-black text-foreground">
                     طراحی و برنامه‌ریزی هوشمند سفارشی محتوا
                   </DialogTitle>
-                  <DialogDescription className="text-xs text-muted-foreground mt-0.5">
+                  <DialogDescription className="text-xs text-muted-foreground mt-1 leading-relaxed">
                     شخصی‌سازی ظرفیت روزانه، پرامپت اختصاصی ایجنت تحقیق و قابلیت‌های جستجوی زنده وب
                   </DialogDescription>
                 </div>
               </div>
 
-              <div className="hidden sm:flex flex-col items-end">
-                <Badge variant="default" className="font-mono text-xs px-3 py-1 bg-primary text-primary-foreground shadow-sm">
+              <div className="flex sm:flex-col items-center sm:items-end justify-between sm:justify-center shrink-0">
+                <span className="font-mono text-xs font-bold px-3 py-1 bg-[#0381fe] text-white rounded-full shadow-xs">
                   {totalPlannedPosts.toLocaleString("fa-IR")} مقاله انتخابی
-                </Badge>
-                <span className="text-[10px] text-muted-foreground mt-1">
+                </span>
+                <span className="text-[11px] text-muted-foreground mt-1 font-mono">
                   شروع از: {customStartDate || "فردا"}
                 </span>
               </div>
             </div>
 
             {/* 3-Step / 3-Tab Navigator */}
-            <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-muted/60 border border-border/60 mt-4">
+            <div className="grid grid-cols-3 gap-1.5 p-1 rounded-[22px] bg-muted/40 border border-border/50">
               <button
                 type="button"
                 onClick={() => setCustomPlanTab("schedule")}
-                className={`flex items-center justify-center gap-2 py-2 px-2 rounded-lg text-xs font-semibold transition-all ${
+                className={`flex items-center justify-center gap-2 py-2.5 px-2 rounded-[18px] text-xs font-bold transition-all ${
                   customPlanTab === "schedule"
-                    ? "bg-background text-foreground shadow-sm ring-1 ring-border/70"
-                    : "text-muted-foreground hover:text-foreground hover:bg-background/40"
+                    ? "bg-card text-[#0381fe] shadow-xs ring-1 ring-border/70"
+                    : "text-muted-foreground hover:text-foreground hover:bg-card/40"
                 }`}
               >
-                <CalendarDays className="h-4 w-4 text-primary" />
+                <CalendarDays className="h-4 w-4" />
                 <span className="truncate">۱. زمان‌بندی و سهمیه</span>
-                <Badge variant="secondary" className="hidden md:inline-flex font-mono text-[10px] px-1.5 py-0 h-4">
+                <span className="hidden md:inline-flex font-mono text-[10px] px-2 py-0.5 rounded-full bg-muted text-foreground">
                   {totalPlannedPosts} پست
-                </Badge>
+                </span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setCustomPlanTab("strategy")}
-                className={`flex items-center justify-center gap-2 py-2 px-2 rounded-lg text-xs font-semibold transition-all ${
+                className={`flex items-center justify-center gap-2 py-2.5 px-2 rounded-[18px] text-xs font-bold transition-all ${
                   customPlanTab === "strategy"
-                    ? "bg-background text-foreground shadow-sm ring-1 ring-border/70"
-                    : "text-muted-foreground hover:text-foreground hover:bg-background/40"
+                    ? "bg-card text-[#7122fa] shadow-xs ring-1 ring-border/70"
+                    : "text-muted-foreground hover:text-foreground hover:bg-card/40"
                 }`}
               >
-                <Compass className="h-4 w-4 text-primary" />
+                <Compass className="h-4 w-4" />
                 <span className="truncate">۲. استراتژی و پرامپت</span>
-                {topicFocus && <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 ring-2 ring-emerald-500/20" />}
+                {topicFocus && <span className="h-2 w-2 rounded-full bg-[#00c9a7] ring-2 ring-[#00c9a7]/20" />}
               </button>
 
               <button
                 type="button"
                 onClick={() => setCustomPlanTab("agent")}
-                className={`flex items-center justify-center gap-2 py-2 px-2 rounded-lg text-xs font-semibold transition-all ${
+                className={`flex items-center justify-center gap-2 py-2.5 px-2 rounded-[18px] text-xs font-bold transition-all ${
                   customPlanTab === "agent"
-                    ? "bg-background text-foreground shadow-sm ring-1 ring-border/70"
-                    : "text-muted-foreground hover:text-foreground hover:bg-background/40"
+                    ? "bg-card text-[#00c9a7] shadow-xs ring-1 ring-border/70"
+                    : "text-muted-foreground hover:text-foreground hover:bg-card/40"
                 }`}
               >
-                <Globe className="h-4 w-4 text-primary" />
+                <Globe className="h-4 w-4" />
                 <span className="truncate">۳. ابزارها و سئو</span>
                 {enableSearch && (
-                  <Badge variant="outline" className="hidden md:inline-flex text-[10px] px-1 py-0 h-4 text-emerald-600 border-emerald-500/30 bg-emerald-500/10">
+                  <span className="hidden md:inline-flex text-[10px] px-2 py-0.5 rounded-full text-[#00c9a7] border border-[#00c9a7]/30 bg-[#00c9a7]/10 font-bold">
                     وب زنده
-                  </Badge>
+                  </span>
                 )}
               </button>
             </div>
           </div>
 
           {/* Tab Content Body */}
-          <div className="p-5 space-y-4">
+          <div className="p-6 sm:p-8 space-y-6">
             {/* TAB 1: SCHEDULING & DAY QUOTAS */}
             {customPlanTab === "schedule" && (
-              <div className="space-y-4 animate-in fade-in-50 duration-200">
+              <div className="space-y-6 animate-in fade-in-50 duration-200">
                 {/* Mode Selector Cards */}
-                <div className="space-y-2">
-                  <Label className="text-xs font-bold text-muted-foreground">
+                <div className="space-y-2.5">
+                  <Label className="text-xs font-bold text-foreground">
                     انتخاب الگوی انتشار و سهمیه‌بندی:
                   </Label>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                     {[
                       { id: "daily", label: "روزانه متوالی", desc: "تعداد ثابت در روزهای متوالی", icon: CalendarDays },
                       { id: "interval", label: "فاصله‌دار", desc: "یک روز در میان یا هر X روز", icon: Clock3 },
@@ -1498,17 +1495,19 @@ export function PlannerClient({ posts, currentDate }: PlannerClientProps) {
                           key={mode.id}
                           type="button"
                           onClick={() => setFrequencyMode(mode.id as any)}
-                          className={`flex flex-col items-start p-3 rounded-xl border text-right transition-all ${
+                          className={`flex flex-col items-start p-4 rounded-[22px] border text-right transition-all ${
                             isSelected
-                              ? "border-primary bg-primary/10 ring-1 ring-primary/30 shadow-sm"
+                              ? "border-[#0381fe] bg-[#0381fe]/10 ring-1 ring-[#0381fe]/30 shadow-xs"
                               : "border-border/70 bg-card hover:bg-muted/40 hover:border-border"
                           }`}
                         >
-                          <div className="flex items-center gap-1.5 mb-1">
-                            <Icon className={`h-4 w-4 ${isSelected ? "text-primary" : "text-muted-foreground"}`} />
-                            <span className="text-xs font-bold">{mode.label}</span>
+                          <div className="flex items-center gap-2 mb-1.5">
+                            <div className={`p-2 rounded-[12px] ${isSelected ? "bg-[#0381fe]/20 text-[#0381fe]" : "bg-muted text-muted-foreground"}`}>
+                              <Icon className="h-4 w-4" />
+                            </div>
+                            <span className="text-xs font-bold text-foreground">{mode.label}</span>
                           </div>
-                          <span className="text-[10px] text-muted-foreground leading-4">{mode.desc}</span>
+                          <span className="text-[11px] text-muted-foreground leading-relaxed">{mode.desc}</span>
                         </button>
                       );
                     })}
@@ -1517,12 +1516,12 @@ export function PlannerClient({ posts, currentDate }: PlannerClientProps) {
 
                 {/* Standard Slider (when not in quotas mode) */}
                 {frequencyMode !== "quotas" && (
-                  <div className="rounded-xl border border-border/70 bg-muted/20 p-4 space-y-3">
+                  <div className="rounded-[24px] border border-border/70 bg-card p-6 space-y-4 shadow-xs">
                     <div className="flex items-center justify-between">
-                      <Label className="text-xs font-bold">تعداد کل مقالات:</Label>
-                      <Badge variant="default" className="font-mono text-sm px-3">
+                      <Label className="text-xs font-bold text-foreground">تعداد کل مقالات:</Label>
+                      <span className="font-mono text-sm font-bold px-3 py-1 bg-[#0381fe]/10 text-[#0381fe] border border-[#0381fe]/20 rounded-full">
                         {customCount.toLocaleString("fa-IR")} پست
-                      </Badge>
+                      </span>
                     </div>
 
                     <div className="pt-2 px-1">
@@ -1535,7 +1534,7 @@ export function PlannerClient({ posts, currentDate }: PlannerClientProps) {
                       />
                     </div>
 
-                    <div className="flex items-center gap-1.5 flex-wrap pt-1">
+                    <div className="flex items-center gap-2 flex-wrap pt-1">
                       <span className="text-xs text-muted-foreground ml-1">پیش‌فرض‌ها:</span>
                       {[
                         { count: 3, label: "۳ روز" },
@@ -1544,16 +1543,18 @@ export function PlannerClient({ posts, currentDate }: PlannerClientProps) {
                         { count: 21, label: "۲۱ روز (۳ هفته)" },
                         { count: 30, label: "۳۰ روز (۱ ماه)" },
                       ].map((item) => (
-                        <Button
+                        <button
                           key={item.count}
                           type="button"
-                          variant={customCount === item.count ? "secondary" : "outline"}
-                          size="sm"
-                          className="h-7 text-xs px-2.5"
+                          className={`px-3 py-1.5 rounded-[16px] text-xs font-bold transition border ${
+                            customCount === item.count
+                              ? "bg-[#0381fe] text-white border-[#0381fe] shadow-xs"
+                              : "bg-muted/30 hover:bg-muted text-muted-foreground border-border/60"
+                          }`}
                           onClick={() => setCustomCount(item.count)}
                         >
                           {item.label}
-                        </Button>
+                        </button>
                       ))}
                     </div>
                   </div>
@@ -1561,94 +1562,85 @@ export function PlannerClient({ posts, currentDate }: PlannerClientProps) {
 
                 {/* Custom Weekday Quotas Matrix */}
                 {frequencyMode === "quotas" && (
-                  <div className="rounded-xl border border-border/70 bg-muted/20 p-4 space-y-3.5">
+                  <div className="rounded-[28px] border border-border/70 bg-card p-6 space-y-5 shadow-xs">
                     {/* Quick Strategy Presets */}
-                    <div className="flex items-center justify-between gap-2 flex-wrap pb-2 border-b border-border/60">
-                      <span className="text-xs font-bold flex items-center gap-1.5 text-foreground">
-                        <Layers className="h-4 w-4 text-primary" />
+                    <div className="flex items-center justify-between gap-3 flex-wrap pb-3 border-b border-border/40">
+                      <span className="text-xs font-bold flex items-center gap-2 text-foreground">
+                        <Layers className="h-4 w-4 text-[#0381fe]" />
                         سهمیه‌بندی اختصاصی روزهای هفته:
                       </span>
 
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <span className="text-[11px] text-muted-foreground">سناریوهای آماده:</span>
-                        <Button
+                        <button
                           type="button"
-                          variant="outline"
-                          size="sm"
-                          className="h-6 text-[11px] px-2 border-primary/40 bg-primary/5 text-primary hover:bg-primary/10"
+                          className="px-3 py-1 rounded-[14px] border border-[#0381fe]/30 bg-[#0381fe]/5 text-[#0381fe] hover:bg-[#0381fe]/10 text-[11px] font-bold transition"
                           onClick={() =>
                             setDayQuotas({ 6: 0, 0: 20, 1: 1, 2: 0, 3: 0, 4: 0, 5: 40 })
                           }
                         >
                           ۲۰ یکشنبه، ۱ دوشنبه، ۴۰ جمعه
-                        </Button>
-                        <Button
+                        </button>
+                        <button
                           type="button"
-                          variant="outline"
-                          size="sm"
-                          className="h-6 text-[11px] px-2"
+                          className="px-3 py-1 rounded-[14px] border border-border/70 bg-card hover:bg-muted text-foreground text-[11px] font-bold transition"
                           onClick={() =>
                             setDayQuotas({ 6: 1, 0: 1, 1: 1, 2: 1, 3: 1, 4: 1, 5: 1 })
                           }
                         >
                           متوازن (۱ در هر روز)
-                        </Button>
-                        <Button
+                        </button>
+                        <button
                           type="button"
-                          variant="outline"
-                          size="sm"
-                          className="h-6 text-[11px] px-2"
+                          className="px-3 py-1 rounded-[14px] border border-border/70 bg-card hover:bg-muted text-foreground text-[11px] font-bold transition"
                           onClick={() =>
                             setDayQuotas({ 6: 0, 0: 5, 1: 0, 2: 0, 3: 0, 4: 10, 5: 30 })
                           }
                         >
                           آخر هفته پرمحتوا
-                        </Button>
-                        <Button
+                        </button>
+                        <button
                           type="button"
-                          variant="ghost"
-                          size="sm"
-                          className="h-6 text-[11px] px-2 text-muted-foreground hover:text-destructive"
+                          className="px-3 py-1 rounded-[14px] text-muted-foreground hover:text-[#ff647c] hover:bg-[#ff647c]/10 text-[11px] font-bold transition flex items-center gap-1"
                           onClick={() =>
                             setDayQuotas({ 6: 0, 0: 0, 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 })
                           }
                         >
-                          <RotateCcw className="h-3 w-3 ml-1" />
+                          <RotateCcw className="h-3 w-3" />
                           صفر کردن
-                        </Button>
+                        </button>
                       </div>
                     </div>
 
                     {/* 7 Days Grid */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
                       {WEEKDAYS.map((day) => {
                         const count = dayQuotas[day.id] || 0;
                         const hasCount = count > 0;
                         return (
                           <div
                             key={day.id}
-                            className={`rounded-xl border p-3 transition-all ${
+                            className={`rounded-[22px] border p-4 transition-all ${
                               hasCount
-                                ? "border-primary/50 bg-card shadow-sm ring-1 ring-primary/20"
-                                : "border-border/60 bg-card/60 opacity-80"
+                                ? "border-[#0381fe]/50 bg-[#0381fe]/5 shadow-xs ring-1 ring-[#0381fe]/20"
+                                : "border-border/60 bg-muted/20 opacity-80"
                             }`}
                           >
-                            <div className="flex items-center justify-between mb-2">
-                              <span className="text-xs font-black">{day.label}</span>
-                              <Badge
-                                variant={hasCount ? "default" : "secondary"}
-                                className={`font-mono text-xs px-2 py-0 ${hasCount ? "bg-primary" : ""}`}
+                            <div className="flex items-center justify-between mb-3">
+                              <span className="text-xs font-bold text-foreground">{day.label}</span>
+                              <span
+                                className={`font-mono text-xs px-2.5 py-0.5 rounded-full font-bold ${
+                                  hasCount ? "bg-[#0381fe] text-white" : "bg-muted text-muted-foreground"
+                                }`}
                               >
                                 {count.toLocaleString("fa-IR")} پست
-                              </Badge>
+                              </span>
                             </div>
 
-                            <div className="flex items-center gap-1.5">
-                              <Button
+                            <div className="flex items-center gap-2">
+                              <button
                                 type="button"
-                                variant="outline"
-                                size="icon"
-                                className="h-7 w-7 text-xs rounded-lg"
+                                className="h-8 w-8 rounded-[12px] bg-card border border-border/70 hover:bg-muted font-bold text-sm transition flex items-center justify-center"
                                 onClick={() =>
                                   setDayQuotas((prev) => ({
                                     ...prev,
@@ -1657,8 +1649,8 @@ export function PlannerClient({ posts, currentDate }: PlannerClientProps) {
                                 }
                               >
                                 -
-                              </Button>
-                              <Input
+                              </button>
+                              <input
                                 type="number"
                                 min={0}
                                 max={100}
@@ -1667,13 +1659,11 @@ export function PlannerClient({ posts, currentDate }: PlannerClientProps) {
                                   const val = Math.max(0, Math.min(100, Number(e.target.value) || 0));
                                   setDayQuotas((prev) => ({ ...prev, [day.id]: val }));
                                 }}
-                                className="h-7 text-center font-mono font-bold text-xs"
+                                className="h-8 w-full text-center font-mono font-bold text-xs rounded-[14px] bg-muted/30 border border-border/70 outline-none focus:border-[#0381fe]"
                               />
-                              <Button
+                              <button
                                 type="button"
-                                variant="outline"
-                                size="icon"
-                                className="h-7 w-7 text-xs rounded-lg"
+                                className="h-8 w-8 rounded-[12px] bg-card border border-border/70 hover:bg-muted font-bold text-sm transition flex items-center justify-center"
                                 onClick={() =>
                                   setDayQuotas((prev) => ({
                                     ...prev,
@@ -1682,11 +1672,11 @@ export function PlannerClient({ posts, currentDate }: PlannerClientProps) {
                                 }
                               >
                                 +
-                              </Button>
+                              </button>
                             </div>
 
                             {/* Preset Buttons */}
-                            <div className="flex items-center gap-1 mt-2">
+                            <div className="flex items-center gap-1 mt-3">
                               {[0, 1, 5, 10, 20, 40].map((presetVal) => (
                                 <button
                                   key={presetVal}
@@ -1694,10 +1684,10 @@ export function PlannerClient({ posts, currentDate }: PlannerClientProps) {
                                   onClick={() =>
                                     setDayQuotas((prev) => ({ ...prev, [day.id]: presetVal }))
                                   }
-                                  className={`text-[10px] rounded-md px-1.5 py-0.5 border font-mono transition-colors ${
+                                  className={`text-[10px] rounded-[10px] px-1.5 py-0.5 border font-mono transition-colors flex-1 ${
                                     count === presetVal
-                                      ? "bg-primary text-primary-foreground border-primary font-bold shadow-xs"
-                                      : "bg-muted text-muted-foreground hover:bg-muted/80 border-border/40"
+                                      ? "bg-[#0381fe] text-white border-[#0381fe] font-bold shadow-xs"
+                                      : "bg-card text-muted-foreground hover:bg-muted border-border/40"
                                   }`}
                                 >
                                   {presetVal}
@@ -1710,55 +1700,59 @@ export function PlannerClient({ posts, currentDate }: PlannerClientProps) {
                     </div>
 
                     {/* Formula Banner */}
-                    <div className="rounded-xl border border-primary/30 bg-primary/5 p-3 flex items-center justify-between gap-3 text-xs">
+                    <div className="rounded-[20px] border border-[#0381fe]/30 bg-[#0381fe]/5 p-3.5 flex items-center justify-between gap-3 text-xs">
                       <div className="flex items-center gap-2">
-                        <Sparkles className="h-4 w-4 text-primary shrink-0" />
+                        <Sparkles className="h-4 w-4 text-[#0381fe] shrink-0" />
                         <span>
                           <strong>فرمول محاسبه:</strong> {totalQuotasPerWeek} مقاله در هفته × {weeksCount} هفته ={" "}
-                          <strong className="text-primary font-mono text-sm">{totalPlannedPosts}</strong> مقاله کل
+                          <strong className="text-[#0381fe] font-mono text-sm">{totalPlannedPosts}</strong> مقاله کل
                         </span>
                       </div>
                     </div>
 
                     {/* Weeks multiplier and time spacing */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                      <div className="space-y-1.5">
-                        <Label className="text-xs text-muted-foreground">تکرار دوره (تعداد هفته‌ها):</Label>
-                        <div className="flex items-center gap-1.5">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+                      <div className="space-y-2">
+                        <Label className="text-xs text-muted-foreground font-bold">تکرار دوره (تعداد هفته‌ها):</Label>
+                        <div className="flex items-center gap-2">
                           {[1, 2, 3, 4].map((w) => (
-                            <Button
+                            <button
                               key={w}
                               type="button"
-                              variant={weeksCount === w ? "secondary" : "outline"}
-                              size="sm"
-                              className={`h-7 text-xs flex-1 ${weeksCount === w ? "border-primary/50 font-bold" : ""}`}
+                              className={`h-8 text-xs flex-1 rounded-[16px] border font-bold transition ${
+                                weeksCount === w
+                                  ? "bg-[#0381fe] text-white border-[#0381fe] shadow-xs"
+                                  : "bg-card border-border/70 hover:bg-muted text-muted-foreground"
+                              }`}
                               onClick={() => setWeeksCount(w)}
                             >
                               {w.toLocaleString("fa-IR")} هفته
-                            </Button>
+                            </button>
                           ))}
                         </div>
                       </div>
 
-                      <div className="space-y-1.5">
-                        <Label className="text-xs text-muted-foreground">فاصله انتشار مقالات در یک روز:</Label>
-                        <div className="flex items-center gap-1.5">
+                      <div className="space-y-2">
+                        <Label className="text-xs text-muted-foreground font-bold">فاصله انتشار مقالات در یک روز:</Label>
+                        <div className="flex items-center gap-2">
                           {[
                             { min: 15, label: "۱۵ د" },
                             { min: 30, label: "۳۰ د" },
                             { min: 45, label: "۴۵ د" },
                             { min: 60, label: "۱ س" },
                           ].map((item) => (
-                            <Button
+                            <button
                               key={item.min}
                               type="button"
-                              variant={timeSpreadMinutes === item.min ? "secondary" : "outline"}
-                              size="sm"
-                              className={`h-7 text-xs flex-1 ${timeSpreadMinutes === item.min ? "border-primary/50 font-bold" : ""}`}
+                              className={`h-8 text-xs flex-1 rounded-[16px] border font-bold transition ${
+                                timeSpreadMinutes === item.min
+                                  ? "bg-[#0381fe] text-white border-[#0381fe] shadow-xs"
+                                  : "bg-card border-border/70 hover:bg-muted text-muted-foreground"
+                              }`}
                               onClick={() => setTimeSpreadMinutes(item.min)}
                             >
                               {item.label}
-                            </Button>
+                            </button>
                           ))}
                         </div>
                       </div>
@@ -1768,33 +1762,35 @@ export function PlannerClient({ posts, currentDate }: PlannerClientProps) {
 
                 {/* Interval / Weekdays options */}
                 {frequencyMode === "interval" && (
-                  <div className="rounded-xl border border-border/70 bg-muted/20 p-3 flex items-center gap-2">
-                    <span className="text-xs text-muted-foreground">انتشار هر</span>
-                    <Input
+                  <div className="rounded-[22px] border border-border/70 bg-card p-4 flex items-center gap-3 shadow-xs">
+                    <span className="text-xs text-muted-foreground font-bold">انتشار هر</span>
+                    <input
                       type="number"
                       min={1}
                       max={14}
-                      className="w-20 h-8 text-center font-bold"
+                      className="w-20 h-9 text-center font-bold font-mono rounded-[14px] bg-muted/30 border border-border/70 outline-none"
                       value={intervalDays}
                       onChange={(e) => setIntervalDays(Number(e.target.value) || 1)}
                     />
-                    <span className="text-xs text-muted-foreground">روز یکبار در تقویم چیده شود.</span>
+                    <span className="text-xs text-muted-foreground font-bold">روز یکبار در تقویم چیده شود.</span>
                   </div>
                 )}
 
                 {frequencyMode === "weekdays" && (
-                  <div className="rounded-xl border border-border/70 bg-muted/20 p-3 space-y-2">
-                    <Label className="text-xs text-muted-foreground">انتخاب روزهای فعال هفته:</Label>
-                    <div className="flex flex-wrap gap-1.5">
+                  <div className="rounded-[24px] border border-border/70 bg-card p-4 space-y-3 shadow-xs">
+                    <Label className="text-xs text-muted-foreground font-bold">انتخاب روزهای فعال هفته:</Label>
+                    <div className="flex flex-wrap gap-2">
                       {WEEKDAYS.map((day) => {
                         const isSelected = selectedWeekdays.includes(day.id);
                         return (
-                          <Button
+                          <button
                             key={day.id}
                             type="button"
-                            variant={isSelected ? "secondary" : "outline"}
-                            size="sm"
-                            className={`h-7 text-xs px-3 ${isSelected ? "border-primary/50 font-bold" : "opacity-60"}`}
+                            className={`h-8 px-4 rounded-[16px] text-xs font-bold border transition ${
+                              isSelected
+                                ? "bg-[#0381fe] text-white border-[#0381fe] shadow-xs"
+                                : "bg-muted/30 text-muted-foreground border-border/60 hover:bg-muted"
+                            }`}
                             onClick={() => {
                               if (isSelected) {
                                 if (selectedWeekdays.length > 1) {
@@ -1806,7 +1802,7 @@ export function PlannerClient({ posts, currentDate }: PlannerClientProps) {
                             }}
                           >
                             {day.label}
-                          </Button>
+                          </button>
                         );
                       })}
                     </div>
@@ -1814,33 +1810,33 @@ export function PlannerClient({ posts, currentDate }: PlannerClientProps) {
                 )}
 
                 {/* Date & Base Time Row */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="custom-start-date" className="text-xs font-bold flex items-center gap-1">
-                      <CalendarDays className="h-3.5 w-3.5 text-primary" />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+                  <div className="space-y-2">
+                    <Label htmlFor="custom-start-date" className="text-xs font-bold flex items-center gap-1.5 text-foreground">
+                      <CalendarDays className="h-4 w-4 text-[#0381fe]" />
                       تاریخ شروع انتشار (شمسی)
                     </Label>
-                    <Input
+                    <input
                       id="custom-start-date"
                       dir="ltr"
                       inputMode="numeric"
-                      className="text-left tabular-nums text-sm h-9"
+                      className="w-full p-3 rounded-[20px] bg-muted/30 border border-border/70 focus:border-[#0381fe] focus:ring-1 focus:ring-[#0381fe] text-left tabular-nums text-xs font-mono outline-none transition"
                       placeholder="۱۴۰۵/۰۱/۰۱"
                       value={customStartDate}
                       onChange={(e) => setCustomStartDate(e.target.value)}
                     />
                   </div>
 
-                  <div className="space-y-1.5">
-                    <Label htmlFor="custom-schedule-time" className="text-xs font-bold flex items-center gap-1">
-                      <Clock3 className="h-3.5 w-3.5 text-primary" />
+                  <div className="space-y-2">
+                    <Label htmlFor="custom-schedule-time" className="text-xs font-bold flex items-center gap-1.5 text-foreground">
+                      <Clock3 className="h-4 w-4 text-[#0381fe]" />
                       ساعت شروع انتشار روزانه
                     </Label>
-                    <Input
+                    <input
                       id="custom-schedule-time"
                       type="time"
                       dir="ltr"
-                      className="text-left tabular-nums text-sm h-9"
+                      className="w-full p-3 rounded-[20px] bg-muted/30 border border-border/70 focus:border-[#0381fe] focus:ring-1 focus:ring-[#0381fe] text-left tabular-nums text-xs font-mono outline-none transition"
                       value={customScheduleTime}
                       onChange={(e) => setCustomScheduleTime(e.target.value)}
                     />
@@ -1851,50 +1847,50 @@ export function PlannerClient({ posts, currentDate }: PlannerClientProps) {
 
             {/* TAB 2: TOPIC STRATEGY & RESEARCH PROMPT */}
             {customPlanTab === "strategy" && (
-              <div className="space-y-4 animate-in fade-in-50 duration-200">
-                <div className="space-y-1.5">
-                  <Label htmlFor="custom-topic-focus" className="text-xs font-bold flex items-center gap-1.5">
-                    <Compass className="h-4 w-4 text-primary" />
+              <div className="space-y-6 animate-in fade-in-50 duration-200">
+                <div className="space-y-2">
+                  <Label htmlFor="custom-topic-focus" className="text-xs font-bold flex items-center gap-1.5 text-foreground">
+                    <Compass className="h-4 w-4 text-[#7122fa]" />
                     موضوع محوری یا حوزه تمرکز تخصصی (Topic / Niche Focus)
                   </Label>
-                  <Input
+                  <input
                     id="custom-topic-focus"
                     placeholder="مثال: توسعه وب مدرن با Next.js 15 و React 19، نکات عمیق سئو و معماری هوش مصنوعی"
                     value={topicFocus}
                     onChange={(e) => setTopicFocus(e.target.value)}
-                    className="text-sm h-10"
+                    className="w-full p-3.5 rounded-[20px] bg-muted/30 border border-border/70 focus:border-[#7122fa] focus:ring-1 focus:ring-[#7122fa] text-xs outline-none transition"
                   />
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-[11px] text-muted-foreground leading-relaxed">
                     پلنر هوش مصنوعی تمام مقالات را متناسب با این حوزه محوری و نیازهای سئوی آن تنظیم می‌کند.
                   </p>
                 </div>
 
-                <div className="space-y-2">
+                <div className="space-y-2.5">
                   <div className="flex items-center justify-between">
-                    <Label htmlFor="custom-prompt-instructions" className="text-xs font-bold flex items-center gap-1.5">
-                      <Wand2 className="h-4 w-4 text-primary" />
+                    <Label htmlFor="custom-prompt-instructions" className="text-xs font-bold flex items-center gap-1.5 text-foreground">
+                      <Wand2 className="h-4 w-4 text-[#7122fa]" />
                       دستورات و پرامپت اختصاصی برای ایجنت تحقیق (Research Prompt Directives)
                     </Label>
                     <span className="text-[10px] text-muted-foreground font-mono">
-                      {customPrompt.length} کاراکتر
+                      {customPrompt.length.toLocaleString("fa-IR")} کاراکتر
                     </span>
                   </div>
 
-                  <Textarea
+                  <textarea
                     id="custom-prompt-instructions"
                     rows={4}
                     placeholder="دستورات ویژه مدیر برای نگارش و پژوهش: مثال: از مثال‌های کاربردی و کدهای واقعی استفاده شود، لحن صمیمی و بدون کلی‌گویی باشد..."
                     value={customPrompt}
                     onChange={(e) => setCustomPrompt(e.target.value)}
-                    className="text-xs resize-none leading-5"
+                    className="w-full p-3.5 rounded-[22px] bg-muted/30 border border-border/70 focus:border-[#7122fa] focus:ring-1 focus:ring-[#7122fa] text-xs outline-none transition resize-none leading-relaxed"
                   />
 
                   {/* Quick Directive Starters */}
-                  <div className="space-y-1.5 pt-1">
-                    <span className="text-[11px] text-muted-foreground font-medium">
+                  <div className="space-y-2 pt-1">
+                    <span className="text-[11px] text-muted-foreground font-bold">
                       پیشنهادات سریع برای افزودن به پرامپت (کلیک برای درج):
                     </span>
-                    <div className="flex flex-wrap gap-1.5">
+                    <div className="flex flex-wrap gap-2">
                       {[
                         { label: "🎯 ساختار گام‌به‌گام", text: "مقالات ساختار گام‌به‌گام، سرفصل‌های شفاف، پیش‌نیازها و نکات کلیدی داشته باشند." },
                         { label: "💻 کدهای واقعی و مدرن", text: "از مثال‌های کدهای واقعی و مدرن با توضیح خط‌به‌خط استفاده شود." },
@@ -1912,7 +1908,7 @@ export function PlannerClient({ posts, currentDate }: PlannerClientProps) {
                               return prev + separator + chip.text;
                             });
                           }}
-                          className="text-[11px] rounded-lg px-2.5 py-1 bg-muted hover:bg-primary/10 hover:text-primary border border-border/60 transition-colors text-right"
+                          className="text-[11px] font-bold rounded-[16px] px-3 py-1.5 bg-muted/30 hover:bg-[#7122fa]/10 hover:text-[#7122fa] border border-border/60 transition text-right"
                         >
                           + {chip.label}
                         </button>
@@ -1921,17 +1917,17 @@ export function PlannerClient({ posts, currentDate }: PlannerClientProps) {
                   </div>
                 </div>
 
-                <div className="space-y-1.5 pt-1">
-                  <Label htmlFor="custom-seed-keywords" className="text-xs font-bold flex items-center gap-1.5">
-                    <Tag className="h-4 w-4 text-primary" />
+                <div className="space-y-2 pt-1">
+                  <Label htmlFor="custom-seed-keywords" className="text-xs font-bold flex items-center gap-1.5 text-foreground">
+                    <Tag className="h-4 w-4 text-[#7122fa]" />
                     کلیدواژه‌های اولیه پیشنهادی (جدا شده با ویرگول)
                   </Label>
-                  <Input
+                  <input
                     id="custom-seed-keywords"
                     placeholder="مثال: ری‌اکت ۱۹، نکست جی‌اس، ایجنت‌های هوش مصنوعی، آموزش فرانت‌اند"
                     value={seedKeywords}
                     onChange={(e) => setSeedKeywords(e.target.value)}
-                    className="text-xs h-9"
+                    className="w-full p-3 rounded-[20px] bg-muted/30 border border-border/70 focus:border-[#7122fa] focus:ring-1 focus:ring-[#7122fa] text-xs outline-none transition"
                   />
                 </div>
               </div>
@@ -1939,39 +1935,40 @@ export function PlannerClient({ posts, currentDate }: PlannerClientProps) {
 
             {/* TAB 3: AI CAPABILITIES & SEO SETTINGS */}
             {customPlanTab === "agent" && (
-              <div className="space-y-4 animate-in fade-in-50 duration-200">
+              <div className="space-y-6 animate-in fade-in-50 duration-200">
                 {/* Web Search Card */}
                 <div
-                  className={`rounded-2xl border p-4 transition-all ${
+                  className={`rounded-[26px] border p-6 transition-all ${
                     enableSearch
-                      ? "border-emerald-500/50 bg-emerald-500/5 ring-1 ring-emerald-500/20 shadow-sm"
+                      ? "border-[#00c9a7]/50 bg-[#00c9a7]/5 ring-1 ring-[#00c9a7]/20 shadow-xs"
                       : "border-border/70 bg-card"
                   }`}
                 >
                   <div className="flex items-start justify-between gap-4">
-                    <div className="flex items-start gap-3">
+                    <div className="flex items-start gap-3.5">
                       <div
-                        className={`p-2.5 rounded-xl mt-0.5 ${
+                        className={`p-3 rounded-[18px] mt-0.5 ${
                           enableSearch
-                            ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                            ? "bg-[#00c9a7]/15 text-[#00c9a7]"
                             : "bg-muted text-muted-foreground"
                         }`}
                       >
-                        <Globe className="h-5 w-5" />
+                        <Globe className="h-6 w-6" />
                       </div>
                       <div>
                         <div className="flex items-center gap-2">
-                          <p className="text-xs font-bold text-foreground">
+                          <p className="text-sm font-bold text-foreground">
                             قابلیت جستجوی زنده وب (Live Web Search)
                           </p>
-                          <Badge
-                            variant={enableSearch ? "default" : "secondary"}
-                            className={`text-[10px] px-2 py-0 ${enableSearch ? "bg-emerald-600" : ""}`}
+                          <span
+                            className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full ${
+                              enableSearch ? "bg-[#00c9a7] text-white" : "bg-muted text-muted-foreground"
+                            }`}
                           >
                             {enableSearch ? "فعال" : "غیرفعال"}
-                          </Badge>
+                          </span>
                         </div>
-                        <p className="text-xs text-muted-foreground leading-5 mt-1">
+                        <p className="text-xs text-muted-foreground leading-relaxed mt-1">
                           {enableSearch
                             ? "ایجنت تحقیق مقالات رتبه ۱ تا ۱۰ گوگل، ترندهای روز، منابع انگلیسی و مستندات رسمی را به صورت زنده استخراج و استناددهی می‌کند."
                             : "ایجنت بدون ارسال درخواست وب و با تمرکز بر پایگاه دانش برند و داده‌های داخلی مدل کار می‌کند (تولید سریع‌تر)."}
@@ -1985,25 +1982,25 @@ export function PlannerClient({ posts, currentDate }: PlannerClientProps) {
 
                 {/* Target Audience & Tone */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
-                  <div className="space-y-2">
-                    <Label htmlFor="custom-target-audience" className="text-xs font-bold">
+                  <div className="space-y-2.5">
+                    <Label htmlFor="custom-target-audience" className="text-xs font-bold text-foreground">
                       مخاطب هدف (Target Audience)
                     </Label>
-                    <Input
+                    <input
                       id="custom-target-audience"
                       placeholder="مثال: دانشجویان، برنامه‌نویسان"
                       value={targetAudience}
                       onChange={(e) => setTargetAudience(e.target.value)}
-                      className="text-xs h-9"
+                      className="w-full p-3 rounded-[20px] bg-muted/30 border border-border/70 focus:border-[#00c9a7] focus:ring-1 focus:ring-[#00c9a7] text-xs outline-none transition"
                     />
-                    <div className="flex flex-wrap gap-1">
+                    <div className="flex flex-wrap gap-1.5">
                       {["دانش‌پذیران و دانشجویان", "برنامه‌نویسان و متخصصان", "مدیران کسب‌وکار", "علاقه‌مندان به AI"].map(
                         (aud) => (
                           <button
                             key={aud}
                             type="button"
                             onClick={() => setTargetAudience(aud)}
-                            className="text-[10px] rounded px-2 py-0.5 bg-muted text-muted-foreground hover:text-foreground border border-border/40"
+                            className="text-[11px] font-bold rounded-[14px] px-2.5 py-1 bg-muted/30 text-muted-foreground hover:text-foreground border border-border/40 transition"
                           >
                             {aud}
                           </button>
@@ -2012,24 +2009,24 @@ export function PlannerClient({ posts, currentDate }: PlannerClientProps) {
                     </div>
                   </div>
 
-                  <div className="space-y-2">
-                    <Label htmlFor="custom-tone" className="text-xs font-bold">
+                  <div className="space-y-2.5">
+                    <Label htmlFor="custom-tone" className="text-xs font-bold text-foreground">
                       لحن نگارش (Tone of Voice)
                     </Label>
-                    <Input
+                    <input
                       id="custom-tone"
                       placeholder="مثال: آموزشی و کاربردی، صمیمی"
                       value={tone}
                       onChange={(e) => setTone(e.target.value)}
-                      className="text-xs h-9"
+                      className="w-full p-3 rounded-[20px] bg-muted/30 border border-border/70 focus:border-[#00c9a7] focus:ring-1 focus:ring-[#00c9a7] text-xs outline-none transition"
                     />
-                    <div className="flex flex-wrap gap-1">
+                    <div className="flex flex-wrap gap-1.5">
                       {["آموزشی و کاربردی", "عمیق و تخصصی", "انگیزشی و صمیمی", "تحلیلی و تجاری"].map((t) => (
                         <button
                           key={t}
                           type="button"
                           onClick={() => setTone(t)}
-                          className="text-[10px] rounded px-2 py-0.5 bg-muted text-muted-foreground hover:text-foreground border border-border/40"
+                          className="text-[11px] font-bold rounded-[14px] px-2.5 py-1 bg-muted/30 text-muted-foreground hover:text-foreground border border-border/40 transition"
                         >
                           {t}
                         </button>
@@ -2042,73 +2039,63 @@ export function PlannerClient({ posts, currentDate }: PlannerClientProps) {
           </div>
 
           {/* Dialog Footer */}
-          <DialogFooter className="p-4 bg-muted/30 border-t flex-row items-center justify-between sm:justify-between gap-3">
+          <DialogFooter className="p-5 sm:px-8 bg-muted/20 border-t border-border/40 flex-row items-center justify-between sm:justify-between gap-3">
             <div className="flex items-center gap-2">
               {customPlanTab === "strategy" && (
-                <Button
+                <button
                   type="button"
-                  variant="outline"
-                  size="sm"
-                  className="gap-1.5 text-xs h-8"
+                  className="px-4 py-2.5 rounded-[20px] bg-card hover:bg-muted border border-border/80 text-foreground text-xs font-bold shadow-xs transition flex items-center gap-1.5"
                   onClick={() => setCustomPlanTab("schedule")}
                 >
                   <ChevronRight className="h-3.5 w-3.5" />
-                  مرحله قبل
-                </Button>
+                  <span>مرحله قبل</span>
+                </button>
               )}
               {customPlanTab === "agent" && (
-                <Button
+                <button
                   type="button"
-                  variant="outline"
-                  size="sm"
-                  className="gap-1.5 text-xs h-8"
+                  className="px-4 py-2.5 rounded-[20px] bg-card hover:bg-muted border border-border/80 text-foreground text-xs font-bold shadow-xs transition flex items-center gap-1.5"
                   onClick={() => setCustomPlanTab("strategy")}
                 >
                   <ChevronRight className="h-3.5 w-3.5" />
-                  مرحله قبل
-                </Button>
+                  <span>مرحله قبل</span>
+                </button>
               )}
               {customPlanTab === "schedule" && (
-                <Button
+                <button
                   type="button"
-                  variant="outline"
-                  size="sm"
-                  className="gap-1.5 text-xs h-8"
+                  className="px-4 py-2.5 rounded-[20px] bg-card hover:bg-muted border border-border/80 text-foreground text-xs font-bold shadow-xs transition flex items-center gap-1.5"
                   onClick={() => setCustomPlanTab("strategy")}
                 >
-                  مرحله بعد (استراتژی)
+                  <span>مرحله بعد (استراتژی)</span>
                   <ChevronLeft className="h-3.5 w-3.5" />
-                </Button>
+                </button>
               )}
               {customPlanTab === "strategy" && (
-                <Button
+                <button
                   type="button"
-                  variant="outline"
-                  size="sm"
-                  className="gap-1.5 text-xs h-8"
+                  className="px-4 py-2.5 rounded-[20px] bg-card hover:bg-muted border border-border/80 text-foreground text-xs font-bold shadow-xs transition flex items-center gap-1.5"
                   onClick={() => setCustomPlanTab("agent")}
                 >
-                  مرحله بعد (ابزارها)
+                  <span>مرحله بعد (ابزارها)</span>
                   <ChevronLeft className="h-3.5 w-3.5" />
-                </Button>
+                </button>
               )}
             </div>
 
-            <div className="flex items-center gap-2">
-              <Button
+            <div className="flex items-center gap-3">
+              <button
                 type="button"
-                variant="ghost"
-                size="sm"
                 onClick={() => setCustomPlanOpen(false)}
                 disabled={isSubmittingCustomPlan}
-                className="text-xs h-8"
+                className="px-4 py-2.5 rounded-[20px] bg-muted hover:bg-muted/80 text-foreground text-xs font-bold transition disabled:opacity-50"
               >
                 انصراف
-              </Button>
+              </button>
 
-              <Button
+              <button
                 type="button"
-                className="gap-2 bg-gradient-to-r from-primary to-violet-600 text-white shadow-md shadow-primary/25 hover:opacity-95 text-xs h-9 px-4 font-bold"
+                className="px-6 py-3 rounded-[24px] bg-[#0381fe] hover:bg-[#006bd1] text-white text-xs font-bold shadow-xs transition flex items-center gap-2 disabled:opacity-50"
                 onClick={handleCustomPlanSubmit}
                 disabled={isSubmittingCustomPlan}
               >
@@ -2117,8 +2104,10 @@ export function PlannerClient({ posts, currentDate }: PlannerClientProps) {
                 ) : (
                   <Sparkles className="h-4 w-4" />
                 )}
-                {isSubmittingCustomPlan ? "در حال تحقیق و ثبت برنامه..." : `تولید ${totalPlannedPosts} مقاله و ثبت در تقویم`}
-              </Button>
+                <span>
+                  {isSubmittingCustomPlan ? "در حال تحقیق و ثبت برنامه..." : `تولید ${totalPlannedPosts} مقاله و ثبت در تقویم`}
+                </span>
+              </button>
             </div>
           </DialogFooter>
         </DialogContent>
