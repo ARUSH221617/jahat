@@ -1,4 +1,18 @@
 services:
+  app:
+    build:
+      context: .
+      dockerfile: apps/jahat_app/Dockerfile
+    container_name: jahat-app
+    restart: always
+    ports:
+      - "8081:80"
+    environment:
+      - NODE_ENV=production
+    depends_on:
+      core-api:
+        condition: service_healthy
+
   web:
     build:
       context: .

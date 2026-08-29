@@ -2,17 +2,18 @@
   "name": "@jahat/monorepo",
   "version": "0.1.0",
   "private": true,
+  "packageManager": "pnpm@11.24.0",
   "scripts": {
-    "dev": "turbo dev",
     "build": "turbo build",
+    "dev": "turbo dev",
     "lint": "turbo lint",
     "test": "turbo test",
     "web:dev": "turbo dev --filter=@jahat/web",
+    "app:dev": "turbo dev --filter=@jahat/app",
     "api:dev": "turbo dev --filter=@jahat/core-api",
     "ai:dev": "turbo dev --filter=@jahat/ai-service"
   },
   "devDependencies": {
     "turbo": "^2.10.12"
-  },
-  "packageManager": "pnpm@11.24.0"
+  }
 }
