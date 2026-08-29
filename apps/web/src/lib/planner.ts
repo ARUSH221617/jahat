@@ -731,20 +731,22 @@ CRITICAL MDX WIDGET & SYNTAX RULES:
       fn: async (context, { topic, primaryKeyword }) => {
         await context.emitProgress(20, "طراحی پرامپت مفهومی تصویر شاخص ۱۶:۹...");
 
-        // 1. Use LLM to craft a concise, evocative English 3D visual scene description (matching content-visual-agent)
+        // 1. Use LLM to craft a realistic, cinematic, living English visual scene description
         let visualScenePrompt = "";
         try {
-          const promptCraftingInstruction = `You are an expert 3D visual concept artist for modern educational illustrations (Jahat platform).
-Generate a concise, 1-sentence English visual scene description for a 16:9 widescreen conceptual 3D blog banner representing this topic:
+          const promptCraftingInstruction = `You are an award-winning editorial visual director and commercial photographer for modern educational publication (Jahat platform).
+Generate a single-paragraph highly realistic, tangible, and cinematic visual scene description for a 16:9 widescreen editorial hero photo representing this topic:
 Topic: "${topic}"
 Primary Keyword: "${primaryKeyword}"
 
-Design Guidelines:
-- Visual Metaphor: 3D conceptual workspace, glowing geometric shapes, futuristic isometric education elements, floating data/conceptual nodes.
-- Composition: Widescreen horizontal orientation (16:9 aspect ratio), cinematic landscape composition.
-- Colors: Jahat brand palette (#023047 deep navy, #219ebc sky cyan, #ffb703 warm gold accents).
-- Strictly NO text, no letters, no words, no titles, no typography, no watermarks.
-- Output ONLY the single English visual scene description sentence without quotes or intro text.`;
+Aesthetic & Photographic Realism Directives:
+- Realism & Vitality: Capture a living, authentic moment in the real world with real human presence, authentic expressions, natural posture, and realistic textures (paper grain, wooden desk, natural morning sunlight, soft fabric, real indoor plants, ambient cozy atmosphere).
+- Photography Specs: Shot on 35mm full-frame cinema lens (e.g. Sony FX3 / Leica Q3, f/1.8 aperture), shallow depth of field with creamy natural bokeh background, warm cinematic natural lighting, soft volumetric rays, rich organic color grading.
+- Mood & Tone: Inspiring, focused, vibrant, and alive — avoiding artificial plastic look, generic 3D glossy shapes, or cartoonish rendering.
+- Subtle Brand Colors: Naturally balanced warm golden amber sunlight (#ffb703), deep navy accents (#023047), soft sky tones (#219ebc).
+- Composition: 16:9 cinematic widescreen landscape layout with balanced negative space.
+- Zero Text: Strictly NO text, no letters, no words, no titles, no labels, no typography, no watermarks.
+- Output ONLY the single English visual description paragraph without intro, quotes, or conversational filler.`;
 
           const promptRes = await runBlogTaskWithMetrics({
             task: "content_visual_enhancer",
@@ -764,20 +766,23 @@ Design Guidelines:
         }
 
         if (!visualScenePrompt) {
-          visualScenePrompt = `3D modern conceptual educational illustration representing ${topic}. Modern isometric studio render with glowing conceptual shapes, 16:9 widescreen horizontal composition, deep navy #023047 and sky cyan #219ebc lighting with warm gold #ffb703 accents, soft cinematic depth of field`;
+          visualScenePrompt = `Authentic, cinematic editorial photography of an engaged student studying in a sunlit modern aesthetic workspace. Soft morning golden hour sunlight streaming through window, wooden desk, natural depth of field with 35mm lens, warm amber #ffb703 glow, deep navy #023047 atmospheric tones, high realistic texture, 16:9 widescreen composition`;
         }
 
-        // Clean & enforce 16:9 and strict no-text directives
+        // Clean & enforce 16:9, photographic realism, and strict no-text directives
         visualScenePrompt = visualScenePrompt
           .replace(/\b(?:with text|with title|labeled|written|typography|captioned|saying)\s*["'][^"']*["']/gi, "")
           .trim();
 
         const additions: string[] = [];
         if (!visualScenePrompt.toLowerCase().includes("16:9") && !visualScenePrompt.toLowerCase().includes("widescreen") && !visualScenePrompt.toLowerCase().includes("landscape")) {
-          additions.push("16:9 widescreen aspect ratio, horizontal composition");
+          additions.push("16:9 widescreen aspect ratio, cinematic landscape composition");
+        }
+        if (!visualScenePrompt.toLowerCase().includes("photorealistic") && !visualScenePrompt.toLowerCase().includes("photography")) {
+          additions.push("ultra-realistic authentic photography, 35mm cinema lens, natural lighting, lifelike textures");
         }
         if (!visualScenePrompt.toLowerCase().includes("no text")) {
-          additions.push("pure visual 3D art render, strictly no text, no letters, no words, no labels, no typography, no watermark");
+          additions.push("strictly no text, no letters, no words, no labels, no typography, no watermark");
         }
         if (additions.length > 0) {
           visualScenePrompt += `, ${additions.join(", ")}`;

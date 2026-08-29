@@ -214,14 +214,14 @@ export async function generateImage(optionsOrPrompt: string | GenerateImageOptio
     .replace(/^(?:Create a stunning|Write a prompt for|Generate an image for)[^\n]*\n+/gi, "")
     .trim();
 
-  // Enforce strong 16:9 framing instructions inside the prompt itself for all image models
-  const strict16x9Prefix = "A panoramic ultra-wide horizontal 16:9 widescreen composition (aspect ratio 16:9, cinematic landscape 1920x1080 banner format). ";
-  const strictNoTextSuffix = ", 16:9 aspect ratio, wide horizontal canvas, ultra-wide view, strictly no square borders, strictly no text, no words, no letters, no labels, no typography, no watermarks, clean 3D render";
+  // Enforce strong 16:9 framing and realistic photographic directives
+  const strict16x9Prefix = "A cinematic, ultra-realistic editorial photograph in 16:9 widescreen composition (aspect ratio 16:9, horizontal 1920x1080 landscape). Shot on 35mm lens with authentic lighting and lifelike textures. ";
+  const strictNoTextSuffix = ", 16:9 aspect ratio, cinematic landscape banner format, authentic photography, rich natural lighting, shallow depth of field, strictly no text, no words, no letters, no labels, no typography, no watermarks";
 
   if (!enhancedPrompt.toLowerCase().includes("16:9")) {
     enhancedPrompt = `${strict16x9Prefix}${enhancedPrompt}${strictNoTextSuffix}`;
   } else {
-    enhancedPrompt = `${enhancedPrompt}, 16:9 aspect ratio widescreen horizontal landscape format, strictly no text`;
+    enhancedPrompt = `${enhancedPrompt}, 16:9 aspect ratio widescreen horizontal landscape format, authentic realistic photography, strictly no text`;
   }
 
   // 2. Get model routing config for image_gen

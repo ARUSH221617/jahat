@@ -310,7 +310,11 @@ function PlannerPostCard({
     try {
       const result = await publishScheduledPostAction(post.id);
       showResult(result.success, result.message);
-      router.refresh();
+      if (result.success && result.runId) {
+        router.push(`/admin/ai/runs/${result.runId}`);
+      } else {
+        router.refresh();
+      }
     } catch (error) {
       showResult(false, getErrorMessage(error));
     } finally {
@@ -985,7 +989,7 @@ export function PlannerClient({ posts, currentDate }: PlannerClientProps) {
 
   const runTopAction = async (
     action: Exclude<TopAction, null>,
-    operation: () => Promise<{ success: boolean; message: string }>
+    operation: () => Promise<{ success: boolean; message: string; runId?: string }>
   ) => {
     setLoadingAction(action);
     try {
@@ -995,7 +999,11 @@ export function PlannerClient({ posts, currentDate }: PlannerClientProps) {
         description: result.message,
         variant: result.success ? "default" : "destructive",
       });
-      router.refresh();
+      if (result.success && result.runId) {
+        router.push(`/admin/ai/runs/${result.runId}`);
+      } else {
+        router.refresh();
+      }
     } catch (error) {
       toast({
         title: "عملیات ناموفق",

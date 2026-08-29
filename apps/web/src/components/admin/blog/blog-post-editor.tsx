@@ -701,9 +701,9 @@ export function BlogPostEditor({
     );
   };
 
-  // Handle Approve/Reject for Action Review
+  // Handle Approve/Reject/Rollback for Action Review
   const handleActionDecision = async (
-    decision: "APPROVE" | "REJECT",
+    decision: "APPROVE" | "REJECT" | "ROLLBACK",
     targetStatus: "PUBLISHED" | "PREVIEW" | "DRAFT" = "PUBLISHED"
   ) => {
     if (!actionReview?.actionId) return;
@@ -735,7 +735,9 @@ export function BlogPostEditor({
             : targetStatus === "PREVIEW"
               ? "درخواست در حالت پیش‌نمایش تایید شد"
               : "درخواست به عنوان پیش‌نویس ذخیره شد"
-          : "درخواست رد شد";
+          : decision === "ROLLBACK"
+            ? "درخواست رد شده با موفقیت به صف بازبینی بازگردانی شد"
+            : "درخواست رد شد";
         toast.success(msg);
         router.push("/admin/blog?tab=actions");
       } else {
@@ -1017,17 +1019,31 @@ export function BlogPostEditor({
           </Button>
           {actionReview ? (
             <>
-              <Button
-                variant="destructive"
-                onClick={() => handleActionDecision("REJECT")}
-                loading={isProcessingAction}
-                loadingText="در حال رد..."
-                disabled={isSavingActionDraft}
-                className="gap-1.5"
-              >
-                <X className="w-4 h-4" />
-                رد درخواست
-              </Button>
+              {actionReview.status === "REJECTED" ? (
+                <Button
+                  variant="outline"
+                  onClick={() => handleActionDecision("ROLLBACK")}
+                  loading={isProcessingAction}
+                  loadingText="در حال بازگردانی..."
+                  disabled={isSavingActionDraft}
+                  className="border-amber-500/40 text-amber-600 hover:bg-amber-500/10 gap-1.5"
+                >
+                  <RotateCcw className="w-4 h-4" />
+                  بازگردانی به صف بررسی
+                </Button>
+              ) : (
+                <Button
+                  variant="destructive"
+                  onClick={() => handleActionDecision("REJECT")}
+                  loading={isProcessingAction}
+                  loadingText="در حال رد..."
+                  disabled={isSavingActionDraft}
+                  className="gap-1.5"
+                >
+                  <X className="w-4 h-4" />
+                  رد درخواست
+                </Button>
+              )}
               <Button
                 variant="outline"
                 className="border-sky-500/40 text-sky-600 hover:bg-sky-500/10 gap-1.5"

@@ -40,6 +40,7 @@ import { Button } from "@/components/ui/admin/button";
 import { Badge } from "@/components/ui/admin/badge";
 import { Progress } from "@/components/ui/admin/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/admin/tabs";
+import { Input } from "@/components/ui/admin/input";
 import { toast } from "sonner";
 import { STEP_ORDER_MAP } from "@/lib/ai/blog/orchestrator/weights";
 

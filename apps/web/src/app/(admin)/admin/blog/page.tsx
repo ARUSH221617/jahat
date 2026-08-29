@@ -8,7 +8,7 @@ import { getBlogColumns, BlogPost } from "./columns";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/admin/tabs";
 import { Badge } from "@/components/ui/admin/badge";
 import { Button } from "@/components/ui/admin/button";
-import { FileText, Send, Check, X, Eye } from "lucide-react";
+import { FileText, Send, Check, X, Eye, RotateCcw } from "lucide-react";
 import useSWR from "swr";
 
 const fetcher = (url: string) => fetch(url).then((r) => r.json());
@@ -21,7 +21,7 @@ export default function BlogAdminPage() {
   const [refreshTrigger, setRefreshTrigger] = useState(0);
   const [processingAction, setProcessingAction] = useState<{
     id: string;
-    action: "APPROVE" | "REJECT";
+    action: "APPROVE" | "REJECT" | "ROLLBACK";
   } | null>(null);
 
   const { data: permData } = useSWR("/api/permissions", fetcher, {
@@ -113,7 +113,7 @@ export default function BlogAdminPage() {
     }
   };
 
-  const handleAction = async (id: string, action: "APPROVE" | "REJECT") => {
+  const handleAction = async (id: string, action: "APPROVE" | "REJECT" | "ROLLBACK") => {
     setProcessingAction({ id, action });
     try {
       const response = await fetch(`/api/admin/blog/actions/${id}`, {
@@ -126,7 +126,9 @@ export default function BlogAdminPage() {
         toast.success(
           action === "APPROVE"
             ? "درخواست با موفقیت تایید و اعمال شد"
-            : "درخواست رد شد",
+            : action === "ROLLBACK"
+              ? "درخواست رد شده با موفقیت به صف بازبینی بازگردانی شد"
+              : "درخواست رد شد",
         );
         mutateActions();
         setRefreshTrigger((prev) => prev + 1);
@@ -265,6 +267,19 @@ export default function BlogAdminPage() {
                   رد
                 </Button>
               </>
+            )}
+            {data.status === "REJECTED" && (
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-7 text-xs text-amber-600 border-amber-500/30 hover:bg-amber-500/10 gap-1"
+                onClick={() => handleAction(data.id, "ROLLBACK")}
+                loading={processingAction?.id === data.id && processingAction?.action === "ROLLBACK"}
+                disabled={Boolean(processingAction)}
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                بازگردانی به صف بررسی
+              </Button>
             )}
           </div>
         );

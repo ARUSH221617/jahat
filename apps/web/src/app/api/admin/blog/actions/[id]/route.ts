@@ -88,7 +88,7 @@ export async function POST(
     }
 
     const { action, data: incomingData } = await request.json();
-    if (action !== "APPROVE" && action !== "REJECT") {
+    if (action !== "APPROVE" && action !== "REJECT" && action !== "ROLLBACK") {
       return new NextResponse("Invalid action", { status: 400 });
     }
 
@@ -100,7 +100,7 @@ export async function POST(
       return new NextResponse("Not Found", { status: 404 });
     }
 
-    if (postAction.status !== "PENDING") {
+    if (action !== "ROLLBACK" && postAction.status !== "PENDING") {
       return new NextResponse("Already processed", { status: 400 });
     }
 
@@ -135,7 +135,43 @@ export async function POST(
           .catch(() => {});
       }
 
-      return new NextResponse(null, { status: 200 });
+      return NextResponse.json({ success: true, message: "درخواست با موفقیت رد شد" });
+    }
+
+    if (action === "ROLLBACK") {
+      if (postAction.status !== "REJECTED") {
+        return NextResponse.json(
+          { error: "تنها درخواست‌های رد شده قابل بازگردانی به صف بررسی هستند." },
+          { status: 400 }
+        );
+      }
+
+      await db.postAction.update({
+        where: { id: params.id },
+        data: { status: "PENDING" },
+      });
+
+      // If tied to a scheduled post, restore status to WAITING_APPROVAL
+      if (body?.scheduledPostId) {
+        await db.scheduledPost
+          .update({
+            where: { id: body.scheduledPostId },
+            data: { status: "WAITING_APPROVAL" },
+          })
+          .catch(() => {});
+      }
+
+      // If tied to a generation run, restore status to WAITING_REVIEW
+      if (body?.generationRunId) {
+        await db.generationRun
+          .update({
+            where: { id: body.generationRunId },
+            data: { status: "WAITING_REVIEW", errorMessage: null },
+          })
+          .catch(() => {});
+      }
+
+      return NextResponse.json({ success: true, message: "درخواست رد شده با موفقیت به صف بازبینی بازگردانی شد." });
     }
 
     const tagNames = body.tags

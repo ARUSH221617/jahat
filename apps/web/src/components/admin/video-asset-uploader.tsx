@@ -39,7 +39,109 @@ interface VideoAssetUploaderProps {
   onAssetChange: (asset: MediaAssetSummary | null, rawUrl?: string) => void;
 }
 
-const CHUNK_SIZE = 10 * 1024 * 1024; // 10MB chunk for multipart
+interface UploadSessionState {
+  uploadId: string;
+  key: string;
+  parts: Array<{ ETag: string; PartNumber: number }>;
+  fileName: string;
+  fileSize: number;
+  lessonId?: string;
+  assetId?: string;
+}
+
+const STORAGE_KEY_PREFIX = "multipart_upload_session_";
+
+function getStorageKey(fileName: string, fileSize: number, lessonId?: string): string {
+  return `${STORAGE_KEY_PREFIX}${fileName}_${fileSize}_${lessonId || "noleson"}`;
+}
+
+function saveUploadSession(sessionData: UploadSessionState): void {
+  try {
+    const storageKey = getStorageKey(sessionData.fileName, sessionData.fileSize, sessionData.lessonId);
+    localStorage.setItem(storageKey, JSON.stringify(sessionData));
+  } catch (e) {
+    console.error("Failed to save upload session to localStorage", e);
+  }
+}
+
+function getUploadSession(fileName: string, fileSize: number, lessonId?: string): UploadSessionState | null {
+  try {
+    const storageKey = getStorageKey(fileName, fileSize, lessonId);
+    const data = localStorage.getItem(storageKey);
+    return data ? JSON.parse(data) : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function clearUploadSession(fileName: string, fileSize: number, lessonId?: string): void {
+  try {
+    const storageKey = getStorageKey(fileName, fileSize, lessonId);
+    localStorage.removeItem(storageKey);
+  } catch (e) {
+    console.error("Failed to clear upload session from localStorage", e);
+  }
+}
+
+async function uploadChunkWithRetry(
+  file: File,
+  start: number,
+  end: number,
+  partNumber: number,
+  key: string,
+  uploadId: string,
+  maxAttempts: number = 3
+): Promise<string> {
+  let attempt = 0;
+  let lastError: any;
+
+  while (attempt < maxAttempts) {
+    attempt++;
+    try {
+      const partUrlRes = await fetch("/api/v1/media/upload-url", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "get-part-url",
+          key,
+          uploadId,
+          partNumber,
+        }),
+      });
+
+      if (!partUrlRes.ok) {
+        throw new Error(`خطا در دریافت لینک بخش ${partNumber}`);
+      }
+      const { partUrl } = await partUrlRes.json();
+
+      const chunk = file.slice(start, end);
+      const etag = await new Promise<string>((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open("PUT", partUrl);
+        xhr.onload = () => {
+          if (xhr.status >= 200 && xhr.status < 300) {
+            const rawEtag = xhr.getResponseHeader("ETag") || `"${partNumber}"`;
+            resolve(rawEtag);
+          } else {
+            reject(new Error(`خطای HTTP ${xhr.status} در ارسال بخش ${partNumber}`));
+          }
+        };
+        xhr.onerror = () => reject(new Error(`خطای شبکه در ارسال بخش ${partNumber}`));
+        xhr.send(chunk);
+      });
+
+      return etag;
+    } catch (err) {
+      lastError = err;
+      if (attempt < maxAttempts) {
+        const delayMs = Math.pow(2, attempt - 1) * 1000;
+        await new Promise((res) => setTimeout(res, delayMs));
+      }
+    }
+  }
+
+  throw lastError || new Error(`ارسال بخش ${partNumber} پس از ${maxAttempts} تلاش ناموفق بود.`);
+}
 
 export function VideoAssetUploader({
   initialAsset,
@@ -65,10 +167,18 @@ export function VideoAssetUploader({
     setVideoUrl(initialVideoUrl || null);
   }, [initialVideoUrl]);
 
-  // Polling for encoding progress when QUEUED or PROCESSING
+  // Real-time SSE listener with fallback to polling for encoding progress when QUEUED or PROCESSING
   useEffect(() => {
-    if (asset?.id && (asset.status === "QUEUED" || asset.status === "PROCESSING")) {
-      pollIntervalRef.current = setInterval(async () => {
+    if (!asset?.id || (asset.status !== "QUEUED" && asset.status !== "PROCESSING")) {
+      return;
+    }
+
+    let eventSource: EventSource | null = null;
+    let fallbackPoll: NodeJS.Timeout | null = null;
+
+    const startFallbackPolling = () => {
+      if (fallbackPoll) return;
+      fallbackPoll = setInterval(async () => {
         try {
           const res = await fetch(`/api/v1/media/encode?assetId=${asset.id}`);
           if (res.ok) {
@@ -76,13 +186,12 @@ export function VideoAssetUploader({
             if (data.asset) {
               setAsset(data.asset);
               onAssetChange(data.asset, data.asset.hlsMasterUrl || videoUrl || undefined);
-
               if (data.asset.status === "READY") {
                 toast.success("ویدیو با موفقیت پردازش و آماده پخش شد!");
-                if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
+                if (fallbackPoll) clearInterval(fallbackPoll);
               } else if (data.asset.status === "FAILED") {
                 toast.error(`خطا در پردازش ویدیو: ${data.asset.errorMessage || "نامشخص"}`);
-                if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
+                if (fallbackPoll) clearInterval(fallbackPoll);
               }
             }
           }
@@ -90,10 +199,55 @@ export function VideoAssetUploader({
           console.error("Polling error:", err);
         }
       }, 3000);
+    };
+
+    if (typeof EventSource !== "undefined") {
+      try {
+        eventSource = new EventSource(`/api/v1/media/encode/events?assetId=${asset.id}`);
+
+        eventSource.onmessage = (event) => {
+          try {
+            const data = JSON.parse(event.data);
+            if (data && data.status) {
+              setAsset((prev) => ({
+                ...(prev || {}),
+                id: asset.id,
+                status: data.status,
+                encodingProgress: data.encodingProgress ?? data.progress ?? prev?.encodingProgress ?? 0,
+                hlsMasterUrl: data.hlsMasterUrl || prev?.hlsMasterUrl,
+                thumbnailUrl: data.thumbnailUrl || prev?.thumbnailUrl,
+                errorMessage: data.errorMessage,
+              } as MediaAssetSummary));
+
+              if (data.status === "READY") {
+                toast.success("ویدیو با موفقیت پردازش و آماده پخش شد!");
+                eventSource?.close();
+              } else if (data.status === "FAILED") {
+                toast.error(`خطا در پردازش ویدیو: ${data.errorMessage || "نامشخص"}`);
+                eventSource?.close();
+              }
+            }
+          } catch (parseErr) {
+            console.warn("Failed to parse SSE payload:", parseErr);
+          }
+        };
+
+        eventSource.onerror = () => {
+          console.warn("SSE connection interrupted, using fallback polling.");
+          eventSource?.close();
+          eventSource = null;
+          startFallbackPolling();
+        };
+      } catch (err) {
+        startFallbackPolling();
+      }
+    } else {
+      startFallbackPolling();
     }
 
     return () => {
-      if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
+      if (eventSource) eventSource.close();
+      if (fallbackPoll) clearInterval(fallbackPoll);
     };
   }, [asset?.id, asset?.status, onAssetChange, videoUrl]);
 
@@ -172,60 +326,121 @@ export function VideoAssetUploader({
         onAssetChange(newAsset);
         toast.success("ویدیو آپلود شد و پردازش آغاز گردید.");
       } else {
-        // 2. Multipart Upload for large files (> 100MB)
-        setUploadPhase("آغاز آپلود چندبخشی (Multipart)...");
-        const initRes = await fetch("/api/v1/media/upload-url", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            action: "init-multipart",
-            filename: file.name,
-            contentType: file.type || "video/mp4",
-            lessonId,
-            fileSize: file.size,
-          }),
-        });
+        // 2. Multipart Upload for large files (> 100MB) with Resume & Retry support
+        setUploadPhase("بررسی وضعیت آپلودهای قبلی...");
 
-        if (!initRes.ok) throw new Error("خطا در ایجاد نشست آپلود چندبخشی");
-        const { uploadId, key, assetId } = await initRes.json();
+        let uploadId: string;
+        let key: string;
+        let assetId: string | undefined;
+        let uploadedPartsMap = new Map<number, string>();
+
+        const existingSession = getUploadSession(file.name, file.size, lessonId);
+
+        if (existingSession) {
+          uploadId = existingSession.uploadId;
+          key = existingSession.key;
+          assetId = existingSession.assetId;
+
+          // Query S3 list-parts to verify and recover uploaded parts
+          try {
+            const listRes = await fetch("/api/v1/media/upload-url", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                action: "list-parts",
+                key,
+                uploadId,
+              }),
+            });
+
+            if (listRes.ok) {
+              const { parts } = await listRes.json();
+              if (Array.isArray(parts)) {
+                for (const p of parts) {
+                  if (p.PartNumber && p.ETag) {
+                    uploadedPartsMap.set(p.PartNumber, p.ETag);
+                  }
+                }
+              }
+              toast.info(`نشست قبلی یافت شد. ${uploadedPartsMap.size} بخش از قبل آپلود شده است.`);
+            } else {
+              // Session expired/invalid on S3, clear local storage session
+              clearUploadSession(file.name, file.size, lessonId);
+              existingSession = null;
+            }
+          } catch (e) {
+            console.warn("Failed to list existing upload parts, creating new session", e);
+            clearUploadSession(file.name, file.size, lessonId);
+            existingSession = null;
+          }
+        }
+
+        if (!existingSession || !uploadedPartsMap.size && !uploadId!) {
+          setUploadPhase("آغاز آپلود چندبخشی (Multipart)...");
+          const initRes = await fetch("/api/v1/media/upload-url", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              action: "init-multipart",
+              filename: file.name,
+              contentType: file.type || "video/mp4",
+              lessonId,
+              fileSize: file.size,
+            }),
+          });
+
+          if (!initRes.ok) throw new Error("خطا در ایجاد نشست آپلود چندبخشی");
+          const initData = await initRes.json();
+          uploadId = initData.uploadId;
+          key = initData.key;
+          assetId = initData.assetId;
+          uploadedPartsMap.clear();
+
+          saveUploadSession({
+            uploadId,
+            key,
+            parts: [],
+            fileName: file.name,
+            fileSize: file.size,
+            lessonId,
+            assetId,
+          });
+        }
 
         const totalParts = Math.ceil(file.size / CHUNK_SIZE);
-        const uploadedParts: Array<{ ETag: string; PartNumber: number }> = [];
+        const uploadedPartsList: Array<{ ETag: string; PartNumber: number }> = [];
 
         for (let i = 0; i < totalParts; i++) {
           const partNumber = i + 1;
           const start = i * CHUNK_SIZE;
           const end = Math.min(start + CHUNK_SIZE, file.size);
-          const chunk = file.slice(start, end);
 
-          setUploadPhase(`در حال ارسال بخش ${partNumber} از ${totalParts}...`);
+          let etag: string;
+          if (uploadedPartsMap.has(partNumber)) {
+            etag = uploadedPartsMap.get(partNumber)!;
+            setUploadPhase(`بخش ${partNumber} از ${totalParts} قبلاً آپلود شده است.`);
+          } else {
+            setUploadPhase(`در حال ارسال بخش ${partNumber} از ${totalParts}...`);
+            etag = await uploadChunkWithRetry(file, start, end, partNumber, key, uploadId, 3);
+            uploadedPartsMap.set(partNumber, etag);
 
-          const partUrlRes = await fetch("/api/v1/media/upload-url", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              action: "get-part-url",
-              key,
+            // Persist progress to localStorage
+            const currentParts = Array.from(uploadedPartsMap.entries()).map(([pNum, pEtag]) => ({
+              PartNumber: pNum,
+              ETag: pEtag,
+            }));
+            saveUploadSession({
               uploadId,
-              partNumber,
-            }),
-          });
+              key,
+              parts: currentParts,
+              fileName: file.name,
+              fileSize: file.size,
+              lessonId,
+              assetId,
+            });
+          }
 
-          if (!partUrlRes.ok) throw new Error(`خطا در دریافت لینک بخش ${partNumber}`);
-          const { partUrl } = await partUrlRes.json();
-
-          const etag = await new Promise<string>((resolve, reject) => {
-            const xhr = new XMLHttpRequest();
-            xhr.open("PUT", partUrl);
-            xhr.onload = () => {
-              const rawEtag = xhr.getResponseHeader("ETag") || `"${partNumber}"`;
-              resolve(rawEtag);
-            };
-            xhr.onerror = () => reject(new Error(`خطای شبکه در ارسال قطعه ${partNumber}`));
-            xhr.send(chunk);
-          });
-
-          uploadedParts.push({ ETag: etag, PartNumber: partNumber });
+          uploadedPartsList.push({ ETag: etag, PartNumber: partNumber });
           const pct = Math.round((partNumber / totalParts) * 100);
           setUploadProgress(pct);
         }
@@ -238,12 +453,15 @@ export function VideoAssetUploader({
             action: "complete-multipart",
             key,
             uploadId,
-            parts: uploadedParts,
+            parts: uploadedPartsList,
             assetId,
           }),
         });
 
         if (!compRes.ok) throw new Error("خطا در ترکیب قطعات آپلودشده");
+
+        // Clear session on successful completion
+        clearUploadSession(file.name, file.size, lessonId);
 
         setUploadPhase("شروع انکودینگ هوشمند HLS...");
         await fetch("/api/v1/media/encode", {

@@ -29,6 +29,9 @@ import * as userTools from "@/lib/ai/tools/admin/users";
 import * as courseTools from "@/lib/ai/tools/admin/courses";
 import * as contentTools from "@/lib/ai/tools/admin/content";
 import * as settingsTools from "@/lib/ai/tools/admin/settings";
+import * as plannerTools from "@/lib/ai/tools/admin/planner";
+import * as operationTools from "@/lib/ai/tools/admin/operations";
+import * as storeMgmtTools from "@/lib/ai/tools/admin/store-mgmt";
 import { getMcpAiTools } from "@/lib/ai/mcp/ai-sdk-adapter";
 import { isProductionEnvironment } from "@/lib/constants";
 import {
@@ -204,16 +207,16 @@ export async function POST(request: Request) {
             session,
             dataStream,
           }),
-          // Admin Tools (only effective if isAdmin is true due to internal checks, but we only expose if activeTools includes them anyway)
+          // Admin Tools (v2 Platform)
           // Users
           createUser: userTools.createUser,
           updateUser: userTools.updateUser,
           readUsers: userTools.readUsers,
-          // Courses
+          // Courses & Lessons
           createCourse: courseTools.createCourse,
           updateCourse: courseTools.updateCourse,
           readCourses: courseTools.readCourses,
-          // Content
+          // Content & Blog
           createPost: contentTools.createPost,
           updatePost: contentTools.updatePost,
           readPosts: contentTools.readPosts,
@@ -223,6 +226,31 @@ export async function POST(request: Request) {
           // Settings
           readSettings: settingsTools.readSettings,
           updateSetting: settingsTools.updateSetting,
+          // Autonomous Planner & AI Runs (v2)
+          readScheduledPosts: plannerTools.readScheduledPosts,
+          createScheduledPlan: plannerTools.createScheduledPlan,
+          triggerScheduledPost: plannerTools.triggerScheduledPost,
+          readGenerationRuns: plannerTools.readGenerationRuns,
+          readPostActions: plannerTools.readPostActions,
+          // Store Operations & Assets (v2)
+          readBooks: operationTools.readBooks,
+          readPodcasts: operationTools.readPodcasts,
+          readOrders: operationTools.readOrders,
+          readCoupons: operationTools.readCoupons,
+          readComments: operationTools.readComments,
+          readMediaAssets: operationTools.readMediaAssets,
+          readNotifications: operationTools.readNotifications,
+          // Store Management & Creation Actions (v2)
+          createBook: storeMgmtTools.createBook,
+          updateBook: storeMgmtTools.updateBook,
+          createPodcast: storeMgmtTools.createPodcast,
+          createCoupon: storeMgmtTools.createCoupon,
+          createNotification: storeMgmtTools.createNotification,
+          moderateComment: storeMgmtTools.moderateComment,
+          createCategory: storeMgmtTools.createCategory,
+          createGrade: storeMgmtTools.createGrade,
+          readBrandMemories: storeMgmtTools.readBrandMemories,
+          createBrandMemory: storeMgmtTools.createBrandMemory,
         };
 
         // Load Dynamic MCP tools from enabled MCP servers
@@ -257,6 +285,31 @@ export async function POST(request: Request) {
             // Settings
             "readSettings",
             "updateSetting",
+            // Autonomous Planner & AI Runs (v2)
+            "readScheduledPosts",
+            "createScheduledPlan",
+            "triggerScheduledPost",
+            "readGenerationRuns",
+            "readPostActions",
+            // Store Operations & Assets (v2)
+            "readBooks",
+            "readPodcasts",
+            "readOrders",
+            "readCoupons",
+            "readComments",
+            "readMediaAssets",
+            "readNotifications",
+            // Store Management & Creation Actions (v2)
+            "createBook",
+            "updateBook",
+            "createPodcast",
+            "createCoupon",
+            "createNotification",
+            "moderateComment",
+            "createCategory",
+            "createGrade",
+            "readBrandMemories",
+            "createBrandMemory",
           );
         }
 

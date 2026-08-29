@@ -2,7 +2,7 @@ import { Queue, Worker, Job } from "bullmq";
 import { bullMqConnection } from "@/lib/redis";
 import { db } from "@/lib/db";
 import { getS3Client, getPublicUrl, getKeyFromUrl } from "@/lib/s3-storage";
-import { GetObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
+import { S3Client, GetObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
 import { generateAes128Key } from "@/lib/v1/hls";
 import { execFile } from "child_process";
 import { promisify } from "util";
@@ -107,6 +107,127 @@ const ALL_PROFILES: Record<string, StreamProfile> = {
     audioBitrate: "64k",
   },
 };
+
+interface FileToUpload {
+  fullPath: string;
+  s3Key: string;
+}
+
+function getContentTypeAndCache(fileName: string): { contentType: string; cacheControl: string } {
+  if (fileName.endsWith(".m3u8")) {
+    return {
+      contentType: "application/vnd.apple.mpegurl",
+      cacheControl: "public, max-age=10, s-maxage=60, stale-while-revalidate=30",
+    };
+  } else if (fileName.endsWith(".ts")) {
+    return {
+      contentType: "video/MP2T",
+      cacheControl: "public, max-age=31536000, s-maxage=31536000, immutable",
+    };
+  } else if (fileName.endsWith(".jpg") || fileName.endsWith(".jpeg")) {
+    return {
+      contentType: "image/jpeg",
+      cacheControl: "public, max-age=86400, s-maxage=604800",
+    };
+  } else if (fileName.endsWith(".png")) {
+    return {
+      contentType: "image/png",
+      cacheControl: "public, max-age=86400, s-maxage=604800",
+    };
+  }
+  return {
+    contentType: "application/octet-stream",
+    cacheControl: "public, max-age=31536000, immutable",
+  };
+}
+
+function getAllFiles(dir: string, prefix: string): FileToUpload[] {
+  const files: FileToUpload[] = [];
+  const entries = fs.readdirSync(dir, { withFileTypes: true });
+  for (const entry of entries) {
+    const fullPath = path.join(dir, entry.name);
+    const s3Key = `${prefix}/${entry.name}`;
+    if (entry.isDirectory()) {
+      files.push(...getAllFiles(fullPath, s3Key));
+    } else {
+      files.push({ fullPath, s3Key });
+    }
+  }
+  return files;
+}
+
+async function uploadSingleFileWithRetry(
+  s3Client: S3Client,
+  bucketName: string,
+  file: FileToUpload,
+  maxRetries = 3
+): Promise<void> {
+  const { contentType, cacheControl } = getContentTypeAndCache(file.fullPath);
+  const stat = fs.statSync(file.fullPath);
+
+  let attempt = 0;
+  while (attempt < maxRetries) {
+    try {
+      const readStream = fs.createReadStream(file.fullPath);
+      await s3Client.send(
+        new PutObjectCommand({
+          Bucket: bucketName,
+          Key: file.s3Key,
+          Body: readStream,
+          ContentLength: stat.size,
+          ContentType: contentType,
+          CacheControl: cacheControl,
+        })
+      );
+      return;
+    } catch (err) {
+      attempt++;
+      if (attempt >= maxRetries) {
+        throw new Error(
+          `Failed to upload ${file.s3Key} after ${maxRetries} attempts: ${
+            err instanceof Error ? err.message : String(err)
+          }`
+        );
+      }
+      await new Promise((resolve) => setTimeout(resolve, 500 * Math.pow(2, attempt - 1)));
+    }
+  }
+}
+
+async function uploadDirectoryToS3Concurrent(
+  s3Client: S3Client,
+  bucketName: string,
+  dir: string,
+  prefix: string,
+  concurrency = 10
+): Promise<void> {
+  const files = getAllFiles(dir, prefix);
+  if (files.length === 0) return;
+
+  let index = 0;
+  let firstError: Error | null = null;
+
+  async function worker() {
+    while (index < files.length && !firstError) {
+      const fileIndex = index++;
+      const file = files[fileIndex];
+      try {
+        await uploadSingleFileWithRetry(s3Client, bucketName, file);
+      } catch (err) {
+        if (!firstError) {
+          firstError = err instanceof Error ? err : new Error(String(err));
+        }
+      }
+    }
+  }
+
+  const workers = Array.from({ length: Math.min(concurrency, files.length) }, () => worker());
+  await Promise.all(workers);
+
+  if (firstError) {
+    throw firstError;
+  }
+}
 
 /**
  * Probes video using ffprobe to get duration, width, height, and bitrate
@@ -218,6 +339,14 @@ export async function executeTranscodePipeline(
       create: { assetId, rawKeyHex: keyHex },
     });
 
+    // Cache key in Redis with key media:aes-key:${assetId} with 24h TTL
+    try {
+      const { redis } = await import("@/lib/redis");
+      await redis.set(`media:aes-key:${assetId}`, keyHex, { EX: 86400 });
+    } catch (e) {
+      console.warn("Could not cache media key to Redis:", e);
+    }
+
     // 5. Determine applicable profiles based on probe height
     const availableHeights = Object.entries(ALL_PROFILES)
       .filter(([_, profile]) => profile.height <= Math.max(probe.height, 480))
@@ -235,9 +364,27 @@ export async function executeTranscodePipeline(
     });
     if (onProgress) await onProgress(25);
 
-    // 6. Transcode to multi-bitrate encrypted HLS streams
+    // 6. Transcode to multi-bitrate encrypted HLS streams in a single pass
     const hlsOutDir = path.join(tempDir, "hls");
     fs.mkdirSync(hlsOutDir, { recursive: true });
+
+    // Check if input file has audio stream
+    let hasAudio = false;
+    try {
+      const { stdout: probeAudioOut } = await execFileAsync("ffprobe", [
+        "-v",
+        "error",
+        "-show_entries",
+        "stream=codec_type",
+        "-of",
+        "json",
+        rawLocalPath,
+      ]);
+      const probeData = JSON.parse(probeAudioOut);
+      hasAudio = Array.isArray(probeData.streams) && probeData.streams.some((s: any) => s.codec_type === "audio");
+    } catch (e) {
+      console.warn("ffprobe stream check failed, assuming no audio:", e);
+    }
 
     // Generate thumbnails (Poster)
     const thumbnailPath = path.join(tempDir, "thumbnail.jpg");
@@ -254,54 +401,72 @@ export async function executeTranscodePipeline(
       console.warn("FFmpeg thumbnail generation failed:", e);
     }
 
-    // Transcode each profile
-    const masterPlaylistEntries: string[] = ["#EXTM3U", "#EXT-X-VERSION:3"];
+    // Single-pass multi-bitrate FFmpeg command setup
+    const splitOutputs = activeProfiles.map((_, i) => `[v${i}]`).join("");
+    const scaleFilters = activeProfiles
+      .map(
+        (p, i) =>
+          `[v${i}]scale=w=${p.width}:h=${p.height}:force_original_aspect_ratio=decrease:force_divisible_by=2[v${i}out]`
+      )
+      .join("; ");
+    const filterComplex = `[0:v]split=${activeProfiles.length}${splitOutputs}; ${scaleFilters}`;
 
-    let profileIndex = 0;
-    for (const profile of activeProfiles) {
-      const streamDir = path.join(hlsOutDir, profile.name);
-      fs.mkdirSync(streamDir, { recursive: true });
+    const ffmpegArgs: string[] = ["-y", "-i", rawLocalPath, "-filter_complex", filterComplex];
 
-      const ffmpegArgs = [
-        "-y",
-        "-i", rawLocalPath,
-        "-vf", `scale=w=${profile.width}:h=${profile.height}:force_original_aspect_ratio=decrease:force_divisible_by=2`,
-        "-c:v", "libx264",
-        "-preset", "fast",
-        "-b:v", profile.bitrate,
-        "-maxrate", profile.maxrate,
-        "-bufsize", profile.bufsize,
-        "-c:a", "aac",
-        "-b:a", profile.audioBitrate,
-        "-hls_time", "6",
-        "-hls_list_size", "0",
-        "-hls_playlist_type", "vod",
-        "-hls_key_info_file", keyInfoPath,
-        "-hls_segment_filename", path.join(streamDir, "segment_%03d.ts"),
-        path.join(streamDir, "index.m3u8"),
-      ];
+    const streamMapEntries: string[] = [];
 
-      try {
-        await execFileAsync("ffmpeg", ffmpegArgs);
-      } catch (err: any) {
-        console.error(`FFmpeg failed for profile ${profile.name}:`, err);
-        throw new Error(`Transcoding failed for profile ${profile.name}: ${err.message}`);
-      }
-
-      const bandwidth = parseInt(profile.bitrate.replace("k", "")) * 1000 + parseInt(profile.audioBitrate.replace("k", "")) * 1000;
-      masterPlaylistEntries.push(
-        `#EXT-X-STREAM-INF:BANDWIDTH=${bandwidth},RESOLUTION=${profile.width}x${profile.height}`,
-        `${profile.name}/index.m3u8`
+    activeProfiles.forEach((profile, i) => {
+      ffmpegArgs.push("-map", `[v${i}out]`);
+      ffmpegArgs.push(
+        `-c:v:${i}`,
+        "libx264",
+        `-preset:v:${i}`,
+        "fast",
+        `-b:v:${i}`,
+        profile.bitrate,
+        `-maxrate:v:${i}`,
+        profile.maxrate,
+        `-bufsize:v:${i}`,
+        profile.bufsize
       );
 
-      profileIndex++;
-      const progress = 25 + Math.round((profileIndex / activeProfiles.length) * 50);
-      await updateProgress(progress);
+      if (hasAudio) {
+        ffmpegArgs.push("-map", "0:a:0?");
+        ffmpegArgs.push(`-c:a:${i}`, "aac", `-b:a:${i}`, profile.audioBitrate);
+        streamMapEntries.push(`v:${i},a:${i},name:${profile.name}`);
+      } else {
+        streamMapEntries.push(`v:${i},name:${profile.name}`);
+      }
+    });
+
+    const varStreamMap = streamMapEntries.join(" ");
+
+    ffmpegArgs.push(
+      "-hls_time",
+      "6",
+      "-hls_list_size",
+      "0",
+      "-hls_playlist_type",
+      "vod",
+      "-hls_key_info_file",
+      keyInfoPath,
+      "-var_stream_map",
+      varStreamMap,
+      "-master_pl_name",
+      "master.m3u8",
+      "-hls_segment_filename",
+      path.join(hlsOutDir, "%v/segment_%03d.ts"),
+      path.join(hlsOutDir, "%v/index.m3u8")
+    );
+
+    try {
+      await execFileAsync("ffmpeg", ffmpegArgs);
+    } catch (err: any) {
+      console.error("FFmpeg single-pass transcoding failed:", err);
+      throw new Error(`Single-pass transcoding failed: ${err.message}`);
     }
 
-    // Write master.m3u8
-    const masterPlaylistPath = path.join(hlsOutDir, "master.m3u8");
-    fs.writeFileSync(masterPlaylistPath, masterPlaylistEntries.join("\n"));
+    await updateProgress(75);
 
     await updateProgress(80);
 
@@ -312,47 +477,15 @@ export async function executeTranscodePipeline(
     let s3ThumbnailUrl: string | null = null;
     if (fs.existsSync(thumbnailPath)) {
       const thumbKey = `${destinationPrefix}/thumbnail.jpg`;
-      const thumbBuffer = fs.readFileSync(thumbnailPath);
-      await s3Client.send(
-        new PutObjectCommand({
-          Bucket: bucketName,
-          Key: thumbKey,
-          Body: thumbBuffer,
-          ContentType: "image/jpeg",
-        })
-      );
+      await uploadSingleFileWithRetry(s3Client, bucketName, {
+        fullPath: thumbnailPath,
+        s3Key: thumbKey,
+      });
       s3ThumbnailUrl = getPublicUrl(thumbKey);
     }
 
-    // Recursively upload HLS Directory
-    async function uploadDirectoryToS3(dir: string, prefix: string) {
-      const entries = fs.readdirSync(dir, { withFileTypes: true });
-      for (const entry of entries) {
-        const fullPath = path.join(dir, entry.name);
-        const s3Key = `${prefix}/${entry.name}`;
-        if (entry.isDirectory()) {
-          await uploadDirectoryToS3(fullPath, s3Key);
-        } else {
-          const fileData = fs.readFileSync(fullPath);
-          const contentType = entry.name.endsWith(".m3u8")
-            ? "application/vnd.apple.mpegurl"
-            : entry.name.endsWith(".ts")
-            ? "video/MP2T"
-            : "application/octet-stream";
-
-          await s3Client.send(
-            new PutObjectCommand({
-              Bucket: bucketName,
-              Key: s3Key,
-              Body: fileData,
-              ContentType: contentType,
-            })
-          );
-        }
-      }
-    }
-
-    await uploadDirectoryToS3(hlsOutDir, destinationPrefix);
+    // Recursively upload HLS Directory concurrently
+    await uploadDirectoryToS3Concurrent(s3Client, bucketName, hlsOutDir, destinationPrefix, 10);
 
     const masterS3Key = `${destinationPrefix}/master.m3u8`;
     const masterHlsUrl = getPublicUrl(masterS3Key);

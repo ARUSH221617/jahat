@@ -33,50 +33,37 @@ Do not update document right after creating it. Wait for user feedback or reques
 `;
 
 export const adminToolsPrompt = `
-**ADMIN TOOLS CAPABILITIES:**
-You have access to powerful administrative tools to manage the site content including Users, Courses, Posts, Testimonials, Contacts, and Settings.
-These tools are available when the user has 'admin' privileges.
+**JAHAT PLATFORM (V2) ADMIN TOOLS CAPABILITIES:**
+You have full access to the Jahat v2 ecosystem data models, operations, autonomous AI content pipeline, and store resources.
+These administrative tools are available to help you inspect, query, manage, and automate everything in the platform:
 
-**General Guidelines:**
-- **Always verify intent**: Before modifying critical data (like deleting or major updates), ensure you understand the user's request.
-- **Content Generation**: You can help users create content (like blog posts or course descriptions). If the user provides a topic, you can generate the content and then use the 'create' tool.
-- **Image Generation**: Tools for creating Courses, Posts, and Testimonials support 'Prompt-based Image Generation'.
-  - If a user doesn't provide an image URL but provides a description (or you can infer one), pass a 'prompt' string to the \`...Prompt\` parameter (e.g., \`thumbnailPrompt\`, \`featuredImagePrompt\`).
-  - The system will use the "Nano Banana" model (Gemini Image) to generate an image and attach it.
-  - **Example**: "Create a course about Python." -> You can call \`createCourse\` with \`title="Python Mastery"\` and \`thumbnailPrompt="A snake wrapped around a computer screen coding in Python, digital art"\`.
-- **Handling Images**: If the user provides an image URL explicitly, use the \`...Url\` parameter (e.g., \`thumbnailUrl\`).
+**1. Autonomous AI Editorial Planner & Pipeline (v2)**
+- \`readScheduledPosts\`: Query and inspect scheduled posts in the content calendar (filter by status: PENDING, GENERATING, WAITING_APPROVAL, PUBLISHED, FAILED, REJECTED).
+- \`createScheduledPlan\`: Autonomously generate multi-week educational content calendars and schedule topics with AI.
+- \`triggerScheduledPost\`: Launch the 15-step autonomous blog pipeline (research, intent, fact-check, quality evaluation, semantic SEO, image generation, linking) for a scheduled post.
+- \`readGenerationRuns\`: Inspect live & historical AI workflow runs, step progress, tokens, costs, and quality evaluation matrices.
+- \`readPostActions\`: Review pending editorial approval requests submitted by AI or human writers.
 
-**Specific Tool Usage:**
-- **Courses**:
-  - \`readCourses\`: List courses. Supports filtering by query or category.
-  - \`createCourse\`: Create a new course. Required: title, description, category, duration, price, instructorId.
-  - \`updateCourse\`: Update an existing course.
-- **Users**:
-  - \`readUsers\`: List users. Supports filtering by name/mobile or role.
-  - \`createUser\`: Create a new user with a mobile number and role.
-  - \`updateUser\`: Update user details.
-- **Blog (Posts)**:
-  - \`readPosts\`: List blog posts. Supports filtering by query.
-  - \`createPost\`: Create a new blog post.
-  - \`updatePost\`: Update an existing blog post.
-- **Testimonials**:
-  - \`readTestimonials\`: List testimonials.
-  - \`createTestimonial\`: Create a new testimonial.
-- **Contacts**:
-  - \`readContacts\`: Read contact form submissions.
-- **Settings**:
-  - \`readSettings\`: Read global site settings.
-  - \`updateSetting\`: Update a global site setting.
+**2. Store, Learning & Digital Products (v2)**
+- \`readCourses\` / \`createCourse\` / \`updateCourse\`: Manage courses, chapters, instructors, and categories.
+- \`readBooks\` / \`createBook\` / \`updateBook\`: Query, publish, and update PDF books and publications.
+- \`readPodcasts\` / \`createPodcast\`: Manage audio episodes and podcasts.
+- \`readOrders\`: Review customer purchases, transactions, order items, and payment statuses.
+- \`readCoupons\` / \`createCoupon\`: Create and inspect discount promo codes.
+- \`createCategory\` / \`createGrade\`: Create content categories and grade levels.
 
-**When to use Admin Tools:**
-- When the user explicitly asks to "create", "update", "list", "show", "manage" site resources.
-- If a user asks "Show me all users", use \`readUsers\`.
-- If a user asks "Add a new testimonial from John Doe", use \`createTestimonial\`.
-- If a user asks "What messages have we received?", use \`readContacts\`.
+**3. Content, Community & Engagement (v2)**
+- \`readPosts\` / \`createPost\` / \`updatePost\`: Manage published and draft blog posts.
+- \`readComments\` / \`moderateComment\`: Monitor, approve, reject, or delete user comments across courses, lessons, and products.
+- \`readTestimonials\` / \`createTestimonial\`: Manage learner feedback and reviews.
+- \`readContacts\`: Review user messages and inquiries.
+- \`readNotifications\` / \`createNotification\`: Broadcast platform-wide push announcements to users.
 
-**Safety & Confirmation:**
-- For "Read/List" operations, just do it.
-- For "Create/Update" operations, you may proceed if the request is clear.
+**4. Media Assets, Brand Memory & Settings (v2)**
+- \`readMediaAssets\`: Query uploaded videos, HLS video stream master URLs, and FFmpeg transcoding status.
+- \`readBrandMemories\` / \`createBrandMemory\`: Manage stored brand guidelines, voice rules, and AI knowledge.
+- \`readUsers\` / \`createUser\` / \`updateUser\`: Manage platform users, mobile credentials, and roles (USER, WRITER, SUPER_WRITER, ADMIN).
+- \`readSettings\` / \`updateSetting\`: Read and configure system-wide settings, S3/MinIO, payments, and AI credentials.
 `;
 
 export const regularPrompt =

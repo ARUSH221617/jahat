@@ -22,6 +22,13 @@ export async function GET(
       }
 
       const responseHeaders = new Headers();
+
+      // CORS headers
+      responseHeaders.set("Access-Control-Allow-Origin", "*");
+      responseHeaders.set("Access-Control-Allow-Methods", "GET, HEAD, OPTIONS");
+      responseHeaders.set("Access-Control-Allow-Headers", "*");
+      responseHeaders.set("Accept-Ranges", "bytes");
+
       responseHeaders.set(
         "Content-Type",
         s3Response.ContentType || "application/octet-stream",
@@ -32,10 +39,29 @@ export async function GET(
           s3Response.ContentLength.toString(),
         );
       }
-      responseHeaders.set(
-        "Cache-Control",
-        "public, max-age=31536000, immutable",
-      );
+
+      const lowerKey = key.toLowerCase();
+      if (lowerKey.endsWith(".ts")) {
+        responseHeaders.set(
+          "Cache-Control",
+          "public, max-age=31536000, s-maxage=31536000, immutable",
+        );
+      } else if (lowerKey.endsWith(".m3u8")) {
+        responseHeaders.set(
+          "Cache-Control",
+          "public, max-age=10, s-maxage=60, stale-while-revalidate=30",
+        );
+      } else if (lowerKey.endsWith(".jpg") || lowerKey.endsWith(".jpeg") || lowerKey.endsWith(".webp") || lowerKey.endsWith(".png")) {
+        responseHeaders.set(
+          "Cache-Control",
+          "public, max-age=86400, s-maxage=604800",
+        );
+      } else {
+        responseHeaders.set(
+          "Cache-Control",
+          "public, max-age=31536000, immutable",
+        );
+      }
 
       
       // For Next.js image proxy to work, we must pass a standard web-compatible body.

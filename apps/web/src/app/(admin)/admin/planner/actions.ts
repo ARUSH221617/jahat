@@ -17,6 +17,7 @@ import { z } from "zod";
 interface PlannerActionResult {
   success: boolean;
   message: string;
+  runId?: string;
 }
 
 const customPlanSchema = z.object({
@@ -126,7 +127,8 @@ export async function publishTodayAction(): Promise<PlannerActionResult> {
 
     return {
       success: true,
-      message: `پست امروز با موفقیت منتشر شد. امتیاز سئو: ${result.seoScore}`,
+      message: `فرایند تولید و انتشار پست امروز با موفقیت آغاز شد. امتیاز سئو: ${result.seoScore ?? "در حال ارزیابی"}`,
+      runId: result.runId,
     };
   } catch (error) {
     console.error("Publish today action failed:", error);
@@ -191,7 +193,8 @@ export async function publishScheduledPostAction(
     revalidatePath("/admin/planner");
     return {
       success: true,
-      message: `پست با موفقیت منتشر شد. امتیاز سئو: ${result.seoScore}`,
+      message: `فرایند تولید و انتشار پست با موفقیت آغاز شد. امتیاز سئو: ${result.seoScore ?? "در حال ارزیابی"}`,
+      runId: result.runId,
     };
   } catch (error) {
     console.error("Publish scheduled post action failed:", error);

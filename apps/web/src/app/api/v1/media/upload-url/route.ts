@@ -7,6 +7,7 @@ import {
   s3GetPresignedPartUrl,
   s3CompleteMultipartUpload,
   s3AbortMultipartUpload,
+  s3ListParts,
   getKeyFromUrl,
 } from "@/lib/s3-storage";
 
@@ -206,6 +207,17 @@ export async function POST(request: NextRequest) {
       }
 
       return NextResponse.json({ success: true, message: "Multipart upload aborted" });
+    }
+
+    // 7. List Uploaded Parts
+    if (action === "list-parts") {
+      const { key, uploadId } = body;
+      if (!key || !uploadId) {
+        return NextResponse.json({ error: "key and uploadId are required" }, { status: 400 });
+      }
+
+      const parts = await s3ListParts(key, uploadId);
+      return NextResponse.json({ parts });
     }
 
     return NextResponse.json({ error: "Invalid action" }, { status: 400 });

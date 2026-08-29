@@ -9,6 +9,7 @@
     "lint": "turbo lint",
     "test": "turbo test",
     "web:dev": "turbo dev --filter=@jahat/web",
+    "transcoder:dev": "turbo dev --filter=@jahat/transcoder-worker",
     "app:dev": "turbo dev --filter=@jahat/app",
     "api:dev": "turbo dev --filter=@jahat/core-api",
     "ai:dev": "turbo dev --filter=@jahat/ai-service"

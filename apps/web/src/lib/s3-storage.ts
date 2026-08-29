@@ -8,6 +8,7 @@ import {
   UploadPartCommand,
   CompleteMultipartUploadCommand,
   AbortMultipartUploadCommand,
+  ListPartsCommand,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { randomUUID } from 'crypto';
@@ -128,11 +129,27 @@ export async function s3Put(
     buffer = Buffer.from(body as ArrayBuffer);
   }
 
+  let cacheControl: string | undefined = undefined;
+  const lowerFilename = filename.toLowerCase();
+  if (lowerFilename.endsWith('.ts')) {
+    cacheControl = 'public, max-age=31536000, s-maxage=31536000, immutable';
+  } else if (lowerFilename.endsWith('.m3u8')) {
+    cacheControl = 'public, max-age=10, s-maxage=60, stale-while-revalidate=30';
+  } else if (
+    lowerFilename.endsWith('.jpg') ||
+    lowerFilename.endsWith('.jpeg') ||
+    lowerFilename.endsWith('.webp') ||
+    lowerFilename.endsWith('.png')
+  ) {
+    cacheControl = 'public, max-age=86400, s-maxage=604800';
+  }
+
   const command = new PutObjectCommand({
     Bucket: bucketName,
     Key: key,
     Body: buffer,
     ContentType: options?.contentType || 'application/octet-stream',
+    CacheControl: cacheControl,
   });
 
   await client.send(command);
@@ -360,4 +377,28 @@ export async function s3AbortMultipartUpload(
   });
 
   await client.send(command);
+}
+
+/**
+ * List uploaded parts for an in-progress multipart upload
+ */
+export async function s3ListParts(
+  key: string,
+  uploadId: string
+): Promise<Array<{ ETag: string; PartNumber: number; Size?: number }>> {
+  const { client, bucketName } = await getS3Client();
+
+  const command = new ListPartsCommand({
+    Bucket: bucketName,
+    Key: key,
+    UploadId: uploadId,
+  });
+
+  const response = await client.send(command);
+
+  return (response.Parts || []).map((part) => ({
+    ETag: part.ETag || '',
+    PartNumber: part.PartNumber || 0,
+    Size: part.Size,
+  }));
 }

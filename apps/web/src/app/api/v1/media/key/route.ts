@@ -2,8 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { createHmac } from "crypto";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { redis } from "@/lib/redis";
 import { getSession } from "@/lib/v1/devices";
-import { storeMediaKey, buildEncryptedPlaylist } from "@/lib/v1/hls";
+import { storeMediaKey, buildEncryptedPlaylist, verifyKeyGrant } from "@/lib/v1/hls";
 
 export const dynamic = "force-dynamic";
 
@@ -32,6 +33,103 @@ export async function GET(request: NextRequest) {
 
     // Case 1: Direct AES-128 key delivery for HLS segments (#EXT-X-KEY URI)
     if (assetId) {
+      const redisKey = `media:aes-key:${assetId}`;
+
+      // 0. Signed token / authorization check optimization & signed token verification
+      // Check signed token query param or header if provided, or perform session / auth checks.
+      const token = request.nextUrl.searchParams.get("token");
+      let isAuthorized = false;
+
+      if (token) {
+        const verified = verifyKeyGrant(token);
+        if (verified) {
+          isAuthorized = true;
+        }
+      }
+
+      if (!isAuthorized) {
+        const userSession = await auth();
+        const role = userSession?.user?.role;
+        const isStaffOrAdmin =
+          role === "ADMIN" || role === "SUPER_WRITER" || role === "WRITER";
+
+        if (isStaffOrAdmin) {
+          isAuthorized = true;
+        } else {
+          // Check session cache / getSession if sessionToken supplied
+          if (sessionToken) {
+            let devSession = null;
+            try {
+              const cachedSession = await redis.get(`device:session:${sessionToken}`);
+              if (cachedSession) {
+                devSession = JSON.parse(cachedSession);
+              }
+            } catch (e) {
+              // fallback to DB if redis fails
+            }
+
+            if (!devSession) {
+              devSession = await getSession(sessionToken);
+              if (devSession) {
+                redis.set(`device:session:${sessionToken}`, JSON.stringify(devSession), {
+                  EX: 300, // 5 min TTL
+                }).catch(() => {});
+              }
+            }
+
+            if (devSession) {
+              isAuthorized = true;
+            }
+          } else if (userSession?.user?.id) {
+            isAuthorized = true;
+          }
+        }
+      }
+
+      // Check Redis cache first for the AES key
+      try {
+        const cachedKeyHex = await redis.get(redisKey);
+        if (cachedKeyHex) {
+          // Check authorization before returning cached key unless signed token was valid
+          if (!isAuthorized) {
+            // Need to check if asset is free preview if user not authorized yet
+            const mediaAsset = await db.mediaAsset.findFirst({
+              where: {
+                OR: [
+                  { id: assetId },
+                  { rawS3Key: { contains: assetId } },
+                  { hlsMasterUrl: { contains: assetId } },
+                ],
+              },
+              select: { lesson: { select: { isFreePreview: true } } },
+            });
+            if (mediaAsset?.lesson?.isFreePreview) {
+              isAuthorized = true;
+            }
+          }
+
+          if (!isAuthorized) {
+            return new NextResponse("Unauthorized", {
+              status: 401,
+              headers: cors(),
+            });
+          }
+
+          const rawKeyBuffer = Buffer.from(cachedKeyHex, "hex");
+          return new NextResponse(new Uint8Array(rawKeyBuffer), {
+            status: 200,
+            headers: {
+              ...cors(),
+              "Content-Type": "application/octet-stream",
+              "Content-Length": String(rawKeyBuffer.length),
+              "Cache-Control": "private, max-age=300",
+            },
+          });
+        }
+      } catch (e) {
+        console.warn("Redis get error for media key:", e);
+      }
+
       // 1. Check direct MediaKey lookup
       let rawKeyHex: string | null = null;
       const directKey = await db.mediaKey.findUnique({
@@ -92,30 +190,14 @@ export async function GET(request: NextRequest) {
         }
       }
 
-      // 4. Access Authorization Check
-      const userSession = await auth();
-      const role = userSession?.user?.role;
-      const isStaffOrAdmin =
-        role === "ADMIN" || role === "SUPER_WRITER" || role === "WRITER";
-      const isFreePreview = mediaAsset?.lesson?.isFreePreview;
-
-      // Allow if: Staff/Admin OR Free Preview OR Authenticated User OR Valid Device Session
-      if (!isStaffOrAdmin && !isFreePreview) {
-        if (!userSession?.user?.id) {
-          if (sessionToken) {
-            const devSession = await getSession(sessionToken);
-            if (!devSession) {
-              return new NextResponse("Unauthorized", {
-                status: 401,
-                headers: cors(),
-              });
-            }
-          } else {
-            return new NextResponse("Unauthorized", {
-              status: 401,
-              headers: cors(),
-            });
-          }
+      // 4. Access Authorization Check (if not already verified)
+      if (!isAuthorized) {
+        const isFreePreview = mediaAsset?.lesson?.isFreePreview;
+        if (!isFreePreview) {
+          return new NextResponse("Unauthorized", {
+            status: 401,
+            headers: cors(),
+          });
         }
       }
 
@@ -134,6 +216,13 @@ export async function GET(request: NextRequest) {
         } catch (e) {
           console.warn("Could not persist fallback mediaKey:", e);
         }
+      }
+
+      // Save to Redis cache with 24h TTL (86400 seconds)
+      try {
+        await redis.set(redisKey, rawKeyHex, { EX: 86400 });
+      } catch (e) {
+        console.warn("Redis set error for media key:", e);
       }
 
       const rawKeyBuffer = Buffer.from(rawKeyHex, "hex");

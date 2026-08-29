@@ -737,6 +737,46 @@ importers:
         specifier: ^5.4.5
         version: 5.9.3
 
+  server/transcoder-worker:
+    dependencies:
+      '@aws-sdk/client-s3':
+        specifier: ^3.670.0
+        version: 3.1079.0
+      '@aws-sdk/s3-request-presigner':
+        specifier: ^3.1079.0
+        version: 3.1079.0
+      '@prisma/client':
+        specifier: ^5.20.0
+        version: 5.22.0(prisma@5.22.0)
+      bullmq:
+        specifier: ^5.80.7
+        version: 5.80.7(redis@5.12.1(@opentelemetry/api@1.9.1))(supports-color@10.2.2)
+      dotenv:
+        specifier: ^16.4.5
+        version: 16.6.1
+      ioredis:
+        specifier: ^5.4.1
+        version: 5.11.1(supports-color@10.2.2)
+      pg:
+        specifier: ^8.12.0
+        version: 8.22.0
+    devDependencies:
+      '@types/node':
+        specifier: ^20.14.10
+        version: 20.19.43
+      '@types/pg':
+        specifier: ^8.11.6
+        version: 8.20.0
+      prisma:
+        specifier: ^5.20.0
+        version: 5.22.0
+      tsx:
+        specifier: ^4.16.2
+        version: 4.22.4
+      typescript:
+        specifier: ^5.4.5
+        version: 5.9.3
+
 packages:
 
   '@adobe/css-tools@4.5.0':

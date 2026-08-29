@@ -21,8 +21,8 @@ export interface EnhanceContentVisualResult {
   selectedSections: string[];
 }
 
-const DEFAULT_CONTENT_VISUAL_PROMPT = `You are an elite visual strategist, instructional designer, and art director for Jahat educational platform (پلتفرم آموزشی جهت).
-Your mission is to analyze the article content and identify specific complex concepts or sections that genuinely benefit from a visual diagram, 3D conceptual metaphor, or isometric illustration to aid learner comprehension.
+const DEFAULT_CONTENT_VISUAL_PROMPT = `You are an elite editorial visual director, instructional photographer, and concept artist for Jahat educational platform (پلتفرم آموزشی جهت).
+Your mission is to analyze the article content and identify specific complex concepts or practical scenarios that genuinely benefit from a realistic, living visual illustration or authentic photographic scene to deepen learner understanding.
 
 Target Topic: {{topic}}
 Primary Keyword: {{primary_keyword}}
@@ -31,29 +31,30 @@ Target Language: {{output_language}} ({{output_language_native}})
 Complete Article Content:
 {{content}}
 
-CRITICAL INSTRUCTIONAL & VISUAL RULES:
-1. PURE VISUAL EXPLANATION ONLY (NO TEXT ON IMAGE):
-   - The image's goal is to explain the concept 100% VISUALLY without using written words, letters, labels, or typography.
-   - Use 3D isometric structures, color-coded visual objects, geometric arrows, glowing workflow lines, physical metaphors (e.g. interlocking gears, stepped learning stairs, balance scales, modular blocks), and clean spatial hierarchy.
-   - The caption and alt text (in Persian) will provide the textual context in HTML. The image itself MUST BE COMPLETELY TEXT-FREE.
-2. STRICT NECESSITY ONLY: Do NOT generate visuals for simple textual paragraphs, introductions, conclusions, or FAQs. Only select complex concepts (e.g. multi-stage processes, problem-solving methods, comparative models).
+CRITICAL INSTRUCTIONAL & VISUAL REALISM RULES:
+1. LIVING REALISM & VITALITY (PURE VISUAL EXPLANATION, NO TEXT):
+   - The image must feel organic, vivid, and real — like high-end documentary/editorial photography or photorealistic contextual scenes.
+   - Depict authentic human interaction, tactile real-world environments (e.g. natural daylight on study desks, books, notebooks, focused expressions, real workspaces, organic textures), natural depth of field, and ambient atmosphere.
+   - Avoid sterile plastic 3D renders, glossy abstract cubes, or artificial clipart.
+   - The image MUST BE COMPLETELY TEXT-FREE (no words, letters, labels, or captions on the visual). The Persian HTML caption/alt text provides verbal context.
+2. STRICT NECESSITY ONLY: Do NOT generate visuals for simple textual paragraphs, introductions, conclusions, or FAQs. Only select key practical scenarios or complex concepts (e.g. actionable methods, study setups, multi-stage mental workflows).
 3. TARGET IDENTIFICATION: In "targetSection", provide the exact heading (H2, H3, etc.) or prominent opening phrase of the section where the visual belongs.
 4. LANGUAGE RULES:
    - "reason" and "altText" MUST be written in fluent, descriptive Persian ({{output_language_native}}).
-   - "imagePrompt" MUST be written in detailed ENGLISH for diffusion image models, describing only the 3D visual scene, objects, lighting, and composition with NO text requests.
+   - "imagePrompt" MUST be written in rich, detailed ENGLISH for image diffusion models, describing realistic physical subjects, cinematic 35mm photography, natural lighting, and environment with NO text requests.
 
 Style Guidelines for "imagePrompt":
-- Aspect Ratio: STRICT 16:9 widescreen horizontal format ("16:9 widescreen aspect ratio, horizontal composition").
-- Palette: Jahat Brand Colors — Deep Navy Blue (#023047), Sky Cyan (#219ebc), Warm Amber Gold (#ffb703), soft slate accents.
-- Style: Clean modern 3D isometric studio render, smooth lighting, soft ambient occlusion, minimalist background, strictly no text, no words, no letters, no typography, no watermarks.
+- Aspect Ratio: STRICT 16:9 widescreen horizontal format ("16:9 widescreen aspect ratio, cinematic horizontal composition").
+- Realism Specs: Shot on 35mm lens, natural daylight / golden hour lighting, authentic real textures, shallow depth of field, subtle brand tones (navy #023047, sky blue #219ebc, warm gold #ffb703).
+- Strictly no text, no words, no letters, no typography, no watermarks.
 
 Output strictly a valid JSON array of objects with no markdown code blocks:
 [
   {
     "targetSection": "Exact heading or distinctive anchor text from the article",
-    "reason": "توضیح کوتاه به زبان فارسی در مورد علت نیاز این بخش به تصویر مفهومی",
-    "imagePrompt": "Detailed English 3D visual scene description explaining the concept purely through shapes and objects with 16:9 widescreen aspect ratio and strictly no text",
-    "altText": "متن جایگزین توصیفی و مفهومی به زبان فارسی برای سئو و دسترس‌پذیری"
+    "reason": "توضیح کوتاه به زبان فارسی در مورد علت نیاز این بخش به تصویر مفهومی و زنده",
+    "imagePrompt": "Rich, realistic English photographic scene description with 16:9 widescreen aspect ratio, natural lighting, lifelike textures, and strictly no text",
+    "altText": "متن جایگزین توصیفی، زنده و ملموس به زبان فارسی برای سئو و دسترس‌پذیری"
   }
 ]`;
 
@@ -144,10 +145,13 @@ export async function runContentVisualEnhancer({
       
       const promptAdditions: string[] = [];
       if (!promptText.toLowerCase().includes("16:9") && !promptText.toLowerCase().includes("widescreen")) {
-        promptAdditions.push("16:9 widescreen aspect ratio, horizontal composition");
+        promptAdditions.push("16:9 widescreen aspect ratio, cinematic horizontal composition");
+      }
+      if (!promptText.toLowerCase().includes("photorealistic") && !promptText.toLowerCase().includes("photography")) {
+        promptAdditions.push("realistic authentic photography, 35mm lens, natural daylight, lifelike textures");
       }
       if (!promptText.toLowerCase().includes("no text")) {
-        promptAdditions.push("pure visual conceptual illustration, strictly no text, no words, no letters, no labels, no typography, clean render");
+        promptAdditions.push("strictly no text, no words, no letters, no labels, no typography, clean visual");
       }
       if (promptAdditions.length > 0) {
         promptText += `, ${promptAdditions.join(", ")}`;

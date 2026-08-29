@@ -1,11 +1,17 @@
 export async function register() {
   if (process.env.NEXT_RUNTIME === "nodejs") {
-    try {
-      const { initVideoTranscodingWorker } = await import("@/lib/services/video-transcoder");
-      initVideoTranscodingWorker();
-      console.log("🎬 Video transcoding BullMQ worker initialized.");
-    } catch (err) {
-      console.error("Failed to initialize video transcoding worker:", err);
+    // In production or default mode, transcoding runs in standalone server/transcoder-worker.
+    // Transcoding worker is only started in-process if explicitly enabled for single-process local dev.
+    if (process.env.ENABLE_INLINE_TRANSCODER === "true") {
+      try {
+        const { initVideoTranscodingWorker } = await import("@/lib/services/video-transcoder");
+        if (typeof initVideoTranscodingWorker === "function") {
+          initVideoTranscodingWorker();
+          console.log("🎬 Inline video transcoding BullMQ worker initialized.");
+        }
+      } catch (err) {
+        console.error("Failed to initialize video transcoding worker:", err);
+      }
     }
 
     try {
