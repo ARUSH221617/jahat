@@ -1,5 +1,4 @@
 import { z } from "zod";
-import sharp from "sharp";
 import { db } from "@/lib/db";
 import { s3Put } from "@/lib/s3-storage";
 
@@ -21,39 +20,6 @@ export interface GenerateImageOptions {
   background?: string;
   imageDetail?: string;
   outputFormat?: string;
-}
-
-/**
- * Enforces 16:9 aspect ratio on image buffer (1536x864) via sharp if ratio is not widescreen
- */
-async function enforce16by9(buffer: Buffer): Promise<Buffer> {
-  try {
-    const meta = await sharp(buffer).metadata();
-    if (!meta.width || !meta.height) return buffer;
-
-    const ratio = meta.width / meta.height;
-    // If already close to 16:9 (~1.777), return directly
-    if (Math.abs(ratio - 16 / 9) < 0.05) {
-      return buffer;
-    }
-
-    // Target width 1536, target height 864 (exact 16:9)
-    const targetWidth = 1536;
-    const targetHeight = 864;
-
-    const resized = await sharp(buffer)
-      .resize(targetWidth, targetHeight, {
-        fit: "cover",
-        position: "center",
-      })
-      .png({ quality: 90 })
-      .toBuffer();
-
-    return resized;
-  } catch (err) {
-    console.warn("[enforce16by9] Sharp 16:9 transformation error:", err);
-    return buffer;
-  }
 }
 
 async function extractAndPersistImageUrl(data: any): Promise<string | null> {
@@ -128,10 +94,9 @@ async function handleUrlOrBase64(value: string): Promise<string> {
       const fetchRes = await fetch(cleanVal, { signal: AbortSignal.timeout(10000) });
       if (fetchRes && fetchRes.ok && typeof fetchRes.arrayBuffer === "function") {
         const arrayBuf = await fetchRes.arrayBuffer();
-        const initialBuffer = Buffer.from(arrayBuf);
-        const processedBuffer = await enforce16by9(initialBuffer);
+        const buffer = Buffer.from(arrayBuf);
         const filename = `hero-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.png`;
-        const upload = await s3Put(filename, processedBuffer, { contentType: "image/png" });
+        const upload = await s3Put(filename, buffer, { contentType: "image/png" });
         if (upload?.url) return upload.url;
       }
     } catch (err) {
@@ -143,11 +108,10 @@ async function handleUrlOrBase64(value: string): Promise<string> {
   // If base64 data URI (data:image/png;base64,...)
   if (cleanVal.startsWith("data:image/")) {
     const base64Data = cleanVal.replace(/^data:image\/\w+;base64,/, "");
-    const initialBuffer = Buffer.from(base64Data, "base64");
+    const buffer = Buffer.from(base64Data, "base64");
     const filename = `hero-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.png`;
     try {
-      const processedBuffer = await enforce16by9(initialBuffer);
-      const upload = await s3Put(filename, processedBuffer, { contentType: "image/png" });
+      const upload = await s3Put(filename, buffer, { contentType: "image/png" });
       return upload.url;
     } catch (e) {
       console.warn("[generateImage] S3 upload of data URI failed, returning data URI:", e);
@@ -158,10 +122,9 @@ async function handleUrlOrBase64(value: string): Promise<string> {
   // If raw base64 string
   if (/^[A-Za-z0-9+/=]{32,}$/.test(cleanVal.replace(/\s+/g, ""))) {
     try {
-      const initialBuffer = Buffer.from(cleanVal, "base64");
-      const processedBuffer = await enforce16by9(initialBuffer);
+      const buffer = Buffer.from(cleanVal, "base64");
       const filename = `hero-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.png`;
-      const upload = await s3Put(filename, processedBuffer, { contentType: "image/png" });
+      const upload = await s3Put(filename, buffer, { contentType: "image/png" });
       return upload.url;
     } catch (e) {
       console.warn("[generateImage] S3 upload of raw base64 failed:", e);
@@ -251,17 +214,14 @@ export async function generateImage(optionsOrPrompt: string | GenerateImageOptio
     .replace(/^(?:Create a stunning|Write a prompt for|Generate an image for)[^\n]*\n+/gi, "")
     .trim();
 
-  const lowerPrompt = enhancedPrompt.toLowerCase();
-  const additions: string[] = [];
+  // Enforce strong 16:9 framing instructions inside the prompt itself for all image models
+  const strict16x9Prefix = "A panoramic ultra-wide horizontal 16:9 widescreen composition (aspect ratio 16:9, cinematic landscape 1920x1080 banner format). ";
+  const strictNoTextSuffix = ", 16:9 aspect ratio, wide horizontal canvas, ultra-wide view, strictly no square borders, strictly no text, no words, no letters, no labels, no typography, no watermarks, clean 3D render";
 
-  if (!lowerPrompt.includes("16:9") && !lowerPrompt.includes("widescreen") && !lowerPrompt.includes("aspect ratio") && !lowerPrompt.includes("landscape")) {
-    additions.push("16:9 widescreen aspect ratio, horizontal banner composition");
-  }
-  if (!lowerPrompt.includes("no text") && !lowerPrompt.includes("no typography")) {
-    additions.push("strictly no text, no words, no letters, no labels, no typography, no watermarks, pure clean visual 3D render");
-  }
-  if (additions.length > 0) {
-    enhancedPrompt += `, ${additions.join(", ")}`;
+  if (!enhancedPrompt.toLowerCase().includes("16:9")) {
+    enhancedPrompt = `${strict16x9Prefix}${enhancedPrompt}${strictNoTextSuffix}`;
+  } else {
+    enhancedPrompt = `${enhancedPrompt}, 16:9 aspect ratio widescreen horizontal landscape format, strictly no text`;
   }
 
   // 2. Get model routing config for image_gen
@@ -333,54 +293,17 @@ export async function generateImage(optionsOrPrompt: string | GenerateImageOptio
           "21:9",
         ];
         if (!allowedGeminiSizes.includes(effectiveSize)) {
-          if (
-            effectiveSize.includes("1792") ||
-            effectiveSize.includes("1536") ||
-            effectiveSize.includes("16:9") ||
-            effectiveSize.includes("widescreen") ||
-            effectiveSize.includes("landscape")
-          ) {
-            effectiveSize = "16:9";
-          } else if (
-            effectiveSize.includes("vertical") ||
-            effectiveSize.includes("portrait") ||
-            effectiveSize.includes("9:16")
-          ) {
-            effectiveSize = "9:16";
-          } else {
-            effectiveSize = "16:9";
-          }
+          effectiveSize = "16:9";
         }
       } else if (isGptImageModel || (isLiara && !isGeminiImageModel)) {
         // Liara & GPT Image models require one of: "auto", "1024x1024", "1536x1024", "1024x1536"
-        const allowedSizes = ["auto", "1024x1024", "1536x1024", "1024x1536"];
-        if (!allowedSizes.includes(effectiveSize)) {
-          // Map wide/landscape requests (e.g. 1792x1024) to 1536x1024, tall to 1024x1536, else 1024x1024
-          if (
-            effectiveSize.includes("1792") ||
-            effectiveSize.includes("1536") ||
-            effectiveSize.includes("16:9") ||
-            effectiveSize.includes("widescreen") ||
-            effectiveSize.includes("landscape")
-          ) {
-            effectiveSize = "1536x1024";
-          } else if (
-            effectiveSize.includes("vertical") ||
-            effectiveSize.includes("portrait") ||
-            effectiveSize.includes("9:16")
-          ) {
-            effectiveSize = "1024x1536";
-          } else {
-            effectiveSize = "1536x1024";
-          }
-        }
+        effectiveSize = "1536x1024";
       }
 
       // 1. Try 9Router / Liara / OpenAI /images/generations endpoint
       try {
         const url = `${baseUrl}/images/generations`;
 
-        // Payload adapted for Liara / OpenAI vs 9Router
         const payload: Record<string, any> = {
           model,
           prompt: enhancedPrompt,
@@ -409,10 +332,9 @@ export async function generateImage(optionsOrPrompt: string | GenerateImageOptio
         const contentType = response?.headers?.get ? (response.headers.get("content-type") || "") : "";
         if (response && response.ok && contentType.startsWith("image/")) {
           const arrayBuf = await response.arrayBuffer();
-          const initialBuffer = Buffer.from(arrayBuf);
-          const processedBuffer = await enforce16by9(initialBuffer);
+          const buffer = Buffer.from(arrayBuf);
           const filename = `hero-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.png`;
-          const upload = await s3Put(filename, processedBuffer, { contentType });
+          const upload = await s3Put(filename, buffer, { contentType });
           if (upload?.url) return upload.url;
         }
 
@@ -426,9 +348,7 @@ export async function generateImage(optionsOrPrompt: string | GenerateImageOptio
           // If standard OpenAI / Liara rejected extra fields, retry with minimal format and safe size
           const fallbackSize = isGeminiImageModel
             ? "16:9"
-            : isGptImageModel
-              ? "1536x1024"
-              : "1536x1024";
+            : "1536x1024";
           const retryRes = await fetch(url, {
             method: "POST",
             headers: {
