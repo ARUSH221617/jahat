@@ -20,6 +20,7 @@ import { runSemanticSeoAudit } from "./ai/blog/seo/semantic-evaluator";
 import { validateAndHealMdx } from "./ai/blog/mdx-validation/validator";
 import { getPlannerPerformanceFeedback } from "./ai/blog/performance/feedback";
 import { getEditorialDatasetExemplars } from "./ai/blog/mentions/topic-dataset";
+import { guardAndDeduplicateTitle } from "./ai/blog/title-guard";
 
 /**
  * Helper to fetch configured AI Output Language and build formatting directive
@@ -257,12 +258,31 @@ Output strictly as a JSON array of objects with keys: title, topic, primaryKeywo
     });
   }
 
+  // 5. Title Guard Agent: Screen and deduplicate generated titles against existing catalog & current batch
+  const guardedPlan: Array<{ title: string; topic: string; primaryKeyword: string }> = [];
+  const processedTitles: string[] = [];
+
+  for (const item of plan) {
+    const guarded = await guardAndDeduplicateTitle({
+      proposedTitle: item.title,
+      proposedTopic: item.topic,
+      primaryKeyword: item.primaryKeyword,
+      inMemoryTitles: processedTitles,
+    });
+    guardedPlan.push({
+      title: guarded.finalTitle,
+      topic: item.topic,
+      primaryKeyword: item.primaryKeyword,
+    });
+    processedTitles.push(guarded.finalTitle);
+  }
+
   const enableSearch = options.enableSearch !== false;
   const customPrompt = options.customPrompt?.trim() || null;
 
   await db.$transaction(
     scheduledDates.map((scheduledFor, index) => {
-      const item = plan[index] || plan[0];
+      const item = guardedPlan[index] || guardedPlan[0];
       return db.scheduledPost.create({
         data: {
           title: item.title,
