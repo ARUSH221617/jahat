@@ -20,7 +20,7 @@ import { runSemanticSeoAudit } from "./ai/blog/seo/semantic-evaluator";
 import { validateAndHealMdx } from "./ai/blog/mdx-validation/validator";
 import { getPlannerPerformanceFeedback } from "./ai/blog/performance/feedback";
 import { getEditorialDatasetExemplars } from "./ai/blog/mentions/topic-dataset";
-import { guardAndDeduplicateTitle } from "./ai/blog/title-guard";
+import { executeTitleGuard } from "./ai/blog/title-guard";
 
 /**
  * Helper to fetch configured AI Output Language and build formatting directive
@@ -258,31 +258,13 @@ Output strictly as a JSON array of objects with keys: title, topic, primaryKeywo
     });
   }
 
-  // 5. Title Guard Agent: Screen and deduplicate generated titles against existing catalog & current batch
-  const guardedPlan: Array<{ title: string; topic: string; primaryKeyword: string }> = [];
-  const processedTitles: string[] = [];
-
-  for (const item of plan) {
-    const guarded = await guardAndDeduplicateTitle({
-      proposedTitle: item.title,
-      proposedTopic: item.topic,
-      primaryKeyword: item.primaryKeyword,
-      inMemoryTitles: processedTitles,
-    });
-    guardedPlan.push({
-      title: guarded.finalTitle,
-      topic: item.topic,
-      primaryKeyword: item.primaryKeyword,
-    });
-    processedTitles.push(guarded.finalTitle);
-  }
-
+  // 5. Initial plan creation into scheduled posts
   const enableSearch = options.enableSearch !== false;
   const customPrompt = options.customPrompt?.trim() || null;
 
   await db.$transaction(
     scheduledDates.map((scheduledFor, index) => {
-      const item = guardedPlan[index] || guardedPlan[0];
+      const item = plan[index] || plan[0];
       return db.scheduledPost.create({
         data: {
           title: item.title,
@@ -440,6 +422,45 @@ export async function publishScheduledPost(
   try {
     const langInfo = await getAiOutputLanguageInfo();
     const isPersian = langInfo.langCode === "fa";
+
+    // Step 0: Title Collision Guard Agent Gate
+    const titleGuardResult = await executeWorkflowStep({
+      runId,
+      stepKey: "title_guard",
+      input: {
+        title: post.title,
+        topic: post.topic,
+        primaryKeyword: post.primaryKeyword,
+        scheduledPostId: postId,
+      },
+      fn: async (context, input) => executeTitleGuard(context, input),
+      forceRerun: options?.forceRerun,
+    });
+
+    if (titleGuardResult.decision === "STOP_FOR_APPROVAL") {
+      // Pause pipeline and notify admin for review/approval
+      await db.scheduledPost.update({
+        where: { id: postId },
+        data: { status: "WAITING_APPROVAL" },
+      });
+
+      await completeRun(runId, "WAITING_REVIEW", {
+        title: post.title,
+        conflictReason: titleGuardResult.reason,
+        conflictingTitle: titleGuardResult.conflictingTitle,
+        suggestedAlternativeTitle: titleGuardResult.suggestedAlternativeTitle,
+        requiresTitleApproval: true,
+      });
+
+      return {
+        postId,
+        status: "WAITING_APPROVAL",
+        runId,
+        reason: titleGuardResult.reason,
+        conflictingTitle: titleGuardResult.conflictingTitle,
+        suggestedAlternativeTitle: titleGuardResult.suggestedAlternativeTitle,
+      };
+    }
 
     // Step 1: Search Intent Analysis (PRD §16)
     const intentResult = await executeWorkflowStep({

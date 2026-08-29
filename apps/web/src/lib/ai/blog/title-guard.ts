@@ -1,7 +1,10 @@
 import { db } from "@/lib/db";
-import { runBlogTask } from "@/lib/ai/task-router";
+import { runBlogTaskWithMetrics } from "@/lib/ai/task-router";
+import { WorkflowContext } from "../orchestrator/context";
+import { StepResult } from "../orchestrator/step-contract";
 
-export interface TitleGuardResult {
+export interface TitleGuardStepResult {
+  decision: "ALLOW" | "STOP_FOR_APPROVAL" | "AUTOFOUND_UNIQUE";
   isUnique: boolean;
   similarityScore: number;
   conflictingTitle?: string;
@@ -18,160 +21,12 @@ export function normalizeTitle(title: string): string {
   return title
     .trim()
     .toLowerCase()
-    .replace(/[‌\s]+/g, " ") // replace zero-width non-joiner and multi-spaces with single space
+    .replace(/[‌\s]+/g, " ")
     .replace(/[؟?.,!،؛:«»"']/g, "")
     .replace(/ي/g, "ی")
     .replace(/ك/g, "ک")
     .replace(/[۰-۹]/g, (d) => "0123456789"["۰۱۲۳۴۵۶۷۸۹".indexOf(d)])
     .trim();
-}
-
-/**
- * Guard Agent: Validates newly generated titles against:
- * 1. Published posts in Post table
- * 2. Queued / pending posts in ScheduledPost table
- * 3. In-batch generated sibling titles
- *
- * If duplicate or too similar, automatically uses LLM Guard to rewrite/differentiate.
- */
-export async function guardAndDeduplicateTitle(params: {
-  proposedTitle: string;
-  proposedTopic?: string;
-  primaryKeyword?: string;
-  inMemoryTitles?: string[];
-  excludeScheduledPostId?: string;
-  excludePostId?: string;
-}): Promise<{
-  finalTitle: string;
-  wasModified: boolean;
-  guardReport: TitleGuardResult;
-}> {
-  const {
-    proposedTitle,
-    proposedTopic = "",
-    primaryKeyword = "",
-    inMemoryTitles = [],
-    excludeScheduledPostId,
-    excludePostId,
-  } = params;
-
-  const normalizedProposed = normalizeTitle(proposedTitle);
-
-  // 1. Fetch existing catalog from DB
-  const [existingPosts, existingScheduled] = await Promise.all([
-    db.post.findMany({
-      where: excludePostId ? { id: { not: excludePostId } } : undefined,
-      select: { id: true, title: true },
-      take: 200,
-      orderBy: { createdAt: "desc" },
-    }),
-    db.scheduledPost.findMany({
-      where: {
-        ...(excludeScheduledPostId ? { id: { not: excludeScheduledPostId } } : {}),
-        status: { in: ["PENDING", "GENERATING", "WAITING_APPROVAL"] },
-      },
-      select: { id: true, title: true },
-      take: 200,
-      orderBy: { createdAt: "desc" },
-    }),
-  ]);
-
-  const allExisting = [
-    ...existingPosts.map((p) => ({ id: p.id, title: p.title, type: "POST" as const })),
-    ...existingScheduled.map((s) => ({ id: s.id, title: s.title, type: "SCHEDULED" as const })),
-    ...inMemoryTitles.map((t, idx) => ({ id: `mem_${idx}`, title: t, type: "BATCH" as const })),
-  ];
-
-  // 2. Fast Exact or Substring match
-  const exactConflict = allExisting.find((item) => {
-    const norm = normalizeTitle(item.title);
-    if (!norm) return false;
-    return norm === normalizedProposed;
-  });
-
-  // 3. If exact duplicate or close match detected, invoke Guard Agent to synthesize unique angle
-  const recentCatalogTitles = allExisting.slice(0, 50).map((i) => i.title);
-
-  if (exactConflict || recentCatalogTitles.some((t) => hasHighOverlap(proposedTitle, t))) {
-    const conflictTitle = exactConflict?.title || recentCatalogTitles.find((t) => hasHighOverlap(proposedTitle, t))!;
-
-    const guardPrompt = `You are a Title Guard & SEO Anti-Duplicate Agent.
-A proposed blog title conflicts with an existing or already planned title in our catalog.
-
-Proposed Title: "${proposedTitle}"
-Conflicting Existing Title: "${conflictTitle}"
-Topic / Niche: ${proposedTopic}
-Primary Keyword: ${primaryKeyword}
-
-Existing Catalog Samples:
-${recentCatalogTitles.slice(0, 15).map((t) => `- "${t}"`).join("\n")}
-
-TASK:
-1. Identify the duplicate search intent or title similarity.
-2. Formulate a NEW, DISTINCT, high-CTR, fresh alternative title in Persian (or the prompt's native language) that:
-   - Targets a unique angle, practical application, comparison, deep-dive, or distinct workflow.
-   - Retains the primary keyword / core topic value.
-   - Is 100% unique from all existing catalog titles.
-
-Output strictly as a JSON object:
-{
-  "isUnique": false,
-  "similarityScore": 0.85,
-  "conflictingTitle": "${conflictTitle}",
-  "reason": "عنوان پیشنهادی مشابهت بسیار بالایی با مقالات موجود در کاتالوگ دارد.",
-  "suggestedAlternativeTitle": "عنوان بازنویسی شده جذاب و کاملاً جدید"
-}`;
-
-    try {
-      const result = await runBlogTask("planner", guardPrompt);
-      const jsonMatch = result.match(/\{[\s\S]*\}/);
-      if (jsonMatch) {
-        const parsed = JSON.parse(jsonMatch[0]);
-        if (parsed?.suggestedAlternativeTitle && parsed.suggestedAlternativeTitle !== proposedTitle) {
-          return {
-            finalTitle: parsed.suggestedAlternativeTitle.trim().replace(/^["']|["']$/g, ""),
-            wasModified: true,
-            guardReport: {
-              isUnique: false,
-              similarityScore: parsed.similarityScore || 0.9,
-              conflictingTitle: conflictTitle,
-              conflictingPostId: exactConflict?.id,
-              suggestedAlternativeTitle: parsed.suggestedAlternativeTitle,
-              reason: parsed.reason || "بازنویسی هوشمند توسط ایجنت گارد به دلیل تکراری بودن",
-            },
-          };
-        }
-      }
-    } catch (e) {
-      console.error("[TITLE_GUARD_AGENT_ERROR]", e);
-    }
-
-    // Fallback deterministic angle suffix
-    const fallbackTitle = `${proposedTitle} (راهنمای جامع و کاربردی)`;
-    return {
-      finalTitle: fallbackTitle,
-      wasModified: true,
-      guardReport: {
-        isUnique: false,
-        similarityScore: 0.95,
-        conflictingTitle: conflictTitle,
-        conflictingPostId: exactConflict?.id,
-        suggestedAlternativeTitle: fallbackTitle,
-        reason: "عنوان تکراری با پسوند تمایز اصلاح شد.",
-      },
-    };
-  }
-
-  // Title is unique
-  return {
-    finalTitle: proposedTitle,
-    wasModified: false,
-    guardReport: {
-      isUnique: true,
-      similarityScore: 0,
-      reason: "عنوان کاملاً جدید و بدون تکرار است.",
-    },
-  };
 }
 
 /**
@@ -190,5 +45,146 @@ function hasHighOverlap(a: string, b: string): boolean {
 
   const union = tokensA.size + tokensB.size - intersection;
   const score = intersection / union;
-  return score >= 0.7;
+  return score >= 0.65;
+}
+
+/**
+ * Title Guard Agent Workflow Step:
+ * Inspects proposed title against existing published and scheduled posts.
+ * If collision is detected, flags the task as STOP_FOR_APPROVAL to request human admin intervention.
+ */
+export async function executeTitleGuard(
+  context: WorkflowContext,
+  input: {
+    title: string;
+    topic: string;
+    primaryKeyword: string;
+    scheduledPostId?: string;
+    postId?: string;
+  }
+): Promise<StepResult<TitleGuardStepResult>> {
+  await context.emitProgress(15, "بررسی تعارض و تکرار عنوان با مقالات موجود...");
+
+  const normalizedProposed = normalizeTitle(input.title);
+
+  const [existingPosts, existingScheduled] = await Promise.all([
+    db.post.findMany({
+      where: input.postId ? { id: { not: input.postId } } : undefined,
+      select: { id: true, title: true, slug: true },
+      take: 250,
+      orderBy: { createdAt: "desc" },
+    }),
+    db.scheduledPost.findMany({
+      where: {
+        ...(input.scheduledPostId ? { id: { not: input.scheduledPostId } } : {}),
+        status: { in: ["PENDING", "GENERATING", "WAITING_APPROVAL"] },
+      },
+      select: { id: true, title: true },
+      take: 250,
+      orderBy: { createdAt: "desc" },
+    }),
+  ]);
+
+  const allExisting = [
+    ...existingPosts.map((p) => ({ id: p.id, title: p.title, type: "POST" as const })),
+    ...existingScheduled.map((s) => ({ id: s.id, title: s.title, type: "SCHEDULED" as const })),
+  ];
+
+  if (allExisting.length === 0) {
+    await context.emitProgress(100, "بدون تکرار — عنوان منحصر به فرد است.");
+    return {
+      output: {
+        decision: "ALLOW",
+        isUnique: true,
+        similarityScore: 0,
+        reason: "هیچ مقاله مشابهی در پایگاه داده وجود ندارد.",
+      },
+    };
+  }
+
+  // Exact or near collision check
+  const exactConflict = allExisting.find((item) => {
+    const norm = normalizeTitle(item.title);
+    return norm && norm === normalizedProposed;
+  });
+
+  const overlapConflict = !exactConflict
+    ? allExisting.find((item) => hasHighOverlap(input.title, item.title))
+    : undefined;
+
+  const conflict = exactConflict || overlapConflict;
+
+  if (conflict) {
+    await context.emitProgress(60, `تعارض عنوان شناسایی شد: «${conflict.title}». فراخوانی ایجنت هوشمند...`);
+
+    const prompt = `You are a Title Collision & SEO Cannibalization Guard Agent for an educational platform.
+A new blog post title collides with an existing or queued title.
+
+Proposed Title: "${input.title}"
+Conflicting Item: "${conflict.title}"
+Topic: ${input.topic}
+Primary Keyword: ${input.primaryKeyword}
+
+TASK:
+1. Formulate a compelling, distinctive alternative title in Persian that differentiates the article completely.
+2. Provide a reason why human admin review is advised.
+
+Return strictly JSON:
+{
+  "isUnique": false,
+  "similarityScore": 0.88,
+  "reason": "عنوان مقاله با «${conflict.title}» هم‌پوشانی بالایی دارد و نیازمند تایید ادمین برای ادامه یا تغییر زاویه دید است.",
+  "suggestedAlternativeTitle": "عنوان پیشنهادی جدید"
+}`;
+
+    const result = await runBlogTaskWithMetrics({
+      task: "cannibalization",
+      prompt,
+      runContext: { runId: context.runId, stepKey: context.stepKey },
+    });
+
+    let parsed: any = {};
+    try {
+      const match = result.content.match(/\{[\s\S]*\}/);
+      if (match) parsed = JSON.parse(match[0]);
+    } catch (e) {}
+
+    const guardOutput: TitleGuardStepResult = {
+      decision: "STOP_FOR_APPROVAL",
+      isUnique: false,
+      similarityScore: parsed.similarityScore || 0.9,
+      conflictingTitle: conflict.title,
+      conflictingPostId: conflict.id,
+      suggestedAlternativeTitle: parsed.suggestedAlternativeTitle || `${input.title} (راهنمای جامع)`,
+      reason:
+        parsed.reason ||
+        `عنوان با مقاله موجود «${conflict.title}» تداخل دارد. نیازمند تایید یا رد توسط مدیر.`,
+    };
+
+    await context.emitProgress(
+      100,
+      `⚠️ توقف فرایند: عنوان تکراری تشخیص داده شد. منتظر تایید یا رد مدیر.`
+    );
+
+    return {
+      output: guardOutput,
+      metrics: {
+        model: result.model,
+        inputTokens: result.inputTokens,
+        outputTokens: result.outputTokens,
+        cost: result.cost,
+      },
+    };
+  }
+
+  await context.emitProgress(100, "عنوان کاملاً جدید است — ادامه فرایند بلامانع است.");
+
+  return {
+    output: {
+      decision: "ALLOW",
+      isUnique: true,
+      similarityScore: 0,
+      reason: "بدون هیچ‌گونه تعارض با عناوین منتشرشده و برنامه‌ریزی‌شده.",
+    },
+  };
 }

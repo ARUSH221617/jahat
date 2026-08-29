@@ -549,6 +549,51 @@ export default function WorkflowRunDetailPage({
             </div>
           </div>
 
+          {/* Title Collision Warning & Decision Banner */}
+          {(run as any).metadata?.requiresTitleApproval && (
+            <div className="mt-6 p-5 rounded-[22px] border border-amber-500/40 bg-amber-500/10 space-y-4">
+              <div className="flex items-start gap-3.5">
+                <div className="p-2.5 rounded-[14px] bg-amber-500/20 text-amber-500 shrink-0 mt-0.5">
+                  <AlertCircle className="w-5 h-5" />
+                </div>
+                <div className="space-y-1">
+                  <h3 className="text-sm font-bold text-foreground">
+                    توقف فرایند توسط ایجنت گارد عنوان (Title Collision Guard)
+                  </h3>
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    {(run as any).metadata?.conflictReason || "این عنوان با مقاله دیگری در پایگاه داده یا صف تکراری است."}
+                  </p>
+                  {(run as any).metadata?.suggestedAlternativeTitle && (
+                    <div className="pt-2">
+                      <span className="text-xs font-bold text-foreground block mb-1">عنوان پیشنهادی جایگزین:</span>
+                      <span className="text-xs font-mono font-bold px-3 py-1 bg-background/80 border border-border/80 rounded-full text-foreground inline-block">
+                        {(run as any).metadata?.suggestedAlternativeTitle}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-3 pt-2 border-t border-amber-500/20">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleCancel}
+                  className="text-xs rounded-[16px] text-rose-500 hover:bg-rose-500/10 border-rose-500/30"
+                >
+                  رد و لغو این مقاله (Deny)
+                </Button>
+                <Button
+                  size="sm"
+                  onClick={handleRetry}
+                  className="text-xs rounded-[16px] bg-amber-600 hover:bg-amber-700 text-white font-bold"
+                >
+                  تایید و ادامه با عنوان فعلی / جایگزین (Approve & Continue)
+                </Button>
+              </div>
+            </div>
+          )}
+
           <div className="mt-6">
             <Progress value={run.progressPercent} className="h-2.5 bg-muted/60" />
           </div>
