@@ -93,6 +93,8 @@ model User {
   inVideoAnswers       UserInVideoAnswer[]
   videoComments        VideoComment[]
   examSubmissions      ExamSubmission[]
+  userRoadmaps         UserRoadmap[]
+  userNodeProgress     UserNodeProgress[]
 }
 
 model Otp {
@@ -146,6 +148,7 @@ model Course {
   chapters         CourseChapter[]
   certificates     Certificate[]
   exams            Exam[]
+  roadmap          Roadmap?
 }
 
 model Book {
@@ -447,6 +450,7 @@ model CourseChapter {
   courseId    String
   course      Course         @relation(fields: [courseId], references: [id], onDelete: Cascade)
   lessons     CourseLesson[]
+  roadmapNodes RoadmapNode[]
 }
 
 model CourseLesson {
@@ -467,6 +471,7 @@ model CourseLesson {
   videoChapters    VideoChapter[]
   inVideoQuizzes   InVideoQuiz[]
   videoComments    VideoComment[]
+  roadmapNodes     RoadmapNode[]
 }
 
 model MediaAsset {
@@ -938,6 +943,7 @@ model Exam {
   course      Course           @relation(fields: [courseId], references: [id], onDelete: Cascade)
   questions   ExamQuestion[]
   submissions ExamSubmission[]
+  roadmapNodes RoadmapNode[]
 
   @@index([courseId])
 }
@@ -1008,5 +1014,111 @@ model QuestionAnswer {
   @@unique([submissionId, questionId])
   @@index([submissionId])
   @@index([questionId])
+}
+
+// ==========================================
+// Course Roadmap Architecture Models
+// ==========================================
+
+enum RoadmapNodeType {
+  VIDEO_LESSON
+  READING_LESSON
+  MINI_EXAM
+  BOSS_BATTLE
+  FINAL_EXAM
+  CONSULTATION
+  TASK
+}
+
+enum NodeUnlockType {
+  PREVIOUS_COMPLETED  // اتمام نود قبلی
+  MIN_SCORE           // کسب حداقل نمره
+  STARS_COUNT         // کسب حداقل ستاره
+  MANUAL_BY_ADMIN     // بازگشایی دستی توسط مربی
+}
+
+model Roadmap {
+  id           String          @id @default(cuid())
+  courseId     String          @unique // هر دوره یک نقشه راه اصلی دارد
+  title        String
+  description  String?
+  gradeId      String?
+  isPublished  Boolean         @default(false)
+  canvasConfig Json?           // موقعیت دوربین، زوم و متادیتای رندر بوم
+  course       Course          @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  nodes        RoadmapNode[]
+  userRoadmaps UserRoadmap[]
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+
+  @@index([courseId])
+}
+
+model RoadmapNode {
+  id             String          @id @default(cuid())
+  roadmapId      String
+  chapterId      String?
+  lessonId       String?
+  examId         String?
+  title          String
+  description    String?
+  type           RoadmapNodeType @default(VIDEO_LESSON)
+  order          Int             @default(0)
+  positionX      Float           @default(0.0) // موقعیت X روی بوم
+  positionY      Float           @default(0.0) // موقعیت Y روی بوم
+  xpReward       Int             @default(50)
+  gemsReward     Int             @default(5)
+  isRequired     Boolean         @default(true)
+  unlockType     NodeUnlockType  @default(PREVIOUS_COMPLETED)
+  unlockScore    Float?          // در صورت نیاز به حداقل نمره قبولی
+  requiredNodeId String?         // شناسه گره پیش‌نیاز مستقیم
+  requiredNode   RoadmapNode?    @relation("NodeHierarchy", fields: [requiredNodeId], references: [id], onDelete: SetNull)
+  dependentNodes RoadmapNode[]   @relation("NodeHierarchy")
+  config         Json?           // تنظیمات اضافی، انیمیشن کاراکتر، آیکون و بج
+  roadmap        Roadmap         @relation(fields: [roadmapId], references: [id], onDelete: Cascade)
+  chapter        CourseChapter?  @relation(fields: [chapterId], references: [id], onDelete: SetNull)
+  lesson         CourseLesson?   @relation(fields: [lessonId], references: [id], onDelete: SetNull)
+  exam           Exam?           @relation(fields: [examId], references: [id], onDelete: SetNull)
+  userProgress   UserNodeProgress[]
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  @@index([roadmapId, order])
+  @@index([requiredNodeId])
+}
+
+model UserRoadmap {
+  id           String             @id @default(cuid())
+  userId       String
+  roadmapId    String
+  status       String             @default("IN_PROGRESS") // IN_PROGRESS, COMPLETED
+  currentOrder Int                @default(1)
+  user         User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  roadmap      Roadmap            @relation(fields: [roadmapId], references: [id], onDelete: Cascade)
+  nodeProgress UserNodeProgress[]
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+
+  @@unique([userId, roadmapId])
+}
+
+model UserNodeProgress {
+  id            String       @id @default(cuid())
+  userRoadmapId String
+  nodeId        String
+  userId        String
+  status        String       @default("LOCKED") // LOCKED, AVAILABLE, IN_PROGRESS, COMPLETED, FAILED
+  score         Float?
+  stars         Int          @default(0) // ۰ تا ۳ ستاره
+  attempts      Int          @default(0)
+  completedAt   DateTime?
+  userRoadmap   UserRoadmap  @relation(fields: [userRoadmapId], references: [id], onDelete: Cascade)
+  node          RoadmapNode  @relation(fields: [nodeId], references: [id], onDelete: Cascade)
+  user          User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  @@unique([userRoadmapId, nodeId])
+  @@index([userId, status])
 }
 

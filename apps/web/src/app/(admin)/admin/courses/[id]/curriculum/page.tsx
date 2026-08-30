@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { CurriculumBuilder, CurriculumChapter } from "@/components/admin/curriculum-builder";
 import { Button } from "@/components/ui/admin/button";
 import { Badge } from "@/components/ui/admin/badge";
-import { ArrowRight, GraduationCap, Edit, ExternalLink } from "lucide-react";
+import { ArrowRight, GraduationCap, Edit, ExternalLink, MapPin } from "lucide-react";
 import Link from "next/link";
 import { toast } from "sonner";
 
@@ -81,6 +81,13 @@ export default function CourseCurriculumPage({ params }: CourseCurriculumPagePro
         </div>
 
         <div className="flex items-center gap-2">
+          <Link
+            href={`/admin/courses/${id}/roadmap`}
+            className="inline-flex items-center gap-1 text-xs border border-primary/40 bg-primary/5 text-primary rounded-lg px-3 py-2 hover:bg-primary/10 font-medium transition-colors"
+          >
+            <MapPin className="w-4 h-4" />
+            سازنده بصری نقشه راه
+          </Link>
           <Link
             href={`/admin/courses/${id}/edit`}
             className="inline-flex items-center gap-1 text-xs border rounded-lg px-3 py-2 hover:bg-muted font-medium transition-colors"

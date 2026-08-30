@@ -12,7 +12,7 @@ import {
   DropdownMenuTrigger,
   DropdownMenuSeparator,
 } from "@/components/ui/admin/dropdown-menu";
-import { MoreHorizontal, Edit, Trash2, BookOpen, Layers } from "lucide-react";
+import { MoreHorizontal, Edit, Trash2, BookOpen, Layers, MapPin } from "lucide-react";
 import React from "react";
 import Link from "next/link";
 
@@ -251,8 +251,14 @@ export default function CoursesTable({ initialData, onEdit, onDelete }: CoursesT
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   <DropdownMenuItem asChild>
+                    <Link href={`/admin/courses/${course.id}/roadmap`}>
+                      <MapPin className="h-4 w-4 ml-2 text-primary" />
+                      نقشه راه بصری (Roadmap)
+                    </Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem asChild>
                     <Link href={`/admin/courses/${course.id}/curriculum`}>
-                      <Layers className="h-4 w-4 ml-2 text-primary" />
+                      <Layers className="h-4 w-4 ml-2 text-muted-foreground" />
                       مدیریت سرفصل‌ها و جلسات
                     </Link>
                   </DropdownMenuItem>
