@@ -23,11 +23,22 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  const token = await getToken({
+  const secret = process.env.AUTH_SECRET || process.env.JWT_SECRET || process.env.NEXTAUTH_SECRET;
+
+  // Try both secureCookie true and false to ensure we find the cookie regardless of protocol or environment
+  let token = await getToken({
     req: request,
-    secret: process.env.JWT_SECRET,
-    secureCookie: !isDevelopmentEnvironment,
+    secret,
+    secureCookie: true,
   });
+
+  if (!token) {
+    token = await getToken({
+      req: request,
+      secret,
+      secureCookie: false,
+    });
+  }
 
   const isGuest = token?.mobile
     ? guestRegex.test(token.mobile as string)

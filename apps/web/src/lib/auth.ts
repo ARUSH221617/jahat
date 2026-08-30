@@ -14,7 +14,7 @@ export const {
   trustHost: true,
   adapter: PrismaAdapter(db),
   session: { strategy: "jwt", maxAge: 24 * 60 * 60 },
-  secret: process.env.JWT_SECRET,
+  secret: process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET || process.env.JWT_SECRET,
   callbacks: {
     ...authConfig.callbacks,
 

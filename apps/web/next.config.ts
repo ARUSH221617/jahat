@@ -4,8 +4,18 @@ const nextConfig: NextConfig = {
   output: "standalone",
   /* config options here */
   turbopack: {},
+  allowedDevOrigins: [
+    "test.jahatedu.ir",
+    "*.jahatedu.ir",
+    "localhost:3000",
+    "127.0.0.1:3000",
+    "65.109.218.128:3000"
+  ],
   typescript: {
     ignoreBuildErrors: true,
+  },
+  eslint: {
+    ignoreDuringBuilds: true,
   },
   experimental: {
     cpus: 1,

@@ -27,6 +27,45 @@ enum VideoStatus {
   FAILED
 }
 
+enum ExamType {
+  MINI_EXAM
+  CHAPTER_EXAM
+  BOSS_BATTLE
+  FINAL_EXAM
+}
+
+enum ExamDifficulty {
+  EASY
+  MEDIUM
+  HARD
+}
+
+enum PredefinedBossType {
+  MATH_GOLEM
+  SHADOW_ALGEBRA
+  VECTOR_DRAGON
+  CHRONO_TITAN
+  LOGIC_BEAST
+}
+
+enum QuestionType {
+  TRUE_FALSE
+  MULTIPLE_CHOICE
+  SHORT_ANSWER
+  DESCRIPTIVE
+}
+
+enum SubmissionType {
+  IN_APP_INPUT
+  PAPER_UPLOAD
+}
+
+enum SubmissionStatus {
+  PENDING_REVIEW
+  AUTO_GRADED
+  GRADED
+}
+
 model User {
   id                   String              @id @default(cuid())
   name                 String?
@@ -53,6 +92,7 @@ model User {
   lessonProgress       LessonProgress[]
   inVideoAnswers       UserInVideoAnswer[]
   videoComments        VideoComment[]
+  examSubmissions      ExamSubmission[]
 }
 
 model Otp {
@@ -105,6 +145,7 @@ model Course {
   product          Product          @relation(fields: [productId], references: [id], onDelete: Cascade)
   chapters         CourseChapter[]
   certificates     Certificate[]
+  exams            Exam[]
 }
 
 model Book {
@@ -877,3 +918,95 @@ model VideoComment {
 
   @@index([lessonId, timestampSec])
 }
+
+model Exam {
+  id           String              @id @default(cuid())
+  courseId     String
+  title        String
+  description  String?
+  type         ExamType            @default(CHAPTER_EXAM)
+  difficulty   ExamDifficulty      @default(MEDIUM)
+  isRandomDiff Boolean             @default(false)
+  bossType     PredefinedBossType?
+  isRandomBoss Boolean             @default(false)
+  durationMin  Int                 @default(30)
+  passScore    Float               @default(50.0)
+  xpReward     Int                 @default(100)
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+
+  course      Course           @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  questions   ExamQuestion[]
+  submissions ExamSubmission[]
+
+  @@index([courseId])
+}
+
+model ExamQuestion {
+  id              String         @id @default(cuid())
+  examId          String
+  skillCategoryId String?
+  questionText    String
+  mediaUrl        String?
+  type            QuestionType   @default(MULTIPLE_CHOICE)
+  submissionType  SubmissionType @default(IN_APP_INPUT)
+  options         Json? // Array of strings or { id: string, text: string } for options
+  correctAnswer   String?
+  rubric          String?
+  score           Float          @default(1.0)
+  damagePoints    Int            @default(20)
+  order           Int            @default(0)
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  exam    Exam             @relation(fields: [examId], references: [id], onDelete: Cascade)
+  answers QuestionAnswer[]
+
+  @@index([examId])
+}
+
+model ExamSubmission {
+  id           String              @id @default(cuid())
+  examId       String
+  userId       String
+  assignedBoss PredefinedBossType?
+  assignedDiff ExamDifficulty?
+  totalScore   Float               @default(0)
+  isPassed     Boolean             @default(false)
+  bossDefeated Boolean             @default(false)
+  status       SubmissionStatus    @default(PENDING_REVIEW)
+  feedback     String?
+  startedAt    DateTime            @default(now())
+  submittedAt  DateTime?
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+
+  exam    Exam             @relation(fields: [examId], references: [id], onDelete: Cascade)
+  user    User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  answers QuestionAnswer[]
+
+  @@index([examId])
+  @@index([userId])
+  @@index([status])
+}
+
+model QuestionAnswer {
+  id             String         @id @default(cuid())
+  submissionId   String
+  questionId     String
+  answerText     String?
+  selectedOption String?
+  uploadedFileUrl String?
+  scoreAwarded   Float          @default(0)
+  isCorrect      Boolean?
+  instructorNote String?
+  createdAt      DateTime       @default(now())
+
+  submission ExamSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  question   ExamQuestion   @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([submissionId, questionId])
+  @@index([submissionId])
+  @@index([questionId])
+}
+

@@ -32,6 +32,7 @@ import {
   CreditCard,
   ShieldCheck,
   Sparkles,
+  FileCheck2,
 } from "lucide-react";
 import {
   Tooltip,
@@ -113,6 +114,13 @@ export function Sidebar({ className, isCollapsed = false, toggleCollapse }: Side
           href: "/admin/content-categories",
           active: pathname.startsWith("/admin/content-categories"),
           perm: "contentCategories.access",
+        },
+        {
+          label: "آزمون‌ها و تصحیح برگه",
+          icon: FileCheck2,
+          href: "/admin/exams",
+          active: pathname.startsWith("/admin/exams"),
+          perm: "courses.access",
         },
         {
           label: "وبلاگ و مقالات",

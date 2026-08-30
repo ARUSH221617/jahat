@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "@/app/globals.css";
 import "katex/dist/katex.min.css";
 import { Toaster } from "@/components/ui/admin/toaster";
@@ -8,6 +8,12 @@ import { SessionProvider } from "next-auth/react";
 import { SessionMonitor } from "@/components/auth/session-monitor";
 import { AdminTopLoader } from "@/components/admin/admin-top-loader";
 import { Suspense } from "react";
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 5,
+};
 
 export const metadata: Metadata = {
   title: "Jahat - Educational Institute",
