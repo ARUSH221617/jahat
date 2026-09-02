@@ -19,12 +19,17 @@ if (process.env.NODE_ENV !== "production") {
 }
 
 redis.on("error", (err) => {
-  console.warn("Redis client error:", err?.message || err);
+  // Silent in build time if disconnected
+  if (process.env.NEXT_PHASE !== "phase-production-build") {
+    console.warn("Redis client error:", err?.message || err);
+  }
 });
 
-if (!redis.isOpen) {
+if (!redis.isOpen && process.env.NEXT_PHASE !== "phase-production-build") {
   redis.connect().catch((err) => {
-    console.error("Redis connection error:", err?.message || err);
+    if (process.env.NEXT_PHASE !== "phase-production-build") {
+      console.error("Redis connection error:", err?.message || err);
+    }
   });
 }
 
@@ -54,4 +59,9 @@ export const getBullMqConnection = (customUrl?: string): ConnectionOptions => {
   }
 };
 
-export const bullMqConnection = getBullMqConnection();
+export const bullMqConnection = {
+  ...getBullMqConnection(),
+  maxRetriesPerRequest: null,
+  enableReadyCheck: false,
+  lazyConnect: true,
+};

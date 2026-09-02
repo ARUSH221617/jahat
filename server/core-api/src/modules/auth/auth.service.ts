@@ -42,10 +42,10 @@ export class AuthService {
   }
 
   static async sendTelegramOtp(telegramId: string, otp: number, config: TelegramConfig = {}) {
-    const botToken =
-      config.botToken ||
-      process.env.TELEGRAM_BOT_TOKEN ||
-      '8835311057:AAFcMmLgU6cZXvyrDxXPKXLEE2EsVQhzXTQ';
+    const botToken = config.botToken || process.env.TELEGRAM_BOT_TOKEN;
+    if (!botToken) {
+      throw new Error('TELEGRAM_BOT_TOKEN environment variable is required');
+    }
 
     if (!botToken || !telegramId) {
       return { success: false, message: 'Telegram credentials or user chat id missing' };

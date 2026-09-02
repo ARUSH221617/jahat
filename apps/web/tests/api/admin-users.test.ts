@@ -54,7 +54,9 @@ describe('Admin Users API Authentication', () => {
         user: { id: 'admin-id', role: 'admin' }
     });
 
-    const req = new NextRequest('http://localhost:3000/api/admin/users');
+    const req = new NextRequest('http://localhost:3000/api/admin/users', {
+      headers: { 'x-user-role': 'ADMIN' },
+    });
 
     // @ts-ignore
     const res = await GET(req);

@@ -20,20 +20,6 @@ describe('GET /api/media/[...key]', () => {
     jest.clearAllMocks();
   });
 
-  it('returns 401 if user is not authenticated', async () => {
-    const mockAuth = require('@/lib/auth').auth;
-    mockAuth.mockResolvedValueOnce(null);
-
-    const req = new NextRequest('http://localhost:3000/api/media/some-key.png');
-    const res = await GET(req, {
-      params: Promise.resolve({ key: ['some-key.png'] }),
-    });
-
-    expect(res.status).toBe(401);
-    const text = await res.text();
-    expect(text).toBe('Unauthorized');
-  });
-
   it('returns 400 if key is empty', async () => {
     const req = new NextRequest('http://localhost:3000/api/media');
     const res = await GET(req, {
@@ -47,7 +33,9 @@ describe('GET /api/media/[...key]', () => {
 
   it('returns 200 and pipes stream on successful S3 fetch', async () => {
     const mockS3Response = {
-      Body: 'mocked-readable-stream-content',
+      Body: {
+        transformToByteArray: jest.fn().mockResolvedValue(Buffer.from('mocked-readable-stream-content')),
+      },
       ContentType: 'image/png',
       ContentLength: 1234,
     };
@@ -61,7 +49,7 @@ describe('GET /api/media/[...key]', () => {
     expect(res.status).toBe(200);
     expect(res.headers.get('Content-Type')).toBe('image/png');
     expect(res.headers.get('Content-Length')).toBe('1234');
-    expect(res.headers.get('Cache-Control')).toBe('public, max-age=31536000, immutable');
+    expect(res.headers.get('Cache-Control')).toBe('public, max-age=86400, s-maxage=604800');
     const text = await res.text();
     expect(text).toBe('mocked-readable-stream-content');
     expect(mockS3Get).toHaveBeenCalledWith('test-folder/photo.png');

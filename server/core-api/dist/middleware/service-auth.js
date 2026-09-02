@@ -3,7 +3,10 @@ export function requireServiceAuth(requiredScopes = []) {
         const internalServiceKey = request.headers['x-internal-service-key'];
         const authHeader = request.headers.authorization;
         // Direct Pre-shared Service Key check
-        const configuredKey = process.env.INTERNAL_SERVICE_KEY || 'jahat-internal-dev-key-change-in-prod';
+        const configuredKey = process.env.INTERNAL_SERVICE_KEY;
+        if (!configuredKey) {
+            throw new Error('INTERNAL_SERVICE_KEY environment variable is required');
+        }
         if (internalServiceKey && internalServiceKey === configuredKey) {
             request.internalService = {
                 name: 'master-internal-service',

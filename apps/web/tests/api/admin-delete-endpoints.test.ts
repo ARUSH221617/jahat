@@ -44,6 +44,8 @@ jest.mock('@/lib/db', () => ({
     product: { delete: jest.fn().mockResolvedValue({}), deleteMany: jest.fn().mockResolvedValue({}) },
     book: { findUnique: jest.fn().mockResolvedValue({ id: 'b1', productId: 'p1' }), delete: jest.fn().mockResolvedValue({}), deleteMany: jest.fn().mockResolvedValue({}), updateMany: jest.fn().mockResolvedValue({}) },
     podcast: { findUnique: jest.fn().mockResolvedValue({ id: 'pod1', productId: 'p1' }), delete: jest.fn().mockResolvedValue({}), deleteMany: jest.fn().mockResolvedValue({}), updateMany: jest.fn().mockResolvedValue({}) },
+    category: { findUnique: jest.fn().mockResolvedValue(null) },
+    courseGrade: { findUnique: jest.fn().mockResolvedValue(null), delete: jest.fn().mockResolvedValue({}) },
     contentCategory: { findUnique: jest.fn().mockResolvedValue({ id: 'cat1' }), delete: jest.fn().mockResolvedValue({}), update: jest.fn().mockResolvedValue({}) },
     coupon: { delete: jest.fn().mockResolvedValue({}) },
     testimonial: { delete: jest.fn().mockResolvedValue({}) },
@@ -124,7 +126,7 @@ describe('Admin DELETE Endpoints Verification', () => {
     const res = await deleteCategory(req);
     expect(res.status).toBe(200);
     const data = await res.json();
-    expect(data.message).toBe('دسته‌بندی با موفقیت حذف شد');
+    expect(data.message).toBe('دسته‌بندی محتوا با موفقیت حذف شد');
   });
 
   it('DELETE /api/admin/coupons/[id] successfully deletes coupon', async () => {

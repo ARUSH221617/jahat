@@ -12,10 +12,11 @@ export default class TelegramOTPService {
   private botToken: string;
 
   constructor(config: TelegramOTPConfig = {}) {
-    this.botToken =
-      config.botToken ||
-      process.env.TELEGRAM_BOT_TOKEN ||
-      "8835311057:AAFcMmLgU6cZXvyrDxXPKXLEE2EsVQhzXTQ";
+    const token = config.botToken || process.env.TELEGRAM_BOT_TOKEN;
+    if (!token) {
+      throw new Error("TELEGRAM_BOT_TOKEN environment variable is required");
+    }
+    this.botToken = token;
   }
 
   async sendOtp(telegramId: string, otpCode: number): Promise<TelegramOTPResult> {

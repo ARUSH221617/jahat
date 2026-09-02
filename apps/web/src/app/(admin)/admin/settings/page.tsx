@@ -58,7 +58,7 @@ export default function AdminSettingsPage() {
 
   // Telegram Bot OTP
   const [telegramOtpActive, setTelegramOtpActive] = useState(true);
-  const [telegramBotToken, setTelegramBotToken] = useState("8835311057:AAFcMmLgU6cZXvyrDxXPKXLEE2EsVQhzXTQ");
+  const [telegramBotToken, setTelegramBotToken] = useState("");
   const [telegramBotUsername, setTelegramBotUsername] = useState("jahatedubot");
 
   // Melipayamak OTP
@@ -108,7 +108,7 @@ export default function AdminSettingsPage() {
           setBalePassword(data.balePassword || data.baleGatewayPassword || "");
 
           setTelegramOtpActive(data.telegramOtpActive === undefined ? true : String(data.telegramOtpActive) === "true");
-          setTelegramBotToken(data.telegramBotToken || "8835311057:AAFcMmLgU6cZXvyrDxXPKXLEE2EsVQhzXTQ");
+          setTelegramBotToken(data.telegramBotToken || "");
           setTelegramBotUsername(data.telegramBotUsername || "jahatedubot");
           setMelipayamakActive(String(data.melipayamakActive) === "true");
           setMelipayamakUsername(data.melipayamakUsername || "");
@@ -612,7 +612,7 @@ export default function AdminSettingsPage() {
                     value={telegramBotToken}
                     onChange={(e) => setTelegramBotToken(e.target.value)}
                     className="w-full p-3 rounded-[18px] bg-muted/30 border border-border/70 focus:border-[#0381fe] focus:ring-1 focus:ring-[#0381fe] font-mono text-xs outline-none transition"
-                    placeholder="8835311057:AAFcMmLgU6cZXvyrDxXPKXLEE2EsVQhzXTQ"
+                    placeholder="123456789:ABCdefGHIjklMNOpqrsTUVwxyz"
                   />
                 </div>
               </div>

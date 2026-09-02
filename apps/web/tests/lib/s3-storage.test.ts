@@ -55,8 +55,8 @@ describe('S3 Storage Library', () => {
       const filename = 'test file & name.png';
       const key = generateS3Key(filename);
       
-      // Should replace space and & with _ and collapse multiple underscores
-      expect(key).toMatch(/^[0-9]+-[a-z0-9]+-test_file_name\.png$/);
+      // Should sanitize filename and include UUID
+      expect(key).toMatch(/^[0-9a-f-]+-test_file_name\.png$/);
     });
   });
 

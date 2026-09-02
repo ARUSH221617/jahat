@@ -14,9 +14,7 @@ const nextConfig: NextConfig = {
   typescript: {
     ignoreBuildErrors: true,
   },
-  eslint: {
-    ignoreDuringBuilds: true,
-  },
+  staticPageGenerationTimeout: 180,
   experimental: {
     cpus: 1,
     workerThreads: false,

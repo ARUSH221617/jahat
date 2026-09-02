@@ -104,7 +104,10 @@ export async function runBlogPipeline(jobData) {
     const qualityGate = qualityResult.result.object;
     // Push draft to core-api internal service endpoint
     const coreApiUrl = process.env.CORE_API_URL || 'http://localhost:3001';
-    const serviceKey = process.env.INTERNAL_SERVICE_KEY || 'jahat-internal-service-secret-key-12345';
+    const serviceKey = process.env.INTERNAL_SERVICE_KEY;
+    if (!serviceKey) {
+        throw new Error('INTERNAL_SERVICE_KEY environment variable is required');
+    }
     try {
         const postPayload = {
             title: topic.selectedTitle,

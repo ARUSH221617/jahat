@@ -1,5 +1,5 @@
 export async function register() {
-  if (process.env.NEXT_RUNTIME === "nodejs") {
+  if (process.env.NEXT_RUNTIME === "nodejs" && process.env.NEXT_PHASE !== "phase-production-build") {
     // In production or default mode, transcoding runs in standalone server/transcoder-worker.
     // Transcoding worker is only started in-process if explicitly enabled for single-process local dev.
     if (process.env.ENABLE_INLINE_TRANSCODER === "true") {

@@ -25,8 +25,12 @@ export async function buildApp() {
         credentials: true,
     });
     await fastify.register(cookie);
+    const jwtSecret = process.env.JWT_SECRET;
+    if (!jwtSecret) {
+        throw new Error('JWT_SECRET environment variable is required');
+    }
     await fastify.register(jwt, {
-        secret: process.env.JWT_SECRET || 'jahat-core-secret-change-in-production-1234567890',
+        secret: jwtSecret,
     });
     // Setup OpenAPI / Swagger specification
     await fastify.register(swagger, {
@@ -99,8 +103,10 @@ const start = async () => {
         await app.listen({ port, host });
         app.log.info(`Core API server listening at http://${host}:${port}`);
         app.log.info(`Swagger UI available at http://${host}:${port}/docs`);
-        // Start Telegram bot instance in background
-        startTelegramBot();
+        // Start Telegram bot instance in background if token is set
+        if (process.env.TELEGRAM_BOT_TOKEN) {
+            startTelegramBot().catch((e) => console.error("Telegram bot start error:", e));
+        }
     }
     catch (err) {
         console.error(err);

@@ -19,8 +19,10 @@ export const KEY_TTL_SECONDS = 300; // 5 min key window
 const IV_ZERO = Buffer.alloc(16, 0); // AES-128-CBC fixed IV (matches ffmpeg AES-128 streaming)
 
 function getKeySecret(): string {
-  const secret =
-    process.env.V1_MEDIA_KEY_SECRET || process.env.JWT_SECRET || "jahat-v1-insecure";
+  const secret = process.env.V1_MEDIA_KEY_SECRET || process.env.JWT_SECRET;
+  if (!secret) {
+    throw new Error("Missing media key secret (V1_MEDIA_KEY_SECRET or JWT_SECRET) in environment variables");
+  }
   return secret;
 }
 

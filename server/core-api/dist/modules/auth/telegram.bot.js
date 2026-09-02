@@ -1,7 +1,9 @@
 import { Telegraf, Markup } from "telegraf";
-import { PrismaClient } from "@prisma/client";
-const prisma = new PrismaClient();
-const botToken = process.env.TELEGRAM_BOT_TOKEN || "8835311057:AAFcMmLgU6cZXvyrDxXPKXLEE2EsVQhzXTQ";
+import { prisma } from "../../database/index.js";
+const botToken = process.env.TELEGRAM_BOT_TOKEN;
+if (!botToken) {
+    throw new Error("TELEGRAM_BOT_TOKEN environment variable is required");
+}
 const bot = new Telegraf(botToken);
 // Normalize phone format
 function normalizePhone(phone) {

@@ -1,9 +1,13 @@
 /**
  * @jest-environment node
  */
-import { GET, POST } from '@/app/api/testimonials/route';
-import { db } from '@/lib/db';
 import { NextRequest } from 'next/server';
+import { db } from '@/lib/db';
+
+const mockAuth = jest.fn();
+jest.mock('@/lib/auth', () => ({
+  auth: (...args: any[]) => mockAuth(...args),
+}));
 
 // Mock the db
 jest.mock('@/lib/db', () => ({
@@ -12,8 +16,13 @@ jest.mock('@/lib/db', () => ({
       findMany: jest.fn(),
       create: jest.fn(),
     },
+    comment: {
+      findMany: jest.fn().mockResolvedValue([]),
+    },
   },
 }));
+
+import { GET, POST } from '@/app/api/testimonials/route';
 
 describe('GET /api/testimonials', () => {
   it('should return testimonials sorted by createdAt in descending order', async () => {
@@ -52,6 +61,12 @@ describe('GET /api/testimonials', () => {
 });
 
 describe('POST /api/testimonials', () => {
+  beforeEach(() => {
+    mockAuth.mockResolvedValue({
+      user: { id: 'admin-1', role: 'ADMIN' },
+    });
+  });
+
   it('should create a new testimonial with valid data', async () => {
     const newTestimonial = {
       name: 'Alice',

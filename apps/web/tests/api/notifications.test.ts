@@ -265,7 +265,9 @@ describe("Notification API Endpoints", () => {
         (db.notification.findMany as jest.Mock).mockResolvedValue(mockLogs);
         (db.notification.count as jest.Mock).mockResolvedValue(1);
 
-        const req = new NextRequest("http://localhost/api/admin/notifications?page=1&limit=10");
+        const req = new NextRequest("http://localhost/api/admin/notifications?page=1&limit=10", {
+          headers: { "x-user-role": "ADMIN" },
+        });
         const res = await getAdminNotifications(req);
         const data = await res.json();
 
@@ -296,6 +298,7 @@ describe("Notification API Endpoints", () => {
 
         const req = new NextRequest("http://localhost/api/admin/notifications", {
           method: "POST",
+          headers: { "x-user-role": "ADMIN" },
           body: JSON.stringify({ userId: "all", type: "BOTH", title: "A", body: "B" }),
         });
         const res = await triggerAdminNotification(req);
@@ -329,7 +332,7 @@ describe("Notification API Endpoints", () => {
         const data = await res.json();
 
         expect(res.status).toBe(200);
-        expect(data.message).toBe("Notification deleted successfully");
+        expect(data.message).toBe("اعلان با موفقیت حذف شد");
         expect(db.notification.delete).toHaveBeenCalledWith({
           where: { id: "notif-abc" },
         });

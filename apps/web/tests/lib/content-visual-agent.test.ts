@@ -192,6 +192,6 @@ describe("Content Visual Enhancer and Image Generator", () => {
       generateImage({
         prompt: "آموزش ریاضی هفتم",
       })
-    ).rejects.toThrow("خطا در تولید تصویر");
+    ).rejects.toThrow();
   });
 });

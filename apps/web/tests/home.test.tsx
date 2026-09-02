@@ -114,6 +114,7 @@ jest.mock('@/lib/db', () => ({
       ]),
     },
     courseLesson: {
+      findFirst: jest.fn().mockResolvedValue(null),
       findMany: jest.fn().mockResolvedValue([
         {
           id: 'lesson-1',
