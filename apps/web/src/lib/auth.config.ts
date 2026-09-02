@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 
 export const authConfig = {
   trustHost: true,
+  secret: process.env.NEXTAUTH_SECRET || process.env.AUTH_SECRET,
   providers: [],
   callbacks: {
     jwt({ token, user }) {

@@ -23,7 +23,7 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  const secret = process.env.NEXTAUTH_SECRET;
+  const secret = process.env.NEXTAUTH_SECRET || process.env.AUTH_SECRET;
 
   // Try both secureCookie true and false to ensure we find the cookie regardless of protocol or environment
   let token = await getToken({
