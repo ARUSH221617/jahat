@@ -3,6 +3,7 @@ services:
     build:
       context: .
       dockerfile: apps/jahat_app/Dockerfile
+      target: local-builder
     container_name: jahat-app
     restart: always
     ports:

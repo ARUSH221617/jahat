@@ -13,6 +13,8 @@ import {
 } from "@/components/landing/LandingView";
 import { Metadata } from "next";
 
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: "مؤسسه آموزشی جهت | شتاب‌دهنده آموزش مفهومی ریاضی و مهارت‌های مطالعه",
   description:

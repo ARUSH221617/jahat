@@ -11,7 +11,6 @@ export const dynamic = "force-dynamic";
 function getFallbackKeyHex(assetId: string): string {
   const secret =
     process.env.V1_MEDIA_KEY_SECRET ||
-    process.env.JWT_SECRET ||
     process.env.NEXTAUTH_SECRET;
   if (!secret) {
     throw new Error("Missing media key secret (V1_MEDIA_KEY_SECRET, JWT_SECRET, or NEXTAUTH_SECRET) in environment variables");

@@ -12,6 +12,8 @@ COPY packages ./packages
 COPY server/core-api ./server/core-api
 COPY apps/web ./apps/web
 RUN pnpm install --no-lockfile
+ENV DATABASE_URL="postgresql://postgres:postgres_password@localhost:5432/jahat?schema=public"
+ENV NEXT_TELEMETRY_DISABLED=1
 RUN pnpm --filter @jahat/core-api exec prisma generate
 RUN pnpm --filter @jahat/web build
 

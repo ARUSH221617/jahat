@@ -6,6 +6,8 @@ import { ProviderConfigForm } from "./components/ProviderConfigForm";
 import { Separator } from "@/components/ui/admin/separator";
 import { redirect } from "next/navigation";
 
+export const dynamic = "force-dynamic";
+
 const defaultTasks = [
   { id: "chat", name: "دستیار چت و مکالمه عمومی (/chat)" },
   { id: "agentic_planner", name: "استراتژیست و برنامه‌ریز تقویم محتوا (Editorial Planner)" },
