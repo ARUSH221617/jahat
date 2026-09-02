@@ -1,12 +1,18 @@
 FROM node:22-alpine AS base
 WORKDIR /app
-RUN corepack enable && corepack prepare pnpm@latest --activate
+RUN sed -i 's/dl-cdn.alpinelinux.org/mirrors.aliyun.com/g' /etc/apk/repositories && \
+    apk add --no-cache openssl libc6-compat
+RUN npm config set registry https://registry.npmmirror.com && \
+    npm install -g pnpm@9.15.4 && \
+    pnpm config set registry https://registry.npmmirror.com
 
 FROM base AS builder
-COPY package.json pnpm-workspace.yaml pnpm-lock.yaml turbo.json ./
+COPY package.json pnpm-workspace.yaml turbo.json ./
 COPY packages ./packages
+COPY server/core-api ./server/core-api
 COPY apps/web ./apps/web
-RUN pnpm install --frozen-lockfile
+RUN pnpm install --no-lockfile
+RUN pnpm --filter @jahat/core-api exec prisma generate
 RUN pnpm --filter @jahat/web build
 
 FROM base AS runner
