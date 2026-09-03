@@ -25,11 +25,30 @@ import {
   Cpu,
   Code2,
   Lightbulb,
+  UserCheck,
+  FileText,
+  Check,
+  ListTree,
+  Play,
+  Send,
+  HelpCircle,
+  Edit3,
+  ShieldAlert,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Slider } from "@/components/ui/admin/slider";
 import { Switch } from "@/components/ui/admin/switch";
-import { customPlanAction } from "../actions";
+import {
+  customPlanAction,
+  createHumanTouchPostAction,
+  generateTitleSuggestionsAction,
+  generateOutlineDraftAction,
+  generateTopicSuggestionsAction,
+  generateKeywordsSuggestionsAction,
+  generateDirectivesSuggestionsAction,
+  generateAudienceAndToneAction,
+  generateFullPlanAction,
+} from "../actions";
 
 const WEEKDAYS = [
   { id: 6, label: "شنبه" },
@@ -209,10 +228,35 @@ function jalaliToGregorian(jy: number, jm: number, jd: number) {
 export function CustomPlannerClient() {
   const router = useRouter();
 
+  const [plannerMode, setPlannerMode] = useState<"humanTouch" | "calendar">("humanTouch");
   const [activeTab, setActiveTab] = useState<"presets" | "schedule" | "strategy" | "agent">("presets");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Form states
+  // Human-Touch Flow states
+  const [htTopic, setHtTopic] = useState("");
+  const [htTitle, setHtTitle] = useState("");
+  const [htPrimaryKeyword, setHtPrimaryKeyword] = useState("");
+  const [htSecondaryKeywords, setHtSecondaryKeywords] = useState("");
+  const [htOutline, setHtOutline] = useState("");
+  const [htCustomPrompt, setHtCustomPrompt] = useState("");
+  const [htTargetAudience, setHtTargetAudience] = useState("");
+  const [htTone, setHtTone] = useState("");
+  const [htEnableSearch, setHtEnableSearch] = useState(true);
+  const [htHumanTouch, setHtHumanTouch] = useState(true);
+  const [htStartImmediately, setHtStartImmediately] = useState(true);
+  const [htStartDate, setHtStartDate] = useState("");
+  const [htScheduleTime, setHtScheduleTime] = useState("09:00");
+  const [isGeneratingTitles, setIsGeneratingTitles] = useState(false);
+  const [suggestedTitles, setSuggestedTitles] = useState<string[]>([]);
+  const [isGeneratingOutline, setIsGeneratingOutline] = useState(false);
+  const [isGeneratingTopics, setIsGeneratingTopics] = useState(false);
+  const [suggestedTopics, setSuggestedTopics] = useState<string[]>([]);
+  const [isGeneratingKeywords, setIsGeneratingKeywords] = useState(false);
+  const [isGeneratingDirectives, setIsGeneratingDirectives] = useState(false);
+  const [isGeneratingAudienceTone, setIsGeneratingAudienceTone] = useState(false);
+  const [isGeneratingFullPlan, setIsGeneratingFullPlan] = useState(false);
+
+  // Form states (Calendar Bulk Planner)
   const [customCount, setCustomCount] = useState<number>(7);
   const [customStartDate, setCustomStartDate] = useState<string>("");
   const [customScheduleTime, setCustomScheduleTime] = useState<string>("09:00");
@@ -306,6 +350,247 @@ export function CustomPlannerClient() {
     }
   };
 
+  const handleSuggestTopics = async () => {
+    setIsGeneratingTopics(true);
+    try {
+      const res = await generateTopicSuggestionsAction({ seed: htTopic.trim() || undefined });
+      if (res.success && res.topics && res.topics.length > 0) {
+        setSuggestedTopics(res.topics);
+        toast.success(`${res.topics.length} موضوع جذاب و پرطرفدار پیشنهاد شد.`);
+      } else {
+        toast.error(res.message || "موضوعی توسط مدل پیشنهاد نشد.");
+      }
+    } catch (e: any) {
+      toast.error(e?.message || "خطا در پیشنهاد موضوع");
+    } finally {
+      setIsGeneratingTopics(false);
+    }
+  };
+
+  const handleSelectTopic = (topic: string) => {
+    setHtTopic(topic);
+    toast.success("موضوع انتخاب شد.");
+    handleSuggestTitles(topic);
+  };
+
+  const handleSuggestTitles = async (overrideTopic?: string) => {
+    const topicToUse = (overrideTopic || htTopic).trim();
+    if (!topicToUse) {
+      toast.error("لطفاً ابتدا موضوع مقاله را وارد کنید.");
+      return;
+    }
+    setIsGeneratingTitles(true);
+    try {
+      const res = await generateTitleSuggestionsAction({
+        topic: topicToUse,
+        primaryKeyword: htPrimaryKeyword.trim() || undefined,
+      });
+      if (res.success && res.titles && res.titles.length > 0) {
+        setSuggestedTitles(res.titles);
+        toast.success(`${res.titles.length} عنوان جذاب توسط هوش مصنوعی پیشنهاد شد.`);
+      } else {
+        toast.error(res.message || "عنوانی توسط هوش مصنوعی تولید نشد.");
+      }
+    } catch (e: any) {
+      toast.error(e?.message || "خطا در تولید عنوان");
+    } finally {
+      setIsGeneratingTitles(false);
+    }
+  };
+
+  const handleSuggestKeywords = async () => {
+    if (!htTopic.trim()) {
+      toast.error("لطفاً ابتدا موضوع مقاله را وارد کنید.");
+      return;
+    }
+    setIsGeneratingKeywords(true);
+    try {
+      const res = await generateKeywordsSuggestionsAction({
+        topic: htTopic.trim(),
+        title: htTitle.trim() || undefined,
+      });
+      if (res.success) {
+        if (res.primaryKeyword) setHtPrimaryKeyword(res.primaryKeyword);
+        if (res.secondaryKeywords && res.secondaryKeywords.length > 0) {
+          setHtSecondaryKeywords(res.secondaryKeywords.join("، "));
+        }
+        toast.success("کلمات کلیدی اصلی و LSI بر اساس سئو استخراج شدند.");
+      } else {
+        toast.error(res.message || "کلمه‌ای استخراج نشد.");
+      }
+    } catch (e: any) {
+      toast.error(e?.message || "خطا در استخراج کلمات کلیدی");
+    } finally {
+      setIsGeneratingKeywords(false);
+    }
+  };
+
+  const handleDraftOutline = async () => {
+    if (!htTopic.trim()) {
+      toast.error("لطفاً ابتدا موضوع مقاله را وارد کنید.");
+      return;
+    }
+    setIsGeneratingOutline(true);
+    try {
+      const res = await generateOutlineDraftAction({
+        topic: htTopic.trim(),
+        title: htTitle.trim() || undefined,
+        primaryKeyword: htPrimaryKeyword.trim() || undefined,
+      });
+      if (res.success && res.outline) {
+        setHtOutline(res.outline);
+        toast.success("پیش‌نویس سرفصل‌ها با موفقیت ایجاد شد و در ویرایشگر قرار گرفت.");
+      } else {
+        toast.error(res.message || "سرفصلی تولید نشد.");
+      }
+    } catch (e: any) {
+      toast.error(e?.message || "خطا در تولید سرفصل");
+    } finally {
+      setIsGeneratingOutline(false);
+    }
+  };
+
+  const handleSuggestDirectives = async () => {
+    if (!htTopic.trim()) {
+      toast.error("لطفاً ابتدا موضوع مقاله را وارد کنید.");
+      return;
+    }
+    setIsGeneratingDirectives(true);
+    try {
+      const res = await generateDirectivesSuggestionsAction({
+        topic: htTopic.trim(),
+        title: htTitle.trim() || undefined,
+        targetAudience: htTargetAudience.trim() || undefined,
+        tone: htTone.trim() || undefined,
+      });
+      if (res.success && res.directives) {
+        setHtCustomPrompt(res.directives);
+        toast.success("دستورات تحریریه و سئو توسط هوش مصنوعی تنظیم شد.");
+      } else {
+        toast.error(res.message || "دستوری تنظیم نشد.");
+      }
+    } catch (e: any) {
+      toast.error(e?.message || "خطا در تنظیم دستورات");
+    } finally {
+      setIsGeneratingDirectives(false);
+    }
+  };
+
+  const handleSuggestAudienceAndTone = async () => {
+    if (!htTopic.trim()) {
+      toast.error("لطفاً ابتدا موضوع مقاله را وارد کنید.");
+      return;
+    }
+    setIsGeneratingAudienceTone(true);
+    try {
+      const res = await generateAudienceAndToneAction({
+        topic: htTopic.trim(),
+        title: htTitle.trim() || undefined,
+      });
+      if (res.success) {
+        if (res.targetAudience) setHtTargetAudience(res.targetAudience);
+        if (res.tone) setHtTone(res.tone);
+        toast.success("مخاطب هدف و لحن نگارش هوشمندانه تعیین شدند.");
+      } else {
+        toast.error(res.message || "تشخیص انجام نشد.");
+      }
+    } catch (e: any) {
+      toast.error(e?.message || "خطا در تشخیص مخاطب و لحن");
+    } finally {
+      setIsGeneratingAudienceTone(false);
+    }
+  };
+
+  const handleFullMagicGenerate = async () => {
+    setIsGeneratingFullPlan(true);
+    try {
+      const res = await generateFullPlanAction({
+        seed: htTopic.trim() || htTitle.trim() || undefined,
+      });
+      if (res.success && res.data) {
+        const d = res.data;
+        if (d.topic) setHtTopic(d.topic);
+        if (d.title) setHtTitle(d.title);
+        if (d.primaryKeyword) setHtPrimaryKeyword(d.primaryKeyword);
+        if (d.secondaryKeywords && d.secondaryKeywords.length > 0) {
+          setHtSecondaryKeywords(d.secondaryKeywords.join("، "));
+        }
+        if (d.outline) setHtOutline(d.outline);
+        if (d.customPrompt) setHtCustomPrompt(d.customPrompt);
+        if (d.targetAudience) setHtTargetAudience(d.targetAudience);
+        if (d.tone) setHtTone(d.tone);
+
+        toast.success("تمامی فیلدهای مقاله توسط هوش مصنوعی تکمیل شدند! می‌توانید آن‌ها را بازبینی کنید.");
+      } else {
+        toast.error(res.message || "تکمیل خودکار ناموفق بود.");
+      }
+    } catch (e: any) {
+      toast.error(e?.message || "خطا در تولید کامل با هوش مصنوعی");
+    } finally {
+      setIsGeneratingFullPlan(false);
+    }
+  };
+
+  const handleHumanTouchSubmit = async () => {
+    if (!htTopic.trim()) {
+      toast.error("موضوع مقاله الزامی است.");
+      return;
+    }
+    if (!htTitle.trim()) {
+      toast.error("عنوان مقاله الزامی است. می‌توانید از دکمه پیشنهاد عنوان استفاده کنید.");
+      return;
+    }
+    if (!htPrimaryKeyword.trim()) {
+      toast.error("کلیدواژه اصلی الزامی است.");
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      let isoDate: string | undefined;
+      if (!htStartImmediately && htStartDate) {
+        const parsed = parseJalaliDateTime(htStartDate, htScheduleTime || "09:00");
+        if (parsed) {
+          isoDate = parsed.toISOString();
+        }
+      }
+
+      const payload = {
+        topic: htTopic.trim(),
+        title: htTitle.trim(),
+        primaryKeyword: htPrimaryKeyword.trim(),
+        secondaryKeywords: htSecondaryKeywords
+          ? htSecondaryKeywords.split(/[,،]+/).map((s) => s.trim()).filter(Boolean)
+          : undefined,
+        outline: htOutline.trim() || undefined,
+        customPrompt: htCustomPrompt.trim() || undefined,
+        targetAudience: htTargetAudience.trim() || undefined,
+        tone: htTone.trim() || undefined,
+        enableSearch: htEnableSearch,
+        scheduledFor: isoDate,
+        humanTouch: htHumanTouch,
+        startImmediately: htStartImmediately,
+      };
+
+      const result = await createHumanTouchPostAction(payload);
+      if (result.success) {
+        toast.success(result.message);
+        if (result.runId) {
+          router.push(`/admin/ai/runs/${result.runId}`);
+        } else {
+          router.push("/admin/planner");
+        }
+        router.refresh();
+      } else {
+        toast.error(result.message || "خطا در ثبت جریان هوشمند");
+      }
+    } catch (e: any) {
+      toast.error(e?.message || "خطایی در ثبت رخ داد");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   return (
     <div className="p-4 sm:p-6 md:p-8 space-y-8 max-w-5xl mx-auto font-sans text-right" dir="rtl">
       {/* Breadcrumb Header */}
@@ -329,8 +614,700 @@ export function CustomPlannerClient() {
         </Link>
       </div>
 
-      {/* Hero / Main Banner */}
-      <section className="rounded-[32px] bg-gradient-to-b from-card to-muted/40 border border-border/80 p-6 sm:p-8 shadow-xs space-y-6">
+      {/* Mode Switcher: Human-Touch vs Calendar */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-1.5 rounded-[26px] bg-muted/40 border border-border/70 shadow-xs">
+        <button
+          type="button"
+          onClick={() => setPlannerMode("humanTouch")}
+          className={`flex items-center gap-3.5 p-4 rounded-[22px] text-right transition-all ${
+            plannerMode === "humanTouch"
+              ? "bg-card text-foreground shadow-sm ring-1 ring-border/80"
+              : "text-muted-foreground hover:text-foreground hover:bg-card/40"
+          }`}
+        >
+          <div
+            className={`p-3 rounded-[18px] shrink-0 ${
+              plannerMode === "humanTouch"
+                ? "bg-[#7122fa]/15 text-[#7122fa]"
+                : "bg-muted text-muted-foreground"
+            }`}
+          >
+            <UserCheck className="w-6 h-6" />
+          </div>
+          <div className="space-y-1">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-sm font-bold text-foreground">
+                جریان اختصاصی با نظارت انسانی
+              </span>
+              <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-[#7122fa] text-white">
+                Human-Touch Flow
+              </span>
+            </div>
+            <p className="text-[11px] text-muted-foreground leading-relaxed">
+              نگارش مقاله با موضوع، عنوان و سرفصل‌های اختصاصی شما همراه با نظارت و تایید تک‌تک مراحل (Accept / Deny / Replay).
+            </p>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setPlannerMode("calendar")}
+          className={`flex items-center gap-3.5 p-4 rounded-[22px] text-right transition-all ${
+            plannerMode === "calendar"
+              ? "bg-card text-foreground shadow-sm ring-1 ring-border/80"
+              : "text-muted-foreground hover:text-foreground hover:bg-card/40"
+          }`}
+        >
+          <div
+            className={`p-3 rounded-[18px] shrink-0 ${
+              plannerMode === "calendar"
+                ? "bg-[#0381fe]/15 text-[#0381fe]"
+                : "bg-muted text-muted-foreground"
+            }`}
+          >
+            <CalendarDays className="w-6 h-6" />
+          </div>
+          <div className="space-y-1">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-sm font-bold text-foreground">
+                برنامه‌ریزی تقویمی و سهمیه‌بندی انبوه
+              </span>
+              <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-[#0381fe] text-white">
+                Bulk Calendar
+              </span>
+            </div>
+            <p className="text-[11px] text-muted-foreground leading-relaxed">
+              تولید خودکار چندین مقاله در تقویم هفتگی و ماهانه بر اساس الگوهای استراتژیک و سهمیه‌های روزانه.
+            </p>
+          </div>
+        </button>
+      </div>
+
+      {/* 1. HUMAN-TOUCH FLOW STUDIO */}
+      {plannerMode === "humanTouch" && (
+        <div className="space-y-6 animate-in fade-in-50 duration-200">
+          {/* Hero Banner for Human-Touch */}
+          <section className="rounded-[32px] bg-gradient-to-b from-[#7122fa]/10 via-card to-muted/40 border border-[#7122fa]/20 p-6 sm:p-8 shadow-xs space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+              <div className="space-y-2">
+                <span className="text-[11px] font-bold tracking-widest text-[#7122fa] uppercase">
+                  Human-in-the-Loop Studio • نظارت گام‌به‌گام
+                </span>
+                <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground flex items-center gap-3">
+                  <div className="p-2.5 rounded-[18px] bg-[#7122fa]/15 text-[#7122fa]">
+                    <UserCheck className="w-7 h-7" />
+                  </div>
+                  جریان نگارش با نظارت انسانی (Human-Touch)
+                </h1>
+                <p className="text-xs sm:text-sm text-muted-foreground max-w-2xl leading-relaxed">
+                  موضوع، عنوان و سرفصل‌های اختصاصی خود را وارد کرده و فرآیند تولید هوشمند را با امکان تایید (Accept)، لغو (Deny) یا بازتولید با بازخورد (Replay) در هر مرحله مدیریت کنید.
+                </p>
+              </div>
+
+              <div className="flex flex-col sm:flex-row items-center gap-3 shrink-0">
+                <button
+                  type="button"
+                  onClick={handleFullMagicGenerate}
+                  disabled={isGeneratingFullPlan}
+                  className="w-10 h-10 rounded-[18px] bg-gradient-to-r from-[#7122fa] via-[#0381fe] to-[#00c9a7] hover:opacity-90 text-white shadow-md transition flex items-center justify-center disabled:opacity-50 shrink-0 border border-white/20"
+                  title="تکمیل جادویی تمام فیلدها با هوش مصنوعی"
+                  aria-label="تکمیل جادویی تمام فیلدها با هوش مصنوعی"
+                >
+                  {isGeneratingFullPlan ? (
+                    <Loader2 className="w-5 h-5 animate-spin" />
+                  ) : (
+                    <Wand2 className="w-5 h-5" />
+                  )}
+                </button>
+
+                <div className="flex flex-col sm:items-end justify-center">
+                  <span className="font-mono text-xs font-bold px-3.5 py-1.5 bg-[#7122fa] text-white rounded-full shadow-xs">
+                    {htHumanTouch ? "نظارت مرحله‌به‌مرحله فعال" : "تولید خودکار پیوسته"}
+                  </span>
+                  <span className="text-xs text-muted-foreground mt-1.5 font-mono">
+                    {htStartImmediately ? "شروع و اجرای آنی" : `انتشار: ${htStartDate || "فردا"}`}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* Section 1: Topic, Title & Keywords */}
+          <div className="rounded-[28px] border border-border/80 bg-card p-6 sm:p-8 space-y-6 shadow-xs">
+            <div className="flex items-center gap-2 pb-3 border-b border-border/40">
+              <Compass className="w-5 h-5 text-[#7122fa]" />
+              <h2 className="text-sm font-bold text-foreground">
+                ۱. موضوع محوری، عنوان و کلمات کلیدی مقاله
+              </h2>
+            </div>
+
+            {/* Topic Input */}
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <label htmlFor="ht-topic" className="text-xs font-bold text-foreground">
+                  موضوع اصلی مقاله (Topic) <span className="text-destructive">*</span>
+                </label>
+                <button
+                  type="button"
+                  onClick={handleSuggestTopics}
+                  disabled={isGeneratingTopics}
+                  title="پیشنهاد موضوع با هوش مصنوعی"
+                  aria-label="پیشنهاد موضوع با هوش مصنوعی"
+                  className="w-8 h-8 rounded-[12px] bg-[#7122fa]/10 hover:bg-[#7122fa]/20 text-[#7122fa] transition flex items-center justify-center disabled:opacity-50 shadow-2xs border border-[#7122fa]/20 shrink-0"
+                >
+                  {isGeneratingTopics ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Sparkles className="w-4 h-4" />
+                  )}
+                </button>
+              </div>
+
+              <input
+                id="ht-topic"
+                placeholder="موضوع مقاله را بنویسید یا آیکون بالا را بزنید تا هوش مصنوعی ایده‌های جذاب و پرجستجو به شما پیشنهاد دهد"
+                value={htTopic}
+                onChange={(e) => setHtTopic(e.target.value)}
+                className="w-full p-4 rounded-[20px] bg-muted/30 border border-border/70 focus:border-[#7122fa] focus:ring-1 focus:ring-[#7122fa] text-xs font-medium outline-none transition"
+              />
+
+              {/* Topic Suggestions Pills */}
+              {suggestedTopics.length > 0 && (
+                <div className="space-y-2 p-3.5 rounded-[20px] bg-[#7122fa]/5 border border-[#7122fa]/20">
+                  <span className="text-[11px] font-bold text-[#7122fa] flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5" />
+                    موضوعات پیشنهادی پرمخاطب (کلیک برای انتخاب و پیشنهاد عنوان):
+                  </span>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                    {suggestedTopics.map((top, idx) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => handleSelectTopic(top)}
+                        className={`p-2.5 rounded-[14px] text-xs font-medium text-right border transition flex items-center justify-between gap-2 ${
+                          htTopic === top
+                            ? "bg-[#7122fa] text-white border-[#7122fa]"
+                            : "bg-card text-foreground hover:bg-muted/70 border-border/60"
+                        }`}
+                      >
+                        <span className="line-clamp-1">{top}</span>
+                        {htTopic === top ? (
+                          <Check className="w-3.5 h-3.5 shrink-0" />
+                        ) : (
+                          <span className="text-[10px] text-muted-foreground shrink-0">انتخاب</span>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Title Input + AI Suggester */}
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <label htmlFor="ht-title" className="text-xs font-bold text-foreground">
+                  عنوان مقاله (Title) <span className="text-destructive">*</span>
+                </label>
+                <button
+                  type="button"
+                  onClick={() => handleSuggestTitles()}
+                  disabled={isGeneratingTitles || !htTopic.trim()}
+                  title="پیشنهاد عنوان با هوش مصنوعی"
+                  aria-label="پیشنهاد عنوان با هوش مصنوعی"
+                  className="w-8 h-8 rounded-[12px] bg-[#7122fa]/10 hover:bg-[#7122fa]/20 text-[#7122fa] transition flex items-center justify-center disabled:opacity-50 shadow-2xs border border-[#7122fa]/20 shrink-0"
+                >
+                  {isGeneratingTitles ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Sparkles className="w-4 h-4" />
+                  )}
+                </button>
+              </div>
+
+              <input
+                id="ht-title"
+                placeholder="عنوان جذاب و سئومحور مقاله را دستی بنویسید یا از آیکون بالا برای پیشنهاد خودکار استفاده کنید"
+                value={htTitle}
+                onChange={(e) => setHtTitle(e.target.value)}
+                className="w-full p-4 rounded-[20px] bg-muted/30 border border-border/70 focus:border-[#7122fa] focus:ring-1 focus:ring-[#7122fa] text-xs font-medium outline-none transition"
+              />
+
+              {/* Title Suggestions Pills */}
+              {suggestedTitles.length > 0 && (
+                <div className="space-y-2 p-3.5 rounded-[20px] bg-[#7122fa]/5 border border-[#7122fa]/20">
+                  <span className="text-[11px] font-bold text-[#7122fa] flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5" />
+                    عناوین پیشنهادی هوش مصنوعی (کلیک برای انتخاب):
+                  </span>
+                  <div className="grid grid-cols-1 gap-1.5">
+                    {suggestedTitles.map((t, idx) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => {
+                          setHtTitle(t);
+                          toast.success("عنوان انتخاب و جایگزین شد.");
+                        }}
+                        className={`p-2.5 rounded-[14px] text-xs font-medium text-right border transition flex items-center justify-between gap-2 ${
+                          htTitle === t
+                            ? "bg-[#7122fa] text-white border-[#7122fa]"
+                            : "bg-card text-foreground hover:bg-muted/70 border-border/60"
+                        }`}
+                      >
+                        <span>{t}</span>
+                        {htTitle === t ? <Check className="w-3.5 h-3.5 shrink-0" /> : <span className="text-[10px] text-muted-foreground">انتخاب</span>}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Primary & Secondary Keywords */}
+            <div className="space-y-3 pt-2 border-t border-border/40">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-xs font-bold text-foreground">کلمات کلیدی سئو و واژگان LSI</span>
+                <button
+                  type="button"
+                  onClick={handleSuggestKeywords}
+                  disabled={isGeneratingKeywords || !htTopic.trim()}
+                  title="استخراج هوشمند کلمات کلیدی با AI"
+                  aria-label="استخراج هوشمند کلمات کلیدی با AI"
+                  className="w-8 h-8 rounded-[12px] bg-[#0381fe]/10 hover:bg-[#0381fe]/20 text-[#0381fe] transition flex items-center justify-center disabled:opacity-50 shadow-2xs border border-[#0381fe]/20 shrink-0"
+                >
+                  {isGeneratingKeywords ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Sparkles className="w-4 h-4" />
+                  )}
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <label htmlFor="ht-primary-kw" className="text-xs font-bold text-foreground">
+                    کلیدواژه اصلی (Primary Keyword) <span className="text-destructive">*</span>
+                  </label>
+                  <input
+                    id="ht-primary-kw"
+                    placeholder="مثال: آموزش ریاضی هفتم یا ساخت ایجنت هوش مصنوعی"
+                    value={htPrimaryKeyword}
+                    onChange={(e) => setHtPrimaryKeyword(e.target.value)}
+                    className="w-full p-3.5 rounded-[20px] bg-muted/30 border border-border/70 focus:border-[#7122fa] focus:ring-1 focus:ring-[#7122fa] text-xs outline-none transition"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <label htmlFor="ht-secondary-kw" className="text-xs font-bold text-foreground">
+                    کلمات کلیدی ثانویه و LSI (با ویرگول جدا کنید)
+                  </label>
+                  <input
+                    id="ht-secondary-kw"
+                    placeholder="مثال: روش مطالعه، حل مسائل، نمونه سوال، یادگیری مفهومی"
+                    value={htSecondaryKeywords}
+                    onChange={(e) => setHtSecondaryKeywords(e.target.value)}
+                    className="w-full p-3.5 rounded-[20px] bg-muted/30 border border-border/70 focus:border-[#7122fa] focus:ring-1 focus:ring-[#7122fa] text-xs outline-none transition"
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Section 2: Outline Architecture */}
+          <div className="rounded-[28px] border border-border/80 bg-card p-6 sm:p-8 space-y-4 shadow-xs">
+            <div className="flex items-center justify-between gap-3 pb-3 border-b border-border/40">
+              <div className="flex items-center gap-2">
+                <ListTree className="w-5 h-5 text-[#0381fe]" />
+                <h2 className="text-sm font-bold text-foreground">
+                  ۲. ساختار و سرفصل‌های مقاله (Outline Architecture)
+                </h2>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleDraftOutline}
+                disabled={isGeneratingOutline || !htTopic.trim()}
+                title="پیش‌نویس سرفصل‌ها با هوش مصنوعی"
+                aria-label="پیش‌نویس سرفصل‌ها با هوش مصنوعی"
+                className="w-8 h-8 rounded-[12px] bg-[#0381fe]/10 hover:bg-[#0381fe]/20 text-[#0381fe] transition flex items-center justify-center disabled:opacity-50 shadow-2xs border border-[#0381fe]/20 shrink-0"
+              >
+                {isGeneratingOutline ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Sparkles className="w-4 h-4" />
+                )}
+              </button>
+            </div>
+
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              سرفصل‌های مقاله را با ساختار مارک‌داون (مانند <code className="font-mono text-[#0381fe]">## عنوان بخش</code> و <code className="font-mono text-[#0381fe]">### زیربخش</code>) وارد کنید. اگر این بخش را خالی بگذارید، هوش مصنوعی در گام ۴ سرفصل‌ها را تولید کرده و جهت بازبینی، ویرایش و تایید به شما نشان می‌دهد.
+            </p>
+
+            <textarea
+              rows={8}
+              placeholder={`## ۱. مقدمه و معرفی مفاهیم اولیه\n### چرایی اهمیت موضوع و چالش‌های موجود\n## ۲. معماری و پیش‌نیازهای فنی پیاده‌سازی\n## ۳. آموزش عملی گام‌به‌گام همراه با کدهای واقعی\n## ۴. تست، ارزیابی کارایی و نکات بهینه‌سازی\n## ۵. جمع‌بندی و سوالات متداول`}
+              value={htOutline}
+              onChange={(e) => setHtOutline(e.target.value)}
+              className="w-full p-4 rounded-[22px] bg-muted/30 border border-border/70 focus:border-[#0381fe] focus:ring-1 focus:ring-[#0381fe] text-xs font-mono outline-none transition resize-y leading-relaxed"
+            />
+          </div>
+
+          {/* Section 3: AI Agent Customizations & Directives */}
+          <div className="rounded-[28px] border border-border/80 bg-card p-6 sm:p-8 space-y-6 shadow-xs">
+            <div className="flex items-center gap-2 pb-3 border-b border-border/40">
+              <Wand2 className="w-5 h-5 text-[#00c9a7]" />
+              <h2 className="text-sm font-bold text-foreground">
+                ۳. دستورات ویژه و سفارشی‌سازی ایجنت‌های هوش مصنوعی
+              </h2>
+            </div>
+
+            {/* Custom Prompt */}
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <label className="text-xs font-bold text-foreground">
+                  دستورات و پرامپت اختصاصی برای نگارش و پژوهش (Admin Directives)
+                </label>
+                <div className="flex items-center gap-2">
+                  <span className="text-[10px] text-muted-foreground font-mono">
+                    {htCustomPrompt.length.toLocaleString("fa-IR")} کاراکتر
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleSuggestDirectives}
+                    disabled={isGeneratingDirectives || !htTopic.trim()}
+                    title="تنظیم هوشمند پرامپت با هوش مصنوعی"
+                    aria-label="تنظیم هوشمند پرامپت با هوش مصنوعی"
+                    className="w-8 h-8 rounded-[12px] bg-[#00c9a7]/10 hover:bg-[#00c9a7]/20 text-[#00c9a7] transition flex items-center justify-center disabled:opacity-50 shadow-2xs border border-[#00c9a7]/20 shrink-0"
+                  >
+                    {isGeneratingDirectives ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <Wand2 className="w-4 h-4" />
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              <textarea
+                rows={4}
+                placeholder="دستورات خاص شما برای مدل: مثال: از مثال‌های عملی و پروژه‌محور استفاده شود، کدهای کامنت‌گذاری شده درج گردند، لحن پرانرژی باشد..."
+                value={htCustomPrompt}
+                onChange={(e) => setHtCustomPrompt(e.target.value)}
+                className="w-full p-4 rounded-[22px] bg-muted/30 border border-border/70 focus:border-[#00c9a7] focus:ring-1 focus:ring-[#00c9a7] text-xs outline-none transition resize-none leading-relaxed"
+              />
+
+              {/* Quick Directive Chips */}
+              <div className="space-y-1.5 pt-1">
+                <span className="text-[11px] text-muted-foreground font-bold block">
+                  افزودن سریع به پرامپت:
+                </span>
+                <div className="flex flex-wrap gap-2">
+                  {[
+                    { label: "🎯 ساختار گام‌به‌گام", text: "مقاله با ساختار گام‌به‌گام و تفکیک شفاف سرفصل‌ها نگاشته شود." },
+                    { label: "💻 کدهای واقعی TSX", text: "از مثال‌های کدنویسی واقعی و مدرن (TypeScript/TSX) با توضیح کاربردی استفاده شود." },
+                    { label: "📊 جدول مقایسه‌ای", text: "در متن حتماً حداقل یک جدول مقایسه‌ای دقیق درج شود." },
+                    { label: "🚀 سئوی عمیق و کلمات LSI", text: "تمرکز ویژه روی کلمات کلیدی LSI و پاراگراف آغازین با نرخ کلیک بالا." },
+                    { label: "❓ سوالات متداول (FAQ)", text: "در انتهای مقاله بخش ۵ سوال متداول پرتکرار با پاسخ کوتاه قرار داده شود." },
+                    { label: "🤝 لحن صمیمی و روان", text: "لحن نگارش روان، انگیزشی، صمیمی و به دور از اصطلاحات نامفهوم باشد." },
+                  ].map((chip) => (
+                    <button
+                      key={chip.label}
+                      type="button"
+                      onClick={() => {
+                        setHtCustomPrompt((prev) => {
+                          const sep = prev.trim() ? "\n" : "";
+                          return prev + sep + chip.text;
+                        });
+                      }}
+                      className="text-[11px] font-bold rounded-[14px] px-3 py-1.5 bg-muted/30 hover:bg-[#00c9a7]/10 hover:text-[#00c9a7] border border-border/60 transition"
+                    >
+                      + {chip.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Target Audience & Tone */}
+            <div className="space-y-3 pt-2 border-t border-border/40">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-xs font-bold text-foreground">پرسونا و لحن نگارش</span>
+                <button
+                  type="button"
+                  onClick={handleSuggestAudienceAndTone}
+                  disabled={isGeneratingAudienceTone || !htTopic.trim()}
+                  title="تشخیص هوشمند مخاطب و لحن با هوش مصنوعی"
+                  aria-label="تشخیص هوشمند مخاطب و لحن با هوش مصنوعی"
+                  className="w-8 h-8 rounded-[12px] bg-[#00c9a7]/10 hover:bg-[#00c9a7]/20 text-[#00c9a7] transition flex items-center justify-center disabled:opacity-50 shadow-2xs border border-[#00c9a7]/20 shrink-0"
+                >
+                  {isGeneratingAudienceTone ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Sparkles className="w-4 h-4" />
+                  )}
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <label className="text-xs font-bold text-foreground block">
+                    مخاطب هدف (Target Audience)
+                  </label>
+                  <input
+                    placeholder="مثال: دانش‌آموزان پایه هفتم، والدین، دانشجویان"
+                    value={htTargetAudience}
+                    onChange={(e) => setHtTargetAudience(e.target.value)}
+                    className="w-full p-3.5 rounded-[20px] bg-muted/30 border border-border/70 focus:border-[#00c9a7] focus:ring-1 focus:ring-[#00c9a7] text-xs outline-none transition"
+                  />
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {["دانش‌پذیران و دانش‌آموزان", "والدین و خانواده‌ها", "برنامه‌نویسان و فناوران", "مدیران و معلمان"].map((aud) => (
+                      <button
+                        key={aud}
+                        type="button"
+                        onClick={() => setHtTargetAudience(aud)}
+                        className="text-[10px] font-bold rounded-[12px] px-2.5 py-1 bg-muted/40 text-muted-foreground hover:text-foreground transition"
+                      >
+                        {aud}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+              <div className="space-y-2">
+                <label className="text-xs font-bold text-foreground block">
+                  لحن نگارش (Tone of Voice)
+                </label>
+                <input
+                  placeholder="مثال: آموزشی و کاربردی، تخصصی، روان"
+                  value={htTone}
+                  onChange={(e) => setHtTone(e.target.value)}
+                  className="w-full p-3.5 rounded-[20px] bg-muted/30 border border-border/70 focus:border-[#00c9a7] focus:ring-1 focus:ring-[#00c9a7] text-xs outline-none transition"
+                />
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  {["آموزشی و کاربردی", "عمیق و تخصصی", "انگیزشی و صمیمی", "تحلیلی و تجاری"].map((t) => (
+                    <button
+                      key={t}
+                      type="button"
+                      onClick={() => setHtTone(t)}
+                      className="text-[10px] font-bold rounded-[12px] px-2.5 py-1 bg-muted/40 text-muted-foreground hover:text-foreground transition"
+                    >
+                      {t}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Live Web Search Switch */}
+            <div
+              className={`rounded-[24px] border p-5 transition-all ${
+                htEnableSearch
+                  ? "border-[#00c9a7]/50 bg-[#00c9a7]/5 shadow-xs ring-1 ring-[#00c9a7]/20"
+                  : "border-border/70 bg-muted/20"
+              }`}
+            >
+              <div className="flex items-center justify-between gap-4">
+                <div className="flex items-center gap-3.5">
+                  <div
+                    className={`p-2.5 rounded-[16px] ${
+                      htEnableSearch ? "bg-[#00c9a7]/15 text-[#00c9a7]" : "bg-muted text-muted-foreground"
+                    }`}
+                  >
+                    <Globe className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-bold text-foreground">
+                        قابلیت کاوش زنده وب (Live Web Search)
+                      </span>
+                      <span
+                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                          htEnableSearch ? "bg-[#00c9a7] text-white" : "bg-muted text-muted-foreground"
+                        }`}
+                      >
+                        {htEnableSearch ? "فعال" : "غیرفعال"}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-muted-foreground leading-relaxed mt-1">
+                      {htEnableSearch
+                        ? "ایجنت تحقیق، ۱۰ نتیجه اول گوگل، مقالات و منابع مرجع را به‌صورت زنده جستجو و استناددهی می‌کند."
+                        : "نگارش بر مبنای دانش پایه مدل بدون ارسال کوئری‌های زنده اینترنتی انجام می‌شود."}
+                    </p>
+                  </div>
+                </div>
+
+                <Switch checked={htEnableSearch} onCheckedChange={setHtEnableSearch} />
+              </div>
+            </div>
+          </div>
+
+          {/* Section 4: Human-Touch Review Gate & Scheduling */}
+          <div className="rounded-[28px] border border-border/80 bg-card p-6 sm:p-8 space-y-6 shadow-xs">
+            <div className="flex items-center gap-2 pb-3 border-b border-border/40">
+              <UserCheck className="w-5 h-5 text-[#ffb703]" />
+              <h2 className="text-sm font-bold text-foreground">
+                ۴. گیت نظارت انسانی و زمان‌بندی اجرا
+              </h2>
+            </div>
+
+            {/* Human-Touch Switch */}
+            <div
+              className={`rounded-[24px] border p-5 sm:p-6 transition-all ${
+                htHumanTouch
+                  ? "border-[#ffb703]/60 bg-[#ffb703]/10 ring-1 ring-[#ffb703]/30 shadow-xs"
+                  : "border-border/70 bg-card"
+              }`}
+            >
+              <div className="flex items-start justify-between gap-4">
+                <div className="flex items-start gap-3.5">
+                  <div
+                    className={`p-3 rounded-[18px] mt-0.5 ${
+                      htHumanTouch ? "bg-[#ffb703] text-black" : "bg-muted text-muted-foreground"
+                    }`}
+                  >
+                    <ShieldAlert className="w-6 h-6" />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-bold text-foreground">
+                        حالت نظارت گام‌به‌گام انسانی (Human-Touch Review Mode)
+                      </span>
+                      <span
+                        className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full ${
+                          htHumanTouch ? "bg-[#ffb703] text-black font-extrabold" : "bg-muted text-muted-foreground"
+                        }`}
+                      >
+                        {htHumanTouch ? "نظارت فعال" : "تولید پیوسته"}
+                      </span>
+                    </div>
+                    <p className="text-xs text-muted-foreground leading-relaxed mt-2 max-w-2xl">
+                      {htHumanTouch
+                        ? "با فعال بودن این حالت، پایپ‌لاین تولید در تک‌تک مراحل (قصد جستجو، بررسی هم‌پوشانی، تحقیق وب، سرفصل‌ها، نگارش متن، اعتبارسنجی حقایق، سئو و تصاویر) متوقف شده و با گزینه‌های تایید (Accept)، لغو (Deny) یا بازتولید با پرامپت اصلاحی (Replay) منتظر بازبینی شما می‌ماند. همچنین می‌توانید خروجی مرحله را قبل از تایید دستی ویرایش کنید."
+                        : "مقاله به‌صورت کاملاً خودکار و پیوسته تا گام نهایی تولید شده و جهت تایید انتشار در صف پیش‌نویس‌ها قرار می‌گیرد."}
+                    </p>
+                  </div>
+                </div>
+
+                <Switch checked={htHumanTouch} onCheckedChange={setHtHumanTouch} />
+              </div>
+            </div>
+
+            {/* Scheduling Mode */}
+            <div className="space-y-4 pt-2">
+              <label className="text-xs font-bold text-foreground block">
+                زمان‌بندی آغاز و انتشار:
+              </label>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => setHtStartImmediately(true)}
+                  className={`flex items-center gap-3 p-4 rounded-[20px] border text-right transition-all ${
+                    htStartImmediately
+                      ? "border-[#7122fa] bg-[#7122fa]/10 ring-1 ring-[#7122fa]/30 shadow-xs"
+                      : "border-border/70 bg-card hover:bg-muted/40"
+                  }`}
+                >
+                  <div className={`p-2 rounded-[12px] ${htStartImmediately ? "bg-[#7122fa]/20 text-[#7122fa]" : "bg-muted text-muted-foreground"}`}>
+                    <Play className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <span className="text-xs font-bold text-foreground block">شروع و پردازش آنی</span>
+                    <span className="text-[11px] text-muted-foreground">فرآیند فوراً آغاز شده و به میزکار نظارت هدایت می‌شوید.</span>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setHtStartImmediately(false)}
+                  className={`flex items-center gap-3 p-4 rounded-[20px] border text-right transition-all ${
+                    !htStartImmediately
+                      ? "border-[#7122fa] bg-[#7122fa]/10 ring-1 ring-[#7122fa]/30 shadow-xs"
+                      : "border-border/70 bg-card hover:bg-muted/40"
+                  }`}
+                >
+                  <div className={`p-2 rounded-[12px] ${!htStartImmediately ? "bg-[#7122fa]/20 text-[#7122fa]" : "bg-muted text-muted-foreground"}`}>
+                    <CalendarDays className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <span className="text-xs font-bold text-foreground block">ثبت در تقویم محتوایی</span>
+                    <span className="text-[11px] text-muted-foreground">پست در صف تقویم زمان‌بندی‌شده ذخیره می‌شود.</span>
+                  </div>
+                </button>
+              </div>
+
+              {!htStartImmediately && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold text-foreground">تاریخ انتشار (شمسی)</label>
+                    <input
+                      dir="ltr"
+                      placeholder="۱۴۰۵/۰۱/۰۱"
+                      value={htStartDate}
+                      onChange={(e) => setHtStartDate(e.target.value)}
+                      className="w-full p-3.5 rounded-[18px] bg-muted/30 border border-border/70 text-xs font-mono outline-none"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold text-foreground">ساعت انتشار</label>
+                    <input
+                      type="time"
+                      dir="ltr"
+                      value={htScheduleTime}
+                      onChange={(e) => setHtScheduleTime(e.target.value)}
+                      className="w-full p-3.5 rounded-[18px] bg-muted/30 border border-border/70 text-xs font-mono outline-none"
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Action Footer for Human-Touch */}
+          <div className="rounded-[28px] bg-card border border-border/70 p-5 sm:px-8 shadow-xs flex items-center justify-between gap-3">
+            <Link href="/admin/planner">
+              <button
+                type="button"
+                disabled={isSubmitting}
+                className="px-5 py-2.5 rounded-[20px] bg-muted hover:bg-muted/80 text-foreground text-xs font-bold transition disabled:opacity-50"
+              >
+                انصراف
+              </button>
+            </Link>
+
+            <button
+              type="button"
+              className="px-7 py-3 rounded-[24px] bg-[#7122fa] hover:bg-[#5b17cf] text-white text-xs font-bold shadow-xs transition flex items-center gap-2 disabled:opacity-50"
+              onClick={handleHumanTouchSubmit}
+              disabled={isSubmitting}
+            >
+              {isSubmitting ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : htHumanTouch ? (
+                <UserCheck className="h-4 w-4" />
+              ) : (
+                <Sparkles className="h-4 w-4" />
+              )}
+              <span>
+                {isSubmitting
+                  ? "در حال ثبت و آغاز فرآیند..."
+                  : htHumanTouch
+                  ? "شروع جریان تولید با نظارت انسانی (Human-Touch)"
+                  : "شروع تولید خودکار مقاله"}
+              </span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* 2. BULK CALENDAR PLANNER */}
+      {plannerMode === "calendar" && (
+        <div className="space-y-8 animate-in fade-in-50 duration-200">
+          {/* Hero / Main Banner */}
+          <section className="rounded-[32px] bg-gradient-to-b from-card to-muted/40 border border-border/80 p-6 sm:p-8 shadow-xs space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
           <div className="space-y-2">
             <span className="text-[11px] font-bold tracking-widest text-[#0381fe] uppercase">
@@ -1144,6 +2121,9 @@ export function CustomPlannerClient() {
           </button>
         </div>
       </div>
+        </div>
+      )}
     </div>
   );
 }
+

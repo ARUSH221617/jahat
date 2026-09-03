@@ -7,7 +7,7 @@ import { getSetting } from "@/lib/settings";
 import { DEFAULT_AI_LANGUAGE, getLanguageByCode } from "@/lib/languages";
 
 // Blog Intelligence v2 Modules
-import { createGenerationRun, completeRun, failRun, cancelRun } from "./ai/blog/orchestrator/run-manager";
+import { createGenerationRun, completeRun, failRun, cancelRun, HumanTouchPauseSignal } from "./ai/blog/orchestrator/run-manager";
 import { executeWorkflowStep } from "./ai/blog/orchestrator/idempotency";
 import { analyzeSearchIntent } from "./ai/blog/intent/analyzer";
 import { detectCannibalization } from "./ai/blog/cannibalization/detector";
@@ -361,7 +361,7 @@ Return exactly one JSON object with these keys: title, topic, primaryKeyword.`;
  */
 export async function publishScheduledPost(
   postId: string,
-  options?: { runId?: string; forceRerun?: boolean }
+  options?: { runId?: string; forceRerun?: boolean; humanTouch?: boolean }
 ) {
   let post = await db.scheduledPost.findUnique({ where: { id: postId } });
 
@@ -415,8 +415,17 @@ export async function publishScheduledPost(
       scheduledPostId: postId,
       topic: post.topic,
       title: post.title,
+      metadata: options?.humanTouch !== undefined ? { humanTouch: options.humanTouch } : undefined,
     });
     runId = run.id;
+  } else if (options?.humanTouch !== undefined) {
+    const existingRun = await db.generationRun.findUnique({ where: { id: runId } });
+    const currentMeta = ((existingRun?.metadata as any) || {}) as Record<string, any>;
+    currentMeta.humanTouch = options.humanTouch;
+    await db.generationRun.update({
+      where: { id: runId },
+      data: { metadata: currentMeta },
+    });
   }
 
   try {
@@ -511,6 +520,25 @@ export async function publishScheduledPost(
       stepKey: "outline",
       input: { post, intentResult, evidencePack, langInfo },
       fn: async (context, { post, intentResult, evidencePack, langInfo }) => {
+        // If run metadata has a customOutline from admin, use it!
+        const runRec = await db.generationRun.findUnique({
+          where: { id: context.runId },
+          select: { metadata: true },
+        });
+        const customOutline = (runRec?.metadata as any)?.customOutline;
+        if (customOutline && typeof customOutline === "string" && customOutline.trim()) {
+          await context.emitProgress(50, "استفاده از سرفصل‌های اختصاصی واردشده توسط مدیر...");
+          return {
+            output: customOutline.trim(),
+            metrics: {
+              model: "manual_admin",
+              inputTokens: 0,
+              outputTokens: 0,
+              cost: 0,
+            },
+          };
+        }
+
         await context.emitProgress(30, "طراحی سرفصل‌های جامع و نقشه راه یادگیری مقاله...");
         const defaultOutlinePrompt = `Create a structured, engaging outline for blog topic: {{topic}}
 Primary Keyword: {{primary_keyword}}
@@ -870,6 +898,24 @@ Aesthetic & Photographic Realism Directives:
       seoScore: seoResult.score,
     };
   } catch (error: any) {
+    if (error instanceof HumanTouchPauseSignal || error?.name === "HumanTouchPauseSignal") {
+      console.log(`[HumanTouch] Workflow paused after step ${error.stepKey} for admin review.`);
+      await db.scheduledPost
+        .update({
+          where: { id: postId },
+          data: { status: "WAITING_APPROVAL" },
+        })
+        .catch(() => {});
+
+      return {
+        postId,
+        status: "WAITING_REVIEW",
+        runId,
+        currentStepKey: error.stepKey,
+        waitingForStepReview: true,
+      };
+    }
+
     console.error(`[PublishScheduledPost] Error executing workflow for post ${postId}:`, error);
 
     await failRun(runId, error).catch(() => {});

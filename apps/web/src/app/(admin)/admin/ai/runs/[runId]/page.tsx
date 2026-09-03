@@ -34,6 +34,10 @@ import {
   Eye,
   Maximize2,
   Minimize2,
+  UserCheck,
+  Edit3,
+  Loader2,
+  Play,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/admin/card";
 import { Button } from "@/components/ui/admin/button";
@@ -243,6 +247,104 @@ export default function WorkflowRunDetailPage({
   const [activeStepTabs, setActiveStepTabs] = useState<Record<string, "output" | "input" | "logs">>({});
   const [stepActionLoading, setStepActionLoading] = useState<Record<string, boolean>>({});
 
+  // Human-Touch review states
+  const [reviewFeedback, setReviewFeedback] = useState("");
+  const [isEditingStepOutput, setIsEditingStepOutput] = useState(false);
+  const [editedOutputText, setEditedOutputText] = useState("");
+
+  const waitingReviewStep = useMemo(() => {
+    return steps.find((s) => (s.status as string) === "WAITING_REVIEW") || null;
+  }, [steps]);
+
+  useEffect(() => {
+    if (waitingReviewStep) {
+      setExpandedStepKeys((prev) => new Set([...prev, waitingReviewStep.key]));
+      if (!isEditingStepOutput) {
+        setEditedOutputText(
+          typeof waitingReviewStep.output === "string"
+            ? waitingReviewStep.output
+            : JSON.stringify(waitingReviewStep.output, null, 2)
+        );
+      }
+    }
+  }, [waitingReviewStep?.id, waitingReviewStep?.key]);
+
+  const handleCancelStep = async (stepKey: string) => {
+    setStepActionLoading((prev) => ({ ...prev, [stepKey]: true }));
+    try {
+      const res = await fetch(`/api/admin/ai/runs/${runId}/steps/${stepKey}/cancel`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason: "توسط مدیر متوقف شد" }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || "خطا در توقف گام");
+      }
+      toast.success(`گام ${stepKey} با موفقیت متوقف شد.`);
+      fetchRunDetail();
+    } catch (e: any) {
+      toast.error(e.message);
+    } finally {
+      setStepActionLoading((prev) => ({ ...prev, [stepKey]: false }));
+    }
+  };
+
+  const handleRerunStep = async (stepKey: string, feedback?: string) => {
+    setStepActionLoading((prev) => ({ ...prev, [stepKey]: true }));
+    try {
+      const res = await fetch(`/api/admin/ai/runs/${runId}/steps/${stepKey}/retry`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ feedback: feedback || reviewFeedback }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || "خطا در اجرای مجدد گام");
+      }
+      toast.success(`اجرای مجدد گام ${stepKey} آغاز شد.`);
+      setReviewFeedback("");
+      setIsEditingStepOutput(false);
+      setExpandedStepKeys((prev) => new Set([...prev, stepKey]));
+      fetchRunDetail();
+    } catch (e: any) {
+      toast.error(e.message);
+    } finally {
+      setStepActionLoading((prev) => ({ ...prev, [stepKey]: false }));
+    }
+  };
+
+  const handleAcceptStep = async (
+    stepKey: string,
+    modifiedOutput?: any,
+    autoApproveRemaining = false
+  ) => {
+    setStepActionLoading((prev) => ({ ...prev, [stepKey]: true }));
+    try {
+      const res = await fetch(`/api/admin/ai/runs/${runId}/steps/${stepKey}/accept`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ modifiedOutput, autoApproveRemaining }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || "خطا در تایید گام");
+      }
+      toast.success(
+        autoApproveRemaining
+          ? `گام ${stepKey} تایید شد و سایر مراحل به صورت خودکار اجرا می‌شوند.`
+          : `گام ${stepKey} با موفقیت تایید شد و مرحله بعد آغاز گردید.`
+      );
+      setIsEditingStepOutput(false);
+      setReviewFeedback("");
+      fetchRunDetail();
+    } catch (e: any) {
+      toast.error(e.message);
+    } finally {
+      setStepActionLoading((prev) => ({ ...prev, [stepKey]: false }));
+    }
+  };
+
   const generatedMedia = useMemo(() => {
     const items: Array<{ url: string; title: string; stepKey?: string; stepName?: string }> = [];
     steps.forEach((s) => {
@@ -282,47 +384,6 @@ export default function WorkflowRunDetailPage({
 
   const setStepActiveTab = (key: string, tab: "output" | "input" | "logs") => {
     setActiveStepTabs((prev) => ({ ...prev, [key]: tab }));
-  };
-
-  const handleCancelStep = async (stepKey: string) => {
-    setStepActionLoading((prev) => ({ ...prev, [stepKey]: true }));
-    try {
-      const res = await fetch(`/api/admin/ai/runs/${runId}/steps/${stepKey}/cancel`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ reason: "توسط مدیر متوقف شد" }),
-      });
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(data.error || "خطا در توقف گام");
-      }
-      toast.success(`گام ${stepKey} با موفقیت متوقف شد.`);
-      fetchRunDetail();
-    } catch (e: any) {
-      toast.error(e.message);
-    } finally {
-      setStepActionLoading((prev) => ({ ...prev, [stepKey]: false }));
-    }
-  };
-
-  const handleRerunStep = async (stepKey: string) => {
-    setStepActionLoading((prev) => ({ ...prev, [stepKey]: true }));
-    try {
-      const res = await fetch(`/api/admin/ai/runs/${runId}/steps/${stepKey}/retry`, {
-        method: "POST",
-      });
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(data.error || "خطا در اجرای مجدد گام");
-      }
-      toast.success(`اجرای مجدد گام ${stepKey} آغاز شد.`);
-      setExpandedStepKeys((prev) => new Set([...prev, stepKey]));
-      fetchRunDetail();
-    } catch (e: any) {
-      toast.error(e.message);
-    } finally {
-      setStepActionLoading((prev) => ({ ...prev, [stepKey]: false }));
-    }
   };
 
   const fetchRunDetail = useCallback(async () => {
@@ -498,6 +559,153 @@ export default function WorkflowRunDetailPage({
         </div>
       </div>
 
+      {/* HUMAN-TOUCH STEP REVIEW COCKPIT BANNER */}
+      {waitingReviewStep && (
+        <Card className="border-2 border-[#ffb703] bg-gradient-to-b from-[#ffb703]/15 via-card to-card shadow-lg rounded-[28px] overflow-hidden animate-in fade-in-50 duration-300">
+          <CardHeader className="pb-3 border-b border-[#ffb703]/20">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <div className="p-3 rounded-[18px] bg-[#ffb703] text-black shrink-0">
+                  <ShieldCheck className="w-6 h-6" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <CardTitle className="text-base font-bold text-foreground">
+                      میزکار نظارت انسانی (Human-Touch Review Gate)
+                    </CardTitle>
+                    <Badge className="bg-[#ffb703] text-black font-extrabold text-[11px] px-2.5 py-0.5">
+                      منتظر تصمیم مدیر
+                    </Badge>
+                  </div>
+                  <CardDescription className="text-xs text-muted-foreground mt-1">
+                    گام «{waitingReviewStep.name}» ({waitingReviewStep.key}) تکمیل شده و نیازمند تایید، بازتولید یا لغو توسط شما است.
+                  </CardDescription>
+                </div>
+              </div>
+
+              {/* Fast Forward Action */}
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => handleAcceptStep(waitingReviewStep.key, undefined, true)}
+                disabled={stepActionLoading[waitingReviewStep.key]}
+                className="text-xs font-bold border-[#ffb703]/40 hover:bg-[#ffb703]/15 text-[#ffb703] gap-1.5"
+              >
+                <span>⏩ تایید و اجرای خودکار سایر مراحل</span>
+              </Button>
+            </div>
+          </CardHeader>
+
+          <CardContent className="p-6 space-y-6">
+            {/* Step Output Preview & Edit Mode */}
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-foreground flex items-center gap-2">
+                  <Layers className="w-4 h-4 text-[#ffb703]" />
+                  خروجی تولید شده در گام «{waitingReviewStep.name}»:
+                </span>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setIsEditingStepOutput(!isEditingStepOutput)}
+                  className="text-xs text-[#0381fe] hover:text-[#0381fe]/80 h-7 gap-1"
+                >
+                  <Edit3 className="w-3.5 h-3.5" />
+                  <span>{isEditingStepOutput ? "مشاهده پیش‌نمایش خروجی" : "ویرایش دستی خروجی این گام"}</span>
+                </Button>
+              </div>
+
+              {isEditingStepOutput ? (
+                <div className="space-y-2">
+                  <textarea
+                    rows={10}
+                    value={editedOutputText}
+                    onChange={(e) => setEditedOutputText(e.target.value)}
+                    className="w-full p-4 rounded-[18px] bg-muted/40 border border-[#ffb703]/50 focus:border-[#ffb703] focus:ring-1 focus:ring-[#ffb703] text-xs font-mono outline-none transition leading-relaxed"
+                  />
+                  <span className="text-[11px] text-muted-foreground block">
+                    نکته: در صورت ویرایش، تغییرات شما به عنوان خروجی نهایی این گام ثبت و به ورودی گام‌های بعدی منتقل خواهد شد.
+                  </span>
+                </div>
+              ) : (
+                <div className="max-h-72 overflow-y-auto rounded-[20px] bg-muted/30 border border-border/70 p-4 text-xs font-mono leading-relaxed dir-ltr text-left">
+                  <pre className="whitespace-pre-wrap break-all text-xs font-mono">
+                    {typeof waitingReviewStep.output === "string"
+                      ? waitingReviewStep.output
+                      : JSON.stringify(waitingReviewStep.output, null, 2)}
+                  </pre>
+                </div>
+              )}
+            </div>
+
+            {/* Replay feedback input */}
+            <div className="space-y-2">
+              <label className="text-xs font-bold text-foreground block">
+                دستورات و بازخورد اصلاحی برای بازتولید (Replay Directive):
+              </label>
+              <Input
+                placeholder="مثال: لحن بخش اول صمیمی‌تر شود، نمونه کدهای بیشتری به متن افزوده شود..."
+                value={reviewFeedback}
+                onChange={(e) => setReviewFeedback(e.target.value)}
+                className="text-xs rounded-[16px] bg-muted/30"
+              />
+            </div>
+
+            {/* 3 Main Action Buttons: Accept / Replay / Deny */}
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-border/40">
+              <Button
+                variant="destructive"
+                onClick={() => handleCancelStep(waitingReviewStep.key)}
+                disabled={stepActionLoading[waitingReviewStep.key]}
+                className="gap-2 rounded-[18px] text-xs font-bold px-4"
+              >
+                <XCircle className="w-4 h-4" />
+                <span>رد و لغو فرایند (Deny)</span>
+              </Button>
+
+              <div className="flex items-center gap-3">
+                <Button
+                  variant="outline"
+                  onClick={() => handleRerunStep(waitingReviewStep.key, reviewFeedback)}
+                  disabled={stepActionLoading[waitingReviewStep.key]}
+                  className="gap-2 rounded-[18px] text-xs font-bold border-amber-500/40 text-amber-600 hover:bg-amber-500/10 px-5"
+                >
+                  {stepActionLoading[waitingReviewStep.key] ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <RotateCcw className="w-4 h-4" />
+                  )}
+                  <span>بازتولید با بازخورد (Replay)</span>
+                </Button>
+
+                <Button
+                  onClick={() => {
+                    let parsedOutput: any = undefined;
+                    if (isEditingStepOutput && editedOutputText.trim()) {
+                      try {
+                        parsedOutput = JSON.parse(editedOutputText);
+                      } catch {
+                        parsedOutput = editedOutputText.trim();
+                      }
+                    }
+                    handleAcceptStep(waitingReviewStep.key, parsedOutput);
+                  }}
+                  disabled={stepActionLoading[waitingReviewStep.key]}
+                  className="gap-2 rounded-[20px] text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white px-7 shadow-xs"
+                >
+                  {stepActionLoading[waitingReviewStep.key] ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <CheckCircle2 className="w-4 h-4" />
+                  )}
+                  <span>تایید و رفتن به گام بعد (Accept)</span>
+                </Button>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
       {/* Hero Run Card */}
       <Card className="bg-card/60 backdrop-blur-sm border-border/50 shadow-sm overflow-hidden">
         <CardContent className="p-6">
@@ -653,6 +861,7 @@ export default function WorkflowRunDetailPage({
         <TabsContent value="timeline" className="space-y-4">
           <div className="space-y-3">
             {steps.map((step) => {
+              const isWaitingReview = (step.status as string) === "WAITING_REVIEW";
               const isRunning = step.status === "RUNNING";
               const isSucceeded = step.status === "SUCCEEDED";
               const isFailed = step.status === "FAILED";
@@ -679,7 +888,9 @@ export default function WorkflowRunDetailPage({
                 <Card
                   key={step.id}
                   className={`border transition-all duration-200 overflow-hidden ${
-                    isRunning
+                    isWaitingReview
+                      ? "border-[#ffb703] bg-[#ffb703]/5 shadow-md ring-1 ring-[#ffb703]/30"
+                      : isRunning
                       ? "border-amber-500/50 bg-amber-500/[0.03] shadow-md ring-1 ring-amber-500/20"
                       : isFailed
                       ? "border-rose-500/50 bg-rose-500/[0.03] ring-1 ring-rose-500/20"
@@ -695,11 +906,12 @@ export default function WorkflowRunDetailPage({
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <div className="flex items-center justify-center w-8 h-8 rounded-full border shrink-0 bg-background/80 shadow-xs">
+                        {isWaitingReview && <UserCheck className="w-5 h-5 text-[#ffb703]" />}
                         {isSucceeded && <CheckCircle2 className="w-5 h-5 text-emerald-500" />}
                         {isRunning && <Activity className="w-5 h-5 text-amber-500 animate-spin" />}
                         {isFailed && <AlertCircle className="w-5 h-5 text-rose-500" />}
                         {isSkipped && <CheckCircle2 className="w-5 h-5 text-muted-foreground" />}
-                        {!isSucceeded && !isRunning && !isFailed && !isSkipped && (
+                        {!isWaitingReview && !isSucceeded && !isRunning && !isFailed && !isSkipped && (
                           <span className="text-xs font-mono text-muted-foreground">{step.order}</span>
                         )}
                       </div>
@@ -713,6 +925,11 @@ export default function WorkflowRunDetailPage({
                           {step.model && (
                             <Badge variant="outline" className="text-[10px] font-mono py-0 h-5 bg-background">
                               {step.model}
+                            </Badge>
+                          )}
+                          {isWaitingReview && (
+                            <Badge className="text-[10px] bg-[#ffb703]/20 text-amber-600 border-[#ffb703]/40 font-bold">
+                              منتظر تایید مدیر
                             </Badge>
                           )}
                           {detectedImageUrl && (
@@ -731,8 +948,46 @@ export default function WorkflowRunDetailPage({
                     </div>
 
                     <div className="flex items-center gap-3 text-xs shrink-0">
-                      {/* Step Stop or Rerun Action Button */}
-                      {isRunning || step.status === "RETRYING" ? (
+                      {/* Step Action Buttons */}
+                      {isWaitingReview ? (
+                        <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+                          <Button
+                            size="sm"
+                            onClick={() => handleAcceptStep(step.key)}
+                            disabled={stepActionLoading[step.key]}
+                            className="h-7 px-3 text-xs gap-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-xs"
+                            title="تایید این گام و رفتن به گام بعدی (Accept)"
+                          >
+                            {stepActionLoading[step.key] ? (
+                              <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                            ) : (
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                            )}
+                            <span>تایید (Accept)</span>
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handleRerunStep(step.key)}
+                            disabled={stepActionLoading[step.key]}
+                            className="h-7 px-2.5 text-xs gap-1 border-amber-500/40 text-amber-600 hover:bg-amber-500/10"
+                            title="بازتولید گام با بازخورد (Replay)"
+                          >
+                            <RotateCcw className="w-3.5 h-3.5" />
+                            <span>Replay</span>
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleCancelStep(step.key)}
+                            disabled={stepActionLoading[step.key]}
+                            className="h-7 px-2 text-xs text-rose-500 hover:bg-rose-500/10"
+                            title="رد و لغو گام (Deny)"
+                          >
+                            <XCircle className="w-3.5 h-3.5" />
+                          </Button>
+                        </div>
+                      ) : isRunning || step.status === "RETRYING" ? (
                         <Button
                           variant="destructive"
                           size="sm"

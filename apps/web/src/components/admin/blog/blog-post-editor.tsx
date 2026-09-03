@@ -123,10 +123,16 @@ function FieldAiPopover({
       <PopoverTrigger asChild>
         <button
           type="button"
-          className="text-muted-foreground hover:text-primary transition-colors p-1 rounded-full hover:bg-muted/80 inline-flex items-center justify-center cursor-pointer"
+          disabled={isLoading}
+          className="w-7 h-7 rounded-[10px] bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 transition flex items-center justify-center cursor-pointer shadow-2xs disabled:opacity-50"
           title={`تولید ${fieldLabel} با هوش مصنوعی`}
+          aria-label={`تولید ${fieldLabel} با هوش مصنوعی`}
         >
-          <Sparkles className="h-3.5 w-3.5" />
+          {isLoading ? (
+            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+          ) : (
+            <Sparkles className="w-3.5 h-3.5" />
+          )}
         </button>
       </PopoverTrigger>
       <PopoverContent className="w-80 p-3 space-y-3 text-right" align="end" dir="rtl">
@@ -833,15 +839,14 @@ export function BlogPostEditor({
             }}
           >
             <DialogTrigger asChild>
-              <Button
+              <button
                 type="button"
-                variant="outline"
-                size="sm"
-                className="flex items-center gap-1.5 border-primary/40 hover:border-primary hover:text-primary text-primary bg-primary/5 hover:bg-primary/10  transition-all font-medium text-xs rounded-full px-4 py-2 cursor-pointer"
+                className="w-9 h-9 rounded-[14px] bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 transition flex items-center justify-center cursor-pointer shadow-2xs"
+                title="ساخت با دستیار هوشمند"
+                aria-label="ساخت با دستیار هوشمند"
               >
-                <Sparkles className="h-3.5 w-3.5" />
-                ساخت با دستیار هوشمند
-              </Button>
+                <Sparkles className="w-4 h-4" />
+              </button>
             </DialogTrigger>
             <DialogContent className="sm:max-w-xl max-w-[95vw] md:max-w-2xl text-right" dir="rtl">
               <DialogHeader className="text-right">
@@ -1160,10 +1165,11 @@ export function BlogPostEditor({
                 <button
                   type="button"
                   onClick={() => setIsPreviewOpen(true)}
-                  className="text-muted-foreground hover:text-primary transition-colors p-1 rounded-full hover:bg-muted/80 inline-flex items-center justify-center cursor-pointer"
+                  className="w-7 h-7 rounded-[10px] bg-muted/60 hover:bg-muted text-muted-foreground hover:text-foreground border border-border/50 transition flex items-center justify-center cursor-pointer shadow-2xs"
                   title="پیش‌نمایش محتوای مقاله"
+                  aria-label="پیش‌نمایش محتوای مقاله"
                 >
-                  <Eye className="h-3.5 w-3.5" />
+                  <Eye className="w-3.5 h-3.5" />
                 </button>
               </div>
             </div>

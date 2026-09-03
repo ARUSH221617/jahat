@@ -13,6 +13,18 @@ export interface CreateRunOptions {
   metadata?: Record<string, any>;
 }
 
+export class HumanTouchPauseSignal extends Error {
+  stepKey: string;
+  output: any;
+
+  constructor(stepKey: string, output: any) {
+    super(`Workflow paused at step ${stepKey} for Human-Touch review.`);
+    this.name = "HumanTouchPauseSignal";
+    this.stepKey = stepKey;
+    this.output = output;
+  }
+}
+
 export async function createGenerationRun(options: CreateRunOptions) {
   const run = await db.generationRun.create({
     data: {
@@ -201,6 +213,154 @@ export async function completeStep(
       tokens: (metrics?.inputTokens || 0) + (metrics?.outputTokens || 0),
       cost: metrics?.cost,
       model: metrics?.model,
+    },
+  });
+
+  return step;
+}
+
+export async function completeStepForReview(
+  runId: string,
+  stepKey: string,
+  output?: any,
+  metrics?: {
+    model?: string;
+    promptPresetId?: string;
+    promptVersion?: number;
+    inputTokens?: number;
+    outputTokens?: number;
+    cost?: number;
+  }
+) {
+  const meta = STEP_ORDER_MAP[stepKey] || { nameFa: stepKey };
+
+  const step = await db.generationStep.update({
+    where: {
+      runId_key: {
+        runId,
+        key: stepKey,
+      },
+    },
+    data: {
+      status: "WAITING_REVIEW",
+      progressPercent: 100,
+      progressMessage: `خروجی گام ${meta.nameFa} آماده بررسی و تایید مدیر است.`,
+      completedAt: new Date(),
+      output: output !== undefined ? (output as Prisma.InputJsonValue) : Prisma.DbNull,
+      model: metrics?.model,
+      promptPresetId: metrics?.promptPresetId,
+      promptVersion: metrics?.promptVersion,
+      inputTokens: metrics?.inputTokens || 0,
+      outputTokens: metrics?.outputTokens || 0,
+      cost: metrics?.cost ? new Prisma.Decimal(metrics.cost) : new Prisma.Decimal(0),
+    },
+  });
+
+  // Accumulate tokens and cost to run
+  if (metrics?.inputTokens || metrics?.outputTokens || metrics?.cost) {
+    await db.generationRun.update({
+      where: { id: runId },
+      data: {
+        inputTokens: { increment: metrics.inputTokens || 0 },
+        outputTokens: { increment: metrics.outputTokens || 0 },
+        totalCost: metrics.cost ? { increment: new Prisma.Decimal(metrics.cost) } : undefined,
+      },
+    });
+  }
+
+  const allSteps = await db.generationStep.findMany({ where: { runId } });
+  const totalProgress = calculateRunProgress(allSteps);
+
+  await db.generationRun.update({
+    where: { id: runId },
+    data: {
+      status: "WAITING_REVIEW",
+      currentStepKey: stepKey,
+      progressPercent: totalProgress,
+    },
+  });
+
+  await emitWorkflowEvent({
+    runId,
+    stepKey,
+    type: "STEP_PROGRESS",
+    message: `گام ${meta.nameFa} تکمیل شد و در انتظار بازبینی مدیر (Accept/Deny/Replay) قرار گرفت.`,
+    progress: totalProgress,
+    metadata: {
+      status: "WAITING_REVIEW",
+      tokens: (metrics?.inputTokens || 0) + (metrics?.outputTokens || 0),
+      cost: metrics?.cost,
+      model: metrics?.model,
+    },
+  });
+
+  return step;
+}
+
+export async function acceptStep(
+  runId: string,
+  stepKey: string,
+  modifiedOutput?: any,
+  autoApproveRemaining = false
+) {
+  const meta = STEP_ORDER_MAP[stepKey] || { nameFa: stepKey };
+
+  const updateData: any = {
+    status: "SUCCEEDED",
+    progressPercent: 100,
+    progressMessage: `گام ${meta.nameFa} توسط مدیر تایید شد.`,
+    completedAt: new Date(),
+  };
+
+  if (modifiedOutput !== undefined) {
+    updateData.output = modifiedOutput as Prisma.InputJsonValue;
+  }
+
+  const step = await db.generationStep.update({
+    where: {
+      runId_key: {
+        runId,
+        key: stepKey,
+      },
+    },
+    data: updateData,
+  });
+
+  // Update run status and metadata
+  const currentRun = await db.generationRun.findUnique({ where: { id: runId } });
+  const metaObj = ((currentRun?.metadata as any) || {}) as Record<string, any>;
+
+  if (autoApproveRemaining) {
+    metaObj.humanTouch = false;
+    metaObj.autoApprovedRemaining = true;
+  }
+
+  // Also if outline was modified in outline step, store in customOutline
+  if (stepKey === "outline" && modifiedOutput) {
+    metaObj.customOutline = typeof modifiedOutput === "string" ? modifiedOutput : JSON.stringify(modifiedOutput);
+  }
+
+  const allSteps = await db.generationStep.findMany({ where: { runId } });
+  const totalProgress = calculateRunProgress(allSteps);
+
+  await db.generationRun.update({
+    where: { id: runId },
+    data: {
+      status: "RUNNING",
+      metadata: metaObj,
+      progressPercent: totalProgress,
+    },
+  });
+
+  await emitWorkflowEvent({
+    runId,
+    stepKey,
+    type: "STEP_COMPLETED",
+    message: `گام ${meta.nameFa} تایید گردید. مرحله بعد آغاز می‌شود...`,
+    progress: totalProgress,
+    metadata: {
+      approved: true,
+      autoApproveRemaining,
     },
   });
 

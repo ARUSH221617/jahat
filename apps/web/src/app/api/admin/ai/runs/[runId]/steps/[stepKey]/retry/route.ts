@@ -23,8 +23,21 @@ export async function POST(
       return NextResponse.json({ error: "Run not found" }, { status: 404 });
     }
 
+    const body = await request.json().catch(() => ({}));
+    const feedback = typeof body?.feedback === "string" ? body.feedback.trim() : "";
+
     // Reset step and all downstream steps
     await resetStepForRerun(runId, stepKey);
+
+    if (feedback) {
+      const currentRun = await db.generationRun.findUnique({ where: { id: runId } });
+      const currentMeta = ((currentRun?.metadata as any) || {}) as Record<string, any>;
+      currentMeta[`feedback_${stepKey}`] = feedback;
+      await db.generationRun.update({
+        where: { id: runId },
+        data: { metadata: currentMeta },
+      });
+    }
 
     // Trigger the workflow rerun
     const targetPostId = run.scheduledPostId || run.id;
