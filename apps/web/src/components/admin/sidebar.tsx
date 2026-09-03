@@ -33,12 +33,14 @@ import {
   ShieldCheck,
   Sparkles,
   FileCheck2,
+  Search,
 } from "lucide-react";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/admin/tooltip";
+import { useAdminSearch } from "./admin-search-context";
 
 const fetcher = (url: string) => fetch(url).then((r) => r.json());
 
@@ -55,6 +57,8 @@ export function Sidebar({ className, isCollapsed = false, toggleCollapse }: Side
   const isAdmin = role === "ADMIN";
   const isAgent = role === "AGENT";
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
+
+  const { openSearch } = useAdminSearch();
 
   const { data: permData } = useSWR(
     session ? "/api/permissions" : null,
@@ -257,7 +261,43 @@ export function Sidebar({ className, isCollapsed = false, toggleCollapse }: Side
         )}
       </div>
 
-      <div className={cn("flex-1 overflow-y-auto py-4 space-y-5 transition-all scrollbar-none", isCollapsed ? "px-2" : "px-3")}>
+      {/* Search trigger button in Sidebar */}
+      <div className={cn("pt-3 pb-1 shrink-0 transition-all", isCollapsed ? "px-2" : "px-3")}>
+        {isCollapsed ? (
+          <Tooltip delayDuration={0}>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="w-full justify-center h-10 rounded-[20px] hover:bg-[#0381fe]/10 hover:text-[#0381fe] text-muted-foreground transition-all"
+                onClick={openSearch}
+              >
+                <Search className="h-4.5 w-4.5" />
+                <span className="sr-only">جستجو در پنل (Ctrl+K)</span>
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="left" className="rounded-[14px] font-medium text-xs">
+              جستجو در پنل (Ctrl+K)
+            </TooltipContent>
+          </Tooltip>
+        ) : (
+          <button
+            type="button"
+            onClick={openSearch}
+            className="w-full flex items-center justify-between px-3.5 h-10 rounded-[20px] bg-muted/40 hover:bg-muted/80 text-muted-foreground hover:text-foreground border border-border/50 hover:border-[#0381fe]/40 transition-all group shadow-2xs cursor-pointer"
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <Search className="w-4 h-4 text-muted-foreground group-hover:text-[#0381fe] transition-colors shrink-0" />
+              <span className="text-xs font-semibold truncate">جستجو در پنل...</span>
+            </div>
+            <kbd className="inline-flex items-center gap-0.5 font-mono text-[10px] bg-background/90 text-muted-foreground/80 px-1.5 py-0.5 rounded-[8px] border border-border/70 shadow-2xs">
+              <span className="text-[9px]">⌘</span>K
+            </kbd>
+          </button>
+        )}
+      </div>
+
+      <div className={cn("flex-1 overflow-y-auto py-2 space-y-5 transition-all scrollbar-none", isCollapsed ? "px-2" : "px-3")}>
         {filteredGroups.map((group, groupIdx) => {
           const isGroupCollapsed = !isCollapsed && collapsedGroups[group.groupLabel];
 

@@ -6,15 +6,17 @@ import { Menu } from "lucide-react";
 import { Sidebar } from "./sidebar";
 import { useState, useEffect } from "react";
 import { usePathname } from "next/navigation";
+import { useAdminSearch } from "./admin-search-context";
 
 export function MobileNav() {
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
+  const { isOpen: isSearchOpen } = useAdminSearch();
 
-  // Close sheet when route changes
+  // Close sheet when route changes or search opens
   useEffect(() => {
     setOpen(false);
-  }, [pathname]);
+  }, [pathname, isSearchOpen]);
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>

@@ -2,7 +2,9 @@ import { createClient } from "redis";
 import { ConnectionOptions } from "bullmq";
 import { getSetting } from "@/lib/settings";
 
-const redisUrl = process.env.REDIS_URL;
+const rawRedisUrl = process.env.REDIS_URL;
+// Normalize localhost to 127.0.0.1 to avoid Windows IPv6 resolution/reset issues
+const redisUrl = rawRedisUrl ? rawRedisUrl.replace("//localhost:", "//127.0.0.1:") : undefined;
 
 const globalForRedis = globalThis as unknown as {
   redisClient: ReturnType<typeof createClient> | undefined;

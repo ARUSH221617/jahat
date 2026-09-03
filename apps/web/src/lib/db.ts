@@ -14,6 +14,11 @@ let connectionString =
   process.env.POSTGRES_URL;
 
 if (connectionString) {
+  // Normalize localhost to 127.0.0.1 to avoid Windows IPv6 resolution issues with PostgreSQL
+  if (connectionString.includes("@localhost:")) {
+    connectionString = connectionString.replace("@localhost:", "@127.0.0.1:");
+  }
+
   // Prevent pg-connection-string v3 migration warning for sslmode
   if (
     connectionString.includes("sslmode=require") &&
@@ -43,6 +48,13 @@ const adapter = new PrismaPg(pool);
 export const db =
   globalForPrisma.prisma ??
   new PrismaClient({
+    datasources: connectionString
+      ? {
+          db: {
+            url: connectionString,
+          },
+        }
+      : undefined,
     log: ["query"],
   });
 
