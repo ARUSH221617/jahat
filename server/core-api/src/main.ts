@@ -1,10 +1,10 @@
+import 'dotenv/config';
 import Fastify from 'fastify';
 import cors from '@fastify/cors';
 import cookie from '@fastify/cookie';
 import jwt from '@fastify/jwt';
 import swagger from '@fastify/swagger';
 import swaggerUi from '@fastify/swagger-ui';
-import dotenv from 'dotenv';
 
 import { authRoutes } from './modules/auth/auth.routes.js';
 import { userRoutes } from './modules/users/users.routes.js';
@@ -16,8 +16,6 @@ import { analyticsRoutes } from './modules/analytics/analytics.routes.js';
 import { settingsRoutes } from './modules/settings/settings.routes.js';
 import { healthRoutes } from './modules/health/health.routes.js';
 import { startTelegramBot } from './modules/auth/telegram.bot.js';
-
-dotenv.config();
 
 export async function buildApp() {
   const fastify = Fastify({

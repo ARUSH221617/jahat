@@ -1,3 +1,4 @@
+import "dotenv/config";
 import { Worker, Job } from "bullmq";
 import { PrismaClient } from "@prisma/client";
 import { S3Client, GetObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
@@ -9,9 +10,6 @@ import { promisify } from "util";
 import fs from "fs";
 import path from "path";
 import os from "os";
-import dotenv from "dotenv";
-
-dotenv.config();
 
 const execFileAsync = promisify(execFile);
 

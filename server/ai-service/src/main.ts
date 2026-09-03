@@ -1,12 +1,10 @@
+import 'dotenv/config';
 import Fastify from 'fastify';
-import dotenv from 'dotenv';
 import { chatRoutes } from './api/chat/index.js';
 import { quizRoutes } from './api/quiz/index.js';
 import { examRoutes } from './api/exam/index.js';
 import { healthRoutes } from './api/health/index.js';
 import { startWorkers } from './workers/index.js';
-
-dotenv.config();
 
 export async function buildServer() {
   const fastify = Fastify({
