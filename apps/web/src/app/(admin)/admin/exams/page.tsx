@@ -1,10 +1,10 @@
 import { db } from "@/lib/db";
-import { ExamsTable, ExamRowItem } from "./exams-table";
+import { ExamsTable, ExamRowItem, ExamStats } from "./exams-table";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminExamsPage() {
-  const [exams, courses] = await Promise.all([
+  const [exams, courses, pendingSubmissionsCount, totalSubmissionsCount] = await Promise.all([
     db.exam.findMany({
       orderBy: { createdAt: "desc" },
       include: {
@@ -40,6 +40,10 @@ export default async function AdminExamsPage() {
         },
       },
     }),
+    db.examSubmission.count({
+      where: { status: "PENDING_REVIEW" },
+    }).catch(() => 0),
+    db.examSubmission.count().catch(() => 0),
   ]);
 
   const formattedExams: ExamRowItem[] = exams.map((exam) => ({
@@ -67,18 +71,29 @@ export default async function AdminExamsPage() {
     title: c.product?.title || "دوره بدون عنوان",
   }));
 
-  return (
-    <div className="p-4 md:p-6 space-y-6">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-xl font-extrabold tracking-tight text-foreground">
-          مدیریت آزمون‌ها و باس‌بتل
-        </h1>
-        <p className="text-xs text-muted-foreground">
-          بانک آزمون‌های دوره‌ها، کوییزهای چندگزینه‌ای، باس‌بتل‌های گیمیفیکیشن و تصحیح هوشمند برگه
-        </p>
-      </div>
+  const totalQuestions = exams.reduce((sum, e) => sum + e._count.questions, 0);
+  const bossBattlesCount = exams.filter(
+    (e) => e.type === "BOSS_BATTLE" || e.bossType || e.isRandomBoss
+  ).length;
+  const activeCoursesWithExams = new Set(exams.map((e) => e.courseId)).size;
 
-      <ExamsTable initialData={formattedExams} courses={formattedCourses} />
+  const stats: ExamStats = {
+    totalExams: exams.length,
+    bossBattlesCount,
+    totalQuestions,
+    totalSubmissions: totalSubmissionsCount,
+    pendingSubmissions: pendingSubmissionsCount,
+    activeCoursesCount: activeCoursesWithExams,
+    totalCourses: courses.length,
+  };
+
+  return (
+    <div className="p-4 sm:p-6 md:p-8 max-w-7xl mx-auto space-y-8 font-sans text-right" dir="rtl">
+      <ExamsTable
+        initialData={formattedExams}
+        courses={formattedCourses}
+        stats={stats}
+      />
     </div>
   );
 }

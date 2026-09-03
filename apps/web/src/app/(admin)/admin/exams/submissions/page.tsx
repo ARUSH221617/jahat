@@ -1,5 +1,5 @@
 import { db } from "@/lib/db";
-import { SubmissionsTable, SubmissionRowItem } from "./submissions-table";
+import { SubmissionsTable, SubmissionRowItem, SubmissionStats } from "./submissions-table";
 
 export const dynamic = "force-dynamic";
 
@@ -80,21 +80,27 @@ export default async function AdminSubmissionsPage() {
     title: c.product?.title || "دوره بدون عنوان",
   }));
 
-  return (
-    <div className="p-4 md:p-6 space-y-6">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-xl font-extrabold tracking-tight text-foreground">
-          میز تصحیح پاسخنامه‌ها و کارنامه آزمون
-        </h1>
-        <p className="text-xs text-muted-foreground">
-          بررسی پاسخ‌های ارسالی، تصحیح برگه‌های دست‌نویس با بینایی ماشین و ثبت نمرات نهایی
-        </p>
-      </div>
+  const pendingCount = submissions.filter((s) => s.status === "PENDING_REVIEW").length;
+  const gradedCount = submissions.filter((s) => s.status === "GRADED" || s.status === "AUTO_GRADED").length;
+  const passedCount = submissions.filter((s) => s.isPassed).length;
+  const bossDefeatedCount = submissions.filter((s) => s.bossDefeated).length;
 
+  const stats: SubmissionStats = {
+    totalSubmissions: submissions.length,
+    pendingCount,
+    gradedCount,
+    passedCount,
+    bossDefeatedCount,
+    totalExams: exams.length,
+  };
+
+  return (
+    <div className="p-4 sm:p-6 md:p-8 max-w-7xl mx-auto space-y-8 font-sans text-right" dir="rtl">
       <SubmissionsTable
         initialData={formattedSubmissions}
         courses={formattedCourses}
         exams={exams}
+        stats={stats}
       />
     </div>
   );

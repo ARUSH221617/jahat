@@ -242,9 +242,6 @@ export function Sidebar({ className, isCollapsed = false, toggleCollapse }: Side
               <h2 className="text-sm font-extrabold tracking-tight whitespace-nowrap overflow-hidden text-foreground">
                 پنل مدیریت جهت
               </h2>
-              <span className="text-[10px] font-semibold text-[#0381fe] tracking-wider uppercase">
-                One UI Admin
-              </span>
             </div>
           </div>
         )}
@@ -252,7 +249,7 @@ export function Sidebar({ className, isCollapsed = false, toggleCollapse }: Side
           <Button
             variant="ghost"
             size="icon"
-            className={cn("h-8 w-8 rounded-[12px] hover:bg-[#0381fe]/10 hover:text-[#0381fe] transition-colors", isCollapsed ? "mx-auto" : "mr-auto")}
+            className={cn("h-8 w-8 rounded-xl hover:bg-[#0381fe]/10 hover:text-[#0381fe] transition-colors", isCollapsed ? "mx-auto" : "mr-auto")}
             onClick={toggleCollapse}
           >
             {isCollapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}

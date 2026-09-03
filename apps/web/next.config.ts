@@ -21,11 +21,6 @@ const nextConfig: NextConfig = {
   },
   reactStrictMode: false,
   webpack: (config, { dev }) => {
-    if (dev) {
-      config.watchOptions = {
-        ignored: ["**/*"],
-      };
-    }
     const path = require("path");
     config.resolve.alias = {
       ...config.resolve.alias,

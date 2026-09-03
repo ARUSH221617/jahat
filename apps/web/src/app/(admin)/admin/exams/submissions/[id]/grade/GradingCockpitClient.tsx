@@ -13,8 +13,6 @@ import {
   ZoomIn,
   ZoomOut,
   RotateCw,
-  Maximize2,
-  Minimize2,
   RefreshCw,
   Save,
   CheckCircle2,
@@ -23,13 +21,12 @@ import {
   ArrowRight,
   HelpCircle,
   ExternalLink,
-  Flame,
   Swords,
-  Award,
   Sparkles,
   ChevronLeft,
   ChevronRight,
   FileText,
+  User,
 } from "lucide-react";
 import { BOSS_PRESETS } from "@/lib/constants/bosses";
 import { toast } from "sonner";
@@ -154,7 +151,6 @@ export function GradingCockpitClient({ submission }: GradingCockpitClientProps) 
   const [isPanning, setIsPanning] = useState(false);
   const [panPosition, setPanPosition] = useState({ x: 0, y: 0 });
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
-  const [isFullscreen, setIsFullscreen] = useState(false);
   const viewerRef = useRef<HTMLDivElement>(null);
 
   const currentQuestion = submission.exam.questions[activeQuestionIndex];
@@ -282,106 +278,124 @@ export function GradingCockpitClient({ submission }: GradingCockpitClientProps) 
   };
 
   return (
-    <div className="space-y-4 max-w-[1600px] mx-auto pb-12 text-right">
-      {/* Top Cockpit Header Bar */}
-      <div className="bg-card p-4 rounded-[24px] border border-border/60 shadow-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            onClick={() => router.push("/admin/exams/submissions")}
-            className="rounded-[14px] h-9 w-9 text-muted-foreground hover:text-foreground"
-          >
-            <ArrowRight className="w-5 h-5" />
-          </Button>
+    <div className="space-y-6 max-w-7xl mx-auto pb-16 text-right font-sans" dir="rtl">
+      {/* Samsung One UI Header / Hero Banner */}
+      <section className="rounded-[32px] bg-gradient-to-b from-card to-muted/40 border border-border/80 p-6 sm:p-8 shadow-xs space-y-6">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div className="flex items-center gap-4">
+            <Avatar className="w-14 h-14 rounded-[20px] border border-border/60 shadow-xs">
+              <AvatarImage src={submission.user.avatar || undefined} />
+              <AvatarFallback className="rounded-[20px] text-base font-bold bg-[#0381fe]/10 text-[#0381fe]">
+                {submission.user.name ? submission.user.name.charAt(0) : "U"}
+              </AvatarFallback>
+            </Avatar>
 
-          <Avatar className="w-10 h-10 rounded-[14px] border border-border/60">
-            <AvatarImage src={submission.user.avatar || undefined} />
-            <AvatarFallback className="rounded-[14px] text-xs font-bold bg-[#0381fe]/10 text-[#0381fe]">
-              {submission.user.name ? submission.user.name.charAt(0) : "U"}
-            </AvatarFallback>
-          </Avatar>
-
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-sm font-bold text-foreground">
-                کاکپیت تصحیح: {submission.user.name || "دانش‌آموز ناشناس"}
+            <div className="space-y-1">
+              <div className="flex items-center gap-2 text-[11px] font-bold tracking-widest text-[#0381fe] uppercase">
+                <Link
+                  href="/admin/exams/submissions"
+                  className="hover:underline text-muted-foreground hover:text-[#0381fe] transition flex items-center gap-1"
+                >
+                  <ArrowRight className="w-3 h-3" />
+                  <span>میز تصحیح</span>
+                </Link>
+                <span>•</span>
+                <span>کاکپیت ارزیابی هوشمند</span>
+              </div>
+              <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-foreground flex items-center gap-2">
+                <span>{submission.user.name || "دانش‌آموز ناشناس"}</span>
+                {submission.user.mobile && (
+                  <span className="font-mono text-xs font-normal text-muted-foreground bg-muted/60 px-2 py-0.5 rounded-full">
+                    {submission.user.mobile}
+                  </span>
+                )}
               </h1>
-              <Badge variant="outline" className="font-mono text-[10px] rounded-[8px]">
-                {submission.user.mobile}
-              </Badge>
+              <p className="text-xs text-muted-foreground">
+                آزمون: <span className="font-bold text-foreground">{submission.exam.title}</span> ({submission.exam.course?.product?.title || "دوره"})
+              </p>
             </div>
-            <p className="text-xs text-muted-foreground">
-              {submission.exam.title} ({submission.exam.course?.product?.title || "دوره"})
-            </p>
-          </div>
-        </div>
-
-        {/* Live Metrics Header */}
-        <div className="flex flex-wrap items-center gap-3 mr-auto md:mr-0">
-          <div className="flex items-center gap-2 px-3 py-1.5 bg-muted/40 rounded-[16px] border border-border/40 text-xs">
-            <span className="text-muted-foreground">جمع نمرات:</span>
-            <span className="font-bold font-mono text-base text-[#0381fe]">
-              {totalScoreCalculated}
-            </span>
-            <span className="text-muted-foreground font-mono">/ {maxTotalScore}</span>
           </div>
 
-          <Badge
-            variant="outline"
-            className={`text-xs px-2.5 py-1 rounded-[12px] font-bold ${
-              isPassedCalculated
-                ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
-                : "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/30"
-            }`}
-          >
-            {isPassedCalculated ? "حدنصاب قبولی کسب شده" : "نرسیده به حدنصاب"}
-          </Badge>
-
-          {bossInfo && (
-            <Badge
-              variant="outline"
-              className={`text-xs px-2.5 py-1 rounded-[12px] font-bold ${
-                bossDefeatedCalculated
-                  ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30"
-                  : "bg-muted text-muted-foreground border-border/50"
-              }`}
+          <div className="flex flex-wrap items-center gap-3 shrink-0">
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={() => handleSaveGrading(false)}
+              className="px-5 py-3 rounded-[24px] bg-card hover:bg-muted border border-border/80 text-foreground text-xs font-bold shadow-xs transition flex items-center gap-1.5"
             >
-              <Swords className="w-3.5 h-3.5 ml-1 text-rose-500" />
-              {bossDefeatedCalculated ? `${bossInfo.titleEn} شکست خورد!` : `Boss Active: ${bossInfo.titleEn}`}
-            </Badge>
-          )}
-
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={submitting}
-            onClick={() => handleSaveGrading(false)}
-            className="rounded-[16px] text-xs h-9"
-          >
-            <Save className="w-3.5 h-3.5 ml-1 text-muted-foreground" />
-            ذخیره پیش‌نویس
-          </Button>
-
-          <Button
-            size="sm"
-            disabled={submitting}
-            onClick={() => handleSaveGrading(true)}
-            className="rounded-[16px] bg-[#0381fe] hover:bg-[#0381fe]/90 text-white text-xs h-9 px-4 font-bold shadow-xs"
-          >
-            <FileCheck2 className="w-4 h-4 ml-1.5" />
-            ثبت نهایی کارنامه
-          </Button>
+              <Save className="w-4 h-4 text-muted-foreground" />
+              <span>ذخیره پیش‌نویس</span>
+            </button>
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={() => handleSaveGrading(true)}
+              className="px-6 py-3 rounded-[24px] bg-[#0381fe] hover:bg-[#006bd1] text-white text-xs font-bold shadow-xs transition flex items-center gap-2"
+            >
+              <FileCheck2 className="w-4 h-4" />
+              <span>{submitting ? "در حال ثبت..." : "ثبت نهایی کارنامه"}</span>
+            </button>
+          </div>
         </div>
-      </div>
+
+        {/* Live Score & Boss Summary Bar */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4 border-t border-border/50">
+          <div className="p-4 rounded-[22px] bg-background border border-border/50 space-y-1 shadow-xs">
+            <span className="text-[11px] text-muted-foreground font-medium block">مجموع نمره مکتسبه</span>
+            <div className="flex items-baseline gap-1">
+              <span className="text-2xl font-bold font-mono text-[#0381fe]">{totalScoreCalculated}</span>
+              <span className="text-xs text-muted-foreground font-mono">/ {maxTotalScore}</span>
+            </div>
+          </div>
+
+          <div className="p-4 rounded-[22px] bg-background border border-border/50 space-y-1 shadow-xs">
+            <span className="text-[11px] text-muted-foreground font-medium block">وضعیت قبولی</span>
+            <div className="flex items-center gap-1.5 pt-0.5">
+              <span
+                className={`text-xs font-bold px-2.5 py-1 rounded-[10px] ${
+                  isPassedCalculated
+                    ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                    : "bg-rose-500/10 text-rose-600 dark:text-rose-400"
+                }`}
+              >
+                {isPassedCalculated ? "قبول شده" : "نرسیده به حدنصاب"}
+              </span>
+            </div>
+          </div>
+
+          <div className="p-4 rounded-[22px] bg-background border border-border/50 space-y-1 shadow-xs">
+            <span className="text-[11px] text-muted-foreground font-medium block">حدنصاب قبولی آزمون</span>
+            <span className="text-lg font-bold font-mono text-foreground">{submission.exam.passScore} نمره</span>
+          </div>
+
+          <div className="p-4 rounded-[22px] bg-background border border-border/50 space-y-1 shadow-xs">
+            <span className="text-[11px] text-muted-foreground font-medium block">نبرد با باس (Boss Battle)</span>
+            <div className="flex items-center gap-1.5 pt-0.5">
+              {bossInfo ? (
+                <span
+                  className={`text-xs font-bold px-2.5 py-1 rounded-[10px] flex items-center gap-1 ${
+                    bossDefeatedCalculated
+                      ? "bg-amber-500/10 text-amber-600 dark:text-amber-400"
+                      : "bg-muted text-muted-foreground"
+                  }`}
+                >
+                  <Swords className="w-3.5 h-3.5 text-rose-500" />
+                  <span>{bossDefeatedCalculated ? `${bossInfo.titleEn} شکست خورد` : bossInfo.titleEn}</span>
+                </span>
+              ) : (
+                <span className="text-xs text-muted-foreground">-</span>
+              )}
+            </div>
+          </div>
+        </div>
+      </section>
 
       {/* 2-Column Responsive Layout */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left/Main Column: Questions Navigation & Grading Controls (7 cols on desktop) */}
-        <div className="lg:col-span-7 space-y-4">
+        <div className="lg:col-span-7 space-y-5">
           {/* Question Index Pills Carousel */}
-          <div className="flex items-center gap-1.5 overflow-x-auto p-2 bg-card rounded-[20px] border border-border/60 scrollbar-none">
+          <div className="flex items-center gap-2 overflow-x-auto p-3 bg-card rounded-[24px] border border-border/70 shadow-xs scrollbar-none">
             {submission.exam.questions.map((q, idx) => {
               const currentG = grades[q.id];
               const isCurrent = idx === activeQuestionIndex;
@@ -390,17 +404,20 @@ export function GradingCockpitClient({ submission }: GradingCockpitClientProps) 
               return (
                 <button
                   key={q.id}
+                  type="button"
                   onClick={() => setActiveQuestionIndex(idx)}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-[14px] text-xs font-mono font-bold transition-all shrink-0 ${
+                  className={`flex items-center gap-2 px-3.5 py-2 rounded-[16px] text-xs font-mono font-bold transition-all shrink-0 ${
                     isCurrent
-                      ? "bg-[#0381fe] text-white shadow-xs"
+                      ? "bg-[#0381fe] text-white shadow-xs ring-2 ring-[#0381fe]/30"
                       : hasScore
                         ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20"
-                        : "bg-muted/60 text-muted-foreground hover:bg-muted"
+                        : "bg-muted/50 text-muted-foreground hover:bg-muted"
                   }`}
                 >
                   <span>سوال {idx + 1}</span>
-                  <span className="text-[10px] opacity-80">({currentG?.scoreAwarded ?? 0}/{q.score})</span>
+                  <span className="text-[10px] opacity-80 font-normal">
+                    ({currentG?.scoreAwarded ?? 0}/{q.score})
+                  </span>
                 </button>
               );
             })}
@@ -408,202 +425,186 @@ export function GradingCockpitClient({ submission }: GradingCockpitClientProps) 
 
           {/* Current Question Grading Card */}
           {currentQuestion && (
-            <Card className="rounded-[24px] border-border/60 shadow-xs">
-              <CardHeader className="pb-3 border-b border-border/40">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <span className="w-7 h-7 rounded-[10px] bg-[#0381fe]/10 text-[#0381fe] text-xs font-bold font-mono flex items-center justify-center">
-                      {activeQuestionIndex + 1}
-                    </span>
-                    <CardTitle className="text-sm font-bold text-foreground">
-                      بررسی سوال و ثبت نمره
-                    </CardTitle>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <Badge variant="outline" className="text-[11px] rounded-[8px]">
-                      بارم: {currentQuestion.score} نمره
-                    </Badge>
-                    <Badge variant="outline" className="text-[11px] rounded-[8px] text-rose-500 font-mono">
-                      {currentQuestion.damagePoints} HP
-                    </Badge>
-                  </div>
-                </div>
-              </CardHeader>
-
-              <CardContent className="space-y-4 pt-4">
-                {/* Question Statement */}
-                <div className="p-3.5 bg-muted/20 rounded-[18px] border border-border/40 space-y-2">
-                  <p className="text-xs font-semibold text-foreground leading-relaxed">
-                    {currentQuestion.questionText}
-                  </p>
-                  {currentQuestion.mediaUrl && (
-                    <div className="pt-2">
-                      <img
-                        src={currentQuestion.mediaUrl}
-                        alt="Question media"
-                        className="max-h-48 rounded-[12px] border border-border/50 object-contain mx-auto"
-                      />
-                    </div>
-                  )}
-                </div>
-
-                {/* Rubric Guide Box */}
-                {currentQuestion.rubric && (
-                  <div className="p-3 bg-amber-500/5 rounded-[16px] border border-amber-500/20 space-y-1">
-                    <span className="text-[11px] font-bold text-amber-700 dark:text-amber-400 flex items-center gap-1">
-                      <HelpCircle className="w-3.5 h-3.5" />
-                      راهنمای بارم‌بندی و کلید تصحیح (Rubric Guide):
-                    </span>
-                    <p className="text-[11px] text-muted-foreground leading-relaxed">
-                      {currentQuestion.rubric}
-                    </p>
-                  </div>
-                )}
-
-                {/* Student's Textual / In-App Answer */}
-                <div className="space-y-1.5">
-                  <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                    <FileText className="w-3.5 h-3.5 text-muted-foreground" />
-                    پاسخ متنی / گزینه‌ای ارسال شده توسط دانش‌آموز:
+            <div className="rounded-[28px] bg-card border border-border/70 p-6 sm:p-7 shadow-xs space-y-5">
+              <div className="flex items-center justify-between pb-3 border-b border-border/40">
+                <div className="flex items-center gap-2.5">
+                  <span className="w-8 h-8 rounded-[14px] bg-[#0381fe]/10 text-[#0381fe] text-xs font-bold font-mono flex items-center justify-center shadow-xs">
+                    {activeQuestionIndex + 1}
                   </span>
-                  <div className="p-3 bg-muted/40 rounded-[16px] border border-border/50 text-xs font-mono min-h-[48px] flex items-center">
-                    {currentAnswer?.selectedOption ? (
-                      <span className="font-bold text-[#0381fe]">
-                        گزینه انتخابی: {currentAnswer.selectedOption}
-                        {currentQuestion.correctAnswer && ` (پاسخ صحیح: ${currentQuestion.correctAnswer})`}
-                      </span>
-                    ) : currentAnswer?.answerText ? (
-                      <span className="whitespace-pre-wrap">{currentAnswer.answerText}</span>
-                    ) : (
-                      <span className="text-muted-foreground italic">
-                        پاسخ متنی ثبت نشده (برگه دست‌نویس ارسال شده را در پنل مقابل بررسی کنید)
-                      </span>
-                    )}
-                  </div>
+                  <h2 className="text-sm font-bold text-foreground">
+                    بررسی سوال و ثبت نمره
+                  </h2>
                 </div>
 
-                {/* Scoring Input and Quick Actions */}
-                <div className="p-4 bg-muted/20 rounded-[20px] border border-border/50 space-y-3">
-                  <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-                    <div className="space-y-1">
-                      <label className="text-xs font-bold text-foreground">
-                        نمره اختصاص یافته به این سوال (از {currentQuestion.score}):
-                      </label>
-                      <div className="flex items-center gap-2">
-                        <Input
-                          type="number"
-                          step="0.25"
-                          min="0"
-                          max={currentQuestion.score}
-                          value={grades[currentQuestion.id]?.scoreAwarded ?? 0}
-                          onChange={(e) =>
-                            handleScoreChange(
-                              currentQuestion.id,
-                              parseFloat(e.target.value) || 0,
-                              currentQuestion.score
-                            )
-                          }
-                          className="w-24 h-10 rounded-[12px] text-sm font-bold font-mono text-center"
-                        />
-                        <span className="text-xs text-muted-foreground">نمره</span>
-                      </div>
-                    </div>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-mono font-bold px-2.5 py-1 rounded-[10px] bg-muted/60 text-foreground border border-border/50">
+                    بارم: {currentQuestion.score} نمره
+                  </span>
+                  <span className="text-xs font-mono font-bold px-2.5 py-1 rounded-[10px] bg-rose-500/10 text-rose-500 border border-rose-500/20">
+                    {currentQuestion.damagePoints} HP
+                  </span>
+                </div>
+              </div>
 
-                    <div className="flex items-center gap-2">
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={() => handleQuickGrade(currentQuestion.id, true, currentQuestion.score)}
-                        className="rounded-[12px] text-xs gap-1 hover:border-emerald-500 hover:text-emerald-600 bg-card"
-                      >
-                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
-                        نمره کامل ({currentQuestion.score})
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={() => handleQuickGrade(currentQuestion.id, false, currentQuestion.score)}
-                        className="rounded-[12px] text-xs gap-1 hover:border-rose-500 hover:text-rose-600 bg-card"
-                      >
-                        <XCircle className="w-3.5 h-3.5 text-rose-500" />
-                        صفر
-                      </Button>
-                    </div>
-                  </div>
-
-                  {/* Instructor Feedback Note per question */}
-                  <div className="space-y-1.5 pt-1">
-                    <label className="text-[11px] font-bold text-muted-foreground">
-                      یادداشت و فیدبک مصحح برای این سوال (جهت نمایش به دانش‌آموز):
-                    </label>
-                    <Textarea
-                      value={grades[currentQuestion.id]?.instructorNote || ""}
-                      onChange={(e) => handleNoteChange(currentQuestion.id, e.target.value)}
-                      placeholder="مثال: در محاسبه مخرج کسر اشتباه محاسباتی رخ داده است..."
-                      className="rounded-[14px] min-h-[60px] text-xs"
+              {/* Question Statement */}
+              <div className="p-4 bg-muted/20 rounded-[22px] border border-border/40 space-y-2.5">
+                <p className="text-xs sm:text-sm font-semibold text-foreground leading-relaxed">
+                  {currentQuestion.questionText}
+                </p>
+                {currentQuestion.mediaUrl && (
+                  <div className="pt-2">
+                    <img
+                      src={currentQuestion.mediaUrl}
+                      alt="تصویر سوال"
+                      className="max-h-52 rounded-[16px] border border-border/50 object-contain mx-auto shadow-xs"
                     />
                   </div>
+                )}
+              </div>
+
+              {/* Rubric Guide Box */}
+              {currentQuestion.rubric && (
+                <div className="p-4 bg-amber-500/5 rounded-[20px] border border-amber-500/20 space-y-1.5">
+                  <span className="text-xs font-bold text-amber-700 dark:text-amber-400 flex items-center gap-1.5">
+                    <HelpCircle className="w-4 h-4" />
+                    راهنمای بارم‌بندی و کلید تصحیح:
+                  </span>
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    {currentQuestion.rubric}
+                  </p>
+                </div>
+              )}
+
+              {/* Student's Textual / In-App Answer */}
+              <div className="space-y-2">
+                <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                  <FileText className="w-3.5 h-3.5 text-muted-foreground" />
+                  پاسخ متنی / گزینه‌ای ثبت شده توسط دانش‌آموز:
+                </span>
+                <div className="p-4 bg-muted/40 rounded-[20px] border border-border/50 text-xs font-mono min-h-[52px] flex items-center">
+                  {currentAnswer?.selectedOption ? (
+                    <span className="font-bold text-[#0381fe]">
+                      گزینه انتخابی: {currentAnswer.selectedOption}
+                      {currentQuestion.correctAnswer && ` (پاسخ صحیح: ${currentQuestion.correctAnswer})`}
+                    </span>
+                  ) : currentAnswer?.answerText ? (
+                    <span className="whitespace-pre-wrap leading-relaxed">{currentAnswer.answerText}</span>
+                  ) : (
+                    <span className="text-muted-foreground italic">
+                      پاسخ متنی ثبت نشده (برگه دست‌نویس ارسال شده را در پنل مقابل بررسی کنید)
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              {/* Scoring Input and Quick Actions */}
+              <div className="p-5 bg-muted/20 rounded-[24px] border border-border/50 space-y-4">
+                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold text-foreground">
+                      نمره اختصاص یافته (از {currentQuestion.score}):
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <Input
+                        type="number"
+                        step="0.25"
+                        min="0"
+                        max={currentQuestion.score}
+                        value={grades[currentQuestion.id]?.scoreAwarded ?? 0}
+                        onChange={(e) =>
+                          handleScoreChange(
+                            currentQuestion.id,
+                            parseFloat(e.target.value) || 0,
+                            currentQuestion.score
+                          )
+                        }
+                        className="w-28 h-11 rounded-[16px] text-sm font-bold font-mono text-center border-border/70 bg-background/50"
+                      />
+                      <span className="text-xs text-muted-foreground font-medium">نمره</span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleQuickGrade(currentQuestion.id, true, currentQuestion.score)}
+                      className="px-3.5 py-2 rounded-[16px] text-xs font-bold border border-emerald-500/30 hover:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 bg-card transition flex items-center gap-1.5"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
+                      <span>نمره کامل ({currentQuestion.score})</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleQuickGrade(currentQuestion.id, false, currentQuestion.score)}
+                      className="px-3.5 py-2 rounded-[16px] text-xs font-bold border border-rose-500/30 hover:bg-rose-500/10 text-rose-600 dark:text-rose-400 bg-card transition flex items-center gap-1.5"
+                    >
+                      <XCircle className="w-3.5 h-3.5 text-rose-500" />
+                      <span>صفر</span>
+                    </button>
+                  </div>
                 </div>
 
-                {/* Bottom Question Nav Arrows */}
-                <div className="flex items-center justify-between pt-2 border-t border-border/40">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    disabled={activeQuestionIndex === 0}
-                    onClick={() => setActiveQuestionIndex((i) => Math.max(0, i - 1))}
-                    className="rounded-[12px] text-xs gap-1"
-                  >
-                    <ChevronRight className="w-4 h-4" />
-                    سوال قبلی
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    disabled={activeQuestionIndex === submission.exam.questions.length - 1}
-                    onClick={() =>
-                      setActiveQuestionIndex((i) =>
-                        Math.min(submission.exam.questions.length - 1, i + 1)
-                      )
-                    }
-                    className="rounded-[12px] text-xs gap-1"
-                  >
-                    سوال بعدی
-                    <ChevronLeft className="w-4 h-4" />
-                  </Button>
+                {/* Instructor Feedback Note per question */}
+                <div className="space-y-2 pt-1">
+                  <label className="text-[11px] font-bold text-muted-foreground">
+                    یادداشت مصحح برای این سوال (جهت نمایش در کارنامه دانش‌آموز):
+                  </label>
+                  <Textarea
+                    value={grades[currentQuestion.id]?.instructorNote || ""}
+                    onChange={(e) => handleNoteChange(currentQuestion.id, e.target.value)}
+                    placeholder="مثال: در محاسبه مخرج کسر اشتباه محاسباتی رخ داده است..."
+                    className="rounded-[18px] min-h-[65px] text-xs border-border/60 bg-background/50 leading-relaxed"
+                  />
                 </div>
-              </CardContent>
-            </Card>
+              </div>
+
+              {/* Bottom Question Nav Arrows */}
+              <div className="flex items-center justify-between pt-2 border-t border-border/40">
+                <button
+                  type="button"
+                  disabled={activeQuestionIndex === 0}
+                  onClick={() => setActiveQuestionIndex((i) => Math.max(0, i - 1))}
+                  className="px-4 py-2 rounded-[18px] bg-muted/60 hover:bg-muted text-foreground text-xs font-bold transition disabled:opacity-40 flex items-center gap-1.5"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                  <span>سوال قبلی</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={activeQuestionIndex === submission.exam.questions.length - 1}
+                  onClick={() =>
+                    setActiveQuestionIndex((i) =>
+                      Math.min(submission.exam.questions.length - 1, i + 1)
+                    )
+                  }
+                  className="px-4 py-2 rounded-[18px] bg-muted/60 hover:bg-muted text-foreground text-xs font-bold transition disabled:opacity-40 flex items-center gap-1.5"
+                >
+                  <span>سوال بعدی</span>
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
           )}
 
           {/* General Overall Feedback */}
-          <Card className="rounded-[24px] border-border/60 shadow-xs">
-            <CardHeader className="pb-2">
-              <CardTitle className="text-xs font-bold text-foreground">
-                بازخورد و تحلیل کلی آزمون (Overall Feedback)
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <Textarea
-                value={generalFeedback}
-                onChange={(e) => setGeneralFeedback(e.target.value)}
-                placeholder="تحلیل نقاط قوت، مباحث نیازمند تمرین بیشتر و توصیه‌های آموزشی برای دانش‌آموز..."
-                className="rounded-[16px] min-h-[90px] text-xs"
-              />
-            </CardContent>
-          </Card>
+          <div className="rounded-[28px] bg-card border border-border/70 p-6 shadow-xs space-y-3">
+            <h3 className="text-xs font-bold text-foreground">
+              بازخورد و تحلیل کلی آزمون (Overall Feedback)
+            </h3>
+            <Textarea
+              value={generalFeedback}
+              onChange={(e) => setGeneralFeedback(e.target.value)}
+              placeholder="تحلیل نقاط قوت، مباحث نیازمند تمرین بیشتر و توصیه‌های آموزشی برای دانش‌آموز..."
+              className="rounded-[20px] min-h-[90px] text-xs border-border/60 bg-background/50 leading-relaxed"
+            />
+          </div>
         </div>
 
         {/* Right Column: High-Res Interactive Student Paper Viewer (5 cols on desktop) */}
         <div className="lg:col-span-5 space-y-4">
-          <Card className="rounded-[24px] border-border/60 shadow-xs overflow-hidden flex flex-col h-[760px]">
+          <div className="rounded-[28px] bg-card border border-border/70 shadow-xs overflow-hidden flex flex-col h-[760px]">
             {/* Viewer Toolbar */}
-            <CardHeader className="p-3 bg-muted/40 border-b border-border/50 shrink-0 flex flex-row items-center justify-between space-y-0">
+            <div className="p-3.5 bg-muted/40 border-b border-border/50 shrink-0 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <FileText className="w-4 h-4 text-[#0381fe]" />
                 <span className="text-xs font-bold text-foreground">
@@ -612,63 +613,53 @@ export function GradingCockpitClient({ submission }: GradingCockpitClientProps) 
               </div>
 
               <div className="flex items-center gap-1">
-                <Button
+                <button
                   type="button"
-                  variant="ghost"
-                  size="icon"
                   onClick={handleZoomIn}
-                  className="h-8 w-8 rounded-[10px]"
+                  className="p-1.5 rounded-[12px] text-muted-foreground hover:text-foreground hover:bg-muted transition"
                   title="بزرگنمایی"
                 >
                   <ZoomIn className="w-4 h-4" />
-                </Button>
+                </button>
                 <span className="text-[10px] font-mono font-bold w-10 text-center">
                   {zoom}%
                 </span>
-                <Button
+                <button
                   type="button"
-                  variant="ghost"
-                  size="icon"
                   onClick={handleZoomOut}
-                  className="h-8 w-8 rounded-[10px]"
+                  className="p-1.5 rounded-[12px] text-muted-foreground hover:text-foreground hover:bg-muted transition"
                   title="کوچکنمایی"
                 >
                   <ZoomOut className="w-4 h-4" />
-                </Button>
-                <Button
+                </button>
+                <button
                   type="button"
-                  variant="ghost"
-                  size="icon"
                   onClick={handleRotate}
-                  className="h-8 w-8 rounded-[10px]"
+                  className="p-1.5 rounded-[12px] text-muted-foreground hover:text-foreground hover:bg-muted transition"
                   title="چرخش ۹۰ درجه ساعتگرد"
                 >
                   <RotateCw className="w-4 h-4" />
-                </Button>
-                <Button
+                </button>
+                <button
                   type="button"
-                  variant="ghost"
-                  size="icon"
                   onClick={handleResetView}
-                  className="h-8 w-8 rounded-[10px]"
+                  className="p-1.5 rounded-[12px] text-muted-foreground hover:text-foreground hover:bg-muted transition"
                   title="بازنشانی وضعیت"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
-                </Button>
+                </button>
                 {studentUploadedPaper && (
-                  <Button
+                  <button
                     type="button"
-                    variant="ghost"
-                    size="icon"
                     onClick={() => window.open(studentUploadedPaper, "_blank")}
-                    className="h-8 w-8 rounded-[10px]"
+                    className="p-1.5 rounded-[12px] text-muted-foreground hover:text-foreground hover:bg-muted transition"
                     title="نمایش در تب جدید"
                   >
                     <ExternalLink className="w-4 h-4" />
-                  </Button>
+                  </button>
                 )}
               </div>
-            </CardHeader>
+            </div>
 
             {/* Interactive Canvas / Paper Viewport */}
             <div
@@ -677,7 +668,7 @@ export function GradingCockpitClient({ submission }: GradingCockpitClientProps) 
               onMouseMove={handleMouseMove}
               onMouseUp={handleMouseUp}
               onMouseLeave={handleMouseUp}
-              className={`flex-1 bg-neutral-900 overflow-hidden relative select-none flex items-center justify-center cursor-grab active:cursor-grabbing`}
+              className="flex-1 bg-neutral-900 overflow-hidden relative select-none flex items-center justify-center cursor-grab active:cursor-grabbing"
             >
               {studentUploadedPaper ? (
                 <div
@@ -692,8 +683,8 @@ export function GradingCockpitClient({ submission }: GradingCockpitClientProps) 
                 >
                   <img
                     src={studentUploadedPaper}
-                    alt="برگه دانش‌آموز"
-                    className="max-h-[650px] object-contain rounded shadow-2xl"
+                    alt="برگه دست‌نویس دانش‌آموز"
+                    className="max-h-[650px] object-contain rounded-[16px] shadow-2xl"
                     draggable={false}
                   />
                 </div>
@@ -711,11 +702,11 @@ export function GradingCockpitClient({ submission }: GradingCockpitClientProps) 
             </div>
 
             {/* Viewer Footer Tips */}
-            <div className="p-2.5 bg-muted/40 border-t border-border/40 text-[10px] text-muted-foreground flex items-center justify-between shrink-0">
+            <div className="p-3 bg-muted/40 border-t border-border/40 text-[10px] text-muted-foreground flex items-center justify-between shrink-0">
               <span>راهنما: با کلیک و درگ ماوس برگه را جابجا کنید.</span>
               <span className="font-mono">زاویه: {rotation}°</span>
             </div>
-          </Card>
+          </div>
         </div>
       </div>
     </div>

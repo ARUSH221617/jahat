@@ -2,7 +2,6 @@
 
 import React from "react";
 import { BOSS_LIST, PredefinedBossType, BossPreset } from "@/lib/constants/bosses";
-import { Card, CardContent } from "@/components/ui/admin/card";
 import { Badge } from "@/components/ui/admin/badge";
 import { Switch } from "@/components/ui/admin/switch";
 import { Label } from "@/components/ui/admin/label";
@@ -32,16 +31,17 @@ export function BossCatalogSelector({
 }: BossCatalogSelectorProps) {
   return (
     <div className="space-y-4">
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-3.5 bg-muted/40 rounded-[20px] border border-border/60">
+      {/* Random Boss Toggle Card */}
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-4 bg-muted/30 rounded-[22px] border border-border/60 shadow-xs">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-[14px] bg-[#0381fe]/10 text-[#0381fe] flex items-center justify-center">
-            <Shuffle className="w-4 h-4" />
+          <div className="w-10 h-10 rounded-[16px] bg-[#0381fe]/10 text-[#0381fe] flex items-center justify-center shrink-0 shadow-xs">
+            <Shuffle className="w-5 h-5" />
           </div>
           <div>
-            <Label htmlFor="random-boss-switch" className="text-sm font-bold text-foreground cursor-pointer">
+            <Label htmlFor="random-boss-switch" className="text-xs sm:text-sm font-bold text-foreground cursor-pointer">
               انتخاب تصادفی غول (Random Boss)
             </Label>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-[11px] text-muted-foreground leading-relaxed">
               در زمان شروع آزمون برای هر دانش‌آموز یکی از غول‌ها به صورت خودکار تخصیص می‌یابد.
             </p>
           </div>
@@ -58,8 +58,9 @@ export function BossCatalogSelector({
         />
       </div>
 
+      {/* Specific Boss Presets Grid */}
       {!isRandomBoss && (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 pt-1">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 pt-1">
           {BOSS_LIST.map((boss) => {
             const isSelected = selectedBoss === boss.type;
             return (
@@ -67,20 +68,20 @@ export function BossCatalogSelector({
                 key={boss.type}
                 onClick={() => onSelectBoss(boss.type)}
                 className={cn(
-                  "relative group cursor-pointer rounded-[22px] border transition-all duration-200 overflow-hidden select-none",
+                  "relative group cursor-pointer rounded-[24px] border p-5 transition-all duration-200 select-none flex flex-col justify-between space-y-3",
                   isSelected
                     ? "border-[#0381fe] bg-[#0381fe]/5 shadow-sm ring-2 ring-[#0381fe]/20"
-                    : "border-border/60 bg-card hover:border-border hover:shadow-xs"
+                    : "border-border/70 bg-card hover:border-border hover:shadow-xs"
                 )}
               >
-                <div className="p-4 flex flex-col justify-between h-full space-y-3">
+                <div className="space-y-3">
                   <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-2.5">
-                      <div className="p-2 rounded-[14px] bg-muted border border-border/50">
+                    <div className="flex items-center gap-3">
+                      <div className="p-3 rounded-[16px] bg-muted/80 border border-border/50 shadow-xs">
                         {bossIcons[boss.iconName] || <BrainCircuit className="w-5 h-5" />}
                       </div>
                       <div>
-                        <h4 className="text-xs font-bold text-foreground leading-tight">
+                        <h4 className="text-xs sm:text-sm font-bold text-foreground leading-tight">
                           {boss.title}
                         </h4>
                         <span className="text-[10px] text-muted-foreground font-mono">
@@ -101,13 +102,13 @@ export function BossCatalogSelector({
                   <p className="text-[11px] text-muted-foreground line-clamp-2 leading-relaxed">
                     {boss.description}
                   </p>
+                </div>
 
-                  <div className="flex items-center justify-between pt-2 border-t border-border/40 text-[11px]">
-                    <span className="text-muted-foreground">میزان سلامت (HP):</span>
-                    <Badge variant="outline" className="font-mono font-bold px-2 py-0.5 rounded-[8px] bg-muted/60">
-                      {boss.defaultHp} HP
-                    </Badge>
-                  </div>
+                <div className="flex items-center justify-between pt-2.5 border-t border-border/40 text-[11px]">
+                  <span className="text-muted-foreground">میزان سلامت غول:</span>
+                  <span className="font-mono font-bold px-2.5 py-0.5 rounded-[10px] bg-muted/60 text-foreground border border-border/40">
+                    {boss.defaultHp} HP
+                  </span>
                 </div>
               </div>
             );

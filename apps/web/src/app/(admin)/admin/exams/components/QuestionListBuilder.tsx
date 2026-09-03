@@ -21,7 +21,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { QuestionFormData } from "./QuestionEditorModal";
 import { Button } from "@/components/ui/admin/button";
 import { Badge } from "@/components/ui/admin/badge";
-import { GripVertical, Edit2, Trash2, HelpCircle, FileText, Image as ImageIcon, Zap } from "lucide-react";
+import { GripVertical, Edit2, Trash2, HelpCircle, FileText, Image as ImageIcon, Zap, Plus } from "lucide-react";
 import { QUESTION_TYPES } from "@/lib/constants/bosses";
 
 interface QuestionListBuilderProps {
@@ -67,86 +67,85 @@ function SortableQuestionItem({
     <div
       ref={setNodeRef}
       style={style}
-      className={`group flex items-start gap-3 p-4 bg-card border rounded-[20px] transition-all duration-200 ${
+      className={`group flex items-start gap-3.5 p-5 bg-card border rounded-[24px] transition-all duration-200 ${
         isDragging
           ? "border-[#0381fe] shadow-lg ring-2 ring-[#0381fe]/20"
-          : "border-border/60 hover:border-border hover:shadow-xs"
+          : "border-border/70 hover:border-border hover:shadow-xs"
       }`}
     >
       <button
         type="button"
         {...attributes}
         {...listeners}
-        className="mt-1 p-1 text-muted-foreground/50 hover:text-foreground cursor-grab active:cursor-grabbing rounded-[8px] hover:bg-muted"
+        className="mt-1 p-2 text-muted-foreground/50 hover:text-foreground cursor-grab active:cursor-grabbing rounded-[12px] hover:bg-muted transition"
+        title="جابجایی ترتیب سوال"
       >
         <GripVertical className="w-4 h-4" />
       </button>
 
-      <div className="w-7 h-7 rounded-[10px] bg-muted/80 flex items-center justify-center text-xs font-bold font-mono text-muted-foreground shrink-0 mt-0.5">
+      <div className="w-8 h-8 rounded-[14px] bg-[#0381fe]/10 text-[#0381fe] flex items-center justify-center text-xs font-bold font-mono shrink-0 mt-0.5 shadow-xs">
         {index + 1}
       </div>
 
-      <div className="flex-1 min-w-0 space-y-2">
-        <div className="flex items-start justify-between gap-2">
-          <p className="text-xs font-bold text-foreground leading-relaxed">
+      <div className="flex-1 min-w-0 space-y-2.5">
+        <div className="flex items-start justify-between gap-3">
+          <p className="text-xs sm:text-sm font-bold text-foreground leading-relaxed">
             {question.questionText}
           </p>
 
           <div className="flex items-center gap-1 shrink-0 opacity-80 group-hover:opacity-100 transition-opacity">
-            <Button
+            <button
               type="button"
-              variant="ghost"
-              size="icon"
               onClick={onEdit}
-              className="h-8 w-8 rounded-[12px] text-muted-foreground hover:text-foreground hover:bg-muted"
+              className="p-2 rounded-[14px] text-muted-foreground hover:text-foreground hover:bg-muted transition"
+              title="ویرایش سوال"
             >
-              <Edit2 className="w-3.5 h-3.5" />
-            </Button>
-            <Button
+              <Edit2 className="w-4 h-4" />
+            </button>
+            <button
               type="button"
-              variant="ghost"
-              size="icon"
               onClick={onDelete}
-              className="h-8 w-8 rounded-[12px] text-destructive hover:bg-destructive/10"
+              className="p-2 rounded-[14px] text-[#ff647c] hover:bg-[#ff647c]/10 transition"
+              title="حذف سوال"
             >
-              <Trash2 className="w-3.5 h-3.5" />
-            </Button>
+              <Trash2 className="w-4 h-4" />
+            </button>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 pt-1">
-          <Badge variant="outline" className="text-[10px] rounded-[8px] bg-muted/40 font-medium">
+          <span className="text-[11px] font-medium px-2.5 py-0.5 rounded-[10px] bg-muted/60 text-muted-foreground border border-border/50">
             {typeLabel}
-          </Badge>
+          </span>
 
           {question.submissionType === "PAPER_UPLOAD" && (
-            <Badge variant="secondary" className="text-[10px] rounded-[8px] bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20">
-              <FileText className="w-3 h-3 ml-1" />
-              ارسال دست‌نویس (Paper)
-            </Badge>
+            <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-[10px] bg-[#ffa100]/10 text-[#ffa100] border border-[#ffa100]/20 inline-flex items-center gap-1">
+              <FileText className="w-3 h-3" />
+              <span>ارسال دست‌نویس (Paper Upload)</span>
+            </span>
           )}
 
           {question.mediaUrl && (
-            <Badge variant="outline" className="text-[10px] rounded-[8px] text-muted-foreground">
-              <ImageIcon className="w-3 h-3 ml-1" />
-              دارای تصویر
-            </Badge>
+            <span className="text-[11px] font-medium px-2.5 py-0.5 rounded-[10px] bg-muted/60 text-muted-foreground border border-border/50 inline-flex items-center gap-1">
+              <ImageIcon className="w-3 h-3" />
+              <span>دارای تصویر / فایل</span>
+            </span>
           )}
 
-          <div className="mr-auto flex items-center gap-3 text-[11px] text-muted-foreground font-mono">
+          <div className="mr-auto flex items-center gap-3 text-xs font-mono">
             <span className="flex items-center gap-1 font-bold text-foreground">
               {question.score} <span className="text-[10px] font-normal text-muted-foreground">نمره</span>
             </span>
             <span className="flex items-center gap-1 text-rose-500 font-bold">
-              <Zap className="w-3 h-3" />
+              <Zap className="w-3.5 h-3.5" />
               {question.damagePoints} <span className="text-[10px] font-normal">HP</span>
             </span>
           </div>
         </div>
 
         {question.rubric && (
-          <div className="p-2.5 bg-muted/40 rounded-[12px] text-[11px] text-muted-foreground border border-border/40">
-            <span className="font-bold text-foreground ml-1">راهنما:</span>
+          <div className="p-3 bg-muted/40 rounded-[16px] text-xs text-muted-foreground border border-border/40 leading-relaxed">
+            <span className="font-bold text-foreground ml-1">راهنمای تصحیح:</span>
             {question.rubric}
           </div>
         )}
@@ -202,12 +201,16 @@ export function QuestionListBuilder({
 
   if (questions.length === 0) {
     return (
-      <div className="p-8 text-center border-2 border-dashed border-border/80 rounded-[24px] bg-muted/10 space-y-2">
-        <HelpCircle className="w-8 h-8 text-muted-foreground/60 mx-auto" />
-        <h4 className="text-xs font-bold text-foreground">هنوز سوالی به این آزمون اضافه نشده است</h4>
-        <p className="text-[11px] text-muted-foreground">
-          برای ساخت بانک سوالات، روی دکمه "افزودن سوال جدید" در بالای بخش کلیک کنید.
-        </p>
+      <div className="p-10 text-center border border-dashed border-border/80 rounded-[28px] bg-muted/20 space-y-3">
+        <div className="w-14 h-14 rounded-[20px] bg-[#0381fe]/10 text-[#0381fe] flex items-center justify-center mx-auto shadow-xs">
+          <HelpCircle className="w-7 h-7" />
+        </div>
+        <div className="space-y-1 max-w-sm mx-auto">
+          <h4 className="text-sm font-bold text-foreground">هنوز سوالی به این آزمون اضافه نشده است</h4>
+          <p className="text-xs text-muted-foreground leading-relaxed">
+            برای ساخت بانک سوالات، روی دکمه «افزودن سوال جدید» در بالای این بخش کلیک کنید.
+          </p>
+        </div>
       </div>
     );
   }
@@ -221,7 +224,7 @@ export function QuestionListBuilder({
       onDragEnd={handleDragEnd}
     >
       <SortableContext items={itemIds} strategy={verticalListSortingStrategy}>
-        <div className="space-y-3">
+        <div className="space-y-3.5">
           {questions.map((question, index) => (
             <SortableQuestionItem
               key={question.id || `q-item-${index}`}
