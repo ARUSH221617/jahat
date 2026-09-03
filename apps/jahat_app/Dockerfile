@@ -11,11 +11,19 @@ RUN mkdir -p /usr/share/nginx/html && \
 
 # Target 2: full docker builder (downloads Flutter SDK)
 FROM ghcr.io/cirruslabs/flutter:stable AS docker-builder
-WORKDIR /app
-COPY apps/jahat_app ./apps/jahat_app
 WORKDIR /app/apps/jahat_app
-RUN flutter config --enable-web && \
-    flutter pub get && \
+
+# 1. Copy pubspec dependencies first for layer caching
+COPY apps/jahat_app/pubspec.yaml apps/jahat_app/pubspec.lock* ./
+
+# 2. Cache Flutter pub package downloads
+RUN --mount=type=cache,target=/root/.pub-cache \
+    flutter config --enable-web && \
+    flutter pub get
+
+# 3. Copy source code and build
+COPY apps/jahat_app ./
+RUN --mount=type=cache,target=/root/.pub-cache \
     flutter build web --release
 
 # Target 3: final image

@@ -1,10 +1,29 @@
 FROM node:22-alpine
 WORKDIR /app
-RUN corepack enable && corepack prepare pnpm@latest --activate
-COPY package.json pnpm-workspace.yaml pnpm-lock.yaml turbo.json ./
+ENV PNPM_HOME="/pnpm"
+ENV PATH="$PNPM_HOME:$PATH"
+RUN npm config set registry https://registry.npmmirror.com && \
+    npm install -g pnpm@10.5.2 && \
+    pnpm config set registry https://registry.npmmirror.com && \
+    pnpm config set store-dir /pnpm/store && \
+    pnpm config set fetch-retries 5
+
+COPY package.json pnpm-workspace.yaml pnpm-lock.yaml turbo.json* ./
+COPY packages/config/package.json ./packages/config/
+COPY packages/shared-types/package.json ./packages/shared-types/
+COPY packages/api-contracts/package.json ./packages/api-contracts/
+COPY apps/web/package.json ./apps/web/
+COPY apps/jahat_app/package.json* ./apps/jahat_app/
+COPY server/core-api/package.json ./server/core-api/
+COPY server/ai-service/package.json ./server/ai-service/
+COPY server/transcoder-worker/package.json ./server/transcoder-worker/
+
+RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
+    pnpm --filter @jahat/ai-service... install --frozen-lockfile
+
 COPY packages ./packages
 COPY server/ai-service ./server/ai-service
-RUN pnpm install --frozen-lockfile
+
 WORKDIR /app/server/ai-service
 EXPOSE 5000
 CMD ["pnpm", "dev"]

@@ -1,29 +1,55 @@
 FROM node:22-alpine AS base
 WORKDIR /app
-RUN npm install -g pnpm
+RUN sed -i 's/dl-cdn.alpinelinux.org/mirrors.aliyun.com/g' /etc/apk/repositories && \
+    apk add --no-cache openssl libc6-compat
+ENV PNPM_HOME="/pnpm"
+ENV PATH="$PNPM_HOME:$PATH"
+RUN npm config set registry https://registry.npmmirror.com && \
+    npm install -g pnpm@10.5.2 && \
+    pnpm config set registry https://registry.npmmirror.com && \
+    pnpm config set store-dir /pnpm/store && \
+    pnpm config set fetch-retries 5
 
 FROM base AS dependencies
-COPY package.json pnpm-lock.yaml ./
-RUN pnpm install --frozen-lockfile
+WORKDIR /app
+COPY package.json pnpm-workspace.yaml pnpm-lock.yaml turbo.json* ./
+COPY packages/config/package.json ./packages/config/
+COPY packages/shared-types/package.json ./packages/shared-types/
+COPY packages/api-contracts/package.json ./packages/api-contracts/
+COPY apps/web/package.json ./apps/web/
+COPY apps/jahat_app/package.json* ./apps/jahat_app/
+COPY server/core-api/package.json ./server/core-api/
+COPY server/ai-service/package.json ./server/ai-service/
+COPY server/transcoder-worker/package.json ./server/transcoder-worker/
+
+RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
+    pnpm install --frozen-lockfile
 
 FROM base AS builder
+WORKDIR /app
 COPY --from=dependencies /app/node_modules ./node_modules
+COPY --from=dependencies /app/apps ./apps
+COPY --from=dependencies /app/server ./server
+COPY --from=dependencies /app/packages ./packages
+COPY --from=dependencies /app/package.json /app/pnpm-lock.yaml /app/pnpm-workspace.yaml ./
+
+ENV PRISMA_ENGINES_CACHE_DIR="/prisma/cache"
+COPY server/core-api/prisma ./server/core-api/prisma
+RUN --mount=type=cache,id=prisma,target=/prisma/cache \
+    for i in 1 2 3 4 5; do pnpm --filter @jahat/core-api exec prisma generate && break || (echo "Retrying prisma generate ($i/5)..." && sleep 3); done
+
 COPY . .
-RUN npx prisma generate
-# Skip standalone build issues if any, or run next build
 ENV NEXT_TELEMETRY_DISABLED=1
-RUN pnpm run build || pnpm exec next build
+RUN --mount=type=cache,id=next-web,target=/app/apps/web/.next/cache \
+    pnpm run build
 
 FROM base AS runner
 ENV NODE_ENV=production
 ENV PORT=3000
-COPY --from=builder /app/package.json ./package.json
-COPY --from=builder /app/node_modules ./node_modules
-COPY --from=builder /app/public ./public
-COPY --from=builder /app/.next ./.next
-COPY --from=builder /app/prisma ./prisma
-COPY --from=builder /app/src ./src
-COPY --from=builder /app/next.config.ts ./next.config.ts
+WORKDIR /app
+COPY --from=builder /app/apps/web/public ./apps/web/public
+COPY --from=builder /app/apps/web/.next/standalone ./
+COPY --from=builder /app/apps/web/.next/static ./apps/web/.next/static
 
 EXPOSE 3000
-CMD ["pnpm", "run", "start"]
+CMD ["node", "apps/web/server.js"]
