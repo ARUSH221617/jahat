@@ -25,6 +25,11 @@ import {
   Lock,
   ArrowRight,
   ChevronLeft,
+  Bot,
+  BrainCircuit,
+  Server,
+  FileCheck2,
+  FolderTree,
 } from "lucide-react";
 import Link from "next/link";
 import { Switch } from "@/components/ui/admin/switch";
@@ -142,16 +147,28 @@ const CATEGORIES: PermissionCategory[] = [
   },
   {
     id: "learning",
-    title: "دوره‌ها و محصولات آموزشی",
-    description: "اختیارات مربوط به دوره‌های آموزشی، کتاب‌ها، پادکست‌ها و فروشگاه",
+    title: "دوره‌ها، محصولات آموزشی و آزمون‌ها",
+    description: "اختیارات مربوط به دوره‌های آموزشی، سرفصل‌ها، آزمون‌ها، کتاب‌ها و فروشگاه",
     icon: GraduationCap,
     accentColor: "text-[#00c9a7]",
     accentBg: "bg-[#00c9a7]/10 border-[#00c9a7]/20",
     permissions: [
       {
+        key: "contentCategories.access",
+        label: "مدیریت دسته‌بندی‌ها و ساختار موضوعی",
+        description: "ایجاد و سازماندهی دسته‌های محتوایی و تگ‌های سراسری سامانه",
+        riskLevel: "medium",
+      },
+      {
         key: "courses.access",
         label: "مدیریت دوره‌های آموزشی",
-        description: "ایجاد و ویرایش دوره‌ها، سرفصل‌ها، ویدئوها و جلسات آموزشی",
+        description: "ایجاد و ویرایش دوره‌ها، سرفصل‌ها، نقشه‌های راه و ویدئوهای آموزشی",
+        riskLevel: "medium",
+      },
+      {
+        key: "exams.access",
+        label: "مدیریت آزمون‌ها و تصحیح برگه",
+        description: "طراحی سوالات آزمون، تنظیم امتیازها، باس‌بتل‌ها و ارزیابی پاسخنامه‌ها",
         riskLevel: "medium",
       },
       {
@@ -169,7 +186,7 @@ const CATEGORIES: PermissionCategory[] = [
       {
         key: "products.access",
         label: "مدیریت محصولات فروشگاه",
-        description: "افزودن و تغییر محصولات فیزیکی یا دانلودی و موجودی آنها",
+        description: "افزودن و تغییر محصولات فیزیکی یا دانلودی و موجودی آن‌ها",
         riskLevel: "medium",
       },
       {
@@ -181,12 +198,46 @@ const CATEGORIES: PermissionCategory[] = [
     ],
   },
   {
+    id: "ai_intelligence",
+    title: "مرکز هوش مصنوعی، برنامه‌ریز و عامل‌ها",
+    description: "ابزارهای تولید محتوا، گردش کارهای اتوماتیک، زمان‌بندی و حافظه سیستم",
+    icon: BrainCircuit,
+    accentColor: "text-[#7122fa]",
+    accentBg: "bg-[#7122fa]/10 border-[#7122fa]/20",
+    permissions: [
+      {
+        key: "ai.access",
+        label: "دسترسی به مرکز هوش مصنوعی (AI Studio)",
+        description: "استفاده از مدل‌های هوش مصنوعی، ایجاد جریان‌های تولید و مشاهده گزارش‌ها",
+        riskLevel: "low",
+      },
+      {
+        key: "planner.access",
+        label: "برنامه‌ریز و تقویم انتشار محتوا",
+        description: "زمان‌بندی هوشمند پست‌ها، ایجاد صف اجرای خودکار و مشاهده تقویم محتوایی",
+        riskLevel: "medium",
+      },
+      {
+        key: "presets.access",
+        label: "مدیریت پرامپت‌ها و پیش‌تنظیمات مدل‌ها",
+        description: "مشاهده و اصلاح قالب پرامپت‌ها و ورژن‌های رفتاری عامل‌های هوشمند",
+        riskLevel: "medium",
+      },
+      {
+        key: "memory.access",
+        label: "حافظه برند و گراف دانش عامل",
+        description: "دسترسی به حافظه سازمانی، راهنماهای لحن و داده‌های مفهومی سامانه",
+        riskLevel: "high",
+      },
+    ],
+  },
+  {
     id: "users_finance",
     title: "کاربران، تراکنش‌ها و امور مالی",
     description: "اطلاعات حساس مالی، فاکتورها و فهرست کاربران سامانه",
     icon: Users,
-    accentColor: "text-[#7122fa]",
-    accentBg: "bg-[#7122fa]/10 border-[#7122fa]/20",
+    accentColor: "text-[#0381fe]",
+    accentBg: "bg-[#0381fe]/10 border-[#0381fe]/20",
     permissions: [
       {
         key: "transactions.access",
@@ -204,8 +255,8 @@ const CATEGORIES: PermissionCategory[] = [
   },
   {
     id: "system",
-    title: "سیستم، پیام‌ها و تنظیمات کلان",
-    description: "ارسال اعلان‌ها، پیام‌های دریافتی، نظرات و پیکربندی‌های اصلی",
+    title: "سیستم، پیام‌ها، پروتکل MCP و تنظیمات",
+    description: "ارسال اعلان‌ها، پیام‌های دریافتی، پروتکل ارتباط عامل‌ها و پیکربندی کلان",
     icon: Sliders,
     accentColor: "text-[#ffa100]",
     accentBg: "bg-[#ffa100]/10 border-[#ffa100]/20",
@@ -227,6 +278,12 @@ const CATEGORIES: PermissionCategory[] = [
         label: "مدیریت نظرات و رضایت‌ها",
         description: "تایید، ویرایش یا رد بازخوردهای ارسالی دانشجویان در سایت",
         riskLevel: "low",
+      },
+      {
+        key: "mcp.access",
+        label: "مدیریت سرورها و پروتکل MCP",
+        description: "پیکربندی سرورهای Model Context Protocol برای عامل‌های متصل به سیستم",
+        riskLevel: "high",
       },
       {
         key: "settings.access",
@@ -269,6 +326,16 @@ const ROLES_INFO = [
     accent: "text-[#00c9a7]",
     accentBg: "bg-[#00c9a7]/10",
   },
+  {
+    id: "AGENT",
+    title: "عامل هوش مصنوعی (AI Agent)",
+    subtitle: "دسترسی ابزارهای MCP و اتوماسیون‌های هوشمند به پنل",
+    badge: "عامل هوشمند",
+    editable: true,
+    color: "bg-[#7122fa]/5 border-[#7122fa]/20",
+    accent: "text-[#7122fa]",
+    accentBg: "bg-[#7122fa]/10",
+  },
 ];
 
 interface RolesMatrixClientProps {
@@ -302,6 +369,7 @@ export function RolesMatrixClient({
       admin: totalPerms,
       superWriter: calcActive("SUPER_WRITER"),
       writer: calcActive("WRITER"),
+      agent: calcActive("AGENT"),
     };
   }, [permissions]);
 
@@ -351,10 +419,18 @@ export function RolesMatrixClient({
       ...prev,
       [role]: updatedRolePerms,
     }));
+    const roleTitle =
+      role === "SUPER_WRITER"
+        ? "سوپر نویسنده"
+        : role === "WRITER"
+        ? "نویسنده"
+        : role === "AGENT"
+        ? "عامل هوش مصنوعی (Agent)"
+        : role;
     toast.info(
       grant
-        ? `تمامی دسترسی‌ها برای نقش ${role === "SUPER_WRITER" ? "سوپر نویسنده" : "نویسنده"} فعال شد.`
-        : `تمامی دسترسی‌ها برای نقش ${role === "SUPER_WRITER" ? "سوپر نویسنده" : "نویسنده"} غیرفعال شد.`
+        ? `تمامی دسترسی‌ها برای نقش ${roleTitle} فعال شد.`
+        : `تمامی دسترسی‌ها برای نقش ${roleTitle} غیرفعال شد.`
     );
   };
 
@@ -405,16 +481,16 @@ export function RolesMatrixClient({
                 تنظیمات سیستم
               </Link>
               <span>•</span>
-              <span>Security (RBAC)</span>
+              <span>Role-Based Access Control (RBAC)</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground flex items-center gap-3">
               <div className="p-2.5 rounded-[18px] bg-[#0381fe]/10 text-[#0381fe]">
                 <ShieldCheck className="w-7 h-7" />
               </div>
-              ماتریس دسترسی نقش‌های نویسندگان
+              ماتریس سطوح دسترسی نقش‌ها و عامل‌های هوشمند
             </h1>
             <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
-              تعیین دقیق اختیارات برای نقش‌های نویسنده عادی (`WRITER`) و سوپر نویسنده (`SUPER_WRITER`) در بخش‌های مختلف پنل مدیریت.
+              تعیین دقیق اختیارات برای نقش‌های نویسنده عادی (<code className="font-mono text-xs">WRITER</code>)، سوپر نویسنده (<code className="font-mono text-xs">SUPER_WRITER</code>) و عامل‌های هوش مصنوعی (<code className="font-mono text-xs text-[#7122fa]">AGENT</code>) جهت بهره‌برداری از ابزارهای MCP و دسترسی‌های پنل مدیریت.
             </p>
           </div>
 
@@ -465,14 +541,16 @@ export function RolesMatrixClient({
       </section>
 
       {/* Role Summary KPI Cards */}
-      <section className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6">
+      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
         {ROLES_INFO.map((role) => {
           const activeCount =
             role.id === "ADMIN"
               ? stats.admin
               : role.id === "SUPER_WRITER"
               ? stats.superWriter
-              : stats.writer;
+              : role.id === "WRITER"
+              ? stats.writer
+              : stats.agent;
           const percentage = Math.round((activeCount / stats.total) * 100);
 
           return (
@@ -496,6 +574,8 @@ export function RolesMatrixClient({
                   <div className={`p-3 rounded-[20px] ${role.accentBg} ${role.accent} shadow-xs`}>
                     {role.id === "ADMIN" ? (
                       <Lock className="w-5 h-5" />
+                    ) : role.id === "AGENT" ? (
+                      <Bot className="w-5 h-5" />
                     ) : (
                       <Shield className="w-5 h-5" />
                     )}
@@ -670,11 +750,12 @@ export function RolesMatrixClient({
                 {category.permissions.map((perm) => {
                   const superWriterChecked = permissions["SUPER_WRITER"]?.[perm.key] ?? false;
                   const writerChecked = permissions["WRITER"]?.[perm.key] ?? false;
+                  const agentChecked = permissions["AGENT"]?.[perm.key] ?? false;
 
                   return (
                     <div
                       key={perm.key}
-                      className="p-5 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-muted/10 transition"
+                      className="p-5 sm:px-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4 hover:bg-muted/10 transition"
                     >
                       <div className="space-y-1 max-w-xl">
                         <div className="flex flex-wrap items-center gap-2">
@@ -699,11 +780,11 @@ export function RolesMatrixClient({
                       </div>
 
                       {/* Switches for Roles */}
-                      <div className="flex items-center gap-6 self-end sm:self-center shrink-0">
+                      <div className="flex flex-wrap items-center gap-3 sm:gap-4 shrink-0">
                         {/* Super Writer Switch */}
-                        <div className="flex items-center gap-2.5 p-2 px-3 rounded-[18px] bg-muted/20 border border-border/40">
+                        <div className="flex items-center gap-2 p-2 px-3 rounded-[18px] bg-muted/20 border border-border/40">
                           <span className="text-xs font-bold text-[#0381fe]">
-                            سوپر نویسنده:
+                            سردبیر:
                           </span>
                           <Switch
                             checked={superWriterChecked}
@@ -712,13 +793,25 @@ export function RolesMatrixClient({
                         </div>
 
                         {/* Writer Switch */}
-                        <div className="flex items-center gap-2.5 p-2 px-3 rounded-[18px] bg-muted/20 border border-border/40">
+                        <div className="flex items-center gap-2 p-2 px-3 rounded-[18px] bg-muted/20 border border-border/40">
                           <span className="text-xs font-bold text-[#00c9a7]">
-                            نویسنده عادی:
+                            نویسنده:
                           </span>
                           <Switch
                             checked={writerChecked}
                             onCheckedChange={() => togglePermission("WRITER", perm.key)}
+                          />
+                        </div>
+
+                        {/* Agent Switch */}
+                        <div className="flex items-center gap-2 p-2 px-3 rounded-[18px] bg-muted/20 border border-[#7122fa]/30 bg-[#7122fa]/5">
+                          <span className="text-xs font-bold text-[#7122fa] flex items-center gap-1">
+                            <Bot className="w-3.5 h-3.5" />
+                            عامل:
+                          </span>
+                          <Switch
+                            checked={agentChecked}
+                            onCheckedChange={() => togglePermission("AGENT", perm.key)}
                           />
                         </div>
                       </div>
@@ -733,26 +826,35 @@ export function RolesMatrixClient({
         /* Full Matrix Table View */
         <div className="rounded-[28px] bg-card border border-border/70 overflow-hidden shadow-xs">
           <div className="overflow-x-auto">
-            <table className="w-full text-sm text-right border-collapse">
+            <table className="w-full text-sm text-right border-collapse min-w-[700px]">
               <thead>
                 <tr className="border-b border-border/50 bg-muted/40 text-xs text-muted-foreground">
-                  <th className="p-4 sm:px-6 font-bold w-1/2">بخش و عنوان دسترسی</th>
-                  <th className="p-4 font-bold text-center w-36">
+                  <th className="p-4 sm:px-6 font-bold w-2/5">بخش و عنوان دسترسی</th>
+                  <th className="p-4 font-bold text-center w-28">
                     <div className="flex flex-col items-center">
-                      <span className="font-bold text-foreground">مدیر کل (ADMIN)</span>
-                      <span className="text-[10px] text-muted-foreground">دسترسی پیش‌فرض</span>
+                      <span className="font-bold text-foreground">مدیر کل</span>
+                      <span className="text-[10px] text-muted-foreground">ADMIN</span>
                     </div>
                   </th>
-                  <th className="p-4 font-bold text-center w-36">
+                  <th className="p-4 font-bold text-center w-28">
                     <div className="flex flex-col items-center">
-                      <span className="font-bold text-[#0381fe]">سوپر نویسنده</span>
+                      <span className="font-bold text-[#0381fe]">سردبیر</span>
                       <span className="text-[10px] text-muted-foreground">SUPER_WRITER</span>
                     </div>
                   </th>
-                  <th className="p-4 font-bold text-center w-36">
+                  <th className="p-4 font-bold text-center w-28">
                     <div className="flex flex-col items-center">
                       <span className="font-bold text-[#00c9a7]">نویسنده عادی</span>
                       <span className="text-[10px] text-muted-foreground">WRITER</span>
+                    </div>
+                  </th>
+                  <th className="p-4 font-bold text-center w-32">
+                    <div className="flex flex-col items-center">
+                      <span className="font-bold text-[#7122fa] flex items-center gap-1">
+                        <Bot className="w-3.5 h-3.5" />
+                        عامل هوشمند
+                      </span>
+                      <span className="text-[10px] text-muted-foreground">AGENT</span>
                     </div>
                   </th>
                 </tr>
@@ -761,7 +863,7 @@ export function RolesMatrixClient({
                 {filteredCategories.map((category) => (
                   <React.Fragment key={category.id}>
                     <tr className="bg-muted/20">
-                      <td colSpan={4} className="p-3.5 sm:px-6 text-xs font-bold text-foreground">
+                      <td colSpan={5} className="p-3.5 sm:px-6 text-xs font-bold text-foreground">
                         <div className="flex items-center gap-2">
                           <category.icon className={`w-4 h-4 ${category.accentColor}`} />
                           <span>{category.title}</span>
@@ -810,6 +912,14 @@ export function RolesMatrixClient({
                             />
                           </div>
                         </td>
+                        <td className="p-4 text-center bg-[#7122fa]/5">
+                          <div className="flex justify-center">
+                            <Switch
+                              checked={permissions["AGENT"]?.[perm.key] ?? false}
+                              onCheckedChange={() => togglePermission("AGENT", perm.key)}
+                            />
+                          </div>
+                        </td>
                       </tr>
                     ))}
                   </React.Fragment>
@@ -848,7 +958,7 @@ export function RolesMatrixClient({
               onClick={handleSave}
               disabled={isSaving}
             >
-              {isSaving ? "در حال ذخیره..." : "ذخیره تغییرات"}
+              ذخیره تغییرات
             </button>
           </div>
         </div>

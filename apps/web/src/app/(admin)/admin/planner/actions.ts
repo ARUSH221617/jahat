@@ -14,6 +14,7 @@ import { cancelRun, createGenerationRun } from "@/lib/ai/blog/orchestrator/run-m
 import { runBlogTask } from "@/lib/ai/task-router";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { hasPermission } from "@/lib/permissions";
 
 interface PlannerActionResult {
   success: boolean;
@@ -83,7 +84,8 @@ const batchDeletePostsSchema = z.object({
 async function requireAdmin() {
   const session = await auth();
   const role = session?.user?.role;
-  if (!session?.user || (role !== "admin" && role !== "ADMIN")) {
+  const canAccess = await hasPermission(session?.user?.role?.toUpperCase() || "", "planner.access");
+  if (!session?.user || !canAccess) {
     throw new Error("Unauthorized: Admin access required");
   }
 }

@@ -2,14 +2,16 @@ import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { redirect } from "next/navigation";
 import { AIDashboardClient } from "./AIDashboardClient";
+import { hasPermission } from "@/lib/permissions";
 
 export const dynamic = "force-dynamic";
 
 export default async function AIDashboardPage() {
   const session = await auth();
-  const role = session?.user?.role?.toUpperCase();
+  const role = session?.user?.role?.toUpperCase() || "";
 
-  if (!session?.user || (role !== "ADMIN" && role !== "SUPER_WRITER" && role !== "WRITER")) {
+  const canAccess = await hasPermission(role, "ai.access");
+  if (!session?.user || !canAccess) {
     redirect("/login");
   }
 
@@ -56,7 +58,7 @@ export default async function AIDashboardPage() {
     }).catch(() => []),
     db.scheduledPost.count().catch(() => 0),
     db.scheduledPost.count({ where: { status: "GENERATING" } }).catch(() => 0),
-    db.scheduledPost.count({ where: { status: "PENDING" } }).catch(() => 0),
+    db.scheduledPost.count({ where: { status: "SCHEDULED" } }).catch(() => 0),
     db.promptPreset.count().catch(() => 0),
     db.mcpServer.count().catch(() => 0),
     db.mcpServer.count({ where: { isEnabled: true } }).catch(() => 0),
@@ -65,38 +67,23 @@ export default async function AIDashboardPage() {
     db.aIProvider.count({ where: { isActive: true } }).catch(() => 0),
   ]);
 
-  const successRate = totalRuns > 0 ? Math.round((succeededRuns / totalRuns) * 100) : 100;
-
-  // Calculate total tokens & cost from recent runs or defaults
-  const totalTokens = recentRuns.reduce(
-    (acc, run) => acc + (run.inputTokens || 0) + (run.outputTokens || 0),
-    0
-  );
-  const totalEstimatedCost = recentRuns.reduce(
-    (acc, run) => acc + (Number(run.totalCost) || 0),
-    0
-  );
-
   const initialData = {
     stats: {
       totalRuns,
       succeededRuns,
       runningRuns,
       failedRuns,
-      successRate,
-      totalTokens,
-      totalEstimatedCost,
-      scheduledPostsCount,
-      scheduledGeneratingCount,
-      scheduledPendingCount,
-      promptPresetsCount,
-      mcpServersCount,
-      activeMcpServersCount,
-      brandMemoriesCount,
-      modelConfigsCount,
-      activeProvidersCount,
+      scheduledPosts: scheduledPostsCount,
+      scheduledGenerating: scheduledGeneratingCount,
+      scheduledPending: scheduledPendingCount,
+      promptPresets: promptPresetsCount,
+      mcpServers: mcpServersCount,
+      activeMcpServers: activeMcpServersCount,
+      brandMemories: brandMemoriesCount,
+      modelConfigs: modelConfigsCount,
+      activeProviders: activeProvidersCount,
     },
-    recentRuns: recentRuns.map((r) => ({
+    recentRuns: recentRuns.map((r: any) => ({
       id: r.id,
       type: r.type,
       triggerSource: r.triggerSource,

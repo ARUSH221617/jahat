@@ -5,6 +5,7 @@ import { ModelMatrixForm } from "./components/ModelMatrixForm";
 import { ProviderConfigForm } from "./components/ProviderConfigForm";
 import { Separator } from "@/components/ui/admin/separator";
 import { redirect } from "next/navigation";
+import { hasPermission } from "@/lib/permissions";
 
 export const dynamic = "force-dynamic";
 
@@ -32,8 +33,12 @@ const defaultTasks = [
 
 export default async function ModelsPage() {
   const session = await auth();
-  const role = session?.user?.role;
-  if (!session?.user || (role !== "admin" && role !== "ADMIN")) {
+  const role = session?.user?.role?.toUpperCase() || "";
+  const canAccess =
+    (await hasPermission(role, "ai.access")) ||
+    (await hasPermission(role, "settings.access"));
+
+  if (!session?.user || !canAccess) {
     redirect("/login");
   }
 
@@ -48,9 +53,13 @@ export default async function ModelsPage() {
     "use server";
 
     const session = await auth();
-    const role = session?.user?.role;
-    if (!session?.user || (role !== "admin" && role !== "ADMIN")) {
-      throw new Error("Unauthorized: Admin access required");
+    const role = session?.user?.role?.toUpperCase() || "";
+    const canAccess =
+      (await hasPermission(role, "ai.access")) ||
+      (await hasPermission(role, "settings.access"));
+
+    if (!session?.user || !canAccess) {
+      throw new Error("Unauthorized: Access required");
     }
 
     await Promise.all(
@@ -84,28 +93,38 @@ export default async function ModelsPage() {
   }
 
   return (
-    <div className="max-w-4xl mx-auto px-6 py-8 space-y-8">
-      {/* Page header */}
+    <div className="p-6 md:p-10 space-y-10 max-w-7xl mx-auto font-sans text-right" dir="rtl">
       <div>
-        <h1 className="text-xl font-bold text-foreground">ماتریس و مسیریابی مدل‌های هوش مصنوعی</h1>
-        <p className="text-sm text-muted-foreground mt-1">
-          مدیریت ارائه‌دهندگان هوش مصنوعی (API Providers) و تخصیص مدل به هر وظیفه در سیستم
+        <h1 className="text-3xl font-extrabold tracking-tight text-foreground">پیکربندی هوش مصنوعی و مدل‌ها</h1>
+        <p className="text-muted-foreground mt-2 text-sm leading-relaxed">
+          تعیین مدل‌های اولیه و پشتیبان برای هر تسک سامانه، تنظیمات پارامترهای پیشرفته و مدیریت پرووایدرهای فعال (OpenAI, Gemini, OpenRouter و...).
         </p>
       </div>
 
       <Separator />
 
-      {/* Provider configuration */}
-      <ProviderConfigForm initialProviders={providers} />
+      <section className="space-y-4">
+        <h2 className="text-xl font-bold text-foreground">سرویس‌دهنده‌های هوش مصنوعی (AI Providers)</h2>
+        <p className="text-xs text-muted-foreground">
+          کلیدهای API و وضعیت فعال‌بودن هر ارائه‌دهنده را مدیریت کنید.
+        </p>
+        <ProviderConfigForm providers={providers} />
+      </section>
 
       <Separator />
 
-      {/* Model matrix */}
-      <ModelMatrixForm
-        defaultTasks={defaultTasks}
-        initialConfigs={configs}
-        saveAllConfigs={saveAllConfigs}
-      />
+      <section className="space-y-4">
+        <h2 className="text-xl font-bold text-foreground">ماتریس مسیریابی تسک‌ها (Task Model Matrix)</h2>
+        <p className="text-xs text-muted-foreground">
+          برای هر پردازش هوشمند در سامانه، مشخص کنید از چه مدلی استفاده شود و در صورت خطا به چه مدل‌هایی سوئیچ شود.
+        </p>
+        <ModelMatrixForm
+          tasks={defaultTasks}
+          configs={configs}
+          providers={providers}
+          onSaveAll={saveAllConfigs}
+        />
+      </section>
     </div>
   );
 }
