@@ -1311,7 +1311,7 @@ export function CustomPlannerClient() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
           <div className="space-y-2">
             <span className="text-[11px] font-bold tracking-widest text-[#0381fe] uppercase">
-              Editorial Studio • Samsung One UI
+              Editorial Studio
             </span>
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground flex items-center gap-3">
               <div className="p-2.5 rounded-[18px] bg-[#0381fe]/10 text-[#0381fe]">

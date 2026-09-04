@@ -11,7 +11,6 @@ import {
   TrendingUp,
   Wrench,
   MessageSquare,
-  Sparkles,
   Zap,
   Cpu,
   ChevronLeft,
@@ -170,10 +169,6 @@ export function AIDashboardClient({ initialData }: AIDashboardProps) {
       <div className="rounded-[32px] bg-gradient-to-b from-card to-muted/40 border border-border/80 p-8 shadow-xs space-y-6">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-2">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#0381fe]/10 text-[#0381fe] text-[11px] font-bold tracking-wide">
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>Samsung One UI Architecture</span>
-            </div>
             <h1 className="text-3xl font-extrabold tracking-tight text-foreground">
               مرکز مدیریت هوش مصنوعی جهت
             </h1>

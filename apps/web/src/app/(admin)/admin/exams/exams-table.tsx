@@ -41,7 +41,6 @@ import {
   HelpCircle,
   Search,
   BookOpen,
-  Sparkles,
   RefreshCw,
   LayoutGrid,
   List as ListIcon,
@@ -154,10 +153,6 @@ export function ExamsTable({ initialData, courses, stats }: ExamsTableProps) {
       <section className="rounded-[32px] bg-gradient-to-b from-card to-muted/40 border border-border/80 p-6 sm:p-8 shadow-xs space-y-6">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-2">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#0381fe]/10 text-[#0381fe] text-[11px] font-bold tracking-wide">
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>Galaxy AI Experience • Samsung One UI</span>
-            </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground">
               مدیریت آزمون‌ها و باس‌بتل‌های آموزشی
             </h1>
@@ -342,7 +337,7 @@ export function ExamsTable({ initialData, courses, stats }: ExamsTableProps) {
                   ? "bg-card text-[#0381fe] shadow-xs"
                   : "text-muted-foreground hover:text-foreground"
               }`}
-              title="نمای کارتی One UI"
+              title="نمای کارتی"
             >
               <LayoutGrid className="w-4 h-4" />
             </button>

@@ -21,7 +21,7 @@ import {
 } from "@/components/ui/admin/select";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/admin/radio-group";
 import { QUESTION_TYPES } from "@/lib/constants/bosses";
-import { Plus, Trash2, HelpCircle, CheckCircle, FileQuestion, Sparkles } from "lucide-react";
+import { Plus, Trash2, HelpCircle, CheckCircle, FileQuestion } from "lucide-react";
 
 export interface QuestionFormData {
   id?: string;
@@ -169,10 +169,6 @@ export function QuestionEditorModal({
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto rounded-[32px] p-6 sm:p-8 text-right border-border/80 shadow-2xl" dir="rtl">
         <DialogHeader className="text-right pb-4 border-b border-border/40 space-y-1">
-          <div className="flex items-center gap-2 text-[11px] font-bold text-[#0381fe] uppercase">
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>طراحی سوال • Samsung One UI</span>
-          </div>
           <DialogTitle className="text-lg sm:text-xl font-bold text-foreground">
             {initialData ? "ویرایش سوال آزمون" : "افزودن سوال جدید به آزمون"}
           </DialogTitle>

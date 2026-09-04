@@ -782,7 +782,7 @@ export default function MediaManagerPage() {
           <div className="space-y-2">
             <div className="flex items-center gap-2">
               <span className="text-[11px] font-bold tracking-widest text-[#0381fe] uppercase">
-                Media Engine • Samsung One UI
+                Media Engine
               </span>
               {!permissions.canViewAll && (
                 <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-[#ffa100]/10 text-[#ffa100] border border-[#ffa100]/20 flex items-center gap-1">

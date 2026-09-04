@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback, useMemo, use } from "react";
+import React, { useState, useEffect, useCallback, useMemo, useRef, use } from "react";
 import Link from "next/link";
 import {
   Activity,
@@ -38,6 +38,11 @@ import {
   Edit3,
   Loader2,
   Play,
+  Radio,
+  Wifi,
+  WifiOff,
+  Compass,
+  FastForward,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/admin/card";
 import { Button } from "@/components/ui/admin/button";
@@ -53,7 +58,7 @@ interface StepDetail {
   key: string;
   name: string;
   order: number;
-  status: "PENDING" | "RUNNING" | "RETRYING" | "SUCCEEDED" | "FAILED" | "SKIPPED" | "CANCELLED";
+  status: "PENDING" | "RUNNING" | "RETRYING" | "WAITING_REVIEW" | "SUCCEEDED" | "FAILED" | "SKIPPED" | "CANCELLED";
   progressPercent: number;
   progressMessage: string | null;
   model: string | null;
@@ -135,6 +140,7 @@ interface RunFullDetail {
   retryCount: number;
   errorCode: string | null;
   errorMessage: string | null;
+  metadata?: any;
   createdAt: string;
 }
 
@@ -198,13 +204,11 @@ function extractMediaFromOutput(output: any): Array<{ url: string; title: string
 
   if (typeof output === "string") {
     checkAndAdd(output);
-    // Find all markdown images: ![alt](url)
     const mdImageRegex = /!\[([^\]]*)\]\((https?:\/\/[^\s\)]+|\/api\/media\/[^\s\)]+)\)/g;
     let match;
     while ((match = mdImageRegex.exec(output)) !== null) {
       checkAndAdd(match[2], match[1] || "تصویر درون‌متنی مقاله");
     }
-    // Find HTML images: <img src="..." />
     const htmlImgRegex = /<img\b[^>]*?src=["'](https?:\/\/[^"'\s]+|\/api\/media\/[^"'\s]+)["'][^>]*>/gi;
     while ((match = htmlImgRegex.exec(output)) !== null) {
       checkAndAdd(match[1], "تصویر درون‌متنی HTML");
@@ -247,14 +251,34 @@ export default function WorkflowRunDetailPage({
   const [activeStepTabs, setActiveStepTabs] = useState<Record<string, "output" | "input" | "logs">>({});
   const [stepActionLoading, setStepActionLoading] = useState<Record<string, boolean>>({});
 
+  // Real-time Connection State
+  const [streamConnected, setStreamConnected] = useState(false);
+  const [connectionStatus, setConnectionStatus] = useState<"connecting" | "live" | "reconnecting" | "offline">("connecting");
+  const [lastStreamPing, setLastStreamPing] = useState<Date | null>(null);
+  const eventSourceRef = useRef<EventSource | null>(null);
+  const reconnectTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
   // Human-Touch review states
   const [reviewFeedback, setReviewFeedback] = useState("");
   const [isEditingStepOutput, setIsEditingStepOutput] = useState(false);
   const [editedOutputText, setEditedOutputText] = useState("");
 
+  // Determine which step is waiting for review
   const waitingReviewStep = useMemo(() => {
-    return steps.find((s) => (s.status as string) === "WAITING_REVIEW") || null;
+    return steps.find((s) => s.status === "WAITING_REVIEW") || null;
   }, [steps]);
+
+  // Determine the active agent / current executing or paused step
+  const activeAgentStep = useMemo(() => {
+    if (waitingReviewStep) return waitingReviewStep;
+    if (run?.currentStepKey) {
+      const match = steps.find((s) => s.key === run.currentStepKey);
+      if (match) return match;
+    }
+    const runningStep = steps.find((s) => s.status === "RUNNING" || s.status === "RETRYING");
+    if (runningStep) return runningStep;
+    return steps[0] || null;
+  }, [steps, run?.currentStepKey, waitingReviewStep]);
 
   useEffect(() => {
     if (waitingReviewStep) {
@@ -268,6 +292,174 @@ export default function WorkflowRunDetailPage({
       }
     }
   }, [waitingReviewStep?.id, waitingReviewStep?.key]);
+
+  const fetchRunDetail = useCallback(async () => {
+    try {
+      const res = await fetch(`/api/admin/ai/runs/${runId}`, { credentials: "include" });
+      if (!res.ok) throw new Error("فرایند پیدا نشد.");
+      const data = await res.json();
+      setRun(data.run);
+      setSteps(data.steps || []);
+      setSources(data.sources || []);
+      setClaims(data.claimVerifications || []);
+      setQuality(data.qualityEvaluation || null);
+      if (data.events) {
+        setEvents(data.events);
+      }
+    } catch (err: any) {
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  }, [runId]);
+
+  useEffect(() => {
+    fetchRunDetail();
+  }, [fetchRunDetail]);
+
+  // Dual Real-Time SSE Stream with Automatic Fallback & Direct Agent State Processing
+  useEffect(() => {
+    let isCancelled = false;
+
+    const connectSSE = () => {
+      if (isCancelled) return;
+
+      try {
+        setConnectionStatus("connecting");
+        const es = new EventSource(`/api/admin/ai/runs/${runId}/events`, { withCredentials: true });
+        eventSourceRef.current = es;
+
+        es.onopen = () => {
+          if (isCancelled) return;
+          setStreamConnected(true);
+          setConnectionStatus("live");
+          setLastStreamPing(new Date());
+        };
+
+        es.onmessage = (event) => {
+          if (isCancelled) return;
+          try {
+            setLastStreamPing(new Date());
+            setStreamConnected(true);
+            setConnectionStatus("live");
+
+            const data = JSON.parse(event.data);
+
+            // 1. Direct Agent State Snapshot / Sync
+            if (data.type === "AGENT_STATE_SNAPSHOT" || data.type === "AGENT_STATE_SYNC") {
+              if (data.run) {
+                setRun((prev) => ({
+                  ...(prev || ({} as any)),
+                  ...data.run,
+                }));
+              }
+              if (data.steps && Array.isArray(data.steps)) {
+                setSteps((prev) => {
+                  const map = new Map(prev.map((s) => [s.key, s]));
+                  data.steps.forEach((s: any) => {
+                    const existing = map.get(s.key);
+                    map.set(s.key, { ...existing, ...s });
+                  });
+                  return Array.from(map.values()).sort((a, b) => (a.order || 0) - (b.order || 0));
+                });
+              }
+              return;
+            }
+
+            // 2. Generation Events
+            setEvents((prev) => {
+              if (data.id && prev.some((e) => e.id === data.id)) return prev;
+              return [data, ...prev].slice(0, 150);
+            });
+
+            // 3. Live Step Progress Updates
+            if (data.stepKey && data.type === "STEP_PROGRESS") {
+              setSteps((prev) =>
+                prev.map((s) =>
+                  s.key === data.stepKey
+                    ? {
+                        ...s,
+                        progressPercent: data.progress ?? s.progressPercent,
+                        progressMessage: data.message ?? s.progressMessage,
+                      }
+                    : s
+                )
+              );
+              if (data.progress !== undefined) {
+                setRun((prev) => (prev ? { ...prev, progressPercent: data.progress } : prev));
+              }
+            }
+
+            // 4. Auto-expand running or waiting step
+            if (data.stepKey && (data.type === "STEP_STARTED" || data.type === "STEP_FAILED")) {
+              setExpandedStepKeys((prev) => new Set([...prev, data.stepKey]));
+              setSteps((prev) =>
+                prev.map((s) =>
+                  s.key === data.stepKey
+                    ? {
+                        ...s,
+                        status: data.type === "STEP_STARTED" ? "RUNNING" : "FAILED",
+                        progressMessage: data.message ?? s.progressMessage,
+                      }
+                    : s
+                )
+              );
+            }
+
+            // 5. Lifecycle refresh triggers
+            if (
+              data.type === "STEP_COMPLETED" ||
+              data.type === "STEP_STARTED" ||
+              data.type === "RUN_COMPLETED" ||
+              data.type === "RUN_FAILED" ||
+              data.type === "RUN_CANCELLED"
+            ) {
+              fetchRunDetail();
+            }
+          } catch {
+            // Heartbeat ping (: ping) or non-JSON message
+          }
+        };
+
+        es.onerror = () => {
+          if (isCancelled) return;
+          setStreamConnected(false);
+          setConnectionStatus("reconnecting");
+          es.close();
+
+          // Auto-reconnect after 3 seconds
+          if (reconnectTimeoutRef.current) clearTimeout(reconnectTimeoutRef.current);
+          reconnectTimeoutRef.current = setTimeout(() => {
+            if (!isCancelled) connectSSE();
+          }, 3000);
+
+          // Trigger fallback sync fetch
+          fetchRunDetail();
+        };
+      } catch (err) {
+        setStreamConnected(false);
+        setConnectionStatus("offline");
+      }
+    };
+
+    connectSSE();
+
+    // High-frequency polling safety net while run is actively running or waiting review
+    const pollInterval = setInterval(() => {
+      if (run?.status === "RUNNING" || run?.status === "WAITING_REVIEW") {
+        fetchRunDetail();
+      }
+    }, 2500);
+
+    return () => {
+      isCancelled = true;
+      if (reconnectTimeoutRef.current) clearTimeout(reconnectTimeoutRef.current);
+      clearInterval(pollInterval);
+      if (eventSourceRef.current) {
+        eventSourceRef.current.close();
+      }
+    };
+  }, [runId, run?.status, fetchRunDetail]);
 
   const handleCancelStep = async (stepKey: string) => {
     setStepActionLoading((prev) => ({ ...prev, [stepKey]: true }));
@@ -302,7 +494,7 @@ export default function WorkflowRunDetailPage({
         const data = await res.json().catch(() => ({}));
         throw new Error(data.error || "خطا در اجرای مجدد گام");
       }
-      toast.success(`اجرای مجدد گام ${stepKey} آغاز شد.`);
+      toast.success(`اجرای مجدد ایجنت در گام ${stepKey} آغاز گردید.`);
       setReviewFeedback("");
       setIsEditingStepOutput(false);
       setExpandedStepKeys((prev) => new Set([...prev, stepKey]));
@@ -332,8 +524,8 @@ export default function WorkflowRunDetailPage({
       }
       toast.success(
         autoApproveRemaining
-          ? `گام ${stepKey} تایید شد و سایر مراحل به صورت خودکار اجرا می‌شوند.`
-          : `گام ${stepKey} با موفقیت تایید شد و مرحله بعد آغاز گردید.`
+          ? `گام ${stepKey} تایید شد و کلیه مراحل بعدی با استریم زنده اجرا می‌شوند.`
+          : `گام ${stepKey} تایید شد؛ ایجنت مرحله بعد شروع به کار کرد.`
       );
       setIsEditingStepOutput(false);
       setReviewFeedback("");
@@ -342,6 +534,41 @@ export default function WorkflowRunDetailPage({
       toast.error(e.message);
     } finally {
       setStepActionLoading((prev) => ({ ...prev, [stepKey]: false }));
+    }
+  };
+
+  const handleCancel = async () => {
+    if (!confirm("آیا از لغو این فرایند هوشمند اطمینان دارید؟")) return;
+    setActionLoading(true);
+    try {
+      const res = await fetch(`/api/admin/ai/runs/${runId}/cancel`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason: "لغو دستی توسط مدیر" }),
+      });
+      if (!res.ok) throw new Error("خطا در لغو فرایند");
+      toast.success("فرایند لغو شد.");
+      fetchRunDetail();
+    } catch (e: any) {
+      toast.error(e.message);
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleRetry = async () => {
+    setActionLoading(true);
+    try {
+      const res = await fetch(`/api/admin/ai/runs/${runId}/retry`, {
+        method: "POST",
+      });
+      if (!res.ok) throw new Error("خطا در تلاش مجدد");
+      toast.success("تلاش مجدد فرایند آغاز شد.");
+      fetchRunDetail();
+    } catch (e: any) {
+      toast.error(e.message);
+    } finally {
+      setActionLoading(false);
     }
   };
 
@@ -386,106 +613,11 @@ export default function WorkflowRunDetailPage({
     setActiveStepTabs((prev) => ({ ...prev, [key]: tab }));
   };
 
-  const fetchRunDetail = useCallback(async () => {
-    try {
-      const res = await fetch(`/api/admin/ai/runs/${runId}`);
-      if (!res.ok) throw new Error("فرایند پیدا نشد.");
-      const data = await res.json();
-      setRun(data.run);
-      setSteps(data.steps || []);
-      setSources(data.sources || []);
-      setClaims(data.claimVerifications || []);
-      setQuality(data.qualityEvaluation || null);
-      if (data.events) {
-        setEvents(data.events);
-      }
-    } catch (err: any) {
-      console.error(err);
-      toast.error(err.message || "خطا در بارگذاری جزئیات فرایند");
-    } finally {
-      setLoading(false);
-    }
-  }, [runId]);
-
-  useEffect(() => {
-    fetchRunDetail();
-  }, [fetchRunDetail]);
-
-  // Live SSE connection for real-time progress stream
-  useEffect(() => {
-    const eventSource = new EventSource(`/api/admin/ai/runs/${runId}/events`);
-
-    eventSource.onmessage = (event) => {
-      try {
-        const data = JSON.parse(event.data);
-        setEvents((prev) => [data, ...prev].slice(0, 100));
-
-        // Auto-expand running step
-        if (data.stepKey && (data.type === "STEP_STARTED" || data.type === "STEP_FAILED")) {
-          setExpandedStepKeys((prev) => new Set([...prev, data.stepKey]));
-        }
-
-        // Re-fetch run status on key lifecycle events
-        if (
-          data.type === "STEP_COMPLETED" ||
-          data.type === "STEP_STARTED" ||
-          data.type === "RUN_COMPLETED" ||
-          data.type === "RUN_FAILED"
-        ) {
-          fetchRunDetail();
-        }
-      } catch (e) {}
-    };
-
-    eventSource.onerror = () => {
-      fetchRunDetail();
-    };
-
-    return () => {
-      eventSource.close();
-    };
-  }, [runId, fetchRunDetail]);
-
-  const handleCancel = async () => {
-    if (!confirm("آیا از لغو این فرایند هوشمند اطمینان دارید؟")) return;
-    setActionLoading(true);
-    try {
-      const res = await fetch(`/api/admin/ai/runs/${runId}/cancel`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ reason: "لغو دستی توسط مدیر" }),
-      });
-      if (!res.ok) throw new Error("خطا در لغو فرایند");
-      toast.success("فرایند لغو شد.");
-      fetchRunDetail();
-    } catch (e: any) {
-      toast.error(e.message);
-    } finally {
-      setActionLoading(false);
-    }
-  };
-
-  const handleRetry = async () => {
-    setActionLoading(true);
-    try {
-      const res = await fetch(`/api/admin/ai/runs/${runId}/retry`, {
-        method: "POST",
-      });
-      if (!res.ok) throw new Error("خطا در تلاش مجدد");
-      toast.success("تلاش مجدد فرایند آغاز شد.");
-      fetchRunDetail();
-    } catch (e: any) {
-      toast.error(e.message);
-    } finally {
-      setActionLoading(false);
-    }
-  };
-
   if (loading && !run) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh] gap-3" dir="rtl">
         <RefreshCw className="w-8 h-8 animate-spin text-primary" />
-        <p className="text-sm text-muted-foreground">در حال بارگذاری اطلاعات رصدخانه فرایند...</p>
+        <p className="text-sm text-muted-foreground">در حال برقراری اتصال مستقیم با رصدخانه ایجنت‌های هوش مصنوعی...</p>
       </div>
     );
   }
@@ -511,14 +643,40 @@ export default function WorkflowRunDetailPage({
 
   return (
     <div className="space-y-8 p-6 md:p-8 max-w-7xl mx-auto" dir="rtl">
-      {/* Breadcrumb & Navigation */}
-      <div className="flex items-center justify-between gap-4 border-b border-border/40 pb-4">
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Link href="/admin/ai/runs" className="hover:text-foreground transition-colors">
+      {/* Top Navigation & Live Connection Stream Badge */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border/40 pb-4">
+        <div className="flex flex-wrap items-center gap-3">
+          <Link href="/admin/ai/runs" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
             رصدخانه فرایندها
           </Link>
-          <span>/</span>
-          <span className="font-mono text-foreground">{runId.slice(0, 10)}...</span>
+          <span className="text-muted-foreground">/</span>
+          <span className="font-mono text-sm font-bold text-foreground">{runId.slice(0, 14)}...</span>
+
+          {/* Real-time Streaming Beacon */}
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold border transition-all duration-300 shadow-xs bg-background">
+            {connectionStatus === "live" ? (
+              <>
+                <span className="relative flex h-2.5 w-2.5">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                  <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+                </span>
+                <span className="text-emerald-600 dark:text-emerald-400 flex items-center gap-1 font-bold text-[11px]">
+                  <Radio className="w-3.5 h-3.5 animate-pulse text-emerald-500" />
+                  پخش زنده مستقیم (Real-Time Live)
+                </span>
+              </>
+            ) : connectionStatus === "reconnecting" ? (
+              <>
+                <RefreshCw className="w-3 h-3 animate-spin text-amber-500" />
+                <span className="text-amber-500 text-[11px] font-bold">در حال اتصال مجدد استریم...</span>
+              </>
+            ) : (
+              <>
+                <WifiOff className="w-3 h-3 text-rose-500" />
+                <span className="text-rose-500 text-[11px] font-bold">اتصال زنده قطع است</span>
+              </>
+            )}
+          </div>
         </div>
 
         <div className="flex items-center gap-2">
@@ -556,53 +714,245 @@ export default function WorkflowRunDetailPage({
               </Button>
             </Link>
           )}
+
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => fetchRunDetail()}
+            className="h-8 gap-1.5 text-xs"
+            title="به‌روزرسانی دستی اطلاعات"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            همگام‌سازی
+          </Button>
         </div>
       </div>
 
-      {/* HUMAN-TOUCH STEP REVIEW COCKPIT BANNER */}
+      {/* AI AGENT LIVE RADAR & LOCATION TRACKER ("Where is AI Agent Right Now") */}
+      <Card className="rounded-[28px] border border-primary/20 bg-gradient-to-r from-primary/[0.06] via-card to-background shadow-md overflow-hidden relative">
+        <div className="absolute top-0 right-0 w-36 h-36 bg-primary/10 rounded-full blur-3xl -z-10 pointer-events-none" />
+        <CardContent className="p-6 space-y-5">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            {/* Direct Active Agent Information */}
+            <div className="space-y-2">
+              <div className="flex items-center gap-2">
+                <div className="p-2 rounded-xl bg-primary/10 text-primary">
+                  <Compass className="w-5 h-5 animate-spin duration-1000" />
+                </div>
+                <div>
+                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-primary">
+                    موقعیت زنده ایجنت هوش مصنوعی (Live Agent Radar)
+                  </span>
+                  <h2 className="text-xl font-extrabold text-foreground flex items-center gap-2 mt-0.5">
+                    {activeAgentStep ? (
+                      <>
+                        <span>{activeAgentStep.name}</span>
+                        <span className="text-xs font-mono font-normal text-muted-foreground">({activeAgentStep.key})</span>
+                      </>
+                    ) : (
+                      "در حال آماده‌سازی ایجنت..."
+                    )}
+                  </h2>
+                </div>
+              </div>
+
+              {/* Real-time Thought / Action Bubble */}
+              <div className="flex items-start gap-2.5 p-3 rounded-2xl bg-card/80 border border-border/60 text-xs font-mono">
+                <Bot className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+                <div className="space-y-1 w-full">
+                  <p className="font-sans text-foreground/90 font-medium">
+                    {activeAgentStep?.progressMessage || "ایجنت در حال رصد خط لوله و اجرای دستورات است..."}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground pt-1 border-t border-border/30">
+                    <span>مدل: <strong className="text-foreground">{activeAgentStep?.model || "Router Dynamic"}</strong></span>
+                    <span>پیشرفت ایجنت: <strong className="text-primary">{activeAgentStep?.progressPercent || 0}%</strong></span>
+                    <span>توکن‌های مصرفی: <strong className="text-foreground">{(activeAgentStep ? activeAgentStep.inputTokens + activeAgentStep.outputTokens : 0).toLocaleString("fa-IR")}</strong></span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Overall Pipeline Telemetry Box */}
+            <div className="grid grid-cols-3 gap-3 bg-muted/30 p-4 rounded-2xl border border-border/50 shrink-0 text-center">
+              <div>
+                <p className="text-[10px] text-muted-foreground">وضعیت کل خط لوله</p>
+                <p className="text-sm font-extrabold mt-0.5">
+                  <Badge
+                    className={
+                      run.status === "RUNNING"
+                        ? "bg-amber-500/10 text-amber-500 border-amber-500/20"
+                        : run.status === "SUCCEEDED"
+                        ? "bg-emerald-500/10 text-emerald-500 border-emerald-500/20"
+                        : run.status === "WAITING_REVIEW"
+                        ? "bg-blue-500/10 text-blue-500 border-blue-500/20 animate-pulse"
+                        : "bg-rose-500/10 text-rose-500 border-rose-500/20"
+                    }
+                  >
+                    {run.status === "WAITING_REVIEW" ? "منتظر بازبینی مدیر" : run.status}
+                  </Badge>
+                </p>
+              </div>
+              <div className="border-r border-border/40">
+                <p className="text-[10px] text-muted-foreground">پیشرفت تجمیعی</p>
+                <p className="text-lg font-extrabold text-primary mt-0.5">{run.progressPercent}%</p>
+              </div>
+              <div className="border-r border-border/40">
+                <p className="text-[10px] text-muted-foreground">هزینه کل اجرا</p>
+                <p className="text-sm font-bold text-emerald-500 font-mono mt-0.5">
+                  ${Number(run.totalCost || 0).toFixed(4)}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Visual Interactive Agent Route (Where is AI Agents along the whole pipeline) */}
+          <div className="space-y-2 pt-2 border-t border-border/40">
+            <div className="flex items-center justify-between text-xs text-muted-foreground">
+              <span className="font-bold flex items-center gap-1.5">
+                <Layers className="w-3.5 h-3.5 text-primary" />
+                مسیر و موقعیت گام‌به‌گام ایجنت‌ها در این جریان ({steps.length} ایجنت):
+              </span>
+              <span className="font-mono text-[11px]">
+                {steps.filter((s) => s.status === "SUCCEEDED").length} از {steps.length} گام تکمیل شده
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 gap-2">
+              {steps.map((s, idx) => {
+                const isCurrentActive = s.key === activeAgentStep?.key;
+                const isSucceeded = s.status === "SUCCEEDED";
+                const isWaitingReview = s.status === "WAITING_REVIEW";
+                const isRunning = s.status === "RUNNING" || s.status === "RETRYING";
+                const isFailed = s.status === "FAILED";
+
+                return (
+                  <div
+                    key={s.id || s.key}
+                    onClick={() => {
+                      toggleStepExpanded(s.key);
+                    }}
+                    className={`cursor-pointer p-2.5 rounded-xl border transition-all duration-200 text-right relative overflow-hidden ${
+                      isCurrentActive && isWaitingReview
+                        ? "bg-[#ffb703]/15 border-[#ffb703] ring-2 ring-[#ffb703]/30 shadow-md scale-[1.02]"
+                        : isCurrentActive && isRunning
+                        ? "bg-primary/10 border-primary ring-2 ring-primary/30 shadow-md animate-pulse scale-[1.02]"
+                        : isSucceeded
+                        ? "bg-muted/20 border-emerald-500/30 hover:border-emerald-500/60 text-muted-foreground"
+                        : isFailed
+                        ? "bg-rose-500/10 border-rose-500/40 text-rose-500"
+                        : "bg-muted/10 border-border/30 opacity-60 hover:opacity-100"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-1 mb-1">
+                      <span className="text-[10px] font-mono text-muted-foreground">#{idx + 1}</span>
+                      {isSucceeded && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />}
+                      {isWaitingReview && <UserCheck className="w-3.5 h-3.5 text-[#ffb703] animate-bounce" />}
+                      {isRunning && <Activity className="w-3.5 h-3.5 text-primary animate-spin" />}
+                      {isFailed && <AlertCircle className="w-3.5 h-3.5 text-rose-500" />}
+                      {!isSucceeded && !isWaitingReview && !isRunning && !isFailed && (
+                        <Clock className="w-3 h-3 text-muted-foreground/60" />
+                      )}
+                    </div>
+                    <p className="text-xs font-bold truncate text-foreground" title={s.name}>
+                      {s.name}
+                    </p>
+                    <p className="text-[9px] font-mono text-muted-foreground truncate mt-0.5">
+                      {s.key}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* PROMINENT REAL-TIME HUMAN-TOUCH REVIEW COCKPIT */}
       {waitingReviewStep && (
-        <Card className="border-2 border-[#ffb703] bg-gradient-to-b from-[#ffb703]/15 via-card to-card shadow-lg rounded-[28px] overflow-hidden animate-in fade-in-50 duration-300">
-          <CardHeader className="pb-3 border-b border-[#ffb703]/20">
+        <Card className="border-2 border-[#ffb703] bg-gradient-to-b from-[#ffb703]/15 via-card to-card shadow-xl rounded-[28px] overflow-hidden animate-in fade-in-50 duration-300 ring-4 ring-[#ffb703]/10">
+          <CardHeader className="pb-3 border-b border-[#ffb703]/30 bg-[#ffb703]/5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="flex items-center gap-3">
-                <div className="p-3 rounded-[18px] bg-[#ffb703] text-black shrink-0">
-                  <ShieldCheck className="w-6 h-6" />
+                <div className="p-3 rounded-[20px] bg-[#ffb703] text-black shrink-0 shadow-md">
+                  <ShieldCheck className="w-7 h-7" />
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
-                    <CardTitle className="text-base font-bold text-foreground">
-                      میزکار نظارت انسانی (Human-Touch Review Gate)
+                    <CardTitle className="text-lg font-extrabold text-foreground">
+                      میزکار بازبینی و نظارت بلادرنگ مدیر (Human-Touch Review Gate)
                     </CardTitle>
-                    <Badge className="bg-[#ffb703] text-black font-extrabold text-[11px] px-2.5 py-0.5">
-                      منتظر تصمیم مدیر
+                    <Badge className="bg-[#ffb703] text-black font-extrabold text-xs px-2.5 py-0.5 animate-pulse">
+                      منتظر تصمیم و بازبینی شما
                     </Badge>
                   </div>
                   <CardDescription className="text-xs text-muted-foreground mt-1">
-                    گام «{waitingReviewStep.name}» ({waitingReviewStep.key}) تکمیل شده و نیازمند تایید، بازتولید یا لغو توسط شما است.
+                    ایجنت هوش مصنوعی در گام «{waitingReviewStep.name}» ({waitingReviewStep.key}) متوقف شده و خروجی جهت بررسی، بازخورد یا تایید مدیر استریم گردیده است.
                   </CardDescription>
                 </div>
               </div>
 
-              {/* Fast Forward Action */}
+              {/* Fast Forward Option */}
               <Button
                 variant="outline"
                 size="sm"
                 onClick={() => handleAcceptStep(waitingReviewStep.key, undefined, true)}
                 disabled={stepActionLoading[waitingReviewStep.key]}
-                className="text-xs font-bold border-[#ffb703]/40 hover:bg-[#ffb703]/15 text-[#ffb703] gap-1.5"
+                className="text-xs font-bold border-[#ffb703]/50 hover:bg-[#ffb703]/20 text-[#ffb703] gap-1.5 shadow-xs"
               >
-                <span>⏩ تایید و اجرای خودکار سایر مراحل</span>
+                <FastForward className="w-4 h-4" />
+                <span>تایید و اجرای خودکار کلیه مراحل تا انتها</span>
               </Button>
             </div>
           </CardHeader>
 
           <CardContent className="p-6 space-y-6">
-            {/* Step Output Preview & Edit Mode */}
+            {/* Step Specific Analysis View */}
+            {waitingReviewStep.key === "title_guard" && waitingReviewStep.output && (
+              <div className="p-4 rounded-2xl bg-muted/40 border border-border/70 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-foreground flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 text-[#ffb703]" />
+                    نتیجه تحلیل ایجنت بررسی تکرار عنوان (Title Collision Guard):
+                  </span>
+                  <Badge
+                    className={
+                      waitingReviewStep.output?.decision === "ALLOW"
+                        ? "bg-emerald-500/20 text-emerald-600 border-emerald-500/30 font-bold"
+                        : "bg-amber-500/20 text-amber-600 border-amber-500/30 font-bold"
+                    }
+                  >
+                    {waitingReviewStep.output?.decision === "ALLOW" ? "تایید عدم تداخل (ALLOW)" : "نیاز به بررسی (REVIEW)"}
+                  </Badge>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                  <div className="p-3 rounded-xl bg-background border border-border/40 space-y-1">
+                    <span className="text-muted-foreground text-[11px] block">موضوع و عنوان مقاله:</span>
+                    <strong className="text-foreground text-sm block">{run.title || run.topic}</strong>
+                  </div>
+                  <div className="p-3 rounded-xl bg-background border border-border/40 space-y-1">
+                    <span className="text-muted-foreground text-[11px] block">درصد شباهت به محتواهای پیشین:</span>
+                    <strong className="text-primary text-sm font-mono block">
+                      {waitingReviewStep.output?.similarityScore !== undefined ? `${waitingReviewStep.output.similarityScore}%` : "0%"}
+                    </strong>
+                  </div>
+                </div>
+
+                {waitingReviewStep.output?.reason && (
+                  <div className="text-xs p-3 rounded-xl bg-background/80 border border-border/40">
+                    <span className="text-muted-foreground font-bold block mb-1">توضیحات و منطق ایجنت:</span>
+                    <p className="text-foreground leading-relaxed">{waitingReviewStep.output.reason}</p>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Step Output Preview & Inline Edit Mode */}
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-foreground flex items-center gap-2">
                   <Layers className="w-4 h-4 text-[#ffb703]" />
-                  خروجی تولید شده در گام «{waitingReviewStep.name}»:
+                  خروجی ثبت‌شده در گام «{waitingReviewStep.name}»:
                 </span>
                 <Button
                   variant="ghost"
@@ -618,7 +968,7 @@ export default function WorkflowRunDetailPage({
               {isEditingStepOutput ? (
                 <div className="space-y-2">
                   <textarea
-                    rows={10}
+                    rows={8}
                     value={editedOutputText}
                     onChange={(e) => setEditedOutputText(e.target.value)}
                     className="w-full p-4 rounded-[18px] bg-muted/40 border border-[#ffb703]/50 focus:border-[#ffb703] focus:ring-1 focus:ring-[#ffb703] text-xs font-mono outline-none transition leading-relaxed"
@@ -628,7 +978,7 @@ export default function WorkflowRunDetailPage({
                   </span>
                 </div>
               ) : (
-                <div className="max-h-72 overflow-y-auto rounded-[20px] bg-muted/30 border border-border/70 p-4 text-xs font-mono leading-relaxed dir-ltr text-left">
+                <div className="max-h-64 overflow-y-auto rounded-[20px] bg-muted/30 border border-border/70 p-4 text-xs font-mono leading-relaxed dir-ltr text-left">
                   <pre className="whitespace-pre-wrap break-all text-xs font-mono">
                     {typeof waitingReviewStep.output === "string"
                       ? waitingReviewStep.output
@@ -641,10 +991,10 @@ export default function WorkflowRunDetailPage({
             {/* Replay feedback input */}
             <div className="space-y-2">
               <label className="text-xs font-bold text-foreground block">
-                دستورات و بازخورد اصلاحی برای بازتولید (Replay Directive):
+                دستورات و بازخورد اصلاحی برای بازتولید ایجنت (Replay Directive):
               </label>
               <Input
-                placeholder="مثال: لحن بخش اول صمیمی‌تر شود، نمونه کدهای بیشتری به متن افزوده شود..."
+                placeholder="مثال: لحن آموزشی را صمیمی‌تر کن و تمرکز را روی نمونه‌سوالات امتحانی نوبت دوم بگذار..."
                 value={reviewFeedback}
                 onChange={(e) => setReviewFeedback(e.target.value)}
                 className="text-xs rounded-[16px] bg-muted/30"
@@ -691,14 +1041,14 @@ export default function WorkflowRunDetailPage({
                     handleAcceptStep(waitingReviewStep.key, parsedOutput);
                   }}
                   disabled={stepActionLoading[waitingReviewStep.key]}
-                  className="gap-2 rounded-[20px] text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white px-7 shadow-xs"
+                  className="gap-2 rounded-[20px] text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white px-7 shadow-md"
                 >
                   {stepActionLoading[waitingReviewStep.key] ? (
                     <Loader2 className="w-4 h-4 animate-spin" />
                   ) : (
                     <CheckCircle2 className="w-4 h-4" />
                   )}
-                  <span>تایید و رفتن به گام بعد (Accept)</span>
+                  <span>تایید و استریم گام بعد (Accept & Stream)</span>
                 </Button>
               </div>
             </div>
@@ -758,51 +1108,6 @@ export default function WorkflowRunDetailPage({
             </div>
           </div>
 
-          {/* Title Collision Warning & Decision Banner */}
-          {(run as any).metadata?.requiresTitleApproval && (
-            <div className="mt-6 p-5 rounded-[22px] border border-amber-500/40 bg-amber-500/10 space-y-4">
-              <div className="flex items-start gap-3.5">
-                <div className="p-2.5 rounded-[14px] bg-amber-500/20 text-amber-500 shrink-0 mt-0.5">
-                  <AlertCircle className="w-5 h-5" />
-                </div>
-                <div className="space-y-1">
-                  <h3 className="text-sm font-bold text-foreground">
-                    توقف فرایند توسط ایجنت گارد عنوان (Title Collision Guard)
-                  </h3>
-                  <p className="text-xs text-muted-foreground leading-relaxed">
-                    {(run as any).metadata?.conflictReason || "این عنوان با مقاله دیگری در پایگاه داده یا صف تکراری است."}
-                  </p>
-                  {(run as any).metadata?.suggestedAlternativeTitle && (
-                    <div className="pt-2">
-                      <span className="text-xs font-bold text-foreground block mb-1">عنوان پیشنهادی جایگزین:</span>
-                      <span className="text-xs font-mono font-bold px-3 py-1 bg-background/80 border border-border/80 rounded-full text-foreground inline-block">
-                        {(run as any).metadata?.suggestedAlternativeTitle}
-                      </span>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              <div className="flex items-center justify-end gap-3 pt-2 border-t border-amber-500/20">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={handleCancel}
-                  className="text-xs rounded-[16px] text-rose-500 hover:bg-rose-500/10 border-rose-500/30"
-                >
-                  رد و لغو این مقاله (Deny)
-                </Button>
-                <Button
-                  size="sm"
-                  onClick={handleRetry}
-                  className="text-xs rounded-[16px] bg-amber-600 hover:bg-amber-700 text-white font-bold"
-                >
-                  تایید و ادامه با عنوان فعلی / جایگزین (Approve & Continue)
-                </Button>
-              </div>
-            </div>
-          )}
-
           <div className="mt-6">
             <Progress value={run.progressPercent} className="h-2.5 bg-muted/60" />
           </div>
@@ -812,22 +1117,26 @@ export default function WorkflowRunDetailPage({
       {/* Main Tabs */}
       <Tabs defaultValue="timeline" className="space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <TabsList className="grid grid-cols-2 sm:grid-cols-5 w-full sm:w-auto h-auto p-1 gap-1">
+          <TabsList className="grid grid-cols-2 sm:grid-cols-6 w-full sm:w-auto h-auto p-1 gap-1">
             <TabsTrigger value="timeline" className="gap-2 text-xs font-bold">
               <Layers className="w-4 h-4" />
               خط زمانی گام‌ها ({steps.length})
             </TabsTrigger>
+            <TabsTrigger value="livestream" className="gap-2 text-xs font-bold">
+              <Radio className="w-4 h-4 text-emerald-500" />
+              استریم زنده ایجنت‌ها ({events.length})
+            </TabsTrigger>
             <TabsTrigger value="media" className="gap-2 text-xs font-bold">
               <ImageIcon className="w-4 h-4 text-sky-500" />
-              رسانه‌های تولید شده ({generatedMedia.length})
+              رسانه‌ها ({generatedMedia.length})
             </TabsTrigger>
             <TabsTrigger value="quality" className="gap-2 text-xs font-bold">
               <Sparkles className="w-4 h-4 text-purple-500" />
-              ارزیابی کیفیت {quality ? `(${quality.overall})` : ""}
+              کیفیت {quality ? `(${quality.overall})` : ""}
             </TabsTrigger>
             <TabsTrigger value="sources" className="gap-2 text-xs font-bold">
               <BookOpen className="w-4 h-4 text-emerald-500" />
-              منابع معتبر ({sources.length})
+              منابع ({sources.length})
             </TabsTrigger>
             <TabsTrigger value="claims" className="gap-2 text-xs font-bold">
               <ShieldCheck className="w-4 h-4 text-amber-500" />
@@ -843,7 +1152,7 @@ export default function WorkflowRunDetailPage({
               className="text-xs h-8 gap-1.5"
             >
               <Maximize2 className="w-3.5 h-3.5" />
-              باز کردن همه گام‌ها
+              باز کردن همه
             </Button>
             <Button
               variant="outline"
@@ -861,7 +1170,7 @@ export default function WorkflowRunDetailPage({
         <TabsContent value="timeline" className="space-y-4">
           <div className="space-y-3">
             {steps.map((step) => {
-              const isWaitingReview = (step.status as string) === "WAITING_REVIEW";
+              const isWaitingReview = step.status === "WAITING_REVIEW";
               const isRunning = step.status === "RUNNING";
               const isSucceeded = step.status === "SUCCEEDED";
               const isFailed = step.status === "FAILED";
@@ -874,7 +1183,6 @@ export default function WorkflowRunDetailPage({
                   ? `${((new Date(step.completedAt).getTime() - new Date(step.startedAt).getTime()) / 1000).toFixed(1)}s`
                   : null;
 
-              // Detect image output
               const detectedImageUrl =
                 isLikelyImageUrl(step.output) ||
                 isLikelyImageUrl(step.output?.imageUrl) ||
@@ -886,7 +1194,7 @@ export default function WorkflowRunDetailPage({
 
               return (
                 <Card
-                  key={step.id}
+                  key={step.id || step.key}
                   className={`border transition-all duration-200 overflow-hidden ${
                     isWaitingReview
                       ? "border-[#ffb703] bg-[#ffb703]/5 shadow-md ring-1 ring-[#ffb703]/30"
@@ -899,7 +1207,6 @@ export default function WorkflowRunDetailPage({
                       : "border-border/30 opacity-65 bg-card/30"
                   }`}
                 >
-                  {/* Collapsible Card Header */}
                   <div
                     onClick={() => toggleStepExpanded(step.key)}
                     className="p-4 flex items-center justify-between gap-4 cursor-pointer select-none hover:bg-muted/20 transition-colors"
@@ -948,7 +1255,6 @@ export default function WorkflowRunDetailPage({
                     </div>
 
                     <div className="flex items-center gap-3 text-xs shrink-0">
-                      {/* Step Action Buttons */}
                       {isWaitingReview ? (
                         <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
                           <Button
@@ -1057,7 +1363,6 @@ export default function WorkflowRunDetailPage({
                   {/* Collapsible Inspector Content */}
                   {isExpanded && (
                     <div className="border-t border-border/40 bg-muted/[0.15] p-4 space-y-4">
-                      {/* Error Banner if any */}
                       {step.errorMessage && (
                         <div className="p-3 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-500 text-xs flex items-start gap-2">
                           <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
@@ -1068,7 +1373,6 @@ export default function WorkflowRunDetailPage({
                         </div>
                       )}
 
-                      {/* Sub-tabs: Response Output, Request Input, Live Logs */}
                       <div className="flex items-center justify-between border-b border-border/40 pb-2">
                         <div className="flex items-center gap-1">
                           <Button
@@ -1101,38 +1405,6 @@ export default function WorkflowRunDetailPage({
                         </div>
 
                         <div className="flex items-center gap-2">
-                          {isRunning || step.status === "RETRYING" ? (
-                            <Button
-                              variant="destructive"
-                              size="sm"
-                              onClick={() => handleCancelStep(step.key)}
-                              disabled={stepActionLoading[step.key]}
-                              className="h-7 px-2 text-xs gap-1"
-                            >
-                              {stepActionLoading[step.key] ? (
-                                <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                              ) : (
-                                <StopCircle className="w-3.5 h-3.5" />
-                              )}
-                              توقف این گام
-                            </Button>
-                          ) : (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => handleRerunStep(step.key)}
-                              disabled={stepActionLoading[step.key]}
-                              className="h-7 px-2 text-xs gap-1 text-primary border-primary/30"
-                            >
-                              {stepActionLoading[step.key] ? (
-                                <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                              ) : (
-                                <RotateCcw className="w-3.5 h-3.5" />
-                              )}
-                              اجرای مجدد این گام
-                            </Button>
-                          )}
-
                           {activeTab === "output" && step.output !== undefined && step.output !== null && (
                             <CopyButton
                               text={
@@ -1156,10 +1428,8 @@ export default function WorkflowRunDetailPage({
                         </div>
                       </div>
 
-                      {/* 1. Response Output Panel */}
                       {activeTab === "output" && (
                         <div className="space-y-3">
-                          {/* Visual Image Preview if detected */}
                           {detectedImageUrl && (
                             <div className="p-4 rounded-xl bg-background border border-border/60 shadow-xs space-y-3">
                               <div className="flex items-center justify-between">
@@ -1197,7 +1467,6 @@ export default function WorkflowRunDetailPage({
                             </div>
                           )}
 
-                          {/* Raw/Structured Output View */}
                           {step.output !== undefined && step.output !== null ? (
                             <div className="rounded-xl border border-border/50 bg-background overflow-hidden">
                               <div className="p-2.5 bg-muted/30 border-b border-border/40 text-[11px] font-mono text-muted-foreground flex items-center justify-between">
@@ -1222,7 +1491,6 @@ export default function WorkflowRunDetailPage({
                         </div>
                       )}
 
-                      {/* 2. Request Input Panel */}
                       {activeTab === "input" && (
                         <div className="space-y-3">
                           {step.input !== undefined && step.input !== null ? (
@@ -1249,7 +1517,6 @@ export default function WorkflowRunDetailPage({
                         </div>
                       )}
 
-                      {/* 3. Step Events & Logs Panel */}
                       {activeTab === "logs" && (
                         <div className="space-y-2">
                           {stepEvents.length > 0 ? (
@@ -1286,7 +1553,80 @@ export default function WorkflowRunDetailPage({
           </div>
         </TabsContent>
 
-        {/* 2. Media Tab */}
+        {/* 2. Real-time Live Stream & Event Console Tab */}
+        <TabsContent value="livestream" className="space-y-4">
+          <Card className="rounded-[24px] border border-border/70 bg-card overflow-hidden">
+            <CardHeader className="p-4 border-b border-border/40 flex flex-row items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Terminal className="w-5 h-5 text-emerald-500" />
+                <CardTitle className="text-sm font-bold">کنسول استریم مستقیم رویدادهای ایجنت‌ها</CardTitle>
+                <Badge variant="outline" className="text-[10px] font-mono">
+                  {events.length} رویداد دریافتی
+                </Badge>
+              </div>
+              <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
+                <span>پخش مستقیم بلادرنگ</span>
+              </div>
+            </CardHeader>
+            <CardContent className="p-4">
+              <div className="space-y-2 max-h-[500px] overflow-y-auto font-mono text-xs dir-ltr text-left">
+                {events.length > 0 ? (
+                  events.map((evt, idx) => (
+                    <div
+                      key={evt.id || idx}
+                      className="p-3 rounded-xl bg-muted/30 border border-border/40 flex flex-col gap-1.5"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <Badge
+                            className={
+                              evt.type?.includes("COMPLETED")
+                                ? "bg-emerald-500/20 text-emerald-500 border-emerald-500/30 text-[10px]"
+                                : evt.type?.includes("FAILED")
+                                ? "bg-rose-500/20 text-rose-500 border-rose-500/30 text-[10px]"
+                                : evt.type?.includes("PROGRESS")
+                                ? "bg-sky-500/20 text-sky-500 border-sky-500/30 text-[10px]"
+                                : "bg-primary/20 text-primary border-primary/30 text-[10px]"
+                            }
+                          >
+                            {evt.type}
+                          </Badge>
+                          {evt.stepKey && (
+                            <span className="text-[11px] font-bold text-foreground">[{evt.stepKey}]</span>
+                          )}
+                          {evt.progress !== null && evt.progress !== undefined && (
+                            <span className="text-[11px] text-primary">{evt.progress}%</span>
+                          )}
+                        </div>
+                        <span className="text-[10px] text-muted-foreground">
+                          {new Date(evt.createdAt).toLocaleTimeString()}
+                        </span>
+                      </div>
+                      {evt.message && (
+                        <p className="text-foreground/90 font-sans text-xs dir-rtl text-right">
+                          {evt.message}
+                        </p>
+                      )}
+                      {evt.metadata && Object.keys(evt.metadata).length > 0 && (
+                        <details className="text-[10px] text-muted-foreground mt-1 cursor-pointer">
+                          <summary>مشاهده متادیتا</summary>
+                          <pre className="mt-1 p-2 rounded bg-background border border-border/40 overflow-x-auto">
+                            {JSON.stringify(evt.metadata, null, 2)}
+                          </pre>
+                        </details>
+                      )}
+                    </div>
+                  ))
+                ) : (
+                  <p className="text-center text-muted-foreground py-8">در انتظار رویدادهای زنده ایجنت...</p>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* 3. Media Tab */}
         <TabsContent value="media" className="space-y-4">
           {generatedMedia.length > 0 ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
@@ -1363,7 +1703,7 @@ export default function WorkflowRunDetailPage({
           )}
         </TabsContent>
 
-        {/* 3. Quality Evaluation Tab */}
+        {/* 4. Quality Evaluation Tab */}
         <TabsContent value="quality" className="space-y-4">
           {quality ? (
             <div className="space-y-6">
@@ -1428,7 +1768,7 @@ export default function WorkflowRunDetailPage({
           )}
         </TabsContent>
 
-        {/* 3. Sources Tab */}
+        {/* 5. Sources Tab */}
         <TabsContent value="sources" className="space-y-4">
           <div className="grid gap-3">
             {sources.map((source, i) => (
@@ -1475,13 +1815,12 @@ export default function WorkflowRunDetailPage({
           </div>
         </TabsContent>
 
-        {/* 4. Claim Verification Tab */}
+        {/* 6. Claim Verification Tab */}
         <TabsContent value="claims" className="space-y-4">
           <div className="grid gap-3">
             {claims.map((claim, i) => {
               const isSupported = claim.status === "SUPPORTED";
               const isContradicted = claim.status === "CONTRADICTED";
-              const isPartially = claim.status === "PARTIALLY_SUPPORTED";
 
               return (
                 <Card

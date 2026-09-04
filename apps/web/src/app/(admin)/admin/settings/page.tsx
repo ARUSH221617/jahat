@@ -250,7 +250,7 @@ export default function AdminSettingsPage() {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-2">
             <span className="text-[11px] font-bold tracking-widest text-[#0381fe] uppercase">
-              System Settings • Samsung One UI
+              System Settings
             </span>
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground flex items-center gap-3">
               <div className="p-2.5 rounded-[18px] bg-[#0381fe]/10 text-[#0381fe]">

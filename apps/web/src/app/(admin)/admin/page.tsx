@@ -90,7 +90,7 @@ export default function AdminDashboard() {
           <div className="space-y-2">
             <span className="text-[11px] font-bold tracking-widest text-[#0381fe] uppercase flex items-center gap-1.5">
               <Sparkles className="w-3.5 h-3.5" />
-              سامانه مدیریت جهت • Samsung One UI
+              سامانه مدیریت جهت
             </span>
             <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-foreground">
               خوش‌آمدید به مرکز مدیریت
