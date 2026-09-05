@@ -16,6 +16,7 @@ import {
   HelpCircle,
   Keyboard,
   LayoutGrid,
+  ListOrdered,
   MapPin,
   Maximize2,
   Minimize2,
@@ -65,6 +66,8 @@ interface FlowCanvasPreviewProps {
   onExportJson?: () => void;
   onExportMarkdown?: () => void;
   onImportFile?: (file: File) => void;
+  viewMode?: "board" | "sequence";
+  onViewModeChange?: (mode: "board" | "sequence") => void;
   children?: React.ReactNode;
 }
 
@@ -96,6 +99,8 @@ export function FlowCanvasPreview({
   onExportJson,
   onExportMarkdown,
   onImportFile,
+  viewMode = "board",
+  onViewModeChange,
   children,
 }: FlowCanvasPreviewProps) {
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -704,6 +709,22 @@ export function FlowCanvasPreview({
           >
             <Hand className="w-4 h-4" />
           </button>
+
+          {/* View Mode Switcher to Non-Board Sequence View */}
+          {onViewModeChange && (
+            <>
+              <div className="w-[1px] h-5 bg-border/60 mx-0.5" />
+              <button
+                type="button"
+                onClick={() => onViewModeChange("sequence")}
+                title="تغییر به نمای ترتیبی و فهرستی جریان محتوا"
+                className="p-2 rounded-[14px] hover:bg-muted text-muted-foreground hover:text-[#7122fa] transition flex items-center gap-1.5"
+              >
+                <ListOrdered className="w-4 h-4" />
+                <span className="text-[11px] font-bold hidden md:inline">نمای ترتیبی</span>
+              </button>
+            </>
+          )}
 
           <div className="w-[1px] h-5 bg-border/60 mx-0.5" />
 

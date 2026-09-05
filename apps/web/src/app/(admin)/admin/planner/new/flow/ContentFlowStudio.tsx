@@ -9,6 +9,7 @@ import {
   SiteEntityLink,
 } from "./types";
 import { FlowCanvasPreview } from "./FlowCanvasPreview";
+import { FlowSequenceView } from "./FlowSequenceView";
 import { FlowFloatingInput } from "./FlowFloatingInput";
 import { SourceUploaderModal } from "./SourceUploaderModal";
 import { NodeEditModal } from "./NodeEditModal";
@@ -22,6 +23,7 @@ export function ContentFlowStudio() {
   const [nodes, setNodes] = useState<FlowPostNode[]>([]);
   const [sources, setSources] = useState<FlowSource[]>([]);
   const [mode, setMode] = useState<FlowMode>("AGENT");
+  const [viewMode, setViewMode] = useState<"board" | "sequence">("board");
   const [selectedNodeIds, setSelectedNodeIds] = useState<string[]>([]);
   const [isGenerating, setIsGenerating] = useState(false);
   const [agentMessage, setAgentMessage] = useState<{
@@ -534,13 +536,55 @@ export function ContentFlowStudio() {
       const [moved] = copy.splice(sourceIdx, 1);
       copy.splice(targetIdx, 0, moved);
 
+      const N = copy.length;
       return copy.map((n, idx) => ({
         ...n,
         order: idx + 1,
-        prevNodeId: idx > 0 ? copy[idx - 1]?.id : null,
-        nextNodeId: idx < copy.length - 1 ? copy[idx + 1]?.id : null,
+        prevNodeId: N > 1 ? copy[(idx - 1 + N) % N]?.id : null,
+        nextNodeId: N > 1 ? copy[(idx + 1) % N]?.id : null,
       }));
     });
+  };
+
+  const handleAddNodeAfter = (afterNodeId: string) => {
+    const afterIdx = nodes.findIndex((n) => n.id === afterNodeId);
+    if (afterIdx === -1) {
+      handleAddManualNode();
+      return;
+    }
+    const afterNode = nodes[afterIdx];
+    const newId = `node_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+    const newOrder = afterNode.order + 1;
+
+    const newNode: FlowPostNode = {
+      id: newId,
+      title: `مقاله جدید #${newOrder}`,
+      topic: afterNode.topic || "موضوع تکمیلی",
+      primaryKeyword: "",
+      secondaryKeywords: [],
+      order: newOrder,
+      x: (afterNode.x ?? 80) - 80,
+      y: (afterNode.y ?? 80) + 120,
+      prevNodeId: afterNode.id,
+      nextNodeId: afterNode.nextNodeId || null,
+      relatedNodeIds: [],
+      siteContentLinks: [],
+      status: "draft",
+    };
+
+    setNodes((prev) => {
+      const copy = [...prev];
+      copy.splice(afterIdx + 1, 0, newNode);
+      const N = copy.length;
+      return copy.map((n, idx) => ({
+        ...n,
+        order: idx + 1,
+        prevNodeId: N > 1 ? copy[(idx - 1 + N) % N]?.id : null,
+        nextNodeId: N > 1 ? copy[(idx + 1) % N]?.id : null,
+      }));
+    });
+    setSelectedNodeIds([newId]);
+    toast.success(`مقاله #${newOrder} بعد از «${afterNode.title}» اضافه شد.`);
   };
 
   const handlePopulateStarterTemplate = (template: "mini_course" | "pillar_cluster" | "podcast_series") => {
@@ -796,55 +840,92 @@ export function ContentFlowStudio() {
     reader.readAsText(file);
   };
 
+  const floatingInputElement = (
+    <FlowFloatingInput
+      mode={mode}
+      onModeChange={setMode}
+      sources={sources}
+      onRemoveSource={(id) => {
+        setSources((s) => s.filter((x) => x.id !== id));
+        toast.info("منبع حذف شد.");
+      }}
+      selectedNode={selectedNode}
+      selectedNodes={selectedNodes}
+      onClearSelectedNode={() => setSelectedNodeIds([])}
+      onRemoveSingleSelectedNode={handleRemoveSingleSelectedNode}
+      onOpenSourceUploader={() => setIsSourceModalOpen(true)}
+      onSendMessage={handleSendMessage}
+      isGenerating={isGenerating}
+      onDirectTrigger={handleDirectTrigger}
+      agentMessage={agentMessage}
+      onClearAgentMessage={() => setAgentMessage(null)}
+    />
+  );
+
   return (
     <div className="space-y-6 font-sans text-right" dir="rtl">
-      {/* Canvas with Absolute Floating Input */}
-      <FlowCanvasPreview
-        nodes={nodes}
-        selectedNodeId={selectedNode?.id || null}
-        selectedNodeIds={selectedNodeIds}
-        onSelectNode={handleSelectNode}
-        onSelectNodes={handleSelectNodes}
-        onSelectAll={handleSelectAll}
-        onDeleteSelectedNodes={handleDeleteSelectedNodes}
-        onEditNode={handleEditNode}
-        onDeleteNode={handleDeleteNode}
-        onAddNode={handleAddManualNode}
-        onAddNodeAtPosition={handleAddNodeAtPosition}
-        onDuplicateNode={handleDuplicateNode}
-        onDisconnectNode={handleDisconnectNode}
-        onUpdateNodePosition={handleUpdateNodePosition}
-        onConnectNodes={handleConnectNodes}
-        onChangePrevNode={handleChangePrevNode}
-        onChangeNextNode={handleChangeNextNode}
-        onTidyUpLayout={handleTidyUpLayout}
-        onCloseLoop={handleEnsureClosedLoop}
-        onPopulateStarterTemplate={handlePopulateStarterTemplate}
-        onExportJson={handleExportJson}
-        onExportMarkdown={handleExportMarkdown}
-        onImportFile={handleImportFile}
-        onOpenAutoBlogModal={() => setIsAutoBlogModalOpen(true)}
-      >
-        <FlowFloatingInput
-          mode={mode}
-          onModeChange={setMode}
-          sources={sources}
-          onRemoveSource={(id) => {
-            setSources((s) => s.filter((x) => x.id !== id));
-            toast.info("منبع حذف شد.");
-          }}
-          selectedNode={selectedNode}
-          selectedNodes={selectedNodes}
-          onClearSelectedNode={() => setSelectedNodeIds([])}
-          onRemoveSingleSelectedNode={handleRemoveSingleSelectedNode}
-          onOpenSourceUploader={() => setIsSourceModalOpen(true)}
-          onSendMessage={handleSendMessage}
-          isGenerating={isGenerating}
-          onDirectTrigger={handleDirectTrigger}
-          agentMessage={agentMessage}
-          onClearAgentMessage={() => setAgentMessage(null)}
-        />
-      </FlowCanvasPreview>
+      {/* Dynamic View: Canvas Board View vs Non-Board Sequence View */}
+      {viewMode === "board" ? (
+        <FlowCanvasPreview
+          nodes={nodes}
+          selectedNodeId={selectedNode?.id || null}
+          selectedNodeIds={selectedNodeIds}
+          onSelectNode={handleSelectNode}
+          onSelectNodes={handleSelectNodes}
+          onSelectAll={handleSelectAll}
+          onDeleteSelectedNodes={handleDeleteSelectedNodes}
+          onEditNode={handleEditNode}
+          onDeleteNode={handleDeleteNode}
+          onAddNode={handleAddManualNode}
+          onAddNodeAtPosition={handleAddNodeAtPosition}
+          onDuplicateNode={handleDuplicateNode}
+          onDisconnectNode={handleDisconnectNode}
+          onUpdateNodePosition={handleUpdateNodePosition}
+          onConnectNodes={handleConnectNodes}
+          onChangePrevNode={handleChangePrevNode}
+          onChangeNextNode={handleChangeNextNode}
+          onTidyUpLayout={handleTidyUpLayout}
+          onCloseLoop={handleEnsureClosedLoop}
+          onPopulateStarterTemplate={handlePopulateStarterTemplate}
+          onExportJson={handleExportJson}
+          onExportMarkdown={handleExportMarkdown}
+          onImportFile={handleImportFile}
+          onOpenAutoBlogModal={() => setIsAutoBlogModalOpen(true)}
+          viewMode={viewMode}
+          onViewModeChange={setViewMode}
+        >
+          {floatingInputElement}
+        </FlowCanvasPreview>
+      ) : (
+        <FlowSequenceView
+          nodes={nodes}
+          selectedNodeId={selectedNode?.id || null}
+          selectedNodeIds={selectedNodeIds}
+          onSelectNode={handleSelectNode}
+          onSelectNodes={handleSelectNodes}
+          onSelectAll={handleSelectAll}
+          onDeleteSelectedNodes={handleDeleteSelectedNodes}
+          onEditNode={handleEditNode}
+          onDeleteNode={handleDeleteNode}
+          onAddNode={handleAddManualNode}
+          onAddNodeAfter={handleAddNodeAfter}
+          onDuplicateNode={handleDuplicateNode}
+          onDisconnectNode={handleDisconnectNode}
+          onReorderNodes={handleReorderNodes}
+          onChangePrevNode={handleChangePrevNode}
+          onChangeNextNode={handleChangeNextNode}
+          onCloseLoop={handleEnsureClosedLoop}
+          onOpenAutoBlogModal={() => setIsAutoBlogModalOpen(true)}
+          onPopulateStarterTemplate={handlePopulateStarterTemplate}
+          onExportJson={handleExportJson}
+          onExportMarkdown={handleExportMarkdown}
+          onImportFile={handleImportFile}
+          viewMode={viewMode}
+          onViewModeChange={setViewMode}
+        >
+          {floatingInputElement}
+        </FlowSequenceView>
+      )}
 
       {/* Modals */}
       <SourceUploaderModal

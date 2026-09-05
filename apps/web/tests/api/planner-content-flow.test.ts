@@ -427,4 +427,135 @@ describe("Content Flow Generator Suite", () => {
       expect(result.nodes[3].nextNodeId).toBe(result.nodes[0].id); // Closed loop
     });
   });
+
+  describe("Content Flow Sequence View (Non-Board Mode) Topology", () => {
+    it("preserves closed content loop wrap-around upon sequential node reordering", () => {
+      const nodes: FlowPostNode[] = [
+        {
+          id: "node_1",
+          title: "مقاله ۱",
+          topic: "موضوع",
+          primaryKeyword: "کلمه ۱",
+          secondaryKeywords: [],
+          order: 1,
+          prevNodeId: "node_3",
+          nextNodeId: "node_2",
+          relatedNodeIds: [],
+          siteContentLinks: [],
+          status: "draft",
+        },
+        {
+          id: "node_2",
+          title: "مقاله ۲",
+          topic: "موضوع",
+          primaryKeyword: "کلمه ۲",
+          secondaryKeywords: [],
+          order: 2,
+          prevNodeId: "node_1",
+          nextNodeId: "node_3",
+          relatedNodeIds: [],
+          siteContentLinks: [],
+          status: "draft",
+        },
+        {
+          id: "node_3",
+          title: "مقاله ۳",
+          topic: "موضوع",
+          primaryKeyword: "کلمه ۳",
+          secondaryKeywords: [],
+          order: 3,
+          prevNodeId: "node_2",
+          nextNodeId: "node_1",
+          relatedNodeIds: [],
+          siteContentLinks: [],
+          status: "draft",
+        },
+      ];
+
+      // Simulate reorder: move node_3 from index 2 to index 1 (between 1 and 2)
+      const copy = [...nodes];
+      const [moved] = copy.splice(2, 1);
+      copy.splice(1, 0, moved);
+
+      const N = copy.length;
+      const reordered = copy.map((n, idx) => ({
+        ...n,
+        order: idx + 1,
+        prevNodeId: N > 1 ? copy[(idx - 1 + N) % N].id : null,
+        nextNodeId: N > 1 ? copy[(idx + 1) % N].id : null,
+      }));
+
+      expect(reordered[0].id).toBe("node_1");
+      expect(reordered[1].id).toBe("node_3");
+      expect(reordered[2].id).toBe("node_2");
+
+      // Verify closed loop connections
+      expect(reordered[0].prevNodeId).toBe("node_2");
+      expect(reordered[0].nextNodeId).toBe("node_3");
+      expect(reordered[1].prevNodeId).toBe("node_1");
+      expect(reordered[1].nextNodeId).toBe("node_2");
+      expect(reordered[2].prevNodeId).toBe("node_3");
+      expect(reordered[2].nextNodeId).toBe("node_1"); // Loop back to start
+    });
+
+    it("inserts a new node immediately after target and retains closed loop structure", () => {
+      const nodes: FlowPostNode[] = [
+        {
+          id: "node_1",
+          title: "مقاله اول",
+          topic: "موضوع",
+          primaryKeyword: "کلمه اول",
+          secondaryKeywords: [],
+          order: 1,
+          prevNodeId: "node_2",
+          nextNodeId: "node_2",
+          relatedNodeIds: [],
+          siteContentLinks: [],
+          status: "draft",
+        },
+        {
+          id: "node_2",
+          title: "مقاله دوم",
+          topic: "موضوع",
+          primaryKeyword: "کلمه دوم",
+          secondaryKeywords: [],
+          order: 2,
+          prevNodeId: "node_1",
+          nextNodeId: "node_1",
+          relatedNodeIds: [],
+          siteContentLinks: [],
+          status: "draft",
+        },
+      ];
+
+      const newNode: FlowPostNode = {
+        id: "node_1_5",
+        title: "مقاله بین اول و دوم",
+        topic: "موضوع",
+        primaryKeyword: "کلمه جدید",
+        secondaryKeywords: [],
+        order: 2,
+        prevNodeId: "node_1",
+        nextNodeId: "node_2",
+        relatedNodeIds: [],
+        siteContentLinks: [],
+        status: "draft",
+      };
+
+      const copy = [...nodes];
+      copy.splice(1, 0, newNode);
+      const N = copy.length;
+      const updated = copy.map((n, idx) => ({
+        ...n,
+        order: idx + 1,
+        prevNodeId: N > 1 ? copy[(idx - 1 + N) % N].id : null,
+        nextNodeId: N > 1 ? copy[(idx + 1) % N].id : null,
+      }));
+
+      expect(updated.length).toBe(3);
+      expect(updated[0].nextNodeId).toBe("node_1_5");
+      expect(updated[1].nextNodeId).toBe("node_2");
+      expect(updated[2].nextNodeId).toBe("node_1"); // Closed loop preserved
+    });
+  });
 });
