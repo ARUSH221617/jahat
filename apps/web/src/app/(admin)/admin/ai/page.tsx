@@ -21,6 +21,7 @@ export default async function AIDashboardPage() {
     succeededRuns,
     runningRuns,
     failedRuns,
+    tokenAgg,
     recentRuns,
     scheduledPostsCount,
     scheduledGeneratingCount,
@@ -36,6 +37,15 @@ export default async function AIDashboardPage() {
     db.generationRun.count({ where: { status: "SUCCEEDED" } }).catch(() => 0),
     db.generationRun.count({ where: { status: "RUNNING" } }).catch(() => 0),
     db.generationRun.count({ where: { status: "FAILED" } }).catch(() => 0),
+    typeof (db.generationRun as any)?.aggregate === "function"
+      ? (db.generationRun as any).aggregate({
+          _sum: {
+            inputTokens: true,
+            outputTokens: true,
+            totalCost: true,
+          },
+        }).catch(() => null)
+      : Promise.resolve(null),
     db.generationRun.findMany({
       orderBy: { createdAt: "desc" },
       take: 6,
@@ -67,21 +77,28 @@ export default async function AIDashboardPage() {
     db.aIProvider.count({ where: { isActive: true } }).catch(() => 0),
   ]);
 
+  const totalTokens = (tokenAgg?._sum?.inputTokens ?? 0) + (tokenAgg?._sum?.outputTokens ?? 0);
+  const totalEstimatedCost = Number(tokenAgg?._sum?.totalCost ?? 0);
+  const successRate = totalRuns > 0 ? Math.round((succeededRuns / totalRuns) * 100) : 100;
+
   const initialData = {
     stats: {
       totalRuns,
       succeededRuns,
       runningRuns,
       failedRuns,
-      scheduledPosts: scheduledPostsCount,
-      scheduledGenerating: scheduledGeneratingCount,
-      scheduledPending: scheduledPendingCount,
-      promptPresets: promptPresetsCount,
-      mcpServers: mcpServersCount,
-      activeMcpServers: activeMcpServersCount,
-      brandMemories: brandMemoriesCount,
-      modelConfigs: modelConfigsCount,
-      activeProviders: activeProvidersCount,
+      successRate,
+      totalTokens,
+      totalEstimatedCost,
+      scheduledPostsCount,
+      scheduledGeneratingCount,
+      scheduledPendingCount,
+      promptPresetsCount,
+      mcpServersCount,
+      activeMcpServersCount,
+      brandMemoriesCount,
+      modelConfigsCount,
+      activeProvidersCount,
     },
     recentRuns: recentRuns.map((r: any) => ({
       id: r.id,
@@ -94,8 +111,8 @@ export default async function AIDashboardPage() {
       title: r.title,
       startedAt: r.startedAt?.toISOString() || null,
       completedAt: r.completedAt?.toISOString() || null,
-      inputTokens: r.inputTokens,
-      outputTokens: r.outputTokens,
+      inputTokens: r.inputTokens ?? 0,
+      outputTokens: r.outputTokens ?? 0,
       totalCost: Number(r.totalCost) || 0,
       createdAt: r.createdAt.toISOString(),
     })),

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/admin/button";
 import { Input } from "@/components/ui/admin/input";
 import { Badge } from "@/components/ui/admin/badge";
@@ -31,8 +31,21 @@ function getProviderInitial(name: string) {
   return (name || "?").charAt(0).toUpperCase();
 }
 
-export function ProviderConfigForm({ initialProviders }: any) {
-  const [providers, setProviders] = useState(initialProviders || []);
+export function ProviderConfigForm({
+  initialProviders,
+  providers: propProviders,
+}: {
+  initialProviders?: any[];
+  providers?: any[];
+}) {
+  const [providers, setProviders] = useState(initialProviders || propProviders || []);
+
+  // Synchronize internal state when server props update (e.g. after revalidatePath or page navigation)
+  useEffect(() => {
+    if (initialProviders || propProviders) {
+      setProviders(initialProviders || propProviders || []);
+    }
+  }, [initialProviders, propProviders]);
   const [loadingTestId, setLoadingTestId] = useState<string | null>(null);
   const [loadingSaveId, setLoadingSaveId] = useState<string | null>(null);
   const [testResults, setTestResults] = useState<Record<string, { success: boolean; msg: string }>>({});

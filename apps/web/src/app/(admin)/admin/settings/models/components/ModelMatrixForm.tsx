@@ -363,10 +363,16 @@ const TASK_TOOL_REQUIREMENTS: Record<string, boolean> = {
 // ─── ModelMatrixForm ──────────────────────────────────────────────────────────
 
 export function ModelMatrixForm({
-  defaultTasks,
-  initialConfigs,
-  saveAllConfigs,
+  defaultTasks: propDefaultTasks,
+  tasks: propTasks,
+  initialConfigs: propInitialConfigs,
+  configs: propConfigs,
+  saveAllConfigs: propSaveAllConfigs,
+  onSaveAll,
 }: any) {
+  const defaultTasks = propDefaultTasks || propTasks || [];
+  const initialConfigs = propInitialConfigs || propConfigs || [];
+  const saveAllConfigs = propSaveAllConfigs || onSaveAll || (async () => {});
   const [isPending, startTransition] = useTransition();
   const [flatModels, setFlatModels] = useState<ModelOption[]>([]);
   const [isFetchingModels, setIsFetchingModels] = useState(true);

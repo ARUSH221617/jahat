@@ -15,12 +15,6 @@ import {
   Cpu,
   ChevronLeft,
   RefreshCw,
-  CheckCircle2,
-  Clock,
-  AlertCircle,
-  XCircle,
-  Play,
-  Database,
   ArrowUpRight,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -28,25 +22,25 @@ import { useRouter } from "next/navigation";
 
 interface AIDashboardProps {
   initialData: {
-    stats: {
-      totalRuns: number;
-      succeededRuns: number;
-      runningRuns: number;
-      failedRuns: number;
-      successRate: number;
-      totalTokens: number;
-      totalEstimatedCost: number;
-      scheduledPostsCount: number;
-      scheduledGeneratingCount: number;
-      scheduledPendingCount: number;
-      promptPresetsCount: number;
-      mcpServersCount: number;
-      activeMcpServersCount: number;
-      brandMemoriesCount: number;
-      modelConfigsCount: number;
-      activeProvidersCount: number;
+    stats?: {
+      totalRuns?: number;
+      succeededRuns?: number;
+      runningRuns?: number;
+      failedRuns?: number;
+      successRate?: number;
+      totalTokens?: number;
+      totalEstimatedCost?: number;
+      scheduledPostsCount?: number;
+      scheduledGeneratingCount?: number;
+      scheduledPendingCount?: number;
+      promptPresetsCount?: number;
+      mcpServersCount?: number;
+      activeMcpServersCount?: number;
+      brandMemoriesCount?: number;
+      modelConfigsCount?: number;
+      activeProvidersCount?: number;
     };
-    recentRuns: Array<{
+    recentRuns?: Array<{
       id: string;
       type: string;
       triggerSource: string;
@@ -62,14 +56,15 @@ interface AIDashboardProps {
       totalCost: number;
       createdAt: string;
     }>;
-    userRole: string;
+    userRole?: string;
   };
 }
 
 export function AIDashboardClient({ initialData }: AIDashboardProps) {
   const router = useRouter();
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const { stats, recentRuns } = initialData;
+  const stats = initialData?.stats ?? {};
+  const recentRuns = initialData?.recentRuns ?? [];
 
   const handleRefresh = () => {
     setIsRefreshing(true);
@@ -80,6 +75,21 @@ export function AIDashboardClient({ initialData }: AIDashboardProps) {
     }, 600);
   };
 
+  const totalRuns = stats.totalRuns ?? 0;
+  const succeededRuns = stats.succeededRuns ?? 0;
+  const runningRuns = stats.runningRuns ?? 0;
+  const successRate = stats.successRate ?? (totalRuns > 0 ? Math.round((succeededRuns / totalRuns) * 100) : 100);
+  const totalTokens = stats.totalTokens ?? 0;
+  const totalEstimatedCost = stats.totalEstimatedCost ?? 0;
+  const scheduledPostsCount = stats.scheduledPostsCount ?? 0;
+  const scheduledGeneratingCount = stats.scheduledGeneratingCount ?? 0;
+  const promptPresetsCount = stats.promptPresetsCount ?? 0;
+  const modelConfigsCount = stats.modelConfigsCount ?? 0;
+  const activeProvidersCount = stats.activeProvidersCount ?? 0;
+  const brandMemoriesCount = stats.brandMemoriesCount ?? 0;
+  const activeMcpServersCount = stats.activeMcpServersCount ?? 0;
+  const mcpServersCount = stats.mcpServersCount ?? 0;
+
   const modules = [
     {
       id: "planner",
@@ -87,9 +97,9 @@ export function AIDashboardClient({ initialData }: AIDashboardProps) {
       subtitle: "برنامه‌ریزی و تقویم خودکار مقالات",
       href: "/admin/planner",
       icon: Calendar,
-      badge: `${stats.scheduledPostsCount} وظیفه (${stats.scheduledGeneratingCount} در حال اجرا)`,
+      badge: `${scheduledPostsCount} وظیفه (${scheduledGeneratingCount} در حال اجرا)`,
       accent: "bg-[#0381fe] text-white",
-      highlight: stats.scheduledGeneratingCount > 0,
+      highlight: scheduledGeneratingCount > 0,
     },
     {
       id: "presets",
@@ -97,7 +107,7 @@ export function AIDashboardClient({ initialData }: AIDashboardProps) {
       subtitle: "مهندسی پرامپت‌های ۱۲ گانه و متغیرها",
       href: "/admin/presets",
       icon: FileCode2,
-      badge: `${stats.promptPresetsCount} الگوی سیستمی`,
+      badge: `${promptPresetsCount} الگوی سیستمی`,
       accent: "bg-[#7122fa] text-white",
       highlight: false,
     },
@@ -107,9 +117,9 @@ export function AIDashboardClient({ initialData }: AIDashboardProps) {
       subtitle: "پایش لحظه‌ای مراحل و هزینه‌ها",
       href: "/admin/ai/runs",
       icon: Activity,
-      badge: `${stats.runningRuns} در جریان / ${stats.totalRuns} کل`,
+      badge: `${runningRuns} در جریان / ${totalRuns} کل`,
       accent: "bg-[#00c9a7] text-white",
-      highlight: stats.runningRuns > 0,
+      highlight: runningRuns > 0,
     },
     {
       id: "models",
@@ -117,7 +127,7 @@ export function AIDashboardClient({ initialData }: AIDashboardProps) {
       subtitle: "تخصیص مدل به وظایف و فال‌بک‌ها",
       href: "/admin/settings/models",
       icon: Server,
-      badge: `${stats.modelConfigsCount} تسک / ${stats.activeProvidersCount} ارائه‌دهنده`,
+      badge: `${modelConfigsCount} تسک / ${activeProvidersCount} ارائه‌دهنده`,
       accent: "bg-[#ff647c] text-white",
       highlight: false,
     },
@@ -127,7 +137,7 @@ export function AIDashboardClient({ initialData }: AIDashboardProps) {
       subtitle: "بانک دانش سازمانی و وکتورها",
       href: "/admin/memory",
       icon: Brain,
-      badge: `${stats.brandMemoriesCount} قطعه دانش`,
+      badge: `${brandMemoriesCount} قطعه دانش`,
       accent: "bg-[#0381fe] text-white",
       highlight: false,
     },
@@ -147,7 +157,7 @@ export function AIDashboardClient({ initialData }: AIDashboardProps) {
       subtitle: "یکپارچه‌سازی پروتکل زمینه مدل",
       href: "/admin/settings/mcp",
       icon: Wrench,
-      badge: `${stats.activeMcpServersCount} از ${stats.mcpServersCount} سرور فعال`,
+      badge: `${activeMcpServersCount} از ${mcpServersCount} سرور فعال`,
       accent: "bg-[#00c9a7] text-white",
       highlight: false,
     },
@@ -206,31 +216,31 @@ export function AIDashboardClient({ initialData }: AIDashboardProps) {
           {[
             {
               label: "نرخ اجرای موفق",
-              val: `${stats.successRate}%`,
+              val: `${successRate}%`,
               icon: Activity,
               color: "text-[#00c9a7]",
-              sub: `${stats.succeededRuns} از ${stats.totalRuns} اجرا`,
+              sub: `${succeededRuns} از ${totalRuns} اجرا`,
             },
             {
               label: "حجم مصرف توکن‌ها",
-              val: stats.totalTokens > 1000000 ? `${(stats.totalTokens / 1000000).toFixed(1)}M` : stats.totalTokens.toLocaleString("fa-IR"),
+              val: totalTokens > 1000000 ? `${(totalTokens / 1000000).toFixed(1)}M` : totalTokens.toLocaleString("fa-IR"),
               icon: Cpu,
               color: "text-[#0381fe]",
-              sub: `هزینه: ~$${stats.totalEstimatedCost.toFixed(2)}`,
+              sub: `هزینه: ~$${totalEstimatedCost.toFixed(2)}`,
             },
             {
               label: "وظایف در صف پلنر",
-              val: `${stats.scheduledPostsCount} وظیفه`,
+              val: `${scheduledPostsCount} وظیفه`,
               icon: Zap,
               color: "text-[#ff647c]",
-              sub: `${stats.scheduledGeneratingCount} در حال پردازش`,
+              sub: `${scheduledGeneratingCount} در حال پردازش`,
             },
             {
               label: "موتورهای متصل",
-              val: `${stats.activeProvidersCount} ارائه‌دهنده`,
+              val: `${activeProvidersCount} ارائه‌دهنده`,
               icon: Server,
               color: "text-[#7122fa]",
-              sub: `${stats.modelConfigsCount} تسک فعال`,
+              sub: `${modelConfigsCount} تسک فعال`,
             },
           ].map((item, i) => {
             const Icon = item.icon;
@@ -329,7 +339,7 @@ export function AIDashboardClient({ initialData }: AIDashboardProps) {
                     </span>
                   </div>
                   <p className="text-xs text-muted-foreground font-mono">
-                    {run.type} • {run.inputTokens + run.outputTokens} توکن • ${(run.totalCost || 0).toFixed(4)}
+                    {run.type} • {(run.inputTokens || 0) + (run.outputTokens || 0)} توکن • ${(Number(run.totalCost) || 0).toFixed(4)}
                   </p>
                 </div>
 

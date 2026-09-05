@@ -48,14 +48,17 @@ describe("saveAllConfigs performance and correctness", () => {
     // Render/call to get saveAllConfigs passed into ModelMatrixForm
     const pageJsx = await ModelsPage();
     // ModelMatrixForm is the 3rd child in JSX or we can find saveAllConfigs prop
-    const formProps = (pageJsx.props.children as any[]).find(
-      (child) => child && child.props && child.props.saveAllConfigs
+    const formProps = (pageJsx.props.children as any[]).flatMap(
+      (child) => (child && child.props && child.props.children ? [child, ...((Array.isArray(child.props.children) ? child.props.children : [child.props.children]))] : [child])
+    ).find(
+      (c) => c && c.props && (c.props.saveAllConfigs || c.props.onSaveAll)
     )?.props;
 
-    expect(formProps?.saveAllConfigs).toBeDefined();
+    const saveFn = formProps?.saveAllConfigs || formProps?.onSaveAll;
+    expect(saveFn).toBeDefined();
 
     const start = performance.now();
-    await formProps.saveAllConfigs(newConfigs);
+    await saveFn(newConfigs);
     const duration = performance.now() - start;
 
     expect(upsertMock).toHaveBeenCalledTimes(10);

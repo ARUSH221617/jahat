@@ -108,7 +108,7 @@ export default async function ModelsPage() {
         <p className="text-xs text-muted-foreground">
           کلیدهای API و وضعیت فعال‌بودن هر ارائه‌دهنده را مدیریت کنید.
         </p>
-        <ProviderConfigForm providers={providers} />
+        <ProviderConfigForm initialProviders={providers} />
       </section>
 
       <Separator />
@@ -119,10 +119,10 @@ export default async function ModelsPage() {
           برای هر پردازش هوشمند در سامانه، مشخص کنید از چه مدلی استفاده شود و در صورت خطا به چه مدل‌هایی سوئیچ شود.
         </p>
         <ModelMatrixForm
-          tasks={defaultTasks}
-          configs={configs}
+          defaultTasks={defaultTasks}
+          initialConfigs={configs}
           providers={providers}
-          onSaveAll={saveAllConfigs}
+          saveAllConfigs={saveAllConfigs}
         />
       </section>
     </div>

@@ -8,13 +8,18 @@ import {
   type ModelOption,
 } from "@/lib/ai/model-discovery";
 import { revalidatePath } from "next/cache";
+import { hasPermission } from "@/lib/permissions";
 
 async function requireAdmin() {
   const session = await auth();
-  const role = session?.user?.role;
+  const role = session?.user?.role?.toUpperCase() || "";
+  const canAccess =
+    role === "ADMIN" ||
+    (await hasPermission(role, "ai.access")) ||
+    (await hasPermission(role, "settings.access"));
 
-  if (!session?.user || (role !== "admin" && role !== "ADMIN")) {
-    throw new Error("Unauthorized: Admin access required");
+  if (!session?.user || !canAccess) {
+    throw new Error("Unauthorized: Admin or settings access required");
   }
 }
 
