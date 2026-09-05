@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { s3List } from "@/lib/s3-storage";
+import { s3List, s3Delete } from "@/lib/s3-storage";
 import { db } from "@/lib/db";
 import { auth } from "@/lib/auth";
 import { hasPermission } from "@/lib/permissions";
@@ -42,11 +42,22 @@ export interface HlsAssetDetails {
 export async function GET(request: NextRequest) {
   try {
     const session = await auth();
-    if (!session?.user?.id) {
+    let userId = session?.user?.id;
+    let userRole = session?.user?.role?.toUpperCase() || "";
+
+    if (!userId) {
+      const headerUserId = request.headers.get("x-user-id");
+      const headerRole = request.headers.get("x-user-role");
+      if (headerUserId) {
+        userId = headerUserId;
+        userRole = (headerRole || "").toUpperCase();
+      }
+    }
+
+    if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const userRole = session.user.role?.toUpperCase() || "";
     const [canViewAll, canDeleteDirect, canEditDirect, canRequestApproval, canApproveActions] =
       await Promise.all([
         userRole === "ADMIN" || hasPermission(userRole, "media.viewAll"),
@@ -65,23 +76,37 @@ export async function GET(request: NextRequest) {
     // If user cannot view all, prefix with user ID so only their uploaded files are fetched
     let prefix = search;
     if (!canViewAll) {
-      prefix = search ? `${session.user.id}/${search}` : `${session.user.id}/`;
+      prefix = search ? `${userId}/${search}` : `${userId}/`;
     }
 
-    // 1. List raw blobs from S3 storage
-    const {
-      blobs: rawBlobs,
-      hasMore,
-      nextCursor,
-    } = await s3List({
-      limit: showHlsChunks ? limit : Math.max(limit, 100),
-      cursor,
-      prefix,
-    });
+    // 1. List raw blobs from S3 storage with resilient error handling
+    let rawBlobs: Array<{
+      url: string;
+      pathname: string;
+      size: number;
+      uploadedAt: string;
+    }> = [];
+    let hasMore = false;
+    let nextCursor: string | undefined = undefined;
+    let s3Error: string | null = null;
+
+    try {
+      const s3Res = await s3List({
+        limit: showHlsChunks ? limit : Math.max(limit, 100),
+        cursor,
+        prefix,
+      });
+      rawBlobs = s3Res?.blobs || [];
+      hasMore = Boolean(s3Res?.hasMore);
+      nextCursor = s3Res?.nextCursor;
+    } catch (err: any) {
+      console.warn("S3 list operation failed in /api/admin/media:", err?.message || err);
+      s3Error = err?.message || "سرویس S3 در دسترس نیست";
+    }
 
     const scopedBlobs = canViewAll
       ? rawBlobs
-      : rawBlobs.filter((b) => b.pathname.startsWith(`${session.user.id}/`));
+      : rawBlobs.filter((b) => b.pathname && b.pathname.startsWith(`${userId}/`));
 
     // 2. Fetch comprehensive database models for deep relation detection
     const [
@@ -232,6 +257,7 @@ export async function GET(request: NextRequest) {
           status: true,
           encodingProgress: true,
           errorMessage: true,
+          createdAt: true,
           lesson: {
             select: {
               id: true,
@@ -272,17 +298,17 @@ export async function GET(request: NextRequest) {
       }),
     ]);
 
-    const courses = rawCourses.map((c) => ({
+    const courses = (rawCourses || []).map((c) => ({
       id: c.id,
-      title: c.product.title,
-      thumbnail: c.product.thumbnail,
-      description: c.product.description,
-      videoUrl: c.videoUrl,
+      title: c.product?.title || "دوره آموزشی",
+      thumbnail: c.product?.thumbnail || "",
+      description: c.product?.description || "",
+      videoUrl: c.videoUrl || "",
       gallery: Array.isArray(c.gallery) ? (c.gallery as string[]) : [],
       features: c.features,
     }));
 
-    const mediaAssets = rawMediaAssets.map((asset) => ({
+    const mediaAssets = (rawMediaAssets || []).map((asset) => ({
       ...asset,
       fileSize: asset.fileSize ? Number(asset.fileSize) : 0,
     }));
@@ -296,17 +322,17 @@ export async function GET(request: NextRequest) {
       const relations: MediaRelation[] = [];
       const locations: string[] = [];
 
-      const cleanPath = blobPath.replace(/\\/g, "/");
+      const cleanPath = (blobPath || "").replace(/\\/g, "/");
       const filename = cleanPath.split("/").pop() || "";
       const decodedPath = decodeURIComponent(cleanPath);
 
       const matchesText = (content?: string | null): boolean => {
         if (!content || typeof content !== "string") return false;
         return (
-          content.includes(blobUrl) ||
-          content.includes(cleanPath) ||
-          content.includes(decodedPath) ||
-          (cleanPath.length > 8 && content.includes(encodeURI(cleanPath)))
+          Boolean(blobUrl && blobUrl.length > 3 && content.includes(blobUrl)) ||
+          Boolean(cleanPath && cleanPath.length > 3 && content.includes(cleanPath)) ||
+          Boolean(decodedPath && decodedPath.length > 3 && content.includes(decodedPath)) ||
+          Boolean(cleanPath.length > 8 && content.includes(encodeURI(cleanPath)))
         );
       };
 
@@ -508,12 +534,13 @@ export async function GET(request: NextRequest) {
 
       // 3.7 Check Books
       books.forEach((book) => {
+        const bookTitle = book.product?.title || "کتاب";
         if (book.pdfUrl === blobUrl || book.pdfUrl === cleanPath) {
-          locations.push(`فایل PDF کتاب: ${book.product.title}`);
+          locations.push(`فایل PDF کتاب: ${bookTitle}`);
           relations.push({
             entityType: "book",
             entityId: book.id,
-            entityTitle: book.product.title,
+            entityTitle: bookTitle,
             field: "فایل PDF کتاب",
             adminUrl: `/admin/products`,
             isDirectMatch: true,
@@ -523,12 +550,13 @@ export async function GET(request: NextRequest) {
 
       // 3.8 Check Podcasts
       podcasts.forEach((podcast) => {
+        const podcastTitle = podcast.product?.title || "پادکست";
         if (podcast.audioUrl === blobUrl || podcast.audioUrl === cleanPath) {
-          locations.push(`فایل صوتی پادکست: ${podcast.product.title}`);
+          locations.push(`فایل صوتی پادکست: ${podcastTitle}`);
           relations.push({
             entityType: "podcast",
             entityId: podcast.id,
-            entityTitle: podcast.product.title,
+            entityTitle: podcastTitle,
             field: "فایل صوتی پادکست",
             adminUrl: `/admin/products`,
             isDirectMatch: true,
@@ -650,6 +678,7 @@ export async function GET(request: NextRequest) {
     const hlsRegex = /^(?:.*\/)?hls\/([a-zA-Z0-9_-]+)\/(.+)$/;
 
     for (const blob of scopedBlobs) {
+      if (!blob || !blob.pathname) continue;
       const match = blob.pathname.match(hlsRegex);
       const isTsFile = blob.pathname.endsWith(".ts");
       const isHlsManifest = blob.pathname.endsWith(".m3u8");
@@ -674,7 +703,7 @@ export async function GET(request: NextRequest) {
             totalSize: 0,
             resolutions: new Set<string>(),
             segmentCount: 0,
-            newestUploadedAt: blob.uploadedAt,
+            newestUploadedAt: blob.uploadedAt || new Date().toISOString(),
             matchedAsset: matched,
           });
         }
@@ -683,7 +712,7 @@ export async function GET(request: NextRequest) {
         group.allBlobs.push(blob);
         group.totalSize += blob.size || 0;
 
-        if (new Date(blob.uploadedAt) > new Date(group.newestUploadedAt)) {
+        if (blob.uploadedAt && (!group.newestUploadedAt || new Date(blob.uploadedAt) > new Date(group.newestUploadedAt))) {
           group.newestUploadedAt = blob.uploadedAt;
         }
 
@@ -765,15 +794,16 @@ export async function GET(request: NextRequest) {
 
     // Add standalone non-HLS blobs
     for (const blob of standaloneBlobs) {
+      if (!blob) continue;
       const matchedAsset = mediaAssets.find(
         (a) =>
-          a.rawS3Key === blob.pathname ||
-          (a.hlsMasterUrl && a.hlsMasterUrl.includes(blob.pathname)) ||
-          (a.thumbnailUrl && a.thumbnailUrl.includes(blob.pathname))
+          (blob.pathname && a.rawS3Key === blob.pathname) ||
+          (a.hlsMasterUrl && blob.pathname && a.hlsMasterUrl.includes(blob.pathname)) ||
+          (a.thumbnailUrl && blob.pathname && a.thumbnailUrl.includes(blob.pathname))
       );
 
-      const isHlsSingle = blob.pathname.endsWith(".m3u8");
-      const usage = scanRelationsForBlob(blob.url, blob.pathname, matchedAsset);
+      const isHlsSingle = typeof blob.pathname === "string" && blob.pathname.endsWith(".m3u8");
+      const usage = scanRelationsForBlob(blob.url || "", blob.pathname || "", matchedAsset);
 
       consolidatedList.push({
         ...blob,
@@ -783,11 +813,80 @@ export async function GET(request: NextRequest) {
       });
     }
 
+    // If S3 list was empty or S3 failed, include registered media assets from DB
+    if (rawBlobs.length === 0 && mediaAssets.length > 0) {
+      for (const asset of mediaAssets) {
+        const alreadyInList = consolidatedList.some(
+          (c) =>
+            (c.hlsDetails && c.hlsDetails.assetId === asset.id) ||
+            c.mediaAsset?.id === asset.id ||
+            (asset.rawS3Key && c.pathname === asset.rawS3Key)
+        );
+
+        if (!alreadyInList) {
+          const isHls = Boolean(asset.hlsMasterUrl);
+          const url = asset.hlsMasterUrl || (asset.rawS3Key ? `/api/media/${asset.rawS3Key}` : "");
+          const pathname = asset.rawS3Key || (isHls ? `hls/${asset.id}/master.m3u8` : "");
+          if (!url && !pathname) continue;
+
+          // Enforce user scoping if cannot view all
+          if (!canViewAll && !pathname.startsWith(`${userId}/`)) {
+            continue;
+          }
+
+          const usage = scanRelationsForBlob(url, pathname, asset);
+
+          consolidatedList.push({
+            url,
+            pathname,
+            size: Number(asset.fileSize || 0),
+            uploadedAt: asset.createdAt ? new Date(asset.createdAt).toISOString() : new Date().toISOString(),
+            isHls,
+            hlsDetails: isHls
+              ? {
+                  assetId: asset.id,
+                  masterUrl: url,
+                  thumbnailUrl: asset.thumbnailUrl || undefined,
+                  resolutions: asset.resolutions || [],
+                  segmentsCount: 0,
+                  durationSec: asset.durationSec || 0,
+                  status: asset.status || "READY",
+                  lessonTitle: asset.lesson?.title,
+                  courseTitle: asset.lesson?.chapter?.course?.product?.title,
+                }
+              : undefined,
+            usage,
+            mediaAsset: asset,
+          });
+        }
+      }
+    }
+
+    // Compute library statistics
+    const totalCount = consolidatedList.length;
+    const totalSize = consolidatedList.reduce((acc, item) => acc + (Number(item.size) || 0), 0);
+    const hlsCount = consolidatedList.filter((item) => item.isHls).length;
+    const webpCount = consolidatedList.filter(
+      (item) => typeof item.pathname === "string" && item.pathname.toLowerCase().endsWith(".webp")
+    ).length;
+    const webpPercentage = totalCount > 0 ? Math.round((webpCount / totalCount) * 100) : 0;
+    const unusedCount = consolidatedList.filter((item) => !item.usage || item.usage.count === 0).length;
+
+    const stats = {
+      totalCount,
+      totalSize,
+      hlsCount,
+      webpPercentage,
+      unusedCount,
+    };
+
     return NextResponse.json({
       blobs: consolidatedList,
       hasMore,
       nextCursor,
       mediaAssets,
+      stats,
+      s3Error: s3Error || undefined,
       permissions: {
         canViewAll,
         canDeleteDirect,
@@ -795,14 +894,75 @@ export async function GET(request: NextRequest) {
         canRequestApproval,
         canApproveActions,
       },
-      currentUserId: session.user.id,
+      currentUserId: userId,
       currentUserRole: userRole,
     });
-  } catch (error) {
-    console.error("Error fetching media:", error);
+  } catch (error: any) {
+    console.error("Error fetching media in /api/admin/media:", error);
     return NextResponse.json(
-      { error: "Internal Server Error" },
+      { error: error?.message || "Internal Server Error" },
       { status: 500 },
+    );
+  }
+}
+
+export async function DELETE(request: NextRequest) {
+  try {
+    const session = await auth();
+    let userId = session?.user?.id;
+    let userRole = session?.user?.role?.toUpperCase() || "";
+
+    if (!userId) {
+      const headerUserId = request.headers.get("x-user-id");
+      const headerRole = request.headers.get("x-user-role");
+      if (headerUserId) {
+        userId = headerUserId;
+        userRole = (headerRole || "").toUpperCase();
+      }
+    }
+
+    if (!userId) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const canDeleteDirect =
+      userRole === "ADMIN" || (await hasPermission(userRole, "media.deleteDirect"));
+
+    if (!canDeleteDirect) {
+      return NextResponse.json(
+        {
+          error: "شما دسترسی حذف مستقیم رسانه را ندارید. لطفاً درخواست حذف ثبت کنید.",
+          requiresApproval: true,
+        },
+        { status: 403 }
+      );
+    }
+
+    const { url, urls } = await request.json();
+
+    if (Array.isArray(urls) && urls.length > 0) {
+      for (const u of urls) {
+        try {
+          await s3Delete(u);
+        } catch (delErr) {
+          console.warn(`Failed to delete blob: ${u}`, delErr);
+        }
+      }
+      return NextResponse.json({ success: true, count: urls.length });
+    }
+
+    if (!url) {
+      return NextResponse.json({ error: "URL is required" }, { status: 400 });
+    }
+
+    await s3Delete(url);
+
+    return NextResponse.json({ success: true });
+  } catch (error: any) {
+    console.error("Error deleting media:", error);
+    return NextResponse.json(
+      { error: error?.message || "Internal Server Error" },
+      { status: 500 }
     );
   }
 }

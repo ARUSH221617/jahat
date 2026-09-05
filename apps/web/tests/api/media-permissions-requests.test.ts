@@ -53,7 +53,7 @@ import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { s3List, s3Delete } from "@/lib/s3-storage";
 import { hasPermission } from "@/lib/permissions";
-import { GET as getMediaList } from "@/app/api/admin/media/route";
+import { GET as getMediaList, DELETE as deleteMediaFromMediaRoute } from "@/app/api/admin/media/route";
 import { DELETE as deleteMediaDirect } from "@/app/api/admin/media/actions/route";
 import { GET as getMediaRequests, POST as createMediaRequest } from "@/app/api/admin/media/requests/route";
 import { POST as approveMediaRequest } from "@/app/api/admin/media/requests/[id]/approve/route";
@@ -121,6 +121,54 @@ describe("Media Scoping, Permissions, and Approval Requests", () => {
       );
       expect(data.blobs.length).toBe(2);
       expect(data.permissions.canViewAll).toBe(true);
+      expect(data.stats).toBeDefined();
+      expect(data.stats.totalCount).toBe(2);
+    });
+
+    it("handles S3 failure gracefully without crashing with 500", async () => {
+      (auth as jest.Mock).mockResolvedValue({
+        user: { id: "admin-1", role: "ADMIN" },
+      });
+
+      // Simulate S3 connection error / timeout
+      (s3List as jest.Mock).mockRejectedValue(new Error("Connection refused to S3 endpoint"));
+
+      const req = new NextRequest("http://localhost:3000/api/admin/media");
+      const res = await getMediaList(req);
+      const data = await res.json();
+
+      expect(res.status).toBe(200);
+      expect(data.s3Error).toContain("Connection refused to S3 endpoint");
+      expect(data.blobs).toBeDefined();
+      expect(Array.isArray(data.blobs)).toBe(true);
+      expect(data.stats).toBeDefined();
+    });
+  });
+
+  describe("Direct Delete on /api/admin/media (DELETE /api/admin/media)", () => {
+    it("allows single and bulk deletion on /api/admin/media for ADMIN", async () => {
+      (auth as jest.Mock).mockResolvedValue({
+        user: { id: "admin-1", role: "ADMIN" },
+      });
+
+      // Single delete
+      const singleReq = new NextRequest("http://localhost:3000/api/admin/media", {
+        method: "DELETE",
+        body: JSON.stringify({ url: "/api/media/test.jpg" }),
+      });
+      const singleRes = await deleteMediaFromMediaRoute(singleReq);
+      expect(singleRes.status).toBe(200);
+      expect(s3Delete).toHaveBeenCalledWith("/api/media/test.jpg");
+
+      // Bulk delete
+      const bulkReq = new NextRequest("http://localhost:3000/api/admin/media", {
+        method: "DELETE",
+        body: JSON.stringify({ urls: ["/api/media/test1.jpg", "/api/media/test2.jpg"] }),
+      });
+      const bulkRes = await deleteMediaFromMediaRoute(bulkReq);
+      expect(bulkRes.status).toBe(200);
+      expect(s3Delete).toHaveBeenCalledWith("/api/media/test1.jpg");
+      expect(s3Delete).toHaveBeenCalledWith("/api/media/test2.jpg");
     });
   });
 

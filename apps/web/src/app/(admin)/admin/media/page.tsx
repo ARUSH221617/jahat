@@ -281,7 +281,14 @@ export default function MediaManagerPage() {
         ? `/api/admin/media?cursor=${encodeURIComponent(targetCursor)}&limit=60`
         : `/api/admin/media?limit=60`;
       const res = await fetch(url);
-      if (!res.ok) throw new Error("Failed to load media");
+      if (!res.ok) {
+        let errorMsg = "خطا در دریافت لیست فایل‌ها";
+        try {
+          const errData = await res.json();
+          if (errData?.error) errorMsg = errData.error;
+        } catch {}
+        throw new Error(errorMsg);
+      }
       const data = await res.json();
 
       setBlobs(data.blobs || []);
@@ -290,9 +297,15 @@ export default function MediaManagerPage() {
       if (data.stats) {
         setStats(data.stats);
       }
-    } catch (error) {
-      console.error(error);
-      toast.error("خطا در دریافت لیست فایل‌ها");
+      if (data.permissions) {
+        setPermissions(data.permissions);
+      }
+      if (data.s3Error) {
+        toast.warning("فضای ذخیره‌سازی S3 در دسترس نیست؛ اطلاعات از پایگاه داده بازیابی شد.");
+      }
+    } catch (error: any) {
+      console.error("Failed to load media:", error);
+      toast.error(error?.message || "خطا در دریافت لیست فایل‌ها");
     } finally {
       setLoading(false);
     }
