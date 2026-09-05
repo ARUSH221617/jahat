@@ -232,6 +232,8 @@ export async function POST(request: Request) {
           triggerScheduledPost: plannerTools.triggerScheduledPost,
           readGenerationRuns: plannerTools.readGenerationRuns,
           readPostActions: plannerTools.readPostActions,
+          createContentFlowLoop: plannerTools.createContentFlowLoop,
+          insertContentFlowToAutoBlog: plannerTools.insertContentFlowToAutoBlog,
           // Store Operations & Assets (v2)
           readBooks: operationTools.readBooks,
           readPodcasts: operationTools.readPodcasts,
@@ -291,6 +293,8 @@ export async function POST(request: Request) {
             "triggerScheduledPost",
             "readGenerationRuns",
             "readPostActions",
+            "createContentFlowLoop",
+            "insertContentFlowToAutoBlog",
             // Store Operations & Assets (v2)
             "readBooks",
             "readPodcasts",

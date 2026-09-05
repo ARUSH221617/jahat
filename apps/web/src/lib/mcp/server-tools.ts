@@ -290,14 +290,18 @@ export const MCP_ADMIN_TOOLS: McpServerTool[] = [
       const limit = Math.min(Math.max(Number(args.limit) || 10, 1), 50);
       const courses = await db.course.findMany({
         take: limit,
-        orderBy: { createdAt: "desc" },
-        select: {
-          id: true,
-          title: true,
-          slug: true,
-          price: true,
-          description: true,
-          createdAt: true,
+        orderBy: { product: { createdAt: "desc" } },
+        include: {
+          product: {
+            select: {
+              id: true,
+              title: true,
+              slug: true,
+              price: true,
+              description: true,
+              createdAt: true,
+            },
+          },
           _count: { select: { chapters: true } },
         },
       });
@@ -319,7 +323,10 @@ export const MCP_ADMIN_TOOLS: McpServerTool[] = [
       const limit = Math.min(Math.max(Number(args.limit) || 10, 1), 50);
       const books = await db.book.findMany({
         take: limit,
-        orderBy: { createdAt: "desc" },
+        orderBy: { product: { createdAt: "desc" } },
+        include: {
+          product: true,
+        },
       });
       return { books };
     },
@@ -339,7 +346,10 @@ export const MCP_ADMIN_TOOLS: McpServerTool[] = [
       const limit = Math.min(Math.max(Number(args.limit) || 10, 1), 50);
       const podcasts = await db.podcast.findMany({
         take: limit,
-        orderBy: { createdAt: "desc" },
+        orderBy: { product: { createdAt: "desc" } },
+        include: {
+          product: true,
+        },
       });
       return { podcasts };
     },
@@ -478,11 +488,10 @@ export const MCP_ADMIN_TOOLS: McpServerTool[] = [
     handler: async (args) => {
       const post = await db.scheduledPost.create({
         data: {
+          title: args.title || args.topic,
           topic: args.topic,
+          primaryKeyword: (args.keywords && args.keywords[0]) || args.topic,
           scheduledFor: new Date(args.scheduledFor),
-          keywords: args.keywords || [],
-          targetAudience: args.targetAudience || null,
-          tone: args.tone || null,
           customPrompt: args.customPrompt || null,
           status: "PENDING",
         },
@@ -650,6 +659,166 @@ export const MCP_ADMIN_TOOLS: McpServerTool[] = [
         orderBy: { createdAt: "desc" },
       });
       return { testimonials };
+    },
+  },
+
+  // --- CONTENT FLOW & CLOSED LOOP TOOLS ---
+  {
+    name: "create_content_flow_loop",
+    description: "طراحی یک چرخه بسته از مقالات متصل به هم (Closed Content Loop) با عناوین سئو، کلمات کلیدی، سرفصل‌ها و پیوندهای رفت‌وبرگشت",
+    permissionKey: "planner.flow.create",
+    inputSchema: {
+      type: "object",
+      properties: {
+        topicFocus: { type: "string", description: "موضوع محوری یا حوزه تمرکز آموزشی زنجیره" },
+        count: { type: "number", description: "تعداد مقالات در چرخه (پیش‌فرض ۳)" },
+        targetAudience: { type: "string", description: "مخاطب هدف مقالات" },
+        tone: { type: "string", description: "لحن نگارش" },
+        customDirectives: { type: "string", description: "دستورات ویژه تحریریه" },
+      },
+      required: ["topicFocus"],
+    },
+    handler: async (args) => {
+      const count = Math.min(Math.max(Number(args.count) || 3, 2), 12);
+      const nodes: any[] = [];
+      const timestamp = Date.now();
+
+      for (let i = 0; i < count; i++) {
+        const order = i + 1;
+        const id = `node_${timestamp}_${order}`;
+        nodes.push({
+          id,
+          title: `${args.topicFocus} - بخش ${order}`,
+          topic: `سرفصل و اهداف یادگیری مرحله ${order} از مبحث ${args.topicFocus}`,
+          primaryKeyword: `${args.topicFocus} بخش ${order}`,
+          secondaryKeywords: [`آموزش ${args.topicFocus}`],
+          order,
+          x: 900 - (i % 3) * 380,
+          y: 100 + Math.floor(i / 3) * 320,
+          status: "draft",
+          outline: `## ۱. مفاهیم اولیه مرحله ${order}\n## ۲. نکات عملی و کاربردی\n## ۳. ارجاع به گام بعد`,
+        });
+      }
+
+      // Establish closed loop
+      nodes.forEach((n, idx) => {
+        n.nextNodeId = nodes[(idx + 1) % count].id;
+        n.prevNodeId = nodes[(idx - 1 + count) % count].id;
+        n.relatedNodeIds = nodes.filter((x: any) => x.id !== n.id).slice(0, 2).map((x: any) => x.id);
+      });
+
+      return {
+        success: true,
+        message: `چرخه بسته محتوایی با ${count} مقاله متصل ایجاد شد.`,
+        nodesCount: nodes.length,
+        nodes,
+      };
+    },
+  },
+
+  {
+    name: "insert_content_flow_to_auto_blog",
+    description: "ارسال و زمان‌بندی یک چرخه محتوا به پایپ‌لاین تولید خودکار وبلاگ جهت نگارش هوشمند و انتشار متوالی",
+    permissionKey: "planner.flow.execute",
+    inputSchema: {
+      type: "object",
+      properties: {
+        nodes: {
+          type: "array",
+          items: { type: "object" },
+          description: "فهرست مقالات چرخه محتوا شامل title, topic, primaryKeyword, order, nextNodeId, prevNodeId",
+        },
+        intervalDays: { type: "number", description: "فاصله زمانی بین انتشار هر مقاله به روز (پیش‌فرض ۱)" },
+        startImmediately: { type: "boolean", description: "آیا تولید خودکار مقاله اول فوراً آغاز شود؟" },
+        enableSearch: { type: "boolean", description: "فعال‌بودن کاوش زنده وب" },
+      },
+      required: ["nodes"],
+    },
+    handler: async (args) => {
+      const flowNodes = Array.isArray(args.nodes) ? args.nodes : [];
+      if (flowNodes.length === 0) {
+        throw new Error("فهرست مقالات برای ارسال به سیستم وبلاگ الزامی است.");
+      }
+
+      const intervalDays = Math.max(Number(args.intervalDays) || 1, 1);
+      const baseDate = new Date();
+      baseDate.setDate(baseDate.getDate() + 1);
+
+      const createdPosts = await db.$transaction(
+        flowNodes.map((node: any, idx: number) => {
+          const scheduledFor = new Date(baseDate);
+          scheduledFor.setDate(scheduledFor.getDate() + idx * intervalDays);
+
+          const prevNode = flowNodes.find((n: any) => n.id === node.prevNodeId) || flowNodes[(idx - 1 + flowNodes.length) % flowNodes.length];
+          const nextNode = flowNodes.find((n: any) => n.id === node.nextNodeId) || flowNodes[(idx + 1) % flowNodes.length];
+
+          const promptDirectives = [
+            `**[موقعیت در چرخه محتوایی (Closed Loop Flow)]:** این مقاله بخش ${node.order || idx + 1} از یک چرخه آموزشی پیوسته با مجموع ${flowNodes.length} مقاله متصل است.`,
+            `- **مقاله قبلی:** «${prevNode?.title || "مبانی"}»`,
+            `- **مقاله بعدی (تکمیل چرخه):** «${nextNode?.title || "گام بعدی"}» (در انتهای مقاله با قلاب ذهنی قوی به این بخش ارجاع دهید)`,
+          ].join("\n");
+
+          return db.scheduledPost.create({
+            data: {
+              title: String(node.title),
+              topic: String(node.topic || node.title),
+              primaryKeyword: String(node.primaryKeyword || node.title),
+              status: "PENDING",
+              scheduledFor,
+              customPrompt: promptDirectives,
+              enableSearch: args.enableSearch !== false,
+            },
+          });
+        })
+      );
+
+      return {
+        success: true,
+        message: `${createdPosts.length} مقاله چرخه محتوا در صف تقویم تولید خودکار ذخیره شدند.`,
+        count: createdPosts.length,
+        scheduledPostIds: createdPosts.map((p) => p.id),
+      };
+    },
+  },
+
+  {
+    name: "get_content_flow_status",
+    description: "مشاهده وضعیت زنجیره‌های مقالات در تقویم محتوایی و صف تولید خودکار وبلاگ",
+    permissionKey: "planner.access",
+    inputSchema: {
+      type: "object",
+      properties: {
+        limit: { type: "number", description: "حداکثر تعداد پست‌های بازگشتی" },
+      },
+    },
+    handler: async (args) => {
+      const limit = Math.min(Math.max(Number(args.limit) || 10, 1), 30);
+      const [pendingCount, generatingCount, publishedCount, posts] = await Promise.all([
+        db.scheduledPost.count({ where: { status: "PENDING" } }),
+        db.scheduledPost.count({ where: { status: "GENERATING" } }),
+        db.scheduledPost.count({ where: { status: "PUBLISHED" } }),
+        db.scheduledPost.findMany({
+          take: limit,
+          orderBy: { scheduledFor: "asc" },
+          select: {
+            id: true,
+            title: true,
+            topic: true,
+            primaryKeyword: true,
+            status: true,
+            scheduledFor: true,
+            customPrompt: true,
+          },
+        }),
+      ]);
+
+      return {
+        pendingCount,
+        generatingCount,
+        publishedCount,
+        totalQueue: pendingCount + generatingCount,
+        posts,
+      };
     },
   },
 ];

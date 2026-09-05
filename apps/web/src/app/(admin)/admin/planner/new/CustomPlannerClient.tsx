@@ -34,7 +34,9 @@ import {
   HelpCircle,
   Edit3,
   ShieldAlert,
+  Workflow,
 } from "lucide-react";
+import { ContentFlowStudio } from "./flow/ContentFlowStudio";
 import { toast } from "sonner";
 import { Slider } from "@/components/ui/admin/slider";
 import { Switch } from "@/components/ui/admin/switch";
@@ -228,7 +230,7 @@ function jalaliToGregorian(jy: number, jm: number, jd: number) {
 export function CustomPlannerClient() {
   const router = useRouter();
 
-  const [plannerMode, setPlannerMode] = useState<"humanTouch" | "calendar">("humanTouch");
+  const [plannerMode, setPlannerMode] = useState<"contentFlow" | "humanTouch" | "calendar">("contentFlow");
   const [activeTab, setActiveTab] = useState<"presets" | "schedule" | "strategy" | "agent">("presets");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -592,7 +594,12 @@ export function CustomPlannerClient() {
   };
 
   return (
-    <div className="p-4 sm:p-6 md:p-8 space-y-8 max-w-5xl mx-auto font-sans text-right" dir="rtl">
+    <div
+      className={`p-4 sm:p-6 transition-all duration-300 font-sans text-right ${
+        plannerMode === "contentFlow" ? "max-w-[1680px] w-full mx-auto space-y-5" : "max-w-5xl mx-auto space-y-8"
+      }`}
+      dir="rtl"
+    >
       {/* Breadcrumb Header */}
       <div className="flex items-center justify-between gap-4">
         <div className="flex items-center gap-2 text-xs font-bold text-muted-foreground">
@@ -614,37 +621,70 @@ export function CustomPlannerClient() {
         </Link>
       </div>
 
-      {/* Mode Switcher: Human-Touch vs Calendar */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-1.5 rounded-[26px] bg-muted/40 border border-border/70 shadow-xs">
+      {/* Mode Switcher: Content Flow Generator vs Human-Touch vs Calendar */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 p-1.5 rounded-[24px] bg-muted/40 border border-border/70 shadow-2xs">
+        <button
+          type="button"
+          onClick={() => setPlannerMode("contentFlow")}
+          className={`flex items-center gap-3 p-3 sm:p-3.5 rounded-[20px] text-right transition-all ${
+            plannerMode === "contentFlow"
+              ? "bg-card text-foreground shadow-sm ring-1 ring-[#7122fa]/50"
+              : "text-muted-foreground hover:text-foreground hover:bg-card/40"
+          }`}
+        >
+          <div
+            className={`p-2.5 rounded-[16px] shrink-0 transition-all ${
+              plannerMode === "contentFlow"
+                ? "bg-[#7122fa] text-white shadow-xs scale-105"
+                : "bg-muted text-muted-foreground"
+            }`}
+          >
+            <Workflow className="w-5 h-5" />
+          </div>
+          <div className="space-y-0.5">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-xs sm:text-sm font-bold text-foreground">
+                تولید جریان محتوا
+              </span>
+              <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-[#7122fa] text-white">
+                Content Flow
+              </span>
+            </div>
+            <p className="text-[10px] sm:text-[11px] text-muted-foreground leading-relaxed">
+              تحلیل منابع، چرخه بسته محتوا، بوم دوبعدی آزاد و ارسال مستقیم به تولید خودکار.
+            </p>
+          </div>
+        </button>
+
         <button
           type="button"
           onClick={() => setPlannerMode("humanTouch")}
-          className={`flex items-center gap-3.5 p-4 rounded-[22px] text-right transition-all ${
+          className={`flex items-center gap-3 p-3 sm:p-3.5 rounded-[20px] text-right transition-all ${
             plannerMode === "humanTouch"
               ? "bg-card text-foreground shadow-sm ring-1 ring-border/80"
               : "text-muted-foreground hover:text-foreground hover:bg-card/40"
           }`}
         >
           <div
-            className={`p-3 rounded-[18px] shrink-0 ${
+            className={`p-2.5 rounded-[16px] shrink-0 ${
               plannerMode === "humanTouch"
                 ? "bg-[#7122fa]/15 text-[#7122fa]"
                 : "bg-muted text-muted-foreground"
             }`}
           >
-            <UserCheck className="w-6 h-6" />
+            <UserCheck className="w-5 h-5" />
           </div>
-          <div className="space-y-1">
+          <div className="space-y-0.5">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-sm font-bold text-foreground">
-                جریان اختصاصی با نظارت انسانی
+              <span className="text-xs sm:text-sm font-bold text-foreground">
+                نظارت انسانی
               </span>
-              <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-[#7122fa] text-white">
-                Human-Touch Flow
+              <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-[#7122fa]/80 text-white">
+                Human-Touch
               </span>
             </div>
-            <p className="text-[11px] text-muted-foreground leading-relaxed">
-              نگارش مقاله با موضوع، عنوان و سرفصل‌های اختصاصی شما همراه با نظارت و تایید تک‌تک مراحل (Accept / Deny / Replay).
+            <p className="text-[10px] sm:text-[11px] text-muted-foreground leading-relaxed">
+              نگارش مقاله اختصاصی با امکان تایید و بازتولید تک‌تک مراحل.
             </p>
           </div>
         </button>
@@ -652,36 +692,43 @@ export function CustomPlannerClient() {
         <button
           type="button"
           onClick={() => setPlannerMode("calendar")}
-          className={`flex items-center gap-3.5 p-4 rounded-[22px] text-right transition-all ${
+          className={`flex items-center gap-3 p-3 sm:p-3.5 rounded-[20px] text-right transition-all ${
             plannerMode === "calendar"
               ? "bg-card text-foreground shadow-sm ring-1 ring-border/80"
               : "text-muted-foreground hover:text-foreground hover:bg-card/40"
           }`}
         >
           <div
-            className={`p-3 rounded-[18px] shrink-0 ${
+            className={`p-2.5 rounded-[16px] shrink-0 ${
               plannerMode === "calendar"
                 ? "bg-[#0381fe]/15 text-[#0381fe]"
                 : "bg-muted text-muted-foreground"
             }`}
           >
-            <CalendarDays className="w-6 h-6" />
+            <CalendarDays className="w-5 h-5" />
           </div>
-          <div className="space-y-1">
+          <div className="space-y-0.5">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-sm font-bold text-foreground">
-                برنامه‌ریزی تقویمی و سهمیه‌بندی انبوه
+              <span className="text-xs sm:text-sm font-bold text-foreground">
+                تقویم انبوه
               </span>
-              <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-[#0381fe] text-white">
+              <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-[#0381fe] text-white">
                 Bulk Calendar
               </span>
             </div>
-            <p className="text-[11px] text-muted-foreground leading-relaxed">
-              تولید خودکار چندین مقاله در تقویم هفتگی و ماهانه بر اساس الگوهای استراتژیک و سهمیه‌های روزانه.
+            <p className="text-[10px] sm:text-[11px] text-muted-foreground leading-relaxed">
+              تولید خودکار چندین مقاله در تقویم بر اساس الگو و سهمیه‌های روزانه.
             </p>
           </div>
         </button>
       </div>
+
+      {/* 0. CONTENT FLOW GENERATOR STUDIO */}
+      {plannerMode === "contentFlow" && (
+        <div className="animate-in fade-in-50 duration-200">
+          <ContentFlowStudio />
+        </div>
+      )}
 
       {/* 1. HUMAN-TOUCH FLOW STUDIO */}
       {plannerMode === "humanTouch" && (
@@ -1004,12 +1051,12 @@ export function CustomPlannerClient() {
                 </span>
                 <div className="flex flex-wrap gap-2">
                   {[
-                    { label: "🎯 ساختار گام‌به‌گام", text: "مقاله با ساختار گام‌به‌گام و تفکیک شفاف سرفصل‌ها نگاشته شود." },
-                    { label: "💻 کدهای واقعی TSX", text: "از مثال‌های کدنویسی واقعی و مدرن (TypeScript/TSX) با توضیح کاربردی استفاده شود." },
-                    { label: "📊 جدول مقایسه‌ای", text: "در متن حتماً حداقل یک جدول مقایسه‌ای دقیق درج شود." },
-                    { label: "🚀 سئوی عمیق و کلمات LSI", text: "تمرکز ویژه روی کلمات کلیدی LSI و پاراگراف آغازین با نرخ کلیک بالا." },
-                    { label: "❓ سوالات متداول (FAQ)", text: "در انتهای مقاله بخش ۵ سوال متداول پرتکرار با پاسخ کوتاه قرار داده شود." },
-                    { label: "🤝 لحن صمیمی و روان", text: "لحن نگارش روان، انگیزشی، صمیمی و به دور از اصطلاحات نامفهوم باشد." },
+                    { label: "ساختار گام‌به‌گام", text: "مقاله با ساختار گام‌به‌گام و تفکیک شفاف سرفصل‌ها نگاشته شود." },
+                    { label: "کدهای واقعی TSX", text: "از مثال‌های کدنویسی واقعی و مدرن (TypeScript/TSX) با توضیح کاربردی استفاده شود." },
+                    { label: "جدول مقایسه‌ای", text: "در متن حتماً حداقل یک جدول مقایسه‌ای دقیق درج شود." },
+                    { label: "سئوی عمیق و کلمات LSI", text: "تمرکز ویژه روی کلمات کلیدی LSI و پاراگراف آغازین با نرخ کلیک بالا." },
+                    { label: "سوالات متداول (FAQ)", text: "در انتهای مقاله بخش ۵ سوال متداول پرتکرار با پاسخ کوتاه قرار داده شود." },
+                    { label: "لحن صمیمی و روان", text: "لحن نگارش روان، انگیزشی، صمیمی و به دور از اصطلاحات نامفهوم باشد." },
                   ].map((chip) => (
                     <button
                       key={chip.label}
@@ -1882,12 +1929,12 @@ export function CustomPlannerClient() {
                 </span>
                 <div className="flex flex-wrap gap-2">
                   {[
-                    { label: "🎯 ساختار گام‌به‌گام", text: "مقالات ساختار گام‌به‌گام، سرفصل‌های شفاف، پیش‌نیازها و نکات کلیدی داشته باشند." },
-                    { label: "💻 کدهای واقعی و مدرن", text: "از مثال‌های کدهای واقعی و مدرن با توضیح خط‌به‌خط استفاده شود." },
-                    { label: "🚀 سئوی عمیق و کلمات LSI", text: "تمرکز ویژه روی کلمات کلیدی ثانویه LSI، ساختار H2/H3 بهینه و مقدمه جذاب با نرخ کلیک بالا." },
-                    { label: "🤝 لحن انگیزشی و خودمانی", text: "لحن نگارش صمیمی، روان، پرانرژی و به دور از کلی‌گویی‌های خسته‌کننده باشد." },
-                    { label: "📊 جداول مقایسه‌ای و آمار", text: "در هر مقاله حداقل یک جدول مقایسه‌ای کاربردی و داده‌های تحلیلی درج شود." },
-                    { label: "❓ بخش سوالات متداول (FAQ)", text: "در انتهای هر مقاله ۵ سوال متداول پرتکرار کاربران همراه با پاسخ‌های کوتاه قرار گیرد." },
+                    { label: "ساختار گام‌به‌گام", text: "مقالات ساختار گام‌به‌گام، سرفصل‌های شفاف، پیش‌نیازها و نکات کلیدی داشته باشند." },
+                    { label: "کدهای واقعی و مدرن", text: "از مثال‌های کدهای واقعی و مدرن با توضیح خط‌به‌خط استفاده شود." },
+                    { label: "سئوی عمیق و کلمات LSI", text: "تمرکز ویژه روی کلمات کلیدی ثانویه LSI، ساختار H2/H3 بهینه و مقدمه جذاب با نرخ کلیک بالا." },
+                    { label: "لحن انگیزشی و خودمانی", text: "لحن نگارش صمیمی، روان، پرانرژی و به دور از کلی‌گویی‌های خسته‌کننده باشد." },
+                    { label: "جداول مقایسه‌ای و آمار", text: "در هر مقاله حداقل یک جدول مقایسه‌ای کاربردی و داده‌های تحلیلی درج شود." },
+                    { label: "بخش سوالات متداول (FAQ)", text: "در انتهای هر مقاله ۵ سوال متداول پرتکرار کاربران همراه با پاسخ‌های کوتاه قرار گیرد." },
                   ].map((chip) => (
                     <button
                       key={chip.label}

@@ -40,6 +40,8 @@ These administrative tools are available to help you inspect, query, manage, and
 **1. Autonomous AI Editorial Planner & Pipeline (v2)**
 - \`readScheduledPosts\`: Query and inspect scheduled posts in the content calendar (filter by status: PENDING, GENERATING, WAITING_APPROVAL, PUBLISHED, FAILED, REJECTED).
 - \`createScheduledPlan\`: Autonomously generate multi-week educational content calendars and schedule topics with AI.
+- \`createContentFlowLoop\`: Design a closed loop of interconnected blog articles (Content Flow) with titles, topics, SEO keywords, and cyclic continuity.
+- \`insertContentFlowToAutoBlog\`: Schedule and insert an approved content flow loop into the automated AI blog generation calendar.
 - \`triggerScheduledPost\`: Launch the 15-step autonomous blog pipeline (research, intent, fact-check, quality evaluation, semantic SEO, image generation, linking) for a scheduled post.
 - \`readGenerationRuns\`: Inspect live & historical AI workflow runs, step progress, tokens, costs, and quality evaluation matrices.
 - \`readPostActions\`: Review pending editorial approval requests submitted by AI or human writers.

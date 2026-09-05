@@ -131,3 +131,108 @@ export const readPostActions = tool({
     return { success: true, count: actions.length, actions };
   },
 });
+
+export const createContentFlowLoop = tool({
+  description: "Design a closed loop of interconnected blog articles (Content Flow) with titles, topics, SEO keywords, and cyclic continuity. Requires admin privileges.",
+  inputSchema: z.object({
+    topicFocus: z.string().describe("Core topic or learning roadmap focus for the content loop"),
+    count: z.number().int().min(2).max(10).default(3).describe("Number of articles in the loop"),
+    targetAudience: z.string().optional().describe("Intended target audience"),
+    tone: z.string().optional().describe("Writing tone"),
+    seedKeywords: z.array(z.string()).optional().describe("Keywords to weave into the loop"),
+  }),
+  execute: async ({ topicFocus, count, targetAudience, tone, seedKeywords }) => {
+    await checkAdmin();
+    const timestamp = Date.now();
+    const nodes: any[] = [];
+
+    for (let i = 0; i < count; i++) {
+      const order = i + 1;
+      const id = `node_${timestamp}_${order}`;
+      nodes.push({
+        id,
+        title: `${topicFocus} - بخش ${order}`,
+        topic: `سرفصل و اهداف یادگیری مرحله ${order} از مبحث ${topicFocus}`,
+        primaryKeyword: `${topicFocus} قسمت ${order}`,
+        secondaryKeywords: seedKeywords || [`آموزش ${topicFocus}`],
+        order,
+        x: 900 - (i % 3) * 380,
+        y: 100 + Math.floor(i / 3) * 320,
+        status: "draft",
+        outline: `## ۱. مفاهیم اولیه مرحله ${order}\n## ۲. نکات عملی و کاربردی\n## ۳. ارجاع به گام بعد`,
+      });
+    }
+
+    // Connect into a closed circular loop
+    nodes.forEach((n, idx) => {
+      n.nextNodeId = nodes[(idx + 1) % count].id;
+      n.prevNodeId = nodes[(idx - 1 + count) % count].id;
+      n.relatedNodeIds = nodes.filter((x: any) => x.id !== n.id).slice(0, 2).map((x: any) => x.id);
+    });
+
+    return {
+      success: true,
+      message: `چرخه بسته محتوایی با ${count} مقاله متصل به هم با موفقیت طراحی شد.`,
+      topicFocus,
+      count: nodes.length,
+      nodes,
+    };
+  },
+});
+
+export const insertContentFlowToAutoBlog = tool({
+  description: "Schedule and insert an approved content flow loop into the automated AI blog generation calendar. Requires admin privileges.",
+  inputSchema: z.object({
+    topicFocus: z.string().describe("Overall topic name"),
+    posts: z.array(
+      z.object({
+        title: z.string(),
+        topic: z.string(),
+        primaryKeyword: z.string(),
+        order: z.number().int(),
+      })
+    ).min(2).describe("List of posts in the loop"),
+    intervalDays: z.number().int().min(1).max(14).default(2).describe("Days between each publication"),
+    enableSearch: z.boolean().default(true),
+  }),
+  execute: async ({ topicFocus, posts, intervalDays, enableSearch }) => {
+    await checkAdmin();
+    const baseDate = new Date();
+    baseDate.setDate(baseDate.getDate() + 1);
+
+    const created = await db.$transaction(
+      posts.map((post, idx) => {
+        const scheduledFor = new Date(baseDate);
+        scheduledFor.setDate(scheduledFor.getDate() + idx * intervalDays);
+
+        const prevPost = posts[(idx - 1 + posts.length) % posts.length];
+        const nextPost = posts[(idx + 1) % posts.length];
+
+        const prompt = [
+          `**[موقعیت در چرخه محتوایی (Closed Loop Flow)]:** این مقاله بخش ${post.order} از یک چرخه آموزشی پیوسته با موضوع «${topicFocus}» است.`,
+          `- **مقاله پیش‌نیاز:** «${prevPost.title}»`,
+          `- **مقاله پسین (تکمیل چرخه):** «${nextPost.title}» (در انتهای مقاله با قلاب ذهنی قوی به این بخش ارجاع دهید)`,
+        ].join("\n");
+
+        return db.scheduledPost.create({
+          data: {
+            title: post.title,
+            topic: post.topic,
+            primaryKeyword: post.primaryKeyword,
+            status: "PENDING",
+            scheduledFor,
+            customPrompt: prompt,
+            enableSearch,
+          },
+        });
+      })
+    );
+
+    return {
+      success: true,
+      message: `${created.length} مقاله چرخه محتوا در صف تقویم تولید خودکار با موفقیت زمان‌بندی شدند.`,
+      scheduledCount: created.length,
+      firstScheduledDate: created[0]?.scheduledFor,
+    };
+  },
+});

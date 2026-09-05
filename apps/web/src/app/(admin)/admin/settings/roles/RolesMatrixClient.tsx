@@ -218,6 +218,30 @@ const CATEGORIES: PermissionCategory[] = [
         riskLevel: "medium",
       },
       {
+        key: "planner.flow.create",
+        label: "طراحی و ایجاد جریان محتوا (Flow Creator)",
+        description: "ایجاد و ترسیم زنجیره‌های محتوایی و چرخه‌های مقالات در بوم هوشمند",
+        riskLevel: "medium",
+      },
+      {
+        key: "planner.flow.delete",
+        label: "حذف و پاک‌سازی زنجیره‌های محتوا",
+        description: "اختیار حذف کارت‌ها یا جریان‌های محتوایی ایجادشده",
+        riskLevel: "high",
+      },
+      {
+        key: "planner.flow.execute",
+        label: "ارسال و اجرای جریان در وبلاگ خودکار",
+        description: "تبدیل و اجرای مستقیم زنجیره مقالات در پایپ‌لاین تولید خودکار محتوا",
+        riskLevel: "high",
+      },
+      {
+        key: "planner.flow.export",
+        label: "خروجی و بارگذاری پشتیبان جریان (Export/Import)",
+        description: "دانلود فایل JSON یا مارک‌داون جریان‌ها و بارگذاری فایل‌های پشتیبان",
+        riskLevel: "low",
+      },
+      {
         key: "presets.access",
         label: "مدیریت پرامپت‌ها و پیش‌تنظیمات مدل‌ها",
         description: "مشاهده و اصلاح قالب پرامپت‌ها و ورژن‌های رفتاری عامل‌های هوشمند",

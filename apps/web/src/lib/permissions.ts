@@ -26,6 +26,10 @@ export type PermissionKey =
   | "testimonials.access"
   | "ai.access"
   | "planner.access"
+  | "planner.flow.create"
+  | "planner.flow.delete"
+  | "planner.flow.execute"
+  | "planner.flow.export"
   | "presets.access"
   | "memory.access"
   | "mcp.access"
@@ -61,6 +65,10 @@ const DEFAULT_PERMISSIONS: PermissionMap = {
     "testimonials.access": true,
     "ai.access": true,
     "planner.access": true,
+    "planner.flow.create": true,
+    "planner.flow.delete": true,
+    "planner.flow.execute": true,
+    "planner.flow.export": true,
     "presets.access": true,
     "memory.access": true,
     "mcp.access": true,
@@ -92,6 +100,10 @@ const DEFAULT_PERMISSIONS: PermissionMap = {
     "testimonials.access": true,
     "ai.access": true,
     "planner.access": true,
+    "planner.flow.create": true,
+    "planner.flow.delete": false,
+    "planner.flow.execute": true,
+    "planner.flow.export": true,
     "presets.access": true,
     "memory.access": false,
     "mcp.access": false,
@@ -123,6 +135,10 @@ const DEFAULT_PERMISSIONS: PermissionMap = {
     "testimonials.access": true,
     "ai.access": true,
     "planner.access": false,
+    "planner.flow.create": false,
+    "planner.flow.delete": false,
+    "planner.flow.execute": false,
+    "planner.flow.export": false,
     "presets.access": false,
     "memory.access": false,
     "mcp.access": false,
@@ -154,6 +170,10 @@ const DEFAULT_PERMISSIONS: PermissionMap = {
     "testimonials.access": false,
     "ai.access": true,
     "planner.access": true,
+    "planner.flow.create": true,
+    "planner.flow.delete": true,
+    "planner.flow.execute": true,
+    "planner.flow.export": true,
     "presets.access": true,
     "memory.access": true,
     "mcp.access": false,
