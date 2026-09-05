@@ -24,6 +24,12 @@ export function ContentFlowStudio() {
   const [mode, setMode] = useState<FlowMode>("AGENT");
   const [selectedNodeIds, setSelectedNodeIds] = useState<string[]>([]);
   const [isGenerating, setIsGenerating] = useState(false);
+  const [agentMessage, setAgentMessage] = useState<{
+    id: string;
+    text: string;
+    mode: FlowMode;
+    timestamp: number;
+  } | null>(null);
 
   const selectedNodes = nodes.filter((n) => selectedNodeIds.includes(n.id));
   const selectedNode = selectedNodes[0] || null;
@@ -67,8 +73,14 @@ export function ContentFlowStudio() {
         focusedNodeIds: selectedNodeIds,
       });
 
-      // Show response message based on mode
+      // Show response message based on mode and store for the collapsible box
       if (response.message) {
+        setAgentMessage({
+          id: `msg_${Date.now()}`,
+          text: response.message,
+          mode,
+          timestamp: Date.now(),
+        });
         if (mode === "MINIMAL") {
           toast.success(response.message);
         } else if (mode === "ASK") {
@@ -829,6 +841,8 @@ export function ContentFlowStudio() {
           onSendMessage={handleSendMessage}
           isGenerating={isGenerating}
           onDirectTrigger={handleDirectTrigger}
+          agentMessage={agentMessage}
+          onClearAgentMessage={() => setAgentMessage(null)}
         />
       </FlowCanvasPreview>
 

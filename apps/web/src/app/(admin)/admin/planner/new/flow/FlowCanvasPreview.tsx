@@ -629,7 +629,7 @@ export function FlowCanvasPreview({
     const fromPos = nodeMap.get(node.id);
     if (!fromPos) return;
 
-    // Next connection (output is on the left side in RTL: x, y + 110)
+    // Next connection (output is on the left side in RTL: x, y + 28)
     if (node.nextNodeId && nodeMap.has(node.nextNodeId)) {
       const toPos = nodeMap.get(node.nextNodeId)!;
       const isLoopback = fromPos.x <= toPos.x; // In RTL, pointing back upstream forms a loop
@@ -637,9 +637,9 @@ export function FlowCanvasPreview({
         fromId: node.id,
         toId: node.nextNodeId,
         fromX: fromPos.x, // Left edge of source card
-        fromY: fromPos.y + 110,
+        fromY: fromPos.y + 28,
         toX: toPos.x + CARD_WIDTH, // Right edge of target card
-        toY: toPos.y + 110,
+        toY: toPos.y + 28,
         type: "next",
         isLoopback,
       });
@@ -793,6 +793,8 @@ export function FlowCanvasPreview({
               <div
                 className="absolute top-11 left-0 z-40 p-1.5 rounded-[18px] bg-background/95 border border-border/80 shadow-2xl backdrop-blur-xl w-56 space-y-1 animate-in fade-in-50 text-right"
                 onClick={(e) => e.stopPropagation()}
+                onMouseDown={(e) => e.stopPropagation()}
+                onPointerDown={(e) => e.stopPropagation()}
               >
                 {/* Import */}
                 <button
@@ -1089,7 +1091,7 @@ export function FlowCanvasPreview({
               (() => {
                 const sPos = nodeMap.get(connectingSourceId)!;
                 const fromX = sPos.x;
-                const fromY = sPos.y + 110;
+                const fromY = sPos.y + 28;
                 const toX = connectingMousePos.x;
                 const toY = connectingMousePos.y;
                 const dx = Math.abs(toX - fromX) * 0.5;
@@ -1230,219 +1232,222 @@ export function FlowCanvasPreview({
 
         {/* Floating Input Component slot (fixed at bottom) */}
         {children}
-
-        {/* Custom Context Menu */}
-        {contextMenu.isOpen && (
-          <div
-            ref={contextMenuRef}
-            style={{
-              position: "fixed",
-              left: `${contextMenu.x}px`,
-              top: `${contextMenu.y}px`,
-              zIndex: 100005,
-            }}
-            className="w-60 p-1.5 rounded-[20px] bg-background/95 border border-border/80 shadow-2xl backdrop-blur-2xl text-xs space-y-1 animate-in fade-in-50 zoom-in-95 select-none font-sans text-right"
-            dir="rtl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {effectiveSelectedIds.length > 1 && contextMenu.targetNodeId && effectiveSelectedIds.includes(contextMenu.targetNodeId) ? (
-              /* Multi-Node Context Menu */
-              <>
-                <div className="px-3 py-1.5 border-b border-border/50 text-[10px] font-bold text-[#7122fa] truncate">
-                  عملیات دسته‌جمعی ({effectiveSelectedIds.length} مقاله انتخاب‌شده)
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setContextMenu((prev) => ({ ...prev, isOpen: false }));
-                    if (onDisconnectNode) {
-                      effectiveSelectedIds.forEach((id) => onDisconnectNode(id));
-                    }
-                  }}
-                  className="w-full p-2 rounded-[12px] hover:bg-muted text-foreground font-medium text-right flex items-center gap-2 transition"
-                >
-                  <Unlink className="w-3.5 h-3.5 text-[#ff8c00]" />
-                  <span>قطع اتصالات مقالات انتخاب‌شده</span>
-                </button>
-
-                <div className="h-[1px] bg-border/50 my-1" />
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setContextMenu((prev) => ({ ...prev, isOpen: false }));
-                    if (onDeleteSelectedNodes) {
-                      onDeleteSelectedNodes(effectiveSelectedIds);
-                    } else {
-                      effectiveSelectedIds.forEach((id) => onDeleteNode(id));
-                    }
-                  }}
-                  className="w-full p-2 rounded-[12px] hover:bg-destructive/10 text-destructive font-medium text-right flex items-center gap-2 transition"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  <span>حذف {effectiveSelectedIds.length} مقاله انتخاب‌شده</span>
-                </button>
-              </>
-            ) : contextMenu.targetNodeId ? (
-              /* Single Node Context Menu */
-              (() => {
-                const targetNode = nodes.find((n) => n.id === contextMenu.targetNodeId);
-                return (
-                  <>
-                    <div className="px-3 py-1.5 border-b border-border/50 text-[10px] font-bold text-muted-foreground truncate">
-                      گزینه‌های #{targetNode?.order}: {targetNode?.title.slice(0, 18)}
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setContextMenu((prev) => ({ ...prev, isOpen: false }));
-                        if (targetNode) onEditNode(targetNode);
-                      }}
-                      className="w-full p-2 rounded-[12px] hover:bg-muted text-foreground font-medium text-right flex items-center gap-2 transition"
-                    >
-                      <Edit3 className="w-3.5 h-3.5 text-[#7122fa]" />
-                      <span>ویرایش مشخصات مقاله</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setContextMenu((prev) => ({ ...prev, isOpen: false }));
-                        if (contextMenu.targetNodeId && onDuplicateNode) {
-                          onDuplicateNode(contextMenu.targetNodeId);
-                        }
-                      }}
-                      className="w-full p-2 rounded-[12px] hover:bg-muted text-foreground font-medium text-right flex items-center gap-2 transition"
-                    >
-                      <Copy className="w-3.5 h-3.5 text-[#0381fe]" />
-                      <span>تکثیر مقاله (Duplicate)</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setContextMenu((prev) => ({ ...prev, isOpen: false }));
-                        if (contextMenu.targetNodeId && onDisconnectNode) {
-                          onDisconnectNode(contextMenu.targetNodeId);
-                        }
-                      }}
-                      className="w-full p-2 rounded-[12px] hover:bg-muted text-foreground font-medium text-right flex items-center gap-2 transition"
-                    >
-                      <Unlink className="w-3.5 h-3.5 text-[#ff8c00]" />
-                      <span>قطع اتصالات زنجیره</span>
-                    </button>
-
-                    <div className="h-[1px] bg-border/50 my-1" />
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setContextMenu((prev) => ({ ...prev, isOpen: false }));
-                        if (contextMenu.targetNodeId) onDeleteNode(contextMenu.targetNodeId);
-                      }}
-                      className="w-full p-2 rounded-[12px] hover:bg-destructive/10 text-destructive font-medium text-right flex items-center gap-2 transition"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      <span>حذف مقاله از جریان</span>
-                    </button>
-                  </>
-                );
-              })()
-            ) : (
-              /* Canvas Context Menu */
-              <>
-                <div className="px-3 py-1.5 border-b border-border/50 text-[10px] font-bold text-muted-foreground">
-                  عملیات بوم جریان محتوا
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setContextMenu((prev) => ({ ...prev, isOpen: false }));
-                    if (onAddNodeAtPosition) {
-                      onAddNodeAtPosition(contextMenu.worldX, contextMenu.worldY);
-                    } else {
-                      onAddNode();
-                    }
-                  }}
-                  className="w-full p-2 rounded-[12px] hover:bg-muted text-foreground font-medium text-right flex items-center gap-2 transition"
-                >
-                  <Plus className="w-3.5 h-3.5 text-[#7122fa]" />
-                  <span>افزودن مقاله در این نقطه</span>
-                </button>
-
-                {nodes.length >= 2 && onCloseLoop && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setContextMenu((prev) => ({ ...prev, isOpen: false }));
-                      onCloseLoop();
-                    }}
-                    className="w-full p-2 rounded-[12px] hover:bg-muted text-foreground font-medium text-right flex items-center gap-2 transition"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5 text-[#00c9a7]" />
-                    <span>بستن چرخه محتوا (Loop)</span>
-                  </button>
-                )}
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setContextMenu((prev) => ({ ...prev, isOpen: false }));
-                    onTidyUpLayout();
-                  }}
-                  className="w-full p-2 rounded-[12px] hover:bg-muted text-foreground font-medium text-right flex items-center gap-2 transition"
-                >
-                  <LayoutGrid className="w-3.5 h-3.5 text-[#0381fe]" />
-                  <span>مرتب‌سازی خودکار چیدمان</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setContextMenu((prev) => ({ ...prev, isOpen: false }));
-                    handleFitView();
-                  }}
-                  className="w-full p-2 rounded-[12px] hover:bg-muted text-foreground font-medium text-right flex items-center gap-2 transition"
-                >
-                  <Maximize2 className="w-3.5 h-3.5 text-muted-foreground" />
-                  <span>نمایش تمام گره‌ها (Fit)</span>
-                </button>
-
-                <div className="h-[1px] bg-border/50 my-1" />
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setContextMenu((prev) => ({ ...prev, isOpen: false }));
-                    importFileRef.current?.click();
-                  }}
-                  className="w-full p-2 rounded-[12px] hover:bg-muted text-foreground font-medium text-right flex items-center gap-2 transition"
-                >
-                  <Upload className="w-3.5 h-3.5 text-muted-foreground" />
-                  <span>بارگذاری پشتیبان (Import)</span>
-                </button>
-
-                {nodes.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setContextMenu((prev) => ({ ...prev, isOpen: false }));
-                      onOpenAutoBlogModal();
-                    }}
-                    className="w-full p-2 rounded-[12px] hover:bg-muted text-foreground font-medium text-right flex items-center gap-2 transition"
-                  >
-                    <Rocket className="w-3.5 h-3.5 text-[#7122fa]" />
-                    <span>ارسال به تولید خودکار وبلاگ</span>
-                  </button>
-                )}
-              </>
-            )}
-          </div>
-        )}
       </div>
+
+      {/* Custom Context Menu Portaled to document.body for 100% reliable event isolation */}
+      {mounted && contextMenu.isOpen && typeof document !== "undefined" && createPortal(
+        <div
+          ref={contextMenuRef}
+          style={{
+            position: "fixed",
+            left: `${contextMenu.x}px`,
+            top: `${contextMenu.y}px`,
+            zIndex: 100005,
+          }}
+          className="w-60 p-1.5 rounded-[20px] bg-background/95 border border-border/80 shadow-2xl backdrop-blur-2xl text-xs space-y-1 animate-in fade-in-50 zoom-in-95 select-none font-sans text-right"
+          dir="rtl"
+          onClick={(e) => e.stopPropagation()}
+          onMouseDown={(e) => e.stopPropagation()}
+          onPointerDown={(e) => e.stopPropagation()}
+        >
+          {effectiveSelectedIds.length > 1 && contextMenu.targetNodeId && effectiveSelectedIds.includes(contextMenu.targetNodeId) ? (
+            /* Multi-Node Context Menu */
+            <>
+              <div className="px-3 py-1.5 border-b border-border/50 text-[10px] font-bold text-[#7122fa] truncate">
+                عملیات دسته‌جمعی ({effectiveSelectedIds.length} مقاله انتخاب‌شده)
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setContextMenu((prev) => ({ ...prev, isOpen: false }));
+                  if (onDisconnectNode) {
+                    effectiveSelectedIds.forEach((id) => onDisconnectNode(id));
+                  }
+                }}
+                className="w-full p-2 rounded-[12px] hover:bg-muted text-foreground font-medium text-right flex items-center gap-2 transition"
+              >
+                <Unlink className="w-3.5 h-3.5 text-[#ff8c00]" />
+                <span>قطع اتصالات مقالات انتخاب‌شده</span>
+              </button>
+
+              <div className="h-[1px] bg-border/50 my-1" />
+
+              <button
+                type="button"
+                onClick={() => {
+                  setContextMenu((prev) => ({ ...prev, isOpen: false }));
+                  if (onDeleteSelectedNodes) {
+                    onDeleteSelectedNodes(effectiveSelectedIds);
+                  } else {
+                    effectiveSelectedIds.forEach((id) => onDeleteNode(id));
+                  }
+                }}
+                className="w-full p-2 rounded-[12px] hover:bg-destructive/10 text-destructive font-medium text-right flex items-center gap-2 transition"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>حذف {effectiveSelectedIds.length} مقاله انتخاب‌شده</span>
+              </button>
+            </>
+          ) : contextMenu.targetNodeId ? (
+            /* Single Node Context Menu */
+            (() => {
+              const targetNode = nodes.find((n) => n.id === contextMenu.targetNodeId);
+              return (
+                <>
+                  <div className="px-3 py-1.5 border-b border-border/50 text-[10px] font-bold text-muted-foreground truncate">
+                    گزینه‌های #{targetNode?.order}: {targetNode?.title.slice(0, 18)}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setContextMenu((prev) => ({ ...prev, isOpen: false }));
+                      if (targetNode) onEditNode(targetNode);
+                    }}
+                    className="w-full p-2 rounded-[12px] hover:bg-muted text-foreground font-medium text-right flex items-center gap-2 transition"
+                  >
+                    <Edit3 className="w-3.5 h-3.5 text-[#7122fa]" />
+                    <span>ویرایش مشخصات مقاله</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setContextMenu((prev) => ({ ...prev, isOpen: false }));
+                      if (contextMenu.targetNodeId && onDuplicateNode) {
+                        onDuplicateNode(contextMenu.targetNodeId);
+                      }
+                    }}
+                    className="w-full p-2 rounded-[12px] hover:bg-muted text-foreground font-medium text-right flex items-center gap-2 transition"
+                  >
+                    <Copy className="w-3.5 h-3.5 text-[#0381fe]" />
+                    <span>تکثیر مقاله (Duplicate)</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setContextMenu((prev) => ({ ...prev, isOpen: false }));
+                      if (contextMenu.targetNodeId && onDisconnectNode) {
+                        onDisconnectNode(contextMenu.targetNodeId);
+                      }
+                    }}
+                    className="w-full p-2 rounded-[12px] hover:bg-muted text-foreground font-medium text-right flex items-center gap-2 transition"
+                  >
+                    <Unlink className="w-3.5 h-3.5 text-[#ff8c00]" />
+                    <span>قطع اتصالات زنجیره</span>
+                  </button>
+
+                  <div className="h-[1px] bg-border/50 my-1" />
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setContextMenu((prev) => ({ ...prev, isOpen: false }));
+                      if (contextMenu.targetNodeId) onDeleteNode(contextMenu.targetNodeId);
+                    }}
+                    className="w-full p-2 rounded-[12px] hover:bg-destructive/10 text-destructive font-medium text-right flex items-center gap-2 transition"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>حذف مقاله از جریان</span>
+                  </button>
+                </>
+              );
+            })()
+          ) : (
+            /* Canvas Context Menu */
+            <>
+              <div className="px-3 py-1.5 border-b border-border/50 text-[10px] font-bold text-muted-foreground">
+                عملیات بوم جریان محتوا
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setContextMenu((prev) => ({ ...prev, isOpen: false }));
+                  if (onAddNodeAtPosition) {
+                    onAddNodeAtPosition(contextMenu.worldX, contextMenu.worldY);
+                  } else {
+                    onAddNode();
+                  }
+                }}
+                className="w-full p-2 rounded-[12px] hover:bg-muted text-foreground font-medium text-right flex items-center gap-2 transition"
+              >
+                <Plus className="w-3.5 h-3.5 text-[#7122fa]" />
+                <span>افزودن مقاله در این نقطه</span>
+              </button>
+
+              {nodes.length >= 2 && onCloseLoop && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setContextMenu((prev) => ({ ...prev, isOpen: false }));
+                    onCloseLoop();
+                  }}
+                  className="w-full p-2 rounded-[12px] hover:bg-muted text-foreground font-medium text-right flex items-center gap-2 transition"
+                >
+                  <RotateCcw className="w-3.5 h-3.5 text-[#00c9a7]" />
+                  <span>بستن چرخه محتوا (Loop)</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => {
+                  setContextMenu((prev) => ({ ...prev, isOpen: false }));
+                  onTidyUpLayout();
+                }}
+                className="w-full p-2 rounded-[12px] hover:bg-muted text-foreground font-medium text-right flex items-center gap-2 transition"
+              >
+                <LayoutGrid className="w-3.5 h-3.5 text-[#0381fe]" />
+                <span>مرتب‌سازی خودکار چیدمان</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setContextMenu((prev) => ({ ...prev, isOpen: false }));
+                  handleFitView();
+                }}
+                className="w-full p-2 rounded-[12px] hover:bg-muted text-foreground font-medium text-right flex items-center gap-2 transition"
+              >
+                <Maximize2 className="w-3.5 h-3.5 text-muted-foreground" />
+                <span>نمایش تمام گره‌ها (Fit)</span>
+              </button>
+
+              <div className="h-[1px] bg-border/50 my-1" />
+
+              <button
+                type="button"
+                onClick={() => {
+                  setContextMenu((prev) => ({ ...prev, isOpen: false }));
+                  importFileRef.current?.click();
+                }}
+                className="w-full p-2 rounded-[12px] hover:bg-muted text-foreground font-medium text-right flex items-center gap-2 transition"
+              >
+                <Upload className="w-3.5 h-3.5 text-muted-foreground" />
+                <span>بارگذاری پشتیبان (Import)</span>
+              </button>
+
+              {nodes.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setContextMenu((prev) => ({ ...prev, isOpen: false }));
+                    onOpenAutoBlogModal();
+                  }}
+                  className="w-full p-2 rounded-[12px] hover:bg-muted text-foreground font-medium text-right flex items-center gap-2 transition"
+                >
+                  <Rocket className="w-3.5 h-3.5 text-[#7122fa]" />
+                  <span>ارسال به تولید خودکار وبلاگ</span>
+                </button>
+              )}
+            </>
+          )}
+        </div>,
+        document.body
+      )}
     </div>
   );
 

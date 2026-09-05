@@ -4,8 +4,11 @@ import React, { useState, useRef, useEffect } from "react";
 import {
   ArrowUp,
   BookOpen,
+  Bot,
+  Check,
   ChevronDown,
   ChevronUp,
+  Copy,
   CornerDownLeft,
   FileText,
   Globe,
@@ -27,6 +30,15 @@ import {
   Zap,
 } from "lucide-react";
 import { FlowMode, FlowPostNode, FlowSource } from "./types";
+import { Response } from "@/components/agent/elements/response";
+import { sanitizeText } from "@/lib/utils";
+
+export interface FlowAgentMessageItem {
+  id: string;
+  text: string;
+  mode: FlowMode;
+  timestamp: number;
+}
 
 interface FlowFloatingInputProps {
   mode: FlowMode;
@@ -41,6 +53,8 @@ interface FlowFloatingInputProps {
   onClearSelectedNode?: () => void;
   onRemoveSingleSelectedNode?: (id: string) => void;
   onDirectTrigger: (action: "generate_from_sources" | "link_site_content" | "seo_analysis") => void;
+  agentMessage?: FlowAgentMessageItem | null;
+  onClearAgentMessage?: () => void;
 }
 
 export function FlowFloatingInput({
@@ -56,11 +70,29 @@ export function FlowFloatingInput({
   onClearSelectedNode,
   onRemoveSingleSelectedNode,
   onDirectTrigger,
+  agentMessage,
+  onClearAgentMessage,
 }: FlowFloatingInputProps) {
   const [input, setInput] = useState("");
   const [isFullMode, setIsFullMode] = useState(false);
+  const [isAgentMessageExpanded, setIsAgentMessageExpanded] = useState(true);
+  const [hasCopied, setHasCopied] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  // Auto expand agent message box when a new message arrives
+  useEffect(() => {
+    if (agentMessage?.id) {
+      setIsAgentMessageExpanded(true);
+    }
+  }, [agentMessage?.id]);
+
+  const handleCopyAgentMessage = () => {
+    if (!agentMessage?.text) return;
+    navigator.clipboard.writeText(agentMessage.text);
+    setHasCopied(true);
+    setTimeout(() => setHasCopied(false), 2000);
+  };
 
   // Normalize selected nodes list - strictly filter out any null/undefined/stale items and remove duplicates
   const activeSelectedNodes: FlowPostNode[] = (selectedNodes || [])
@@ -141,6 +173,9 @@ export function FlowFloatingInput({
   return (
     <div
       ref={containerRef}
+      onWheel={(e) => {
+        e.stopPropagation();
+      }}
       className={`absolute bottom-4 sm:bottom-6 left-1/2 -translate-x-1/2 z-30 font-sans transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
         isFullMode
           ? "w-[94%] max-w-3xl"
@@ -148,6 +183,113 @@ export function FlowFloatingInput({
       }`}
       dir="rtl"
     >
+      {/* Mini Collapsible Agent Message Box at top of input area */}
+      {agentMessage && (
+        <div
+          onWheel={(e) => {
+            e.stopPropagation();
+          }}
+          onMouseDown={(e) => {
+            e.stopPropagation();
+          }}
+          onPointerDown={(e) => {
+            e.stopPropagation();
+          }}
+          className="mb-2.5 p-2.5 sm:px-3.5 rounded-[20px] bg-background/95 border border-border/90 shadow-2xl backdrop-blur-2xl transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] animate-in fade-in-50 slide-in-from-bottom-2 select-text"
+        >
+          {/* Header Bar */}
+          <div
+            onClick={() => setIsAgentMessageExpanded(!isAgentMessageExpanded)}
+            className="flex items-center justify-between gap-2 cursor-pointer select-none"
+          >
+            <div className="flex items-center gap-1.5 min-w-0 flex-1">
+              {/* Mode indicator badge */}
+              <span
+                className={`flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-black font-mono text-white shrink-0 shadow-2xs ${
+                  agentMessage.mode === "ASK"
+                    ? "bg-[#0381fe]"
+                    : agentMessage.mode === "MINIMAL"
+                    ? "bg-[#00c9a7]"
+                    : "bg-[#7122fa]"
+                }`}
+              >
+                <Bot className="w-2.5 h-2.5" />
+                <span>{agentMessage.mode}</span>
+              </span>
+
+              <span className="text-[11px] font-bold text-foreground shrink-0">
+                پیام عامل هوشمند:
+              </span>
+
+              {!isAgentMessageExpanded && (
+                <span className="text-[10px] text-muted-foreground truncate flex-1 leading-normal">
+                  {agentMessage.text}
+                </span>
+              )}
+            </div>
+
+            {/* Action Buttons: Copy, Expand/Collapse, Dismiss */}
+            <div
+              className="flex items-center gap-1 shrink-0"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <button
+                type="button"
+                onClick={handleCopyAgentMessage}
+                title={hasCopied ? "کپی شد" : "کپی متن پاسخ"}
+                className="p-1 rounded-[7px] hover:bg-muted text-muted-foreground hover:text-foreground transition"
+              >
+                {hasCopied ? (
+                  <Check className="w-3 h-3 text-[#00c9a7]" />
+                ) : (
+                  <Copy className="w-3 h-3" />
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setIsAgentMessageExpanded(!isAgentMessageExpanded)}
+                title={isAgentMessageExpanded ? "کوچک‌کردن پیام" : "باز کردن پیام کامل"}
+                className="p-1 rounded-[7px] hover:bg-muted text-muted-foreground hover:text-foreground transition"
+              >
+                {isAgentMessageExpanded ? (
+                  <ChevronUp className="w-3 h-3" />
+                ) : (
+                  <ChevronDown className="w-3 h-3" />
+                )}
+              </button>
+
+              {onClearAgentMessage && (
+                <button
+                  type="button"
+                  onClick={onClearAgentMessage}
+                  title="بستن کادر پیام"
+                  className="p-1 rounded-[7px] hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Expanded Message Content - uses exact /chat agent UI Markdown rendering */}
+          {isAgentMessageExpanded && (
+            <div
+              onWheel={(e) => {
+                e.stopPropagation();
+              }}
+              className="mt-2.5 pt-2.5 border-t border-border/50 text-xs font-normal leading-relaxed text-foreground max-h-56 overflow-y-auto font-sans scrollbar-thin animate-in fade-in-50 overscroll-contain"
+              style={{ overscrollBehavior: "contain" }}
+              dir="rtl"
+            >
+              <Response className="text-xs leading-relaxed [&_p]:my-1.5 [&_ul]:my-1.5 [&_ol]:my-1.5 [&_li]:my-0.5 [&_h1]:text-sm [&_h2]:text-xs [&_h3]:text-xs [&_pre]:my-2 [&_pre]:p-2.5 [&_pre]:rounded-xl [&_pre]:bg-muted/80 [&_code]:text-[11px]">
+                {sanitizeText(agentMessage.text)}
+              </Response>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Quick Direct Trigger Action Pills (Smoothly collapsible) */}
       <div
         className={`transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] overflow-hidden ${
