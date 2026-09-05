@@ -58,6 +58,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/admin/alert-dialog";
 import { Label } from "@/components/ui/admin/label";
+import { JsonSnippet } from "@/components/admin/JsonSnippet";
 
 interface McpServer {
   id: string;
@@ -104,6 +105,7 @@ export default function McpSettingsPage() {
   const [testArgsJson, setTestArgsJson] = useState<string>("{}");
   const [isCallingTool, setIsCallingTool] = useState(false);
   const [toolCallResult, setToolCallResult] = useState<any | null>(null);
+  const [selectedSnippetClient, setSelectedSnippetClient] = useState<"claude" | "cursor" | "zed" | "windsurf" | "curl">("claude");
 
   // --- Outbound Server States ---
   const [servers, setServers] = useState<McpServer[]>([]);
@@ -379,8 +381,84 @@ export default function McpSettingsPage() {
     2
   );
 
+  const cursorSnippet = JSON.stringify(
+    {
+      mcpServers: {
+        jahat: {
+          url: fullEndpointUrl,
+          headers: {
+            Authorization: `Bearer ${agentInfo?.apiKey || "YOUR_AGENT_API_KEY"}`,
+          },
+        },
+      },
+    },
+    null,
+    2
+  );
+
+  const zedSnippet = JSON.stringify(
+    {
+      context_servers: {
+        jahat: {
+          endpoint: fullEndpointUrl,
+          headers: {
+            Authorization: `Bearer ${agentInfo?.apiKey || "YOUR_AGENT_API_KEY"}`,
+          },
+        },
+      },
+    },
+    null,
+    2
+  );
+
+  const windsurfSnippet = JSON.stringify(
+    {
+      mcpServers: {
+        jahat: {
+          serverUrl: fullEndpointUrl,
+          headers: {
+            Authorization: `Bearer ${agentInfo?.apiKey || "YOUR_AGENT_API_KEY"}`,
+          },
+        },
+      },
+    },
+    null,
+    2
+  );
+
+  const curlSnippet = `curl -X POST "${fullEndpointUrl}" \\
+  -H "Content-Type: application/json" \\
+  -H "Authorization: Bearer ${agentInfo?.apiKey || "YOUR_AGENT_API_KEY"}" \\
+  -d '{
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/list"
+  }'`;
+
   return (
-    <div className="p-4 md:p-6 lg:p-8 max-w-7xl mx-auto space-y-8 font-sans text-right" dir="rtl">
+    <div className="p-4 md:p-6 lg:p-8 max-w-7xl mx-auto space-y-6 font-sans text-right" dir="rtl">
+      {/* Breadcrumb Header */}
+      <div className="flex items-center justify-between gap-4">
+        <div className="flex items-center gap-2 text-xs font-bold text-muted-foreground">
+          <Link href="/admin/ai" className="hover:text-[#7122fa] transition flex items-center gap-1.5">
+            <Sparkles className="w-3.5 h-3.5 text-[#7122fa]" />
+            <span>مرکز هوش مصنوعی</span>
+          </Link>
+          <span>/</span>
+          <span className="text-foreground">سرورها و ابزارهای MCP</span>
+        </div>
+
+        <Link href="/admin/ai">
+          <button
+            type="button"
+            className="px-4 py-2 rounded-[18px] bg-card hover:bg-muted border border-border/80 text-foreground text-xs font-bold shadow-xs transition flex items-center gap-1.5"
+          >
+            <ArrowRight className="w-4 h-4" />
+            <span>بازگشت به مرکز AI</span>
+          </button>
+        </Link>
+      </div>
+
       {/* Top Banner */}
       <div className="rounded-[32px] bg-gradient-to-b from-card to-muted/30 border border-border/80 p-6 sm:p-8 shadow-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
         <div className="flex items-center gap-4">
@@ -582,30 +660,123 @@ export default function McpSettingsPage() {
                 </div>
               </div>
 
-              {/* Quick Config Snippet for Claude Desktop */}
+              {/* Quick Config Snippets for AI Clients */}
               <div className="rounded-[28px] bg-card border border-border/70 p-6 shadow-xs space-y-4">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="flex items-center gap-2.5">
                     <div className="p-2 rounded-[14px] bg-[#0381fe]/10 text-[#0381fe]">
                       <Code className="w-4 h-4" />
                     </div>
                     <div>
-                      <h3 className="text-sm font-bold text-foreground">پیکربندی سریع کلاینت‌های هوش مصنوعی (Config Snippet)</h3>
-                      <p className="text-xs text-muted-foreground">برای Claude Desktop فایل <code className="font-mono text-[11px]">claude_desktop_config.json</code> را ویرایش کنید:</p>
+                      <h3 className="text-sm font-bold text-foreground">
+                        پیکربندی سریع کلاینت‌های هوش مصنوعی (MCP Config Snippets)
+                      </h3>
+                      <p className="text-xs text-muted-foreground">
+                        کد کانفیگ آماده جهت اتصال مستقیم دستیارهای Claude Desktop، Cursor، Zed و ابزارهای توسعه به سرور MCP سامانه
+                      </p>
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => handleCopy(claudeDesktopSnippet, "config")}
-                    className="px-3.5 py-1.5 rounded-[16px] bg-muted hover:bg-muted/80 text-xs font-bold text-foreground flex items-center gap-1.5 transition"
-                  >
-                    {copiedField === "config" ? <Check className="w-3.5 h-3.5 text-[#00c9a7]" /> : <Copy className="w-3.5 h-3.5" />}
-                    <span>کپی کانفیگ JSON</span>
-                  </button>
+
+                  {/* Client Switcher Tabs */}
+                  <div className="flex items-center bg-muted/60 p-1 rounded-[16px] border border-border/70 self-start sm:self-auto overflow-x-auto">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedSnippetClient("claude")}
+                      className={`px-3 py-1.5 rounded-[12px] text-xs font-bold transition whitespace-nowrap ${
+                        selectedSnippetClient === "claude"
+                          ? "bg-card text-[#0381fe] shadow-2xs"
+                          : "text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      Claude Desktop
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedSnippetClient("cursor")}
+                      className={`px-3 py-1.5 rounded-[12px] text-xs font-bold transition whitespace-nowrap ${
+                        selectedSnippetClient === "cursor"
+                          ? "bg-card text-[#7122fa] shadow-2xs"
+                          : "text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      Cursor
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedSnippetClient("zed")}
+                      className={`px-3 py-1.5 rounded-[12px] text-xs font-bold transition whitespace-nowrap ${
+                        selectedSnippetClient === "zed"
+                          ? "bg-card text-[#00c9a7] shadow-2xs"
+                          : "text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      Zed
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedSnippetClient("windsurf")}
+                      className={`px-3 py-1.5 rounded-[12px] text-xs font-bold transition whitespace-nowrap ${
+                        selectedSnippetClient === "windsurf"
+                          ? "bg-card text-foreground shadow-2xs"
+                          : "text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      Windsurf
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedSnippetClient("curl")}
+                      className={`px-3 py-1.5 rounded-[12px] text-xs font-bold transition whitespace-nowrap ${
+                        selectedSnippetClient === "curl"
+                          ? "bg-card text-[#ff8c00] shadow-2xs"
+                          : "text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      cURL
+                    </button>
+                  </div>
                 </div>
-                <div className="rounded-[20px] bg-neutral-950 p-4 font-mono text-xs text-neutral-200 overflow-x-auto ltr text-left">
-                  <pre>{claudeDesktopSnippet}</pre>
-                </div>
+
+                {/* Render Selected Snippet */}
+                {selectedSnippetClient === "claude" && (
+                  <JsonSnippet
+                    code={claudeDesktopSnippet}
+                    filename="claude_desktop_config.json"
+                    language="json"
+                  />
+                )}
+
+                {selectedSnippetClient === "cursor" && (
+                  <JsonSnippet
+                    code={cursorSnippet}
+                    filename="~/.cursor/mcp.json"
+                    language="json"
+                  />
+                )}
+
+                {selectedSnippetClient === "zed" && (
+                  <JsonSnippet
+                    code={zedSnippet}
+                    filename="settings.json (context_servers)"
+                    language="json"
+                  />
+                )}
+
+                {selectedSnippetClient === "windsurf" && (
+                  <JsonSnippet
+                    code={windsurfSnippet}
+                    filename="~/.codeium/windsurf/mcp_config.json"
+                    language="json"
+                  />
+                )}
+
+                {selectedSnippetClient === "curl" && (
+                  <JsonSnippet
+                    code={curlSnippet}
+                    filename="mcp_tools_list.sh"
+                    language="bash"
+                  />
+                )}
               </div>
 
               {/* Live RBAC Tool Authorization Matrix */}
@@ -718,21 +889,32 @@ export default function McpSettingsPage() {
                     </div>
                   </div>
 
-                  {/* Execution Response */}
+                  {/* Execution Response rendered with JsonSnippet */}
                   <div className="space-y-1.5">
-                    <Label className="text-xs font-bold text-foreground">پاسخ دریافتی از سرور MCP (JSON-RPC 2.0 Response):</Label>
-                    <div className="rounded-[18px] bg-neutral-950 p-4 font-mono text-xs text-neutral-200 overflow-y-auto max-h-72 min-h-48 ltr text-left border border-border/40">
-                      {isCallingTool ? (
-                        <div className="flex flex-col items-center justify-center py-12 text-muted-foreground gap-2">
-                          <Loader2 className="w-5 h-5 animate-spin text-[#7122fa]" />
-                          <span>در حال ارسال متد tools/call و ارزیابی دسترسی RBAC...</span>
-                        </div>
-                      ) : toolCallResult ? (
-                        <pre className="whitespace-pre-wrap">{JSON.stringify(toolCallResult, null, 2)}</pre>
-                      ) : (
-                        <span className="text-neutral-500 italic">هنوز تستی اجرا نشده است. روی دکمه «اجرا با دسترسی AGENT» کلیک کنید.</span>
-                      )}
-                    </div>
+                    <Label className="text-xs font-bold text-foreground">
+                      پاسخ دریافتی از سرور MCP (JSON-RPC 2.0 Response):
+                    </Label>
+                    {isCallingTool ? (
+                      <div className="rounded-[20px] bg-card border border-border/70 p-6 flex flex-col items-center justify-center text-muted-foreground gap-2 min-h-52">
+                        <Loader2 className="w-6 h-6 animate-spin text-[#7122fa]" />
+                        <span className="text-xs">در حال ارسال متد tools/call و ارزیابی دسترسی RBAC...</span>
+                      </div>
+                    ) : toolCallResult ? (
+                      <JsonSnippet
+                        code={JSON.stringify(toolCallResult, null, 2)}
+                        filename="jsonrpc_response.json"
+                        language="json"
+                        maxHeight="300px"
+                        statusBadge={{
+                          label: toolCallResult.error || toolCallResult.result?.isError ? "خطای اجرا" : "موفقیت‌آمیز ۲۰۰",
+                          variant: toolCallResult.error || toolCallResult.result?.isError ? "error" : "success",
+                        }}
+                      />
+                    ) : (
+                      <div className="rounded-[20px] bg-muted/20 border border-dashed border-border/70 p-6 text-center text-xs text-muted-foreground italic min-h-48 flex items-center justify-center">
+                        هنوز تستی اجرا نشده است. روی دکمه «اجرا با دسترسی AGENT» کلیک کنید.
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
@@ -1035,6 +1217,23 @@ export default function McpSettingsPage() {
                     </div>
                   </div>
                 )}
+
+                {/* Raw Handshake & Discovery JSON */}
+                <div className="space-y-1.5 pt-1">
+                  <Label className="text-xs font-semibold text-muted-foreground">
+                    پاسخ خام JSON سرور:
+                  </Label>
+                  <JsonSnippet
+                    code={JSON.stringify(testResult, null, 2)}
+                    filename={`${testingServer?.name || "server"}_test.json`}
+                    language="json"
+                    maxHeight="200px"
+                    statusBadge={{
+                      label: testResult.connected ? "اتصال برقرار" : "خطا",
+                      variant: testResult.connected ? "success" : "error",
+                    }}
+                  />
+                </div>
               </div>
             ) : null}
           </div>

@@ -197,13 +197,19 @@ export function AIDashboardClient({ initialData }: AIDashboardProps) {
               <RefreshCw className={`w-4 h-4 ${isRefreshing ? "animate-spin" : ""}`} />
             </button>
             <Link href="/admin/planner">
-              <button className="px-6 py-3 rounded-[24px] bg-[#0381fe] hover:bg-[#006bd1] text-white text-xs font-bold shadow-xs transition flex items-center gap-2">
+              <button className="px-5 py-3 rounded-[24px] bg-[#0381fe] hover:bg-[#006bd1] text-white text-xs font-bold shadow-xs transition flex items-center gap-2">
                 <Calendar className="w-4 h-4" />
                 <span>پلنر محتوا</span>
               </button>
             </Link>
+            <Link href="/admin/settings/mcp">
+              <button className="px-4 py-3 rounded-[24px] bg-muted hover:bg-muted/80 text-foreground text-xs font-bold border border-border transition flex items-center gap-2">
+                <Server className="w-4 h-4 text-[#00c9a7]" />
+                <span>سرورهای MCP</span>
+              </button>
+            </Link>
             <Link href="/chat">
-              <button className="px-5 py-3 rounded-[24px] bg-muted hover:bg-muted/80 text-foreground text-xs font-bold border border-border transition flex items-center gap-2">
+              <button className="px-4 py-3 rounded-[24px] bg-muted hover:bg-muted/80 text-foreground text-xs font-bold border border-border transition flex items-center gap-2">
                 <MessageSquare className="w-4 h-4" />
                 <span>گفتگو با ایجنت</span>
               </button>

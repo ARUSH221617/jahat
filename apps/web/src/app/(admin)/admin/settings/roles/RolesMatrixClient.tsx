@@ -25,6 +25,7 @@ import {
   Lock,
   ArrowRight,
   ChevronLeft,
+  Settings,
   Bot,
   BrainCircuit,
   Server,
@@ -492,7 +493,29 @@ export function RolesMatrixClient({
   };
 
   return (
-    <div className="p-4 sm:p-6 md:p-8 space-y-8 max-w-7xl mx-auto font-sans text-right" dir="rtl">
+    <div className="p-4 sm:p-6 md:p-8 space-y-6 max-w-7xl mx-auto font-sans text-right" dir="rtl">
+      {/* Breadcrumb Header */}
+      <div className="flex items-center justify-between gap-4">
+        <div className="flex items-center gap-2 text-xs font-bold text-muted-foreground">
+          <Link href="/admin/settings" className="hover:text-[#0381fe] transition flex items-center gap-1.5">
+            <Settings className="w-3.5 h-3.5 text-[#0381fe]" />
+            <span>تنظیمات سامانه</span>
+          </Link>
+          <span>/</span>
+          <span className="text-foreground">ماتریس دسترسی‌ها (RBAC)</span>
+        </div>
+
+        <Link href="/admin/settings">
+          <button
+            type="button"
+            className="px-4 py-2 rounded-[18px] bg-card hover:bg-muted border border-border/80 text-foreground text-xs font-bold shadow-xs transition flex items-center gap-1.5"
+          >
+            <ArrowRight className="w-4 h-4" />
+            <span>بازگشت به تنظیمات سامانه</span>
+          </button>
+        </Link>
+      </div>
+
       {/* Samsung One UI Header / Hero Banner */}
       <section className="rounded-[32px] bg-gradient-to-b from-card to-muted/40 border border-border/80 p-6 sm:p-8 shadow-xs space-y-6">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">

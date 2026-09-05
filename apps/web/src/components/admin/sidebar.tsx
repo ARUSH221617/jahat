@@ -201,29 +201,16 @@ export function Sidebar({ className, isCollapsed = false, toggleCollapse }: Side
       ],
     },
     {
-      groupLabel: "تنظیمات و دسترسی‌ها",
+      groupLabel: "تنظیمات و پیکربندی",
       items: [
         {
-          label: "ماتریس دسترسی‌ها (RBAC)",
-          icon: ShieldCheck,
-          href: "/admin/settings/roles",
-          active:
-            pathname.startsWith("/admin/settings/roles") ||
-            pathname.startsWith("/admin/settings/rbac"),
-          perm: "settings.access",
-        },
-        {
-          label: "سرورها و ابزارهای MCP",
-          icon: Server,
-          href: "/admin/settings/mcp",
-          active: pathname.startsWith("/admin/settings/mcp"),
-          perm: "mcp.access",
-        },
-        {
-          label: "تنظیمات عمومی",
+          label: "تنظیمات سامانه",
           icon: Settings,
           href: "/admin/settings",
-          active: pathname === "/admin/settings",
+          active:
+            pathname === "/admin/settings" ||
+            pathname.startsWith("/admin/settings/roles") ||
+            pathname.startsWith("/admin/settings/rbac"),
           perm: "settings.access",
         },
       ],
