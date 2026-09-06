@@ -1,8 +1,11 @@
 import 'package:jahat/services/database/exam_dao.dart';
 import 'package:jahat/services/database/cache_dao.dart';
+import 'package:jahat/services/database/chat_dao.dart';
+import 'package:jahat/services/database/gamification_dao.dart';
 import 'package:jahat/services/database/migrations.dart';
 import 'package:jahat/services/database/order_dao.dart';
 import 'package:jahat/services/database/payment_dao.dart';
+import 'package:jahat/services/database/roadmap_dao.dart';
 import 'package:jahat/services/database/setting_dao.dart';
 import 'package:jahat/services/database/user_dao.dart';
 import 'package:flutter/foundation.dart';
@@ -35,7 +38,10 @@ class DatabaseService {
   late final ExamResultDao examResultDao;
   late final OrderDao orderDao;
   late final PaymentDao paymentDao;
-late final CacheDao cacheDao;
+  late final CacheDao cacheDao;
+  late final RoadmapDao roadmapDao;
+  late final ChatDao chatDao;
+  late final GamificationDao gamificationDao;
 
   /// Returns the database instance, initializing it if necessary.
   Future<Database> get database async {
@@ -61,7 +67,8 @@ late final CacheDao cacheDao;
 
     final db = await openDatabase(
       path,
-      version: 8, // Updated to version 8 to include cached responses
+      version:
+          9, // Incremented to version 9 for roadmap, chat, and gamification DAOs
       onConfigure: (db) async {
         if (!kIsWeb) {
           await db.execute('PRAGMA foreign_keys = ON');
@@ -69,9 +76,17 @@ late final CacheDao cacheDao;
       },
       onCreate: (db, version) async {
         await Migrations.createTables(db);
+        await RoadmapDao.createTables(db);
+        await ChatDao.createTables(db);
+        await GamificationDao.createTables(db);
       },
       onUpgrade: (db, oldVersion, newVersion) async {
         await Migrations.run(db, oldVersion, newVersion);
+        if (oldVersion < 9) {
+          await RoadmapDao.createTables(db);
+          await ChatDao.createTables(db);
+          await GamificationDao.createTables(db);
+        }
       },
     );
 
@@ -88,6 +103,9 @@ late final CacheDao cacheDao;
     examResultDao = ExamResultDao(db);
     orderDao = OrderDao(db);
     paymentDao = PaymentDao(db);
-cacheDao = CacheDao(db);
+    cacheDao = CacheDao(db);
+    roadmapDao = RoadmapDao(db);
+    chatDao = ChatDao(db);
+    gamificationDao = GamificationDao(db);
   }
 }

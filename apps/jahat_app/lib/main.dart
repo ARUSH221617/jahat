@@ -205,10 +205,15 @@ class StartupDependencies {
   factory StartupDependencies.production() {
     return StartupDependencies(
       loadEnv: () async {
-        await dotenv.load(fileName: '.env');
+        try {
+          await dotenv.load(fileName: '.env');
+        } catch (_) {
+          // Fallback to built-in environment defaults
+        }
       },
       initializeXorCipher: () async {
-        XorCipher(Env.get("XOR_CIPHER_KEY"));
+        final key = Env.get("XOR_CIPHER_KEY");
+        XorCipher(key);
       },
       initializeNotifications: () async {
         await NotificationService().initialize();

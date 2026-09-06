@@ -1,37 +1,40 @@
-import 'package:jahat/pages/agent/chat.dart';
-import 'package:jahat/pages/agent/voice_chat.dart';
-import 'package:jahat/pages/exams.dart';
-import 'package:jahat/pages/exam/exam_page.dart';
-import 'package:jahat/pages/learn/overview.dart';
-import 'package:jahat/pages/notifications.dart';
-import 'package:jahat/pages/reports.dart';
-import 'package:jahat/pages/student/settings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
-import 'package:jahat/pages/student/profile.dart';
-import 'package:jahat/pages/welcome.dart';
-import 'package:jahat/pages/login.dart';
+import 'package:jahat/pages/chat/chat_list_page.dart';
+import 'package:jahat/pages/chat/chat_room_page.dart';
 import 'package:jahat/pages/dashboard.dart';
+import 'package:jahat/pages/exam/boss_battle_screen.dart';
+import 'package:jahat/pages/exam/exam_page.dart';
+import 'package:jahat/pages/exam/exam_result_report_page.dart';
+import 'package:jahat/pages/exams.dart';
+import 'package:jahat/pages/gamification/leaderboard_page.dart';
+import 'package:jahat/pages/gamification/pet_sanctuary_page.dart';
+import 'package:jahat/pages/gamification/skill_tree_page.dart';
+import 'package:jahat/pages/login.dart';
+import 'package:jahat/pages/notifications.dart';
+import 'package:jahat/pages/player/interactive_player_page.dart';
+import 'package:jahat/pages/reports.dart';
+import 'package:jahat/pages/roadmap/roadmap_page.dart';
+import 'package:jahat/pages/student/profile.dart';
+import 'package:jahat/pages/student/settings.dart';
+import 'package:jahat/pages/welcome.dart';
 
 /// A global key for the root navigator.
 final rootNavigatorKey = GlobalKey<NavigatorState>();
 
-/// A helper function to build pages with a custom slide transition.
-///
-/// - [child]: The widget to be displayed as the page.
-///
-/// Returns a [CustomTransitionPage] with a slide transition from left to right.
+/// A helper function to build pages with a custom slide transition tailored for RTL.
 CustomTransitionPage _buildPage(Widget child) {
   return CustomTransitionPage(
     child: child,
     transitionsBuilder: (context, animation, secondaryAnimation, child) {
       return SlideTransition(
         position: Tween<Offset>(
-          begin: const Offset(-1.0, 0.0), // Slide from left (RTL)
+          begin: const Offset(-1.0, 0.0), // Slide from start (RTL)
           end: Offset.zero,
-        ).animate(animation),
-        child: child,
+        ).animate(
+            CurvedAnimation(parent: animation, curve: Curves.easeOutCubic)),
+        child: FadeTransition(opacity: animation, child: child),
       );
     },
   );
@@ -39,7 +42,6 @@ CustomTransitionPage _buildPage(Widget child) {
 
 /// A custom dialog widget to confirm if the user wants to exit the application.
 class ExitConfirmationDialog extends StatefulWidget {
-  /// Creates an [ExitConfirmationDialog].
   const ExitConfirmationDialog({super.key});
 
   @override
@@ -56,12 +58,12 @@ class _ExitConfirmationDialogState extends State<ExitConfirmationDialog>
   void initState() {
     super.initState();
     _controller = AnimationController(
-      duration: const Duration(milliseconds: 300),
+      duration: const Duration(milliseconds: 250),
       vsync: this,
     );
     _scaleAnimation = CurvedAnimation(
       parent: _controller,
-      curve: Curves.elasticOut,
+      curve: Curves.easeOutBack,
     );
     _fadeAnimation = CurvedAnimation(parent: _controller, curve: Curves.easeIn);
     _controller.forward();
@@ -86,178 +88,57 @@ class _ExitConfirmationDialogState extends State<ExitConfirmationDialog>
           elevation: 16,
           backgroundColor: Colors.transparent,
           child: Container(
-            constraints: const BoxConstraints(maxWidth: 380),
+            constraints: const BoxConstraints(maxWidth: 360),
             decoration: BoxDecoration(
-              color: isDark ? Colors.grey[900] : Colors.white,
-              borderRadius: BorderRadius.circular(28),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.1),
-                  blurRadius: 20,
-                  offset: const Offset(0, 10),
-                ),
-              ],
+              color: isDark ? const Color(0xFF1E293B) : Colors.white,
+              borderRadius: BorderRadius.circular(20),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                // Icon and Title Section
-                Container(
-                  padding: const EdgeInsets.only(top: 32, bottom: 20),
-                  child: Column(
-                    children: [
-                      // Animated Icon
-                      TweenAnimationBuilder<double>(
-                        tween: Tween(begin: 0, end: 1),
-                        duration: const Duration(milliseconds: 600),
-                        builder: (context, value, child) {
-                          return Transform.scale(
-                            scale: value,
-                            child: Container(
-                              width: 72,
-                              height: 72,
-                              decoration: BoxDecoration(
-                                color: Colors.red.withValues(alpha: 0.1),
-                                shape: BoxShape.circle,
-                              ),
-                              child: Icon(
-                                Icons.logout_rounded,
-                                size: 36,
-                                color: Colors.red[400],
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                      const SizedBox(height: 20),
-                      // Title
-                      Text(
-                        'خروج از برنامه',
-                        style: TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.bold,
-                          color: isDark ? Colors.white : Colors.grey[900],
-                        ),
-                      ),
-                    ],
+                const SizedBox(height: 28),
+                const Icon(Icons.logout_rounded,
+                    size: 48, color: Colors.redAccent),
+                const SizedBox(height: 16),
+                const Text(
+                  'خروج از برنامه',
+                  style: TextStyle(
+                    fontFamily: 'IRANYekan',
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
                   ),
                 ),
-
-                // Content
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                const SizedBox(height: 12),
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 24),
                   child: Text(
                     'آیا مطمئن هستید که می‌خواهید از برنامه خارج شوید؟',
                     textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 16,
-                      height: 1.5,
-                      color: isDark ? Colors.grey[400] : Colors.grey[600],
-                    ),
+                    style: TextStyle(fontFamily: 'IRANSans', fontSize: 14),
                   ),
                 ),
-
-                const SizedBox(height: 32),
-
-                // Action Buttons
+                const SizedBox(height: 28),
                 Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 20,
-                    vertical: 20,
-                  ),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
                   child: Row(
                     children: [
-                      // Stay Button
                       Expanded(
-                        child: Material(
-                          color: Colors.transparent,
-                          child: InkWell(
-                            onTap: () => Navigator.of(context).pop(false),
-                            borderRadius: BorderRadius.circular(16),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(vertical: 14),
-                              decoration: BoxDecoration(
-                                color:
-                                    theme.primaryColor.withValues(alpha: 0.1),
-                                borderRadius: BorderRadius.circular(16),
-                                border: Border.all(
-                                  color:
-                                      theme.primaryColor.withValues(alpha: 0.3),
-                                  width: 1.5,
-                                ),
-                              ),
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Icon(
-                                    Icons.arrow_back_rounded,
-                                    size: 20,
-                                    color: theme.primaryColor,
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    'ماندن',
-                                    style: TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w600,
-                                      color: theme.primaryColor,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
+                        child: OutlinedButton(
+                          onPressed: () => Navigator.of(context).pop(false),
+                          child: const Text('ماندن'),
                         ),
                       ),
                       const SizedBox(width: 12),
-                      // Exit Button
                       Expanded(
-                        child: Material(
-                          color: Colors.transparent,
-                          child: InkWell(
-                            onTap: () {
-                              HapticFeedback.lightImpact();
-                              Navigator.of(context).pop(true);
-                            },
-                            borderRadius: BorderRadius.circular(16),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(vertical: 14),
-                              decoration: BoxDecoration(
-                                gradient: LinearGradient(
-                                  colors: [Colors.red[400]!, Colors.red[600]!],
-                                  begin: Alignment.topLeft,
-                                  end: Alignment.bottomRight,
-                                ),
-                                borderRadius: BorderRadius.circular(16),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.red.withValues(alpha: 0.3),
-                                    blurRadius: 8,
-                                    offset: const Offset(0, 4),
-                                  ),
-                                ],
-                              ),
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: const [
-                                  Icon(
-                                    Icons.exit_to_app_rounded,
-                                    size: 20,
-                                    color: Colors.white,
-                                  ),
-                                  SizedBox(width: 8),
-                                  Text(
-                                    'خروج',
-                                    style: TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w600,
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
+                        child: ElevatedButton(
+                          onPressed: () {
+                            HapticFeedback.lightImpact();
+                            Navigator.of(context).pop(true);
+                          },
+                          style: ElevatedButton.styleFrom(
+                              backgroundColor: Colors.redAccent),
+                          child: const Text('خروج'),
                         ),
                       ),
                     ],
@@ -272,10 +153,8 @@ class _ExitConfirmationDialogState extends State<ExitConfirmationDialog>
   }
 }
 
-/// A stateful wrapper for the dashboard page to handle the back button press
-/// and show an exit confirmation dialog.
+/// A stateful wrapper for the dashboard page to handle the back button press.
 class DashboardPageWrapper extends StatefulWidget {
-  /// Creates a [DashboardPageWrapper].
   const DashboardPageWrapper({super.key});
 
   @override
@@ -289,19 +168,11 @@ class _DashboardPageWrapperState extends State<DashboardPageWrapper> {
       canPop: false,
       onPopInvokedWithResult: (didPop, result) async {
         if (didPop) return;
-
-        // Check if the widget is still mounted before using context
         if (!mounted) return;
 
         try {
-          // Use rootNavigatorKey context or verify context is valid
           final navigatorContext = rootNavigatorKey.currentContext ?? context;
-
-          // Verify Navigator exists in context tree
           if (!navigatorContext.mounted) return;
-
-          final navigator = Navigator.maybeOf(navigatorContext);
-          if (navigator == null) return;
 
           final shouldExit = await showGeneralDialog<bool>(
             context: navigatorContext,
@@ -312,17 +183,12 @@ class _DashboardPageWrapperState extends State<DashboardPageWrapper> {
             pageBuilder: (context, animation, secondaryAnimation) {
               return const ExitConfirmationDialog();
             },
-            transitionBuilder: (context, animation, secondaryAnimation, child) {
-              return FadeTransition(opacity: animation, child: child);
-            },
           );
 
           if (shouldExit == true && mounted) {
             SystemNavigator.pop();
           }
-        } catch (e) {
-          // Fallback: Just exit without dialog if there's an error
-          debugPrint('Error showing exit dialog: $e');
+        } catch (_) {
           SystemNavigator.pop();
         }
       },
@@ -331,24 +197,141 @@ class _DashboardPageWrapperState extends State<DashboardPageWrapper> {
   }
 }
 
-/// A list of all the routes in the application.
+/// Central GoRouter configuration matching the modern user flow.
 List<GoRoute> get routes => [
+      // Splash / Welcome
       GoRoute(
         path: '/',
         name: 'root',
         pageBuilder: (context, state) => _buildPage(const WelcomePage()),
       ),
+      // Login OTP
       GoRoute(
         path: '/login',
         name: 'login',
         pageBuilder: (context, state) => _buildPage(const LoginPage()),
       ),
+      // Dashboard with Gamification & Pet
       GoRoute(
         path: '/dashboard',
         name: 'dashboard',
         pageBuilder: (context, state) =>
             _buildPage(const DashboardPageWrapper()),
       ),
+
+      // Duolingo-style Roadmap
+      GoRoute(
+        path: '/roadmap',
+        name: 'roadmap',
+        pageBuilder: (context, state) => _buildPage(const RoadmapPage()),
+      ),
+      GoRoute(
+        path: '/roadmap/:courseId',
+        name: 'course-roadmap',
+        pageBuilder: (context, state) {
+          final courseId = state.pathParameters['courseId'];
+          return _buildPage(RoadmapPage(courseId: courseId));
+        },
+      ),
+      // Legacy Learn URL redirects to Roadmap
+      GoRoute(
+        path: '/learn',
+        name: 'learn',
+        pageBuilder: (context, state) => _buildPage(const RoadmapPage()),
+      ),
+
+      // Interactive Video Player with chapters & quizzes
+      GoRoute(
+        path: '/player/:lessonId',
+        name: 'interactive-player',
+        pageBuilder: (context, state) {
+          final lessonId = state.pathParameters['lessonId'] ?? '';
+          final extra = state.extra as Map<String, dynamic>?;
+          return _buildPage(
+            InteractivePlayerPage(
+              lessonId: lessonId,
+              startSeconds: extra?['startSeconds'] as int?,
+              endSeconds: extra?['endSeconds'] as int?,
+            ),
+          );
+        },
+      ),
+
+      // Telegram-style Multi-Channel Chat
+      GoRoute(
+        path: '/chat',
+        name: 'chat',
+        pageBuilder: (context, state) => _buildPage(const ChatListPage()),
+        routes: [
+          GoRoute(
+            path: ':roomId',
+            name: 'chat-room',
+            pageBuilder: (context, state) {
+              final roomId = state.pathParameters['roomId'] ?? '';
+              return _buildPage(ChatRoomPage(roomId: roomId));
+            },
+          ),
+        ],
+      ),
+
+      // Exams & Boss Battle Arena
+      GoRoute(
+        path: '/exams',
+        name: 'exams',
+        pageBuilder: (context, state) => _buildPage(const ExamsPage()),
+      ),
+      GoRoute(
+        path: '/exam/boss/:examId',
+        name: 'exam-boss',
+        pageBuilder: (context, state) {
+          final examId = state.pathParameters['examId'] ?? '';
+          return _buildPage(BossBattleScreen(examId: examId));
+        },
+      ),
+      GoRoute(
+        path: '/exam/result/:submissionId',
+        name: 'exam-result-report',
+        pageBuilder: (context, state) {
+          final subId = state.pathParameters['submissionId'] ?? '';
+          return _buildPage(ExamResultReportPage(submissionId: subId));
+        },
+      ),
+      GoRoute(
+        path: '/exam/:examId',
+        name: 'exam-detail',
+        pageBuilder: (context, state) {
+          final examIdRaw = state.pathParameters['examId'];
+          final examId = int.tryParse(examIdRaw ?? '');
+          if (examId == null) {
+            return _buildPage(const NotificationsPage());
+          }
+          return _buildPage(ExamPage(examId: examId));
+        },
+      ),
+
+      // Gamification Hub (Skill Tree, Leaderboard, Pet Sanctuary)
+      GoRoute(
+        path: '/gamification',
+        name: 'gamification',
+        pageBuilder: (context, state) => _buildPage(const SkillTreePage()),
+      ),
+      GoRoute(
+        path: '/gamification/skill-tree',
+        name: 'skill-tree',
+        pageBuilder: (context, state) => _buildPage(const SkillTreePage()),
+      ),
+      GoRoute(
+        path: '/gamification/leaderboard',
+        name: 'leaderboard',
+        pageBuilder: (context, state) => _buildPage(const LeaderboardPage()),
+      ),
+      GoRoute(
+        path: '/gamification/pet',
+        name: 'pet-sanctuary',
+        pageBuilder: (context, state) => _buildPage(const PetSanctuaryPage()),
+      ),
+
+      // Profile & Settings
       GoRoute(
         path: '/profile',
         name: 'profile',
@@ -363,40 +346,6 @@ List<GoRoute> get routes => [
         path: '/notifications',
         name: 'notifications',
         pageBuilder: (context, state) => _buildPage(const NotificationsPage()),
-      ),
-      GoRoute(
-          path: '/chat',
-          name: 'chat',
-          pageBuilder: (context, state) => _buildPage(const ChatWithAIPage()),
-          routes: [
-            GoRoute(
-              path: '/voice',
-              name: 'voice-chat',
-              pageBuilder: (context, state) =>
-                  _buildPage(const VoiceChatPage()),
-            ),
-          ]),
-      GoRoute(
-        path: '/learn',
-        name: 'learn',
-        pageBuilder: (context, state) => _buildPage(const LearnOverviewPage()),
-      ),
-      GoRoute(
-        path: '/exams',
-        name: 'exams',
-        pageBuilder: (context, state) => _buildPage(const ExamsPage()),
-      ),
-      GoRoute(
-        path: '/exam/:examId',
-        name: 'exam-detail',
-        pageBuilder: (context, state) {
-          final examIdRaw = state.pathParameters['examId'];
-          final examId = int.tryParse(examIdRaw ?? '');
-          if (examId == null) {
-            return _buildPage(const NotificationsPage());
-          }
-          return _buildPage(ExamPage(examId: examId));
-        },
       ),
       GoRoute(
         path: '/reports',

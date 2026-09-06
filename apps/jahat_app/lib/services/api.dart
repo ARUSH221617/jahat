@@ -15,14 +15,64 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:jahat/models/agent_event.dart';
 import 'dart:typed_data';
 
+// Export all modern API clients and endpoints
+export 'api/api_endpoints.dart';
+export 'api/core_api_client.dart';
+export 'api/auth_api.dart';
+export 'api/users_api.dart';
+export 'api/courses_api.dart';
+export 'api/roadmap_api.dart';
+export 'api/exams_api.dart';
+export 'api/ai_api.dart';
+export 'api/media_api.dart';
+export 'api/orders_api.dart';
+export 'api/certificates_api.dart';
+export 'api/comments_api.dart';
+export 'api/analytics_api.dart';
+export 'api/settings_api.dart';
+export 'api/notifications_api.dart';
+export 'api/health_api.dart';
+
+import 'api/core_api_client.dart';
+import 'api/auth_api.dart';
+import 'api/users_api.dart';
+import 'api/courses_api.dart';
+import 'api/roadmap_api.dart';
+import 'api/exams_api.dart';
+import 'api/ai_api.dart';
+import 'api/media_api.dart';
+import 'api/orders_api.dart';
+import 'api/certificates_api.dart';
+import 'api/comments_api.dart';
+import 'api/analytics_api.dart';
+import 'api/settings_api.dart';
+import 'api/notifications_api.dart';
+import 'api/health_api.dart';
+
 final apiServiceProvider = Provider<ApiService>((ref) {
   return ApiService(ref: ref);
 });
 
-/// A service class for handling API requests related to authentication.
+/// Central service facade providing access to Core API, AI Service, and legacy compatibility.
 class ApiService {
   final Dio _dio;
   final CacheService _cacheService;
+
+  late final CoreApiClient coreClient;
+  late final AuthApi auth;
+  late final UsersApi users;
+  late final CoursesApi coursesApi;
+  late final RoadmapApi roadmap;
+  late final ExamsApi examsApi;
+  late final AiApi aiApi;
+  late final MediaApi media;
+  late final OrdersApi ordersApi;
+  late final CertificatesApi certificates;
+  late final CommentsApi comments;
+  late final AnalyticsApi analytics;
+  late final SettingsApi settings;
+  late final NotificationsApi notificationsApi;
+  late final HealthApi health;
 
   CacheService get cacheService => _cacheService;
   final Map<String, Future<void>> _cacheRefreshes = {};
@@ -30,7 +80,7 @@ class ApiService {
   /// Base URL for all API endpoints.
   static final String apiBaseUrl = Env.get(
     'API_BASE_URL',
-    defaultValue: 'http://localhost:8080',
+    defaultValue: 'http://localhost:3001',
   );
   static final String apiPrefix = Env.get('API_PREFIX', defaultValue: 'api');
   static final String apiVersion = Env.get(
@@ -39,82 +89,82 @@ class ApiService {
   );
   static final String baseUrl = '$apiBaseUrl/$apiPrefix/$apiVersion/';
 
-  /// Endpoint
+  /// Endpoint map aligned with Core API
   static const Map<String, String> endpoints = {
     // Auth
-    'register': '/auth/register',
-    'request-otp': '/auth/request-otp',
+    'register': '/auth/send-otp',
+    'request-otp': '/auth/send-otp',
     'verify-otp': '/auth/verify-otp',
-    'verify-token': '/auth/verify',
-    'exchange-token': '/auth/exchange-token',
+    'verify-token': '/auth/session',
+    'exchange-token': '/auth/verify-otp',
     // Notifications
     'notifications': '/notifications',
-    'mark-notification-read': '/notifications/{id}',
-    'mark-all-notifications-read': '/notifications',
+    'mark-notification-read': '/notifications/{id}/read',
+    'mark-all-notifications-read': '/notifications/read-all',
     // Users
-    'users': '/api/users',
-    'userById': '/api/users/', // append {id}
+    'users': '/users',
+    'userById': '/users/',
     'userMe': '/users/me',
     'userMeUpdate': '/users/me',
-    'userAvatar': '/users/me/avatar', // Added for avatar
-    'userStats': '/users/me/stats',
-    'userProgress': '/users/me/progress',
-    'userGrades': '/users/me/grades',
-    'userActivity': '/users/me/activity',
-    'userSchedule': '/users/me/schedule',
-    'userAnalyticsHistory': '/users/me/analytics/history',
+    'userAvatar': '/users/me',
+    'userStats': '/analytics/dashboard',
+    'userProgress': '/analytics/dashboard',
+    'userGrades': '/users/me',
+    'userActivity': '/users/me',
+    'userSchedule': '/users/me',
+    'userAnalyticsHistory': '/analytics/dashboard',
     // Exams & Quizzes
     'exams': '/exams',
-    'quizzes': '/quizzes',
+    'quizzes': '/exams',
     // Contact
-    'contact': '/api/contact',
+    'contact': '/comments',
     // Orders
-    'orders': '/api/orders',
-    'myOrders': '/api/my-orders',
-    'orderById': '/api/orders/', // append {orderid}
+    'orders': '/orders',
+    'myOrders': '/orders',
+    'orderById': '/orders/',
     // Payments
-    'paymentRequest': '/payment/request',
-    'paymentsUploadReceipt': '/api/payments/upload-receipt',
-    'paymentsInvoice': '/api/payments/', // append {orderId}/invoice
+    'paymentRequest': '/settings/payment/zarinpal/verify',
+    'paymentsUploadReceipt': '/media/upload-url',
+    'paymentsInvoice': '/orders/',
     // Documents
     'documents': '/documents',
     'documentsMe': '/documents/me',
     // Get Started Survey
-    'getStartedSurvey': '/get-started-survey',
+    'getStartedSurvey': '/users/me',
     // Courses
     'courses': '/courses',
-    'courseById': '/courses/', // append {id}
-    'courseEnroll': '/courses/', // append {id}/enroll
+    'courseById': '/courses/',
+    'courseEnroll': '/courses/',
     // Learning progress
-    'learningCourseProgress': '/learning/courses/{courseId}/progress',
-    'learningOverview': '/learning/me/overview',
-    'learningLessonStart': '/learning/lessons/{lessonId}/start',
-    'learningLessonComplete': '/learning/lessons/{lessonId}/complete',
-    'learningQuizAttempts': '/learning/quizzes/{quizId}/attempts',
-    'learningLatestQuizAttempt': '/learning/quizzes/{quizId}/attempts/latest',
+    'learningCourseProgress': '/analytics/progress/course/{courseId}',
+    'learningOverview': '/analytics/dashboard',
+    'learningLessonStart': '/analytics/progress/lesson',
+    'learningLessonComplete': '/analytics/progress/lesson',
+    'learningQuizAttempts': '/exams',
+    'learningLatestQuizAttempt': '/exams',
     // Lessons
-    'course_sections': '/courses/{courseId}/sections',
-    'lessons': '/lessons',
-    'lessonById': '/lessons/', // append {id}
-    'lessonByCourse': '/lessons/course/', // append {courseId}
+    'course_sections': '/courses/{courseId}',
+    'lessons': '/courses',
+    'lessonById': '/courses/',
+    'lessonByCourse': '/courses/',
     // AI
-    'aiConversation': '/ai/conversation',
-    'aiChatIndex': '/ai/chat',
-    'aiChatStore': '/ai/chat',
-    'aiChatShow': '/ai/chat/', // append {chat_id}
-    'aiChatUpdate': '/ai/chat/', // append {chat_id}
-    'aiChatDelete': '/ai/chat/', // append {chat_id}
-    'aiImageGenerate': '/ai/image/generate',
-    'aiImageEdit': '/ai/image/edit',
-    'aiAudioGenerate': '/ai/audio/generate',
-    'aiAudioTranscribe': '/ai/audio/transcribe',
-    'aiPlacementTest': '/ai/placement-test',
+    'aiConversation': '/chat/stream',
+    'aiChatIndex': '/chat/stream',
+    'aiChatStore': '/chat/stream',
+    'aiChatShow': '/chat/stream',
+    'aiChatUpdate': '/chat/stream',
+    'aiChatDelete': '/chat/stream',
+    'aiImageGenerate': '/quiz/generate',
+    'aiImageEdit': '/quiz/generate',
+    'aiAudioGenerate': '/chat/stream',
+    'aiAudioTranscribe': '/chat/stream',
+    'aiPlacementTest': '/quiz/generate',
     // Config
-    'config': '/config',
+    'config': '/settings/public',
   };
 
-  static const String _learningCoursesPrefix = '/learning/courses/';
-  static const String _learningQuizzesPrefix = '/learning/quizzes/';
+  static const String _learningCoursesPrefix = '/analytics/progress/course/';
+  static const String _learningQuizzesPrefix = '/exams/';
 
   /// Default headers for API requests.
   static const Map<String, String> defaultHeaders = {
@@ -122,10 +172,9 @@ class ApiService {
   };
 
   /// Constructor for ApiService.
-  ///
-  /// Initializes the Dio client with base options.
   ApiService({required Ref ref, Dio? dio, CacheService? cacheService})
-      : _dio = dio ??
+      : _cacheService = cacheService ?? CacheService(),
+        _dio = dio ??
             Dio(
               BaseOptions(
                 baseUrl: baseUrl,
@@ -133,13 +182,34 @@ class ApiService {
                 connectTimeout: const Duration(seconds: 30),
                 receiveTimeout: const Duration(seconds: 60),
               ),
-            ),
-        _cacheService = cacheService ?? CacheService() {
+            ) {
+    coreClient = CoreApiClient(
+      customCoreDio: _dio,
+      customCacheService: _cacheService,
+      onUnauthorized: () {
+        ref.read(authStateProvider).logout();
+      },
+    );
+    auth = AuthApi(coreClient);
+    users = UsersApi(coreClient);
+    coursesApi = CoursesApi(coreClient);
+    roadmap = RoadmapApi(coreClient);
+    examsApi = ExamsApi(coreClient);
+    aiApi = AiApi(coreClient);
+    media = MediaApi(coreClient);
+    ordersApi = OrdersApi(coreClient);
+    certificates = CertificatesApi(coreClient);
+    comments = CommentsApi(coreClient);
+    analytics = AnalyticsApi(coreClient);
+    settings = SettingsApi(coreClient);
+    notificationsApi = NotificationsApi(coreClient);
+    health = HealthApi(coreClient);
+
     _dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: (options, handler) async {
           final token = await AuthService.getToken();
-          if (token != null) {
+          if (token != null && token.isNotEmpty) {
             options.headers['Authorization'] = 'Bearer $token';
           }
           return handler.next(options);
@@ -157,14 +227,18 @@ class ApiService {
   /// Checks if the server is healthy.
   Future<bool> checkHealth() async {
     try {
+      final isHealthy = await health.checkHealth();
+      if (isHealthy) return true;
+    } catch (_) {}
+
+    try {
       await _fetchJson(
         endpoints['config']!,
         errorMessage: 'Failed to get config',
       );
       return true;
     } on ApiException catch (e) {
-      // 401 means server is reachable but we are unauthorized. This counts as healthy.
-      if (e.statusCode == 401) {
+      if (e.statusCode == 401 || e.statusCode == 200) {
         return true;
       }
       return false;
@@ -225,7 +299,6 @@ class ApiService {
         statusCode: response.statusCode,
       );
     } on DioException catch (e) {
-
       throw ApiException.fromDioError(e, 'خطا در دریافت تصویر');
     }
   }
@@ -249,7 +322,7 @@ class ApiService {
     try {
       final response = await _dio.post(
         endpoints['request-otp']!,
-        data: {'mobile': mobile},
+        data: {'mobile': mobile, 'flow': 'login'},
       );
       return _handleResponse(response);
     } on DioException catch (e) {
@@ -262,9 +335,17 @@ class ApiService {
     try {
       final response = await _dio.post(
         endpoints['verify-otp']!,
-        data: {'mobile': mobile, 'otp': otp},
+        data: {'mobile': mobile, 'code': otp, 'otp': otp},
       );
-      return _handleResponse(response);
+      final handled = _handleResponse(response);
+      final token = handled['sessionToken'] ??
+          handled['token'] ??
+          handled['exchange_token'];
+      return {
+        ...handled,
+        if (token != null) 'token': token,
+        if (token != null) 'sessionToken': token,
+      };
     } on DioException catch (e) {
       throw ApiException.fromDioError(e, 'OTP verification failed');
     }
@@ -318,7 +399,15 @@ class ApiService {
       endpoints['userMe']!,
       errorMessage: 'Failed to get user profile',
     );
-    return _expectMap(data, 'user profile');
+    final map = _expectMap(data, 'user profile');
+    if (map['user'] is Map<String, dynamic>) {
+      final userObj = map['user'] as Map<String, dynamic>;
+      return {
+        ...userObj,
+        'user': userObj,
+      };
+    }
+    return map;
   }
 
   /// Updates the current user's profile.
@@ -1641,6 +1730,27 @@ class ApiService {
   List<dynamic> _expectList(dynamic data, String context) {
     if (data is List) {
       return data;
+    }
+    if (data is Map) {
+      for (final key in [
+        'items',
+        'courses',
+        'notifications',
+        'exams',
+        'users',
+        'lessons',
+        'submissions',
+        'certificates',
+        'comments',
+        'data',
+        'history',
+        'devices',
+        'quizzes'
+      ]) {
+        if (data[key] is List) {
+          return data[key] as List<dynamic>;
+        }
+      }
     }
     throw FormatException('Unexpected response format for $context');
   }

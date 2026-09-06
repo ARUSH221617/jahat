@@ -1,18 +1,28 @@
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 
-/// A utility class for accessing environment variables.
+/// A utility class for accessing environment variables with safe fallbacks.
 class Env {
-  // Priority: --dart-define > .env file > default
+  static const Map<String, String> _defaults = {
+    'XOR_CIPHER_KEY': 'jahat_secure_storage_xor_key_32c',
+    'API_BASE_URL': 'http://localhost:3001',
+    'AI_BASE_URL': 'http://localhost:3002',
+    'API_PREFIX': 'api',
+    'CURRENT_API_VERSION': 'v1',
+  };
+
   /// Returns the value of the environment variable with the given [key].
   ///
-  /// If the environment variable is not found, [defaultValue] is returned.
-  static String get(String key, {String defaultValue = ''}) {
-    // For dart-define values during build time, only use String.fromEnvironment in constants
-    // We'll use a map approach to simulate dart-define values if needed
+  /// If the environment variable is not found or empty, [defaultValue] or safe default is returned.
+  static String get(String key, {String? defaultValue}) {
+    final fallback = defaultValue ?? _defaults[key] ?? '';
     try {
-      return dotenv.env[key] ?? defaultValue;
-    } on NotInitializedError {
-      return defaultValue;
+      final val = dotenv.env[key];
+      if (val != null && val.trim().isNotEmpty) {
+        return val.trim();
+      }
+      return fallback;
+    } catch (_) {
+      return fallback;
     }
   }
 }

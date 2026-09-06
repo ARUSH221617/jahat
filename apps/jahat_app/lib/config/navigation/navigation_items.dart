@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 
 /// Represents a single item in the main navigation, such as a bottom navigation bar item.
-///
-/// Each [NavigationItem] has an [icon], a [routePath] for navigation, and an optional [label].
 class NavigationItem {
   final IconData icon;
   final String routePath;
@@ -17,27 +15,41 @@ class NavigationItem {
   });
 }
 
-/// List of navigation items for the main bottom navigation bar.
+/// List of navigation items for the main bottom navigation bar in Jahat App.
 const List<NavigationItem> bottomNavigationItems = [
   NavigationItem(
-    icon: Icons.home_filled,
+    icon: Icons.home_rounded,
     routePath: '/dashboard',
-    label: 'Dashboard',
-  ), // Index 0
+    label: 'خانه',
+    childRoutes: ['/dashboard'],
+  ),
   NavigationItem(
-    icon: Icons.school_outlined,
-    routePath: '/learn',
-    label: 'Learn',
-  ), // Index 1
+    icon: Icons.map_rounded,
+    routePath: '/roadmap',
+    label: 'نقشه راه',
+    childRoutes: ['/roadmap', '/learn'],
+  ),
   NavigationItem(
-    icon: Icons.chat_bubble_outline,
+    icon: Icons.forum_rounded,
     routePath: '/chat',
-    label: 'Chat',
-  ), // Index 2
+    label: 'گفتگو',
+    childRoutes: ['/chat', '/chat/'],
+  ),
   NavigationItem(
-    icon: Icons.person_outline,
+    icon: Icons.auto_awesome_rounded,
+    routePath: '/gamification',
+    label: 'مهارت‌ها',
+    childRoutes: [
+      '/gamification',
+      '/gamification/skill-tree',
+      '/gamification/leaderboard',
+      '/gamification/pet'
+    ],
+  ),
+  NavigationItem(
+    icon: Icons.person_rounded,
     routePath: '/profile',
-    label: 'Profile',
-    
-  ), // Index 3
+    label: 'پروفایل',
+    childRoutes: ['/profile', '/settings'],
+  ),
 ];

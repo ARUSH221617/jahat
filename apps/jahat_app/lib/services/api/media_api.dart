@@ -1,0 +1,84 @@
+import 'dart:typed_data';
+import 'package:dio/dio.dart';
+import 'package:jahat/models/media/media_asset_model.dart';
+import 'api_endpoints.dart';
+import 'core_api_client.dart';
+
+class MediaApi {
+  final CoreApiClient _client;
+  MediaApi(this._client);
+
+  /// Requests a secure presigned S3 upload URL.
+  Future<Map<String, dynamic>> getUploadUrl({
+    required String filename,
+    required String contentType,
+    String folder = 'uploads',
+    bool isPublic = true,
+  }) async {
+    final response = await _client.post(
+      ApiEndpoints.mediaUploadUrl,
+      data: {
+        'filename': filename,
+        'contentType': contentType,
+        'folder': folder,
+        'isPublic': isPublic,
+      },
+    );
+    return response as Map<String, dynamic>;
+  }
+
+  /// Directly uploads file bytes to the presigned storage URL.
+  Future<bool> uploadBytesToPresignedUrl({
+    required String uploadUrl,
+    required Uint8List fileBytes,
+    required String contentType,
+    void Function(int sent, int total)? onProgress,
+  }) async {
+    final standaloneDio = Dio();
+    final response = await standaloneDio.put(
+      uploadUrl,
+      data: Stream.fromIterable([fileBytes]),
+      options: Options(
+        headers: {
+          'Content-Type': contentType,
+          'Content-Length': fileBytes.length.toString(),
+        },
+      ),
+      onSendProgress: onProgress,
+    );
+    return response.statusCode == 200 || response.statusCode == 201;
+  }
+
+  /// Retrieves list of user or institute media assets.
+  Future<List<MediaAssetModel>> getAssets(
+      {String? folder, int page = 1, int limit = 20}) async {
+    final response = await _client.get(
+      ApiEndpoints.mediaAssets,
+      queryParameters: {
+        'page': page,
+        'limit': limit,
+        if (folder != null) 'folder': folder,
+      },
+    );
+    List items = [];
+    if (response is Map && response['assets'] is List) {
+      items = response['assets'];
+    } else if (response is List) {
+      items = response;
+    }
+    return items
+        .map((a) => MediaAssetModel.fromJson(a as Map<String, dynamic>))
+        .toList();
+  }
+
+  /// Retrieves detailed information for a single media asset.
+  Future<MediaAssetModel> getAsset(String id) async {
+    final response = await _client.get(ApiEndpoints.mediaAsset(id));
+    final data =
+        response is Map<String, dynamic> ? response : <String, dynamic>{};
+    final assetMap = data['asset'] is Map<String, dynamic>
+        ? data['asset'] as Map<String, dynamic>
+        : data;
+    return MediaAssetModel.fromJson(assetMap);
+  }
+}
