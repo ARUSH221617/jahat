@@ -13,7 +13,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Send OTP to mobile */
+        /**
+         * Send OTP code to mobile
+         * @description Generates and dispatches a short-lived 5-digit verification code via SMS (Melipayamak or Bale) to the specified Iranian mobile number.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -23,20 +26,36 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": {
-                        mobile: string;
-                        /** @enum {string} */
-                        flow?: "login" | "register";
-                    };
+                    "application/json": components["schemas"]["SendOtpRequest"];
                 };
             };
             responses: {
-                /** @description Default Response */
+                /** @description OTP code successfully generated and dispatched */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["SendOtpResponse"];
+                    };
+                };
+                /** @description Bad Request - Validation failure or malformed payload */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Internal Server Error - Unexpected server exception */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
                 };
             };
         };
@@ -55,7 +74,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Verify OTP and issue JWT session token */
+        /**
+         * Verify OTP code and issue JWT session token
+         * @description Validates the submitted OTP against the database/cache. On success, registers a trusted device session, sets an HTTP-only cookie, and returns a signed JWT bearer token.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -65,20 +87,36 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": {
-                        mobile: string;
-                        code: number;
-                        fingerprint?: string;
-                    };
+                    "application/json": components["schemas"]["VerifyOtpRequest"];
                 };
             };
             responses: {
-                /** @description Default Response */
+                /** @description Authentication successful; session token issued */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["VerifyOtpResponse"];
+                    };
+                };
+                /** @description Bad Request - Validation failure or malformed payload */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Internal Server Error - Unexpected server exception */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
                 };
             };
         };
@@ -97,7 +135,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Logout user and revoke session */
+        /**
+         * Logout user and revoke active session
+         * @description Invalidates the current session token in Redis and removes the authentication cookie.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -107,12 +148,23 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Default Response */
+                /** @description Session revoked successfully */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["SuccessResponse"];
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
                 };
             };
         };
@@ -129,7 +181,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get active user session profile */
+        /**
+         * Get active user session profile
+         * @description Returns the identity and role payload extracted from the validated JWT bearer token.
+         */
         get: {
             parameters: {
                 query?: never;
@@ -139,12 +194,23 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Default Response */
+                /** @description Active session payload returned */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["SessionResponse"];
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
                 };
             };
         };
@@ -163,7 +229,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get current user full profile */
+        /**
+         * Get current user full profile
+         * @description Retrieves complete profile data including earned certificates, course enrollments, and recent orders for the authenticated user.
+         */
         get: {
             parameters: {
                 query?: never;
@@ -173,12 +242,34 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Default Response */
+                /** @description Full user profile information */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": {
+                            user: components["schemas"]["UserProfile"];
+                        };
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Not Found - The requested resource was not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
                 };
             };
         };
@@ -187,7 +278,10 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Update current user profile info */
+        /**
+         * Update current user profile info
+         * @description Updates display name and avatar URL for the current user.
+         */
         patch: {
             parameters: {
                 query?: never;
@@ -197,39 +291,65 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": {
-                        name?: string;
-                        avatar?: string;
-                    };
+                    "application/json": components["schemas"]["UpdateProfileRequest"];
                 };
             };
             responses: {
-                /** @description Default Response */
+                /** @description Updated profile returned */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": {
+                            user: components["schemas"]["UserSummary"];
+                        };
+                    };
+                };
+                /** @description Bad Request - Validation failure or malformed payload */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
                 };
             };
         };
         trace?: never;
     };
-    "/api/v1/users/": {
+    "/api/v1/users": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Admin list all users with pagination and search */
+        /**
+         * Admin list all users with pagination and search
+         * @description Returns a paginated list of registered users with optional role filtering and full-text search by name or mobile number.
+         */
         get: {
             parameters: {
                 query?: {
+                    /** @description Page number */
                     page?: number;
+                    /** @description Items per page */
                     limit?: number;
+                    /** @description Search term for name or mobile */
                     search?: string;
-                    role?: string;
+                    /** @description Filter by user role */
+                    role?: components["schemas"]["UserRole"];
                 };
                 header?: never;
                 path?: never;
@@ -237,12 +357,32 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Default Response */
+                /** @description Paginated user records */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["UserListResponse"];
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Forbidden - User does not have sufficient role or permission */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
                 };
             };
         };
@@ -267,44 +407,138 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Admin update user role */
+        /**
+         * Admin update user role
+         * @description Assigns a new RBAC role to the specified user account.
+         */
         patch: {
             parameters: {
                 query?: never;
                 header?: never;
                 path: {
+                    /** @description User CUID */
                     id: string;
                 };
                 cookie?: never;
             };
             requestBody: {
                 content: {
-                    "application/json": {
-                        /** @enum {string} */
-                        role: "USER" | "WRITER" | "SUPER_WRITER" | "ADMIN" | "AGENT";
-                    };
+                    "application/json": components["schemas"]["UpdateUserRoleRequest"];
                 };
             };
             responses: {
-                /** @description Default Response */
+                /** @description Role updated successfully */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": {
+                            user: components["schemas"]["UserSummary"];
+                        };
+                    };
+                };
+                /** @description Bad Request - Validation failure or malformed payload */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Forbidden - User does not have sufficient role or permission */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Not Found - The requested resource was not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
                 };
             };
         };
         trace?: never;
     };
-    "/api/v1/courses/": {
+    "/api/v1/devices": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** List published courses */
+        /**
+         * List trusted devices & active sessions
+         * @description Returns all hardware device fingerprints and sessions registered for the authenticated account.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description List of registered device sessions */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            devices: components["schemas"]["DeviceSession"][];
+                        };
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List published courses with filters
+         * @description Returns catalog of courses available for enrollment with category and grade filtering.
+         */
         get: {
             parameters: {
                 query?: {
@@ -320,17 +554,22 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Default Response */
+                /** @description Paginated list of courses */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["CourseListResponse"];
+                    };
                 };
             };
         };
         put?: never;
-        /** Create course (Admin/SuperWriter) */
+        /**
+         * Create course (Admin / SuperWriter)
+         * @description Creates a new course entity and associated base product record.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -340,29 +579,47 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": {
-                        title: string;
-                        slug?: string;
-                        description: string;
-                        price: number;
-                        thumbnail?: string;
-                        duration: string;
-                        categoryId?: string;
-                        gradeId?: string;
-                        targetAudience?: string;
-                        videoUrl?: string;
-                        features?: Record<string, never>;
-                        gallery?: string[];
-                    };
+                    "application/json": components["schemas"]["CreateCourseRequest"];
                 };
             };
             responses: {
-                /** @description Default Response */
-                200: {
+                /** @description Course created successfully */
+                201: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": {
+                            course: components["schemas"]["CourseDetail"];
+                        };
+                    };
+                };
+                /** @description Bad Request - Validation failure or malformed payload */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Forbidden - User does not have sufficient role or permission */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
                 };
             };
         };
@@ -379,24 +636,39 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get course details with chapters and lessons */
+        /**
+         * Get course details with chapters and lessons
+         * @description Fetches detailed course syllabus, video chapters, previews, and instructor details by ID or URL slug.
+         */
         get: {
             parameters: {
                 query?: never;
                 header?: never;
                 path: {
+                    /** @description Course CUID or unique slug */
                     idOrSlug: string;
                 };
                 cookie?: never;
             };
             requestBody?: never;
             responses: {
-                /** @description Default Response */
+                /** @description Course details returned */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["CourseDetailResponse"];
+                    };
+                };
+                /** @description Not Found - The requested resource was not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
                 };
             };
         };
@@ -416,8 +688,80 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Update course info */
+        /**
+         * Update course info
+         * @description Modifies course metadata, pricing, description, and thumbnail.
+         */
         put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateCourseRequest"];
+                };
+            };
+            responses: {
+                /** @description Course updated successfully */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            course: components["schemas"]["CourseDetail"];
+                        };
+                    };
+                };
+                /** @description Bad Request - Validation failure or malformed payload */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Forbidden - User does not have sufficient role or permission */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Not Found - The requested resource was not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /**
+         * Delete course (Admin only)
+         * @description Permanently deletes the course and associated product structure.
+         */
+        delete: {
             parameters: {
                 query?: never;
                 header?: never;
@@ -428,17 +772,44 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Default Response */
+                /** @description Course deleted successfully */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["SuccessResponse"];
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Forbidden - User does not have sufficient role or permission */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Not Found - The requested resource was not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
                 };
             };
         };
-        post?: never;
-        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -453,7 +824,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Batch replace/update chapters and lessons for a course */
+        /**
+         * Batch replace/update chapters and lessons for a course
+         * @description Atomic batch replacement of course chapters and lessons with ordering and preview flags.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -463,14 +837,58 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CurriculumBatchRequest"];
+                };
+            };
             responses: {
-                /** @description Default Response */
+                /** @description Updated curriculum tree */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": {
+                            course: components["schemas"]["CourseDetail"];
+                        };
+                    };
+                };
+                /** @description Bad Request - Validation failure or malformed payload */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Forbidden - User does not have sufficient role or permission */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Not Found - The requested resource was not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
                 };
             };
         };
@@ -489,7 +907,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Enroll current user in course */
+        /**
+         * Enroll current user in course
+         * @description Enrolls student into the course. For free courses, grants instant access; for paid courses, creates an order in PENDING status.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -501,12 +922,1120 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Default Response */
+                /** @description Enrollment initiated or completed */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["EnrollResponse"];
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Not Found - The requested resource was not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/{courseId}/roadmap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get course visual roadmap with all nodes
+         * @description Returns the 2D canvas coordinates, unlock conditions, connected lessons, and boss battles for the course roadmap.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    courseId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Roadmap graph returned */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RoadmapResponse"];
+                    };
+                };
+                /** @description Not Found - The requested resource was not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Batch save or update course roadmap & nodes
+         * @description Atomically creates or replaces the entire visual roadmap node graph and canvas view state.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    courseId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["RoadmapBatchUpsertRequest"];
+                };
+            };
+            responses: {
+                /** @description Roadmap saved successfully */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RoadmapResponse"];
+                    };
+                };
+                /** @description Bad Request - Validation failure or malformed payload */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Forbidden - User does not have sufficient role or permission */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Not Found - The requested resource was not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/{courseId}/roadmap/auto-generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Auto-generate Duolingo-style roadmap graph from curriculum
+         * @description Automatically analyzes course chapters, lessons, and exams to build an optimized 2D learning path with gamified checkpoints and boss encounters.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    courseId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["RoadmapAutoGenerateRequest"];
+                };
+            };
+            responses: {
+                /** @description Auto-generated roadmap graph */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RoadmapResponse"];
+                    };
+                };
+                /** @description Bad Request - Validation failure or malformed payload */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Forbidden - User does not have sufficient role or permission */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Not Found - The requested resource was not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/{courseId}/roadmap/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish or unpublish roadmap for students
+         * @description Toggles public visibility of the course learning roadmap.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    courseId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["RoadmapPublishRequest"];
+                };
+            };
+            responses: {
+                /** @description Publish state updated */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @example true */
+                            success: boolean;
+                            /** @example true */
+                            isPublished: boolean;
+                        };
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Forbidden - User does not have sufficient role or permission */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Not Found - The requested resource was not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/{courseId}/roadmap/nodes/{nodeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update single roadmap node metadata and coordinates
+         * @description Updates node coordinates (positionX, positionY), XP rewards, title, or prerequisite links.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    courseId: string;
+                    nodeId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["RoadmapNodeInput"];
+                };
+            };
+            responses: {
+                /** @description Node updated successfully */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            node: components["schemas"]["RoadmapNode"];
+                        };
+                    };
+                };
+                /** @description Bad Request - Validation failure or malformed payload */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Forbidden - User does not have sufficient role or permission */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Not Found - The requested resource was not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /**
+         * Delete single roadmap node
+         * @description Removes node from canvas and re-links dependent nodes.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    courseId: string;
+                    nodeId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Node deleted successfully */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SuccessResponse"];
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Forbidden - User does not have sufficient role or permission */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Not Found - The requested resource was not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/{courseId}/roadmap/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get authenticated user roadmap progression
+         * @description Returns unlocked/completed states, star ratings, and XP scores for each node on the roadmap for the logged in student.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    courseId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Student roadmap progress payload */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            userRoadmap: components["schemas"]["UserRoadmapProgress"];
+                        };
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Not Found - The requested resource was not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/exams": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List assessments and boss battle exams
+         * @description Returns list of course exams filtered by difficulty, type, and course ID.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    courseId?: string;
+                    type?: components["schemas"]["ExamType"];
+                    difficulty?: components["schemas"]["ExamDifficulty"];
+                    page?: number;
+                    limit?: number;
+                    search?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Paginated exam list */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ExamListResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Create exam or boss battle encounter
+         * @description Creates an exam entity, rubric, question items, and optional boss battle metadata.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateExamRequest"];
+                };
+            };
+            responses: {
+                /** @description Exam created successfully */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            exam: components["schemas"]["ExamDetail"];
+                        };
+                    };
+                };
+                /** @description Bad Request - Validation failure or malformed payload */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Forbidden - User does not have sufficient role or permission */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/exams/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get exam details and questions
+         * @description Fetches exam configuration, duration, passing requirements, and questions.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Exam details returned */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            exam: components["schemas"]["ExamDetail"];
+                        };
+                    };
+                };
+                /** @description Not Found - The requested resource was not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        /**
+         * Update exam and questions
+         * @description Modifies exam questions, rubrics, duration, and boss attributes.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateExamRequest"];
+                };
+            };
+            responses: {
+                /** @description Exam updated successfully */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            exam: components["schemas"]["ExamDetail"];
+                        };
+                    };
+                };
+                /** @description Bad Request - Validation failure or malformed payload */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Forbidden - User does not have sufficient role or permission */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Not Found - The requested resource was not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /**
+         * Delete exam
+         * @description Permanently deletes the exam and all its questions.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Exam deleted successfully */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SuccessResponse"];
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Forbidden - User does not have sufficient role or permission */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Not Found - The requested resource was not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/exams/{id}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start an exam session for student
+         * @description Initializes a new submission record, assigns boss/difficulty if randomized, and starts countdown timer.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Exam session started */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            submissionId: string;
+                            assignedBoss?: components["schemas"]["PredefinedBossType"];
+                            assignedDiff?: components["schemas"]["ExamDifficulty"];
+                            /** Format: date-time */
+                            startedAt: string;
+                        };
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Not Found - The requested resource was not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/exams/{id}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Submit answers for grading
+         * @description Receives student responses, performs automated grading for objective questions, determines if boss was defeated, and computes earned XP.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SubmitExamRequest"];
+                };
+            };
+            responses: {
+                /** @description Submission evaluated successfully */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            submission: components["schemas"]["ExamSubmissionDetail"];
+                            totalScore: number;
+                            isPassed: boolean;
+                            bossDefeated?: boolean;
+                            xpEarned?: number;
+                        };
+                    };
+                };
+                /** @description Bad Request - Validation failure or malformed payload */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Not Found - The requested resource was not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/exams/submissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List exam submissions
+         * @description Lists student exam submissions with optional filtering by exam, user, or status.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    examId?: string;
+                    userId?: string;
+                    status?: components["schemas"]["SubmissionStatus"];
+                    page?: number;
+                    limit?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description List of submissions */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            submissions: components["schemas"]["ExamSubmissionDetail"][];
+                            totalCount: number;
+                        };
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/exams/submissions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get single submission with scores and feedback
+         * @description Returns question answers, score breakdowns, and instructor commentary for a submission.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Submission details returned */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            submission: components["schemas"]["ExamSubmissionDetail"];
+                        };
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Not Found - The requested resource was not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/exams/submissions/{id}/grade": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Grade exam submission (Admin / Instructor)
+         * @description Manually grades descriptive questions, modifies scores, and appends pedagogical feedback.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["GradeExamSubmissionRequest"];
+                };
+            };
+            responses: {
+                /** @description Submission graded successfully */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            submission: components["schemas"]["ExamSubmissionDetail"];
+                        };
+                    };
+                };
+                /** @description Bad Request - Validation failure or malformed payload */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Forbidden - User does not have sufficient role or permission */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Not Found - The requested resource was not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
                 };
             };
         };
@@ -523,7 +2052,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get all in-video quizzes for a lesson */
+        /**
+         * Get all in-video quizzes for a lesson
+         * @description Retrieves all video timestamp checkpoints where interactive multiple-choice questions pause playback.
+         */
         get: {
             parameters: {
                 query?: never;
@@ -535,17 +2067,24 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Default Response */
+                /** @description List of in-video quizzes for lesson */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": {
+                            quizzes: components["schemas"]["InVideoQuiz"][];
+                        };
+                    };
                 };
             };
         };
         put?: never;
-        /** Create an in-video quiz checkpoint */
+        /**
+         * Create an in-video quiz checkpoint
+         * @description Creates a checkpoint question bound to a specific second of the lesson video.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -557,29 +2096,47 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": {
-                        timestampSec: number;
-                        question: string;
-                        /** @default MULTIPLE_CHOICE */
-                        type?: string;
-                        options: {
-                            id: string;
-                            text: string;
-                            isCorrect: boolean;
-                        }[];
-                        explanation?: string;
-                        /** @default 10 */
-                        xpReward?: number;
-                    };
+                    "application/json": components["schemas"]["CreateInVideoQuizRequest"];
                 };
             };
             responses: {
-                /** @description Default Response */
-                200: {
+                /** @description Quiz checkpoint created */
+                201: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": {
+                            quiz: components["schemas"]["InVideoQuiz"];
+                        };
+                    };
+                };
+                /** @description Bad Request - Validation failure or malformed payload */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Forbidden - User does not have sufficient role or permission */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
                 };
             };
         };
@@ -598,7 +2155,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Submit quiz answer and calculate score / XP */
+        /**
+         * Submit in-video quiz answer
+         * @description Checks answer correctness, awards XP, and records answer history for the student.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -610,18 +2170,45 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": {
-                        selectedOptionId: string;
-                    };
+                    "application/json": components["schemas"]["SubmitInVideoQuizRequest"];
                 };
             };
             responses: {
-                /** @description Default Response */
+                /** @description Quiz response evaluated */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["InVideoQuizSubmissionResponse"];
+                    };
+                };
+                /** @description Bad Request - Validation failure or malformed payload */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Not Found - The requested resource was not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
                 };
             };
         };
@@ -631,20 +2218,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/posts/": {
+    "/api/v1/posts": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** List published blog posts with pagination & filters */
+        /**
+         * List published blog posts with pagination & filters
+         * @description Returns published articles with category and tag filtering.
+         */
         get: {
             parameters: {
                 query?: {
                     page?: number;
                     limit?: number;
+                    /** @description Category slug */
                     category?: string;
+                    /** @description Tag slug */
                     tag?: string;
                     search?: string;
                 };
@@ -654,17 +2246,22 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Default Response */
+                /** @description List of published posts */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["PostListResponse"];
+                    };
                 };
             };
         };
         put?: never;
-        /** Create a new blog post */
+        /**
+         * Create a new blog post
+         * @description Creates a post. WRITER users create DRAFT articles; SUPER_WRITER and ADMIN can set status to PUBLISHED directly.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -674,28 +2271,45 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": {
-                        title: string;
-                        slug?: string;
-                        excerpt?: string;
-                        content: string;
-                        featuredImage?: string;
-                        /** @enum {string} */
-                        status?: "DRAFT" | "PREVIEW" | "PUBLISHED";
-                        metaTitle?: string;
-                        metaDescription?: string;
-                        categoryIds?: string[];
-                        tagIds?: string[];
-                    };
+                    "application/json": components["schemas"]["CreatePostRequest"];
                 };
             };
             responses: {
-                /** @description Default Response */
-                200: {
+                /** @description Post created successfully */
+                201: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["PostDetailResponse"];
+                    };
+                };
+                /** @description Bad Request - Validation failure or malformed payload */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Forbidden - User does not have sufficient role or permission */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
                 };
             };
         };
@@ -712,7 +2326,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get single blog post details */
+        /**
+         * Get single blog post details
+         * @description Returns post content, author details, categories, and tags by ID or slug.
+         */
         get: {
             parameters: {
                 query?: never;
@@ -724,12 +2341,23 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Default Response */
+                /** @description Post details returned */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["PostDetailResponse"];
+                    };
+                };
+                /** @description Not Found - The requested resource was not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
                 };
             };
         };
@@ -748,11 +2376,14 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Admin list all posts (all statuses) */
+        /**
+         * Admin list all posts (all statuses)
+         * @description Lists all articles across DRAFT, PREVIEW, and PUBLISHED states for editorial management.
+         */
         get: {
             parameters: {
                 query?: {
-                    status?: string;
+                    status?: components["schemas"]["PostStatus"];
                     page?: number;
                     limit?: number;
                 };
@@ -762,12 +2393,32 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Default Response */
+                /** @description All post records */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["PostListResponse"];
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Forbidden - User does not have sufficient role or permission */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
                 };
             };
         };
@@ -788,7 +2439,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Scoped internal service endpoint to create AI generated draft post */
+        /**
+         * Scoped internal service endpoint to create AI-generated draft post
+         * @description Restricted to internal AI services authenticated via X-Internal-Service-Key.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -796,14 +2450,47 @@ export interface paths {
                 path?: never;
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateInternalDraftPostRequest"];
+                };
+            };
             responses: {
-                /** @description Default Response */
-                200: {
+                /** @description AI Draft post created */
+                201: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["PostDetailResponse"];
+                    };
+                };
+                /** @description Bad Request - Validation failure or malformed payload */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Forbidden - User does not have sufficient role or permission */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
                 };
             };
         };
@@ -821,7 +2508,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Update blog post */
+        /**
+         * Update blog post
+         * @description Updates article title, content, SEO meta tags, or publication status.
+         */
         put: {
             parameters: {
                 query?: never;
@@ -831,19 +2521,64 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdatePostRequest"];
+                };
+            };
             responses: {
-                /** @description Default Response */
+                /** @description Post updated successfully */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["PostDetailResponse"];
+                    };
+                };
+                /** @description Bad Request - Validation failure or malformed payload */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Forbidden - User does not have sufficient role or permission */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Not Found - The requested resource was not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
                 };
             };
         };
         post?: never;
-        /** Delete blog post (Admin only) */
+        /**
+         * Delete blog post (Admin only)
+         * @description Permanently deletes post entity.
+         */
         delete: {
             parameters: {
                 query?: never;
@@ -855,15 +2590,821 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Default Response */
+                /** @description Post deleted successfully */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["SuccessResponse"];
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Forbidden - User does not have sufficient role or permission */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Not Found - The requested resource was not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
                 };
             };
         };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/posts/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List blog categories
+         * @description Returns all blog categories.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description List of categories */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            categories: components["schemas"]["Category"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/posts/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List blog tags
+         * @description Returns all blog tags.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description List of tags */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            tags: components["schemas"]["Tag"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/ai/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List multi-agent blog generation runs
+         * @description Returns list of autonomous blog generation pipelines with step statuses and token costs.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: number;
+                    limit?: number;
+                    status?: components["schemas"]["GenerationRunStatus"];
+                    type?: string;
+                    search?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description List of generation runs */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["GenerationRunListResponse"];
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Forbidden - User does not have sufficient role or permission */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Trigger new multi-agent content generation run
+         * @description Starts the 15-step autonomous multi-agent article generation pipeline on BullMQ.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateGenerationRunRequest"];
+                };
+            };
+            responses: {
+                /** @description Generation run queued successfully */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            run: components["schemas"]["GenerationRunDetail"];
+                        };
+                    };
+                };
+                /** @description Bad Request - Validation failure or malformed payload */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Forbidden - User does not have sufficient role or permission */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/ai/runs/{runId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get generation run details and step states
+         * @description Retrieves current progress percentage, tokens consumed, cost, and step outputs.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    runId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Generation run details */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            run: components["schemas"]["GenerationRunDetail"];
+                        };
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Forbidden - User does not have sufficient role or permission */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Not Found - The requested resource was not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/ai/runs/{runId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel active generation run
+         * @description Terminates in-progress agent steps and halts queue worker execution.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    runId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Run cancelled successfully */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SuccessResponse"];
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Forbidden - User does not have sufficient role or permission */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Not Found - The requested resource was not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/ai/runs/{runId}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retry failed generation run
+         * @description Re-enqueues failed or cancelled steps.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    runId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Run re-queued for retry */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SuccessResponse"];
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Forbidden - User does not have sufficient role or permission */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Not Found - The requested resource was not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/ai/runs/{runId}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Poll or stream generation telemetry events
+         * @description Returns real-time execution logs, model fallbacks, and step completion events.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    runId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Event logs returned */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            events: components["schemas"]["GenerationEvent"][];
+                        };
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Forbidden - User does not have sufficient role or permission */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Not Found - The requested resource was not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/ai/runs/{runId}/steps/{stepKey}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept human-in-the-loop review step
+         * @description Approves an outline, research summary, or draft to unblock subsequent agent pipeline steps.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    runId: string;
+                    stepKey: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Step approved successfully */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SuccessResponse"];
+                    };
+                };
+                /** @description Bad Request - Validation failure or malformed payload */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Forbidden - User does not have sufficient role or permission */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Not Found - The requested resource was not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/v1/chat/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Streaming AI tutor chat with RAG context
+         * @description Streams LLM responses with relevant course and lesson transcript chunks embedded as context.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ChatStreamRequest"];
+                };
+            };
+            responses: {
+                /** @description Server-Sent Events (SSE) or chunked text stream */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": string;
+                    };
+                };
+                /** @description Bad Request - Validation failure or malformed payload */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Internal Server Error - Unexpected server exception */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/v1/quiz/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Generate structured educational quiz
+         * @description Utilizes schema-constrained LLM generation to produce validated multiple-choice questions.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["QuizGenerateRequest"];
+                };
+            };
+            responses: {
+                /** @description Structured quiz object returned */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["QuizGenerateResponse"];
+                    };
+                };
+                /** @description Bad Request - Validation failure or malformed payload */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Internal Server Error - Unexpected server exception */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/v1/exam/analyze": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * AI pedagogical exam submission diagnostic analysis
+         * @description Performs deep diagnostic assessment of completed student exams, identifying misconception patterns and study prescriptions.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ExamAnalyzeRequest"];
+                };
+            };
+            responses: {
+                /** @description Diagnostic analysis report */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ExamAnalyzeResponse"];
+                    };
+                };
+                /** @description Bad Request - Validation failure or malformed payload */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Internal Server Error - Unexpected server exception */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/v1/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * AI Service health check
+         * @description Returns health status of AI microservice process.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Service operational */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["HealthResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -878,7 +3419,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Get signed upload URL or initialize media upload session */
+        /**
+         * Get signed upload URL or initialize media upload session
+         * @description Creates a MediaAsset record in UPLOADING state and generates a presigned S3 PUT URL for direct chunked browser uploads.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -888,21 +3432,45 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": {
-                        filename: string;
-                        fileSize: number;
-                        title?: string;
-                        lessonId?: string;
-                    };
+                    "application/json": components["schemas"]["MediaUploadUrlRequest"];
                 };
             };
             responses: {
-                /** @description Default Response */
+                /** @description Presigned upload URL generated */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["MediaUploadUrlResponse"];
+                    };
+                };
+                /** @description Bad Request - Validation failure or malformed payload */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Forbidden - User does not have sufficient role or permission */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
                 };
             };
         };
@@ -925,7 +3493,10 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Update video transcoding progress and HLS metadata */
+        /**
+         * Update video transcoding progress and HLS metadata
+         * @description Webhook invoked by transcoder worker (FFmpeg) to update encoding progress, master playlist URL, resolutions, and poster thumbnails.
+         */
         patch: {
             parameters: {
                 query?: never;
@@ -937,26 +3508,47 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": {
-                        /** @enum {string} */
-                        status?: "DRAFT" | "UPLOADING" | "QUEUED" | "PROCESSING" | "READY" | "FAILED";
-                        encodingProgress?: number;
-                        hlsMasterUrl?: string;
-                        thumbnailUrl?: string;
-                        storyboardVttUrl?: string;
-                        durationSec?: number;
-                        resolutions?: string[];
-                        errorMessage?: string;
-                    };
+                    "application/json": components["schemas"]["UpdateTranscodeRequest"];
                 };
             };
             responses: {
-                /** @description Default Response */
+                /** @description Asset transcoding status updated */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": {
+                            asset: components["schemas"]["MediaAssetDetail"];
+                        };
+                    };
+                };
+                /** @description Bad Request - Validation failure or malformed payload */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Not Found - The requested resource was not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
                 };
             };
         };
@@ -969,13 +3561,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List all media assets */
+        /**
+         * List all media assets
+         * @description Admin overview of media library, storage usage, and transcoding states.
+         */
         get: {
             parameters: {
                 query?: {
                     page?: number;
                     limit?: number;
-                    status?: string;
+                    status?: components["schemas"]["VideoStatus"];
                 };
                 header?: never;
                 path?: never;
@@ -983,17 +3578,701 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Default Response */
+                /** @description Media asset list */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["MediaAssetListResponse"];
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Forbidden - User does not have sufficient role or permission */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
                 };
             };
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/media/assets/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get media asset details
+         * @description Returns HLS playlist URLs, duration, and encoding resolutions.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Asset details returned */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            asset: components["schemas"]["MediaAssetDetail"];
+                        };
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Not Found - The requested resource was not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        /**
+         * Delete media asset
+         * @description Deletes asset record and issues removal command to S3 storage bucket.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Media deleted */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SuccessResponse"];
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Forbidden - User does not have sufficient role or permission */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Not Found - The requested resource was not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/media/actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List media action review requests
+         * @description Lists pending delete/edit requests submitted by writers for admin review.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    status?: components["schemas"]["WorkflowActionStatus"];
+                    page?: number;
+                    limit?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description List of media actions */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            actions: components["schemas"]["MediaAction"][];
+                            total: number;
+                        };
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Forbidden - User does not have sufficient role or permission */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get order history for current user
+         * @description Returns invoice records, payment status, and course items for authenticated student.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description List of user orders */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            orders: components["schemas"]["OrderDetail"][];
+                        };
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Create new order & initiate ZarinPal payment gateway
+         * @description Applies discount coupon, calculates total, registers pending order, and returns Zarinpal gateway redirect URL.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateOrderRequest"];
+                };
+            };
+            responses: {
+                /** @description Order created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            order: components["schemas"]["OrderDetail"];
+                            /** @example https://zarinpal.com/pg/StartPay/A0000000000000 */
+                            paymentUrl?: string;
+                        };
+                    };
+                };
+                /** @description Bad Request - Validation failure or malformed payload */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get order details and payment tracking
+         * @description Fetches single order invoice.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Order details returned */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            order: components["schemas"]["OrderDetail"];
+                        };
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Not Found - The requested resource was not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/coupons/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Validate coupon discount code
+         * @description Checks coupon validity, expiration, usage limits, and returns discount percentage.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ValidateCouponRequest"];
+                };
+            };
+            responses: {
+                /** @description Coupon validation result */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidateCouponResponse"];
+                    };
+                };
+                /** @description Bad Request - Validation failure or malformed payload */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/payment/zarinpal/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verify ZarinPal transaction callback
+         * @description Verifies transaction authority code with ZarinPal API, marks order as COMPLETED, and activates student course enrollment.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ZarinpalVerifyRequest"];
+                };
+            };
+            responses: {
+                /** @description Payment verification outcome */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ZarinpalVerifyResponse"];
+                    };
+                };
+                /** @description Bad Request - Validation failure or malformed payload */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Internal Server Error - Unexpected server exception */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/certificates/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get user earned certificates
+         * @description Returns all verifiable course completion certificates issued to the authenticated student.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description List of earned certificates */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            certificates: components["schemas"]["CertificateSummary"][];
+                        };
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/certificates/verify/{certificateNo}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Public cryptographic certificate verification
+         * @description Allows employers and institutions to verify student certificate authenticity using the unique certificate number.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    certificateNo: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Certificate validity status */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @example true */
+                            valid: boolean;
+                            certificate: components["schemas"]["CertificateSummary"];
+                        };
+                    };
+                };
+                /** @description Not Found - The requested resource was not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List approved comments for a course, post, or lesson
+         * @description Returns top-level discussion comments and approved threaded replies.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    type?: "course" | "post" | "product";
+                    /** @description Target entity ID */
+                    connectId?: string;
+                    status?: components["schemas"]["WorkflowActionStatus"];
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Comments returned */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            comments: components["schemas"]["CommentDetail"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Add discussion comment or reply
+         * @description Posts a comment. Defaults to PENDING status pending moderation.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        type: "course" | "post" | "product";
+                        connectId: string;
+                        /** @example توضیحات این بخش بسیار کامل بود. */
+                        content: string;
+                        parentId?: string;
+                        rating?: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Comment created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            comment: components["schemas"]["CommentDetail"];
+                        };
+                    };
+                };
+                /** @description Bad Request - Validation failure or malformed payload */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -1009,7 +4288,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Record or update user lesson progress and watch time */
+        /**
+         * Record or update user lesson progress and watch time
+         * @description Telemetry endpoint recording playback second and progress percentage. Automatically marks lesson complete when progress >= 90%.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -1019,21 +4301,36 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": {
-                        lessonId: string;
-                        progress: number;
-                        currentTime: number;
-                        completed?: boolean;
-                    };
+                    "application/json": components["schemas"]["TrackLessonProgressRequest"];
                 };
             };
             responses: {
-                /** @description Default Response */
+                /** @description Progress recorded */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["LessonProgressResponse"];
+                    };
+                };
+                /** @description Bad Request - Validation failure or malformed payload */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
                 };
             };
         };
@@ -1050,7 +4347,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get current user progress for a course */
+        /**
+         * Get current user progress for a course
+         * @description Calculates aggregate course completion percentage across all chapters and lessons for authenticated user.
+         */
         get: {
             parameters: {
                 query?: never;
@@ -1062,12 +4362,32 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Default Response */
+                /** @description Course completion metrics returned */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["CourseProgressResponse"];
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Not Found - The requested resource was not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
                 };
             };
         };
@@ -1086,7 +4406,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Admin dashboard overview statistics */
+        /**
+         * Admin dashboard overview statistics
+         * @description High-level business telemetry including total users, courses, orders, and recent transactions.
+         */
         get: {
             parameters: {
                 query?: never;
@@ -1096,12 +4419,32 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Default Response */
+                /** @description Overview metrics */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["DashboardMetricsResponse"];
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Forbidden - User does not have sufficient role or permission */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
                 };
             };
         };
@@ -1120,7 +4463,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get public site settings */
+        /**
+         * Get public site settings
+         * @description Returns public institute configuration such as site title, description, and currency format.
+         */
         get: {
             parameters: {
                 query?: never;
@@ -1130,12 +4476,14 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Default Response */
+                /** @description Public configuration settings */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["SettingsResponse"];
+                    };
                 };
             };
         };
@@ -1147,14 +4495,17 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/settings/": {
+    "/api/v1/settings": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Get all system settings (Admin only) */
+        /**
+         * Get all system settings (Admin only)
+         * @description Returns all system key-value configuration flags.
+         */
         get: {
             parameters: {
                 query?: never;
@@ -1164,16 +4515,39 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Default Response */
+                /** @description All system settings */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["SettingsResponse"];
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Forbidden - User does not have sufficient role or permission */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
                 };
             };
         };
-        /** Update key-value system settings */
+        /**
+         * Update key-value system settings
+         * @description Batch updates key-value settings.
+         */
         put: {
             parameters: {
                 query?: never;
@@ -1183,18 +4557,45 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": {
-                        [key: string]: string;
-                    };
+                    "application/json": components["schemas"]["UpdateSettingsRequest"];
                 };
             };
             responses: {
-                /** @description Default Response */
+                /** @description Settings updated successfully */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["SuccessResponse"];
+                    };
+                };
+                /** @description Bad Request - Validation failure or malformed payload */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Forbidden - User does not have sufficient role or permission */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
                 };
             };
         };
@@ -1212,7 +4613,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get AI Model Routing Matrix configurations */
+        /**
+         * Get AI Model Routing Matrix configurations
+         * @description Returns primary models and fallback model lists for all AI generation tasks.
+         */
         get: {
             parameters: {
                 query?: never;
@@ -1222,12 +4626,32 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Default Response */
+                /** @description Model routing configurations */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ModelMatrixResponse"];
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Forbidden - User does not have sufficient role or permission */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
                 };
             };
         };
@@ -1247,7 +4671,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Update routing config for a specific AI task */
+        /**
+         * Update routing config for a specific AI task
+         * @description Modifies primary model provider and failover models for a task.
+         */
         put: {
             parameters: {
                 query?: never;
@@ -1259,20 +4686,47 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": {
-                        primaryModelName: string;
-                        fallbackModels?: string[];
-                        config?: Record<string, never>;
-                    };
+                    "application/json": components["schemas"]["UpdateModelRoutingRequest"];
                 };
             };
             responses: {
-                /** @description Default Response */
+                /** @description Matrix entry updated */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": {
+                            matrixEntry: components["schemas"]["ModelRoutingConfig"];
+                        };
+                    };
+                };
+                /** @description Bad Request - Validation failure or malformed payload */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Forbidden - User does not have sufficient role or permission */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
                 };
             };
         };
@@ -1283,16 +4737,62 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/settings/payment/zarinpal/verify": {
+    "/api/v1/admin/mcp": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * List configured Model Context Protocol (MCP) servers
+         * @description Lists all registered MCP servers available to AI agents.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description List of MCP servers */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            servers: components["schemas"]["McpServer"][];
+                        };
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Forbidden - User does not have sufficient role or permission */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
         put?: never;
-        /** Verify ZarinPal transaction callback */
+        /**
+         * Register new MCP server
+         * @description Registers an external or local SSE/stdio MCP server tool provider.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -1303,19 +4803,57 @@ export interface paths {
             requestBody: {
                 content: {
                     "application/json": {
-                        authority: string;
-                        amount: number;
-                        merchantId?: string;
+                        name: string;
+                        /** @enum {string} */
+                        type: "sse" | "stdio" | "http";
+                        url?: string;
+                        command?: string;
+                        args?: string[];
+                        env?: Record<string, never>;
+                        headers?: Record<string, never>;
+                        /** @default true */
+                        isEnabled?: boolean;
                     };
                 };
             };
             responses: {
-                /** @description Default Response */
-                200: {
+                /** @description MCP server created */
+                201: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": {
+                            server: components["schemas"]["McpServer"];
+                        };
+                    };
+                };
+                /** @description Bad Request - Validation failure or malformed payload */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Forbidden - User does not have sufficient role or permission */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
                 };
             };
         };
@@ -1325,14 +4863,17 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/health/": {
+    "/api/v1/notifications": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Core API health status */
+        /**
+         * Get user notifications and unread counter
+         * @description Returns latest 50 notifications for the authenticated user.
+         */
         get: {
             parameters: {
                 query?: never;
@@ -1342,12 +4883,173 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Default Response */
+                /** @description User notifications */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": {
+                            notifications: components["schemas"]["NotificationItem"][];
+                            /** @example 3 */
+                            unreadCount: number;
+                        };
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/{id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Mark single notification as read
+         * @description Updates notification read flag to true.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Marked as read */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SuccessResponse"];
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Not Found - The requested resource was not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/api/v1/notifications/read-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark all notifications as read
+         * @description Marks all unread notifications of the user as read.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description All notifications marked as read */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SuccessResponse"];
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Core API health status
+         * @description Liveness status and current ISO server timestamp.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Server is healthy */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["HealthResponse"];
+                    };
                 };
             };
         };
@@ -1366,7 +5068,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Readiness check verifying database and pgvector */
+        /**
+         * Readiness check verifying database and pgvector extension
+         * @description Runs probe query against PostgreSQL and pgvector extension.
+         */
         get: {
             parameters: {
                 query?: never;
@@ -1376,12 +5081,23 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Default Response */
+                /** @description All subsystems healthy and ready for traffic */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["HealthReadyResponse"];
+                    };
+                };
+                /** @description One or more subsystems unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
                 };
             };
         };
@@ -1400,7 +5116,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Liveness check */
+        /**
+         * Kubernetes/Docker container liveness probe
+         * @description Basic HTTP probe verifying process responsiveness.
+         */
         get: {
             parameters: {
                 query?: never;
@@ -1410,45 +5129,14 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Default Response */
+                /** @description Container is live */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/openapi.json": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Default Response */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
+                    content: {
+                        "application/json": components["schemas"]["HealthLiveResponse"];
                     };
-                    content?: never;
                 };
             };
         };
@@ -1463,7 +5151,1209 @@ export interface paths {
 }
 export type webhooks = Record<string, never>;
 export interface components {
-    schemas: never;
+    schemas: {
+        /**
+         * @description User access role within the Jahat platform RBAC matrix
+         * @enum {string}
+         */
+        UserRole: "USER" | "WRITER" | "SUPER_WRITER" | "ADMIN" | "AGENT";
+        /**
+         * @description HLS Video transcoding lifecycle status
+         * @enum {string}
+         */
+        VideoStatus: "DRAFT" | "UPLOADING" | "QUEUED" | "PROCESSING" | "READY" | "FAILED";
+        /**
+         * @description Classification of assessment
+         * @enum {string}
+         */
+        ExamType: "MINI_EXAM" | "CHAPTER_EXAM" | "BOSS_BATTLE" | "FINAL_EXAM";
+        /**
+         * @description Assessment difficulty level
+         * @enum {string}
+         */
+        ExamDifficulty: "EASY" | "MEDIUM" | "HARD";
+        /**
+         * @description Predefined boss encounter characters for gamified assessments
+         * @enum {string}
+         */
+        PredefinedBossType: "MATH_GOLEM" | "SHADOW_ALGEBRA" | "VECTOR_DRAGON" | "CHRONO_TITAN" | "LOGIC_BEAST";
+        /**
+         * @description Exam question format
+         * @enum {string}
+         */
+        QuestionType: "TRUE_FALSE" | "MULTIPLE_CHOICE" | "SHORT_ANSWER" | "DESCRIPTIVE";
+        /**
+         * @description Student submission format
+         * @enum {string}
+         */
+        SubmissionType: "IN_APP_INPUT" | "PAPER_UPLOAD";
+        /**
+         * @description Evaluation state of an exam submission
+         * @enum {string}
+         */
+        SubmissionStatus: "PENDING_REVIEW" | "AUTO_GRADED" | "GRADED";
+        /**
+         * @description Node type on the visual roadmap canvas
+         * @enum {string}
+         */
+        RoadmapNodeType: "VIDEO_LESSON" | "READING_LESSON" | "MINI_EXAM" | "BOSS_BATTLE" | "FINAL_EXAM" | "CONSULTATION" | "TASK";
+        /**
+         * @description Condition required to unlock a roadmap node
+         * @enum {string}
+         */
+        NodeUnlockType: "PREVIOUS_COMPLETED" | "MIN_SCORE" | "STARS_COUNT" | "MANUAL_BY_ADMIN";
+        /**
+         * @description Student progression state on an individual roadmap node
+         * @enum {string}
+         */
+        NodeProgressStatus: "LOCKED" | "AVAILABLE" | "IN_PROGRESS" | "COMPLETED" | "FAILED";
+        /**
+         * @description Publication status of a blog article
+         * @enum {string}
+         */
+        PostStatus: "DRAFT" | "PREVIEW" | "PUBLISHED";
+        /**
+         * @description Payment and fulfillment status of an order
+         * @enum {string}
+         */
+        OrderStatus: "PENDING" | "COMPLETED" | "CANCELLED" | "FAILED";
+        /**
+         * @description Editorial approval status for content and media actions
+         * @enum {string}
+         */
+        WorkflowActionStatus: "PENDING" | "APPROVED" | "REJECTED";
+        /**
+         * @description Status of autonomous multi-agent content generation run
+         * @enum {string}
+         */
+        GenerationRunStatus: "QUEUED" | "RUNNING" | "WAITING_REVIEW" | "SUCCEEDED" | "FAILED" | "CANCELLED";
+        /**
+         * @description Status of an individual multi-agent generation step
+         * @enum {string}
+         */
+        GenerationStepStatus: "PENDING" | "RUNNING" | "RETRYING" | "SUCCEEDED" | "FAILED" | "SKIPPED" | "CANCELLED";
+        ErrorResponse: {
+            /** @description Human-readable error description or code */
+            error: string;
+            /** @description Optional detailed explanation */
+            message?: string;
+            /** @description Optional error context or field validation errors */
+            details?: Record<string, never>;
+        };
+        SuccessResponse: {
+            /** @example true */
+            success: boolean;
+            /** @example Operation completed successfully */
+            message: string;
+        };
+        PaginationMeta: {
+            /** @example 1 */
+            page: number;
+            /** @example 20 */
+            limit: number;
+            /** @example 142 */
+            total: number;
+            /** @example 8 */
+            totalPages: number;
+        };
+        UserSummary: {
+            /** @example cuid123456789 */
+            id: string;
+            /** @example علی رضایی */
+            name?: string | null;
+            /** @example 09123456789 */
+            mobile: string;
+            /** @example https://storage.jahat.ir/avatars/user.jpg */
+            avatar?: string | null;
+            role: components["schemas"]["UserRole"];
+            /** Format: date-time */
+            createdAt?: string;
+        };
+        UserProfile: components["schemas"]["UserSummary"] & {
+            telegramId?: string | null;
+            /** Format: date-time */
+            updatedAt?: string;
+            certificates?: components["schemas"]["CertificateSummary"][];
+            orders?: components["schemas"]["OrderSummary"][];
+        };
+        UserWithRelations: components["schemas"]["UserSummary"] & {
+            _count?: {
+                orders?: number;
+                certificates?: number;
+                posts?: number;
+            };
+        };
+        DeviceSession: {
+            id: string;
+            deviceId: string;
+            /** @example Chrome on Windows 11 */
+            deviceName?: string | null;
+            fingerprint?: string;
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            lastActiveAt: string;
+            /** Format: date-time */
+            expiresAt?: string;
+        };
+        SendOtpRequest: {
+            /**
+             * @description Valid Iranian 11-digit mobile number starting with 09
+             * @example 09123456789
+             */
+            mobile: string;
+            /**
+             * @default login
+             * @enum {string}
+             */
+            flow: "login" | "register";
+        };
+        SendOtpResponse: {
+            /** @example true */
+            success: boolean;
+            /** @example کد تایید ارسال گردید */
+            message: string;
+        };
+        VerifyOtpRequest: {
+            /** @example 09123456789 */
+            mobile: string;
+            /**
+             * @description 5-digit numeric OTP code
+             * @example 12345
+             */
+            code: number;
+            /**
+             * @description Browser/device fingerprint token
+             * @example fp_a98f12c
+             */
+            fingerprint?: string;
+        };
+        VerifyOtpResponse: {
+            /** @example true */
+            success: boolean;
+            /** @description JWT authentication bearer token */
+            token: string;
+            user: components["schemas"]["UserSummary"];
+            /** @example false */
+            isNewUser: boolean;
+        };
+        SessionResponse: {
+            user: components["schemas"]["UserSummary"];
+        };
+        UpdateProfileRequest: {
+            /** @example سارا احمدی */
+            name?: string;
+            /** @example https://storage.jahat.ir/avatars/user.png */
+            avatar?: string;
+        };
+        UpdateUserRoleRequest: {
+            role: components["schemas"]["UserRole"];
+        };
+        UserListResponse: {
+            users: components["schemas"]["UserWithRelations"][];
+            pagination: components["schemas"]["PaginationMeta"];
+        };
+        ProductSummary: {
+            id: string;
+            /** @example دوره جامع برنامه‌نویسی پایتون */
+            title: string;
+            /** @example python-mastery */
+            slug?: string | null;
+            description?: string;
+            /** @example 1500000 */
+            price: number;
+            /** @example https://storage.jahat.ir/courses/thumb.webp */
+            thumbnail: string;
+            /** @example COURSE */
+            type: string;
+            /** @example 450 */
+            popularity?: number;
+        };
+        CourseSummary: {
+            id: string;
+            /** @example ۳۵ ساعت */
+            duration: string;
+            productId: string;
+            instructorId?: string;
+            gradeId?: string | null;
+            categoryId?: string | null;
+            product: components["schemas"]["ProductSummary"];
+            instructor?: {
+                id?: string;
+                name?: string | null;
+                avatar?: string | null;
+            };
+            _count?: {
+                chapters?: number;
+            };
+        };
+        CourseChapter: {
+            id: string;
+            /** @example فصل اول: مفاهیم پایه */
+            title: string;
+            description?: string | null;
+            /** @example 1 */
+            order: number;
+            lessons: components["schemas"]["CourseLesson"][];
+        };
+        CourseLesson: {
+            id: string;
+            /** @example درس اول: متغیرها و انواع داده */
+            title: string;
+            description?: string | null;
+            thumbnailImage?: string | null;
+            videoUrl?: string | null;
+            /**
+             * @description Duration in minutes or seconds
+             * @example 25
+             */
+            duration: number;
+            /** @example 1 */
+            order: number;
+            /** @example false */
+            isFreePreview: boolean;
+            attachmentUrl?: string | null;
+            chapterId?: string;
+            mediaAsset?: {
+                id?: string;
+                status?: components["schemas"]["VideoStatus"];
+                hlsMasterUrl?: string | null;
+                thumbnailUrl?: string | null;
+                /** @example 1500 */
+                durationSec?: number;
+            } | null;
+        };
+        CourseDetail: components["schemas"]["CourseSummary"] & {
+            targetAudience?: string | null;
+            videoUrl?: string | null;
+            features?: Record<string, never> | null;
+            gallery?: string[] | null;
+            /** @example approved_comments */
+            ratingMode?: string;
+            /** @example 4.9 */
+            manualRating?: number;
+            chapters?: components["schemas"]["CourseChapter"][];
+        };
+        CreateCourseRequest: {
+            /** @example دوره جامع هوش مصنوعی و یادگیری ماشین */
+            title: string;
+            /** @example ai-machine-learning */
+            slug?: string;
+            /** @example آموزش عمیق پایتون، شبکه‌های عصبی و یادگیری عمیق */
+            description: string;
+            /** @example 2500000 */
+            price: number;
+            /** @example https://storage.jahat.ir/courses/ai.jpg */
+            thumbnail?: string;
+            /** @example ۴۰ ساعت */
+            duration: string;
+            categoryId?: string;
+            gradeId?: string;
+            targetAudience?: string;
+            videoUrl?: string;
+            features?: Record<string, never>;
+            gallery?: string[];
+        };
+        UpdateCourseRequest: {
+            title?: string;
+            slug?: string;
+            description?: string;
+            price?: number;
+            thumbnail?: string;
+            duration?: string;
+            categoryId?: string;
+            gradeId?: string;
+            targetAudience?: string;
+            videoUrl?: string;
+            features?: Record<string, never>;
+            gallery?: string[];
+        };
+        CurriculumLessonInput: {
+            /** @example درس اول: ساختار برنامه */
+            title: string;
+            description?: string | null;
+            thumbnailImage?: string | null;
+            videoUrl?: string | null;
+            /** @example 15 */
+            duration?: number;
+            /** @example 1 */
+            order: number;
+            /** @default false */
+            isFreePreview: boolean;
+        };
+        CurriculumChapterInput: {
+            /** @example فصل اول: شروع کار */
+            title: string;
+            description?: string | null;
+            /** @example 1 */
+            order: number;
+            lessons: components["schemas"]["CurriculumLessonInput"][];
+        };
+        CurriculumBatchRequest: {
+            chapters: components["schemas"]["CurriculumChapterInput"][];
+        };
+        CourseListResponse: {
+            courses: components["schemas"]["CourseSummary"][];
+            pagination: components["schemas"]["PaginationMeta"];
+        };
+        CourseDetailResponse: {
+            course: components["schemas"]["CourseDetail"];
+        };
+        EnrollResponse: {
+            /** @example true */
+            success: boolean;
+            /** @example ord_cuid9988 */
+            orderId: string;
+            status: components["schemas"]["OrderStatus"];
+        };
+        RoadmapNode: {
+            id: string;
+            roadmapId: string;
+            chapterId?: string | null;
+            lessonId?: string | null;
+            examId?: string | null;
+            /** @example بررسی متغیرها و عملگرها */
+            title: string;
+            description?: string | null;
+            type: components["schemas"]["RoadmapNodeType"];
+            /** @example 1 */
+            order: number;
+            /** @example 250.5 */
+            positionX: number;
+            /** @example 400 */
+            positionY: number;
+            /** @example 50 */
+            xpReward: number;
+            /** @example 5 */
+            gemsReward: number;
+            /** @example true */
+            isRequired: boolean;
+            unlockType: components["schemas"]["NodeUnlockType"];
+            /** @example 70 */
+            unlockScore?: number | null;
+            requiredNodeId?: string | null;
+            config?: Record<string, never> | null;
+        };
+        RoadmapDetail: {
+            id: string;
+            courseId: string;
+            /** @example مسیر یادگیری جامع فرانت‌اند */
+            title: string;
+            description?: string | null;
+            /** @example true */
+            isPublished: boolean;
+            canvasConfig?: Record<string, never> | null;
+            nodes: components["schemas"]["RoadmapNode"][];
+        };
+        RoadmapNodeInput: {
+            id?: string;
+            /** @example نود اول: مفاهیم پایه */
+            title: string;
+            description?: string;
+            type: components["schemas"]["RoadmapNodeType"];
+            chapterId?: string | null;
+            lessonId?: string | null;
+            examId?: string | null;
+            /** @default 0 */
+            order: number;
+            /** @example 100 */
+            positionX: number;
+            /** @example 200 */
+            positionY: number;
+            /** @default 50 */
+            xpReward: number;
+            /** @default 5 */
+            gemsReward: number;
+            /** @default true */
+            isRequired: boolean;
+            /** @default PREVIOUS_COMPLETED */
+            unlockType: components["schemas"]["NodeUnlockType"];
+            unlockScore?: number;
+            requiredNodeId?: string | null;
+            config?: Record<string, never>;
+        };
+        RoadmapBatchUpsertRequest: {
+            title?: string;
+            description?: string;
+            isPublished?: boolean;
+            canvasConfig?: Record<string, never>;
+            nodes: components["schemas"]["RoadmapNodeInput"][];
+        };
+        RoadmapAutoGenerateRequest: {
+            /**
+             * @default linear
+             * @enum {string}
+             */
+            strategy: "linear" | "branching" | "adaptive";
+            /** @default true */
+            insertExams: boolean;
+            /** @default true */
+            insertBossBattles: boolean;
+            /** @default 100 */
+            startX: number;
+            /** @default 100 */
+            startY: number;
+            /** @default 150 */
+            spacingY: number;
+        };
+        RoadmapPublishRequest: {
+            /** @example true */
+            isPublished: boolean;
+        };
+        RoadmapResponse: {
+            course: components["schemas"]["CourseSummary"];
+            roadmap: components["schemas"]["RoadmapDetail"];
+        };
+        UserNodeProgress: {
+            nodeId: string;
+            userId: string;
+            status: components["schemas"]["NodeProgressStatus"];
+            score?: number | null;
+            /** @example 3 */
+            stars: number;
+            /** @example 1 */
+            attempts: number;
+            /** Format: date-time */
+            completedAt?: string | null;
+        };
+        UserRoadmapProgress: {
+            roadmapId: string;
+            /** @example IN_PROGRESS */
+            status: string;
+            /** @example 4 */
+            currentOrder: number;
+            nodesProgress: components["schemas"]["UserNodeProgress"][];
+        };
+        ExamQuestion: {
+            id: string;
+            examId: string;
+            /** @example خروجی دستور print(type([])) چیست؟ */
+            questionText: string;
+            mediaUrl?: string | null;
+            type: components["schemas"]["QuestionType"];
+            submissionType?: components["schemas"]["SubmissionType"];
+            options?: {
+                /** @example opt_1 */
+                id?: string;
+                /** @example <class 'list'> */
+                text?: string;
+            }[];
+            correctAnswer?: string | null;
+            rubric?: string | null;
+            /** @example 1 */
+            score: number;
+            /** @example 25 */
+            damagePoints?: number;
+            /** @example 1 */
+            order: number;
+        };
+        ExamSummary: {
+            id: string;
+            courseId: string;
+            /** @example نبرد نهایی با غول معادلات دیفرانسیل */
+            title: string;
+            description?: string | null;
+            type: components["schemas"]["ExamType"];
+            difficulty: components["schemas"]["ExamDifficulty"];
+            bossType?: components["schemas"]["PredefinedBossType"];
+            /** @example 45 */
+            durationMin: number;
+            /** @example 60 */
+            passScore: number;
+            /** @example 250 */
+            xpReward: number;
+            _count?: {
+                questions?: number;
+                submissions?: number;
+            };
+        };
+        ExamDetail: components["schemas"]["ExamSummary"] & {
+            questions?: components["schemas"]["ExamQuestion"][];
+        };
+        ExamQuestionInput: {
+            id?: string;
+            /** @example مقدار عبارت منطقی زیر چیست؟ */
+            questionText: string;
+            mediaUrl?: string | null;
+            /** @default MULTIPLE_CHOICE */
+            type: components["schemas"]["QuestionType"];
+            /** @default IN_APP_INPUT */
+            submissionType: components["schemas"]["SubmissionType"];
+            options?: Record<string, never>[];
+            correctAnswer?: string | null;
+            rubric?: string | null;
+            /** @default 1 */
+            score: number;
+            /** @default 20 */
+            damagePoints: number;
+            /** @default 0 */
+            order: number;
+        };
+        CreateExamRequest: {
+            courseId: string;
+            /** @example کوییز ارزیابی میان‌دوره */
+            title: string;
+            description?: string;
+            /** @default CHAPTER_EXAM */
+            type: components["schemas"]["ExamType"];
+            /** @default MEDIUM */
+            difficulty: components["schemas"]["ExamDifficulty"];
+            /** @default false */
+            isRandomDiff: boolean;
+            bossType?: components["schemas"]["PredefinedBossType"];
+            /** @default false */
+            isRandomBoss: boolean;
+            /** @default 30 */
+            durationMin: number;
+            /** @default 50 */
+            passScore: number;
+            /** @default 100 */
+            xpReward: number;
+            questions?: components["schemas"]["ExamQuestionInput"][];
+        };
+        UpdateExamRequest: {
+            title?: string;
+            description?: string;
+            type?: components["schemas"]["ExamType"];
+            difficulty?: components["schemas"]["ExamDifficulty"];
+            bossType?: components["schemas"]["PredefinedBossType"];
+            durationMin?: number;
+            passScore?: number;
+            xpReward?: number;
+            questions?: components["schemas"]["ExamQuestionInput"][];
+        };
+        QuestionAnswerInput: {
+            questionId: string;
+            selectedOption?: string | null;
+            answerText?: string | null;
+            uploadedFileUrl?: string | null;
+        };
+        SubmitExamRequest: {
+            submissionId: string;
+            answers: components["schemas"]["QuestionAnswerInput"][];
+        };
+        ExamSubmissionDetail: {
+            id: string;
+            examId: string;
+            userId: string;
+            assignedBoss?: components["schemas"]["PredefinedBossType"];
+            assignedDiff?: components["schemas"]["ExamDifficulty"];
+            /** @example 85.5 */
+            totalScore: number;
+            /** @example true */
+            isPassed: boolean;
+            /** @example true */
+            bossDefeated: boolean;
+            status: components["schemas"]["SubmissionStatus"];
+            feedback?: string | null;
+            /** Format: date-time */
+            startedAt?: string;
+            /** Format: date-time */
+            submittedAt?: string | null;
+        };
+        GradeExamSubmissionRequest: {
+            grades: {
+                questionId: string;
+                score: number;
+                feedback?: string;
+            }[];
+            overallFeedback?: string;
+            bossDefeated?: boolean;
+        };
+        InVideoQuizOption: {
+            /** @example A */
+            id: string;
+            /** @example گزینه صحیح است */
+            text: string;
+            /** @example true */
+            isCorrect: boolean;
+        };
+        InVideoQuiz: {
+            id: string;
+            lessonId: string;
+            /** @example 340 */
+            timestampSec: number;
+            /** @example کدام نوع داده تغییرناپذیر (Immutable) است؟ */
+            question: string;
+            /** @example MULTIPLE_CHOICE */
+            type?: string;
+            options: components["schemas"]["InVideoQuizOption"][];
+            explanation?: string | null;
+            /** @example 15 */
+            xpReward: number;
+        };
+        CreateInVideoQuizRequest: {
+            /** @example 120 */
+            timestampSec: number;
+            question: string;
+            /** @default MULTIPLE_CHOICE */
+            type: string;
+            options: components["schemas"]["InVideoQuizOption"][];
+            explanation?: string;
+            /** @default 10 */
+            xpReward: number;
+        };
+        SubmitInVideoQuizRequest: {
+            /** @example A */
+            selectedOptionId: string;
+        };
+        InVideoQuizSubmissionResponse: {
+            /** @example true */
+            isCorrect: boolean;
+            /** @example 15 */
+            xpEarned: number;
+            explanation?: string | null;
+        };
+        ExamListResponse: {
+            exams: components["schemas"]["ExamSummary"][];
+            totalCount: number;
+            page: number;
+            limit: number;
+        };
+        Category: {
+            id: string;
+            /** @example برنامه‌نویسی وب */
+            name: string;
+            /** @example web-development */
+            slug: string;
+            description?: string | null;
+        };
+        Tag: {
+            id: string;
+            /** @example Next.js */
+            name: string;
+            /** @example next-js */
+            slug: string;
+        };
+        PostSummary: {
+            id: string;
+            /** @example راهنمای جامع معماری Next.js 16 */
+            title: string;
+            /** @example nextjs-16-complete-guide */
+            slug: string;
+            excerpt?: string | null;
+            featuredImage?: string | null;
+            status: components["schemas"]["PostStatus"];
+            /** Format: date-time */
+            publishedAt?: string | null;
+            author?: {
+                id?: string;
+                name?: string | null;
+                avatar?: string | null;
+            };
+            categories?: components["schemas"]["Category"][];
+            tags?: components["schemas"]["Tag"][];
+            /** Format: date-time */
+            createdAt: string;
+        };
+        PostDetail: components["schemas"]["PostSummary"] & {
+            /** @description MDX or HTML serialized article body */
+            content: string;
+            metaTitle?: string | null;
+            metaDescription?: string | null;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
+        CreatePostRequest: {
+            /** @example راهنمای مقدماتی معماری میکروسرویس */
+            title: string;
+            slug?: string;
+            excerpt?: string;
+            content: string;
+            featuredImage?: string;
+            /** @default DRAFT */
+            status: components["schemas"]["PostStatus"];
+            metaTitle?: string;
+            metaDescription?: string;
+            categoryIds?: string[];
+            tagIds?: string[];
+        };
+        CreateInternalDraftPostRequest: {
+            title: string;
+            slug?: string;
+            excerpt?: string;
+            content: string;
+            featuredImage?: string;
+            authorId?: string;
+            categoryIds?: string[];
+            tagIds?: string[];
+        };
+        UpdatePostRequest: {
+            title?: string;
+            slug?: string;
+            excerpt?: string;
+            content?: string;
+            featuredImage?: string;
+            status?: components["schemas"]["PostStatus"];
+            metaTitle?: string;
+            metaDescription?: string;
+        };
+        PostListResponse: {
+            posts: components["schemas"]["PostSummary"][];
+            pagination: components["schemas"]["PaginationMeta"];
+        };
+        PostDetailResponse: {
+            post: components["schemas"]["PostDetail"];
+        };
+        GenerationStep: {
+            id: string;
+            /** @example editorial_planning */
+            key: string;
+            /** @example برنامه‌ریزی محتوایی و کلمات کلیدی */
+            name: string;
+            /** @example 1 */
+            order: number;
+            status: components["schemas"]["GenerationStepStatus"];
+            /** @example 100 */
+            progressPercent?: number;
+            progressMessage?: string | null;
+            /** @example claude-3-7-sonnet */
+            model?: string | null;
+            /** @example 0.0450 */
+            cost?: string;
+            /** Format: date-time */
+            startedAt?: string | null;
+            /** Format: date-time */
+            completedAt?: string | null;
+            output?: Record<string, never> | null;
+        };
+        GenerationRunSummary: {
+            id: string;
+            /** @example SCHEDULED */
+            type: string;
+            /** @example admin */
+            triggerSource?: string;
+            status: components["schemas"]["GenerationRunStatus"];
+            currentStepKey?: string | null;
+            /** @example 75 */
+            progressPercent: number;
+            /** @example بهینه‌سازی پایگاه داده در پایتون */
+            topic?: string | null;
+            title?: string | null;
+            /** @example 14200 */
+            inputTokens?: number;
+            /** @example 3800 */
+            outputTokens?: number;
+            /** @example 0.1240 */
+            totalCost?: string;
+            /** Format: date-time */
+            createdAt: string;
+            steps?: components["schemas"]["GenerationStep"][];
+        };
+        GenerationRunDetail: components["schemas"]["GenerationRunSummary"] & {
+            postId?: string | null;
+            postActionId?: string | null;
+            /** Format: date-time */
+            startedAt?: string | null;
+            /** Format: date-time */
+            completedAt?: string | null;
+            errorCode?: string | null;
+            errorMessage?: string | null;
+        };
+        CreateGenerationRunRequest: {
+            /** @example آموزش سیستم صف BullMQ و Redis در نودجی‌اس */
+            topic: string;
+            title?: string;
+            scheduledPostId?: string;
+            customPrompt?: string;
+        };
+        GenerationRunListResponse: {
+            runs: components["schemas"]["GenerationRunSummary"][];
+            total: number;
+            page: number;
+            limit: number;
+        };
+        GenerationEvent: {
+            id: string;
+            runId: string;
+            stepKey?: string | null;
+            /** @example STEP_COMPLETED */
+            type: string;
+            message?: string | null;
+            progress?: number | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        ChatMessage: {
+            /** @enum {string} */
+            role: "system" | "user" | "assistant";
+            content: string;
+        };
+        ChatStreamRequest: {
+            messages: components["schemas"]["ChatMessage"][];
+            courseId?: string;
+            lessonId?: string;
+        };
+        QuizGenerateRequest: {
+            /** @example آرایه‌ها در تایپ‌اسکریپت */
+            topic?: string;
+            courseId?: string;
+            lessonId?: string;
+            /** @default 5 */
+            numQuestions: number;
+            /**
+             * @default MEDIUM
+             * @enum {string}
+             */
+            difficulty: "EASY" | "MEDIUM" | "HARD";
+        };
+        GeneratedQuizData: {
+            title: string;
+            description?: string;
+            questions: {
+                id: string;
+                text: string;
+                options: {
+                    id?: string;
+                    text?: string;
+                }[];
+                correctOptionId: string;
+                explanation: string;
+                difficulty?: string;
+            }[];
+        };
+        QuizGenerateResponse: {
+            /** @example true */
+            success: boolean;
+            data: components["schemas"]["GeneratedQuizData"];
+        };
+        ExamAnalyzeRequest: {
+            examId: string;
+            studentAnswers: {
+                questionId: string;
+                questionText: string;
+                topic?: string;
+                selectedOptionId: string;
+                correctOptionId: string;
+                isCorrect: boolean;
+            }[];
+            examDetails?: {
+                title?: string;
+                courseTitle?: string;
+                passingScore?: number;
+            };
+        };
+        ExamAnalyzeResponse: {
+            /** @example true */
+            success: boolean;
+            data: {
+                overallScore?: number;
+                grade?: string;
+                summary?: string;
+                strengths?: string[];
+                weaknesses?: string[];
+                topicBreakdown?: Record<string, never>[];
+                recommendedStudyTopics?: Record<string, never>[];
+            };
+        };
+        MediaAssetDetail: {
+            id: string;
+            title?: string | null;
+            originalFilename: string;
+            rawS3Key?: string | null;
+            hlsMasterUrl?: string | null;
+            thumbnailUrl?: string | null;
+            storyboardVttUrl?: string | null;
+            durationSec?: number;
+            /** @example 104857600 */
+            fileSize: string;
+            resolutions?: string[];
+            status: components["schemas"]["VideoStatus"];
+            /** @example 100 */
+            encodingProgress?: number;
+            errorMessage?: string | null;
+            /** Format: date-time */
+            createdAt?: string;
+        };
+        MediaUploadUrlRequest: {
+            /** @example lesson-video-01.mp4 */
+            filename: string;
+            /**
+             * @description File size in bytes
+             * @example 524288000
+             */
+            fileSize: number;
+            title?: string;
+            lessonId?: string;
+        };
+        MediaUploadUrlResponse: {
+            assetId: string;
+            rawS3Key: string;
+            uploadUrl: string;
+            /** @example jahat-media */
+            bucket: string;
+        };
+        UpdateTranscodeRequest: {
+            status?: components["schemas"]["VideoStatus"];
+            encodingProgress?: number;
+            hlsMasterUrl?: string;
+            thumbnailUrl?: string;
+            storyboardVttUrl?: string;
+            durationSec?: number;
+            resolutions?: string[];
+            errorMessage?: string;
+        };
+        MediaAssetListResponse: {
+            assets: components["schemas"]["MediaAssetDetail"][];
+            pagination: components["schemas"]["PaginationMeta"];
+        };
+        MediaAction: {
+            id: string;
+            mediaUrl: string;
+            /** @enum {string} */
+            action: "DELETE" | "EDIT" | "RENAME";
+            reason?: string | null;
+            status: components["schemas"]["WorkflowActionStatus"];
+            userId: string;
+            reviewerId?: string | null;
+            reviewNote?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        OrderItem: {
+            id: string;
+            productId: string;
+            /** @example 1 */
+            quantity: number;
+            /** @example 1500000 */
+            price: number;
+            product?: components["schemas"]["ProductSummary"];
+        };
+        OrderSummary: {
+            id: string;
+            userId?: string;
+            /** @example 1500000 */
+            totalPrice: number;
+            /** @example 300000 */
+            discountAmount?: number;
+            /** @example 1200000 */
+            priceAfterDiscount: number;
+            couponCode?: string | null;
+            status: components["schemas"]["OrderStatus"];
+            /** @example trk_9918231 */
+            trackingCode: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        OrderDetail: components["schemas"]["OrderSummary"] & {
+            firstName?: string;
+            lastName?: string;
+            phone?: string;
+            email?: string | null;
+            address?: string | null;
+            paymentRefId?: string | null;
+            items?: components["schemas"]["OrderItem"][];
+        };
+        CreateOrderRequest: {
+            productId: string;
+            couponCode?: string;
+            firstName?: string;
+            lastName?: string;
+            phone?: string;
+            address?: string;
+        };
+        ValidateCouponRequest: {
+            /** @example NOROOZ1404 */
+            code: string;
+            productId?: string;
+        };
+        ValidateCouponResponse: {
+            /** @example true */
+            valid: boolean;
+            /** @example 20 */
+            discountPercent: number;
+            /** @example NOROOZ1404 */
+            code: string;
+            message?: string;
+        };
+        ZarinpalVerifyRequest: {
+            /** @example A00000000000000000000000000123456789 */
+            authority: string;
+            /**
+             * @description Amount in Tomans
+             * @example 1200000
+             */
+            amount: number;
+            merchantId?: string;
+        };
+        ZarinpalVerifyResponse: {
+            /** @example true */
+            success: boolean;
+            /** @example 12345678 */
+            refId?: number;
+            /** @example 100 */
+            code?: number;
+            error?: string;
+        };
+        CertificateSummary: {
+            id: string;
+            /** @example JHT-2026-9817 */
+            certificateNo: string;
+            userId?: string;
+            courseId?: string;
+            /** @example valid */
+            status: string;
+            /** Format: date-time */
+            createdAt: string;
+            courseTitle?: string;
+        };
+        CommentDetail: {
+            id: string;
+            /** @example دوره بسیار عالی و کاربردی بود، ممنون از استاد */
+            content: string;
+            /** @example course */
+            type: string;
+            connectId: string;
+            status: components["schemas"]["WorkflowActionStatus"];
+            rating?: number | null;
+            /** @default false */
+            showOnLanding: boolean;
+            user?: components["schemas"]["UserSummary"];
+            replies?: Record<string, never>[];
+            /** Format: date-time */
+            createdAt: string;
+        };
+        LessonProgressRecord: {
+            userId: string;
+            lessonId: string;
+            /** @example 85 */
+            progress: number;
+            /** @example 720 */
+            currentTime: number;
+            /** @example false */
+            completed: boolean;
+            /** Format: date-time */
+            lastWatchedAt?: string;
+        };
+        TrackLessonProgressRequest: {
+            lessonId: string;
+            /** @example 92 */
+            progress: number;
+            /** @example 1240 */
+            currentTime: number;
+            completed?: boolean;
+        };
+        LessonProgressResponse: {
+            /** @example true */
+            success: boolean;
+            progress: components["schemas"]["LessonProgressRecord"];
+        };
+        CourseProgressResponse: {
+            courseId: string;
+            /** @example 24 */
+            totalLessons: number;
+            /** @example 18 */
+            completedLessons: number;
+            /** @example 75 */
+            overallPercent: number;
+            chapters: Record<string, never>[];
+        };
+        DashboardMetrics: {
+            /** @example 1250 */
+            totalUsers: number;
+            /** @example 18 */
+            totalCourses: number;
+            /** @example 890 */
+            totalOrders: number;
+            /** @example 74 */
+            totalPosts: number;
+        };
+        DashboardMetricsResponse: {
+            metrics: components["schemas"]["DashboardMetrics"];
+            recentOrders: components["schemas"]["OrderSummary"][];
+        };
+        ModelRoutingConfig: {
+            /** @example editorial_outline */
+            taskName: string;
+            /** @example claude-3-7-sonnet */
+            primaryModelName: string;
+            /**
+             * @example [
+             *       "gpt-4o",
+             *       "gemini-2.5-flash"
+             *     ]
+             */
+            fallbackModels: string[];
+            config?: Record<string, never> | null;
+        };
+        SettingsResponse: {
+            /**
+             * @example {
+             *       "siteTitle": "موسسه آموزشی جهت",
+             *       "currency": "TOMAN",
+             *       "contactPhone": "02188888888"
+             *     }
+             */
+            settings: {
+                [key: string]: string;
+            };
+        };
+        UpdateSettingsRequest: {
+            [key: string]: string;
+        };
+        ModelMatrixResponse: {
+            matrix: components["schemas"]["ModelRoutingConfig"][];
+        };
+        UpdateModelRoutingRequest: {
+            /** @example claude-3-7-sonnet */
+            primaryModelName: string;
+            fallbackModels?: string[];
+            config?: Record<string, never>;
+        };
+        McpServer: {
+            id: string;
+            /** @example brave-search-mcp */
+            name: string;
+            /**
+             * @default sse
+             * @enum {string}
+             */
+            type: "sse" | "stdio" | "http";
+            url?: string | null;
+            command?: string | null;
+            args?: string[] | null;
+            env?: {
+                [key: string]: string;
+            } | null;
+            headers?: {
+                [key: string]: string;
+            } | null;
+            /** @default true */
+            isEnabled: boolean;
+        };
+        NotificationItem: {
+            id: string;
+            userId: string;
+            /** @example نمره آزمون شما ثبت شد */
+            title: string;
+            /** @example شما در آزمون غول جبر سایه‌ها نمره ۹۰ را کسب کردید. */
+            body: string;
+            image?: string | null;
+            url?: string | null;
+            /** @example false */
+            read: boolean;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        HealthResponse: {
+            /** @example OK */
+            status: string;
+            /** Format: date-time */
+            timestamp: string;
+        };
+        HealthReadyResponse: {
+            /** @example READY */
+            status: string;
+            /** @example OK */
+            database: string;
+            /** @example OK */
+            pgvector: string;
+        };
+        HealthLiveResponse: {
+            /** @example LIVE */
+            status: string;
+        };
+    };
     responses: never;
     parameters: never;
     requestBodies: never;

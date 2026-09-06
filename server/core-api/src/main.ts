@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import fs from 'node:fs';
 import Fastify from 'fastify';
 import cors from '@fastify/cors';
 import cookie from '@fastify/cookie';
@@ -99,7 +100,17 @@ export async function buildApp() {
   await fastify.register(settingsRoutes, { prefix: '/api/v1/settings' });
   await fastify.register(healthRoutes, { prefix: '/api/v1/health' });
 
-  fastify.get('/openapi.json', async () => {
+  fastify.get('/openapi.json', async (request, reply) => {
+    try {
+      const openapiPath = new URL('../../../packages/api-contracts/openapi.json', import.meta.url);
+      if (fs.existsSync(openapiPath)) {
+        const content = fs.readFileSync(openapiPath, 'utf-8');
+        reply.header('Content-Type', 'application/json');
+        return JSON.parse(content);
+      }
+    } catch {
+      // Fallback
+    }
     return fastify.swagger();
   });
 

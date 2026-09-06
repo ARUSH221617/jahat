@@ -1,10 +1,11 @@
+import 'dotenv/config';
+import fs from 'node:fs';
 import Fastify from 'fastify';
 import cors from '@fastify/cors';
 import cookie from '@fastify/cookie';
 import jwt from '@fastify/jwt';
 import swagger from '@fastify/swagger';
 import swaggerUi from '@fastify/swagger-ui';
-import dotenv from 'dotenv';
 import { authRoutes } from './modules/auth/auth.routes.js';
 import { userRoutes } from './modules/users/users.routes.js';
 import { courseRoutes } from './modules/courses/courses.routes.js';
@@ -15,7 +16,6 @@ import { analyticsRoutes } from './modules/analytics/analytics.routes.js';
 import { settingsRoutes } from './modules/settings/settings.routes.js';
 import { healthRoutes } from './modules/health/health.routes.js';
 import { startTelegramBot } from './modules/auth/telegram.bot.js';
-dotenv.config();
 export async function buildApp() {
     const fastify = Fastify({
         logger: process.env.NODE_ENV !== 'test',
@@ -90,7 +90,18 @@ export async function buildApp() {
     await fastify.register(analyticsRoutes, { prefix: '/api/v1/analytics' });
     await fastify.register(settingsRoutes, { prefix: '/api/v1/settings' });
     await fastify.register(healthRoutes, { prefix: '/api/v1/health' });
-    fastify.get('/openapi.json', async () => {
+    fastify.get('/openapi.json', async (request, reply) => {
+        try {
+            const openapiPath = new URL('../../../packages/api-contracts/openapi.json', import.meta.url);
+            if (fs.existsSync(openapiPath)) {
+                const content = fs.readFileSync(openapiPath, 'utf-8');
+                reply.header('Content-Type', 'application/json');
+                return JSON.parse(content);
+            }
+        }
+        catch {
+            // Fallback
+        }
         return fastify.swagger();
     });
     return fastify;
