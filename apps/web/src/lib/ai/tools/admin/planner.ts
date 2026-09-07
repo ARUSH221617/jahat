@@ -2,7 +2,7 @@ import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { tool } from "ai";
-import { generateWeeklyEditorialPlan, generateCustomEditorialPlan, publishScheduledPost, stopScheduledPostAction } from "@/lib/planner";
+import { generateWeeklyEditorialPlan, generateCustomEditorialPlan, publishScheduledPost } from "@/lib/planner";
 
 const checkAdmin = async () => {
   const session = await auth();

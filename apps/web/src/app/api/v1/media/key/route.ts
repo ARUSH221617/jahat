@@ -59,7 +59,7 @@ export async function GET(request: NextRequest) {
         } else {
           // Check session cache / getSession if sessionToken supplied
           if (sessionToken) {
-            let devSession = null;
+            let devSession: any = null;
             try {
               const cachedSession = await redis.get(`device:session:${sessionToken}`);
               if (cachedSession) {

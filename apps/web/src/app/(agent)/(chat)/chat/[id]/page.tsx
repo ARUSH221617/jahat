@@ -6,6 +6,8 @@ import { auth } from "@/lib/auth";
 import { Chat } from "@/components/agent/chat";
 import { DataStreamHandler } from "@/components/agent/data-stream-handler";
 import { DEFAULT_CHAT_MODEL } from "@/lib/ai/models";
+import type { VisibilityType } from "@/components/agent/visibility-selector";
+import type { AppUsage } from "@/lib/usage";
 import { getChatById, getMessagesByChatId } from "@/lib/db/queries";
 import { convertToUIMessages } from "@/lib/utils";
 
@@ -57,9 +59,9 @@ async function ChatPage({ params }: { params: Promise<{ id: string }> }) {
           autoResume={true}
           id={chat.id}
           initialChatModel={DEFAULT_CHAT_MODEL}
-          initialLastContext={chat.lastContext ?? undefined}
+          initialLastContext={(chat.lastContext as unknown as AppUsage) ?? undefined}
           initialMessages={uiMessages}
-          initialVisibilityType={chat.visibility}
+          initialVisibilityType={chat.visibility as VisibilityType}
           isReadonly={session?.user?.id !== chat.userId}
         />
         <DataStreamHandler />
@@ -73,9 +75,9 @@ async function ChatPage({ params }: { params: Promise<{ id: string }> }) {
         autoResume={true}
         id={chat.id}
         initialChatModel={chatModelFromCookie.value}
-        initialLastContext={chat.lastContext ?? undefined}
+        initialLastContext={(chat.lastContext as unknown as AppUsage) ?? undefined}
         initialMessages={uiMessages}
-        initialVisibilityType={chat.visibility}
+        initialVisibilityType={chat.visibility as VisibilityType}
         isReadonly={session?.user?.id !== chat.userId}
       />
       <DataStreamHandler />

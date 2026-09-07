@@ -2,6 +2,7 @@ import { streamObject, tool, type UIMessageStreamWriter } from "ai";
 import type { Session } from "next-auth";
 import { z } from "zod";
 import { getDocumentById, saveSuggestions } from "@/lib/db/queries";
+import type { ArtifactKind } from "@/components/agent/artifact";
 import type { Suggestion } from "@prisma/client";
 import type { ChatMessage } from "@/lib/types";
 import { generateUUID } from "@/lib/utils";
@@ -90,7 +91,7 @@ export const requestSuggestions = ({
       return {
         id: documentId,
         title: document.title,
-        kind: document.kind,
+        kind: document.kind as ArtifactKind,
         message: "Suggestions have been added to the document",
       };
     },

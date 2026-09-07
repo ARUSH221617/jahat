@@ -1,7 +1,7 @@
 import { db } from "@/lib/db";
 import { runBlogTaskWithMetrics } from "@/lib/ai/task-router";
-import { WorkflowContext } from "../orchestrator/context";
-import { StepResult } from "../orchestrator/step-contract";
+import { WorkflowContext } from "./orchestrator/context";
+import { StepResult } from "./orchestrator/step-contract";
 
 export interface TitleGuardStepResult {
   decision: "ALLOW" | "STOP_FOR_APPROVAL" | "AUTOFOUND_UNIQUE";

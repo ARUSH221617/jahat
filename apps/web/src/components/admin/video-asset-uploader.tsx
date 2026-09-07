@@ -327,19 +327,20 @@ export function VideoAssetUploader({
         toast.success("ویدیو آپلود شد و پردازش آغاز گردید.");
       } else {
         // 2. Multipart Upload for large files (> 100MB) with Resume & Retry support
+        const CHUNK_SIZE = 10 * 1024 * 1024; // 10MB chunk size
         setUploadPhase("بررسی وضعیت آپلودهای قبلی...");
 
-        let uploadId: string;
-        let key: string;
-        let assetId: string | undefined;
+        let uploadId = "";
+        let key = "";
+        let assetId = "";
         let uploadedPartsMap = new Map<number, string>();
 
-        const existingSession = getUploadSession(file.name, file.size, lessonId);
+        let existingSession = getUploadSession(file.name, file.size, lessonId);
 
         if (existingSession) {
           uploadId = existingSession.uploadId;
           key = existingSession.key;
-          assetId = existingSession.assetId;
+          assetId = existingSession.assetId || "";
 
           // Query S3 list-parts to verify and recover uploaded parts
           try {
@@ -375,7 +376,7 @@ export function VideoAssetUploader({
           }
         }
 
-        if (!existingSession || !uploadedPartsMap.size && !uploadId!) {
+        if (!existingSession || (!uploadedPartsMap.size && !uploadId)) {
           setUploadPhase("آغاز آپلود چندبخشی (Multipart)...");
           const initRes = await fetch("/api/v1/media/upload-url", {
             method: "POST",

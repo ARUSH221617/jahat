@@ -251,7 +251,7 @@ const PurePreviewMessage = ({
                           ) : (
                             <DocumentToolResult
                               isReadonly={isReadonly}
-                              result={part.output}
+                              result={part.output as any}
                               type="request-suggestions"
                             />
                           )

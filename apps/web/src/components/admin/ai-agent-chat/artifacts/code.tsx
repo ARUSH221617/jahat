@@ -35,10 +35,11 @@ export const codeArtifact = new Artifact<"code", Metadata>({
     });
   },
   onStreamPart: ({ streamPart, setArtifact }) => {
-    if (streamPart.type === "code-delta") {
+    const part = streamPart as any;
+    if (part.type === "code-delta" || part.type === "text-delta") {
       setArtifact((draftArtifact) => ({
         ...draftArtifact,
-        content: draftArtifact.content + streamPart.textDelta,
+        content: draftArtifact.content + (part.textDelta || part.data || ""),
         isVisible: true,
         status: "streaming",
       }));

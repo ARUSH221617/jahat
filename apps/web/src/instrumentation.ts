@@ -4,9 +4,9 @@ export async function register() {
     // Transcoding worker is only started in-process if explicitly enabled for single-process local dev.
     if (process.env.ENABLE_INLINE_TRANSCODER === "true") {
       try {
-        const { initVideoTranscodingWorker } = await import("@/lib/services/video-transcoder");
-        if (typeof initVideoTranscodingWorker === "function") {
-          initVideoTranscodingWorker();
+        const transcoder = (await import("@/lib/services/video-transcoder")) as any;
+        if (typeof transcoder.initVideoTranscodingWorker === "function") {
+          transcoder.initVideoTranscodingWorker();
           console.log("🎬 Inline video transcoding BullMQ worker initialized.");
         }
       } catch (err) {

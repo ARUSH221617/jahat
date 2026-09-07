@@ -2,6 +2,7 @@
 
 import { useCallback, useMemo } from "react";
 import useSWR from "swr";
+export type { UIArtifact } from "@/components/agent/artifact";
 import type { UIArtifact } from "@/components/agent/artifact";
 
 export const initialArtifactData: UIArtifact = {

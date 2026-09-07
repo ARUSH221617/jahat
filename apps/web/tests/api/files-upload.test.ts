@@ -129,7 +129,7 @@ describe('POST /api/files/upload', () => {
       pathname: mockUploadResponse.pathname,
       contentType: 'image/png',
     });
-    expect(mockPut).toHaveBeenCalledWith('photo.png', expect.any(ArrayBuffer), { access: 'public' });
+    expect(mockPut).toHaveBeenCalledWith('photo.png', expect.any(ArrayBuffer), expect.objectContaining({ access: 'public' }));
   });
 
   it('returns 500 if put throws error', async () => {

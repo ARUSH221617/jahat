@@ -170,7 +170,6 @@ export const createPodcast = tool({
     const podcast = await db.podcast.create({
       data: {
         audioUrl,
-        duration,
         host,
         productId: product.id,
         categoryId,
@@ -222,16 +221,28 @@ export const createNotification = tool({
   execute: async ({ title, body, type, url, userId }) => {
     await checkAdmin();
     try {
-      const notification = await db.notification.create({
-        data: {
-          title,
-          body,
-          type,
-          url,
-          userId: userId || null,
-        },
-      });
-      return { success: true, notification };
+      if (userId) {
+        const notification = await db.notification.create({
+          data: {
+            title,
+            body,
+            url,
+            userId,
+          },
+        });
+        return { success: true, notification };
+      } else {
+        const users = await db.user.findMany({ select: { id: true } });
+        await db.notification.createMany({
+          data: users.map((u) => ({
+            title,
+            body,
+            url,
+            userId: u.id,
+          })),
+        });
+        return { success: true, message: `Notification broadcasted to ${users.length} users` };
+      }
     } catch (e: any) {
       return { error: `Failed to create notification: ${e.message}` };
     }
@@ -331,8 +342,7 @@ export const createBrandMemory = tool({
       data: {
         title,
         content,
-        category,
-        isActive,
+        tags: category,
       },
     });
     return { success: true, memory };

@@ -34,11 +34,12 @@ export const textArtifact = new Artifact<"text", TextArtifactMetadata>({
         // ...
     }
 
-    if (streamPart.type === "text-delta") {
+    const part = streamPart as any;
+    if (part.type === "text-delta") {
       setArtifact((draftArtifact) => {
         return {
           ...draftArtifact,
-          content: draftArtifact.content + streamPart.textDelta,
+          content: draftArtifact.content + (part.textDelta || part.data || ""),
           isVisible:
             draftArtifact.status === "streaming" &&
             draftArtifact.content.length > 400 &&

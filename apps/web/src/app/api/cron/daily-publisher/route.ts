@@ -15,7 +15,7 @@ export async function GET(request: Request) {
       return NextResponse.json({ message: 'No post scheduled for today' });
     }
 
-    return NextResponse.json({ status: 'success', ...result });
+    return NextResponse.json({ ok: true, ...result });
   } catch (error: any) {
     console.error("Error in daily publisher:", error);
     return NextResponse.json({ status: 'error', message: error.message }, { status: 500 });

@@ -25,15 +25,11 @@ export default async function PlannerPage() {
       currentDate={new Date().toISOString()}
       posts={posts.map((post) => ({
         id: post.id,
+        title: post.title,
         topic: post.topic,
-        keywords: (post.keywords as string[]) || [],
-        targetAudience: post.targetAudience || undefined,
+        primaryKeyword: post.primaryKeyword,
         scheduledFor: post.scheduledFor.toISOString(),
         status: post.status,
-        modelPresetId: post.modelPresetId || undefined,
-        generationRunId: post.generationRunId || undefined,
-        error: post.error || undefined,
-        createdAt: post.createdAt.toISOString(),
       }))}
     />
   );

@@ -20,7 +20,7 @@ import { runSemanticSeoAudit } from "./ai/blog/seo/semantic-evaluator";
 import { validateAndHealMdx } from "./ai/blog/mdx-validation/validator";
 import { getPlannerPerformanceFeedback } from "./ai/blog/performance/feedback";
 import { getEditorialDatasetExemplars } from "./ai/blog/mentions/topic-dataset";
-import { executeTitleGuard } from "./ai/blog/title-guard";
+import { executeTitleGuard, type TitleGuardStepResult } from "./ai/blog/title-guard";
 
 /**
  * Helper to fetch configured AI Output Language and build formatting directive
@@ -433,7 +433,7 @@ export async function publishScheduledPost(
     const isPersian = langInfo.langCode === "fa";
 
     // Step 0: Title Collision Guard Agent Gate
-    const titleGuardResult = await executeWorkflowStep({
+    const titleGuardResult: TitleGuardStepResult = await executeWorkflowStep({
       runId,
       stepKey: "title_guard",
       input: {

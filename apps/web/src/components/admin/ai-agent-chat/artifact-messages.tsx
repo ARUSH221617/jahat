@@ -1,17 +1,15 @@
 import type { UseChatHelpers } from "@ai-sdk/react";
 import equal from "fast-deep-equal";
 import { memo } from "react";
-import type { Message } from "ai";
 import type { UIArtifact } from "@/hooks/use-artifact";
-import { MessageList } from "./message-list"; // Use our existing component
 
 type ArtifactMessagesProps = {
   chatId: string;
-  status: UseChatHelpers["status"];
+  status: UseChatHelpers<any>["status"];
   votes: any[] | undefined;
-  messages: Message[];
-  setMessages: UseChatHelpers["setMessages"];
-  regenerate: UseChatHelpers["regenerate"];
+  messages: any[];
+  setMessages: UseChatHelpers<any>["setMessages"];
+  regenerate: UseChatHelpers<any>["regenerate"];
   isReadonly: boolean;
   artifactStatus: UIArtifact["status"];
 };
@@ -20,15 +18,15 @@ function PureArtifactMessages({
   chatId,
   status,
   messages,
-  // setMessages, // Not used in MessageList currently
-  // regenerate, // Not used
-  // isReadonly, // Not used
 }: ArtifactMessagesProps) {
-
-  // Simplified version using existing MessageList
   return (
     <div className="flex h-full flex-col items-center gap-4 overflow-y-scroll px-4 pt-20 w-full">
-        <MessageList messages={messages.map(m => ({ id: m.id, role: m.role as any, content: m.content, image: undefined }))} isLoading={status === 'streaming'} />
+      {messages.map((m) => (
+        <div key={m.id} className="w-full max-w-xl p-3 rounded-lg bg-card border text-sm">
+          <div className="font-semibold text-xs mb-1 text-muted-foreground">{m.role}:</div>
+          <div>{m.content}</div>
+        </div>
+      ))}
     </div>
   );
 }

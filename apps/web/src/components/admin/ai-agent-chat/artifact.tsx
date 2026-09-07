@@ -16,7 +16,6 @@ import { artifactDefinitions } from "./artifact-definitions";
 import { ArtifactActions } from "./artifact-actions";
 import { ArtifactCloseButton } from "./artifact-close-button";
 import { ArtifactMessages } from "./artifact-messages";
-import { InputArea } from "@/components/admin/ai-agent-chat/chat-input"; // Using existing InputArea
 
 function PureArtifact({
   chatId,
@@ -32,11 +31,11 @@ function PureArtifact({
   chatId: string;
   input: string;
   setInput: Dispatch<SetStateAction<string>>;
-  status: UseChatHelpers["status"];
-  stop: UseChatHelpers["stop"];
+  status: UseChatHelpers<any>["status"];
+  stop: UseChatHelpers<any>["stop"];
   messages: any[];
-  setMessages: UseChatHelpers["setMessages"];
-  sendMessage: UseChatHelpers["sendMessage"];
+  setMessages: UseChatHelpers<any>["setMessages"];
+  sendMessage: UseChatHelpers<any>["sendMessage"];
   isLoading: boolean;
 }) {
   const { artifact, setArtifact } = useArtifact();
@@ -149,21 +148,26 @@ function PureArtifact({
                   chatId={chatId}
                   isReadonly={false}
                   messages={messages}
-                  regenerate={() => {}} // not impl
+                  regenerate={async () => {}} // not impl
                   setMessages={setMessages}
                   status={status}
                   votes={[]}
                 />
 
                 <div className="relative flex w-full flex-row items-end gap-2 px-4 pb-4 pt-2 bg-muted border-t">
-                  <InputArea
+                  <input
+                    type="text"
+                    className="flex-1 rounded-md border p-2 bg-background text-foreground text-sm"
                     value={input}
-                    onChange={setInput}
-                    onSend={() => sendMessage({ role: 'user', content: input } as any)}
-                    isLoading={isLoading}
-                    models={[]} // Passed from page if needed, or context
-                    selectedModel=""
-                    onModelChange={() => {}}
+                    onChange={(e) => setInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && !e.shiftKey) {
+                        e.preventDefault();
+                        sendMessage({ role: 'user', content: input } as any);
+                      }
+                    }}
+                    placeholder="پیام خود را بنویسید..."
+                    disabled={isLoading}
                   />
                 </div>
               </div>

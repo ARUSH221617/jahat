@@ -63,7 +63,7 @@ describe('Admin DELETE Endpoints Verification', () => {
   const adminHeaders = new Headers({ 'x-user-role': 'ADMIN' });
 
   it('DELETE /api/admin/users successfully deletes user with cascade cleanup', async () => {
-    const req = new Request('http://localhost/api/admin/users?id=user-123', {
+    const req = new NextRequest('http://localhost/api/admin/users?id=user-123', {
       method: 'DELETE',
       headers: adminHeaders,
     });
@@ -75,7 +75,7 @@ describe('Admin DELETE Endpoints Verification', () => {
   });
 
   it('DELETE /api/admin/courses successfully deletes course and parent product', async () => {
-    const req = new Request('http://localhost/api/admin/courses?id=c1', {
+    const req = new NextRequest('http://localhost/api/admin/courses?id=c1', {
       method: 'DELETE',
       headers: adminHeaders,
     });
@@ -86,7 +86,7 @@ describe('Admin DELETE Endpoints Verification', () => {
   });
 
   it('DELETE /api/admin/products/[id] successfully deletes product and order items', async () => {
-    const req = new Request('http://localhost/api/admin/products/p1', {
+    const req = new NextRequest('http://localhost/api/admin/products/p1', {
       method: 'DELETE',
       headers: adminHeaders,
     });
@@ -97,7 +97,7 @@ describe('Admin DELETE Endpoints Verification', () => {
   });
 
   it('DELETE /api/admin/books successfully deletes book and parent product', async () => {
-    const req = new Request('http://localhost/api/admin/books?id=b1', {
+    const req = new NextRequest('http://localhost/api/admin/books?id=b1', {
       method: 'DELETE',
       headers: adminHeaders,
     });
@@ -108,7 +108,7 @@ describe('Admin DELETE Endpoints Verification', () => {
   });
 
   it('DELETE /api/admin/podcasts successfully deletes podcast and parent product', async () => {
-    const req = new Request('http://localhost/api/admin/podcasts?id=pod1', {
+    const req = new NextRequest('http://localhost/api/admin/podcasts?id=pod1', {
       method: 'DELETE',
       headers: adminHeaders,
     });
@@ -119,7 +119,7 @@ describe('Admin DELETE Endpoints Verification', () => {
   });
 
   it('DELETE /api/admin/content-categories unlinks items and deletes category', async () => {
-    const req = new Request('http://localhost/api/admin/content-categories?id=cat1', {
+    const req = new NextRequest('http://localhost/api/admin/content-categories?id=cat1', {
       method: 'DELETE',
       headers: adminHeaders,
     });
@@ -130,7 +130,7 @@ describe('Admin DELETE Endpoints Verification', () => {
   });
 
   it('DELETE /api/admin/coupons/[id] successfully deletes coupon', async () => {
-    const req = new Request('http://localhost/api/admin/coupons/cp1', {
+    const req = new NextRequest('http://localhost/api/admin/coupons/cp1', {
       method: 'DELETE',
       headers: adminHeaders,
     });
@@ -141,7 +141,7 @@ describe('Admin DELETE Endpoints Verification', () => {
   });
 
   it('DELETE /api/admin/testimonials successfully deletes testimonial', async () => {
-    const req = new Request('http://localhost/api/admin/testimonials?id=t1', {
+    const req = new NextRequest('http://localhost/api/admin/testimonials?id=t1', {
       method: 'DELETE',
       headers: adminHeaders,
     });
@@ -152,7 +152,7 @@ describe('Admin DELETE Endpoints Verification', () => {
   });
 
   it('DELETE /api/admin/transactions/[id] successfully deletes order', async () => {
-    const req = new Request('http://localhost/api/admin/transactions/ord1', {
+    const req = new NextRequest('http://localhost/api/admin/transactions/ord1', {
       method: 'DELETE',
       headers: adminHeaders,
     });
@@ -163,7 +163,7 @@ describe('Admin DELETE Endpoints Verification', () => {
   });
 
   it('DELETE /api/admin/contacts successfully deletes contact message', async () => {
-    const req = new Request('http://localhost/api/admin/contacts?id=cnt1', {
+    const req = new NextRequest('http://localhost/api/admin/contacts?id=cnt1', {
       method: 'DELETE',
       headers: adminHeaders,
     });
@@ -174,7 +174,7 @@ describe('Admin DELETE Endpoints Verification', () => {
   });
 
   it('DELETE /api/admin/comments successfully deletes comment', async () => {
-    const req = new Request('http://localhost/api/admin/comments?id=cm1', {
+    const req = new NextRequest('http://localhost/api/admin/comments?id=cm1', {
       method: 'DELETE',
       headers: adminHeaders,
     });
@@ -185,7 +185,7 @@ describe('Admin DELETE Endpoints Verification', () => {
   });
 
   it('DELETE /api/admin/notifications successfully deletes notification', async () => {
-    const req = new Request('http://localhost/api/admin/notifications?id=notif1', {
+    const req = new NextRequest('http://localhost/api/admin/notifications?id=notif1', {
       method: 'DELETE',
       headers: adminHeaders,
     });

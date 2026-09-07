@@ -524,8 +524,32 @@ export async function skipStep(runId: string, stepKey: string, reason?: string) 
 export async function completeRun(
   runId: string,
   finalStatus: "WAITING_REVIEW" | "SUCCEEDED" = "WAITING_REVIEW",
-  extraData?: { postActionId?: string; postId?: string; title?: string }
+  extraData?: {
+    postActionId?: string;
+    postId?: string;
+    title?: string;
+    conflictReason?: string;
+    conflictingTitle?: string;
+    suggestedAlternativeTitle?: string;
+    requiresTitleApproval?: boolean;
+    metadata?: Record<string, any>;
+  }
 ) {
+  const metadataUpdate =
+    extraData?.conflictReason ||
+    extraData?.conflictingTitle ||
+    extraData?.suggestedAlternativeTitle ||
+    extraData?.requiresTitleApproval !== undefined ||
+    extraData?.metadata
+      ? {
+          ...(extraData.metadata || {}),
+          ...(extraData.conflictReason ? { conflictReason: extraData.conflictReason } : {}),
+          ...(extraData.conflictingTitle ? { conflictingTitle: extraData.conflictingTitle } : {}),
+          ...(extraData.suggestedAlternativeTitle ? { suggestedAlternativeTitle: extraData.suggestedAlternativeTitle } : {}),
+          ...(extraData.requiresTitleApproval !== undefined ? { requiresTitleApproval: extraData.requiresTitleApproval } : {}),
+        }
+      : undefined;
+
   const run = await db.generationRun.update({
     where: { id: runId },
     data: {
@@ -535,6 +559,7 @@ export async function completeRun(
       postActionId: extraData?.postActionId,
       postId: extraData?.postId,
       title: extraData?.title,
+      ...(metadataUpdate ? { metadata: metadataUpdate } : {}),
     },
   });
 

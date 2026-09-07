@@ -1,6 +1,9 @@
 import { resolve } from "path";
 import { config } from "dotenv";
-import { defineConfig } from "prisma/config";
+// @ts-ignore
+import { defineConfig as prismaDefineConfig } from "prisma/config";
+
+const defineConfig = (typeof prismaDefineConfig === "function" ? prismaDefineConfig : (config: any) => config) as any;
 import fs from "fs";
 
 // Load .env.local first if exists, otherwise fallback to .env

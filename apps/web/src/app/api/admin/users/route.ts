@@ -103,7 +103,7 @@ export async function POST(request: NextRequest) {
       data: {
         name: name || null,
         mobile,
-        role,
+        role: (role as any) || "USER",
       },
     });
 

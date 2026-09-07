@@ -56,7 +56,7 @@ export async function GET(request: NextRequest) {
       duration: course.duration,
       instructor: course.instructor,
       category: course.category?.name || "Unknown",
-      grade: course.grade,
+      grade: (course as any).grade,
       currency,
       createdAt: course.product.createdAt,
       updatedAt: course.product.updatedAt,

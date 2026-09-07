@@ -11,6 +11,7 @@ const postCreateSchema = z.object({
   content: z.string().min(1),
   featuredImage: z.string().optional(),
   status: z.enum(["DRAFT", "PREVIEW", "PUBLISHED"]).optional(),
+  published: z.boolean().optional(),
   metaTitle: z.string().optional(),
   metaDescription: z.string().optional(),
   categoryIds: z.array(z.string()).optional(),

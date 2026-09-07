@@ -207,7 +207,6 @@ describe("Conversion-Aware Smart Linker & 404 Broken Link Guard", () => {
       const mockContext = new WorkflowContext({
         runId: "run_test_123",
         stepKey: "smart_mention",
-        totalSteps: 12,
       });
 
       const initialContent = `# یادگیری ریاضی هفتم\n\nبرای یادگیری مفهومی باید تمرین حل کنید.\n\n\`\`\`mermaid\nflowchart TD\n  A --> B\n\`\`\`\n\n$f(x) = x^2$\n`;

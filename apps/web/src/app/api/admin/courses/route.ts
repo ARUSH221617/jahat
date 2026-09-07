@@ -43,6 +43,7 @@ export async function GET(request: NextRequest) {
       const currencySetting = await db.setting.findUnique({
         where: { key: "currency" }
       });
+      const currency = currencySetting?.value || "IRR";
       const featuresData = course.features;
       let discountPercent = null;
       let discountPrice = null;
@@ -250,8 +251,8 @@ export async function POST(request: NextRequest) {
     const featuresPayload = features || discountPercent !== undefined || discountPrice !== undefined
       ? {
           items: Array.isArray(features) ? features : (features as any)?.items || [],
-          discountPercent: discountPercent !== undefined && discountPercent !== null && discountPercent !== "" ? Number(discountPercent) : null,
-          discountPrice: discountPrice !== undefined && discountPrice !== null && discountPrice !== "" ? Number(discountPrice) : null,
+          discountPercent: discountPercent !== undefined && discountPercent !== null ? Number(discountPercent) : null,
+          discountPrice: discountPrice !== undefined && discountPrice !== null ? Number(discountPrice) : null,
         }
       : null;
 
@@ -427,10 +428,10 @@ export async function PUT(request: NextRequest) {
           ? existingFeatures
           : existingFeatures?.items || [];
       const currentDiscountPercent = discountPercent !== undefined
-        ? (discountPercent !== null && discountPercent !== "" ? Number(discountPercent) : null)
+        ? (discountPercent !== null ? Number(discountPercent) : null)
         : existingFeatures?.discountPercent ?? null;
       const currentDiscountPrice = discountPrice !== undefined
-        ? (discountPrice !== null && discountPrice !== "" ? Number(discountPrice) : null)
+        ? (discountPrice !== null ? Number(discountPrice) : null)
         : existingFeatures?.discountPrice ?? null;
 
       featuresPayload = {

@@ -9,6 +9,7 @@ import {
   CompleteMultipartUploadCommand,
   AbortMultipartUploadCommand,
   ListPartsCommand,
+  type ListObjectsV2CommandOutput,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { randomUUID } from 'crypto';
@@ -181,7 +182,7 @@ export async function s3DeletePrefix(prefix: string): Promise<void> {
       Prefix: prefix,
       ContinuationToken: continuationToken,
     });
-    const listRes = await client.send(listCmd);
+    const listRes = (await client.send(listCmd)) as ListObjectsV2CommandOutput;
     if (listRes.Contents && listRes.Contents.length > 0) {
       for (const obj of listRes.Contents) {
         if (obj.Key) {
