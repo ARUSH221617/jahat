@@ -1,0 +1,13 @@
+{
+  "outputDirectory": "apps/web/.next",
+  "crons": [
+    {
+      "path": "/api/cron/weekly-planner",
+      "schedule": "0 0 * * 0"
+    },
+    {
+      "path": "/api/cron/daily-publisher",
+      "schedule": "0 6 * * *"
+    }
+  ]
+}
