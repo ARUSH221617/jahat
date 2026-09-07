@@ -11,10 +11,15 @@
     "lint": "turbo lint",
     "test": "turbo test",
     "web:dev": "pnpm --filter @jahat/web dev",
+    "web:build": "pnpm --filter @jahat/web build",
     "transcoder:dev": "pnpm --filter @jahat/transcoder-worker dev",
+    "transcoder:build": "pnpm --filter @jahat/transcoder-worker build",
     "app:dev": "pnpm --filter @jahat/app dev",
+    "app:build": "pnpm --filter @jahat/app build",
     "api:dev": "pnpm --filter @jahat/core-api dev",
-    "ai:dev": "pnpm --filter @jahat/ai-service dev"
+    "api:build": "pnpm --filter @jahat/core-api build",
+    "ai:dev": "pnpm --filter @jahat/ai-service dev",
+    "ai:build": "pnpm --filter @jahat/ai-service build"
   },
   "devDependencies": {
     "turbo": "^2.10.12"
