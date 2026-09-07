@@ -15,7 +15,7 @@ if (fs.existsSync(envLocalPath)) {
 }
 
 export default defineConfig({
-  schema: "prisma/schema.prisma",
+  schema: resolve(process.cwd(), "../../server/core-api/prisma/schema.prisma"),
   migrations: {
     seed: "tsx db/seed.ts",
   },

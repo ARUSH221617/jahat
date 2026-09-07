@@ -14,3 +14,15 @@ allowBuilds:
   prisma: true
   sharp: true
   unrs-resolver: true
+onlyBuiltDependencies:
+  - '@parcel/watcher'
+  - '@prisma/client'
+  - '@prisma/engines'
+  - '@swc/core'
+  - es5-ext
+  - esbuild
+  - msgpackr-extract
+  - msw
+  - prisma
+  - sharp
+  - unrs-resolver
