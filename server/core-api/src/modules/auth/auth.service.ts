@@ -1,8 +1,10 @@
 import { randomInt } from 'crypto';
 import { prisma } from '../../database/index.js';
+import { sendTelegramApiRequest } from './telegram.proxy.js';
 
 export interface TelegramConfig {
   botToken?: string;
+  proxyUrl?: string;
 }
 
 export interface BaleConfig {
@@ -53,17 +55,17 @@ export class AuthService {
 
     try {
       const text = `🔐 کد تایید ورود شما به سامانه جهت:\n\n👉 <code>${otp}</code> 👈\n\n⏰ اعتبار این کد ۲ دقیقه می‌باشد. از در اختیار گذاشتن این کد به دیگران اکیداً خودداری نمایید.`;
-      const res = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const data = await sendTelegramApiRequest(
+        botToken,
+        'sendMessage',
+        {
           chat_id: telegramId,
           text,
           parse_mode: 'HTML',
-        }),
-      });
+        },
+        config.proxyUrl
+      );
 
-      const data = (await res.json()) as { ok: boolean; description?: string };
       return { success: data.ok, message: data.ok ? 'OTP sent via Telegram' : data.description };
     } catch (err) {
       return { success: false, message: (err as Error).message };
@@ -185,6 +187,7 @@ export class AuthService {
             'baleGatewayPassword',
             'telegramOtpActive',
             'telegramBotToken',
+            'telegramProxy',
             'melipayamakOtpActive',
             'melipayamakUsername',
             'melipayamakPassword',
@@ -211,6 +214,7 @@ export class AuthService {
       promises.push(
         this.sendTelegramOtp(user.telegramId, code, {
           botToken: settingsMap['telegramBotToken'],
+          proxyUrl: settingsMap['telegramProxy'] || process.env.TELEGRAM_PROXY,
         })
       );
     }

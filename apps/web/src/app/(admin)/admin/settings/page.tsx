@@ -60,6 +60,7 @@ export default function AdminSettingsPage() {
   const [telegramOtpActive, setTelegramOtpActive] = useState(true);
   const [telegramBotToken, setTelegramBotToken] = useState("");
   const [telegramBotUsername, setTelegramBotUsername] = useState("jahatedubot");
+  const [telegramProxy, setTelegramProxy] = useState("");
 
   // Melipayamak OTP
   const [melipayamakActive, setMelipayamakActive] = useState(false);
@@ -110,6 +111,7 @@ export default function AdminSettingsPage() {
           setTelegramOtpActive(data.telegramOtpActive === undefined ? true : String(data.telegramOtpActive) === "true");
           setTelegramBotToken(data.telegramBotToken || "");
           setTelegramBotUsername(data.telegramBotUsername || "jahatedubot");
+          setTelegramProxy(data.telegramProxy || data.TELEGRAM_PROXY || "");
           setMelipayamakActive(String(data.melipayamakActive) === "true");
           setMelipayamakUsername(data.melipayamakUsername || "");
           setMelipayamakPassword(data.melipayamakPassword || "");
@@ -158,6 +160,7 @@ export default function AdminSettingsPage() {
             telegramOtpActive: String(telegramOtpActive),
             telegramBotToken,
             telegramBotUsername,
+            telegramProxy,
             melipayamakActive: String(melipayamakActive),
             melipayamakUsername,
             melipayamakPassword,
@@ -614,6 +617,20 @@ export default function AdminSettingsPage() {
                     className="w-full p-3 rounded-[18px] bg-muted/30 border border-border/70 focus:border-[#0381fe] focus:ring-1 focus:ring-[#0381fe] font-mono text-xs outline-none transition"
                     placeholder="123456789:ABCdefGHIjklMNOpqrsTUVwxyz"
                   />
+                </div>
+
+                <div className="space-y-2">
+                  <Label className="text-xs font-bold text-foreground">پروکسی تلگرام (Telegram Proxy - اختیاری برای لوکال)</Label>
+                  <input
+                    type="text"
+                    value={telegramProxy}
+                    onChange={(e) => setTelegramProxy(e.target.value)}
+                    className="w-full p-3 rounded-[18px] bg-muted/30 border border-border/70 focus:border-[#0381fe] focus:ring-1 focus:ring-[#0381fe] font-mono text-xs outline-none transition"
+                    placeholder="http://127.0.0.1:10809 یا socks5://127.0.0.1:10808 (خالی = اتصال مستقیم)"
+                  />
+                  <p className="text-[11px] text-muted-foreground">
+                    در محیط لوکال، در صورت نیاز به پراکسی جهت اتصال به تلگرام وارد کنید. در صورت خالی بودن یا تعریف نشدن متغیر مستقیماً متصل خواهد شد.
+                  </p>
                 </div>
               </div>
             </div>

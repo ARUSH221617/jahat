@@ -1,5 +1,6 @@
 export interface TelegramConfig {
     botToken?: string;
+    proxyUrl?: string;
 }
 export interface BaleConfig {
     clientId?: string;

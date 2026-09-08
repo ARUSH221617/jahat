@@ -53,6 +53,7 @@ export class AuthService {
             "baleGatewayPassword",
             "telegramOtpActive",
             "telegramBotToken",
+            "telegramProxy",
             "melipayamakOtpActive",
             "melipayamakUsername",
             "melipayamakPassword",
@@ -78,6 +79,7 @@ export class AuthService {
     if (telegramActive && user?.telegramId) {
       const telegramOTP = new TelegramOTPService({
         botToken: settingsMap["telegramBotToken"] || process.env.TELEGRAM_BOT_TOKEN,
+        proxyUrl: settingsMap["telegramProxy"] || process.env.TELEGRAM_PROXY,
       });
       promises.push(
         telegramOTP.sendOtp(user.telegramId, code).catch((err) => {

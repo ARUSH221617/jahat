@@ -1,5 +1,8 @@
+import { sendTelegramApiRequest } from "@/lib/telegram-proxy";
+
 export interface TelegramOTPConfig {
   botToken?: string;
+  proxyUrl?: string;
 }
 
 export interface TelegramOTPResult {
@@ -10,6 +13,7 @@ export interface TelegramOTPResult {
 
 export default class TelegramOTPService {
   private botToken: string;
+  private proxyUrl?: string;
 
   constructor(config: TelegramOTPConfig = {}) {
     const token = config.botToken || process.env.TELEGRAM_BOT_TOKEN;
@@ -17,6 +21,7 @@ export default class TelegramOTPService {
       throw new Error("TELEGRAM_BOT_TOKEN environment variable is required");
     }
     this.botToken = token;
+    this.proxyUrl = config.proxyUrl;
   }
 
   async sendOtp(telegramId: string, otpCode: number): Promise<TelegramOTPResult> {
@@ -30,22 +35,16 @@ export default class TelegramOTPService {
     const text = `🔐 کد تایید ورود شما به سامانه جهت:\n\n👉 <code>${otpCode}</code> 👈\n\n⏰ اعتبار این کد ۲ دقیقه می‌باشد. از در اختیار گذاشتن این کد به دیگران اکیداً خودداری نمایید.`;
 
     try {
-      const response = await fetch(
-        `https://api.telegram.org/bot${this.botToken}/sendMessage`,
+      const data = await sendTelegramApiRequest(
+        this.botToken,
+        "sendMessage",
         {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            chat_id: telegramId,
-            text,
-            parse_mode: "HTML",
-          }),
-        }
+          chat_id: telegramId,
+          text,
+          parse_mode: "HTML",
+        },
+        this.proxyUrl
       );
-
-      const data = (await response.json()) as { ok: boolean; description?: string };
 
       if (data.ok) {
         return {

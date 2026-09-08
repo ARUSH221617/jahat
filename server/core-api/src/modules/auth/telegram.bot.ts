@@ -1,11 +1,22 @@
 import { Telegraf, Markup } from "telegraf";
 import { prisma } from "../../database/index.js";
+import { getTelegramProxyAgent } from "./telegram.proxy.js";
 
 const botToken = process.env.TELEGRAM_BOT_TOKEN;
-if (!botToken) {
-  throw new Error("TELEGRAM_BOT_TOKEN environment variable is required");
+const proxyAgent = getTelegramProxyAgent();
+
+if (proxyAgent) {
+  const proxyUrl =
+    process.env.TELEGRAM_PROXY ||
+    process.env.TELEGRAM_PROXY_URL ||
+    process.env.HTTPS_PROXY ||
+    process.env.HTTP_PROXY;
+  console.log(`[Telegram Bot] Configured with proxy: ${proxyUrl}`);
 }
-const bot = new Telegraf(botToken);
+
+const bot = botToken
+  ? new Telegraf(botToken, proxyAgent ? { telegram: { agent: proxyAgent } } : undefined)
+  : null;
 
 // Normalize phone format
 function normalizePhone(phone: string): string {
@@ -17,8 +28,10 @@ function normalizePhone(phone: string): string {
   return p;
 }
 
-// /start command
-bot.start(async (ctx) => {
+// Setup bot handlers
+if (bot) {
+  // /start command
+  bot.start(async (ctx) => {
   const telegramId = ctx.from.id.toString();
   const firstName = ctx.from.first_name || "کاربر گرامی";
 
@@ -94,33 +107,37 @@ bot.on("contact", async (ctx) => {
   }
 });
 
-// /help and help text
-bot.help((ctx) => {
-  return ctx.reply(
-    `📌 راهنمای ربات جهت:\n\n1. برای دریافت کدهای ورود (OTP)، دکمه «ارسال و ثبت شماره تماس» را بزنید.\n2. هنگام ورود به سایت test.jahatedu.ir، کد یکبار مصرف به این ربات ارسال می‌شود.\n3. پشتیبانی: @ar2216170`
-  );
-});
+  // /help and help text
+  const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "test.jahatedu.ir";
+  const helpMessage = `📌 راهنمای ربات جهت:\n\n1. برای دریافت کدهای ورود (OTP)، دکمه «ارسال و ثبت شماره تماس» را بزنید.\n2. هنگام ورود به سایت ${baseUrl}، کد یکبار مصرف به این ربات ارسال می‌شود.\n3. پشتیبانی: @ar2216170`;
 
-bot.hears("ℹ️ راهنما", (ctx) => {
-  return ctx.reply(
-    `📌 راهنمای ربات جهت:\n\n1. برای دریافت کدهای ورود (OTP)، دکمه «ارسال و ثبت شماره تماس» را بزنید.\n2. هنگام ورود به سایت test.jahatedu.ir، کد یکبار مصرف به این ربات ارسال می‌شود.\n3. پشتیبانی: @ar2216170`
-  );
-});
+  bot.help((ctx) => {
+    return ctx.reply(helpMessage);
+  });
 
-bot.hears("👤 وضعیت حساب", async (ctx) => {
-  const telegramId = ctx.from.id.toString();
-  const user = await prisma.user.findFirst({ where: { telegramId } });
+  bot.hears("ℹ️ راهنما", (ctx) => {
+    return ctx.reply(helpMessage);
+  });
 
-  if (!user) {
-    return ctx.reply("حساب کاربری یافت نشد. لطفا با ارسال شماره تماس خود ثبت‌نام فرمایید.");
-  }
+  bot.hears("👤 وضعیت حساب", async (ctx) => {
+    const telegramId = ctx.from.id.toString();
+    const user = await prisma.user.findFirst({ where: { telegramId } });
 
-  return ctx.reply(
-    `👤 اطلاعات حساب کاربری:\n• نام: ${user.name || "ثبت نشده"}\n• شماره تماس: ${user.mobile}\n• نقش: ${user.role}\n• وضعیت اتصال تلگرام: متصل ✅`
-  );
-});
+    if (!user) {
+      return ctx.reply("حساب کاربری یافت نشد. لطفا با ارسال شماره تماس خود ثبت‌نام فرمایید.");
+    }
+
+    return ctx.reply(
+      `👤 اطلاعات حساب کاربری:\n• نام: ${user.name || "ثبت نشده"}\n• شماره تماس: ${user.mobile}\n• نقش: ${user.role}\n• وضعیت اتصال تلگرام: متصل ✅`
+    );
+  });
+}
 
 export async function startTelegramBot() {
+  if (!bot) {
+    console.warn("[Telegram Bot] TELEGRAM_BOT_TOKEN is not configured; skipping launch.");
+    return;
+  }
   try {
     bot.launch().catch((e) => console.error("Telegram bot runtime error:", e));
     console.log("Telegram Bot @jahatedubot launched successfully");
