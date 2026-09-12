@@ -187,9 +187,13 @@ export async function POST(request: NextRequest) {
   try {
     // Verify admin session
     let userRole = request.headers.get("x-user-role");
-    if (!userRole) {
+    let userId = request.headers.get("x-user-id");
+    if (!userRole || !userId) {
       const session = await auth();
       userRole = session?.user?.role || null;
+      if (!userId && session?.user?.id) {
+        userId = session.user.id;
+      }
     }
 
     if (!userRole) {
@@ -213,7 +217,7 @@ export async function POST(request: NextRequest) {
       title,
       description,
       slug: rawSlug,
-      instructorId,
+      instructorId: rawInstructorId,
       price,
       discountPercent,
       discountPrice,
@@ -230,6 +234,36 @@ export async function POST(request: NextRequest) {
       manualRating,
       chapters
     } = result.data;
+
+    let instructorId = rawInstructorId?.trim() ? rawInstructorId.trim() : undefined;
+    if (!instructorId) {
+      if (userId) {
+        instructorId = userId;
+      } else {
+        const defaultAdmin = await db.user.findFirst({
+          where: { role: { in: ["ADMIN", "WRITER", "SUPER_WRITER"] } },
+          orderBy: { createdAt: "asc" },
+        }) || await db.user.findFirst({ orderBy: { createdAt: "asc" } });
+        if (defaultAdmin) {
+          instructorId = defaultAdmin.id;
+        }
+      }
+    }
+
+    if (!instructorId) {
+      return new Response(
+        JSON.stringify({
+          error: "Validation failed",
+          details: {
+            instructorId: { _errors: ["Instructor is required"] },
+          },
+        }),
+        {
+          status: 400,
+          headers: { "Content-Type": "application/json" },
+        }
+      );
+    }
 
     // Generate slug from title if not provided
     const slug = rawSlug?.trim()
@@ -330,8 +364,22 @@ export async function POST(request: NextRequest) {
       status: 201,
       headers: { "Content-Type": "application/json" },
     });
-  } catch (error) {
+  } catch (error: any) {
     console.error("Error creating course:", error);
+    if (error?.code === "P2003") {
+      return new Response(
+        JSON.stringify({
+          error: "Validation failed",
+          details: {
+            instructorId: { _errors: ["Selected instructor does not exist"] },
+          },
+        }),
+        {
+          status: 400,
+          headers: { "Content-Type": "application/json" },
+        }
+      );
+    }
     return new Response(JSON.stringify({ error: "Failed to create course" }), {
       status: 500,
       headers: { "Content-Type": "application/json" },

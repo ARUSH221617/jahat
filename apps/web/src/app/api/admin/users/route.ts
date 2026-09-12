@@ -6,9 +6,13 @@ import { userSchema, userUpdateSchema } from '@/lib/validations';
 export async function GET(request: NextRequest) {
   try {
     // Verify admin session
-    const userRole = request.headers.get("x-user-role");
-
+    let userRole = request.headers.get("x-user-role");
     if (!userRole) {
+      const session = await auth();
+      userRole = session?.user?.role || null;
+    }
+
+    if (!userRole || userRole.toUpperCase() === "USER") {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
@@ -24,43 +28,40 @@ export async function GET(request: NextRequest) {
       return NextResponse.json(user);
     }
 
+    const isAll = searchParams.get('all') === 'true';
     const page = parseInt(searchParams.get('page') || '1');
     const limit = parseInt(searchParams.get('limit') || '10');
     const search = searchParams.get('search') || '';
     
     const skip = (page - 1) * limit;
+
+    const whereClause = search ? {
+      OR: [
+        { name: { contains: search } },
+        { mobile: { contains: search } },
+      ],
+    } : undefined;
     
     // Get users with optional search
     const users = await db.user.findMany({
-      where: {
-        OR: [
-          { name: { contains: search } },
-          { mobile: { contains: search } },
-        ],
-      },
-      skip,
-      take: limit,
+      where: whereClause,
+      ...(isAll ? {} : { skip, take: limit }),
       orderBy: { createdAt: 'desc' },
     });
 
     // Get total count for pagination
     const totalCount = await db.user.count({
-      where: {
-        OR: [
-          { name: { contains: search } },
-          { mobile: { contains: search } },
-        ],
-      },
+      where: whereClause,
     });
     
     return new Response(
       JSON.stringify({
         users,
         pagination: {
-          page,
-          limit,
+          page: isAll ? 1 : page,
+          limit: isAll ? totalCount : limit,
           totalCount,
-          totalPages: Math.ceil(totalCount / limit),
+          totalPages: isAll ? 1 : Math.ceil(totalCount / limit),
         },
       }),
       { status: 200, headers: { 'Content-Type': 'application/json' } }

@@ -12,6 +12,12 @@ export const courseFields: FieldDefinition[] = [
   { name: "discountPrice", label: "قیمت با تخفیف (قیمت نهایی)", type: "number", gridCols: 2, placeholder: "محاسبه خودکار بر اساس درصد تخفیف" },
   { name: "duration", label: "مدت زمان دوره (مثلاً ۱۰ ساعت)", type: "text", gridCols: 2 },
   {
+    name: "instructorId",
+    label: "مدرس دوره",
+    type: "instructor",
+    gridCols: 2,
+  },
+  {
     name: "gradeId",
     label: "پایه تحصیلی",
     type: "relation",

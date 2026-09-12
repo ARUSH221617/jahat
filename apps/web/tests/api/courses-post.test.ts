@@ -88,4 +88,30 @@ describe('POST /api/admin/courses', () => {
     expect(db.product.create).toHaveBeenCalled();
     expect(db.course.create).toHaveBeenCalled();
   });
+
+  it('should create course and fallback instructorId to session user when instructorId is missing from payload', async () => {
+    const body = {
+      title: 'آموزش جامع ریاضی',
+      description: 'Course Description',
+      categoryId: 'cat123',
+      duration: '32h',
+      price: 7500000,
+    };
+
+    const request = new NextRequest('http://localhost/api/admin/courses', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+
+    const response = await POST(request);
+
+    expect(response.status).toBe(201);
+    expect(db.course.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          instructorId: 'admin',
+        }),
+      })
+    );
+  });
 });

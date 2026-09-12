@@ -31,7 +31,7 @@ export const courseSchema = z.object({
   price: z.coerce.number().min(0).default(0),
   discountPercent: z.coerce.number().min(0).max(100).optional().nullable(),
   discountPrice: z.coerce.number().min(0).optional().nullable(),
-  instructorId: z.string().min(1, "Instructor is required"),
+  instructorId: z.string().min(1, "Instructor is required").optional().nullable().or(z.literal("")),
   targetAudience: z.string().optional().nullable(),
   features: z.any().optional(),
   videoUrl: z.string().optional().nullable(),

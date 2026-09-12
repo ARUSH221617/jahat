@@ -482,7 +482,7 @@ export function DynamicForm({
 
     const fetchInstructors = async () => {
       try {
-        const response = await fetch("/api/admin/users");
+        const response = await fetch("/api/admin/users?all=true");
         if (response.ok) {
           const data = await response.json();
           setInstructors(data.users || []);
@@ -928,6 +928,7 @@ export function DynamicForm({
             onChange={(val) => setFormData({ ...formData, [field.name]: val })}
             instructors={instructors}
             error={error}
+            initialLabel={initialData?.instructor?.name}
           />
         );
 
