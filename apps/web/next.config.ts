@@ -2,6 +2,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  serverExternalPackages: ["bullmq", "ioredis"],
   /* config options here */
   turbopack: {},
   allowedDevOrigins: [
@@ -28,6 +29,13 @@ const nextConfig: NextConfig = {
       "@lexical/selection": path.resolve("./node_modules/@lexical/selection"),
       "@lexical/utils": path.resolve("./node_modules/@lexical/utils"),
     };
+    config.ignoreWarnings = [
+      ...(config.ignoreWarnings || []),
+      {
+        module: /bullmq/,
+        message: /Critical dependency: the request of a dependency is an expression/,
+      },
+    ];
     return config;
   },
   images: {
