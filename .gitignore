@@ -72,6 +72,10 @@ server.log
 plan.md
 tasks.md
 
+# Transcoding temporary files
+.temp-transcode*
+/.temp-transcode*
+
 # Design references
 single-course.html
 

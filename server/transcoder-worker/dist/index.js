@@ -1,3 +1,4 @@
+import "dotenv/config";
 import { Worker } from "bullmq";
 import { PrismaClient } from "@prisma/client";
 import { S3Client, GetObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
@@ -9,8 +10,6 @@ import { promisify } from "util";
 import fs from "fs";
 import path from "path";
 import os from "os";
-import dotenv from "dotenv";
-dotenv.config();
 const execFileAsync = promisify(execFile);
 export const VIDEO_TRANSCODE_QUEUE_NAME = "video-transcoding-queue";
 const prisma = new PrismaClient();
@@ -286,30 +285,43 @@ export async function detectVideoEncoder() {
     cachedEncoderConfig = { encoder: "libx264", preset: "fast" };
     return cachedEncoderConfig;
 }
+export function getTranscodeBaseDir() {
+    if (process.env.TRANSCODE_TEMP_DIR) {
+        return path.resolve(process.env.TRANSCODE_TEMP_DIR);
+    }
+    // On Windows, writing HLS segments and temp files to os.tmpdir() (AppData\Local\Temp)
+    // often triggers EACCES (-13 Permission denied) from OS Controlled Folder Access or file locks.
+    // Using a dedicated project directory avoids this.
+    return path.join(process.cwd(), ".temp-transcode");
+}
 export function cleanupOrphanedTempDirs(maxAgeMs = 60 * 60 * 1000) {
-    const tmpDir = os.tmpdir();
-    try {
-        const entries = fs.readdirSync(tmpDir, { withFileTypes: true });
-        const now = Date.now();
-        for (const entry of entries) {
-            if (entry.isDirectory() && entry.name.startsWith("jahat-transcode-")) {
-                const fullPath = path.join(tmpDir, entry.name);
-                try {
-                    const stats = fs.statSync(fullPath);
-                    const age = now - stats.mtimeMs;
-                    if (age > maxAgeMs) {
-                        console.log(`🧹 Cleaning up orphaned transcode folder (${Math.round(age / 60000)} min old): ${fullPath}`);
-                        fs.rmSync(fullPath, { recursive: true, force: true });
+    const dirsToScan = [getTranscodeBaseDir(), os.tmpdir()];
+    const now = Date.now();
+    for (const tmpDir of dirsToScan) {
+        try {
+            if (!fs.existsSync(tmpDir))
+                continue;
+            const entries = fs.readdirSync(tmpDir, { withFileTypes: true });
+            for (const entry of entries) {
+                if (entry.isDirectory() && entry.name.startsWith("jahat-transcode-")) {
+                    const fullPath = path.join(tmpDir, entry.name);
+                    try {
+                        const stats = fs.statSync(fullPath);
+                        const age = now - stats.mtimeMs;
+                        if (age > maxAgeMs) {
+                            console.log(`🧹 Cleaning up orphaned transcode folder (${Math.round(age / 60000)} min old): ${fullPath}`);
+                            fs.rmSync(fullPath, { recursive: true, force: true });
+                        }
                     }
-                }
-                catch (statErr) {
-                    console.warn(`Could not check/clean temp folder ${fullPath}:`, statErr);
+                    catch (statErr) {
+                        console.warn(`Could not check/clean temp folder ${fullPath}:`, statErr);
+                    }
                 }
             }
         }
-    }
-    catch (err) {
-        console.warn("Garbage collection failed to scan tmpdir:", err);
+        catch (err) {
+            console.warn("Garbage collection failed to scan tmpdir:", err);
+        }
     }
 }
 async function getPresignedInputUrl(s3Client, bucketName, key) {
@@ -346,7 +358,9 @@ async function probeVideo(inputTarget) {
 export async function executeTranscodePipeline(data, onProgress) {
     const { assetId, rawS3Key } = data;
     const cleanS3Key = getKeyFromUrl(rawS3Key);
-    const tempDir = path.join(os.tmpdir(), `jahat-transcode-${assetId}`);
+    const baseDir = getTranscodeBaseDir();
+    fs.mkdirSync(baseDir, { recursive: true });
+    const tempDir = path.join(baseDir, `jahat-transcode-${assetId}`);
     fs.mkdirSync(tempDir, { recursive: true });
     const updateProgress = async (pct) => {
         await prisma.mediaAsset.update({
@@ -430,7 +444,8 @@ export async function executeTranscodePipeline(data, onProgress) {
         const appOrigin = process.env.NEXTAUTH_URL || process.env.NEXT_PUBLIC_APP_URL || "https://jahatedu.ir";
         const keyUri = `${appOrigin}/api/v1/media/key?assetId=${assetId}`;
         const keyInfoPath = path.join(tempDir, "enc.keyinfo");
-        fs.writeFileSync(keyInfoPath, `${keyUri}\n${keyFilePath}\n00000000000000000000000000000000`);
+        const normalizedKeyFilePath = keyFilePath.replace(/\\/g, "/");
+        fs.writeFileSync(keyInfoPath, `${keyUri}\n${normalizedKeyFilePath}\n00000000000000000000000000000000`);
         await prisma.mediaKey.upsert({
             where: { assetId },
             update: { rawKeyHex: keyHex },
@@ -459,6 +474,11 @@ export async function executeTranscodePipeline(data, onProgress) {
         // Transcode to multi-bitrate encrypted HLS streams in a single pass
         const hlsOutDir = path.join(tempDir, "hls");
         fs.mkdirSync(hlsOutDir, { recursive: true });
+        // Pre-create all variant subdirectories so FFmpeg never gets Permission denied / ENOENT
+        activeProfiles.forEach((profile, i) => {
+            fs.mkdirSync(path.join(hlsOutDir, profile.name), { recursive: true });
+            fs.mkdirSync(path.join(hlsOutDir, String(i)), { recursive: true });
+        });
         // Check if input file has audio stream
         let hasAudio = false;
         try {
@@ -522,7 +542,9 @@ export async function executeTranscodePipeline(data, onProgress) {
             }
         });
         const varStreamMap = streamMapEntries.join(" ");
-        ffmpegArgs.push("-hls_time", "6", "-hls_list_size", "0", "-hls_playlist_type", "vod", "-hls_key_info_file", keyInfoPath, "-var_stream_map", varStreamMap, "-master_pl_name", "master.m3u8", "-hls_segment_filename", path.join(hlsOutDir, "%v/segment_%03d.ts"), path.join(hlsOutDir, "%v/index.m3u8"));
+        const normalizedHlsOutDir = hlsOutDir.replace(/\\/g, "/");
+        const normalizedKeyInfoPath = keyInfoPath.replace(/\\/g, "/");
+        ffmpegArgs.push("-hls_time", "6", "-hls_list_size", "0", "-hls_playlist_type", "vod", "-hls_key_info_file", normalizedKeyInfoPath, "-var_stream_map", varStreamMap, "-master_pl_name", "master.m3u8", "-hls_segment_filename", `${normalizedHlsOutDir}/%v/segment_%03d.ts`, `${normalizedHlsOutDir}/%v/index.m3u8`);
         try {
             await execFileAsync("ffmpeg", ffmpegArgs, { maxBuffer: 50 * 1024 * 1024 });
         }
@@ -653,4 +675,6 @@ export function startWorker() {
     process.on("SIGTERM", shutdown);
     console.log("🚀 Transcoder Worker running and waiting for jobs.");
 }
-startWorker();
+if (process.env.TRANSCODER_MODE !== "cli") {
+    startWorker();
+}

@@ -42,10 +42,47 @@ export function getVideoTranscodeQueue(): Queue<VideoTranscodeJobData> {
 }
 
 /**
+ * Dispatch transcode job to GitHub Actions via repository_dispatch
+ */
+export async function dispatchGitHubTranscodeJob(data: VideoTranscodeJobData): Promise<boolean> {
+  const token = process.env.GITHUB_TRANSCODE_TOKEN || process.env.GITHUB_TOKEN;
+  const repo = process.env.GITHUB_TRANSCODE_REPO || process.env.GITHUB_REPO; // format: "owner/repo"
+
+  if (!token || !repo) {
+    console.warn("GitHub Actions credentials missing (GITHUB_TOKEN or GITHUB_REPO)");
+    return false;
+  }
+
+  const res = await fetch(`https://api.github.com/repos/${repo}/dispatches`, {
+    method: "POST",
+    headers: {
+      Accept: "application/vnd.github.v3+json",
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+      "User-Agent": "jahat-video-transcoder",
+    },
+    body: JSON.stringify({
+      event_type: "transcode_video",
+      client_payload: {
+        assetId: data.assetId,
+        rawS3Key: data.rawS3Key,
+      },
+    }),
+  });
+
+  if (!res.ok) {
+    const errorText = await res.text();
+    console.error(`Failed to dispatch GitHub Actions transcode (${res.status}): ${errorText}`);
+    return false;
+  }
+
+  return true;
+}
+
+/**
  * Enqueue a video for transcoding
  */
 export async function enqueueVideoTranscoding(data: VideoTranscodeJobData) {
-  const queue = getVideoTranscodeQueue();
   await db.mediaAsset.update({
     where: { id: data.assetId },
     data: {
@@ -55,6 +92,14 @@ export async function enqueueVideoTranscoding(data: VideoTranscodeJobData) {
     },
   });
 
+  if (process.env.TRANSCODER_BACKEND === "github-actions") {
+    const dispatched = await dispatchGitHubTranscodeJob(data);
+    if (dispatched) {
+      return { id: `gha-${data.assetId}` };
+    }
+  }
+
+  const queue = getVideoTranscodeQueue();
   const job = await queue.add(`transcode-${data.assetId}`, data);
   return job;
 }
@@ -260,6 +305,13 @@ export async function probeVideo(filePath: string): Promise<{
   }
 }
 
+export function getTranscodeBaseDir(): string {
+  if (process.env.TRANSCODE_TEMP_DIR) {
+    return path.resolve(process.env.TRANSCODE_TEMP_DIR);
+  }
+  return path.join(process.cwd(), ".temp-transcode");
+}
+
 /**
  * Core Transcoding Logic executing probe, AES encryption, multi-bitrate HLS, thumbnail generation & upload
  */
@@ -269,7 +321,9 @@ export async function executeTranscodePipeline(
 ): Promise<void> {
   const { assetId, rawS3Key } = data;
   const cleanS3Key = getKeyFromUrl(rawS3Key);
-  const tempDir = path.join(os.tmpdir(), `jahat-transcode-${assetId}`);
+  const baseDir = getTranscodeBaseDir();
+  fs.mkdirSync(baseDir, { recursive: true });
+  const tempDir = path.join(baseDir, `jahat-transcode-${assetId}`);
   fs.mkdirSync(tempDir, { recursive: true });
 
   const updateProgress = async (pct: number) => {
@@ -329,8 +383,9 @@ export async function executeTranscodePipeline(
     const appOrigin = process.env.NEXTAUTH_URL || process.env.NEXT_PUBLIC_APP_URL || "https://jahatedu.ir";
     const keyUri = `${appOrigin}/api/v1/media/key?assetId=${assetId}`;
     const keyInfoPath = path.join(tempDir, "enc.keyinfo");
+    const normalizedKeyFilePath = keyFilePath.replace(/\\/g, "/");
     // Format: Key URI \n Key file path \n IV
-    fs.writeFileSync(keyInfoPath, `${keyUri}\n${keyFilePath}\n00000000000000000000000000000000`);
+    fs.writeFileSync(keyInfoPath, `${keyUri}\n${normalizedKeyFilePath}\n00000000000000000000000000000000`);
 
     // Store key securely in DB
     await db.mediaKey.upsert({
@@ -367,6 +422,12 @@ export async function executeTranscodePipeline(
     // 6. Transcode to multi-bitrate encrypted HLS streams in a single pass
     const hlsOutDir = path.join(tempDir, "hls");
     fs.mkdirSync(hlsOutDir, { recursive: true });
+
+    // Pre-create all variant subdirectories so FFmpeg never gets Permission denied / ENOENT
+    activeProfiles.forEach((profile, i) => {
+      fs.mkdirSync(path.join(hlsOutDir, profile.name), { recursive: true });
+      fs.mkdirSync(path.join(hlsOutDir, String(i)), { recursive: true });
+    });
 
     // Check if input file has audio stream
     let hasAudio = false;
@@ -440,6 +501,8 @@ export async function executeTranscodePipeline(
     });
 
     const varStreamMap = streamMapEntries.join(" ");
+    const normalizedHlsOutDir = hlsOutDir.replace(/\\/g, "/");
+    const normalizedKeyInfoPath = keyInfoPath.replace(/\\/g, "/");
 
     ffmpegArgs.push(
       "-hls_time",
@@ -449,14 +512,14 @@ export async function executeTranscodePipeline(
       "-hls_playlist_type",
       "vod",
       "-hls_key_info_file",
-      keyInfoPath,
+      normalizedKeyInfoPath,
       "-var_stream_map",
       varStreamMap,
       "-master_pl_name",
       "master.m3u8",
       "-hls_segment_filename",
-      path.join(hlsOutDir, "%v/segment_%03d.ts"),
-      path.join(hlsOutDir, "%v/index.m3u8")
+      `${normalizedHlsOutDir}/%v/segment_%03d.ts`,
+      `${normalizedHlsOutDir}/%v/index.m3u8`
     );
 
     try {

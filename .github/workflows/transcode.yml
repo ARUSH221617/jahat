@@ -1,0 +1,71 @@
+name: Video Transcoder
+
+on:
+  repository_dispatch:
+    types: [transcode_video]
+  workflow_dispatch:
+    inputs:
+      assetId:
+        description: "Asset ID from MediaAsset database table"
+        required: true
+        type: string
+      rawS3Key:
+        description: "Raw S3 key or media path"
+        required: true
+        type: string
+
+concurrency:
+  group: transcode-${{ github.event.client_payload.assetId || github.event.inputs.assetId }}
+  cancel-in-progress: false
+
+jobs:
+  transcode:
+    name: Transcode HLS Video
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Install dependencies
+        run: |
+          pnpm --filter @jahat/transcoder-worker... --filter @jahat/core-api... install --frozen-lockfile
+
+      - name: Generate Prisma Client
+        run: |
+          pnpm --filter @jahat/core-api exec prisma generate
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+
+      - name: Run Transcoder Pipeline
+        run: |
+          pnpm --filter @jahat/transcoder-worker exec tsx src/cli.ts \
+            --assetId="${{ github.event.client_payload.assetId || github.event.inputs.assetId }}" \
+            --rawS3Key="${{ github.event.client_payload.rawS3Key || github.event.inputs.rawS3Key }}"
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          S3_ENDPOINT: ${{ secrets.S3_ENDPOINT }}
+          S3_ACCESS_KEY_ID: ${{ secrets.S3_ACCESS_KEY_ID }}
+          S3_SECRET_ACCESS_KEY: ${{ secrets.S3_SECRET_ACCESS_KEY }}
+          S3_BUCKET_NAME: ${{ secrets.S3_BUCKET_NAME }}
+          S3_REGION: ${{ secrets.S3_REGION || 'us-east-1' }}
+          S3_PUBLIC_URL: ${{ secrets.S3_PUBLIC_URL }}
+          S3_FORCE_PATH_STYLE: ${{ secrets.S3_FORCE_PATH_STYLE || 'true' }}
+          REDIS_URL: ${{ secrets.REDIS_URL }}
+          NEXT_PUBLIC_APP_URL: ${{ secrets.NEXT_PUBLIC_APP_URL || 'https://jahatedu.ir' }}
