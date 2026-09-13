@@ -201,9 +201,12 @@ export function VideoPlayer({
 
         const hls = new Hls(
           createHlsConfig(Hls, {
+            maxBufferLength: 30,
+            maxMaxBufferLength: 60,
+            backBufferLength: 30,
+            capLevelToPlayerSize: true,
             enableWorker: true,
-            lowLatencyMode: true,
-            backBufferLength: 90,
+            lowLatencyMode: false,
           })
         );
 
@@ -253,7 +256,7 @@ export function VideoPlayer({
                 if (
                   data.details === "fragParsingError" ||
                   data.details === "keyLoadError" ||
-                  mediaErrorCountRef.current > 2
+                  mediaErrorCountRef.current > 3
                 ) {
                   console.error(
                     "Fatal unrecoverable HLS fragment decoding error:",
@@ -263,18 +266,11 @@ export function VideoPlayer({
                     "امکان رمزگشایی یا پخش قطعات این استریم وجود ندارد (کلید نامعتبر یا قطعات آسیب‌دیده)."
                   );
                   hls.destroy();
-                } else if (mediaErrorCountRef.current === 1) {
+                } else {
                   console.warn(
-                    "HLS media error (1/2), attempting to recover...",
+                    `HLS media error (${mediaErrorCountRef.current}), attempting recoverMediaError...`,
                     data
                   );
-                  hls.recoverMediaError();
-                } else if (mediaErrorCountRef.current === 2) {
-                  console.warn(
-                    "HLS media error (2/2), attempting swapAudioCodec...",
-                    data
-                  );
-                  hls.swapAudioCodec();
                   hls.recoverMediaError();
                 }
                 break;
@@ -487,9 +483,12 @@ export function VideoPlayer({
       }
       const hls = new Hls(
         createHlsConfig(Hls, {
+          maxBufferLength: 30,
+          maxMaxBufferLength: 60,
+          backBufferLength: 30,
+          capLevelToPlayerSize: true,
           enableWorker: true,
-          lowLatencyMode: true,
-          backBufferLength: 90,
+          lowLatencyMode: false,
         })
       );
       hlsRef.current = hls;
