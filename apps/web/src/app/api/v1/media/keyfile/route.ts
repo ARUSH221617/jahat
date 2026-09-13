@@ -13,21 +13,21 @@ export const dynamic = "force-dynamic";
 export async function GET(request: NextRequest) {
   const grant = request.nextUrl.searchParams.get("grant");
   if (!grant) {
-    return new NextResponse("grant required", { status: 400, headers: cors() });
+    return new NextResponse("grant required", { status: 400, headers: cors(request) });
   }
 
   const verified = verifyKeyGrant(grant);
   if (!verified) {
     return new NextResponse("invalid or expired grant", {
       status: 403,
-      headers: cors(),
+      headers: cors(request),
     });
   }
 
   return new NextResponse(new Uint8Array(verified.key), {
     status: 200,
     headers: {
-      ...cors(),
+      ...cors(request),
       "Content-Type": "application/octet-stream",
       "Content-Length": String(verified.key.length),
       "Cache-Control": "no-store",
@@ -35,13 +35,15 @@ export async function GET(request: NextRequest) {
   });
 }
 
-export async function OPTIONS() {
-  return new NextResponse(null, { status: 204, headers: cors() });
+export async function OPTIONS(request: NextRequest) {
+  return new NextResponse(null, { status: 204, headers: cors(request) });
 }
 
-function cors(): Record<string, string> {
+function cors(request?: NextRequest): Record<string, string> {
+  const origin = request?.headers.get("origin");
   return {
-    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Origin": origin || "*",
+    ...(origin ? { "Access-Control-Allow-Credentials": "true" } : {}),
     "Access-Control-Allow-Methods": "GET, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Device-Token",
   };

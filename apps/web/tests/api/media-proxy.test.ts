@@ -82,4 +82,31 @@ describe('GET /api/media/[...key]', () => {
     const text = await res.text();
     expect(text).toBe('Internal Server Error');
   });
+
+  it('rewrites localhost:3000 media key URIs in .m3u8 playlists to the request origin', async () => {
+    const rawM3u8 = `#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:6\n#EXT-X-KEY:METHOD=AES-128,URI="http://localhost:3000/api/v1/media/key?assetId=cmt5zxyvw0000ncd68jchvpou",IV=0x00000000000000000000000000000000\n#EXTINF:6.000,\nsegment_0.ts\n#EXT-X-ENDLIST`;
+
+    mockS3Get.mockResolvedValue({
+      Body: {
+        transformToByteArray: jest.fn().mockResolvedValue(Buffer.from(rawM3u8)),
+      },
+      ContentType: 'application/vnd.apple.mpegurl',
+      ContentLength: rawM3u8.length,
+    });
+
+    const req = new NextRequest('https://jahatedu.ir/api/media/courses/c1/stream_0.m3u8', {
+      headers: {
+        host: 'jahatedu.ir',
+      },
+    });
+    const res = await GET(req, {
+      params: Promise.resolve({ key: ['courses', 'c1', 'stream_0.m3u8'] }),
+    });
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get('Content-Type')).toBe('application/vnd.apple.mpegurl');
+    const content = await res.text();
+    expect(content).toContain('URI="https://jahatedu.ir/api/v1/media/key?assetId=cmt5zxyvw0000ncd68jchvpou"');
+    expect(content).not.toContain('localhost:3000');
+  });
 });

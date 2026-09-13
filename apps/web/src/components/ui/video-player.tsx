@@ -8,6 +8,7 @@ import React, {
   useMemo,
 } from "react";
 import Hls from "hls.js";
+import { createHlsConfig } from "@/lib/hls-client";
 import {
   Play,
   Pause,
@@ -198,14 +199,16 @@ export function VideoPlayer({
           hlsRef.current.destroy();
         }
 
-        const hls = new Hls({
-          maxBufferLength: 30,
-          maxMaxBufferLength: 60,
-          backBufferLength: 30,
-          capLevelToPlayerSize: true,
-          enableWorker: true,
-          lowLatencyMode: false,
-        });
+        const hls = new Hls(
+          createHlsConfig(Hls, {
+            maxBufferLength: 30,
+            maxMaxBufferLength: 60,
+            backBufferLength: 30,
+            capLevelToPlayerSize: true,
+            enableWorker: true,
+            lowLatencyMode: false,
+          })
+        );
 
         hlsRef.current = hls;
         hls.loadSource(src);
@@ -496,14 +499,16 @@ export function VideoPlayer({
       if (hlsRef.current) {
         hlsRef.current.destroy();
       }
-      const hls = new Hls({
-        maxBufferLength: 30,
-        maxMaxBufferLength: 60,
-        backBufferLength: 30,
-        capLevelToPlayerSize: true,
-        enableWorker: true,
-        lowLatencyMode: false,
-      });
+      const hls = new Hls(
+        createHlsConfig(Hls, {
+          maxBufferLength: 30,
+          maxMaxBufferLength: 60,
+          backBufferLength: 30,
+          capLevelToPlayerSize: true,
+          enableWorker: true,
+          lowLatencyMode: false,
+        })
+      );
       hlsRef.current = hls;
       hls.loadSource(src);
       hls.attachMedia(video);

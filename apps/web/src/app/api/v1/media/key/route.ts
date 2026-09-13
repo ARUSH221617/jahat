@@ -112,7 +112,7 @@ export async function GET(request: NextRequest) {
           if (!isAuthorized) {
             return new NextResponse("Unauthorized", {
               status: 401,
-              headers: cors(),
+              headers: cors(request),
             });
           }
 
@@ -120,7 +120,7 @@ export async function GET(request: NextRequest) {
           return new NextResponse(new Uint8Array(rawKeyBuffer), {
             status: 200,
             headers: {
-              ...cors(),
+              ...cors(request),
               "Content-Type": "application/octet-stream",
               "Content-Length": String(rawKeyBuffer.length),
               "Cache-Control": "private, max-age=300",
@@ -197,7 +197,7 @@ export async function GET(request: NextRequest) {
         if (!isFreePreview) {
           return new NextResponse("Unauthorized", {
             status: 401,
-            headers: cors(),
+            headers: cors(request),
           });
         }
       }
@@ -232,7 +232,7 @@ export async function GET(request: NextRequest) {
       return new NextResponse(new Uint8Array(rawKeyBuffer), {
         status: 200,
         headers: {
-          ...cors(),
+          ...cors(request),
           "Content-Type": "application/octet-stream",
           "Content-Length": String(rawKeyBuffer.length),
           "Cache-Control": "private, max-age=300", // 5 min cache
@@ -246,7 +246,7 @@ export async function GET(request: NextRequest) {
       if (!userSession?.user?.id) {
         return NextResponse.json(
           { error: "Unauthorized" },
-          { status: 401, headers: cors() }
+          { status: 401, headers: cors(request) }
         );
       }
 
@@ -254,7 +254,7 @@ export async function GET(request: NextRequest) {
       if (!deviceSession || deviceSession.userId !== userSession.user.id) {
         return NextResponse.json(
           { error: "No active device session", code: "no_session" },
-          { status: 403, headers: cors() }
+          { status: 403, headers: cors(request) }
         );
       }
 
@@ -265,7 +265,7 @@ export async function GET(request: NextRequest) {
       if (!lesson) {
         return NextResponse.json(
           { error: "Lesson not found" },
-          { status: 404, headers: cors() }
+          { status: 404, headers: cors(request) }
         );
       }
 
@@ -288,30 +288,32 @@ export async function GET(request: NextRequest) {
           keyUri: keyEndpoint,
           playlist,
         },
-        { headers: cors() }
+        { headers: cors(request) }
       );
     }
 
     return new NextResponse("assetId or (lesson + session) is required", {
       status: 400,
-      headers: cors(),
+      headers: cors(request),
     });
   } catch (error: any) {
     console.error("Error in media key endpoint:", error);
     return new NextResponse("Internal server error", {
       status: 500,
-      headers: cors(),
+      headers: cors(request),
     });
   }
 }
 
-export async function OPTIONS() {
-  return new NextResponse(null, { status: 204, headers: cors() });
+export async function OPTIONS(request: NextRequest) {
+  return new NextResponse(null, { status: 204, headers: cors(request) });
 }
 
-function cors(): Record<string, string> {
+function cors(request?: NextRequest): Record<string, string> {
+  const origin = request?.headers.get("origin");
   return {
-    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Origin": origin || "*",
+    ...(origin ? { "Access-Control-Allow-Credentials": "true" } : {}),
     "Access-Control-Allow-Methods": "GET, OPTIONS",
     "Access-Control-Allow-Headers":
       "Content-Type, Authorization, X-Device-Token",

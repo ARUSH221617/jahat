@@ -114,6 +114,27 @@ interface StreamProfile {
   audioBitrate: string;
 }
 
+function resolveMediaKeyOrigin(): string {
+  if (process.env.MEDIA_KEY_BASE_URL) {
+    return process.env.MEDIA_KEY_BASE_URL.replace(/\/+$/, "");
+  }
+  if (process.env.VERCEL_PROJECT_PRODUCTION_URL) {
+    return `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`;
+  }
+  if (process.env.VERCEL_URL) {
+    return `https://${process.env.VERCEL_URL}`;
+  }
+  const candidate = process.env.NEXT_PUBLIC_APP_URL || process.env.NEXT_PUBLIC_BASE_URL;
+  if (candidate && !candidate.includes("localhost") && !candidate.includes("127.0.0.1")) {
+    return candidate.replace(/\/+$/, "");
+  }
+  const authUrl = process.env.NEXTAUTH_URL;
+  if (authUrl && !authUrl.includes("localhost") && !authUrl.includes("127.0.0.1")) {
+    return authUrl.replace(/\/+$/, "");
+  }
+  return "https://jahatedu.ir";
+}
+
 const ALL_PROFILES: Record<string, StreamProfile> = {
   "1080p": {
     name: "1080p",
@@ -380,7 +401,7 @@ export async function executeTranscodePipeline(
     fs.writeFileSync(keyFilePath, aesKey);
 
     // Key URL serving endpoint
-    const appOrigin = process.env.NEXTAUTH_URL || process.env.NEXT_PUBLIC_APP_URL || "https://jahatedu.ir";
+    const appOrigin = resolveMediaKeyOrigin();
     const keyUri = `${appOrigin}/api/v1/media/key?assetId=${assetId}`;
     const keyInfoPath = path.join(tempDir, "enc.keyinfo");
     const normalizedKeyFilePath = keyFilePath.replace(/\\/g, "/");

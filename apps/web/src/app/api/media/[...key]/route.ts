@@ -1,5 +1,6 @@
 import { s3Get } from "@/lib/s3-storage";
 import { NextRequest, NextResponse } from "next/server";
+import { rewriteHlsManifestKeyUris } from "@/lib/hls-client";
 export async function GET(
   request: NextRequest,
   props: { params: Promise<{ key: string[] }> },
@@ -67,6 +68,29 @@ export async function GET(
       // For Next.js image proxy to work, we must pass a standard web-compatible body.
       // Easiest and most compatible way without version-specific stream quirks:
       const bodyBytes = await s3Response.Body.transformToByteArray();
+
+      if (lowerKey.endsWith(".m3u8")) {
+        const text = Buffer.from(bodyBytes).toString("utf-8");
+        const host =
+          request.headers.get("x-forwarded-host") ||
+          request.headers.get("host") ||
+          request.nextUrl.host;
+        const proto =
+          request.headers.get("x-forwarded-proto") ||
+          request.nextUrl.protocol.replace(":", "") ||
+          "https";
+        const currentOrigin = `${proto}://${host}`;
+
+        const rewrittenText = rewriteHlsManifestKeyUris(text, currentOrigin);
+        const rewrittenBuffer = Buffer.from(rewrittenText, "utf-8");
+        responseHeaders.set("Content-Type", "application/vnd.apple.mpegurl");
+        responseHeaders.set("Content-Length", rewrittenBuffer.length.toString());
+        return new Response(rewrittenBuffer, {
+          status: 200,
+          headers: responseHeaders,
+        });
+      }
+
       const buffer = Buffer.from(bodyBytes);
       return new Response(buffer, {
         status: 200,
