@@ -5,47 +5,30 @@ import Link from "next/link";
 import { BookOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { LearnDashboardClient } from "./LearnDashboardClient";
+import type {
+  SerializedLesson,
+  SerializedChapter,
+  EnrolledCourseItem,
+  SerializedTranscriptChunk,
+  SerializedVideoChapter,
+} from "@/components/learn/types";
 
 export const dynamic = "force-dynamic";
 
-export interface SerializedLesson {
-  id: string;
-  title: string;
-  description: string | null;
-  duration: number;
-  order: number;
-  isFreePreview: boolean;
-  videoUrl: string | null;
-  thumbnailImage: string | null;
-  attachmentUrl: string | null;
-  completed: boolean;
-  progress: number;
-  currentTime: number;
-}
-
-export interface SerializedChapter {
-  id: string;
-  title: string;
-  description: string | null;
-  order: number;
-  lessons: SerializedLesson[];
-}
-
-export interface EnrolledCourseItem {
-  id: string;
-  title: string;
-  slug: string;
-  thumbnail: string;
-  instructorName: string;
-  duration: string;
-}
+export type {
+  SerializedLesson,
+  SerializedChapter,
+  EnrolledCourseItem,
+  SerializedTranscriptChunk,
+  SerializedVideoChapter,
+};
 
 export default async function LearnSlugPage({
   params,
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ lesson?: string; lessonId?: string }>;
+  searchParams: Promise<{ lesson?: string; lessonId?: string; tab?: string }>;
 }) {
   const session = await auth();
   const userId = session?.user?.id;
@@ -59,7 +42,8 @@ export default async function LearnSlugPage({
     redirect(`/login?redirectUrl=/dashboard/learn/${encodeURIComponent(decodedSlug)}`);
   }
 
-  const { lesson: requestedLesson, lessonId: requestedLessonId } = await searchParams;
+  const { lesson: requestedLesson, lessonId: requestedLessonId, tab: requestedTab } =
+    await searchParams;
   const activeLessonIdentifier = requestedLesson || requestedLessonId;
 
   // 1. Fetch all enrolled courses
@@ -88,7 +72,7 @@ export default async function LearnSlugPage({
       title: c.product?.title || "دوره آموزشی",
       slug: c.product?.slug || c.id,
       thumbnail: c.product?.thumbnail || "/images/math_course_card.jpg",
-      instructorName: c.instructor?.name || "مدرس جهت",
+      instructorName: "موسسه آموزشی جهت",
       duration: c.duration || "",
     }));
   } else {
@@ -132,7 +116,7 @@ export default async function LearnSlugPage({
         title: product.title,
         slug: product.slug || product.id,
         thumbnail: product.thumbnail || "/images/math_course_card.jpg",
-        instructorName: course.instructor?.name || "مدرس جهت",
+        instructorName: "موسسه آموزشی جهت",
         duration: course.duration || "",
       });
     };
@@ -209,7 +193,10 @@ export default async function LearnSlugPage({
           </p>
           <div className="pt-2 flex justify-center gap-3">
             <Link href="/dashboard/courses">
-              <Button variant="outline" className="text-xs font-bold rounded-xl px-5 py-2.5 border-slate-200 bg-white text-slate-700 hover:bg-slate-50">
+              <Button
+                variant="outline"
+                className="text-xs font-bold rounded-xl px-5 py-2.5 border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+              >
                 دوره‌های من
               </Button>
             </Link>
@@ -236,11 +223,36 @@ export default async function LearnSlugPage({
           thumbnail: true,
         },
       },
+      instructor: {
+        select: {
+          name: true,
+        },
+      },
       chapters: {
         orderBy: { order: "asc" },
         include: {
           lessons: {
             orderBy: { order: "asc" },
+            include: {
+              transcriptChunks: {
+                orderBy: { startSecond: "asc" },
+                select: {
+                  id: true,
+                  text: true,
+                  startSecond: true,
+                  endSecond: true,
+                },
+              },
+              videoChapters: {
+                orderBy: { startTime: "asc" },
+                select: {
+                  id: true,
+                  title: true,
+                  startTime: true,
+                  endTime: true,
+                },
+              },
+            },
           },
         },
       },
@@ -300,6 +312,8 @@ export default async function LearnSlugPage({
           completed: prog?.completed || false,
           progress: prog?.progress || 0,
           currentTime: prog?.currentTime || 0,
+          transcriptChunks: les.transcriptChunks || [],
+          videoChapters: les.videoChapters || [],
         };
       }),
     })
@@ -311,11 +325,21 @@ export default async function LearnSlugPage({
 
   if (!initialLessonId || !flatLessons.some((l) => l.id === initialLessonId)) {
     const firstUncompleted = flatLessons.find((l) => !l.completed);
-    initialLessonId = firstUncompleted ? firstUncompleted.id : flatLessons[0]?.id || "";
+    initialLessonId = firstUncompleted
+      ? firstUncompleted.id
+      : flatLessons[0]?.id || "";
   }
 
-  const userMobile = (session?.user as any)?.mobile || "";
-  const userName = session?.user?.name || "کاربر";
+  // 7. Resolve real user details
+  const userRecord = await db.user.findUnique({
+    where: { id: userId },
+    select: { name: true, avatar: true, mobile: true },
+  });
+
+  const userMobile = userRecord?.mobile || (session?.user as any)?.mobile || "";
+  const userName = userRecord?.name || session?.user?.name || "کاربر جهت";
+  const userAvatar = userRecord?.avatar || (session?.user as any)?.avatar || (session?.user as any)?.image || "";
+  const instructorName = "موسسه آموزشی جهت";
 
   return (
     <LearnDashboardClient
@@ -324,10 +348,13 @@ export default async function LearnSlugPage({
       activeCourseSlug={targetCourse.slug}
       courseTitle={courseData.product?.title || targetCourse.title}
       courseDescription={courseData.product?.description || null}
+      instructorName={instructorName}
       chapters={serializedChapters}
       initialLessonId={initialLessonId}
+      initialTab={requestedTab}
       userMobile={userMobile}
       userName={userName}
+      userAvatar={userAvatar}
       userId={userId}
     />
   );

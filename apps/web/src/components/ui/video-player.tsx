@@ -14,6 +14,10 @@ import {
   Pause,
   SkipBack,
   SkipForward,
+  RotateCcw,
+  RotateCw,
+  StepForward,
+  ChevronLeft,
   Volume2,
   VolumeX,
   Settings,
@@ -43,6 +47,12 @@ export interface VideoPlayerProps {
   className?: string;
   onEnded?: () => void;
   onProgress?: (positionSeconds: number, durationSeconds: number) => void;
+  onNextVideo?: () => void;
+  isAutoPlayEnabled?: boolean;
+  onToggleAutoPlay?: () => void;
+  onToggleTheater?: () => void;
+  isTheaterMode?: boolean;
+  chaptersList?: { id?: string; title: string; startTime: number; endTime?: number }[];
 }
 
 export function VideoPlayer({
@@ -60,6 +70,12 @@ export function VideoPlayer({
   className = "",
   onEnded,
   onProgress,
+  onNextVideo,
+  isAutoPlayEnabled = true,
+  onToggleAutoPlay,
+  onToggleTheater,
+  isTheaterMode = false,
+  chaptersList = [],
 }: VideoPlayerProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -74,12 +90,13 @@ export function VideoPlayer({
 
   // Playback state
   const [isPlaying, setIsPlaying] = useState(false);
+  const [hasStarted, setHasStarted] = useState(false);
   const [currentTime, setCurrentTime] = useState(initialTime || 0);
   const [duration, setDuration] = useState(durationSec || 0);
   const [volume, setVolume] = useState(0.8);
   const [isMuted, setIsMuted] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [showControls, setShowControls] = useState(true);
+  const [showControls, setShowControls] = useState(false);
   const [playbackSpeed, setPlaybackSpeed] = useState(1);
   const [showSettings, setShowSettings] = useState(false);
   const [settingsTab, setSettingsTab] = useState<"menu" | "speed" | "quality">(
@@ -104,8 +121,99 @@ export function VideoPlayer({
 
   const isM3u8 = useMemo(() => src?.includes(".m3u8"), [src]);
 
+  // Normalize video chapters for chunked segmented progress bar
+  const normalizedChapters = useMemo(() => {
+    if (!chaptersList || chaptersList.length === 0) return [];
+    const sorted = [...chaptersList].sort((a, b) => a.startTime - b.startTime);
+    const lastChapterEndTime = sorted[sorted.length - 1]?.endTime || 0;
+    const totalDur =
+      duration > 0 ? duration : lastChapterEndTime > 0 ? lastChapterEndTime : 100;
+
+    const result: {
+      id: string;
+      title: string;
+      startTime: number;
+      endTime: number;
+      segDuration: number;
+    }[] = [];
+
+    // Prepend intro if first chapter starts > 0
+    if (sorted[0].startTime > 0) {
+      result.push({
+        id: "ch-intro-auto",
+        title: "مقدمه",
+        startTime: 0,
+        endTime: sorted[0].startTime,
+        segDuration: Math.max(0.5, sorted[0].startTime),
+      });
+    }
+
+    for (let i = 0; i < sorted.length; i++) {
+      const ch = sorted[i];
+      const next = sorted[i + 1];
+      const startTime = ch.startTime;
+      const endTime = next
+        ? ch.endTime && ch.endTime > startTime && ch.endTime <= next.startTime
+          ? ch.endTime
+          : next.startTime
+        : ch.endTime && ch.endTime > startTime
+        ? Math.max(ch.endTime, totalDur)
+        : totalDur;
+
+      result.push({
+        id: ch.id || `ch-${i}`,
+        title: ch.title,
+        startTime,
+        endTime,
+        segDuration: Math.max(0.5, endTime - startTime),
+      });
+
+      if (next && ch.endTime && ch.endTime < next.startTime) {
+        result.push({
+          id: `ch-gap-${i}`,
+          title: "ادامه ویدیو",
+          startTime: ch.endTime,
+          endTime: next.startTime,
+          segDuration: Math.max(0.5, next.startTime - ch.endTime),
+        });
+      }
+    }
+
+    const lastEnd = result[result.length - 1]?.endTime || 0;
+    if (totalDur > lastEnd && totalDur - lastEnd > 2) {
+      result.push({
+        id: "ch-outro-auto",
+        title: "بخش پایانی",
+        startTime: lastEnd,
+        endTime: totalDur,
+        segDuration: totalDur - lastEnd,
+      });
+    }
+
+    return result;
+  }, [chaptersList, duration]);
+
+  // Active chapter based on current playback time
+  const currentChapter = useMemo(() => {
+    if (normalizedChapters.length > 0) {
+      const found = normalizedChapters.find(
+        (ch) => currentTime >= ch.startTime && currentTime < ch.endTime
+      );
+      if (found) return found;
+      if (
+        currentTime >=
+        normalizedChapters[normalizedChapters.length - 1]?.startTime
+      ) {
+        return normalizedChapters[normalizedChapters.length - 1];
+      }
+      return normalizedChapters[0];
+    }
+    return null;
+  }, [normalizedChapters, currentTime]);
+
   // Controls auto-hide timer
   const handleMouseMove = useCallback(() => {
+    if (!hasStarted) return;
     setShowControls(true);
     if (hideTimeoutRef.current) clearTimeout(hideTimeoutRef.current);
     if (isPlaying) {
@@ -115,7 +223,7 @@ export function VideoPlayer({
         }
       }, 3500);
     }
-  }, [isPlaying, showSettings]);
+  }, [hasStarted, isPlaying, showSettings]);
 
   // Floating Watermark Animation
   useEffect(() => {
@@ -189,6 +297,8 @@ export function VideoPlayer({
 
     setError(null);
     setIsPlaying(false);
+    setHasStarted(false);
+    setShowControls(false);
     setIsBuffering(false);
     mediaErrorCountRef.current = 0;
     networkErrorCountRef.current = 0;
@@ -336,6 +446,7 @@ export function VideoPlayer({
     const handlePlaying = () => {
       setIsBuffering(false);
       setIsPlaying(true);
+      setHasStarted(true);
     };
     const handlePause = () => setIsPlaying(false);
 
@@ -387,11 +498,14 @@ export function VideoPlayer({
     if (isPlaying) {
       video.pause();
     } else {
+      setHasStarted(true);
+      setShowControls(true);
       const playPromise = video.play();
       if (playPromise !== undefined) {
         playPromise
           .then(() => {
             setIsPlaying(true);
+            setHasStarted(true);
             setError(null);
           })
           .catch((e) => {
@@ -637,45 +751,49 @@ export function VideoPlayer({
       {/* Floating Dynamic Watermark */}
       {watermarkText && (
         <div
-          className="absolute pointer-events-none z-15 transition-all duration-300 select-none drop-shadow-md"
+          className="absolute pointer-events-none z-15 transition-all duration-300 select-none drop-shadow-sm"
           style={{
             left: `${watermarkPos.x}%`,
             top: `${watermarkPos.y}%`,
             transform: "translate(-50%, -50%)",
           }}
         >
-          <div className="bg-black/30 backdrop-blur-xs border border-white/15 px-3 py-1 rounded-full text-white/35 font-mono text-[11px] md:text-xs flex items-center gap-1.5 shadow-sm">
-            <Lock className="w-3 h-3 opacity-60" />
+          <div className="border-0 border-white/15 px-3 py-1 rounded-full text-white/35 font-mono text-[11px] md:text-xs flex items-center gap-1.5">
             <span>{watermarkText}</span>
           </div>
         </div>
       )}
 
-      {/* Top Banner with Badges & Title */}
+      {/* Top Banner with Top-Center Chapter */}
       <div
         className={
           "absolute top-0 inset-x-0 p-3 md:p-4 flex items-center justify-between pointer-events-none transition-all duration-300 z-20 bg-linear-to-b from-black/80 via-black/40 to-transparent " +
-          (showControls
+          (hasStarted && showControls
             ? "opacity-100 translate-y-0"
-            : "opacity-0 -translate-y-2")
+            : "opacity-0 -translate-y-2 pointer-events-none")
         }
         dir="rtl"
       >
-        {(title || currentChapterTitle) && (
-          <div
-            className="flex items-center gap-2 text-white drop-shadow-md text-xs md:text-sm font-semibold truncate max-w-[60%] pointer-events-auto"
-          >
-            <span className="truncate">{title}</span>
-            {currentChapterTitle && (
-              <>
-                <span className="text-white/40">•</span>
-                <span className="text-white/80 font-normal truncate">
-                  {currentChapterTitle}
-                </span>
-              </>
-            )}
+        <div className="shrink-0" />
+
+        {/* Top Center: Active Video Chapter (Simple text) */}
+        {(currentChapter?.title || currentChapterTitle) && (
+          <div className="absolute left-1/2 -translate-x-1/2 top-3 md:top-4 flex items-center justify-center pointer-events-auto z-10 max-w-[70%] sm:max-w-[80%]">
+            <span
+              onClick={() => {
+                const el = document.getElementById("video-moments");
+                if (el) el.scrollIntoView({ behavior: "smooth" });
+              }}
+              className="text-white/90 hover:text-white drop-shadow-md text-xs md:text-sm font-medium font-sans truncate select-none cursor-pointer transition-colors"
+              title="فصل فعلی ویدیو"
+            >
+              {currentChapter?.title || currentChapterTitle}
+            </span>
           </div>
         )}
+
+        {/* Left (RTL end) spacer */}
+        <div className="shrink-0" />
       </div>
 
       {/* Error Overlay */}
@@ -729,12 +847,12 @@ export function VideoPlayer({
       <div
         className={
           "absolute inset-x-0 bottom-0 transition-all duration-300 z-20 flex flex-col bg-linear-to-t from-black/95 via-black/70 to-transparent pt-14 px-3 md:px-4 pb-3 " +
-          (showControls
+          (hasStarted && showControls
             ? "opacity-100 translate-y-0"
             : "opacity-0 translate-y-2 pointer-events-none")
         }
       >
-        {/* YouTube-style Full-width Scrubber */}
+        {/* Studio-style Full-width Scrubber */}
         <div
           ref={progressRef}
           onClick={handleSeek}
@@ -750,27 +868,88 @@ export function VideoPlayer({
           {/* Hover Time Tooltip */}
           {isHoveringProgress && hoverPositionSec !== null && (
             <div
-              className="absolute -top-7 -translate-x-1/2 bg-black/90 backdrop-blur-md border border-white/20 px-2 py-0.5 rounded-md text-[11px] font-mono text-white pointer-events-none shadow-lg z-30"
+              className="absolute -top-10 -translate-x-1/2 bg-black/90 backdrop-blur-md border border-white/20 px-2.5 py-1 rounded-lg text-xs font-mono text-white pointer-events-none shadow-xl z-30 flex flex-col items-center gap-0.5 whitespace-nowrap"
               style={{ left: `${hoverPositionPx}px` }}
             >
-              {formatTime(hoverPositionSec)}
+              {(() => {
+                const hoveredChapter = normalizedChapters.find(
+                  (ch) =>
+                    hoverPositionSec >= ch.startTime &&
+                    hoverPositionSec < ch.endTime
+                );
+                return (
+                  <>
+                    {hoveredChapter && (
+                      <span className="font-bold text-[11px] text-white/95 font-sans max-w-50 truncate">
+                        {hoveredChapter.title}
+                      </span>
+                    )}
+                    <span className="text-[10px] text-white/70">
+                      {formatTime(hoverPositionSec)}
+                    </span>
+                  </>
+                );
+              })()}
             </div>
           )}
 
-          {/* Progress Track */}
+          {/* Progress Track: Chunked Segmented Bars for Video Chapters */}
           <div
-            className="w-full relative rounded-full overflow-hidden transition-[height] duration-150 ease-out bg-white/20"
-            style={{ height: isHoveringProgress || isScrubbing ? 6 : 4 }}
+            className="w-full flex items-center gap-[2.5px] transition-[height] duration-150 ease-out"
+            style={{ height: isHoveringProgress || isScrubbing ? 7 : 4 }}
           >
-            <div
-              className="absolute inset-y-0 left-0 bg-primary rounded-full transition-all"
-              style={{ width: `${progressPercent}%` }}
-            />
+            {normalizedChapters.length > 0 ? (
+              normalizedChapters.map((ch) => {
+                let filledPercent = 0;
+                if (currentTime >= ch.endTime) {
+                  filledPercent = 100;
+                } else if (currentTime <= ch.startTime) {
+                  filledPercent = 0;
+                } else {
+                  filledPercent = Math.max(
+                    0,
+                    Math.min(
+                      100,
+                      ((currentTime - ch.startTime) /
+                        (ch.endTime - ch.startTime)) *
+                        100
+                    )
+                  );
+                }
+
+                const isHovered =
+                  hoverPositionSec !== null &&
+                  hoverPositionSec >= ch.startTime &&
+                  hoverPositionSec < ch.endTime;
+
+                return (
+                  <div
+                    key={ch.id}
+                    style={{ flex: `${ch.segDuration} 1 0%` }}
+                    className={`relative h-full bg-white/25 rounded-xs overflow-hidden transition-colors ${
+                      isHovered ? "bg-white/40" : ""
+                    }`}
+                  >
+                    <div
+                      className="absolute inset-y-0 left-0 bg-primary rounded-xs transition-all duration-75"
+                      style={{ width: `${filledPercent}%` }}
+                    />
+                  </div>
+                );
+              })
+            ) : (
+              <div className="relative w-full h-full bg-white/25 rounded-full overflow-hidden">
+                <div
+                  className="absolute inset-y-0 left-0 bg-primary rounded-full transition-all duration-75"
+                  style={{ width: `${progressPercent}%` }}
+                />
+              </div>
+            )}
           </div>
 
           {/* Scrubber Knob */}
           <div
-            className="absolute bg-primary rounded-full shadow-md transition-transform duration-100 pointer-events-none"
+            className="absolute bg-primary rounded-full shadow-md transition-transform duration-100 pointer-events-none border border-white/80 z-20"
             style={{
               width: 14,
               height: 14,
@@ -785,8 +964,8 @@ export function VideoPlayer({
 
         {/* Controls Row */}
         <div className="flex items-center justify-between text-white pt-1">
-          {/* Left Buttons: Play, Skip, Volume, Time */}
-          <div className="flex items-center gap-1 md:gap-2">
+          {/* Left Buttons: Play, Next, Skip, Volume, Time, Chapter */}
+          <div className="flex items-center gap-1 md:gap-1.5">
             {/* Play / Pause */}
             <button
               type="button"
@@ -801,24 +980,42 @@ export function VideoPlayer({
               )}
             </button>
 
-            {/* Skip 10s Back */}
+            {/* Next Video Button */}
+            {onNextVideo && (
+              <button
+                type="button"
+                onClick={onNextVideo}
+                className="p-1.5 rounded-lg hover:bg-white/15 active:scale-90 transition-all text-white/90 cursor-pointer"
+                title="درس بعدی"
+              >
+                <StepForward className="w-4.5 h-4.5 fill-current" />
+              </button>
+            )}
+
+            {/* Skip 5s Back */}
             <button
               type="button"
-              onClick={() => skipTime(-10)}
-              className="p-1.5 rounded-lg hover:bg-white/15 active:scale-90 transition-all text-white/90 cursor-pointer"
-              title="۱۰ ثانیه قبل (J / ←)"
+              onClick={() => skipTime(-5)}
+              className="p-1.5 rounded-lg hover:bg-white/15 active:scale-90 transition-all text-white/90 cursor-pointer relative"
+              title="۵ ثانیه قبل (←)"
             >
-              <SkipBack className="w-4.5 h-4.5 fill-current" />
+              <RotateCcw className="w-4.5 h-4.5" />
+              <span className="absolute inset-0 flex items-center justify-center text-[8px] font-bold mt-0.5 pointer-events-none">
+                5
+              </span>
             </button>
 
-            {/* Skip 10s Forward */}
+            {/* Skip 5s Forward */}
             <button
               type="button"
-              onClick={() => skipTime(10)}
-              className="p-1.5 rounded-lg hover:bg-white/15 active:scale-90 transition-all text-white/90 cursor-pointer"
-              title="۱۰ ثانیه بعد (L / →)"
+              onClick={() => skipTime(5)}
+              className="p-1.5 rounded-lg hover:bg-white/15 active:scale-90 transition-all text-white/90 cursor-pointer relative"
+              title="۵ ثانیه بعد (→)"
             >
-              <SkipForward className="w-4.5 h-4.5 fill-current" />
+              <RotateCw className="w-4.5 h-4.5" />
+              <span className="absolute inset-0 flex items-center justify-center text-[8px] font-bold mt-0.5 pointer-events-none">
+                5
+              </span>
             </button>
 
             {/* Volume Slider */}
@@ -830,7 +1027,7 @@ export function VideoPlayer({
                 title={isMuted ? "وصل صدا (M)" : "قطع صدا (M)"}
               >
                 {isMuted || volume === 0 ? (
-                  <VolumeX className="w-5 h-5 text-red-400" />
+                  <VolumeX className="w-5 h-5 text-destructive" />
                 ) : (
                   <Volume2 className="w-5 h-5" />
                 )}
@@ -854,8 +1051,29 @@ export function VideoPlayer({
             </div>
           </div>
 
-          {/* Right Buttons: Settings / Quality / Fullscreen */}
+          {/* Right Buttons: Autoplay Switch, Settings, Fullscreen */}
           <div className="flex items-center gap-1 md:gap-1.5 shrink-0 relative">
+            {/* Autoplay Toggle Switch */}
+            {onToggleAutoPlay && (
+              <button
+                type="button"
+                onClick={onToggleAutoPlay}
+                className="p-1.5 rounded-lg hover:bg-white/15 transition-all flex items-center cursor-pointer"
+                title={isAutoPlayEnabled ? "پخش خودکار فعال است" : "پخش خودکار غیرفعال است"}
+              >
+                <div
+                  className={`w-7 h-3.5 rounded-full transition-colors relative flex items-center px-0.5 ${
+                    isAutoPlayEnabled ? "bg-white text-black" : "bg-white/30"
+                  }`}
+                >
+                  <div
+                    className={`w-2.5 h-2.5 rounded-full bg-neutral-900 shadow-sm transition-transform duration-200 ${
+                      isAutoPlayEnabled ? "translate-x-3.5 bg-neutral-900" : "translate-x-0 bg-white"
+                    }`}
+                  />
+                </div>
+              </button>
+            )}
             {/* Settings & Quality Menu */}
             <div className="relative">
               <button
@@ -1003,6 +1221,42 @@ export function VideoPlayer({
                 </div>
               )}
             </div>
+
+            {/* Theater Mode Toggle */}
+            {onToggleTheater && (
+              <button
+                type="button"
+                onClick={onToggleTheater}
+                className="p-1.5 rounded-lg hover:bg-white/15 active:scale-90 transition-all text-white/90 cursor-pointer flex items-center justify-center"
+                title={isTheaterMode ? "حالت پیش‌فرض (T)" : "حالت تئاتر (T)"}
+              >
+                {isTheaterMode ? (
+                  <svg
+                    className="w-5 h-5"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <rect x="5" y="7" width="14" height="10" rx="1.5" />
+                  </svg>
+                ) : (
+                  <svg
+                    className="w-5 h-5"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <rect x="2" y="6" width="20" height="12" rx="1.5" />
+                  </svg>
+                )}
+              </button>
+            )}
 
             {/* Fullscreen Toggle */}
             <button

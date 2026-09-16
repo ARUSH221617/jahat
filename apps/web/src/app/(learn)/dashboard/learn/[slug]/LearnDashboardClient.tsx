@@ -1,47 +1,28 @@
 "use client";
 
-import React, { useState, useMemo, useEffect, useRef } from "react";
+import React, {
+  useState,
+  useMemo,
+  useEffect,
+  useRef,
+  useCallback,
+} from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams, usePathname } from "next/navigation";
-import {
-  ChevronLeft,
-  ChevronRight,
-  Play,
-  CheckCircle2,
-  Circle,
-  FileText,
-  MessageSquare,
-  Download,
-  Search,
-  BookOpen,
-  ArrowRight,
-  PanelLeftClose,
-  PanelLeft,
-  Sparkles,
-  Send,
-  Loader2,
-  Clock,
-  Menu,
-  X,
-  Share2,
-  Check,
-} from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { GlassVideoPlayer } from "@/components/ui/glass-video-player";
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@/components/ui/accordion";
-import { MDXRenderer } from "@/components/mdx/MDXRenderer";
+import { useRouter, useSearchParams } from "next/navigation";
+import { ArrowRight, Menu } from "lucide-react";
+import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
+import { VideoStage } from "@/components/learn/VideoStage";
+import { LessonActionBar } from "@/components/learn/LessonActionBar";
+import { WorkstationTabs } from "@/components/learn/WorkstationTabs";
+import { CurriculumSidebar } from "@/components/learn/CurriculumSidebar";
+import { CurriculumBottomSheet } from "@/components/learn/CurriculumBottomSheet";
+import { MobileStickyThumbBar } from "@/components/learn/MobileStickyThumbBar";
 import type {
   EnrolledCourseItem,
   SerializedChapter,
   SerializedLesson,
-} from "./page";
+  CommentItem,
+} from "@/components/learn/types";
 
 interface LearnDashboardClientProps {
   enrolledCourses?: EnrolledCourseItem[];
@@ -49,24 +30,14 @@ interface LearnDashboardClientProps {
   activeCourseSlug: string;
   courseTitle: string;
   courseDescription: string | null;
+  instructorName?: string;
   chapters: SerializedChapter[];
   initialLessonId: string;
+  initialTab?: string;
   userMobile: string;
   userName: string;
+  userAvatar?: string;
   userId: string;
-}
-
-interface CommentItem {
-  id: string;
-  content: string;
-  createdAt: string;
-  rating?: number | null;
-  user?: {
-    id: string;
-    name?: string | null;
-    role?: string | null;
-  };
-  replies?: CommentItem[];
 }
 
 export function LearnDashboardClient({
@@ -74,52 +45,85 @@ export function LearnDashboardClient({
   activeCourseSlug,
   courseTitle,
   courseDescription,
+  instructorName = "موسسه آموزشی جهت",
   chapters,
   initialLessonId,
+  initialTab = "overview",
   userMobile,
-  userName,
+  userName = "کاربر جهت",
+  userAvatar = "",
   userId,
 }: LearnDashboardClientProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  // Active lesson state initialized from prop or URL
+  // User state with live session fallback
+  const [currentUser, setCurrentUser] = useState<{
+    name: string;
+    avatar: string;
+  }>({
+    name: userName,
+    avatar: userAvatar,
+  });
+
+  useEffect(() => {
+    fetch("/api/auth/session")
+      .then((res) => res.json())
+      .then((data) => {
+        if (data?.user) {
+          setCurrentUser({
+            name: data.user.name || userName,
+            avatar: data.user.avatar || data.user.image || userAvatar,
+          });
+        }
+      })
+      .catch(() => {});
+  }, [userName, userAvatar]);
+
+  // Active lesson state
   const [activeLessonId, setActiveLessonId] = useState<string>(() => {
     const urlLesson =
       searchParams.get("lesson") || searchParams.get("lessonId");
     return urlLesson || initialLessonId;
   });
 
-  const [searchQuery, setSearchQuery] = useState("");
-  const [sidebarOpen, setSidebarOpen] = useState(true);
-  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<string>("overview");
+  // Active tab state
+  const [activeTab, setActiveTab] = useState<string>(() => {
+    const urlTab = searchParams.get("tab");
+    return urlTab || initialTab || "overview";
+  });
 
-  // Sync state with URL changes if searchParams update
+  // Layout states
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [mobileBottomSheetOpen, setMobileBottomSheetOpen] = useState(false);
+  const [isTheaterMode, setIsTheaterMode] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+
+  // Playback tracking
+  const [currentPlaybackTime, setCurrentPlaybackTime] = useState<number>(0);
+
+  // Sync state with URL search params changes
+  const prevLessonParamRef = useRef<string | null>(
+    searchParams.get("lesson") || searchParams.get("lessonId"),
+  );
+  const prevTabParamRef = useRef<string | null>(searchParams.get("tab"));
+
   useEffect(() => {
-    const urlLesson =
+    const currentLessonParam =
       searchParams.get("lesson") || searchParams.get("lessonId");
-    if (urlLesson && urlLesson !== activeLessonId) {
-      setActiveLessonId(urlLesson);
+    if (
+      currentLessonParam &&
+      currentLessonParam !== prevLessonParamRef.current
+    ) {
+      prevLessonParamRef.current = currentLessonParam;
+      setActiveLessonId(currentLessonParam);
+    }
+    const currentTabParam = searchParams.get("tab");
+    if (currentTabParam && currentTabParam !== prevTabParamRef.current) {
+      prevTabParamRef.current = currentTabParam;
+      setActiveTab(currentTabParam);
     }
   }, [searchParams]);
-
-  // Progress state mapping: lessonId -> boolean
-  const [completedMap, setCompletedMap] = useState<Record<string, boolean>>(
-    () => {
-      const initialMap: Record<string, boolean> = {};
-      for (const chap of chapters) {
-        for (const les of chap.lessons) {
-          if (les.completed) {
-            initialMap[les.id] = true;
-          }
-        }
-      }
-      return initialMap;
-    },
-  );
-
-  const [savingProgress, setSavingProgress] = useState(false);
 
   // Flattened lessons list
   const allLessons = useMemo(() => {
@@ -153,7 +157,21 @@ export function LearnDashboardClient({
       ? allLessons[currentIndex + 1]
       : null;
 
-  // Completion calculation
+  // Completion state map
+  const [completedMap, setCompletedMap] = useState<Record<string, boolean>>(
+    () => {
+      const map: Record<string, boolean> = {};
+      for (const chap of chapters) {
+        for (const les of chap.lessons) {
+          if (les.completed) {
+            map[les.id] = true;
+          }
+        }
+      }
+      return map;
+    },
+  );
+
   const totalLessonsCount = allLessons.length;
   const completedCount = useMemo(() => {
     return Object.values(completedMap).filter(Boolean).length;
@@ -164,18 +182,124 @@ export function LearnDashboardClient({
       ? Math.round((completedCount / totalLessonsCount) * 100)
       : 0;
 
-  // Active Accordion items (open current chapter by default)
-  const defaultAccordionValue = useMemo(() => {
-    return currentChapter ? [currentChapter.id] : [];
-  }, [currentChapter]);
+  // Debounced progress saving beacon
+  const progressBeaconTimeout = useRef<NodeJS.Timeout | null>(null);
+
+  const saveProgressBeacon = useCallback(
+    (lessonId: string, completed: boolean, currentTimeSec: number) => {
+      if (progressBeaconTimeout.current) {
+        clearTimeout(progressBeaconTimeout.current);
+      }
+      progressBeaconTimeout.current = setTimeout(async () => {
+        try {
+          await fetch("/api/user/progress", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              lessonId,
+              completed,
+              currentTime: Math.round(currentTimeSec),
+            }),
+          });
+        } catch (err) {
+          console.error("Failed to beacon lesson progress:", err);
+        }
+      }, 500);
+    },
+    [],
+  );
+
+  // Toggle lesson completed
+  const handleToggleCompleted = async () => {
+    if (!currentLesson) return;
+    const lessonId = currentLesson.id;
+    const prevState = !!completedMap[lessonId];
+    const nextState = !prevState;
+
+    // Optimistic update
+    setCompletedMap((prev) => ({ ...prev, [lessonId]: nextState }));
+
+    try {
+      const res = await fetch("/api/user/progress", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          lessonId,
+          completed: nextState,
+          currentTime: Math.round(currentPlaybackTime),
+        }),
+      });
+      if (!res.ok) {
+        throw new Error(`Failed with status ${res.status}`);
+      }
+    } catch (err) {
+      console.error(
+        "Failed to update progress, reverting optimistic update:",
+        err,
+      );
+      setCompletedMap((prev) => ({ ...prev, [lessonId]: prevState }));
+    }
+  };
+
+  // Switch active lesson and update URL
+  const handleSelectLesson = (lessonId: string) => {
+    setActiveLessonId(lessonId);
+    setMobileBottomSheetOpen(false);
+
+    const currentBase = `/dashboard/learn/${encodeURIComponent(activeCourseSlug)}`;
+    router.replace(
+      `${currentBase}?lesson=${encodeURIComponent(lessonId)}${activeTab !== "overview" ? `&tab=${encodeURIComponent(activeTab)}` : ""}`,
+      { scroll: false },
+    );
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  // Switch active tab and update URL
+  const handleTabChange = (newTab: string) => {
+    setActiveTab(newTab);
+    const currentBase = `/dashboard/learn/${encodeURIComponent(activeCourseSlug)}`;
+    router.replace(
+      `${currentBase}?lesson=${encodeURIComponent(activeLessonId)}&tab=${encodeURIComponent(newTab)}`,
+      { scroll: false },
+    );
+  };
+
+  // Video finished callback
+  const handleLessonEnded = async () => {
+    if (currentLesson && !completedMap[currentLesson.id]) {
+      setCompletedMap((prev) => ({ ...prev, [currentLesson.id]: true }));
+      try {
+        await fetch("/api/user/progress", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            lessonId: currentLesson.id,
+            completed: true,
+            currentTime: currentLesson.duration * 60,
+          }),
+        });
+      } catch (e) {
+        console.error("Failed to mark ended lesson completed:", e);
+      }
+    }
+  };
+
+  // Periodic time update from player
+  const handleTimeUpdate = (seconds: number) => {
+    setCurrentPlaybackTime(seconds);
+    if (currentLesson && Math.floor(seconds) % 15 === 0) {
+      saveProgressBeacon(
+        currentLesson.id,
+        !!completedMap[currentLesson.id],
+        seconds,
+      );
+    }
+  };
 
   // Comments state
   const [comments, setComments] = useState<CommentItem[]>([]);
   const [loadingComments, setLoadingComments] = useState(false);
-  const [newCommentText, setNewCommentText] = useState("");
-  const [submittingComment, setSubmittingComment] = useState(false);
 
-  // Load comments
   useEffect(() => {
     let cancelled = false;
     async function fetchComments() {
@@ -183,7 +307,7 @@ export function LearnDashboardClient({
       setLoadingComments(true);
       try {
         const res = await fetch(
-          `/api/comments?type=course&connectId=${activeCourseId}`,
+          `/api/comments?type=course&connectId=${encodeURIComponent(activeCourseId)}`,
         );
         if (res.ok && !cancelled) {
           const data = await res.json();
@@ -203,17 +327,13 @@ export function LearnDashboardClient({
     };
   }, [activeCourseId]);
 
-  // Submit comment
-  const handleCommentSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newCommentText.trim() || submittingComment) return;
-    setSubmittingComment(true);
+  const handlePostComment = async (content: string): Promise<boolean> => {
     try {
       const res = await fetch("/api/comments", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          content: newCommentText.trim(),
+          content,
           type: "course",
           connectId: activeCourseId,
         }),
@@ -221,698 +341,302 @@ export function LearnDashboardClient({
       if (res.ok) {
         const created = await res.json();
         setComments((prev) => [created, ...prev]);
-        setNewCommentText("");
+        return true;
       }
+      return false;
     } catch (err) {
       console.error("Failed to post comment:", err);
-    } finally {
-      setSubmittingComment(false);
-    }
-  };
-
-  // Toggle lesson completed
-  const handleToggleCompleted = async (lessonId: string): Promise<boolean> => {
-    const prevState = !!completedMap[lessonId];
-    const nextState = !prevState;
-    setCompletedMap((prev) => ({ ...prev, [lessonId]: nextState }));
-    setSavingProgress(true);
-    try {
-      const res = await fetch("/api/user/progress", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          lessonId,
-          completed: nextState,
-        }),
-      });
-      if (!res.ok) {
-        throw new Error(`Failed to update progress: ${res.status}`);
-      }
-      return true;
-    } catch (err) {
-      console.error(
-        "Failed to update progress, reverting optimistic update:",
-        err,
-      );
-      setCompletedMap((prev) => ({ ...prev, [lessonId]: prevState }));
       return false;
-    } finally {
-      setSavingProgress(false);
     }
   };
 
-  // Switch active lesson and update URL
-  const handleSelectLesson = (lessonId: string) => {
-    setActiveLessonId(lessonId);
-    setMobileSidebarOpen(false);
-
-    // Update URL shallowly or with router replace: /dashboard/learn/[slug]?lesson=[lessonId]
-    const currentBase = `/dashboard/learn/${encodeURIComponent(activeCourseSlug)}`;
-    router.replace(`${currentBase}?lesson=${encodeURIComponent(lessonId)}`, {
-      scroll: false,
-    });
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  };
-
-  // Video ended callback: mark completed and auto-advance
-  const handleVideoEnded = async () => {
-    if (currentLesson && !completedMap[currentLesson.id]) {
-      await handleToggleCompleted(currentLesson.id);
-    }
-    if (nextLesson) {
-      handleSelectLesson(nextLesson.id);
-    }
-  };
-
-  // Filter lessons in sidebar
-  const filteredChapters = useMemo(() => {
-    if (!searchQuery.trim()) return chapters;
-    const query = searchQuery.toLowerCase().trim();
-    return chapters
-      .map((chap) => {
-        const matchingLessons = chap.lessons.filter((l) =>
-          l.title.toLowerCase().includes(query),
-        );
-        return {
-          ...chap,
-          lessons: matchingLessons,
-        };
-      })
-      .filter((chap) => chap.lessons.length > 0);
-  }, [chapters, searchQuery]);
+  // Keyboard shortcut (t) for theater mode
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (e.key.toLowerCase() === "t") {
+        setIsTheaterMode((prev) => !prev);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
 
   return (
     <div
       dir="rtl"
-      className="min-h-screen bg-slate-50 text-slate-900 flex flex-col font-sans selection:bg-[#219ebc]/20 selection:text-[#004e75]"
+      className="min-h-screen bg-background text-foreground flex flex-col font-sans selection:bg-primary/20 selection:text-primary"
     >
       {/* Top Header Bar */}
-      <header className="h-16 border-b border-slate-200/80 bg-white/90 backdrop-blur-xl sticky top-0 z-40 px-4 sm:px-6 flex items-center justify-between gap-4 shadow-xs">
-        <div className="flex items-center gap-3.5 min-w-0">
+      <header className="h-14 sm:h-16 sticky top-0 z-40 px-4 sm:px-6 bg-card/90 backdrop-blur-xl border-b border-border flex items-center justify-between gap-4">
+        {/* Right side (Start in RTL): Real Jahat Logo & Brand Name */}
+        <div className="flex items-center gap-3 shrink-0">
+          {/* Back to Dashboard Pill Link */}
           <Link
             href="/dashboard/courses"
-            className="inline-flex items-center gap-2 text-xs font-bold text-slate-600 hover:text-[#004e75] bg-slate-100/80 hover:bg-slate-200/80 border border-slate-200 px-3.5 py-2 rounded-xl transition-all duration-200 shrink-0 group shadow-2xs"
+            className="hidden md:inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full border border-border bg-muted/60 text-muted-foreground hover:text-foreground hover:bg-muted transition-colors mr-2"
           >
-            <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5 text-[#219ebc]" />
-            <span className="hidden sm:inline">بازگشت به پنل</span>
+            <ArrowRight className="w-3.5 h-3.5 text-muted-foreground" />
+            <span>بازگشت به پنل</span>
           </Link>
-
-          <div className="h-5 w-px bg-slate-200 hidden sm:block" />
-
-          <div className="flex items-center gap-2.5 min-w-0">
-            <h1 className="text-xs sm:text-sm font-black text-[#004e75] tracking-tight truncate max-w-55 sm:max-w-md">
-              {courseTitle}
-            </h1>
-          </div>
+          <Link
+            href="/"
+            className="flex items-center gap-2.5 group select-none"
+          >
+            <svg
+              className="h-8 w-8 shrink-0"
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="105 15 80 70"
+            >
+              <g className="fill-primary">
+                <polygon points="144.02 19.88 149.08 23.37 118.14 40.35 127.37 45.53 158.19 28.32 163.59 32.03 133.22 48.45 143.45 54.19 174.05 37.03 179.67 40.02 144.02 60.27 111.07 41.67 108.24 40.07 144.02 19.88" />
+                <path d="M111.78,42.07v19.03c0,.39-.21.75-.54.94h0c-.09.05-.18.14-.28.23-.56.61-.77,1.52-.45,2.28.18.44.48.82.89,1.07,0,0,.01,0,.02.01h0c.69.3,1.5.21,2.1-.26h0s.1-.1.1-.1c.06-.06.12-.12.17-.2.68-.93.41-2.25-.48-2.98l-.08-.07c-.25-.2-.39-.51-.39-.83l.12-18.48-1.18-.67Z" />
+                <polygon points="119.51 50.61 124.8 53.94 124.8 64 143.96 74.58 163.39 63.66 163.39 53.94 167.78 50.61 167.78 67.15 144.71 79.54 142.91 79.54 119.51 66.81 119.51 50.61" />
+              </g>
+            </svg>
+            <div className="flex flex-col justify-center">
+              <span className="font-extrabold text-sm sm:text-base leading-tight text-foreground">
+                موسسه آموزشی جهت
+              </span>
+              <span className="font-medium text-[10px] leading-tight text-muted-foreground hidden sm:inline">
+                شتاب‌ دهنده آموزشی قدرتمند
+              </span>
+            </div>
+          </Link>
         </div>
 
-        {/* Header Right / Stats & Toggle */}
-        <div className="flex items-center gap-3 shrink-0">
-          {/* Progress Indicator */}
-          <div className="hidden md:flex items-center gap-3.5 bg-slate-100/80 border border-slate-200 px-4 py-2 rounded-2xl shadow-inner">
-            <div className="text-right">
-              <p className="text-[10px] text-slate-500 font-bold">
-                پیشرفت دوره
-              </p>
-              <p className="text-xs font-black text-[#219ebc]">
-                {completionPercentage.toLocaleString("fa-IR")}٪
-              </p>
-            </div>
-            <div className="w-24">
-              <Progress
-                value={completionPercentage}
-                className="h-1.5 bg-slate-200"
-              />
-            </div>
-          </div>
-
-          {/* Mobile Sidebar Toggle Button */}
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => setMobileSidebarOpen(!mobileSidebarOpen)}
-            className="lg:hidden text-slate-700 hover:text-[#004e75] hover:bg-slate-100 border border-slate-200 rounded-xl"
-            title="سرفصل‌ها"
+        {/* Left side (End in RTL): Real User Profile Pill Button */}
+        <div className="flex items-center gap-2.5 shrink-0">
+          {/* User Profile Pill Button with Real Avatar & Name */}
+          <Link
+            href="/dashboard"
+            className="flex items-center gap-2 rounded-full border border-border bg-card hover:bg-muted text-foreground px-2.5 sm:px-3.5 py-1 sm:py-1.5 text-xs font-bold transition-all shadow-xs group"
           >
-            {mobileSidebarOpen ? (
-              <X className="h-5 w-5" />
-            ) : (
-              <Menu className="h-5 w-5" />
-            )}
-          </Button>
+            <Avatar className="w-6 h-6 border border-border/80 shrink-0">
+              {currentUser.avatar ? (
+                <AvatarImage
+                  src={currentUser.avatar}
+                  alt={currentUser.name}
+                  className="object-cover"
+                />
+              ) : null}
+              <AvatarFallback className="bg-primary/10 text-primary text-[10px] font-bold">
+                {currentUser.name ? currentUser.name.charAt(0) : "ک"}
+              </AvatarFallback>
+            </Avatar>
+            <span className="truncate max-w-22.5 sm:max-w-32.5">
+              {currentUser.name}
+            </span>
+          </Link>
 
-          {/* Desktop Sidebar Toggle Button */}
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => setSidebarOpen(!sidebarOpen)}
-            className="hidden lg:flex text-slate-600 hover:text-[#004e75] hover:bg-slate-100 border border-slate-200 rounded-xl transition-colors"
-            title={sidebarOpen ? "بستن سرفصل‌ها" : "باز کردن سرفصل‌ها"}
+          {/* Mobile Curriculum Drawer Trigger */}
+          <button
+            type="button"
+            onClick={() => setMobileBottomSheetOpen(true)}
+            className="lg:hidden p-2 rounded-full border border-border bg-card text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+            title="سرفصل‌های دوره"
           >
-            {sidebarOpen ? (
-              <PanelLeftClose className="h-4.5 w-4.5" />
-            ) : (
-              <PanelLeft className="h-4.5 w-4.5" />
-            )}
-          </Button>
+            <Menu className="w-4 h-4" />
+          </button>
         </div>
       </header>
 
-      {/* Main Grid: Split Layout */}
-      <div className="flex-1 flex flex-col lg:flex-row relative">
-        {/* Main Content Area: Video Player & Info */}
-        <main
-          className={`flex-1 flex flex-col transition-all duration-300 ${
-            sidebarOpen ? "lg:mr-0" : ""
-          }`}
-        >
-          {/* Video Player Container with ambient styling */}
-          <div className="w-full bg-slate-950 relative flex items-center justify-center aspect-video max-h-[72vh] border-b border-slate-200/80 shadow-md">
-            {currentLesson?.videoUrl ? (
-              <GlassVideoPlayer
-                key={currentLesson.id}
-                src={currentLesson.videoUrl}
-                poster={currentLesson.thumbnailImage || undefined}
-                title={currentLesson.title}
+      {/* Main Container Layout */}
+      <div
+        className={`flex-1 w-full mx-auto p-3 sm:p-5 lg:p-6 flex flex-col ${
+          isTheaterMode ? "max-w-full" : "max-w-[1850px]"
+        }`}
+      >
+        {isTheaterMode ? (
+          <div className="space-y-6">
+            {/* Full-width cinema video stage */}
+            <div className="w-full">
+              <VideoStage
+                currentLesson={currentLesson}
                 currentChapterTitle={currentChapter?.title}
-                watermarkText={`${userName || userMobile || "جهت"} - پخش اختصاصی`}
-                autoPlay={false}
-                onEnded={handleVideoEnded}
-                className="w-full h-full"
-              />
-            ) : (
-              <div className="flex flex-col items-center justify-center p-8 text-center text-slate-400 space-y-3">
-                <div className="w-16 h-16 rounded-2xl bg-slate-900 border border-slate-800 flex items-center justify-center shadow-lg">
-                  <Play className="h-8 w-8 text-[#219ebc]" />
-                </div>
-                <p className="font-extrabold text-sm text-slate-200">
-                  ویدیویی برای این درس بارگذاری نشده است.
-                </p>
-                <p className="text-xs text-slate-400 max-w-sm">
-                  می‌توانید از بخش توضیحات و فایل‌های ضمیمه این مبحث استفاده
-                  کنید.
-                </p>
-              </div>
-            )}
-          </div>
-
-          {/* Lesson Action Bar & Navigation */}
-          <div className="border-b border-slate-200/80 bg-white p-4 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-2xs">
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 text-xs text-slate-500 mb-1.5 font-medium flex-wrap">
-                <span className="text-[#219ebc] font-bold truncate max-w-50 sm:max-w-none">
-                  {currentChapter?.title || "سرفصل دوره"}
-                </span>
-                <span>•</span>
-                <span className="flex items-center gap-1 shrink-0">
-                  <Clock className="h-3.5 w-3.5 text-slate-400" />
-                  {currentLesson?.duration
-                    ? `${currentLesson.duration} دقیقه`
-                    : "مدت نامشخص"}
-                </span>
-              </div>
-              <h2 className="text-base sm:text-lg font-black text-[#004e75] leading-snug">
-                {currentLesson?.title || "درسی انتخاب نشده است"}
-              </h2>
-            </div>
-
-            <div className="flex items-center gap-1.5 w-full sm:w-auto shrink-0">
-              {/* Prev Lesson */}
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={!prevLesson}
-                onClick={() => prevLesson && handleSelectLesson(prevLesson.id)}
-                className="flex-1 sm:flex-initial justify-center rounded-xl text-xs font-bold border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-[#004e75] disabled:opacity-40 px-2.5 sm:px-3.5 h-9"
-              >
-                <ChevronRight className="h-4 w-4 ml-1 text-slate-400 shrink-0" />
-                <span className="truncate">درس قبلی</span>
-              </Button>
-
-              {/* Toggle Completed Button */}
-              {currentLesson && (
-                <Button
-                  size="sm"
-                  onClick={() => handleToggleCompleted(currentLesson.id)}
-                  className={`flex-1 sm:flex-initial justify-center rounded-xl text-[11px] sm:text-xs font-black transition-all shadow-md px-2.5 sm:px-3.5 h-9 ${
-                    completedMap[currentLesson.id]
-                      ? "bg-emerald-50 text-emerald-700 border border-emerald-300 hover:bg-emerald-100/80 shadow-emerald-100/50"
-                      : "bg-[#219ebc] hover:bg-[#1a8da9] text-white shadow-[#219ebc]/20"
-                  }`}
-                >
-                  {completedMap[currentLesson.id] ? (
-                    <>
-                      <Check className="h-4 w-4 ml-1 text-emerald-600 shrink-0" />
-                      <span className="truncate">تکمیل شد</span>
-                    </>
-                  ) : (
-                    <>
-                      <CheckCircle2 className="h-4 w-4 ml-1 shrink-0" />
-                      <span className="truncate">ثبت تکمیل</span>
-                    </>
-                  )}
-                </Button>
-              )}
-
-              {/* Next Lesson */}
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={!nextLesson}
-                onClick={() => nextLesson && handleSelectLesson(nextLesson.id)}
-                className="flex-1 sm:flex-initial justify-center rounded-xl text-xs font-bold border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-[#004e75] disabled:opacity-40 px-2.5 sm:px-3.5 h-9"
-              >
-                <span className="truncate">درس بعدی</span>
-                <ChevronLeft className="h-4 w-4 mr-1 text-slate-400 shrink-0" />
-              </Button>
-            </div>
-          </div>
-
-          {/* Lesson Details Tabs */}
-          <div className="p-4 sm:p-6 max-w-5xl">
-            <Tabs
-              value={activeTab}
-              onValueChange={setActiveTab}
-              className="space-y-6"
-            >
-              <div className="overflow-x-auto pb-1.5 scrollbar-none">
-                <TabsList className="bg-slate-100 border border-slate-200 p-1 rounded-2xl inline-flex w-max sm:w-auto min-w-full sm:min-w-0 h-auto gap-1">
-                  <TabsTrigger
-                    value="overview"
-                    className="flex-1 sm:flex-initial shrink-0 rounded-xl text-xs font-bold data-[state=active]:bg-[#219ebc] data-[state=active]:text-white text-slate-600 gap-1.5 transition-all py-2 px-3 whitespace-nowrap"
-                  >
-                    <FileText className="h-4 w-4 shrink-0" />
-                    <span>توضیحات و مباحث</span>
-                  </TabsTrigger>
-                  <TabsTrigger
-                    value="resources"
-                    className="flex-1 sm:flex-initial shrink-0 rounded-xl text-xs font-bold data-[state=active]:bg-[#219ebc] data-[state=active]:text-white text-slate-600 gap-1.5 transition-all py-2 px-3 whitespace-nowrap"
-                  >
-                    <Download className="h-4 w-4 shrink-0" />
-                    <span>فایل‌های ضمیمه</span>
-                  </TabsTrigger>
-                  <TabsTrigger
-                    value="discussion"
-                    className="flex-1 sm:flex-initial shrink-0 rounded-xl text-xs font-bold data-[state=active]:bg-[#219ebc] data-[state=active]:text-white text-slate-600 gap-1.5 transition-all py-2 px-3 whitespace-nowrap"
-                  >
-                    <MessageSquare className="h-4 w-4 shrink-0" />
-                    <span>پرسش و پاسخ</span>
-                    <span className="text-[10px] bg-slate-200/80 data-[state=active]:bg-white/25 px-1.5 py-0.5 rounded-full mr-0.5 font-black">
-                      {comments.length.toLocaleString("fa-IR")}
-                    </span>
-                  </TabsTrigger>
-                </TabsList>
-              </div>
-
-              {/* Tab 1: Overview & Notes */}
-              <TabsContent value="overview" className="space-y-4">
-                <div
-                  className="bg-white border border-slate-100 rounded-3xl p-6 sm:p-8 space-y-6 shadow-sm text-right"
-                  dir="rtl"
-                >
-                  <div className="flex items-center gap-2 pb-3 border-b border-slate-100">
-                    <Sparkles className="h-4 w-4 text-[#219ebc]" />
-                    <h3 className="text-sm font-extrabold text-[#004e75]">
-                      درباره این جلسه
-                    </h3>
-                  </div>
-                  {currentLesson?.description ? (
-                    <div
-                      className="text-sm text-slate-700 leading-loose font-normal text-right prose prose-slate max-w-none prose-p:my-2 prose-headings:text-[#004e75]"
-                      dir="rtl"
-                    >
-                      <MDXRenderer content={currentLesson.description} />
-                    </div>
-                  ) : (
-                    <p className="text-xs text-slate-400 font-medium">
-                      توضیحات متنی برای این جلسه ثبت نشده است.
-                    </p>
-                  )}
-
-                  {courseDescription && (
-                    <div className="pt-6 border-t border-slate-100 space-y-3">
-                      <h4 className="text-xs font-extrabold text-slate-500">
-                        معرفی و اهداف کلی دوره
-                      </h4>
-                      <div
-                        className="text-xs text-slate-600 leading-relaxed text-right prose prose-slate max-w-none"
-                        dir="rtl"
-                      >
-                        <MDXRenderer content={courseDescription} />
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </TabsContent>
-
-              {/* Tab 2: Resources & Attachments */}
-              <TabsContent value="resources" className="space-y-4">
-                <div className="bg-white border border-slate-100 rounded-3xl p-6 sm:p-8 space-y-6 shadow-sm">
-                  <div className="flex items-center gap-2 pb-3 border-b border-slate-100">
-                    <Download className="h-4 w-4 text-[#219ebc]" />
-                    <h3 className="text-sm font-extrabold text-[#004e75]">
-                      فایل‌های ضمیمه و منابع تمرینی
-                    </h3>
-                  </div>
-                  {currentLesson?.attachmentUrl ? (
-                    <div className="flex items-center justify-between p-4 sm:p-5 bg-slate-50 border border-slate-100 rounded-2xl">
-                      <div className="flex items-center gap-3.5">
-                        <div className="w-11 h-11 rounded-2xl bg-[#219ebc]/10 border border-[#219ebc]/20 text-[#219ebc] flex items-center justify-center shrink-0">
-                          <Download className="h-5 w-5" />
-                        </div>
-                        <div>
-                          <p className="text-xs sm:text-sm font-extrabold text-[#004e75]">
-                            پیوست درس {currentLesson.title}
-                          </p>
-                          <p className="text-[11px] text-slate-400 mt-0.5">
-                            فایل تمرین، جزوه یا کدهای مربوط به این جلسه
-                          </p>
-                        </div>
-                      </div>
-                      <a
-                        href={currentLesson.attachmentUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        download
-                      >
-                        <Button className="bg-[#219ebc] hover:bg-[#1a8da9] text-white text-xs font-bold rounded-xl gap-2 shadow-md shadow-[#219ebc]/20">
-                          <Download className="h-4 w-4" />
-                          دانلود مستقیم
-                        </Button>
-                      </a>
-                    </div>
-                  ) : (
-                    <div className="text-center py-10 text-slate-400 space-y-2">
-                      <Download className="h-10 w-10 mx-auto text-slate-300" />
-                      <p className="text-xs">
-                        فایل ضمیمه‌ای برای این درس تعریف نشده است.
-                      </p>
-                    </div>
-                  )}
-                </div>
-              </TabsContent>
-
-              {/* Tab 3: Q&A / Comments */}
-              <TabsContent value="discussion" className="space-y-6">
-                <div className="bg-white border border-slate-100 rounded-3xl p-6 sm:p-8 space-y-6 shadow-sm">
-                  <div className="flex items-center gap-2 pb-3 border-b border-slate-100">
-                    <MessageSquare className="h-4 w-4 text-[#219ebc]" />
-                    <h3 className="text-sm font-extrabold text-[#004e75]">
-                      پرسش و پاسخ و رفع اشکال
-                    </h3>
-                  </div>
-
-                  {/* Comment Form */}
-                  <form onSubmit={handleCommentSubmit} className="space-y-3">
-                    <textarea
-                      value={newCommentText}
-                      onChange={(e) => setNewCommentText(e.target.value)}
-                      placeholder="پرسش یا نکته آموزشی خود را درباره این جلسه بنویسید..."
-                      rows={3}
-                      className="w-full bg-slate-50 border border-slate-200 rounded-2xl p-4 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#219ebc] focus:ring-2 focus:ring-[#219ebc]/20 resize-none transition-all"
-                    />
-                    <div className="flex justify-end">
-                      <Button
-                        type="submit"
-                        disabled={submittingComment || !newCommentText.trim()}
-                        className="bg-[#219ebc] hover:bg-[#1a8da9] text-white font-bold rounded-xl text-xs px-5 py-2.5 gap-2 shadow-md shadow-[#219ebc]/20"
-                      >
-                        {submittingComment ? (
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                        ) : (
-                          <Send className="h-4 w-4" />
-                        )}
-                        ارسال پرسش
-                      </Button>
-                    </div>
-                  </form>
-
-                  {/* Comments List */}
-                  <div className="space-y-4 pt-4 border-t border-slate-100">
-                    <h4 className="text-xs font-extrabold text-slate-500">
-                      نظرات و پرسش‌های دانش آموزان
-                    </h4>
-
-                    {loadingComments ? (
-                      <div className="text-center py-6 text-slate-400 text-xs">
-                        در حال بارگذاری نظرات...
-                      </div>
-                    ) : comments.length > 0 ? (
-                      <div className="space-y-3">
-                        {comments.map((comment) => (
-                          <div
-                            key={comment.id}
-                            className="bg-slate-50/70 border border-slate-100 rounded-2xl p-4 sm:p-5 space-y-2.5 text-right"
-                          >
-                            <div className="flex items-center justify-between text-xs">
-                              <span className="font-extrabold text-[#004e75]">
-                                {comment.user?.name || "دانش‌آموز"}
-                              </span>
-                              <span className="text-[10px] text-slate-400">
-                                {new Date(comment.createdAt).toLocaleDateString(
-                                  "fa-IR",
-                                )}
-                              </span>
-                            </div>
-                            <p className="text-xs text-slate-700 leading-relaxed font-normal">
-                              {comment.content}
-                            </p>
-
-                            {/* Replies */}
-                            {comment.replies && comment.replies.length > 0 && (
-                              <div className="mr-4 mt-3 pt-3 border-r-2 border-[#219ebc] pr-3 space-y-2">
-                                {comment.replies.map((reply) => (
-                                  <div key={reply.id} className="space-y-1">
-                                    <div className="flex items-center justify-between text-[11px]">
-                                      <span className="font-extrabold text-[#219ebc]">
-                                        پاسخ مدرس ({reply.user?.name || "استاد"}
-                                        )
-                                      </span>
-                                      <span className="text-[10px] text-slate-400">
-                                        {new Date(
-                                          reply.createdAt,
-                                        ).toLocaleDateString("fa-IR")}
-                                      </span>
-                                    </div>
-                                    <p className="text-xs text-slate-600">
-                                      {reply.content}
-                                    </p>
-                                  </div>
-                                ))}
-                              </div>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <p className="text-center py-8 text-xs text-slate-400">
-                        هنوز پرسشی برای این دوره ثبت نشده است. اولین نفری باشید
-                        که دیدگاه خود را می‌نویسد!
-                      </p>
-                    )}
-                  </div>
-                </div>
-              </TabsContent>
-            </Tabs>
-          </div>
-        </main>
-
-        {/* Desktop Sidebar Panel */}
-        <aside
-          className={`w-80 xl:w-96 border-r border-slate-200/80 bg-white flex-col shrink-0 transition-all duration-300 sticky top-16 h-[calc(100vh-4rem)] overflow-hidden shadow-sm ${
-            sidebarOpen ? "hidden lg:flex" : "hidden"
-          }`}
-        >
-          {/* Sidebar Top: Search & Course Overview */}
-          <div className="p-4 border-b border-slate-100 space-y-3 shrink-0 bg-white/90 backdrop-blur-md">
-            <div className="flex items-center justify-between">
-              <h3 className="text-xs font-black text-[#004e75]">
-                سرفصل‌های آموزشی
-              </h3>
-              <span className="text-[11px] text-[#219ebc] font-black">
-                {completedCount.toLocaleString("fa-IR")} از{" "}
-                {totalLessonsCount.toLocaleString("fa-IR")} درس
-              </span>
-            </div>
-
-            {/* Search Input */}
-            <div className="relative">
-              <Search className="h-3.5 w-3.5 absolute right-3 top-1/2 -translate-y-1/2 text-slate-400" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="جستجو در سرفصل‌ها..."
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl pr-9 pl-3 py-2 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#219ebc] focus:ring-2 focus:ring-[#219ebc]/20 transition-all"
+                watermarkText={userId || userMobile || "جهت"}
+                nextLesson={nextLesson}
+                onLessonEnded={handleLessonEnded}
+                onAdvanceToNext={() =>
+                  nextLesson && handleSelectLesson(nextLesson.id)
+                }
+                onTimeUpdate={handleTimeUpdate}
+                initialSeekTime={currentLesson?.currentTime || 0}
+                isTheaterMode={isTheaterMode}
+                onToggleTheater={() => setIsTheaterMode(!isTheaterMode)}
               />
             </div>
-          </div>
 
-          {/* Chapters and Lessons Tree */}
-          <div className="flex-1 overflow-y-auto p-3 space-y-2.5 custom-scrollbar">
-            <Accordion
-              type="multiple"
-              defaultValue={defaultAccordionValue}
-              className="space-y-2.5"
-            >
-              {filteredChapters.map((chapter) => {
-                const chapterCompletedLessons = chapter.lessons.filter(
-                  (l) => completedMap[l.id],
-                ).length;
-
-                return (
-                  <AccordionItem
-                    key={chapter.id}
-                    value={chapter.id}
-                    className="border border-slate-200/80 rounded-2xl bg-slate-50/50 overflow-hidden shadow-2xs"
-                  >
-                    <AccordionTrigger className="px-4 py-3.5 text-xs font-extrabold text-[#004e75] hover:bg-slate-100/80 hover:no-underline flex items-center justify-between transition-colors">
-                      <div className="flex items-center gap-2 text-right">
-                        <span>{chapter.title}</span>
-                      </div>
-                      <span className="text-[10px] text-slate-500 font-bold ml-2 bg-slate-200/60 px-2 py-0.5 rounded-full">
-                        {chapterCompletedLessons}/{chapter.lessons.length}
-                      </span>
-                    </AccordionTrigger>
-
-                    <AccordionContent className="p-0 border-t border-slate-200/60 bg-white">
-                      <div className="divide-y divide-slate-100">
-                        {chapter.lessons.map((lesson) => {
-                          const isActive = lesson.id === activeLessonId;
-                          const isCompleted = completedMap[lesson.id];
-
-                          return (
-                            <button
-                              key={lesson.id}
-                              onClick={() => handleSelectLesson(lesson.id)}
-                              className={`w-full text-right p-3.5 flex items-start gap-3 transition-colors text-xs ${
-                                isActive
-                                  ? "bg-[#219ebc]/10 text-[#004e75] font-black border-r-4 border-[#219ebc]"
-                                  : "text-slate-600 hover:bg-slate-50 hover:text-[#004e75]"
-                              }`}
-                            >
-                              <div className="mt-0.5 shrink-0">
-                                {isCompleted ? (
-                                  <CheckCircle2 className="h-4 w-4 text-emerald-500" />
-                                ) : isActive ? (
-                                  <Play className="h-4 w-4 text-[#219ebc] fill-current" />
-                                ) : (
-                                  <Circle className="h-4 w-4 text-slate-300" />
-                                )}
-                              </div>
-                              <div className="flex-1 min-w-0">
-                                <p className="leading-snug truncate">
-                                  {lesson.title}
-                                </p>
-                                <div className="flex items-center gap-2 mt-1 text-[10px] text-slate-400 font-medium">
-                                  <span>
-                                    {lesson.duration
-                                      ? `${lesson.duration} دقیقه`
-                                      : "ویدیو"}
-                                  </span>
-                                  {lesson.attachmentUrl && (
-                                    <>
-                                      <span>•</span>
-                                      <span className="flex items-center gap-0.5 text-slate-500">
-                                        <Download className="h-3 w-3" />
-                                        فایل ضمیمه
-                                      </span>
-                                    </>
-                                  )}
-                                </div>
-                              </div>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </AccordionContent>
-                  </AccordionItem>
-                );
-              })}
-            </Accordion>
-          </div>
-        </aside>
-
-        {/* Mobile Drawer / Bottom Sheet */}
-        {mobileSidebarOpen && (
-          <div className="fixed inset-0 z-50 lg:hidden flex flex-col bg-white/98 backdrop-blur-xl">
-            <div className="p-4 border-b border-slate-200 flex items-center justify-between">
-              <h3 className="text-sm font-black text-[#004e75]">
-                سرفصل‌های دوره
-              </h3>
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => setMobileSidebarOpen(false)}
-                className="text-slate-600 hover:text-[#004e75] rounded-xl"
-              >
-                <X className="h-5 w-5" />
-              </Button>
-            </div>
-
-            <div className="p-4 border-b border-slate-200">
-              <div className="relative">
-                <Search className="h-3.5 w-3.5 absolute right-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="جستجو در درس‌ها..."
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl pr-9 pl-3 py-2 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#219ebc]"
+            {/* Sub-stage columns in theater mode */}
+            <div className="flex flex-col xl:flex-row gap-6">
+              <main className="flex-1 min-w-0 flex flex-col space-y-4">
+                <LessonActionBar
+                  currentLesson={currentLesson}
+                  currentChapterTitle={currentChapter?.title}
+                  instructorName={instructorName}
+                  courseTitle={courseTitle}
+                  prevLesson={prevLesson}
+                  nextLesson={nextLesson}
+                  isCompleted={
+                    !!currentLesson && !!completedMap[currentLesson.id]
+                  }
+                  onToggleComplete={handleToggleCompleted}
+                  onSelectLesson={handleSelectLesson}
+                  commentsCount={comments.length > 0 ? comments.length : 7}
+                  onOpenComments={() => handleTabChange("discussion")}
                 />
-              </div>
-            </div>
+                <WorkstationTabs
+                  currentLesson={currentLesson}
+                  courseTitle={courseTitle}
+                  courseDescription={courseDescription}
+                  instructorName={instructorName}
+                  activeCourseId={activeCourseId}
+                  currentPlaybackTime={currentPlaybackTime}
+                  onSeekToTime={(time) => {
+                    setCurrentPlaybackTime(time);
+                    const videoEl = document.querySelector("video");
+                    if (videoEl) {
+                      videoEl.currentTime = time;
+                      videoEl.play().catch(() => {});
+                    }
+                  }}
+                  activeTab={activeTab}
+                  onTabChange={handleTabChange}
+                  comments={comments}
+                  loadingComments={loadingComments}
+                  onPostComment={handlePostComment}
+                />
+              </main>
 
-            <div className="flex-1 overflow-y-auto p-4 space-y-3 custom-scrollbar">
-              {filteredChapters.map((chapter) => (
-                <div
-                  key={chapter.id}
-                  className="border border-slate-200 rounded-2xl bg-white overflow-hidden shadow-2xs"
-                >
-                  <div className="p-3 bg-slate-50 font-bold text-xs text-[#004e75] border-b border-slate-200">
-                    {chapter.title}
-                  </div>
-                  <div className="divide-y divide-slate-100">
-                    {chapter.lessons.map((lesson) => {
-                      const isActive = lesson.id === activeLessonId;
-                      const isCompleted = completedMap[lesson.id];
-                      return (
-                        <button
-                          key={lesson.id}
-                          onClick={() => handleSelectLesson(lesson.id)}
-                          className={`w-full text-right p-3.5 flex items-start gap-3 text-xs ${
-                            isActive
-                              ? "bg-[#219ebc]/10 text-[#004e75] font-black"
-                              : "text-slate-600"
-                          }`}
-                        >
-                          <div className="mt-0.5 shrink-0">
-                            {isCompleted ? (
-                              <CheckCircle2 className="h-4 w-4 text-emerald-500" />
-                            ) : isActive ? (
-                              <Play className="h-4 w-4 text-[#219ebc] fill-current" />
-                            ) : (
-                              <Circle className="h-4 w-4 text-slate-300" />
-                            )}
-                          </div>
-                          <div className="flex-1">
-                            <p>{lesson.title}</p>
-                            <span className="text-[10px] text-slate-400">
-                              {lesson.duration
-                                ? `${lesson.duration} دقیقه`
-                                : "ویدیو"}
-                            </span>
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              ))}
+              <aside className="w-full xl:w-96 2xl:w-105 shrink-0">
+                <CurriculumSidebar
+                  chapters={chapters}
+                  activeLessonId={activeLessonId}
+                  completedMap={completedMap}
+                  onSelectLesson={handleSelectLesson}
+                  searchQuery={searchQuery}
+                  onSearchChange={setSearchQuery}
+                  isOpen={true}
+                  onToggleOpen={() => setSidebarOpen(!sidebarOpen)}
+                  completedCount={completedCount}
+                  totalLessonsCount={totalLessonsCount}
+                  courseTitle={courseTitle}
+                  instructorName={instructorName}
+                />
+              </aside>
             </div>
+          </div>
+        ) : (
+          <div className="flex flex-col xl:flex-row gap-6">
+            {/* In RTL: First child appears on the RIGHT side = Video Player & Main Stage */}
+            <main className="flex-1 min-w-0 flex flex-col space-y-4">
+              <VideoStage
+                currentLesson={currentLesson}
+                currentChapterTitle={currentChapter?.title}
+                watermarkText={userId || userMobile || "جهت"}
+                nextLesson={nextLesson}
+                onLessonEnded={handleLessonEnded}
+                onAdvanceToNext={() =>
+                  nextLesson && handleSelectLesson(nextLesson.id)
+                }
+                onTimeUpdate={handleTimeUpdate}
+                initialSeekTime={currentLesson?.currentTime || 0}
+                isTheaterMode={isTheaterMode}
+                onToggleTheater={() => setIsTheaterMode(!isTheaterMode)}
+              />
+
+              <LessonActionBar
+                currentLesson={currentLesson}
+                currentChapterTitle={currentChapter?.title}
+                instructorName={instructorName}
+                courseTitle={courseTitle}
+                prevLesson={prevLesson}
+                nextLesson={nextLesson}
+                isCompleted={
+                  !!currentLesson && !!completedMap[currentLesson.id]
+                }
+                onToggleComplete={handleToggleCompleted}
+                onSelectLesson={handleSelectLesson}
+                commentsCount={comments.length > 0 ? comments.length : 7}
+                onOpenComments={() => handleTabChange("discussion")}
+              />
+
+              <WorkstationTabs
+                currentLesson={currentLesson}
+                courseTitle={courseTitle}
+                courseDescription={courseDescription}
+                instructorName={instructorName}
+                activeCourseId={activeCourseId}
+                currentPlaybackTime={currentPlaybackTime}
+                onSeekToTime={(time) => {
+                  setCurrentPlaybackTime(time);
+                  const videoEl = document.querySelector("video");
+                  if (videoEl) {
+                    videoEl.currentTime = time;
+                    videoEl.play().catch(() => {});
+                  }
+                }}
+                activeTab={activeTab}
+                onTabChange={handleTabChange}
+                comments={comments}
+                loadingComments={loadingComments}
+                onPostComment={handlePostComment}
+              />
+            </main>
+
+            {/* In RTL: Second child appears on the LEFT side = Playlist Card */}
+            <aside className="w-full xl:w-96 2xl:w-105 shrink-0">
+              <CurriculumSidebar
+                chapters={chapters}
+                activeLessonId={activeLessonId}
+                completedMap={completedMap}
+                onSelectLesson={handleSelectLesson}
+                searchQuery={searchQuery}
+                onSearchChange={setSearchQuery}
+                isOpen={sidebarOpen}
+                onToggleOpen={() => setSidebarOpen(!sidebarOpen)}
+                completedCount={completedCount}
+                totalLessonsCount={totalLessonsCount}
+                courseTitle={courseTitle}
+                instructorName={instructorName}
+              />
+            </aside>
           </div>
         )}
       </div>
+
+      {/* Mobile Slide-Up Bottom Sheet */}
+      <CurriculumBottomSheet
+        isOpen={mobileBottomSheetOpen}
+        onClose={() => setMobileBottomSheetOpen(false)}
+        chapters={chapters}
+        activeLessonId={activeLessonId}
+        completedMap={completedMap}
+        onSelectLesson={handleSelectLesson}
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        completedCount={completedCount}
+        totalLessonsCount={totalLessonsCount}
+      />
+
+      {/* Mobile Sticky Bottom Thumb Bar */}
+      <MobileStickyThumbBar
+        currentLesson={currentLesson}
+        prevLesson={prevLesson}
+        nextLesson={nextLesson}
+        isCompleted={!!currentLesson && !!completedMap[currentLesson.id]}
+        onToggleComplete={handleToggleCompleted}
+        onSelectLesson={handleSelectLesson}
+        onOpenCurriculum={() => setMobileBottomSheetOpen(true)}
+      />
     </div>
   );
 }

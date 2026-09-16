@@ -74,12 +74,13 @@ export function VideoPlayer({
 
   // Playback state
   const [isPlaying, setIsPlaying] = useState(false);
+  const [hasStarted, setHasStarted] = useState(false);
   const [currentTime, setCurrentTime] = useState(initialTime || 0);
   const [duration, setDuration] = useState(durationSec || 0);
   const [volume, setVolume] = useState(0.8);
   const [isMuted, setIsMuted] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [showControls, setShowControls] = useState(true);
+  const [showControls, setShowControls] = useState(false);
   const [playbackSpeed, setPlaybackSpeed] = useState(1);
   const [showSettings, setShowSettings] = useState(false);
   const [settingsTab, setSettingsTab] = useState<"menu" | "speed" | "quality">(
@@ -106,6 +107,7 @@ export function VideoPlayer({
 
   // Controls auto-hide timer
   const handleMouseMove = useCallback(() => {
+    if (!hasStarted) return;
     setShowControls(true);
     if (hideTimeoutRef.current) clearTimeout(hideTimeoutRef.current);
     if (isPlaying) {
@@ -115,7 +117,7 @@ export function VideoPlayer({
         }
       }, 3500);
     }
-  }, [isPlaying, showSettings]);
+  }, [hasStarted, isPlaying, showSettings]);
 
   // Floating Watermark Animation
   useEffect(() => {
@@ -189,6 +191,8 @@ export function VideoPlayer({
 
     setError(null);
     setIsPlaying(false);
+    setHasStarted(false);
+    setShowControls(false);
     setIsBuffering(false);
     mediaErrorCountRef.current = 0;
     networkErrorCountRef.current = 0;
@@ -318,6 +322,7 @@ export function VideoPlayer({
     const handlePlaying = () => {
       setIsBuffering(false);
       setIsPlaying(true);
+      setHasStarted(true);
     };
     const handlePause = () => setIsPlaying(false);
 
@@ -369,11 +374,14 @@ export function VideoPlayer({
     if (isPlaying) {
       video.pause();
     } else {
+      setHasStarted(true);
+      setShowControls(true);
       const playPromise = video.play();
       if (playPromise !== undefined) {
         playPromise
           .then(() => {
             setIsPlaying(true);
+            setHasStarted(true);
             setError(null);
           })
           .catch((e) => {
@@ -633,31 +641,28 @@ export function VideoPlayer({
         </div>
       )}
 
-      {/* Top Banner with Badges & Title */}
+      {/* Top Banner with Top-Center Chapter */}
       <div
         className={
           "absolute top-0 inset-x-0 p-3 md:p-4 flex items-center justify-between pointer-events-none transition-all duration-300 z-20 bg-linear-to-b from-black/80 via-black/40 to-transparent " +
-          (showControls
+          (hasStarted && showControls
             ? "opacity-100 translate-y-0"
-            : "opacity-0 -translate-y-2")
+            : "opacity-0 -translate-y-2 pointer-events-none")
         }
         dir="rtl"
       >
-        {(title || currentChapterTitle) && (
-          <div
-            className="flex items-center gap-2 text-white drop-shadow-md text-xs md:text-sm font-semibold truncate max-w-[60%] pointer-events-auto"
-          >
-            <span className="truncate">{title}</span>
-            {currentChapterTitle && (
-              <>
-                <span className="text-white/40">•</span>
-                <span className="text-white/80 font-normal truncate">
-                  {currentChapterTitle}
-                </span>
-              </>
-            )}
+        <div className="shrink-0" />
+
+        {/* Top Center: Active Chapter (Simple text) */}
+        {currentChapterTitle && (
+          <div className="absolute left-1/2 -translate-x-1/2 top-3 md:top-4 flex items-center justify-center pointer-events-auto z-10 max-w-[70%] sm:max-w-[80%]">
+            <span className="text-white/90 drop-shadow-md text-xs md:text-sm font-medium font-sans truncate select-none">
+              {currentChapterTitle}
+            </span>
           </div>
         )}
+
+        <div className="shrink-0" />
       </div>
 
       {/* Error Overlay */}
@@ -711,12 +716,12 @@ export function VideoPlayer({
       <div
         className={
           "absolute inset-x-0 bottom-0 transition-all duration-300 z-20 flex flex-col bg-linear-to-t from-black/95 via-black/70 to-transparent pt-14 px-3 md:px-4 pb-3 " +
-          (showControls
+          (hasStarted && showControls
             ? "opacity-100 translate-y-0"
             : "opacity-0 translate-y-2 pointer-events-none")
         }
       >
-        {/* YouTube-style Full-width Scrubber */}
+        {/* Studio-style Full-width Scrubber */}
         <div
           ref={progressRef}
           onClick={handleSeek}
