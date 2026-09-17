@@ -98,6 +98,7 @@ model User {
   inVideoAnswers       UserInVideoAnswer[]
   videoComments        VideoComment[]
   videoVotes           VideoVote[]
+  commentVotes         CommentVote[]
   examSubmissions      ExamSubmission[]
   userRoadmaps         UserRoadmap[]
   userNodeProgress     UserNodeProgress[]
@@ -520,13 +521,30 @@ model Comment {
   type          String // "course", "product", "post", "learning", etc.
   connectId     String // courseId, productId, postId, etc.
   parentId      String?
-  parent        Comment?  @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
-  replies       Comment[] @relation("CommentReplies")
-  status        String    @default("PENDING") // PENDING, APPROVED, REJECTED
+  parent        Comment?      @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies       Comment[]     @relation("CommentReplies")
+  votes         CommentVote[]
+  status        String        @default("PENDING") // PENDING, APPROVED, REJECTED
   rating        Int?
-  showOnLanding Boolean   @default(false)
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  showOnLanding Boolean       @default(false)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+}
+
+model CommentVote {
+  id        String   @id @default(cuid())
+  commentId String
+  userId    String
+  type      VoteType @default(LIKE)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  comment Comment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, commentId])
+  @@index([commentId])
+  @@index([userId])
 }
 
 model ModelRoutingConfig {

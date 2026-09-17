@@ -60,6 +60,9 @@ export interface CommentItem {
   content: string;
   createdAt: string;
   rating?: number | null;
+  likes?: number;
+  dislikes?: number;
+  userVote?: "LIKE" | "DISLIKE" | null;
   user?: {
     id?: string;
     name?: string | null;

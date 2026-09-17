@@ -1,4 +1,4 @@
-import React from "react";
+import React, { act } from "react";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { LearnDashboardClient } from "@/app/(learn)/dashboard/learn/[slug]/LearnDashboardClient";
 import type { SerializedChapter } from "@/components/learn/types";
@@ -74,6 +74,18 @@ jest.mock("@/components/mdx/MDXRenderer", () => ({
 
 // Global fetch mock
 global.fetch = jest.fn().mockImplementation((url: string) => {
+  if (url.includes("/api/comments/") && url.includes("/vote")) {
+    return Promise.resolve({
+      ok: true,
+      json: () =>
+        Promise.resolve({
+          success: true,
+          likes: 4,
+          dislikes: 1,
+          userVote: "LIKE",
+        }),
+    });
+  }
   if (url.includes("/api/comments")) {
     return Promise.resolve({
       ok: true,
@@ -83,6 +95,9 @@ global.fetch = jest.fn().mockImplementation((url: string) => {
             id: "comm-1",
             content: "پرسش تستی دانش آموز",
             createdAt: new Date().toISOString(),
+            likes: 3,
+            dislikes: 1,
+            userVote: null,
             user: { name: "دانش‌آموز تستی" },
           },
         ]),
@@ -277,5 +292,43 @@ describe("LearnDashboardClient Component", () => {
     fireEvent.click(commentButton);
 
     expect(scrollIntoViewMock).toHaveBeenCalled();
+  });
+
+  it("allows liking and disliking a comment in the discussion tab", async () => {
+    currentMockTab = "discussion";
+    render(
+      <LearnDashboardClient
+        activeCourseId="c-1"
+        activeCourseSlug="test-course"
+        courseTitle="دوره آزمایشی جهت"
+        courseDescription="توضیحات کلی دوره"
+        instructorName="استاد رضا"
+        chapters={mockChapters}
+        initialLessonId="les-1"
+        userMobile="09120000000"
+        userName="کاربر تستی"
+        userId="user-1"
+      />
+    );
+
+    expect(await screen.findByText("پرسش تستی دانش آموز")).toBeInTheDocument();
+
+    const likeButtons = screen.getAllByTitle("پسندیدم");
+    expect(likeButtons.length).toBeGreaterThan(0);
+
+    const dislikeButtons = screen.getAllByTitle("نپسندیدم");
+    expect(dislikeButtons.length).toBeGreaterThan(0);
+
+    await act(async () => {
+      fireEvent.click(likeButtons[0]);
+    });
+
+    expect(global.fetch).toHaveBeenCalledWith(
+      expect.stringContaining("/api/comments/comm-1/vote"),
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ type: "LIKE" }),
+      })
+    );
   });
 });

@@ -405,6 +405,131 @@ export function LearnDashboardClient({
     }
   };
 
+  const handleVoteComment = async (
+    commentId: string,
+    type: "LIKE" | "DISLIKE",
+  ) => {
+    // Helper to find a comment or reply in tree
+    const findComment = (
+      items: CommentItem[],
+      id: string,
+    ): CommentItem | null => {
+      for (const item of items) {
+        if (item.id === id) return item;
+        if (item.replies) {
+          const found = findComment(item.replies, id);
+          if (found) return found;
+        }
+      }
+      return null;
+    };
+
+    const target = findComment(comments, commentId);
+    if (!target) return;
+
+    const prevLikes = target.likes ?? 0;
+    const prevDislikes = target.dislikes ?? 0;
+    const prevVote = target.userVote ?? null;
+
+    let nextLikes = prevLikes;
+    let nextDislikes = prevDislikes;
+    let nextVote: "LIKE" | "DISLIKE" | null = null;
+
+    if (prevVote === type) {
+      // Toggle off
+      if (type === "LIKE") nextLikes = Math.max(0, prevLikes - 1);
+      if (type === "DISLIKE") nextDislikes = Math.max(0, prevDislikes - 1);
+      nextVote = null;
+    } else {
+      // Switch or new vote
+      if (prevVote === "LIKE") nextLikes = Math.max(0, prevLikes - 1);
+      if (prevVote === "DISLIKE") nextDislikes = Math.max(0, prevDislikes - 1);
+
+      if (type === "LIKE") nextLikes += 1;
+      if (type === "DISLIKE") nextDislikes += 1;
+      nextVote = type;
+    }
+
+    const updateTree = (
+      items: CommentItem[],
+      id: string,
+      updates: Partial<CommentItem>,
+    ): CommentItem[] => {
+      return items.map((c) => {
+        if (c.id === id) {
+          return { ...c, ...updates };
+        }
+        if (c.replies) {
+          return { ...c, replies: updateTree(c.replies, id, updates) };
+        }
+        return c;
+      });
+    };
+
+    // Optimistic update
+    setComments((prev) =>
+      updateTree(prev, commentId, {
+        likes: nextLikes,
+        dislikes: nextDislikes,
+        userVote: nextVote,
+      }),
+    );
+
+    try {
+      const res = await fetch(`/api/comments/${commentId}/vote`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ type: nextVote ? type : "UNLIKE" }),
+      });
+
+      if (res.status === 401) {
+        setComments((prev) =>
+          updateTree(prev, commentId, {
+            likes: prevLikes,
+            dislikes: prevDislikes,
+            userVote: prevVote,
+          }),
+        );
+        toast({
+          title: "ورود به حساب کاربری",
+          description: "برای ثبت نظر ابتدا وارد حساب کاربری خود شوید.",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      if (res.ok) {
+        const data = await res.json();
+        setComments((prev) =>
+          updateTree(prev, commentId, {
+            likes: typeof data.likes === "number" ? data.likes : nextLikes,
+            dislikes:
+              typeof data.dislikes === "number" ? data.dislikes : nextDislikes,
+            userVote: data.userVote ?? nextVote,
+          }),
+        );
+      } else {
+        // Rollback
+        setComments((prev) =>
+          updateTree(prev, commentId, {
+            likes: prevLikes,
+            dislikes: prevDislikes,
+            userVote: prevVote,
+          }),
+        );
+      }
+    } catch (err) {
+      console.error("Failed to vote on comment:", err);
+      setComments((prev) =>
+        updateTree(prev, commentId, {
+          likes: prevLikes,
+          dislikes: prevDislikes,
+          userVote: prevVote,
+        }),
+      );
+    }
+  };
+
   const totalCommentsCount = useMemo(() => {
     return comments.reduce(
       (acc, c) => acc + 1 + (c.replies?.length || 0),
@@ -575,6 +700,7 @@ export function LearnDashboardClient({
                   comments={comments}
                   loadingComments={loadingComments}
                   onPostComment={handlePostComment}
+                  onVoteComment={handleVoteComment}
                 />
               </main>
 
@@ -651,6 +777,7 @@ export function LearnDashboardClient({
                 comments={comments}
                 loadingComments={loadingComments}
                 onPostComment={handlePostComment}
+                onVoteComment={handleVoteComment}
               />
             </main>
 

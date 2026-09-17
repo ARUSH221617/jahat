@@ -14,12 +14,11 @@ import {
   Download,
   ChevronDown,
   ChevronUp,
-  Heart,
+  ThumbsUp,
+  ThumbsDown,
   MessageSquare,
-  MoreHorizontal,
   Play,
   User,
-  Hash,
 } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { MDXRenderer } from "@/components/mdx/MDXRenderer";
@@ -38,6 +37,7 @@ interface WorkstationTabsProps {
   comments: CommentItem[];
   loadingComments: boolean;
   onPostComment: (content: string, parentId?: string) => Promise<boolean>;
+  onVoteComment?: (commentId: string, type: "LIKE" | "DISLIKE") => Promise<void> | void;
 }
 
 export function WorkstationTabs({
@@ -53,6 +53,7 @@ export function WorkstationTabs({
   comments,
   loadingComments,
   onPostComment,
+  onVoteComment,
 }: WorkstationTabsProps) {
   // Expandable Description State (Screenshot 2)
   const [isDescExpanded, setIsDescExpanded] = useState(false);
@@ -72,7 +73,6 @@ export function WorkstationTabs({
   const [replyingToId, setReplyingToId] = useState<string | null>(null);
   const [replyText, setReplyText] = useState("");
   const [submittingReply, setSubmittingReply] = useState(false);
-  const [likedComments, setLikedComments] = useState<Record<string, boolean>>({});
   const [expandedReplies, setExpandedReplies] = useState<
     Record<string, boolean>
   >({});
@@ -170,11 +170,10 @@ export function WorkstationTabs({
     setSubmittingReply(false);
   };
 
-  const handleToggleLike = (commentId: string) => {
-    setLikedComments((prev) => ({
-      ...prev,
-      [commentId]: !prev[commentId],
-    }));
+  const handleVote = (commentId: string, type: "LIKE" | "DISLIKE") => {
+    if (onVoteComment) {
+      onVoteComment(commentId, type);
+    }
   };
 
   // Total comments count including nested replies
@@ -631,8 +630,10 @@ export function WorkstationTabs({
               comments.map((comment) => {
                 const replies = comment.replies || [];
                 const isRepliesOpen = expandedReplies[comment.id];
-                const isLiked = likedComments[comment.id] || false;
                 const isReplying = replyingToId === comment.id;
+                const commentLikes = comment.likes ?? 0;
+                const commentDislikes = comment.dislikes ?? 0;
+                const userVote = comment.userVote ?? null;
 
                 return (
                   <div
@@ -679,21 +680,45 @@ export function WorkstationTabs({
                     </p>
 
                     <div className="flex items-center gap-4 pr-10 text-xs">
+                      {/* Like button */}
                       <button
                         type="button"
-                        onClick={() => handleToggleLike(comment.id)}
-                        className={`flex items-center gap-1 transition-colors cursor-pointer ${
-                          isLiked
-                            ? "text-rose-500"
-                            : "text-muted-foreground hover:text-rose-500"
+                        onClick={() => handleVote(comment.id, "LIKE")}
+                        className={`flex items-center gap-1.5 transition-colors cursor-pointer ${
+                          userVote === "LIKE"
+                            ? "text-emerald-500 font-bold"
+                            : "text-muted-foreground hover:text-emerald-500"
                         }`}
+                        title="پسندیدم"
                       >
-                        <Heart
-                          className={`w-3.5 h-3.5 ${isLiked ? "fill-current" : ""}`}
+                        <ThumbsUp
+                          className={`w-3.5 h-3.5 ${userVote === "LIKE" ? "fill-current" : ""}`}
                         />
-                        <span className="font-mono">{isLiked ? "۱" : "۰"}</span>
+                        <span className="font-mono">
+                          {commentLikes.toLocaleString("fa-IR")}
+                        </span>
                       </button>
 
+                      {/* Dislike button */}
+                      <button
+                        type="button"
+                        onClick={() => handleVote(comment.id, "DISLIKE")}
+                        className={`flex items-center gap-1.5 transition-colors cursor-pointer ${
+                          userVote === "DISLIKE"
+                            ? "text-rose-500 font-bold"
+                            : "text-muted-foreground hover:text-rose-500"
+                        }`}
+                        title="نپسندیدم"
+                      >
+                        <ThumbsDown
+                          className={`w-3.5 h-3.5 ${userVote === "DISLIKE" ? "fill-current" : ""}`}
+                        />
+                        <span className="font-mono">
+                          {commentDislikes.toLocaleString("fa-IR")}
+                        </span>
+                      </button>
+
+                      {/* Reply button */}
                       <button
                         type="button"
                         onClick={() => {
@@ -813,6 +838,43 @@ export function WorkstationTabs({
                                 <p className="text-xs text-muted-foreground leading-relaxed pr-7">
                                   {reply.content}
                                 </p>
+                                <div className="flex items-center gap-3 pr-7 pt-1 text-[11px]">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleVote(reply.id, "LIKE")}
+                                    className={`flex items-center gap-1 transition-colors cursor-pointer ${
+                                      reply.userVote === "LIKE"
+                                        ? "text-emerald-500 font-bold"
+                                        : "text-muted-foreground hover:text-emerald-500"
+                                    }`}
+                                    title="پسندیدم"
+                                  >
+                                    <ThumbsUp
+                                      className={`w-3 h-3 ${reply.userVote === "LIKE" ? "fill-current" : ""}`}
+                                    />
+                                    <span className="font-mono">
+                                      {(reply.likes ?? 0).toLocaleString("fa-IR")}
+                                    </span>
+                                  </button>
+
+                                  <button
+                                    type="button"
+                                    onClick={() => handleVote(reply.id, "DISLIKE")}
+                                    className={`flex items-center gap-1 transition-colors cursor-pointer ${
+                                      reply.userVote === "DISLIKE"
+                                        ? "text-rose-500 font-bold"
+                                        : "text-muted-foreground hover:text-rose-500"
+                                    }`}
+                                    title="نپسندیدم"
+                                  >
+                                    <ThumbsDown
+                                      className={`w-3 h-3 ${reply.userVote === "DISLIKE" ? "fill-current" : ""}`}
+                                    />
+                                    <span className="font-mono">
+                                      {(reply.dislikes ?? 0).toLocaleString("fa-IR")}
+                                    </span>
+                                  </button>
+                                </div>
                               </div>
                             ))}
                           </div>

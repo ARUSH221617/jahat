@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { auth } from "@/lib/auth";
+import { getBatchCommentVoteStats } from "@/lib/comment-vote";
 
 export const LEARNING_COMMENT_TYPES = [
   "learning",
@@ -214,7 +215,51 @@ export async function GET(request: NextRequest) {
     // Filter out replies from the top-level list
     const topLevelComments = comments.filter((c) => !c.parentId);
 
-    return NextResponse.json(topLevelComments);
+    // Collect all comment IDs (top-level + replies) to batch fetch votes
+    const allIds: string[] = [];
+    for (const comment of topLevelComments) {
+      allIds.push(comment.id);
+      if (comment.replies) {
+        for (const reply of comment.replies) {
+          allIds.push(reply.id);
+        }
+      }
+    }
+
+    const session = await auth().catch(() => null);
+    const currentUserId = session?.user?.id || null;
+    const voteStats = await getBatchCommentVoteStats(allIds, currentUserId);
+
+    const enrichedComments = topLevelComments.map((comment) => {
+      const stats = voteStats[comment.id] || {
+        likes: 0,
+        dislikes: 0,
+        userVote: null,
+      };
+      const replies = (comment.replies || []).map((reply: any) => {
+        const replyStats = voteStats[reply.id] || {
+          likes: 0,
+          dislikes: 0,
+          userVote: null,
+        };
+        return {
+          ...reply,
+          likes: replyStats.likes,
+          dislikes: replyStats.dislikes,
+          userVote: replyStats.userVote,
+        };
+      });
+
+      return {
+        ...comment,
+        likes: stats.likes,
+        dislikes: stats.dislikes,
+        userVote: stats.userVote,
+        replies,
+      };
+    });
+
+    return NextResponse.json(enrichedComments);
   } catch (error) {
     console.error("Error fetching comments:", error);
     return NextResponse.json(
@@ -317,7 +362,15 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    return NextResponse.json(comment, { status: 201 });
+    return NextResponse.json(
+      {
+        ...comment,
+        likes: 0,
+        dislikes: 0,
+        userVote: null,
+      },
+      { status: 201 }
+    );
   } catch (error) {
     console.error("Error creating comment:", error);
     return NextResponse.json(
