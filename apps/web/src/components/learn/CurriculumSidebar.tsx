@@ -6,7 +6,6 @@ import {
   Mic,
   CheckCircle2,
   Play,
-  Bookmark,
   ChevronDown,
   ChevronUp,
   ListVideo,
@@ -45,9 +44,9 @@ export function CurriculumSidebar({
   courseTitle = "دوره آموزشی",
   instructorName = "موسسه آموزشی جهت",
 }: CurriculumSidebarProps) {
-  const [isBookmarked, setIsBookmarked] = useState(false);
   const [isCollapsed, setIsCollapsed] = useState(false);
-  const [selectedChapterFilter, setSelectedChapterFilter] = useState<string>("all");
+  const [selectedChapterFilter, setSelectedChapterFilter] =
+    useState<string>("all");
   const [isListening, setIsListening] = useState(false);
 
   const handleVoiceSearch = () => {
@@ -117,7 +116,9 @@ export function CurriculumSidebar({
 
   // Current active lesson index
   const currentActiveIndex = useMemo(() => {
-    const found = flatLessonsWithMeta.find((item) => item.lesson.id === activeLessonId);
+    const found = flatLessonsWithMeta.find(
+      (item) => item.lesson.id === activeLessonId,
+    );
     return found ? found.index : 1;
   }, [flatLessonsWithMeta, activeLessonId]);
 
@@ -126,11 +127,16 @@ export function CurriculumSidebar({
     return flatLessonsWithMeta.filter((item) => {
       const matchesSearch =
         !searchQuery.trim() ||
-        item.lesson.title.toLowerCase().includes(searchQuery.toLowerCase().trim()) ||
-        item.chapterTitle.toLowerCase().includes(searchQuery.toLowerCase().trim());
+        item.lesson.title
+          .toLowerCase()
+          .includes(searchQuery.toLowerCase().trim()) ||
+        item.chapterTitle
+          .toLowerCase()
+          .includes(searchQuery.toLowerCase().trim());
 
       const matchesChapter =
-        selectedChapterFilter === "all" || item.chapterId === selectedChapterFilter;
+        selectedChapterFilter === "all" ||
+        item.chapterId === selectedChapterFilter;
 
       return matchesSearch && matchesChapter;
     });
@@ -166,27 +172,15 @@ export function CurriculumSidebar({
                 <span className="truncate">موسسه آموزشی جهت</span>
                 <span>•</span>
                 <span className="shrink-0">
-                  ویدیو {currentActiveIndex.toLocaleString("fa-IR")} از {totalLessonsCount.toLocaleString("fa-IR")}
+                  ویدیو {currentActiveIndex.toLocaleString("fa-IR")} از{" "}
+                  {totalLessonsCount.toLocaleString("fa-IR")}
                 </span>
               </div>
             </div>
           </div>
 
-          {/* Action Buttons: Bookmark & Collapse */}
+          {/* Action Buttons: Collapse */}
           <div className="flex items-center gap-1 shrink-0">
-            <button
-              type="button"
-              onClick={() => setIsBookmarked(!isBookmarked)}
-              className={`p-2 rounded-xl border transition-colors cursor-pointer ${
-                isBookmarked
-                  ? "bg-accent/15 border-accent/30 text-accent"
-                  : "bg-card hover:bg-muted border-border text-muted-foreground hover:text-foreground"
-              }`}
-              title="نشان‌کردن این پلی‌لیست"
-            >
-              <Bookmark className="w-3.5 h-3.5" />
-            </button>
-
             <button
               type="button"
               onClick={() => setIsCollapsed(!isCollapsed)}
@@ -268,7 +262,7 @@ export function CurriculumSidebar({
 
       {/* Playlist Items List (Matching Reference 1) */}
       {!isCollapsed && (
-        <div className="flex-1 overflow-y-auto p-2 space-y-1.5 custom-scrollbar min-h-[320px] max-h-[520px]">
+        <div className="flex-1 overflow-y-auto p-2 space-y-1.5 custom-scrollbar min-h-80 max-h-130">
           {filteredList.map(({ lesson, chapterTitle, index }) => {
             const isActive = lesson.id === activeLessonId;
             const isCompleted = completedMap[lesson.id];
@@ -328,14 +322,18 @@ export function CurriculumSidebar({
                 <div className="flex-1 min-w-0 pr-1">
                   <h3
                     className={`text-xs font-bold leading-snug line-clamp-2 ${
-                      isActive ? "text-foreground font-bold" : "text-foreground/90 group-hover:text-foreground"
+                      isActive
+                        ? "text-foreground font-bold"
+                        : "text-foreground/90 group-hover:text-foreground"
                     }`}
                   >
                     {lesson.title}
                   </h3>
 
                   <div className="flex items-center gap-1.5 mt-1.5 text-[11px] text-muted-foreground">
-                    <span className="truncate max-w-[130px]">موسسه آموزشی جهت</span>
+                    <span className="truncate max-w-32.5">
+                      موسسه آموزشی جهت
+                    </span>
                     <span className="w-3 h-3 rounded-full bg-primary text-primary-foreground inline-flex items-center justify-center text-[8px] font-bold">
                       ✓
                     </span>
@@ -367,9 +365,12 @@ export function CurriculumSidebar({
       <div className="p-3 border-t border-border bg-card text-[11px] text-muted-foreground flex items-center justify-between shrink-0">
         <span>پیشرفت دوره:</span>
         <span className="font-bold text-foreground font-mono">
-          {completedCount.toLocaleString("fa-IR")} از {totalLessonsCount.toLocaleString("fa-IR")} جلسه (
+          {completedCount.toLocaleString("fa-IR")} از{" "}
+          {totalLessonsCount.toLocaleString("fa-IR")} جلسه (
           {totalLessonsCount > 0
-            ? Math.round((completedCount / totalLessonsCount) * 100).toLocaleString("fa-IR")
+            ? Math.round(
+                (completedCount / totalLessonsCount) * 100,
+              ).toLocaleString("fa-IR")
             : 0}
           ٪)
         </span>

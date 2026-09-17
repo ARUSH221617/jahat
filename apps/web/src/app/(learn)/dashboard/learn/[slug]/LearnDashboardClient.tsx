@@ -139,6 +139,14 @@ export function LearnDashboardClient({
     );
   }, [allLessons, activeLessonId]);
 
+  // Parse initial seek time from URL query (?t=seconds) if present
+  const queryTimeParam = searchParams.get("t") || searchParams.get("time");
+  const querySeekTime = queryTimeParam ? parseInt(queryTimeParam, 10) : 0;
+  const initialLessonSeekTime =
+    Number.isFinite(querySeekTime) && querySeekTime > 0
+      ? querySeekTime
+      : currentLesson?.currentTime || 0;
+
   // Current Chapter
   const currentChapter = useMemo(() => {
     if (!currentLesson) return null;
@@ -656,7 +664,7 @@ export function LearnDashboardClient({
                   nextLesson && handleSelectLesson(nextLesson.id)
                 }
                 onTimeUpdate={handleTimeUpdate}
-                initialSeekTime={currentLesson?.currentTime || 0}
+                initialSeekTime={initialLessonSeekTime}
                 isTheaterMode={isTheaterMode}
                 onToggleTheater={() => setIsTheaterMode(!isTheaterMode)}
               />
@@ -679,6 +687,7 @@ export function LearnDashboardClient({
                   onSelectLesson={handleSelectLesson}
                   commentsCount={totalCommentsCount}
                   onOpenComments={handleOpenComments}
+                  currentPlaybackTime={currentPlaybackTime}
                 />
                 <WorkstationTabs
                   currentLesson={currentLesson}
@@ -736,7 +745,7 @@ export function LearnDashboardClient({
                   nextLesson && handleSelectLesson(nextLesson.id)
                 }
                 onTimeUpdate={handleTimeUpdate}
-                initialSeekTime={currentLesson?.currentTime || 0}
+                initialSeekTime={initialLessonSeekTime}
                 isTheaterMode={isTheaterMode}
                 onToggleTheater={() => setIsTheaterMode(!isTheaterMode)}
               />
@@ -755,6 +764,7 @@ export function LearnDashboardClient({
                 onSelectLesson={handleSelectLesson}
                 commentsCount={totalCommentsCount}
                 onOpenComments={handleOpenComments}
+                currentPlaybackTime={currentPlaybackTime}
               />
 
               <WorkstationTabs

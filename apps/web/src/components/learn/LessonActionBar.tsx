@@ -4,15 +4,14 @@ import React, { useState } from "react";
 import {
   Heart,
   MessageSquare,
-  Bookmark,
   Share2,
   CheckCircle2,
   Check,
-  MoreHorizontal,
   ChevronRight,
   ChevronLeft,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { ShareDialog } from "./ShareDialog";
 import type { SerializedLesson } from "./types";
 
 interface LessonActionBarProps {
@@ -27,12 +26,14 @@ interface LessonActionBarProps {
   onSelectLesson: (id: string) => void;
   commentsCount?: number;
   onOpenComments?: () => void;
+  currentPlaybackTime?: number;
 }
 
 export function LessonActionBar({
   currentLesson,
   currentChapterTitle,
   instructorName = "موسسه آموزشی جهت",
+  courseTitle,
   prevLesson,
   nextLesson,
   isCompleted,
@@ -40,13 +41,13 @@ export function LessonActionBar({
   onSelectLesson,
   commentsCount = 0,
   onOpenComments,
+  currentPlaybackTime = 0,
 }: LessonActionBarProps) {
   const { toast } = useToast();
   const [likesCount, setLikesCount] = useState(0);
   const [isLiked, setIsLiked] = useState(false);
   const [isVoting, setIsVoting] = useState(false);
-  const [isBookmarked, setIsBookmarked] = useState(false);
-  const [isFollowing, setIsFollowing] = useState(false);
+  const [isShareOpen, setIsShareOpen] = useState(false);
 
   // Fetch real vote state on lesson change
   React.useEffect(() => {
@@ -130,23 +131,7 @@ export function LessonActionBar({
   };
 
   const handleShare = () => {
-    if (typeof window !== "undefined") {
-      navigator.clipboard.writeText(window.location.href);
-      toast({
-        title: "پیوند کپی شد",
-        description: "لینک این جلسه با موفقیت در کلیپ‌بورد ذخیره شد.",
-      });
-    }
-  };
-
-  const handleBookmarkToggle = () => {
-    setIsBookmarked((prev) => !prev);
-    toast({
-      title: isBookmarked ? "از ذخیره‌ها حذف شد" : "جلسه ذخیره شد",
-      description: isBookmarked
-        ? "این جلسه از لیست نشان‌شده‌ها برداشته شد."
-        : "این جلسه در لیست ذخیره‌شده‌های شما قرار گرفت.",
-    });
+    setIsShareOpen(true);
   };
 
   const handleCommentsClick = () => {
@@ -204,23 +189,6 @@ export function LessonActionBar({
           >
             <MessageSquare className="w-3.5 h-3.5 text-muted-foreground" />
             <span>{commentsCount.toLocaleString("fa-IR")} دیدگاه</span>
-          </button>
-
-          {/* Save / Bookmark Pill */}
-          <button
-            type="button"
-            onClick={handleBookmarkToggle}
-            className={`h-9 px-3.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-colors border cursor-pointer ${
-              isBookmarked
-                ? "bg-accent/15 border-accent/30 text-accent"
-                : "bg-card hover:bg-muted border-border text-foreground"
-            }`}
-            title="ذخیره ویدیو"
-          >
-            <Bookmark
-              className={`w-3.5 h-3.5 ${isBookmarked ? "fill-current text-accent" : "text-muted-foreground"}`}
-            />
-            <span>ذخیره</span>
           </button>
 
           {/* Share Pill */}
@@ -291,6 +259,16 @@ export function LessonActionBar({
           </div>
         </div>
       </div>
+
+      {/* Share Dialog Modal (Matching YouTube Style) */}
+      <ShareDialog
+        open={isShareOpen}
+        onOpenChange={setIsShareOpen}
+        lessonTitle={currentLesson?.title}
+        courseTitle={courseTitle}
+        currentPlaybackTime={currentPlaybackTime}
+        onOpenComments={onOpenComments}
+      />
     </div>
   );
 }
