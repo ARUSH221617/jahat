@@ -672,14 +672,6 @@ export function WorkstationTabs({
                           </span>
                         </div>
                       </div>
-
-                      <button
-                        type="button"
-                        className="text-muted-foreground hover:text-foreground p-1 rounded transition-colors"
-                        title="گزینه‌ها"
-                      >
-                        <MoreHorizontal className="w-4 h-4" />
-                      </button>
                     </div>
 
                     <p className="text-xs sm:text-sm text-foreground/90 leading-relaxed pr-10">
