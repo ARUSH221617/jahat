@@ -17,6 +17,7 @@ import { WorkstationTabs } from "@/components/learn/WorkstationTabs";
 import { CurriculumSidebar } from "@/components/learn/CurriculumSidebar";
 import { CurriculumBottomSheet } from "@/components/learn/CurriculumBottomSheet";
 import { MobileStickyThumbBar } from "@/components/learn/MobileStickyThumbBar";
+import { useToast } from "@/hooks/use-toast";
 import type {
   EnrolledCourseItem,
   SerializedChapter,
@@ -56,6 +57,7 @@ export function LearnDashboardClient({
 }: LearnDashboardClientProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { toast } = useToast();
 
   // User state with live session fallback
   const [currentUser, setCurrentUser] = useState<{
@@ -264,6 +266,28 @@ export function LearnDashboardClient({
     );
   };
 
+  // Open comments tab and scroll smoothly to comment section
+  const handleOpenComments = () => {
+    if (activeTab !== "discussion") {
+      handleTabChange("discussion");
+    }
+    const scrollToComments = () => {
+      const el =
+        document.getElementById("comments-section") ||
+        document.getElementById("workstation-tabs");
+      if (el && typeof el.scrollIntoView === "function") {
+        el.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    };
+
+    // Immediate attempt if element is already mounted
+    scrollToComments();
+    // Delayed attempt after React renders the tab
+    requestAnimationFrame(() => {
+      setTimeout(scrollToComments, 60);
+    });
+  };
+
   // Video finished callback
   const handleLessonEnded = async () => {
     if (currentLesson && !completedMap[currentLesson.id]) {
@@ -296,7 +320,7 @@ export function LearnDashboardClient({
     }
   };
 
-  // Comments state
+  // Comments state (connected to learning system comments)
   const [comments, setComments] = useState<CommentItem[]>([]);
   const [loadingComments, setLoadingComments] = useState(false);
 
@@ -307,7 +331,7 @@ export function LearnDashboardClient({
       setLoadingComments(true);
       try {
         const res = await fetch(
-          `/api/comments?type=course&connectId=${encodeURIComponent(activeCourseId)}`,
+          `/api/comments?type=learning&connectId=${encodeURIComponent(activeCourseId)}`,
         );
         if (res.ok && !cancelled) {
           const data = await res.json();
@@ -327,28 +351,66 @@ export function LearnDashboardClient({
     };
   }, [activeCourseId]);
 
-  const handlePostComment = async (content: string): Promise<boolean> => {
+  const handlePostComment = async (
+    content: string,
+    parentId?: string,
+  ): Promise<boolean> => {
     try {
       const res = await fetch("/api/comments", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           content,
-          type: "course",
+          type: "learning",
           connectId: activeCourseId,
+          ...(parentId ? { parentId } : {}),
         }),
       });
       if (res.ok) {
         const created = await res.json();
-        setComments((prev) => [created, ...prev]);
+        if (parentId) {
+          setComments((prev) =>
+            prev.map((c) => {
+              if (c.id === parentId) {
+                return {
+                  ...c,
+                  replies: [...(c.replies || []), created],
+                };
+              }
+              return c;
+            }),
+          );
+        } else {
+          setComments((prev) => [created, ...prev]);
+        }
         return true;
+      } else {
+        const errData = await res.json().catch(() => ({}));
+        toast({
+          title: "خطا در ثبت دیدگاه",
+          description:
+            errData?.error || "ارسال دیدگاه با مشکل مواجه شد. لطفاً مجدداً تلاش کنید.",
+          variant: "destructive",
+        });
+        return false;
       }
-      return false;
     } catch (err) {
       console.error("Failed to post comment:", err);
+      toast({
+        title: "خطا",
+        description: "خطای ارتباط با سرور در ارسال دیدگاه.",
+        variant: "destructive",
+      });
       return false;
     }
   };
+
+  const totalCommentsCount = useMemo(() => {
+    return comments.reduce(
+      (acc, c) => acc + 1 + (c.replies?.length || 0),
+      0,
+    );
+  }, [comments]);
 
   // Keyboard shortcut (t) for theater mode
   useEffect(() => {
@@ -490,8 +552,8 @@ export function LearnDashboardClient({
                   }
                   onToggleComplete={handleToggleCompleted}
                   onSelectLesson={handleSelectLesson}
-                  commentsCount={comments.length > 0 ? comments.length : 7}
-                  onOpenComments={() => handleTabChange("discussion")}
+                  commentsCount={totalCommentsCount}
+                  onOpenComments={handleOpenComments}
                 />
                 <WorkstationTabs
                   currentLesson={currentLesson}
@@ -565,8 +627,8 @@ export function LearnDashboardClient({
                 }
                 onToggleComplete={handleToggleCompleted}
                 onSelectLesson={handleSelectLesson}
-                commentsCount={comments.length > 0 ? comments.length : 7}
-                onOpenComments={() => handleTabChange("discussion")}
+                commentsCount={totalCommentsCount}
+                onOpenComments={handleOpenComments}
               />
 
               <WorkstationTabs

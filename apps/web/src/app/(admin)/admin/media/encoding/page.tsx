@@ -50,7 +50,7 @@ import {
   TableRow,
 } from "@/components/ui/admin/table";
 import { toast } from "sonner";
-import { HlsVideoPlayer } from "@/components/admin/media/HlsVideoPlayer";
+import { VideoPlayer } from "@/components/ui/video-player";
 
 interface MediaAssetItem {
   id: string;
@@ -662,7 +662,7 @@ export default function VideoEncodingTrackerPage() {
               {/* Player Container */}
               <div className="p-4 md:p-6 bg-muted/10">
                 {previewAsset.hlsMasterUrl ? (
-                  <HlsVideoPlayer
+                  <VideoPlayer
                     src={previewAsset.hlsMasterUrl}
                     poster={previewAsset.thumbnailUrl || undefined}
                     resolutions={previewAsset.resolutions}

@@ -41,6 +41,7 @@ export interface VideoPlayerProps {
   durationSec?: number;
   watermarkText?: string;
   initialTime?: number;
+  seekTo?: number | null;
   autoPlay?: boolean;
   secureMode?: boolean;
   pauseOnBlur?: boolean;
@@ -64,6 +65,7 @@ export function VideoPlayer({
   durationSec = 0,
   watermarkText,
   initialTime = 0,
+  seekTo,
   autoPlay = false,
   secureMode = false,
   pauseOnBlur = false,
@@ -94,6 +96,21 @@ export function VideoPlayer({
   const [currentTime, setCurrentTime] = useState(initialTime || 0);
   const [duration, setDuration] = useState(durationSec || 0);
   const [volume, setVolume] = useState(0.8);
+
+  useEffect(() => {
+    if (durationSec > 0 && duration === 0) {
+      setDuration(durationSec);
+    }
+  }, [durationSec, duration]);
+
+  useEffect(() => {
+    if (seekTo !== undefined && seekTo !== null && videoRef.current) {
+      if (Math.abs(videoRef.current.currentTime - seekTo) > 0.3) {
+        videoRef.current.currentTime = seekTo;
+        setCurrentTime(seekTo);
+      }
+    }
+  }, [seekTo]);
   const [isMuted, setIsMuted] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showControls, setShowControls] = useState(false);
@@ -126,8 +143,20 @@ export function VideoPlayer({
     if (!chaptersList || chaptersList.length === 0) return [];
     const sorted = [...chaptersList].sort((a, b) => a.startTime - b.startTime);
     const lastChapterEndTime = sorted[sorted.length - 1]?.endTime || 0;
+    const mediaDuration =
+      duration > 0
+        ? duration
+        : videoRef.current?.duration && !isNaN(videoRef.current.duration)
+        ? videoRef.current.duration
+        : durationSec > 0
+        ? durationSec
+        : 0;
     const totalDur =
-      duration > 0 ? duration : lastChapterEndTime > 0 ? lastChapterEndTime : 100;
+      mediaDuration > 0
+        ? mediaDuration
+        : lastChapterEndTime > 0
+        ? lastChapterEndTime
+        : 100;
 
     const result: {
       id: string;
@@ -157,7 +186,7 @@ export function VideoPlayer({
           ? ch.endTime
           : next.startTime
         : ch.endTime && ch.endTime > startTime
-        ? Math.max(ch.endTime, totalDur)
+        ? Math.min(ch.endTime, totalDur)
         : totalDur;
 
       result.push({
@@ -183,7 +212,12 @@ export function VideoPlayer({
     if (totalDur > lastEnd && totalDur - lastEnd > 2) {
       result.push({
         id: "ch-outro-auto",
-        title: "بخش پایانی",
+        title:
+          sorted.length === 1
+            ? "ادامه ویدیو"
+            : totalDur - lastEnd > totalDur * 0.3
+            ? "ادامه ویدیو"
+            : "بخش پایانی",
         startTime: lastEnd,
         endTime: totalDur,
         segDuration: totalDur - lastEnd,
@@ -191,7 +225,7 @@ export function VideoPlayer({
     }
 
     return result;
-  }, [chaptersList, duration]);
+  }, [chaptersList, duration, durationSec]);
 
   // Active chapter based on current playback time
   const currentChapter = useMemo(() => {
@@ -428,6 +462,13 @@ export function VideoPlayer({
 
     const handleTimeUpdate = () => {
       setCurrentTime(video.currentTime);
+      if (
+        video.duration &&
+        !isNaN(video.duration) &&
+        (!duration || Math.abs(video.duration - duration) > 1)
+      ) {
+        setDuration(video.duration);
+      }
       onProgress?.(video.currentTime, video.duration || duration || 0);
     };
 
@@ -452,6 +493,7 @@ export function VideoPlayer({
 
     video.addEventListener("timeupdate", handleTimeUpdate);
     video.addEventListener("loadedmetadata", handleLoadedMetadata);
+    video.addEventListener("durationchange", handleLoadedMetadata);
     video.addEventListener("ended", handleEnded);
     video.addEventListener("waiting", handleWaiting);
     video.addEventListener("playing", handlePlaying);
@@ -464,6 +506,7 @@ export function VideoPlayer({
       }
       video.removeEventListener("timeupdate", handleTimeUpdate);
       video.removeEventListener("loadedmetadata", handleLoadedMetadata);
+      video.removeEventListener("durationchange", handleLoadedMetadata);
       video.removeEventListener("ended", handleEnded);
       video.removeEventListener("waiting", handleWaiting);
       video.removeEventListener("playing", handlePlaying);
@@ -1282,3 +1325,6 @@ export function VideoPlayer({
 export { VideoPlayer as GlassVideoPlayer };
 export { VideoPlayer as SecureVideoPlayer };
 export { VideoPlayer as HlsVideoPlayer };
+export type GlassVideoPlayerProps = VideoPlayerProps;
+export type SecureVideoPlayerProps = VideoPlayerProps;
+export type HlsVideoPlayerProps = VideoPlayerProps;

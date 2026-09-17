@@ -54,7 +54,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { uploadFile } from "@/lib/upload-client";
-import { HlsVideoPlayer } from "@/components/admin/media/HlsVideoPlayer";
+import { VideoPlayer } from "@/components/ui/video-player";
 
 import {
   Card,
@@ -1702,7 +1702,7 @@ export default function MediaManagerPage() {
                   <div className="w-full flex items-center justify-center">
                     {inspectorBlob.isHls || isVideo(inspectorBlob.pathname, inspectorBlob) ? (
                       <div className="w-full">
-                        <HlsVideoPlayer
+                        <VideoPlayer
                           src={inspectorBlob.url}
                           poster={
                             inspectorBlob.hlsDetails?.thumbnailUrl ||

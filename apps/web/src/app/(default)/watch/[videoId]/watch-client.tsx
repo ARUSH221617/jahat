@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import { SecureVideoPlayer } from "@/components/v1/secure-video-player";
+import { VideoPlayer } from "@/components/ui/video-player";
 import { Button } from "@/components/ui/button";
 import { Loader2, Search, ShieldAlert, Lock } from "lucide-react";
 
@@ -181,7 +181,7 @@ export function WatchClient({
 
       <div className="relative">
         {ready && videoSrc ? (
-          <SecureVideoPlayer
+          <VideoPlayer
             key={playerKey.current}
             src={videoSrc}
             watermarkText={watermark}

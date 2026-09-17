@@ -12,7 +12,7 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { AddToCartButton } from "@/components/add-to-cart-button";
-import { GlassVideoPlayer } from "@/components/ui/glass-video-player";
+import { VideoPlayer } from "@/components/ui/video-player";
 import { MDXRenderer } from "@/components/mdx/MDXRenderer";
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -773,7 +773,7 @@ export default function CourseDetailsPage() {
             <div className="lg:col-span-6 order-1 lg:order-2 flex flex-col gap-4">
               {activeMedia?.type === "video" ? (
                 <div className="w-full rounded-3xl overflow-hidden shadow-2xl bg-zinc-950 border border-white/10 ring-1 ring-black/5 relative">
-                  <GlassVideoPlayer
+                  <VideoPlayer
                     key={activeMedia.src}
                     src={activeMedia.src}
                     poster={activeMedia.poster || course.thumbnail}
@@ -1668,7 +1668,7 @@ export default function CourseDetailsPage() {
             <div className="p-4 sm:p-6 pt-2 space-y-4">
               {previewModalLesson && (
                 <div className="w-full rounded-2xl overflow-hidden shadow-2xl bg-black border border-white/10 aspect-video">
-                  <GlassVideoPlayer
+                  <VideoPlayer
                     key={previewModalLesson.lesson.id}
                     src={
                       previewModalLesson.lesson.mediaAsset?.hlsMasterUrl ||

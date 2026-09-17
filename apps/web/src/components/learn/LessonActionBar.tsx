@@ -38,18 +38,89 @@ export function LessonActionBar({
   isCompleted,
   onToggleComplete,
   onSelectLesson,
-  commentsCount = 7,
+  commentsCount = 0,
   onOpenComments,
 }: LessonActionBarProps) {
   const { toast } = useToast();
-  const [likesCount, setLikesCount] = useState(67);
+  const [likesCount, setLikesCount] = useState(0);
   const [isLiked, setIsLiked] = useState(false);
+  const [isVoting, setIsVoting] = useState(false);
   const [isBookmarked, setIsBookmarked] = useState(false);
   const [isFollowing, setIsFollowing] = useState(false);
 
-  const handleLikeToggle = () => {
-    setIsLiked((prev) => !prev);
-    setLikesCount((prev) => (isLiked ? prev - 1 : prev + 1));
+  // Fetch real vote state on lesson change
+  React.useEffect(() => {
+    let cancelled = false;
+    if (!currentLesson?.id) {
+      setLikesCount(0);
+      setIsLiked(false);
+      return;
+    }
+
+    async function loadVote() {
+      try {
+        const res = await fetch(`/api/lessons/${currentLesson?.id}/vote`);
+        if (res.ok && !cancelled) {
+          const data = await res.json();
+          setLikesCount(typeof data.likes === "number" ? data.likes : 0);
+          setIsLiked(data.userVote === "LIKE");
+        }
+      } catch (err) {
+        console.error("Failed to fetch lesson vote:", err);
+      }
+    }
+
+    loadVote();
+    return () => {
+      cancelled = true;
+    };
+  }, [currentLesson?.id]);
+
+  const handleLikeToggle = async () => {
+    if (!currentLesson?.id || isVoting) return;
+
+    const previousLiked = isLiked;
+    const previousLikesCount = likesCount;
+    const nextLiked = !previousLiked;
+
+    // Optimistic UI update
+    setIsLiked(nextLiked);
+    setLikesCount((prev) => (nextLiked ? prev + 1 : Math.max(0, prev - 1)));
+    setIsVoting(true);
+
+    try {
+      const res = await fetch(`/api/lessons/${currentLesson.id}/vote`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ type: nextLiked ? "LIKE" : "UNLIKE" }),
+      });
+
+      if (res.status === 401) {
+        setIsLiked(previousLiked);
+        setLikesCount(previousLikesCount);
+        toast({
+          title: "ورود به حساب کاربری",
+          description: "برای پسندیدن ویدیو ابتدا وارد حساب کاربری خود شوید.",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      if (res.ok) {
+        const data = await res.json();
+        setLikesCount(typeof data.likes === "number" ? data.likes : (nextLiked ? previousLikesCount + 1 : Math.max(0, previousLikesCount - 1)));
+        setIsLiked(data.userVote === "LIKE");
+      } else {
+        setIsLiked(previousLiked);
+        setLikesCount(previousLikesCount);
+      }
+    } catch (err) {
+      console.error("Failed to toggle like:", err);
+      setIsLiked(previousLiked);
+      setLikesCount(previousLikesCount);
+    } finally {
+      setIsVoting(false);
+    }
   };
 
   const handleShare = () => {
@@ -70,6 +141,19 @@ export function LessonActionBar({
         ? "این جلسه از لیست نشان‌شده‌ها برداشته شد."
         : "این جلسه در لیست ذخیره‌شده‌های شما قرار گرفت.",
     });
+  };
+
+  const handleCommentsClick = () => {
+    if (onOpenComments) {
+      onOpenComments();
+    } else {
+      const el =
+        document.getElementById("comments-section") ||
+        document.getElementById("workstation-tabs");
+      if (el && typeof el.scrollIntoView === "function") {
+        el.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    }
   };
 
   return (
@@ -139,7 +223,7 @@ export function LessonActionBar({
           {/* Comments Count Pill */}
           <button
             type="button"
-            onClick={onOpenComments}
+            onClick={handleCommentsClick}
             className="h-9 px-3.5 rounded-full bg-card hover:bg-muted border border-border text-foreground text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
             title="مشاهده دیدگاه‌ها"
           >

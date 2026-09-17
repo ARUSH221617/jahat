@@ -28,8 +28,35 @@ jest.mock("next/navigation", () => ({
   usePathname: () => "/dashboard/learn/test-course",
 }));
 
-// Mock GlassVideoPlayer to avoid HTMLMediaElement play/HLS dependencies in jsdom
+// Mock VideoPlayer to avoid HTMLMediaElement play/HLS dependencies in jsdom
+jest.mock("@/components/ui/video-player", () => ({
+  VideoPlayer: ({ title, onEnded }: { title: string; onEnded?: () => void }) => (
+    <div data-testid="mock-video-player">
+      <span>{title}</span>
+      <button data-testid="trigger-video-ended" onClick={onEnded}>
+        End Video
+      </button>
+    </div>
+  ),
+  GlassVideoPlayer: ({ title, onEnded }: { title: string; onEnded?: () => void }) => (
+    <div data-testid="mock-video-player">
+      <span>{title}</span>
+      <button data-testid="trigger-video-ended" onClick={onEnded}>
+        End Video
+      </button>
+    </div>
+  ),
+}));
+
 jest.mock("@/components/ui/glass-video-player", () => ({
+  VideoPlayer: ({ title, onEnded }: { title: string; onEnded?: () => void }) => (
+    <div data-testid="mock-video-player">
+      <span>{title}</span>
+      <button data-testid="trigger-video-ended" onClick={onEnded}>
+        End Video
+      </button>
+    </div>
+  ),
   GlassVideoPlayer: ({ title, onEnded }: { title: string; onEnded?: () => void }) => (
     <div data-testid="mock-video-player">
       <span>{title}</span>
@@ -223,5 +250,32 @@ describe("LearnDashboardClient Component", () => {
         method: "POST",
       })
     );
+  });
+
+  it("clicking comments button switches to discussion tab and triggers smooth scroll to comments section", async () => {
+    const scrollIntoViewMock = jest.fn();
+    window.HTMLElement.prototype.scrollIntoView = scrollIntoViewMock;
+
+    render(
+      <LearnDashboardClient
+        activeCourseId="c-1"
+        activeCourseSlug="test-course"
+        courseTitle="دوره آزمایشی جهت"
+        courseDescription="توضیحات کلی دوره"
+        instructorName="استاد رضا"
+        chapters={mockChapters}
+        initialLessonId="les-1"
+        userMobile="09120000000"
+        userName="کاربر تستی"
+        userId="user-1"
+      />
+    );
+
+    const commentButton = screen.getByTitle("مشاهده دیدگاه‌ها");
+    expect(commentButton).toBeInTheDocument();
+
+    fireEvent.click(commentButton);
+
+    expect(scrollIntoViewMock).toHaveBeenCalled();
   });
 });

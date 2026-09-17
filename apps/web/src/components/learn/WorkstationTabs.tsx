@@ -37,7 +37,7 @@ interface WorkstationTabsProps {
   onTabChange: (tab: string) => void;
   comments: CommentItem[];
   loadingComments: boolean;
-  onPostComment: (content: string) => Promise<boolean>;
+  onPostComment: (content: string, parentId?: string) => Promise<boolean>;
 }
 
 export function WorkstationTabs({
@@ -66,9 +66,13 @@ export function WorkstationTabs({
   // Transcript Search
   const [transcriptSearch, setTranscriptSearch] = useState("");
 
-  // Comment Submission
+  // Comment Submission & Replies
   const [newCommentText, setNewCommentText] = useState("");
   const [submittingComment, setSubmittingComment] = useState(false);
+  const [replyingToId, setReplyingToId] = useState<string | null>(null);
+  const [replyText, setReplyText] = useState("");
+  const [submittingReply, setSubmittingReply] = useState(false);
+  const [likedComments, setLikedComments] = useState<Record<string, boolean>>({});
   const [expandedReplies, setExpandedReplies] = useState<
     Record<string, boolean>
   >({});
@@ -152,6 +156,35 @@ export function WorkstationTabs({
     setSubmittingComment(false);
   };
 
+  // Reply Submission
+  const handleReplySubmit = async (e: React.FormEvent, parentId: string) => {
+    e.preventDefault();
+    if (!replyText.trim() || submittingReply) return;
+    setSubmittingReply(true);
+    const success = await onPostComment(replyText.trim(), parentId);
+    if (success) {
+      setReplyText("");
+      setReplyingToId(null);
+      setExpandedReplies((prev) => ({ ...prev, [parentId]: true }));
+    }
+    setSubmittingReply(false);
+  };
+
+  const handleToggleLike = (commentId: string) => {
+    setLikedComments((prev) => ({
+      ...prev,
+      [commentId]: !prev[commentId],
+    }));
+  };
+
+  // Total comments count including nested replies
+  const totalCommentsCount = useMemo(() => {
+    return comments.reduce(
+      (acc, c) => acc + 1 + (c.replies?.length || 0),
+      0,
+    );
+  }, [comments]);
+
   // Filter transcript chunks
   const transcriptChunks = currentLesson?.transcriptChunks || [];
   const filteredTranscript = useMemo(() => {
@@ -170,13 +203,76 @@ export function WorkstationTabs({
 
   // Moments / Chapters for Horizontal Strip (Screenshot 2)
   const moments = useMemo(() => {
+    const durSec = (currentLesson?.duration || 15) * 60;
     if (
       currentLesson?.videoChapters &&
       currentLesson.videoChapters.length > 0
     ) {
-      return currentLesson.videoChapters;
+      const sorted = [...currentLesson.videoChapters].sort(
+        (a, b) => a.startTime - b.startTime
+      );
+      const result: {
+        id?: string;
+        title: string;
+        startTime: number;
+        endTime?: number;
+      }[] = [];
+
+      if (sorted[0].startTime > 0) {
+        result.push({
+          id: "m-intro-auto",
+          title: "مقدمه",
+          startTime: 0,
+          endTime: sorted[0].startTime,
+        });
+      }
+
+      for (let i = 0; i < sorted.length; i++) {
+        const ch = sorted[i];
+        const next = sorted[i + 1];
+        const startTime = ch.startTime;
+        const endTime = next
+          ? ch.endTime && ch.endTime > startTime && ch.endTime <= next.startTime
+            ? ch.endTime
+            : next.startTime
+          : ch.endTime && ch.endTime > startTime
+          ? Math.min(ch.endTime, durSec)
+          : durSec;
+
+        result.push({
+          id: ch.id || `m-${i}`,
+          title: ch.title,
+          startTime,
+          endTime,
+        });
+
+        if (next && ch.endTime && ch.endTime < next.startTime) {
+          result.push({
+            id: `m-gap-${i}`,
+            title: "ادامه ویدیو",
+            startTime: ch.endTime,
+            endTime: next.startTime,
+          });
+        }
+      }
+
+      const lastEnd = result[result.length - 1]?.endTime || 0;
+      if (durSec > lastEnd && durSec - lastEnd > 2) {
+        result.push({
+          id: "m-outro-auto",
+          title:
+            sorted.length === 1
+              ? "ادامه ویدیو"
+              : durSec - lastEnd > durSec * 0.3
+              ? "ادامه ویدیو"
+              : "بخش پایانی",
+          startTime: lastEnd,
+          endTime: durSec,
+        });
+      }
+
+      return result;
     }
-    const durSec = (currentLesson?.duration || 15) * 60;
     return [
       { id: "m-0", title: "مقدمه و تعاریف اولیه", startTime: 0, endTime: 62 },
       {
@@ -415,9 +511,10 @@ export function WorkstationTabs({
 
       {/* ================= Workspace Tabs Bar & Content ================= */}
       <Tabs
+        id="workstation-tabs"
         value={activeTab}
         onValueChange={onTabChange}
-        className="w-full space-y-4"
+        className="w-full space-y-4 scroll-mt-20 sm:scroll-mt-24"
         dir="rtl"
       >
         {/* Studio-styled Tabs List */}
@@ -435,9 +532,7 @@ export function WorkstationTabs({
             >
               <span>دیدگاه‌ها</span>
               <span className="text-[10px] bg-muted text-muted-foreground data-[state=active]:bg-primary/15 data-[state=active]:text-primary px-1.5 py-0.2 rounded-full font-mono mr-1.5">
-                {(comments.length > 0 ? comments.length : 7).toLocaleString(
-                  "fa-IR",
-                )}
+                {totalCommentsCount.toLocaleString("fa-IR")}
               </span>
             </TabsTrigger>
 
@@ -480,20 +575,22 @@ export function WorkstationTabs({
         </div>
 
         {/* ================= Tab Content 1: Discussion / Comments (Matching Reference 3) ================= */}
-        <TabsContent value="discussion" className="space-y-6 mt-0">
+        <TabsContent
+          id="comments-section"
+          value="discussion"
+          className="space-y-6 mt-0 scroll-mt-24 sm:scroll-mt-28"
+        >
           <div className="flex items-center justify-between pb-2">
             <h2 className="text-base sm:text-lg font-black text-foreground">
               دیدگاه‌ها
             </h2>
             <span className="text-xs text-muted-foreground">
-              {(comments.length > 0 ? comments.length : 7).toLocaleString(
-                "fa-IR",
-              )}{" "}
+              {totalCommentsCount.toLocaleString("fa-IR")}{" "}
               دیدگاه ثبت شده
             </span>
           </div>
 
-          {/* Add Comment Input Bar (Matching Reference 3) */}
+          {/* Add Comment Input Bar */}
           <form
             onSubmit={handleSubmitComment}
             className="rounded-2xl bg-card border border-border p-3.5 sm:p-4 flex items-center gap-3 focus-within:border-primary/60 transition-colors shadow-xs"
@@ -506,7 +603,7 @@ export function WorkstationTabs({
               type="text"
               value={newCommentText}
               onChange={(e) => setNewCommentText(e.target.value)}
-              placeholder="دیدگاه خود را وارد کنید..."
+              placeholder="دیدگاه یا پرسش درسی خود را وارد کنید..."
               className="flex-1 bg-transparent border-0 text-xs sm:text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
             />
 
@@ -524,7 +621,7 @@ export function WorkstationTabs({
             </button>
           </form>
 
-          {/* Comments Feed (Matching Reference 3) */}
+          {/* Comments Feed */}
           <div className="space-y-4 pt-1">
             {loadingComments ? (
               <div className="text-center py-8 text-muted-foreground text-xs">
@@ -534,6 +631,8 @@ export function WorkstationTabs({
               comments.map((comment) => {
                 const replies = comment.replies || [];
                 const isRepliesOpen = expandedReplies[comment.id];
+                const isLiked = likedComments[comment.id] || false;
+                const isReplying = replyingToId === comment.id;
 
                 return (
                   <div
@@ -542,16 +641,29 @@ export function WorkstationTabs({
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex items-center gap-2.5">
-                        <div className="w-8 h-8 rounded-full bg-primary/10 border border-primary/20 text-primary flex items-center justify-center text-xs font-bold shrink-0">
-                          {comment.user?.name
-                            ? comment.user.name.charAt(0)
-                            : "ک"}
-                        </div>
+                        {comment.user?.avatar ? (
+                          <img
+                            src={comment.user.avatar}
+                            alt={comment.user.name || "کاربر"}
+                            className="w-8 h-8 rounded-full object-cover border border-primary/20 shrink-0"
+                          />
+                        ) : (
+                          <div className="w-8 h-8 rounded-full bg-primary/10 border border-primary/20 text-primary flex items-center justify-center text-xs font-bold shrink-0">
+                            {comment.user?.name
+                              ? comment.user.name.charAt(0)
+                              : "ک"}
+                          </div>
+                        )}
                         <div className="flex items-center gap-2 text-xs">
                           <span className="font-bold text-foreground">
                             {comment.user?.name ||
-                              "کاربر_" + comment.id.slice(-6)}
+                              "دانش‌آموز_" + comment.id.slice(-4)}
                           </span>
+                          {comment.user?.role === "ADMIN" && (
+                            <span className="bg-primary/15 text-primary text-[10px] px-1.5 py-0.5 rounded-full font-medium">
+                              مدیریت
+                            </span>
+                          )}
                           <span className="text-muted-foreground/60">•</span>
                           <span className="text-muted-foreground">
                             {new Date(comment.createdAt).toLocaleDateString(
@@ -577,22 +689,81 @@ export function WorkstationTabs({
                     <div className="flex items-center gap-4 pr-10 text-xs">
                       <button
                         type="button"
-                        className="flex items-center gap-1 text-muted-foreground hover:text-destructive transition-colors cursor-pointer"
+                        onClick={() => handleToggleLike(comment.id)}
+                        className={`flex items-center gap-1 transition-colors cursor-pointer ${
+                          isLiked
+                            ? "text-rose-500"
+                            : "text-muted-foreground hover:text-rose-500"
+                        }`}
                       >
-                        <Heart className="w-3.5 h-3.5" />
-                        <span className="font-mono">۱</span>
+                        <Heart
+                          className={`w-3.5 h-3.5 ${isLiked ? "fill-current" : ""}`}
+                        />
+                        <span className="font-mono">{isLiked ? "۱" : "۰"}</span>
                       </button>
 
                       <button
                         type="button"
-                        className="flex items-center gap-1 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                        onClick={() => {
+                          if (isReplying) {
+                            setReplyingToId(null);
+                            setReplyText("");
+                          } else {
+                            setReplyingToId(comment.id);
+                            setReplyText("");
+                          }
+                        }}
+                        className={`flex items-center gap-1 transition-colors cursor-pointer ${
+                          isReplying
+                            ? "text-primary font-semibold"
+                            : "text-muted-foreground hover:text-foreground"
+                        }`}
                       >
                         <MessageSquare className="w-3.5 h-3.5" />
                         <span>پاسخ</span>
                       </button>
                     </div>
 
-                    {/* Replies Toggle (Matching Reference 3) */}
+                    {/* Inline Reply Input */}
+                    {isReplying && (
+                      <form
+                        onSubmit={(e) => handleReplySubmit(e, comment.id)}
+                        className="mt-2.5 flex items-center gap-2 pr-10"
+                      >
+                        <input
+                          type="text"
+                          value={replyText}
+                          onChange={(e) => setReplyText(e.target.value)}
+                          placeholder={`پاسخ به ${comment.user?.name || "این دیدگاه"}...`}
+                          className="flex-1 bg-card border border-border rounded-xl px-3 py-1.5 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary/70 transition-colors"
+                          autoFocus
+                        />
+                        <button
+                          type="submit"
+                          disabled={submittingReply || !replyText.trim()}
+                          className="p-2 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground disabled:opacity-30 transition-colors cursor-pointer shrink-0"
+                          title="ارسال پاسخ"
+                        >
+                          {submittingReply ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <Send className="w-3.5 h-3.5" />
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setReplyingToId(null);
+                            setReplyText("");
+                          }}
+                          className="px-2.5 py-1.5 rounded-xl border border-border text-muted-foreground hover:text-foreground text-xs shrink-0 cursor-pointer"
+                        >
+                          انصراف
+                        </button>
+                      </form>
+                    )}
+
+                    {/* Replies Toggle */}
                     {replies.length > 0 && (
                       <div className="pr-10 pt-1">
                         <button
@@ -617,9 +788,27 @@ export function WorkstationTabs({
                             {replies.map((reply) => (
                               <div key={reply.id} className="space-y-1">
                                 <div className="flex items-center gap-2 text-xs">
+                                  {reply.user?.avatar ? (
+                                    <img
+                                      src={reply.user.avatar}
+                                      alt={reply.user.name || "کاربر"}
+                                      className="w-5 h-5 rounded-full object-cover border border-primary/20 shrink-0"
+                                    />
+                                  ) : (
+                                    <div className="w-5 h-5 rounded-full bg-primary/10 border border-primary/20 text-primary flex items-center justify-center text-[10px] font-bold shrink-0">
+                                      {reply.user?.name
+                                        ? reply.user.name.charAt(0)
+                                        : "پ"}
+                                    </div>
+                                  )}
                                   <span className="font-bold text-foreground">
                                     {reply.user?.name || "موسسه آموزشی جهت"}
                                   </span>
+                                  {reply.user?.role === "ADMIN" && (
+                                    <span className="bg-primary/15 text-primary text-[9px] px-1 py-0.2 rounded-full font-medium">
+                                      مدیریت
+                                    </span>
+                                  )}
                                   <span className="text-muted-foreground/60">
                                     •
                                   </span>
@@ -629,7 +818,7 @@ export function WorkstationTabs({
                                     ).toLocaleDateString("fa-IR")}
                                   </span>
                                 </div>
-                                <p className="text-xs text-muted-foreground leading-relaxed">
+                                <p className="text-xs text-muted-foreground leading-relaxed pr-7">
                                   {reply.content}
                                 </p>
                               </div>
@@ -642,94 +831,18 @@ export function WorkstationTabs({
                 );
               })
             ) : (
-              /* Fallback default comments matching Reference 3 when database is empty */
-              <div className="space-y-4">
-                <div className="space-y-2 py-3 border-b border-border/80">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-full bg-primary/10 border border-primary/20 text-primary flex items-center justify-center text-xs font-bold shrink-0">
-                        ک
-                      </div>
-                      <div className="flex items-center gap-2 text-xs">
-                        <span className="font-bold text-foreground">
-                          u_29435473
-                        </span>
-                        <span className="text-muted-foreground/60">•</span>
-                        <span className="text-muted-foreground">
-                          ۲۲ ساعت پیش
-                        </span>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      className="text-muted-foreground hover:text-foreground p-1 rounded transition-colors"
-                    >
-                      <MoreHorizontal className="w-4 h-4" />
-                    </button>
-                  </div>
-                  <p className="text-xs sm:text-sm text-foreground/90 leading-relaxed pr-10">
-                    تدریس و توضیحات این قسمت فوق‌العاده کاربردی و دقیق بود. تشکر
-                    فراوان از تیم جهت.
-                  </p>
-                  <div className="flex items-center gap-4 pr-10 text-xs">
-                    <button
-                      type="button"
-                      className="flex items-center gap-1 text-muted-foreground hover:text-destructive transition-colors cursor-pointer"
-                    >
-                      <Heart className="w-3.5 h-3.5" />
-                      <span className="font-mono">۱</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="flex items-center gap-1 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-                    >
-                      <MessageSquare className="w-3.5 h-3.5" />
-                      <span>پاسخ</span>
-                    </button>
-                  </div>
+              /* Friendly Empty State for Q&A */
+              <div className="text-center py-10 px-4 rounded-2xl border border-dashed border-border/80 bg-card/40 space-y-3">
+                <div className="w-10 h-10 rounded-full bg-primary/10 text-primary flex items-center justify-center mx-auto">
+                  <MessageSquare className="w-5 h-5" />
                 </div>
-
-                <div className="space-y-2 py-3 border-b border-border/80">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-full bg-primary/10 border border-primary/20 text-primary flex items-center justify-center text-xs font-bold shrink-0">
-                        ف
-                      </div>
-                      <div className="flex items-center gap-2 text-xs">
-                        <span className="font-bold text-foreground">
-                          Faryad_Gaming
-                        </span>
-                        <span className="text-muted-foreground/60">•</span>
-                        <span className="text-muted-foreground">۱ روز پیش</span>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      className="text-muted-foreground hover:text-foreground p-1 rounded transition-colors"
-                    >
-                      <MoreHorizontal className="w-4 h-4" />
-                    </button>
-                  </div>
-                  <p className="text-xs sm:text-sm text-foreground/90 leading-relaxed pr-10">
-                    داداش دست‌مریزاد، مثال‌های سطح‌بندی‌شده کمک زیادی به درک
-                    فرمول‌ها کرد.
+                <div className="space-y-1">
+                  <h3 className="text-xs sm:text-sm font-bold text-foreground">
+                    هنوز دیدگاهی برای این دوره ثبت نشده است
+                  </h3>
+                  <p className="text-[11px] sm:text-xs text-muted-foreground max-w-sm mx-auto leading-relaxed">
+                    به عنوان دانشجوی این دوره، اولین پرسش یا دیدگاه خود را ارسال کنید تا مدرس و هم‌دوره‌ای‌ها به آن پاسخ دهند.
                   </p>
-                  <div className="flex items-center gap-4 pr-10 text-xs">
-                    <button
-                      type="button"
-                      className="flex items-center gap-1 text-muted-foreground hover:text-destructive transition-colors cursor-pointer"
-                    >
-                      <Heart className="w-3.5 h-3.5" />
-                      <span className="font-mono">۲</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="flex items-center gap-1 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-                    >
-                      <MessageSquare className="w-3.5 h-3.5" />
-                      <span>پاسخ</span>
-                    </button>
-                  </div>
                 </div>
               </div>
             )}

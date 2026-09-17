@@ -61,8 +61,9 @@ export interface CommentItem {
   createdAt: string;
   rating?: number | null;
   user?: {
-    id: string;
+    id?: string;
     name?: string | null;
+    avatar?: string | null;
     role?: string | null;
   };
   replies?: CommentItem[];

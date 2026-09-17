@@ -3434,7 +3434,7 @@ export const openApiSpec = {
         summary: 'List approved comments for a course, post, or lesson',
         description: 'Returns top-level discussion comments and approved threaded replies.',
         parameters: [
-          { name: 'type', in: 'query', schema: { type: 'string', enum: ['course', 'post', 'product'] } },
+          { name: 'type', in: 'query', schema: { type: 'string', enum: ['course', 'post', 'product', 'learning', 'student'] } },
           { name: 'connectId', in: 'query', schema: { type: 'string' }, description: 'Target entity ID' },
           { name: 'status', in: 'query', schema: { $ref: '#/components/schemas/WorkflowActionStatus', default: 'APPROVED' } },
         ],
@@ -3471,7 +3471,7 @@ export const openApiSpec = {
                 type: 'object',
                 required: ['type', 'connectId', 'content'],
                 properties: {
-                  type: { type: 'string', enum: ['course', 'post', 'product'] },
+                  type: { type: 'string', enum: ['course', 'post', 'product', 'learning', 'student'] },
                   connectId: { type: 'string' },
                   content: { type: 'string', example: 'توضیحات این بخش بسیار کامل بود.' },
                   parentId: { type: 'string' },

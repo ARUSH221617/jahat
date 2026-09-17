@@ -180,8 +180,10 @@ export default function InteractiveLessonStudioPage({
                 }
                 title={lesson.title}
                 initialTime={seekTime !== null ? seekTime : currentTime}
+                seekTo={seekTime !== null ? seekTime : undefined}
                 autoPlay={false}
                 durationSec={duration}
+                chaptersList={lesson.videoChapters || []}
                 onProgress={handleProgress}
                 className="w-full h-full"
               />

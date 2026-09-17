@@ -9,7 +9,7 @@ import {
   Clock,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { GlassVideoPlayer } from "@/components/ui/glass-video-player";
+import { VideoPlayer } from "@/components/ui/video-player";
 import type { SerializedLesson } from "./types";
 
 interface VideoStageProps {
@@ -218,7 +218,7 @@ export function VideoStage({
 
       {/* Main Video Player */}
       {currentLesson?.videoUrl ? (
-        <GlassVideoPlayer
+        <VideoPlayer
           key={currentLesson.id}
           src={currentLesson.videoUrl}
           poster={currentLesson.thumbnailImage || undefined}
@@ -230,6 +230,7 @@ export function VideoStage({
           onEnded={handleEnded}
           onNextVideo={nextLesson ? onAdvanceToNext : undefined}
           chaptersList={videoChapters}
+          durationSec={currentLesson?.duration ? currentLesson.duration * 60 : 0}
           onToggleTheater={onToggleTheater}
           isTheaterMode={isTheaterMode}
           onProgress={(pos) => {

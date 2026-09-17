@@ -23,7 +23,7 @@ import {
   Target,
   Play,
 } from "lucide-react";
-import { GlassVideoPlayer } from "@/components/ui/glass-video-player";
+import { VideoPlayer } from "@/components/ui/video-player";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 
@@ -934,7 +934,7 @@ export function LandingView({
               {videoData?.src && (
                 <div className="video-player-wrapper lg:col-span-6 order-last lg:order-first">
                   <div className="relative w-full aspect-video rounded-3xl overflow-hidden shadow-2xl border border-slate-200 bg-slate-900 ring-1 ring-black/5">
-                    <GlassVideoPlayer
+                    <VideoPlayer
                       key={videoData.src}
                       src={videoData.src}
                       poster={videoData.poster}
