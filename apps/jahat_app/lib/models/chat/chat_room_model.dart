@@ -53,8 +53,9 @@ class ChatRoom {
           ? (json['unreadCount'] as num).toInt()
           : 0,
       isOnline: json['isOnline'] ?? false,
-      lastMessage: json['lastMessage'] is Map<String, dynamic>
-          ? ChatMessage.fromJson(json['lastMessage'])
+      lastMessage: json['lastMessage'] is Map
+          ? ChatMessage.fromJson(
+              Map<String, dynamic>.from(json['lastMessage'] as Map))
           : null,
       updatedAt: json['updatedAt'] != null
           ? (DateTime.tryParse(json['updatedAt']) ?? DateTime.now())
@@ -74,5 +75,29 @@ class ChatRoom {
       if (lastMessage != null) 'lastMessage': lastMessage!.toJson(),
       'updatedAt': updatedAt.toIso8601String(),
     };
+  }
+
+  ChatRoom copyWith({
+    String? id,
+    String? title,
+    String? subtitle,
+    String? avatarUrl,
+    ChatRoomType? type,
+    int? unreadCount,
+    bool? isOnline,
+    ChatMessage? lastMessage,
+    DateTime? updatedAt,
+  }) {
+    return ChatRoom(
+      id: id ?? this.id,
+      title: title ?? this.title,
+      subtitle: subtitle ?? this.subtitle,
+      avatarUrl: avatarUrl ?? this.avatarUrl,
+      type: type ?? this.type,
+      unreadCount: unreadCount ?? this.unreadCount,
+      isOnline: isOnline ?? this.isOnline,
+      lastMessage: lastMessage ?? this.lastMessage,
+      updatedAt: updatedAt ?? this.updatedAt,
+    );
   }
 }

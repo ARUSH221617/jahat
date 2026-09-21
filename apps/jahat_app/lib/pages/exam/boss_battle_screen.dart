@@ -5,8 +5,11 @@ import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:jahat/config/theme/app_colors.dart';
+import 'package:jahat/models/exam/boss_battle_state.dart';
 import 'package:jahat/models/exam/exam_model.dart';
+import 'package:jahat/provider/boss_battle_provider.dart';
 import 'package:jahat/services/api.dart';
+import 'package:jahat/services/database_service.dart';
 
 /// Gamified RPG Boss Battle Arena screen.
 class BossBattleScreen extends ConsumerStatefulWidget {
@@ -27,15 +30,10 @@ class _BossBattleScreenState extends ConsumerState<BossBattleScreen>
   String? _uploadedPaperUrl;
   bool _isUploadingPaper = false;
 
-  // Boss Battle State simulation
+  bool _isLoading = true;
+  String? _errorMessage;
   int _bossMaxHp = 100;
-  int _bossCurrentHp = 100;
-  final int _studentMaxHp = 100;
-  int _studentCurrentHp = 100;
-  bool _isVictory = false;
-  bool _isDefeat = false;
-
-  late List<ExamQuestion> _questions;
+  List<ExamQuestion> _questions = [];
 
   @override
   void initState() {
@@ -45,9 +43,55 @@ class _BossBattleScreenState extends ConsumerState<BossBattleScreen>
       duration: const Duration(milliseconds: 400),
     );
 
-    _questions = _generateMockBossQuestions(widget.examId);
-    _bossMaxHp = _questions.fold(0, (sum, q) => sum + q.damagePoints);
-    _bossCurrentHp = _bossMaxHp;
+    Future.microtask(() => _loadExamData());
+  }
+
+  Future<void> _loadExamData() async {
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
+    try {
+      final examsApi = ref.read(examsApiProvider);
+      ExamDetail? detail;
+      try {
+        detail = await examsApi.getExam(widget.examId);
+      } catch (_) {}
+
+      if (detail == null || detail.questions.isEmpty) {
+        detail = await DatabaseService().examDao.getCachedExam(widget.examId);
+      }
+
+      if (detail != null && detail.questions.isNotEmpty) {
+        _questions = detail.questions;
+        _bossMaxHp = _questions.fold(
+          0,
+          (sum, q) => sum + (q.damagePoints > 0 ? q.damagePoints : 25),
+        );
+        ref.read(bossBattleProvider(widget.examId).notifier).initBoss(
+              bossType: detail.bossType ?? PredefinedBossType.mathGolem,
+              maxHp: _bossMaxHp,
+            );
+        if (mounted) {
+          setState(() => _isLoading = false);
+        }
+      } else {
+        if (mounted) {
+          setState(() {
+            _isLoading = false;
+            _errorMessage = 'سؤالات نبرد غول یافت نشد.';
+          });
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+          _errorMessage = 'خطا در بارگذاری اطلاعات نبرد: $e';
+        });
+      }
+    }
   }
 
   @override
@@ -63,6 +107,60 @@ class _BossBattleScreenState extends ConsumerState<BossBattleScreen>
 
   @override
   Widget build(BuildContext context) {
+    if (_isLoading) {
+      return const Scaffold(
+        backgroundColor: Color(0xFF0F1026),
+        body: Center(
+          child: CircularProgressIndicator(color: JahatColors.accent),
+        ),
+      );
+    }
+
+    if (_errorMessage != null || _questions.isEmpty) {
+      return Scaffold(
+        backgroundColor: const Color(0xFF0F1026),
+        appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          foregroundColor: Colors.white,
+          elevation: 0,
+          leading: IconButton(
+            icon: const Icon(Icons.close_rounded),
+            onPressed: () => context.pop(),
+          ),
+          title: const Text('نبرد با غول'),
+        ),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(
+                  Icons.error_outline,
+                  color: Colors.redAccent,
+                  size: 48,
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  _errorMessage ?? 'اطلاعات نبرد موجود نیست.',
+                  style: const TextStyle(color: Colors.white, fontSize: 16),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 16),
+                ElevatedButton.icon(
+                  onPressed: _loadExamData,
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('تلاش مجدد'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    final battleState = ref.watch(bossBattleProvider(widget.examId));
+
     return AnimatedBuilder(
       animation: _shakeController,
       builder: (context, child) {
@@ -115,23 +213,23 @@ class _BossBattleScreenState extends ConsumerState<BossBattleScreen>
           ],
         ),
         body: SafeArea(
-          child: _isVictory
+          child: battleState.isVictory
               ? _buildVictoryScreen()
-              : _isDefeat
+              : battleState.isDefeat
                   ? _buildDefeatScreen()
-                  : _buildBattleArena(),
+                  : _buildBattleArena(battleState),
         ),
       ),
     );
   }
 
-  Widget _buildBattleArena() {
+  Widget _buildBattleArena(BossBattleState battleState) {
     final currentQ = _questions[_currentQuestionIndex];
 
     return Column(
       children: [
         // Boss HP Bar & Character Header
-        _buildBossHeader(),
+        _buildBossHeader(battleState),
 
         // Question Arena Card
         Expanded(
@@ -195,13 +293,13 @@ class _BossBattleScreenState extends ConsumerState<BossBattleScreen>
         ),
 
         // Student HP Shield & Action Controls
-        _buildStudentFooter(currentQ),
+        _buildStudentFooter(currentQ, battleState),
       ],
     );
   }
 
-  Widget _buildBossHeader() {
-    final bossHpPercent = (_bossCurrentHp / _bossMaxHp).clamp(0.0, 1.0);
+  Widget _buildBossHeader(BossBattleState battleState) {
+    final bossHpPercent = battleState.bossHpPercent;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
@@ -227,7 +325,7 @@ class _BossBattleScreenState extends ConsumerState<BossBattleScreen>
                 ],
               ),
               Text(
-                '$_bossCurrentHp / $_bossMaxHp HP',
+                '${battleState.bossCurrentHp} / ${battleState.bossMaxHp} HP',
                 style: const TextStyle(
                   fontFamily: 'IRANSans',
                   fontSize: 12,
@@ -366,9 +464,9 @@ class _BossBattleScreenState extends ConsumerState<BossBattleScreen>
     );
   }
 
-  Widget _buildStudentFooter(ExamQuestion question) {
-    final studentHpPercent =
-        (_studentCurrentHp / _studentMaxHp).clamp(0.0, 1.0);
+  Widget _buildStudentFooter(
+      ExamQuestion question, BossBattleState battleState) {
+    final studentHpPercent = battleState.studentHpPercent;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
@@ -389,7 +487,7 @@ class _BossBattleScreenState extends ConsumerState<BossBattleScreen>
                     color: Colors.white70),
               ),
               Text(
-                '$_studentCurrentHp / $_studentMaxHp HP',
+                '${battleState.studentCurrentHp} / ${battleState.studentMaxHp} HP',
                 style: const TextStyle(
                   fontFamily: 'IRANSans',
                   fontSize: 12,
@@ -448,17 +546,34 @@ class _BossBattleScreenState extends ConsumerState<BossBattleScreen>
           filename: pickedFile.name,
           contentType: 'image/jpeg',
         );
-        final publicUrl = uploadData['publicUrl'] ??
-            'https://storage.jahat.ir/mock_paper.jpg';
-        setState(() {
-          _uploadedPaperUrl = publicUrl;
-          _isUploadingPaper = false;
-        });
-      } catch (_) {
-        setState(() {
-          _uploadedPaperUrl = 'mock_uploaded';
-          _isUploadingPaper = false;
-        });
+        final uploadUrl = uploadData['uploadUrl'] as String?;
+        final publicUrl = uploadData['publicUrl'] as String?;
+
+        if (uploadUrl != null) {
+          final bytes = await pickedFile.readAsBytes();
+          await api.media.uploadBytesToPresignedUrl(
+            uploadUrl: uploadUrl,
+            fileBytes: bytes,
+            contentType: 'image/jpeg',
+          );
+        }
+
+        if (mounted) {
+          setState(() {
+            _uploadedPaperUrl = publicUrl ?? uploadUrl;
+            _isUploadingPaper = false;
+          });
+        }
+      } catch (e) {
+        if (mounted) {
+          setState(() {
+            _uploadedPaperUrl = null;
+            _isUploadingPaper = false;
+          });
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('خطا در ارسال تصویر: $e')),
+          );
+        }
       }
     }
   }
@@ -469,27 +584,20 @@ class _BossBattleScreenState extends ConsumerState<BossBattleScreen>
         ? true
         : (_selectedOptionIndex.toString() == currentQ.correctAnswer);
 
+    final notifier = ref.read(bossBattleProvider(widget.examId).notifier);
+
     if (isCorrect) {
       // Strike the boss
       HapticFeedback.lightImpact();
-      setState(() {
-        _bossCurrentHp = max(0, _bossCurrentHp - currentQ.damagePoints);
-      });
+      notifier.attackBoss(currentQ.damagePoints);
     } else {
       // Boss retaliates
       _triggerShake();
-      setState(() {
-        _studentCurrentHp = max(0, _studentCurrentHp - 35);
-      });
+      notifier.bossAttack(35);
     }
 
-    if (_bossCurrentHp <= 0) {
-      setState(() => _isVictory = true);
-      return;
-    }
-
-    if (_studentCurrentHp <= 0) {
-      setState(() => _isDefeat = true);
+    final updatedState = ref.read(bossBattleProvider(widget.examId));
+    if (updatedState.isVictory || updatedState.isDefeat) {
       return;
     }
 
@@ -500,7 +608,7 @@ class _BossBattleScreenState extends ConsumerState<BossBattleScreen>
         _uploadedPaperUrl = null;
       });
     } else {
-      setState(() => _isVictory = true);
+      notifier.attackBoss(updatedState.bossCurrentHp);
     }
   }
 
@@ -602,57 +710,5 @@ class _BossBattleScreenState extends ConsumerState<BossBattleScreen>
         ],
       ),
     );
-  }
-
-  List<ExamQuestion> _generateMockBossQuestions(String examId) {
-    return [
-      ExamQuestion(
-        id: 'q1',
-        examId: examId,
-        questionText:
-            'اگر در معادله ax^2 + bx + c = 0 مقدار دلتا صفر باشد، تعداد ریشه‌ها چقدر است؟',
-        type: QuestionType.multipleChoice,
-        submissionType: SubmissionType.inAppInput,
-        options: const [
-          {'id': '0', 'text': 'فاقد ریشه حقیقی'},
-          {'id': '1', 'text': 'یک ریشه مضاعف حقیقی'},
-          {'id': '2', 'text': 'دو ریشه متمایز'},
-          {'id': '3', 'text': 'بی‌شمار ریشه'},
-        ],
-        correctAnswer: '1',
-        score: 25,
-        damagePoints: 35,
-        order: 1,
-      ),
-      ExamQuestion(
-        id: 'q2',
-        examId: examId,
-        questionText: 'مجموع ریشه‌های معادله x^2 - 5x + 6 = 0 کدام است؟',
-        type: QuestionType.multipleChoice,
-        submissionType: SubmissionType.inAppInput,
-        options: const [
-          {'id': '0', 'text': '-5'},
-          {'id': '1', 'text': '5'},
-          {'id': '2', 'text': '6'},
-          {'id': '3', 'text': '-6'},
-        ],
-        correctAnswer: '1',
-        score: 25,
-        damagePoints: 35,
-        order: 2,
-      ),
-      ExamQuestion(
-        id: 'q3',
-        examId: examId,
-        questionText:
-            'پاسخ کامل تشریحی معادله 2x^2 + 7x - 4 = 0 را روی کاغذ محاسبه و تصویر آن را ارسال کنید.',
-        type: QuestionType.descriptive,
-        submissionType: SubmissionType.paperUpload,
-        options: const [],
-        score: 50,
-        damagePoints: 30,
-        order: 3,
-      ),
-    ];
   }
 }

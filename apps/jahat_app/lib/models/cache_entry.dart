@@ -1,7 +1,7 @@
 /// Represents a cached API response stored locally.
 class CacheEntry {
   final String cacheKey;
-  final int? userId;
+  final dynamic userId;
   final String endpoint;
   final String method;
   final String? queryJson;
@@ -60,9 +60,7 @@ class CacheEntry {
 
     return CacheEntry(
       cacheKey: map['cache_key']?.toString() ?? '',
-      userId: map['user_id'] is int
-          ? map['user_id'] as int
-          : int.tryParse(map['user_id']?.toString() ?? ''),
+      userId: map['user_id'],
       endpoint: map['endpoint']?.toString() ?? '',
       method: map['method']?.toString() ?? '',
       queryJson: map['query_json']?.toString(),

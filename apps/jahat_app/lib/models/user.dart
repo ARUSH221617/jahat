@@ -3,7 +3,7 @@ import 'package:jahat/utils/jdf.dart';
 /// Represents a user.
 class User {
   /// The unique identifier of the user.
-  int? id;
+  dynamic id;
 
   /// The name of the user.
   String name;
@@ -151,22 +151,24 @@ class User {
           DateTime.fromMillisecondsSinceEpoch(0);
     }
 
+    final rawId = map['id'] ?? map['userId'] ?? map['user_id'];
+
     return User(
-      id: map['id'],
+      id: rawId,
       name: map['name'] ?? '',
       role: map['role'] ?? 'student',
       mobile: map['mobile'] ?? '',
       password: map['password'] ?? '',
-      rememberToken: map['remember_token'],
+      rememberToken: map['remember_token'] ?? map['rememberToken'],
       avatar: map['avatar'], // Added avatar field
       grade: map['grade']?.toString(),
-      createdAt: parseFlexibleDate(map['created_at']),
-      updatedAt: parseFlexibleDate(map['updated_at']),
+      createdAt: parseFlexibleDate(map['created_at'] ?? map['createdAt']),
+      updatedAt: parseFlexibleDate(map['updated_at'] ?? map['updatedAt']),
     );
   }
 
   User copyWith({
-    int? id,
+    dynamic id,
     String? name,
     String? role,
     String? mobile,

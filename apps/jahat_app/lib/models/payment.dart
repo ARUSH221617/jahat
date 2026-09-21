@@ -4,7 +4,7 @@ class Payment {
   int? id;
 
   /// The identifier of the user who made the payment.
-  int userId;
+  dynamic userId;
 
   /// The amount of the payment.
   double amount;

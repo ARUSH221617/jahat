@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:jahat/models/exam/exam_model.dart';
 import 'package:jahat/models/video/in_video_quiz.dart';
 import 'api_endpoints.dart';
@@ -69,6 +70,52 @@ class ExamsApi {
       },
     );
     return response as Map<String, dynamic>;
+  }
+
+  /// Submits exam answers with flexible data structures and idempotency header support.
+  Future<Map<String, dynamic>> submitExamAnswers(
+    String id,
+    dynamic answers, {
+    String? submissionToken,
+    String? paperAttachmentUrl,
+    int? timeSpentSeconds,
+  }) async {
+    final List<Map<String, dynamic>> formattedAnswers;
+    if (answers is List<Map<String, dynamic>>) {
+      formattedAnswers = answers;
+    } else if (answers is List) {
+      formattedAnswers = answers.map((e) {
+        if (e is Map<String, dynamic>) return e;
+        if (e is Map) return Map<String, dynamic>.from(e);
+        try {
+          return (e as dynamic).toJson() as Map<String, dynamic>;
+        } catch (_) {
+          return <String, dynamic>{'answer': e.toString()};
+        }
+      }).toList();
+    } else {
+      formattedAnswers = [];
+    }
+
+    final headers = <String, dynamic>{};
+    if (submissionToken != null && submissionToken.isNotEmpty) {
+      headers['Idempotency-Key'] = submissionToken;
+      headers['X-Submission-Token'] = submissionToken;
+    }
+
+    final response = await _client.post(
+      ApiEndpoints.examSubmit(id),
+      data: {
+        'answers': formattedAnswers,
+        if (submissionToken != null && submissionToken.isNotEmpty)
+          'submissionToken': submissionToken,
+        if (paperAttachmentUrl != null)
+          'paperAttachmentUrl': paperAttachmentUrl,
+        if (timeSpentSeconds != null) 'timeSpentSeconds': timeSpentSeconds,
+      },
+      options: headers.isNotEmpty ? Options(headers: headers) : null,
+    );
+    return response is Map<String, dynamic> ? response : <String, dynamic>{};
   }
 
   /// Retrieves previous exam submissions.

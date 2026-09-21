@@ -12,6 +12,7 @@ class AuthService {
 
   /// Stores the authentication token.
   static Future<void> storeToken(String token) async {
+    await DatabaseService().database;
     await DatabaseService().settingDao.insertSetting(
           Setting(
             key: _authTokenKey,
@@ -24,15 +25,21 @@ class AuthService {
 
   /// Retrieves the authentication token.
   static Future<String?> getToken() async {
-    return await DatabaseService()
-        .settingDao
-        .getSetting(_authTokenKey)
-        .then((val) => val?.value);
+    try {
+      await DatabaseService().database;
+      return await DatabaseService()
+          .settingDao
+          .getSetting(_authTokenKey)
+          .then((val) => val?.value);
+    } catch (_) {
+      return null;
+    }
   }
 
   /// Attempts to resolve the current user's ID for cache scoping.
-  static Future<int?> getCurrentUserId() async {
+  static Future<dynamic> getCurrentUserId() async {
     try {
+      await DatabaseService().database;
       final user = await DatabaseService().userDao.getUser();
       if (user?.id != null) {
         return user!.id;
@@ -41,20 +48,17 @@ class AuthService {
       // Ignore lookup errors and fall back to token parsing.
     }
 
-    final token = await getToken();
-    if (token == null || token.isEmpty) {
-      return null;
-    }
-
     try {
+      final token = await getToken();
+      if (token == null || token.isEmpty) {
+        return null;
+      }
+
       final payload = _parseJwtPayLoad(token);
       final dynamic rawId =
           payload['id'] ?? payload['user_id'] ?? payload['sub'];
-      if (rawId is int) {
+      if (rawId != null) {
         return rawId;
-      }
-      if (rawId is String) {
-        return int.tryParse(rawId);
       }
     } catch (_) {
       // Ignore parsing errors and fall back to anonymous cache scope.
@@ -65,6 +69,7 @@ class AuthService {
 
   /// Checks if the authentication token has timed out.
   static Future<bool> checkTokenTimeOut() async {
+    await DatabaseService().database;
     final tokenRow = await DatabaseService().settingDao.getSetting(
           _authTokenKey,
         );
@@ -109,6 +114,7 @@ class AuthService {
 
   /// Deletes the authentication token.
   static Future<void> deleteToken() async {
+    await DatabaseService().database;
     await DatabaseService().settingDao.deleteSetting(_authTokenKey);
   }
 

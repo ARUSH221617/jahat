@@ -100,6 +100,18 @@ const nextConfig: NextConfig = {
       return patterns;
     })(),
   },
+  async rewrites() {
+    return [
+      {
+        source: "/api/v1/notifications",
+        destination: "/api/notifications",
+      },
+      {
+        source: "/api/v1/notifications/:path*",
+        destination: "/api/notifications/:path*",
+      },
+    ];
+  },
 };
 
 export default nextConfig;

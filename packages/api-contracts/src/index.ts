@@ -20,6 +20,26 @@ export type MediaAssetDetail = components['schemas']['MediaAssetDetail'];
 export type OrderDetail = components['schemas']['OrderDetail'];
 export type CertificateSummary = components['schemas']['CertificateSummary'];
 export type CommentDetail = components['schemas']['CommentDetail'];
+export type RemedialDashboardResponse = components['schemas']['RemedialDashboardResponse'];
+export type RemedialInterventionCard = components['schemas']['RemedialInterventionCard'];
+export type RemedialReassessRequest = components['schemas']['RemedialReassessRequest'];
+export type RemedialReassessResponse = components['schemas']['RemedialReassessResponse'];
+export type ChatRoomSummary = components['schemas']['ChatRoomSummary'];
+export type ChatMessageItem = components['schemas']['ChatMessageItem'];
+export type SendChatMessageRequest = components['schemas']['SendChatMessageRequest'];
+export type ChatMessagesResponse = components['schemas']['ChatMessagesResponse'];
+export type MarkMessageReadResponse = components['schemas']['MarkMessageReadResponse'];
+export type GamificationProfileResponse = components['schemas']['GamificationProfileResponse'];
+export type SkillTreeNode = components['schemas']['SkillTreeNode'];
+export type SkillTreeResponse = components['schemas']['SkillTreeResponse'];
+export type UnlockSkillNodeRequest = components['schemas']['UnlockSkillNodeRequest'];
+export type UnlockSkillNodeResponse = components['schemas']['UnlockSkillNodeResponse'];
+export type PetCompanionState = components['schemas']['PetCompanionState'];
+export type PetInteractRequest = components['schemas']['PetInteractRequest'];
+export type PetInteractResponse = components['schemas']['PetInteractResponse'];
+export type SyncBatchRequest = components['schemas']['SyncBatchRequest'];
+export type SyncBatchResponse = components['schemas']['SyncBatchResponse'];
+export type SyncStatusResponse = components['schemas']['SyncStatusResponse'];
 
 export interface ApiClientConfig {
   baseUrl?: string;
@@ -417,6 +437,69 @@ export class CoreApiClient {
       }),
     listMcpServers: () =>
       this.request<{ servers: components['schemas']['McpServer'][] }>('/api/v1/admin/mcp'),
+  };
+
+  // Remedial & Diagnostics
+  readonly remedial = {
+    getDashboard: () =>
+      this.request<components['schemas']['RemedialDashboardResponse']>('/api/v1/remedial/dashboard'),
+    submitReassess: (data: components['schemas']['RemedialReassessRequest']) =>
+      this.request<components['schemas']['RemedialReassessResponse']>('/api/v1/remedial/reassess', {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }),
+  };
+
+  // Chat & Messaging
+  readonly chat = {
+    listRooms: (params?: { type?: components['schemas']['ChatRoomType'] }) => {
+      const query = new URLSearchParams((params as any) || {}).toString();
+      return this.request<{ rooms: components['schemas']['ChatRoomSummary'][] }>(`/api/v1/chat/rooms?${query}`);
+    },
+    getMessages: (roomId: string, params?: { limit?: number; before?: string }) => {
+      const query = new URLSearchParams((params as any) || {}).toString();
+      return this.request<components['schemas']['ChatMessagesResponse']>(`/api/v1/chat/rooms/${roomId}/messages?${query}`);
+    },
+    sendMessage: (roomId: string, data: components['schemas']['SendChatMessageRequest']) =>
+      this.request<{ message: components['schemas']['ChatMessageItem'] }>(`/api/v1/chat/rooms/${roomId}/messages`, {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }),
+    markRead: (messageId: string) =>
+      this.request<components['schemas']['MarkMessageReadResponse']>(`/api/v1/chat/messages/${messageId}/read`, {
+        method: 'POST',
+      }),
+  };
+
+  // Gamification & Pet Companion
+  readonly gamification = {
+    getProfile: () =>
+      this.request<components['schemas']['GamificationProfileResponse']>('/api/v1/gamification/profile'),
+    getSkillTree: (courseId: string) =>
+      this.request<components['schemas']['SkillTreeResponse']>(`/api/v1/gamification/skill-tree/${courseId}`),
+    unlockSkillNode: (data: components['schemas']['UnlockSkillNodeRequest']) =>
+      this.request<components['schemas']['UnlockSkillNodeResponse']>('/api/v1/gamification/skill-tree/unlock', {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }),
+    getPet: () =>
+      this.request<components['schemas']['PetCompanionState']>('/api/v1/gamification/pet'),
+    interactPet: (data: components['schemas']['PetInteractRequest']) =>
+      this.request<components['schemas']['PetInteractResponse']>('/api/v1/gamification/pet/interact', {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }),
+  };
+
+  // Offline Sync
+  readonly sync = {
+    batch: (data: components['schemas']['SyncBatchRequest']) =>
+      this.request<components['schemas']['SyncBatchResponse']>('/api/v1/sync/batch', {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }),
+    status: () =>
+      this.request<components['schemas']['SyncStatusResponse']>('/api/v1/sync/status'),
   };
 
   // Health

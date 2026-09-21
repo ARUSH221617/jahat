@@ -65,7 +65,11 @@ class DashboardProvider extends Notifier<DashboardState> {
   Future<List<Notification>> _fetchNotifications() async {
     try {
       final data = await _apiService.getNotifications();
-      return data.map((json) => Notification.fromJson(json)).toList();
+      return data
+          .whereType<Map>()
+          .map((json) =>
+              Notification.fromJson(Map<String, dynamic>.from(json)))
+          .toList();
     } catch (e) {
       AppLogger.log.e('Failed to fetch notifications: $e');
       return [];
@@ -75,7 +79,11 @@ class DashboardProvider extends Notifier<DashboardState> {
   Future<List<UserProgress>> _fetchProgress() async {
     try {
       final data = await _apiService.getUserProgress();
-      return data.map((json) => UserProgress.fromJson(json)).toList();
+      return data
+          .whereType<Map>()
+          .map((json) =>
+              UserProgress.fromJson(Map<String, dynamic>.from(json)))
+          .toList();
     } catch (e) {
       AppLogger.log.e('Failed to fetch progress: $e');
       return [];
@@ -85,7 +93,11 @@ class DashboardProvider extends Notifier<DashboardState> {
   Future<List<UserGrade>> _fetchGrades() async {
     try {
       final data = await _apiService.getUserGrades();
-      return data.map((json) => UserGrade.fromJson(json)).toList();
+      return data
+          .whereType<Map>()
+          .map((json) =>
+              UserGrade.fromJson(Map<String, dynamic>.from(json)))
+          .toList();
     } catch (e) {
       AppLogger.log.e('Failed to fetch grades: $e');
       return [];
@@ -95,7 +107,11 @@ class DashboardProvider extends Notifier<DashboardState> {
   Future<List<UserActivity>> _fetchActivity() async {
     try {
       final data = await _apiService.getUserActivity();
-      return data.map((json) => UserActivity.fromJson(json)).toList();
+      return data
+          .whereType<Map>()
+          .map((json) =>
+              UserActivity.fromJson(Map<String, dynamic>.from(json)))
+          .toList();
     } catch (e) {
       AppLogger.log.e('Failed to fetch activity: $e');
       return [];

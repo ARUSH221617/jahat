@@ -69,6 +69,7 @@ class UserProvider extends Notifier<UserState> {
 
   Future<User?> _fetchUserFromDatabase() async {
     try {
+      await DatabaseService().database;
       return await DatabaseService().userDao.getUser();
     } catch (e, stack) {
       state = state.copyWith(error: e.toString());
@@ -89,6 +90,7 @@ class UserProvider extends Notifier<UserState> {
         return;
       }
 
+      await DatabaseService().database;
       final syncResult = await UserSyncService(
         apiService: _apiService,
         userDao: DatabaseService().userDao,
@@ -183,6 +185,7 @@ class UserProvider extends Notifier<UserState> {
       );
     }
 
+    await DatabaseService().database;
     await DatabaseService().userDao.upsert(updatedUser);
     state = state.copyWith(userData: updatedUser, error: null);
   }

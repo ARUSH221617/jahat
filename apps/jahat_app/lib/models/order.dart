@@ -7,7 +7,7 @@ class Order {
   String orderId;
 
   /// The identifier of the user who placed the order.
-  int userId;
+  dynamic userId;
 
   /// The items in the cart.
   String cartItems;

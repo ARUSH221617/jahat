@@ -208,7 +208,7 @@ class CacheDao extends BaseDao<CacheEntry> {
     );
   }
 
-  Future<int> deleteByUser(int? userId) async {
+  Future<int> deleteByUser(dynamic userId) async {
     if (userId == null) {
       return delete(
         where: '${DatabaseSchema.cachedResponses.userId} IS NULL',
@@ -223,7 +223,7 @@ class CacheDao extends BaseDao<CacheEntry> {
 
   Future<int> deleteByEndpoint(
     String endpoint, {
-    int? userId,
+    dynamic userId,
   }) async {
     final where = <String>[
       '${DatabaseSchema.cachedResponses.endpoint} = ?',
@@ -244,7 +244,7 @@ class CacheDao extends BaseDao<CacheEntry> {
 
   Future<int> deleteByEndpointPrefix(
     String endpointPrefix, {
-    int? userId,
+    dynamic userId,
   }) async {
     final where = <String>[
       '${DatabaseSchema.cachedResponses.endpoint} LIKE ?',

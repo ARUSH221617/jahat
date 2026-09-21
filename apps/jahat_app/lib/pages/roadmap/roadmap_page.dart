@@ -3,7 +3,6 @@ import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:jahat/config/theme/app_colors.dart';
 import 'package:jahat/models/roadmap/roadmap_model.dart';
-import 'package:jahat/models/roadmap/roadmap_node_model.dart';
 import 'package:jahat/pages/roadmap/widgets/roadmap_node_button.dart';
 import 'package:jahat/pages/roadmap/widgets/roadmap_path_painter.dart';
 import 'package:jahat/provider/roadmap_provider.dart';
@@ -22,6 +21,7 @@ class RoadmapPage extends ConsumerStatefulWidget {
 class _RoadmapPageState extends ConsumerState<RoadmapPage> {
   final ScrollController _scrollController = ScrollController();
   final String _defaultCourseId = 'course_default';
+  bool _hasAutoScrolled = false;
 
   @override
   void initState() {
@@ -33,13 +33,70 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage> {
   }
 
   @override
+  void didUpdateWidget(covariant RoadmapPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.courseId != widget.courseId) {
+      _hasAutoScrolled = false;
+      final targetCourseId = widget.courseId ?? _defaultCourseId;
+      ref.read(roadmapProvider.notifier).loadRoadmap(targetCourseId);
+    }
+  }
+
+  @override
   void dispose() {
     _scrollController.dispose();
     super.dispose();
   }
 
+  void _triggerAutoScroll(
+    RoadmapState state,
+    List<Offset> positions,
+    List<RoadmapNode> nodes,
+  ) {
+    if (_hasAutoScrolled || positions.isEmpty) return;
+    _hasAutoScrolled = true;
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scrollController.hasClients) return;
+
+      final activeId = state.activeNodeId;
+      int targetIndex = 0;
+      if (activeId != null) {
+        final idx = nodes.indexWhere((n) => n.id == activeId);
+        if (idx != -1) targetIndex = idx;
+      } else {
+        final idx = nodes.indexWhere((n) {
+          final s = state.progress?.progressForNode(n.id)?.status;
+          return s == NodeProgressStatus.available ||
+              s == NodeProgressStatus.inProgress;
+        });
+        if (idx != -1) targetIndex = idx;
+      }
+
+      final targetY = positions[targetIndex].dy;
+      final viewportHeight = _scrollController.position.viewportDimension;
+      final maxScroll = _scrollController.position.maxScrollExtent;
+      final targetOffset =
+          (targetY - (viewportHeight / 2) + 35).clamp(0.0, maxScroll);
+
+      _scrollController.animateTo(
+        targetOffset,
+        duration: const Duration(milliseconds: 650),
+        curve: Curves.easeInOutCubic,
+      );
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
+    ref.listen<RoadmapState>(roadmapProvider, (previous, next) {
+      if (next.roadmap != null &&
+          (previous?.roadmap?.id != next.roadmap?.id ||
+              previous?.activeNodeId != next.activeNodeId)) {
+        _hasAutoScrolled = false;
+      }
+    });
+
     final roadmapState = ref.watch(roadmapProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
@@ -94,14 +151,36 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage> {
     RoadmapState state,
     bool isDark,
   ) {
-    final roadmap = state.roadmap ??
-        RoadmapDetail(
-          id: 'mock',
-          courseId: 'mock_c',
-          title: 'مسیر آموزش ریاضی دهم',
-          isPublished: true,
-          nodes: _generateDefaultNodes(),
-        );
+    final roadmap = state.roadmap;
+    if (roadmap == null || roadmap.nodes.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(
+                Icons.alt_route_rounded,
+                size: 64,
+                color: JahatColors.mutedForeground,
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'هنوز مسیری برای این دوره تعریف نشده است.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontFamily: 'IRANSans',
+                  fontSize: 16,
+                  color: isDark
+                      ? JahatColors.mutedForegroundDark
+                      : JahatColors.mutedForeground,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
 
     final nodes = roadmap.nodes;
     final progress = state.progress;
@@ -131,47 +210,70 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage> {
 
     final totalHeight = 160.0 + (nodes.length * verticalSpacing);
 
+    _triggerAutoScroll(state, positions, nodes);
+
     return Column(
       children: [
         _buildRoadmapHeader(roadmap, progress, isDark),
         Expanded(
-          child: SingleChildScrollView(
-            controller: _scrollController,
-            physics: const BouncingScrollPhysics(),
-            child: SizedBox(
-              height: totalHeight,
-              width: screenWidth,
-              child: Stack(
-                children: [
-                  // Curved connecting path
-                  Positioned.fill(
-                    child: CustomPaint(
-                      painter: RoadmapPathPainter(
-                        nodePositions: positions,
-                        nodeStatuses: statuses,
-                        isDark: isDark,
+          child: RefreshIndicator(
+            onRefresh: () async {
+              _hasAutoScrolled = false;
+              final targetCourseId = widget.courseId ?? _defaultCourseId;
+              await ref
+                  .read(roadmapProvider.notifier)
+                  .refreshRoadmap(targetCourseId);
+            },
+            child: SingleChildScrollView(
+              controller: _scrollController,
+              physics: const AlwaysScrollableScrollPhysics(
+                parent: BouncingScrollPhysics(),
+              ),
+              child: SizedBox(
+                height: totalHeight,
+                width: screenWidth,
+                child: Stack(
+                  children: [
+                    // Curved connecting path
+                    Positioned.fill(
+                      child: CustomPaint(
+                        painter: RoadmapPathPainter(
+                          nodePositions: positions,
+                          nodeStatuses: statuses,
+                          isDark: isDark,
+                        ),
                       ),
                     ),
-                  ),
 
-                  // Node Buttons
-                  for (int i = 0; i < nodes.length; i++) ...[
-                    Positioned(
-                      left: positions[i].dx - 65,
-                      top: positions[i].dy - 35,
-                      child: RoadmapNodeButton(
-                        node: nodes[i],
-                        status: statuses[i],
-                        stars:
-                            progress?.progressForNode(nodes[i].id)?.stars ?? 0,
-                        isCurrentTarget: nodes[i].id == state.activeNodeId ||
-                            (state.activeNodeId == null &&
-                                statuses[i] == NodeProgressStatus.available),
-                        onTap: () => _handleNodeTap(nodes[i], statuses[i]),
+                    // Node Buttons
+                    for (int i = 0; i < nodes.length; i++) ...[
+                      Positioned(
+                        left: positions[i].dx - 65,
+                        top: positions[i].dy - 35,
+                        child: RoadmapNodeButton(
+                          node: nodes[i],
+                          status: statuses[i],
+                          stars:
+                              progress?.progressForNode(nodes[i].id)?.stars ?? 0,
+                          progressPercent: progress
+                                      ?.progressForNode(nodes[i].id)
+                                      ?.score !=
+                                  null
+                              ? ((progress!
+                                          .progressForNode(nodes[i].id)!
+                                          .score!) /
+                                      100.0)
+                                  .clamp(0.0, 1.0)
+                              : null,
+                          isCurrentTarget: nodes[i].id == state.activeNodeId ||
+                              (state.activeNodeId == null &&
+                                  statuses[i] == NodeProgressStatus.available),
+                          onTap: () => _handleNodeTap(nodes[i], statuses[i]),
+                        ),
                       ),
-                    ),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
           ),
@@ -362,70 +464,5 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage> {
         );
       },
     );
-  }
-
-  List<RoadmapNode> _generateDefaultNodes() {
-    return [
-      const RoadmapNode(
-        id: 'node_1',
-        roadmapId: 'mock',
-        title: 'معرفی دوره و پیش‌نیازها',
-        type: RoadmapNodeType.videoLesson,
-        order: 1,
-        positionX: 0,
-        positionY: 0,
-        xpReward: 50,
-      ),
-      const RoadmapNode(
-        id: 'node_2',
-        roadmapId: 'mock',
-        title: 'جزوه آموزشی مفاهیم پایه',
-        type: RoadmapNodeType.readingLesson,
-        order: 2,
-        positionX: 0,
-        positionY: 0,
-        xpReward: 30,
-      ),
-      const RoadmapNode(
-        id: 'node_3',
-        roadmapId: 'mock',
-        title: 'آزمونک تسلط مبحث ۱',
-        type: RoadmapNodeType.miniExam,
-        order: 3,
-        positionX: 0,
-        positionY: 0,
-        xpReward: 80,
-      ),
-      const RoadmapNode(
-        id: 'node_4',
-        roadmapId: 'mock',
-        title: 'جلسه دوم: معادلات پیشرفته',
-        type: RoadmapNodeType.videoLesson,
-        order: 4,
-        positionX: 0,
-        positionY: 0,
-        xpReward: 70,
-      ),
-      const RoadmapNode(
-        id: 'node_5',
-        roadmapId: 'mock',
-        title: '👑 نبرد با غول فصل اول',
-        type: RoadmapNodeType.bossBattle,
-        order: 5,
-        positionX: 0,
-        positionY: 0,
-        xpReward: 200,
-      ),
-      const RoadmapNode(
-        id: 'node_6',
-        roadmapId: 'mock',
-        title: 'آزمون جامع نهایی فصل',
-        type: RoadmapNodeType.finalExam,
-        order: 6,
-        positionX: 0,
-        positionY: 0,
-        xpReward: 300,
-      ),
-    ];
   }
 }

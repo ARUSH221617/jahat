@@ -139,6 +139,39 @@ class ApiEndpoints {
       '$corePrefix/notifications/read-all';
 
   // ----------------------------------------------------
+  // REMEDIAL & DIAGNOSTICS
+  // ----------------------------------------------------
+  static const String remedialDashboard = '$corePrefix/remedial/dashboard';
+  static const String remedialReassess = '$corePrefix/remedial/reassess';
+
+  // ----------------------------------------------------
+  // CHAT & MESSAGING
+  // ----------------------------------------------------
+  static const String chatRooms = '$corePrefix/chat/rooms';
+  static String chatRoomMessages(String roomId) =>
+      '$corePrefix/chat/rooms/$roomId/messages';
+  static String chatMessageRead(String messageId) =>
+      '$corePrefix/chat/messages/$messageId/read';
+
+  // ----------------------------------------------------
+  // GAMIFICATION & PET COMPANION
+  // ----------------------------------------------------
+  static const String gamificationProfile = '$corePrefix/gamification/profile';
+  static String gamificationSkillTree(String courseId) =>
+      '$corePrefix/gamification/skill-tree/$courseId';
+  static const String gamificationSkillTreeUnlock =
+      '$corePrefix/gamification/skill-tree/unlock';
+  static const String gamificationPet = '$corePrefix/gamification/pet';
+  static const String gamificationPetInteract =
+      '$corePrefix/gamification/pet/interact';
+
+  // ----------------------------------------------------
+  // OFFLINE SYNC
+  // ----------------------------------------------------
+  static const String syncBatch = '$corePrefix/sync/batch';
+  static const String syncStatus = '$corePrefix/sync/status';
+
+  // ----------------------------------------------------
   // HEALTH CHECKS
   // ----------------------------------------------------
   static const String health = '$corePrefix/health';

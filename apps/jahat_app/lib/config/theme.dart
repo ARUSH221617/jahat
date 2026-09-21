@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:jahat/config/theme/app_colors.dart';
 
 export 'package:jahat/config/theme/app_colors.dart';
+export 'package:jahat/config/theme/app_dimensions.dart';
+export 'package:jahat/config/theme/app_typography.dart';
 
 /// Legacy & Material 3 helper values, updated to align with JahatColors
 class M3Theme {

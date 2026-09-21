@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
+import 'package:jahat/pages/ai/remedial_dashboard_page.dart';
 import 'package:jahat/pages/chat/chat_list_page.dart';
 import 'package:jahat/pages/chat/chat_room_page.dart';
 import 'package:jahat/pages/dashboard.dart';
@@ -351,5 +352,21 @@ List<GoRoute> get routes => [
         path: '/reports',
         name: 'reports',
         pageBuilder: (context, state) => _buildPage(const ReportsPage()),
+      ),
+
+      // AI Remedial Dashboard & Intervention Cards
+      GoRoute(
+        path: '/remedial',
+        name: 'remedial',
+        pageBuilder: (context, state) =>
+            _buildPage(const RemedialDashboardPage()),
+      ),
+      GoRoute(
+        path: '/remedial/:submissionId',
+        name: 'remedial-submission',
+        pageBuilder: (context, state) {
+          final subId = state.pathParameters['submissionId'];
+          return _buildPage(RemedialDashboardPage(submissionId: subId));
+        },
       ),
     ];

@@ -1,94 +1,27 @@
 import 'package:flutter/material.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:jahat/config/theme/app_colors.dart';
+import 'package:jahat/models/gamification/gamification_model.dart';
+import 'package:jahat/provider/gamification_provider.dart';
+import 'package:jahat/widgets/gamification/gamification_header.dart';
 import 'package:jahat/widgets/template.dart';
 
-class SkillNode {
-  final String id;
-  final String title;
-  final String category;
-  final bool isUnlocked;
-  final bool isCompleted;
-  final List<String> dependencies;
-  final Offset position;
+/// Legacy alias for backward compatibility.
+typedef SkillNode = SkillTreeTopic;
 
-  const SkillNode({
-    required this.id,
-    required this.title,
-    required this.category,
-    this.isUnlocked = false,
-    this.isCompleted = false,
-    this.dependencies = const [],
-    required this.position,
-  });
-}
+/// Interactive Skill Tree Page with zoom and pan support, connected to Riverpod.
+class SkillTreePage extends ConsumerStatefulWidget {
+  final String courseId;
 
-/// Interactive Skill Tree Page with zoom and pan support.
-class SkillTreePage extends StatefulWidget {
-  const SkillTreePage({super.key});
+  const SkillTreePage({super.key, this.courseId = 'c_math_10'});
 
   @override
-  State<SkillTreePage> createState() => _SkillTreePageState();
+  ConsumerState<SkillTreePage> createState() => _SkillTreePageState();
 }
 
-class _SkillTreePageState extends State<SkillTreePage> {
+class _SkillTreePageState extends ConsumerState<SkillTreePage> {
   final TransformationController _transformController =
       TransformationController();
-
-  final List<SkillNode> _skills = const [
-    SkillNode(
-      id: 's1',
-      title: 'مجموعه‌ها و الگوها',
-      category: 'ریاضی پایه',
-      isUnlocked: true,
-      isCompleted: true,
-      position: Offset(180, 80),
-    ),
-    SkillNode(
-      id: 's2',
-      title: 'اتحادهای جبری',
-      category: 'جبر',
-      isUnlocked: true,
-      isCompleted: true,
-      dependencies: ['s1'],
-      position: Offset(100, 220),
-    ),
-    SkillNode(
-      id: 's3',
-      title: 'توان و ریشه‌گیری',
-      category: 'محاسبات',
-      isUnlocked: true,
-      isCompleted: true,
-      dependencies: ['s1'],
-      position: Offset(260, 220),
-    ),
-    SkillNode(
-      id: 's4',
-      title: 'معادلات درجه دوم',
-      category: 'جبر پیشرفته',
-      isUnlocked: true,
-      isCompleted: false,
-      dependencies: ['s2'],
-      position: Offset(100, 380),
-    ),
-    SkillNode(
-      id: 's5',
-      title: 'مثلثات و دایره مثلثاتی',
-      category: 'مثلثات',
-      isUnlocked: false,
-      isCompleted: false,
-      dependencies: ['s3'],
-      position: Offset(260, 380),
-    ),
-    SkillNode(
-      id: 's6',
-      title: 'توابع نمایی و لگاریتمی',
-      category: 'توابع',
-      isUnlocked: false,
-      isCompleted: false,
-      dependencies: ['s4', 's5'],
-      position: Offset(180, 520),
-    ),
-  ];
 
   @override
   void dispose() {
@@ -99,6 +32,7 @@ class _SkillTreePageState extends State<SkillTreePage> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final topics = ref.watch(skillTreeProvider(widget.courseId));
 
     return Template(
       pageTitle: 'درخت مهارت‌ها',
@@ -106,64 +40,75 @@ class _SkillTreePageState extends State<SkillTreePage> {
       child: Scaffold(
         backgroundColor:
             isDark ? JahatColors.backgroundDark : JahatColors.background,
-        body: Stack(
+        body: Column(
           children: [
-            // Interactive Zoom & Pan Canvas
-            InteractiveViewer(
-              transformationController: _transformController,
-              boundaryMargin: const EdgeInsets.all(200),
-              minScale: 0.6,
-              maxScale: 2.2,
-              child: SizedBox(
-                width: 400,
-                height: 650,
-                child: CustomPaint(
-                  painter: _SkillTreeBranchesPainter(
-                    skills: _skills,
-                    isDark: isDark,
-                  ),
-                  child: Stack(
-                    children: _skills
-                        .map((node) => _buildSkillNode(node, isDark))
-                        .toList(),
-                  ),
-                ),
-              ),
-            ),
+            // Sticky Gamification Header Bar
+            const GamificationHeader(),
 
-            // Floating Controls / Legend
-            Positioned(
-              top: 16,
-              right: 16,
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                decoration: BoxDecoration(
-                  color: isDark ? JahatColors.cardDark : JahatColors.card,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: isDark ? JahatColors.borderDark : JahatColors.border,
-                  ),
-                  boxShadow: const [
-                    BoxShadow(color: Colors.black12, blurRadius: 4),
-                  ],
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.touch_app_outlined,
-                        size: 16, color: JahatColors.primary),
-                    const SizedBox(width: 6),
-                    Text(
-                      'امکان زوم و جابه‌جایی صفحه',
-                      style: TextStyle(
-                        fontFamily: 'IRANSans',
-                        fontSize: 11,
-                        color: isDark ? Colors.white70 : Colors.black87,
+            // Interactive Zoom & Pan Canvas Area
+            Expanded(
+              child: Stack(
+                children: [
+                  InteractiveViewer(
+                    transformationController: _transformController,
+                    boundaryMargin: const EdgeInsets.all(200),
+                    minScale: 0.6,
+                    maxScale: 2.2,
+                    child: SizedBox(
+                      width: 400,
+                      height: 680,
+                      child: CustomPaint(
+                        painter: _SkillTreeBranchesPainter(
+                          skills: topics,
+                          isDark: isDark,
+                        ),
+                        child: Stack(
+                          children: topics
+                              .map((node) => _buildSkillNode(node, isDark))
+                              .toList(),
+                        ),
                       ),
                     ),
-                  ],
-                ),
+                  ),
+
+                  // Floating Controls / Legend
+                  Positioned(
+                    top: 16,
+                    right: 16,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: isDark ? JahatColors.cardDark : JahatColors.card,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: isDark
+                              ? JahatColors.borderDark
+                              : JahatColors.border,
+                        ),
+                        boxShadow: const [
+                          BoxShadow(color: Colors.black12, blurRadius: 4),
+                        ],
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.touch_app_outlined,
+                              size: 16, color: JahatColors.primary),
+                          const SizedBox(width: 6),
+                          Text(
+                            'امکان زوم و جابه‌جایی نقشه',
+                            style: TextStyle(
+                              fontFamily: 'IRANSans',
+                              fontSize: 11,
+                              color: isDark ? Colors.white70 : Colors.black87,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
@@ -172,7 +117,7 @@ class _SkillTreePageState extends State<SkillTreePage> {
     );
   }
 
-  Widget _buildSkillNode(SkillNode node, bool isDark) {
+  Widget _buildSkillNode(SkillTreeTopic node, bool isDark) {
     Color bg;
     Color border;
 
@@ -188,8 +133,8 @@ class _SkillTreePageState extends State<SkillTreePage> {
     }
 
     return Positioned(
-      left: node.position.dx - 45,
-      top: node.position.dy - 35,
+      left: node.x - 45,
+      top: node.y - 35,
       child: GestureDetector(
         onTap: () => _showSkillInfo(node),
         child: Column(
@@ -203,7 +148,7 @@ class _SkillTreePageState extends State<SkillTreePage> {
                 border: Border.all(color: border, width: 3),
                 boxShadow: [
                   BoxShadow(
-                    color: bg.withValues(alpha: 0.3),
+                    color: bg.withValues(alpha: 0.35),
                     blurRadius: 10,
                     offset: const Offset(0, 4),
                   ),
@@ -223,7 +168,7 @@ class _SkillTreePageState extends State<SkillTreePage> {
             ),
             const SizedBox(height: 6),
             Container(
-              constraints: const BoxConstraints(maxWidth: 90),
+              constraints: const BoxConstraints(maxWidth: 95),
               child: Text(
                 node.title,
                 textAlign: TextAlign.center,
@@ -243,82 +188,258 @@ class _SkillTreePageState extends State<SkillTreePage> {
     );
   }
 
-  void _showSkillInfo(SkillNode node) {
+  void _showSkillInfo(SkillTreeTopic node) {
+    final allTopics = ref.read(skillTreeProvider(widget.courseId));
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    // Prerequisite topic titles
+    final prereqTitles = node.dependencies.map((depId) {
+      final found = allTopics.firstWhere(
+        (t) => t.id == depId,
+        orElse: () => SkillTreeTopic(id: depId, title: depId, category: ''),
+      );
+      return found.title;
+    }).toList();
+
     showModalBottomSheet(
       context: context,
+      backgroundColor: isDark ? JahatColors.cardDark : JahatColors.card,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (context) {
-        return Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    node.title,
-                    style: const TextStyle(
-                      fontFamily: 'IRANYekan',
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: node.isCompleted
-                          ? JahatColors.nodeCompleted.withValues(alpha: 0.15)
-                          : node.isUnlocked
-                              ? JahatColors.primary.withValues(alpha: 0.15)
-                              : Colors.grey.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Text(
-                      node.isCompleted
-                          ? 'تکمیل شده'
-                          : node.isUnlocked
-                              ? 'در دست مطالعه'
-                              : 'قفل',
-                      style: TextStyle(
-                        fontFamily: 'IRANSans',
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        color: node.isCompleted
-                            ? JahatColors.nodeCompleted
-                            : node.isUnlocked
-                                ? JahatColors.primary
-                                : Colors.grey,
+      builder: (sheetContext) {
+        return Directionality(
+          textDirection: TextDirection.rtl,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Header Bar
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        node.title,
+                        style: const TextStyle(
+                          fontFamily: 'IRANYekan',
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: node.isCompleted
+                            ? JahatColors.nodeCompleted.withValues(alpha: 0.15)
+                            : node.isUnlocked
+                                ? JahatColors.primary.withValues(alpha: 0.15)
+                                : Colors.grey.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        node.isCompleted
+                            ? 'تکمیل شده'
+                            : node.isUnlocked
+                                ? 'در دست مطالعه'
+                                : 'قفل',
+                        style: TextStyle(
+                          fontFamily: 'IRANSans',
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: node.isCompleted
+                              ? JahatColors.nodeCompleted
+                              : node.isUnlocked
+                                  ? JahatColors.primary
+                                  : Colors.grey,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+
+                // Category & XP Badge
+                Row(
+                  children: [
+                    Text(
+                      'دسته‌بندی: ${node.category}',
+                      style: const TextStyle(
+                        fontFamily: 'IRANSans',
+                        fontSize: 13,
+                        color: JahatColors.mutedForeground,
+                      ),
+                    ),
+                    const Spacer(),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: JahatColors.accent.withValues(alpha: 0.2),
+                        borderRadius:
+                            BorderRadius.circular(JahatColors.radiusPill),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.stars_rounded,
+                              size: 14, color: JahatColors.accent),
+                          const SizedBox(width: 4),
+                          Text(
+                            '${node.xpReward} XP پاداش',
+                            style: const TextStyle(
+                              fontFamily: 'IRANYekan',
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                              color: JahatColors.accent,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+
+                if (node.description != null &&
+                    node.description!.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    node.description!,
+                    style: TextStyle(
+                      fontFamily: 'IRANSans',
+                      fontSize: 12.5,
+                      color: isDark ? Colors.white70 : Colors.black87,
+                      height: 1.5,
                     ),
                   ),
                 ],
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'دسته‌بندی: ${node.category}',
-                style: const TextStyle(
-                  fontFamily: 'IRANSans',
-                  fontSize: 13,
-                  color: JahatColors.mutedForeground,
+
+                // Lessons progress
+                const SizedBox(height: 14),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      'پیشرفت جلسات این مبحث:',
+                      style: TextStyle(
+                        fontFamily: 'IRANSans',
+                        fontSize: 12,
+                        color: JahatColors.mutedForeground,
+                      ),
+                    ),
+                    Text(
+                      '${node.completedLessons} از ${node.totalLessons} جلسه',
+                      style: const TextStyle(
+                        fontFamily: 'IRANYekan',
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-              const SizedBox(height: 20),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed:
-                      node.isUnlocked ? () => Navigator.pop(context) : null,
-                  child: Text(node.isUnlocked
-                      ? 'ورود به مبحث'
-                      : 'پیش‌نیازها تکمیل نشده است'),
+                const SizedBox(height: 6),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: LinearProgressIndicator(
+                    value: node.progressPercent,
+                    minHeight: 6,
+                    backgroundColor: isDark ? Colors.white12 : Colors.black12,
+                    valueColor: AlwaysStoppedAnimation<Color>(
+                      node.isCompleted
+                          ? JahatColors.nodeCompleted
+                          : JahatColors.primary,
+                    ),
+                  ),
                 ),
-              ),
-            ],
+
+                // Prerequisites info if locked
+                if (!node.isUnlocked && prereqTitles.isNotEmpty) ...[
+                  const SizedBox(height: 14),
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: JahatColors.destructive.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: JahatColors.destructive.withValues(alpha: 0.2),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.lock_clock_rounded,
+                            size: 18, color: JahatColors.destructive),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'پیش‌نیازها: ${prereqTitles.join("، ")}',
+                            style: const TextStyle(
+                              fontFamily: 'IRANSans',
+                              fontSize: 11.5,
+                              color: JahatColors.destructive,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+
+                const SizedBox(height: 20),
+
+                // Action Button: Start Lesson
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    onPressed: node.isUnlocked
+                        ? () {
+                            Navigator.pop(sheetContext);
+                            ref
+                                .read(skillTreeProvider(widget.courseId).notifier)
+                                .completeTopic(node.id);
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  'ورود به مبحث و شروع درس: ${node.title}',
+                                  style: const TextStyle(fontFamily: 'IRANSans'),
+                                ),
+                                duration: const Duration(seconds: 2),
+                              ),
+                            );
+                          }
+                        : null,
+                    icon: Icon(
+                      node.isCompleted
+                          ? Icons.replay_rounded
+                          : node.isUnlocked
+                              ? Icons.play_arrow_rounded
+                              : Icons.lock_rounded,
+                    ),
+                    label: Text(
+                      node.isCompleted
+                          ? 'مرور دوباره مبحث'
+                          : node.isUnlocked
+                              ? 'شروع درس و تمرین'
+                              : 'پیش‌نیازها تکمیل نشده است',
+                      style: const TextStyle(
+                        fontFamily: 'IRANSans',
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius:
+                            BorderRadius.circular(JahatColors.radiusMd),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         );
       },
@@ -327,7 +448,7 @@ class _SkillTreePageState extends State<SkillTreePage> {
 }
 
 class _SkillTreeBranchesPainter extends CustomPainter {
-  final List<SkillNode> skills;
+  final List<SkillTreeTopic> skills;
   final bool isDark;
 
   _SkillTreeBranchesPainter({required this.skills, required this.isDark});
@@ -354,8 +475,8 @@ class _SkillTreeBranchesPainter extends CustomPainter {
           final isCompletedLink =
               parent.isCompleted && (node.isCompleted || node.isUnlocked);
           canvas.drawLine(
-            Offset(parent.position.dx, parent.position.dy + 20),
-            Offset(node.position.dx, node.position.dy - 20),
+            Offset(parent.x, parent.y + 20),
+            Offset(node.x, node.y - 20),
             isCompletedLink ? activeLinePaint : linePaint,
           );
         }
@@ -364,5 +485,5 @@ class _SkillTreeBranchesPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _SkillTreeBranchesPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _SkillTreeBranchesPainter oldDelegate) => true;
 }

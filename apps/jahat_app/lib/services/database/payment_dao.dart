@@ -25,7 +25,7 @@ class PaymentDao extends BaseDao<Payment> {
   }
 
   /// Retrieves all payments for a given user.
-  Future<List<Payment>> getPaymentsForUser(int userId) async {
+  Future<List<Payment>> getPaymentsForUser(dynamic userId) async {
     return await findAll(
         where: '${DatabaseSchema.payments.userId} = ?', whereArgs: [userId]);
   }

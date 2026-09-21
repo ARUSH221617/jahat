@@ -14,8 +14,13 @@ import { examRoutes } from './modules/exams/exams.routes.js';
 import { postRoutes } from './modules/posts/posts.routes.js';
 import { mediaRoutes } from './modules/media/media.routes.js';
 import { analyticsRoutes } from './modules/analytics/analytics.routes.js';
+import { notificationsRoutes } from './modules/notifications/notifications.routes.js';
 import { settingsRoutes } from './modules/settings/settings.routes.js';
 import { healthRoutes } from './modules/health/health.routes.js';
+import { remedialRoutes } from './modules/remedial/remedial.routes.js';
+import { chatRoutes } from './modules/chat/chat.routes.js';
+import { gamificationRoutes } from './modules/gamification/gamification.routes.js';
+import { syncRoutes } from './modules/sync/sync.routes.js';
 import { startTelegramBot } from './modules/auth/telegram.bot.js';
 
 export async function buildApp() {
@@ -77,6 +82,10 @@ export async function buildApp() {
         { name: 'Analytics', description: 'Progress tracking and dashboard metrics' },
         { name: 'Settings', description: 'System settings and gateway integrations' },
         { name: 'Health', description: 'Service health and readiness checks' },
+        { name: 'Remedial', description: 'Remedial learning and weakness analysis' },
+        { name: 'Chat', description: 'Chat rooms and messaging' },
+        { name: 'Gamification', description: 'Gamification, skill tree, and pet companion' },
+        { name: 'Sync', description: 'Offline mobile synchronization' },
       ],
     },
   });
@@ -97,8 +106,13 @@ export async function buildApp() {
   await fastify.register(postRoutes, { prefix: '/api/v1/posts' });
   await fastify.register(mediaRoutes, { prefix: '/api/v1/media' });
   await fastify.register(analyticsRoutes, { prefix: '/api/v1/analytics' });
+  await fastify.register(notificationsRoutes, { prefix: '/api/v1/notifications' });
   await fastify.register(settingsRoutes, { prefix: '/api/v1/settings' });
   await fastify.register(healthRoutes, { prefix: '/api/v1/health' });
+  await fastify.register(remedialRoutes, { prefix: '/api/v1/remedial' });
+  await fastify.register(chatRoutes, { prefix: '/api/v1/chat' });
+  await fastify.register(gamificationRoutes, { prefix: '/api/v1/gamification' });
+  await fastify.register(syncRoutes, { prefix: '/api/v1/sync' });
 
   fastify.get('/openapi.json', async (request, reply) => {
     try {

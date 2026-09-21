@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+export 'node_progress_model.dart';
 
 /// Enum representing the node type on the visual roadmap canvas.
 enum RoadmapNodeType {
@@ -35,25 +36,6 @@ enum NodeUnlockType {
     return NodeUnlockType.values.firstWhere(
       (e) => e.value.toUpperCase() == (val ?? '').toUpperCase(),
       orElse: () => NodeUnlockType.previousCompleted,
-    );
-  }
-}
-
-/// Student progression state on an individual roadmap node.
-enum NodeProgressStatus {
-  locked('LOCKED'),
-  available('AVAILABLE'),
-  inProgress('IN_PROGRESS'),
-  completed('COMPLETED'),
-  failed('FAILED');
-
-  final String value;
-  const NodeProgressStatus(this.value);
-
-  static NodeProgressStatus fromString(String? val) {
-    return NodeProgressStatus.values.firstWhere(
-      (e) => e.value.toUpperCase() == (val ?? '').toUpperCase(),
-      orElse: () => NodeProgressStatus.locked,
     );
   }
 }
@@ -154,73 +136,50 @@ class RoadmapNode {
       if (config != null) 'config': config,
     };
   }
-}
 
-/// Model representing a student's progress on an individual roadmap node.
-@immutable
-class UserNodeProgress {
-  final String nodeId;
-  final String userId;
-  final NodeProgressStatus status;
-  final double? score;
-  final int stars; // 0 to 3 stars
-  final int attempts;
-  final DateTime? completedAt;
-
-  const UserNodeProgress({
-    required this.nodeId,
-    required this.userId,
-    required this.status,
-    this.score,
-    this.stars = 0,
-    this.attempts = 0,
-    this.completedAt,
-  });
-
-  factory UserNodeProgress.fromJson(Map<String, dynamic> json) {
-    return UserNodeProgress(
-      nodeId: json['nodeId']?.toString() ?? '',
-      userId: json['userId']?.toString() ?? '',
-      status: NodeProgressStatus.fromString(json['status']?.toString()),
-      score: (json['score'] is num) ? (json['score'] as num).toDouble() : null,
-      stars: (json['stars'] is num) ? (json['stars'] as num).toInt() : 0,
-      attempts:
-          (json['attempts'] is num) ? (json['attempts'] as num).toInt() : 0,
-      completedAt: json['completedAt'] != null
-          ? DateTime.tryParse(json['completedAt'])
-          : null,
-    );
-  }
-
-  Map<String, dynamic> toJson() {
-    return {
-      'nodeId': nodeId,
-      'userId': userId,
-      'status': status.value,
-      if (score != null) 'score': score,
-      'stars': stars,
-      'attempts': attempts,
-      if (completedAt != null) 'completedAt': completedAt!.toIso8601String(),
-    };
-  }
-
-  UserNodeProgress copyWith({
-    String? nodeId,
-    String? userId,
-    NodeProgressStatus? status,
-    double? score,
-    int? stars,
-    int? attempts,
-    DateTime? completedAt,
+  RoadmapNode copyWith({
+    String? id,
+    String? roadmapId,
+    String? chapterId,
+    String? lessonId,
+    String? examId,
+    String? title,
+    String? description,
+    RoadmapNodeType? type,
+    int? order,
+    double? positionX,
+    double? positionY,
+    int? xpReward,
+    int? gemsReward,
+    bool? isRequired,
+    NodeUnlockType? unlockType,
+    double? unlockScore,
+    String? requiredNodeId,
+    Map<String, dynamic>? config,
   }) {
-    return UserNodeProgress(
-      nodeId: nodeId ?? this.nodeId,
-      userId: userId ?? this.userId,
-      status: status ?? this.status,
-      score: score ?? this.score,
-      stars: stars ?? this.stars,
-      attempts: attempts ?? this.attempts,
-      completedAt: completedAt ?? this.completedAt,
+    return RoadmapNode(
+      id: id ?? this.id,
+      roadmapId: roadmapId ?? this.roadmapId,
+      chapterId: chapterId ?? this.chapterId,
+      lessonId: lessonId ?? this.lessonId,
+      examId: examId ?? this.examId,
+      title: title ?? this.title,
+      description: description ?? this.description,
+      type: type ?? this.type,
+      order: order ?? this.order,
+      positionX: positionX ?? this.positionX,
+      positionY: positionY ?? this.positionY,
+      xpReward: xpReward ?? this.xpReward,
+      gemsReward: gemsReward ?? this.gemsReward,
+      isRequired: isRequired ?? this.isRequired,
+      unlockType: unlockType ?? this.unlockType,
+      unlockScore: unlockScore ?? this.unlockScore,
+      requiredNodeId: requiredNodeId ?? this.requiredNodeId,
+      config: config ?? this.config,
     );
   }
 }
+
+/// Backward compatibility and standard naming alias
+typedef RoadmapNodeModel = RoadmapNode;
+

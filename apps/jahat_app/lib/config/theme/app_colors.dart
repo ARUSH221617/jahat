@@ -46,6 +46,19 @@ class JahatColors {
   static const Color gems = Color(0xFF06B6D4);
   static const Color coins = Color(0xFFFFB703);
 
+  // Remedial & Mastery Level semantic tokens
+  static const Color masteryMastered = Color(0xFF10B981); // Emerald / تسلط کامل
+  static const Color masteryNeedsPractice = Color(0xFFF59E0B); // Amber / نیاز به تمرین
+  static const Color masteryCriticalWeakness = Color(0xFFEF4444); // Red / نقطه ضعف بحرانی
+
+  // Surface & Text Aliases
+  static const Color surface = card;
+  static const Color surfaceDark = cardDark;
+  static const Color text = foreground;
+  static const Color textDark = foregroundDark;
+  static const Color textSecondary = mutedForeground;
+  static const Color textSecondaryDark = mutedForegroundDark;
+
   // Radii Ladder (6/8/10/14px ladder from DESIGN-app.md)
   static const double radiusSm = 6.0;
   static const double radiusMd = 8.0;
@@ -53,3 +66,7 @@ class JahatColors {
   static const double radiusXl = 14.0;
   static const double radiusPill = 999.0;
 }
+
+/// Token alias for JahatColors
+typedef AppColors = JahatColors;
+

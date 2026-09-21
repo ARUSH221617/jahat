@@ -1,22 +1,34 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:jahat/models/exam_details.dart';
 import 'package:jahat/models/exam_result.dart';
 import 'package:jahat/models/exam_submission.dart';
+import 'package:jahat/models/question.dart';
 import 'package:jahat/services/api.dart';
+import 'package:jahat/services/database_service.dart';
 import 'package:jahat/services/exam_service.dart';
-import 'package:flutter/foundation.dart';
-import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 final examProviderNotifier = ChangeNotifierProvider<ExamProvider>((ref) {
   final service = ref.watch(examServiceProvider);
-  return ExamProvider(service);
+  final examsApi = ref.watch(examsApiProvider);
+  final dbService = DatabaseService();
+  return ExamProvider(service, dbService, examsApi);
 });
+
+final examProvider = examProviderNotifier;
 
 class ExamProvider extends ChangeNotifier {
   final ExamService _examService;
+  final DatabaseService? _dbService;
+  final ExamsApi? _examsApi;
 
-  ExamProvider(this._examService);
+  ExamProvider(
+    this._examService, [
+    this._dbService,
+    this._examsApi,
+  ]);
 
   bool _isLoading = false;
   bool _isSubmitting = false;
@@ -54,9 +66,55 @@ class ExamProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      _examDetails = await _examService.getExamDetails(examId);
+      if (_examsApi != null) {
+        final modernDetail = await _examsApi.getExam(examId.toString());
+        await _dbService?.examDao.cacheExam(modernDetail);
+        _examDetails = ExamDetails(
+          id: int.tryParse(modernDetail.id) ?? examId,
+          title: modernDetail.title,
+          description: modernDetail.description,
+          durationMinutes: modernDetail.durationMin,
+          questions: modernDetail.questions
+              .map((q) => Question(
+                    id: int.tryParse(q.id) ?? 0,
+                    text: q.questionText,
+                    type: q.type.value,
+                    options: q.options
+                        .map((opt) => opt['text']?.toString() ?? '')
+                        .toList(),
+                  ))
+              .toList(),
+        );
+      } else {
+        _examDetails = await _examService.getExamDetails(examId);
+      }
     } catch (e) {
-      _error = e.toString();
+      try {
+        final cached =
+            await _dbService?.examDao.getCachedExam(examId.toString());
+        if (cached != null) {
+          _examDetails = ExamDetails(
+            id: examId,
+            title: cached.title,
+            description: cached.description,
+            durationMinutes: cached.durationMin,
+            questions: cached.questions
+                .map((q) => Question(
+                      id: int.tryParse(q.id) ?? 0,
+                      text: q.questionText,
+                      type: q.type.value,
+                      options: q.options
+                          .map((opt) => opt['text']?.toString() ?? '')
+                          .toList(),
+                    ))
+                .toList(),
+          );
+        } else {
+          _error = e.toString();
+        }
+      } catch (_) {
+        _error = e.toString();
+      }
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -118,9 +176,31 @@ class ExamProvider extends ChangeNotifier {
       _result = await _examService.waitForExamResult(_submission!.submissionId);
       return _result;
     } on ApiException catch (e) {
+      try {
+        await _dbService?.examDao.enqueuePendingSubmission(
+          null,
+          examId: _activeSession!.examSessionId,
+          answers: _selectedAnswers.entries
+              .map((e) => {'questionId': e.key, 'answer': e.value})
+              .toList(),
+          submissionToken: _submitToken,
+        );
+      } catch (_) {}
       _error = _mapSubmissionError(e);
       return null;
     } catch (e) {
+      try {
+        if (_activeSession != null) {
+          await _dbService?.examDao.enqueuePendingSubmission(
+            null,
+            examId: _activeSession!.examSessionId,
+            answers: _selectedAnswers.entries
+                .map((e) => {'questionId': e.key, 'answer': e.value})
+                .toList(),
+            submissionToken: _submitToken,
+          );
+        }
+      } catch (_) {}
       _error = e.toString();
       return null;
     } finally {

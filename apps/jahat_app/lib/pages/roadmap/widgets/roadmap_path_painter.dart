@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:jahat/config/theme/app_colors.dart';
 import 'package:jahat/models/roadmap/roadmap_node_model.dart';
@@ -22,8 +23,12 @@ class RoadmapPathPainter extends CustomPainter {
       final p1 = nodePositions[i];
       final p2 = nodePositions[i + 1];
 
-      final status1 = nodeStatuses[i];
-      final status2 = nodeStatuses[i + 1];
+      final status1 = i < nodeStatuses.length
+          ? nodeStatuses[i]
+          : NodeProgressStatus.locked;
+      final status2 = (i + 1) < nodeStatuses.length
+          ? nodeStatuses[i + 1]
+          : NodeProgressStatus.locked;
 
       final isCompleted = status1 == NodeProgressStatus.completed &&
           status2 == NodeProgressStatus.completed;
@@ -34,7 +39,7 @@ class RoadmapPathPainter extends CustomPainter {
       final path = Path();
       path.moveTo(p1.dx, p1.dy);
 
-      // Smooth cubic bezier S-curve
+      // Smooth cubic bezier S-curve connecting sequential nodes vertically
       final controlPoint1 = Offset(p1.dx, p1.dy + (p2.dy - p1.dy) * 0.5);
       final controlPoint2 = Offset(p2.dx, p1.dy + (p2.dy - p1.dy) * 0.5);
       path.cubicTo(
@@ -71,8 +76,8 @@ class RoadmapPathPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant RoadmapPathPainter oldDelegate) {
-    return oldDelegate.nodePositions != nodePositions ||
-        oldDelegate.nodeStatuses != nodeStatuses ||
+    return !listEquals(oldDelegate.nodePositions, nodePositions) ||
+        !listEquals(oldDelegate.nodeStatuses, nodeStatuses) ||
         oldDelegate.isDark != isDark;
   }
 }

@@ -5,13 +5,14 @@ import 'package:jahat/services/database/gamification_dao.dart';
 import 'package:jahat/services/database/migrations.dart';
 import 'package:jahat/services/database/order_dao.dart';
 import 'package:jahat/services/database/payment_dao.dart';
+import 'package:jahat/services/database/remedial_dao.dart';
 import 'package:jahat/services/database/roadmap_dao.dart';
 import 'package:jahat/services/database/setting_dao.dart';
 import 'package:jahat/services/database/user_dao.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
-import 'package:sqflite_common_ffi_web/sqflite_ffi_web.dart';
+import 'package:jahat/services/database/database_factory_helper.dart';
 
 /// A service that manages the application's database.
 class DatabaseService {
@@ -27,7 +28,16 @@ class DatabaseService {
     _instance = instance;
   }
 
+  Future<Database>? _initFuture;
+
   DatabaseService._internal();
+
+  /// Creates a DatabaseService instance bound to a test or custom in-memory database.
+  @visibleForTesting
+  DatabaseService.forTesting(Database db) {
+    _database = db;
+    _initDaos(db);
+  }
 
   // DAOs
   late final UserDao userDao;
@@ -42,20 +52,17 @@ class DatabaseService {
   late final RoadmapDao roadmapDao;
   late final ChatDao chatDao;
   late final GamificationDao gamificationDao;
+  late final RemedialDao remedialDao;
 
   /// Returns the database instance, initializing it if necessary.
   Future<Database> get database async {
     if (_database != null) return _database!;
-    _database = await _initDatabase();
-    return _database!;
+    _initFuture ??= _initDatabase();
+    return await _initFuture!;
   }
 
   Future<Database> _initDatabase() async {
-    // Initialize the database factory based on the platform
-    if (kIsWeb) {
-      // For web, use the web database factory
-      databaseFactory = databaseFactoryFfiWeb;
-    }
+    initDatabaseFactory();
 
     String path;
     if (kIsWeb) {
@@ -68,7 +75,7 @@ class DatabaseService {
     final db = await openDatabase(
       path,
       version:
-          9, // Incremented to version 9 for roadmap, chat, and gamification DAOs
+          11, // Incremented to version 11 for offline pending exam submissions queue & sync hardening
       onConfigure: (db) async {
         if (!kIsWeb) {
           await db.execute('PRAGMA foreign_keys = ON');
@@ -79,6 +86,8 @@ class DatabaseService {
         await RoadmapDao.createTables(db);
         await ChatDao.createTables(db);
         await GamificationDao.createTables(db);
+        await RemedialDao.createTables(db);
+        await ExamDao.createTables(db);
       },
       onUpgrade: (db, oldVersion, newVersion) async {
         await Migrations.run(db, oldVersion, newVersion);
@@ -86,6 +95,12 @@ class DatabaseService {
           await RoadmapDao.createTables(db);
           await ChatDao.createTables(db);
           await GamificationDao.createTables(db);
+        }
+        if (oldVersion < 10) {
+          await RemedialDao.createTables(db);
+        }
+        if (oldVersion < 11) {
+          await ExamDao.createTables(db);
         }
       },
     );
@@ -107,5 +122,59 @@ class DatabaseService {
     roadmapDao = RoadmapDao(db);
     chatDao = ChatDao(db);
     gamificationDao = GamificationDao(db);
+    remedialDao = RemedialDao(db);
   }
+
+  // Delegation helpers for pending exam submissions queue
+  Future<void> enqueuePendingSubmission(
+    dynamic submission, {
+    String? examId,
+    List<dynamic>? answers,
+    String? paperAttachmentUrl,
+    int? timeSpentSeconds,
+    String? submissionToken,
+    DateTime? createdAt,
+  }) =>
+      examDao.enqueuePendingSubmission(
+        submission,
+        examId: examId,
+        answers: answers,
+        paperAttachmentUrl: paperAttachmentUrl,
+        timeSpentSeconds: timeSpentSeconds,
+        submissionToken: submissionToken,
+        createdAt: createdAt,
+      );
+
+  Future<List<PendingExamSubmission>> getPendingSubmissions(
+          {bool includeSynced = false}) =>
+      examDao.getPendingSubmissions(includeSynced: includeSynced);
+
+  Future<void> enqueuePendingExamSubmission(
+    dynamic submission, {
+    String? examId,
+    List<dynamic>? answers,
+    String? paperAttachmentUrl,
+    int? timeSpentSeconds,
+    String? submissionToken,
+    DateTime? createdAt,
+  }) =>
+      enqueuePendingSubmission(
+        submission,
+        examId: examId,
+        answers: answers,
+        paperAttachmentUrl: paperAttachmentUrl,
+        timeSpentSeconds: timeSpentSeconds,
+        submissionToken: submissionToken,
+        createdAt: createdAt,
+      );
+
+  Future<List<PendingExamSubmission>> getPendingExamSubmissions(
+          {bool includeSynced = false}) =>
+      getPendingSubmissions(includeSynced: includeSynced);
+
+  Future<void> markSubmissionSynced(String id) =>
+      examDao.markSubmissionSynced(id);
+
+  Future<void> removePendingSubmission(String id) =>
+      examDao.removePendingSubmission(id);
 }

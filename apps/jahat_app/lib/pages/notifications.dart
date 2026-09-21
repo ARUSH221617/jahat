@@ -73,7 +73,7 @@ class NotificationNotifier extends StateNotifier<NotificationState> {
   }
 
   /// Marks a notification as read.
-  Future<void> markAsRead(int notificationId) async {
+  Future<void> markAsRead(dynamic notificationId) async {
     try {
       final api = _ref.read(apiServiceProvider);
       await api.markNotificationAsRead(notificationId);

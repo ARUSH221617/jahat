@@ -20,7 +20,14 @@ class UserDao extends BaseDao<User> {
   }
 
   /// Retrieves a user from the database.
-  Future<User?> getUser() async {
+  Future<User?> getUser({dynamic id}) async {
+    if (id != null) {
+      return await findById(id);
+    }
+    final all = await findAll(limit: 1);
+    if (all.isNotEmpty) {
+      return all.first;
+    }
     return await findById(1);
   }
 
@@ -72,7 +79,7 @@ class UserDao extends BaseDao<User> {
   }
 
   /// Deletes a user from the database.
-  Future<void> deleteUser(int id) async {
+  Future<void> deleteUser(dynamic id) async {
     await deleteById(id);
   }
 }

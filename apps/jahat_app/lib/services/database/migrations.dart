@@ -31,7 +31,7 @@ class Migrations {
   static Future<void> createTables(Database db) async {
     await db.execute('''
       CREATE TABLE ${DatabaseSchema.users.tableName}(
-        ${DatabaseSchema.users.id} INTEGER PRIMARY KEY AUTOINCREMENT,
+        ${DatabaseSchema.users.id} TEXT PRIMARY KEY,
         ${DatabaseSchema.users.name} TEXT,
         ${DatabaseSchema.users.role} TEXT DEFAULT 'student',
         ${DatabaseSchema.users.mobile} TEXT UNIQUE,

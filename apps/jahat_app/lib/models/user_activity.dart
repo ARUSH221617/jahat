@@ -31,10 +31,10 @@ class UserActivity {
     final rawProgress = json['progress'] ?? json['percentage'];
 
     return UserActivity(
-      type: json['type'] ?? '',
-      title: json['title'] ?? '',
-      status: json['status'] ?? '',
-      timestamp: json['timestamp'] ?? '',
+      type: (json['type'] ?? json['action'] ?? '').toString(),
+      title: (json['title'] ?? json['name'] ?? json['lessonId'] ?? '').toString(),
+      status: (json['status'] ?? (json['completed'] == true ? 'completed' : 'in_progress')).toString(),
+      timestamp: (json['timestamp'] ?? json['createdAt'] ?? json['lastWatchedAt'] ?? '').toString(),
       progress: _parseProgress(rawProgress),
     );
   }

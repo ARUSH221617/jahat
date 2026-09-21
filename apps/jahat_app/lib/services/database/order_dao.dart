@@ -25,7 +25,7 @@ class OrderDao extends BaseDao<Order> {
   }
 
   /// Retrieves all orders for a given user.
-  Future<List<Order>> getOrdersForUser(int userId) async {
+  Future<List<Order>> getOrdersForUser(dynamic userId) async {
     return await findAll(
         where: '${DatabaseSchema.orders.userId} = ?', whereArgs: [userId]);
   }

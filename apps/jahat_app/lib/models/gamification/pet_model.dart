@@ -17,6 +17,28 @@ enum PetEvolutionStage {
       orElse: () => PetEvolutionStage.infant,
     );
   }
+
+  /// Determines evolution stage based on cumulative companion XP.
+  static PetEvolutionStage stageForXp(int xp) {
+    if (xp >= 1500) return PetEvolutionStage.master;
+    if (xp >= 600) return PetEvolutionStage.teen;
+    if (xp >= 150) return PetEvolutionStage.infant;
+    return PetEvolutionStage.egg;
+  }
+
+  /// Target milestone XP required to reach the next stage from current stage.
+  static int requiredXpForStage(PetEvolutionStage stage) {
+    switch (stage) {
+      case PetEvolutionStage.egg:
+        return 150;
+      case PetEvolutionStage.infant:
+        return 600;
+      case PetEvolutionStage.teen:
+        return 1500;
+      case PetEvolutionStage.master:
+        return 5000;
+    }
+  }
 }
 
 /// Mood state of the pet companion.
@@ -67,6 +89,10 @@ class PetModel {
 
   double get evolutionProgress =>
       (currentXp / requiredXpForNextStage).clamp(0.0, 1.0);
+
+  int get energy => (evolutionProgress * 100).toInt().clamp(20, 100);
+  String? get equippedSkin => activeSkin;
+  String? get equippedHat => activeHat;
 
   factory PetModel.fromJson(Map<String, dynamic> json) {
     return PetModel(

@@ -8,6 +8,7 @@ class Env {
     'AI_BASE_URL': 'http://localhost:3002',
     'API_PREFIX': 'api',
     'CURRENT_API_VERSION': 'v1',
+    'MAIN_SITE_URL': 'http://localhost:3000',
   };
 
   /// Returns the value of the environment variable with the given [key].

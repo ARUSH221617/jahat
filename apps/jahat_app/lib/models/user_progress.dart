@@ -14,12 +14,18 @@ class UserProgress {
 
   /// Creates a [UserProgress] from a JSON object.
   factory UserProgress.fromJson(Map<String, dynamic> json) {
-    final rawTimestamp =
-        json['timestamp'] ?? json['date'] ?? json['created_at'] ?? json['at'];
+    final rawTimestamp = json['timestamp'] ??
+        json['date'] ??
+        json['created_at'] ??
+        json['at'] ??
+        json['lastWatchedAt'] ??
+        json['updatedAt'];
+
+    final rawScore = json['score'] ?? json['progress'] ?? json['percentage'];
 
     return UserProgress(
       timestamp: _parseTimestamp(rawTimestamp),
-      score: (json['score'] as num?)?.toDouble() ?? 0.0,
+      score: (rawScore as num?)?.toDouble() ?? 0.0,
     );
   }
 

@@ -1,7 +1,7 @@
 /// Represents a notification.
 class Notification {
   /// The unique identifier of the notification.
-  final int id;
+  final dynamic id;
 
   /// The title of the notification.
   final String title;
@@ -47,22 +47,32 @@ class Notification {
 
   /// Creates a [Notification] from a map.
   factory Notification.fromJson(Map<String, dynamic> map) {
+    final rawId = map['id'];
+    final parsedId = rawId is int
+        ? rawId
+        : (rawId != null ? int.tryParse(rawId.toString()) ?? rawId : 0);
+    final rawRead = map['read'] ?? map['is_read'];
+    final isRead = (rawRead is bool)
+        ? rawRead
+        : (rawRead == 1 || rawRead == true || rawRead == 'true');
+    final message = map['body'] ?? map['message'] ?? '';
+    final createdAt = map['createdAt'] ?? map['created_at'] ?? '';
+    final updatedAt = map['updatedAt'] ?? map['updated_at'] ?? '';
+
     return Notification(
-      id: map['id']?.toInt() ?? 0,
+      id: parsedId,
       title: map['title'] ?? '',
-      message: map['message'] ?? '',
+      message: message.toString(),
       type: map['type'] ?? 'info',
-      isRead: (map['is_read'] is bool)
-          ? map['is_read']
-          : (map['is_read'] == 1 || map['is_read'] == true),
-      createdAt: map['created_at'] ?? '',
-      updatedAt: map['updated_at'] ?? '',
+      isRead: isRead,
+      createdAt: createdAt.toString(),
+      updatedAt: updatedAt.toString(),
     );
   }
 
   /// Creates a copy of the [Notification] with the given fields replaced with the new values.
   Notification copyWith({
-    int? id,
+    dynamic id,
     String? title,
     String? message,
     String? type,

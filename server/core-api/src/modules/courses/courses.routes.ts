@@ -377,4 +377,664 @@ export const courseRoutes: FastifyPluginAsync = async (fastify: FastifyInstance)
       return { success: true, orderId: order.id, status: order.status };
     }
   );
+
+  // Helper to resolve course by ID, slug, or fallback
+  async function resolveCourse(courseIdOrSlug: string) {
+    if (courseIdOrSlug === 'course_default' || courseIdOrSlug === 'default') {
+      const firstCourse = await prisma.course.findFirst({
+        orderBy: { product: { createdAt: 'desc' } },
+        include: {
+          product: true,
+          instructor: { select: { id: true, name: true, avatar: true } },
+          _count: { select: { chapters: true } },
+        },
+      });
+      if (firstCourse) return firstCourse;
+      return {
+        id: 'course_default',
+        duration: '۲۰ ساعت',
+        productId: 'prod_default',
+        instructorId: 'inst_default',
+        gradeId: null,
+        categoryId: null,
+        product: {
+          id: 'prod_default',
+          title: 'دوره جامع فرانت‌اند و فلاتر',
+          slug: 'frontend-flutter-mastery',
+          price: 0,
+          thumbnail: 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=500',
+          type: 'COURSE',
+        },
+        instructor: {
+          id: 'inst_default',
+          name: 'استاد نمونه',
+          avatar: null,
+        },
+        _count: { chapters: 4 },
+      } as any;
+    }
+
+    return prisma.course.findFirst({
+      where: {
+        OR: [
+          { id: courseIdOrSlug },
+          { product: { slug: courseIdOrSlug } },
+        ],
+      },
+      include: {
+        product: true,
+        instructor: { select: { id: true, name: true, avatar: true } },
+        _count: { select: { chapters: true } },
+      },
+    });
+  }
+
+  // GET /:courseId/roadmap
+  fastify.get(
+    '/:courseId/roadmap',
+    {
+      schema: {
+        tags: ['Roadmap'],
+        summary: 'Get course visual roadmap with all nodes',
+        params: {
+          type: 'object',
+          required: ['courseId'],
+          properties: { courseId: { type: 'string' } },
+        },
+      },
+    },
+    async (request, reply) => {
+      const { courseId } = request.params as { courseId: string };
+      const course = await resolveCourse(courseId);
+      if (!course) {
+        return reply.status(404).send({ error: 'Course not found' });
+      }
+
+      let roadmap = course.id !== 'course_default'
+        ? await prisma.roadmap.findFirst({
+            where: { courseId: course.id },
+            include: {
+              nodes: {
+                orderBy: { order: 'asc' },
+              },
+            },
+          })
+        : null;
+
+      if (!roadmap) {
+        if (course.id !== 'course_default') {
+          roadmap = await prisma.roadmap.create({
+            data: {
+              courseId: course.id,
+              title: `نقشه راه ${course.product?.title || 'دوره'}`,
+              description: 'مسیر گام‌به‌گام و تعاملی برای تسلط بر مباحث این دوره آموزشی',
+              isPublished: true,
+              canvasConfig: { zoom: 1.0, centerX: 250, centerY: 400 },
+              nodes: {
+                create: [
+                  {
+                    title: 'آشنایی و راه‌اندازی اولیه',
+                    description: 'مفاهیم مقدماتی و پیش‌نیازهای شروع یادگیری',
+                    type: 'VIDEO_LESSON',
+                    order: 1,
+                    positionX: 200,
+                    positionY: 100,
+                    xpReward: 50,
+                    gemsReward: 5,
+                    isRequired: true,
+                    unlockType: 'PREVIOUS_COMPLETED',
+                  },
+                  {
+                    title: 'کوییز ارزیابی درک مفاهیم پایه',
+                    description: 'تست سریع تسلط بر متغیرها و تعاریف',
+                    type: 'MINI_EXAM',
+                    order: 2,
+                    positionX: 250,
+                    positionY: 260,
+                    xpReward: 70,
+                    gemsReward: 10,
+                    isRequired: true,
+                    unlockType: 'PREVIOUS_COMPLETED',
+                  },
+                  {
+                    title: 'پیاده‌سازی نخستین پروژه عملی',
+                    description: 'ویدیو آموزشی ساخت پروژه همراه با تمرین',
+                    type: 'VIDEO_LESSON',
+                    order: 3,
+                    positionX: 180,
+                    positionY: 420,
+                    xpReward: 100,
+                    gemsReward: 15,
+                    isRequired: true,
+                    unlockType: 'PREVIOUS_COMPLETED',
+                  },
+                  {
+                    title: 'نبرد نهایی با باس فصل اول',
+                    description: 'چالش مهارتی نهایی برای بازگشایی نشان قهرمانی',
+                    type: 'BOSS_BATTLE',
+                    order: 4,
+                    positionX: 240,
+                    positionY: 580,
+                    xpReward: 250,
+                    gemsReward: 40,
+                    isRequired: true,
+                    unlockType: 'PREVIOUS_COMPLETED',
+                  },
+                ],
+              },
+            },
+            include: {
+              nodes: { orderBy: { order: 'asc' } },
+            },
+          });
+        } else {
+          roadmap = {
+            id: 'roadmap_default',
+            courseId: 'course_default',
+            title: 'نقشه راه یادگیری فلاتر و مفاهیم نوین',
+            description: 'مسیر گام‌به‌گام تعاملی دولینگو استایل برای تسلط کامل',
+            isPublished: true,
+            canvasConfig: { zoom: 1.0, centerX: 250, centerY: 400 },
+            nodes: [
+              {
+                id: 'node_default_1',
+                roadmapId: 'roadmap_default',
+                chapterId: null,
+                lessonId: null,
+                examId: null,
+                title: 'آشنایی و راه‌اندازی اولیه',
+                description: 'مفاهیم مقدماتی و پیش‌نیازهای شروع یادگیری',
+                type: 'VIDEO_LESSON',
+                order: 1,
+                positionX: 200.0,
+                positionY: 100.0,
+                xpReward: 50,
+                gemsReward: 5,
+                isRequired: true,
+                unlockType: 'PREVIOUS_COMPLETED',
+                unlockScore: null,
+                requiredNodeId: null,
+                config: null,
+              },
+              {
+                id: 'node_default_2',
+                roadmapId: 'roadmap_default',
+                chapterId: null,
+                lessonId: null,
+                examId: null,
+                title: 'کوییز ارزیابی درک مفاهیم پایه',
+                description: 'تست سریع تسلط بر متغیرها و تعاریف',
+                type: 'MINI_EXAM',
+                order: 2,
+                positionX: 250.0,
+                positionY: 260.0,
+                xpReward: 70,
+                gemsReward: 10,
+                isRequired: true,
+                unlockType: 'PREVIOUS_COMPLETED',
+                unlockScore: null,
+                requiredNodeId: 'node_default_1',
+                config: null,
+              },
+              {
+                id: 'node_default_3',
+                roadmapId: 'roadmap_default',
+                chapterId: null,
+                lessonId: null,
+                examId: null,
+                title: 'پیاده‌سازی نخستین پروژه عملی',
+                description: 'ویدیو آموزشی ساخت پروژه همراه با تمرین',
+                type: 'VIDEO_LESSON',
+                order: 3,
+                positionX: 180.0,
+                positionY: 420.0,
+                xpReward: 100,
+                gemsReward: 15,
+                isRequired: true,
+                unlockType: 'PREVIOUS_COMPLETED',
+                unlockScore: null,
+                requiredNodeId: 'node_default_2',
+                config: null,
+              },
+              {
+                id: 'node_default_4',
+                roadmapId: 'roadmap_default',
+                chapterId: null,
+                lessonId: null,
+                examId: null,
+                title: 'نبرد نهایی با باس فصل اول',
+                description: 'چالش مهارتی نهایی برای بازگشایی نشان قهرمانی',
+                type: 'BOSS_BATTLE',
+                order: 4,
+                positionX: 240.0,
+                positionY: 580.0,
+                xpReward: 250,
+                gemsReward: 40,
+                isRequired: true,
+                unlockType: 'PREVIOUS_COMPLETED',
+                unlockScore: null,
+                requiredNodeId: 'node_default_3',
+                config: null,
+              },
+            ],
+          } as any;
+        }
+      }
+
+      return {
+        course: {
+          id: course.id,
+          duration: course.duration,
+          productId: course.productId,
+          instructorId: course.instructorId,
+          gradeId: course.gradeId,
+          categoryId: course.categoryId,
+          product: course.product,
+          instructor: course.instructor,
+          _count: course._count,
+        },
+        roadmap,
+      };
+    }
+  );
+
+  // GET /:courseId/roadmap/progress
+  fastify.get(
+    '/:courseId/roadmap/progress',
+    {
+      schema: {
+        tags: ['Roadmap'],
+        summary: 'Get user roadmap progression',
+        params: {
+          type: 'object',
+          required: ['courseId'],
+          properties: { courseId: { type: 'string' } },
+        },
+      },
+    },
+    async (request, reply) => {
+      const { courseId } = request.params as { courseId: string };
+      let userId: string | null = null;
+
+      try {
+        const authHeader = request.headers.authorization;
+        let token: string | undefined;
+        if (authHeader && authHeader.startsWith('Bearer ')) {
+          token = authHeader.substring(7);
+        } else if (request.cookies && request.cookies.token) {
+          token = request.cookies.token;
+        }
+        if (token) {
+          const decoded = request.server.jwt.verify<{ id: string }>(token);
+          if (decoded && decoded.id) {
+            userId = decoded.id;
+          }
+        }
+      } catch (_) {
+        // Guest user or token missing/invalid
+      }
+
+      const course = await resolveCourse(courseId);
+      if (!course) {
+        return reply.status(404).send({ error: 'Course not found' });
+      }
+
+      const roadmap = course.id !== 'course_default'
+        ? await prisma.roadmap.findFirst({
+            where: { courseId: course.id },
+            include: { nodes: { orderBy: { order: 'asc' } } },
+          })
+        : null;
+
+      const roadmapId = roadmap?.id || 'roadmap_default';
+
+      let userRoadmap = (userId && roadmap)
+        ? await prisma.userRoadmap.findUnique({
+            where: {
+              userId_roadmapId: {
+                userId,
+                roadmapId: roadmap.id,
+              },
+            },
+            include: {
+              nodeProgress: true,
+            },
+          })
+        : null;
+
+      if (!userRoadmap) {
+        const nodes = roadmap?.nodes || [];
+        const nodesProgress = nodes.map((n: any, idx: number) => ({
+          nodeId: n.id,
+          userId: userId || 'guest',
+          status: idx === 0 ? 'AVAILABLE' : 'LOCKED',
+          score: null,
+          stars: 0,
+          attempts: 0,
+          completedAt: null,
+        }));
+
+        const result = {
+          roadmapId,
+          status: 'IN_PROGRESS',
+          currentOrder: 1,
+          nodesProgress,
+        };
+
+        return { userRoadmap: result, progress: result };
+      }
+
+      const result = {
+        roadmapId: userRoadmap.roadmapId,
+        status: userRoadmap.status,
+        currentOrder: userRoadmap.currentOrder,
+        nodesProgress: userRoadmap.nodeProgress.map((np) => ({
+          nodeId: np.nodeId,
+          userId: np.userId,
+          status: np.status,
+          score: np.score,
+          stars: np.stars,
+          attempts: np.attempts,
+          completedAt: np.completedAt,
+        })),
+      };
+
+      return { userRoadmap: result, progress: result };
+    }
+  );
+
+  // POST /:courseId/roadmap (Batch save/update roadmap)
+  fastify.post(
+    '/:courseId/roadmap',
+    {
+      preHandler: [requireRoles('ADMIN', 'SUPER_WRITER')],
+      schema: {
+        tags: ['Roadmap'],
+        summary: 'Batch save or update course roadmap & nodes',
+        params: {
+          type: 'object',
+          required: ['courseId'],
+          properties: { courseId: { type: 'string' } },
+        },
+      },
+    },
+    async (request, reply) => {
+      const { courseId } = request.params as { courseId: string };
+      const body = request.body as any;
+
+      const course = await prisma.course.findUnique({
+        where: { id: courseId },
+      });
+      if (!course) {
+        return reply.status(404).send({ error: 'Course not found' });
+      }
+
+      const roadmap = await prisma.roadmap.upsert({
+        where: { courseId },
+        create: {
+          courseId,
+          title: body.title || 'مسیر آموزشی دوره',
+          description: body.description,
+          isPublished: body.isPublished ?? true,
+          canvasConfig: body.canvasConfig,
+        },
+        update: {
+          title: body.title,
+          description: body.description,
+          isPublished: body.isPublished,
+          canvasConfig: body.canvasConfig,
+        },
+      });
+
+      if (Array.isArray(body.nodes)) {
+        await prisma.roadmapNode.deleteMany({
+          where: { roadmapId: roadmap.id },
+        });
+
+        for (let i = 0; i < body.nodes.length; i++) {
+          const n = body.nodes[i];
+          await prisma.roadmapNode.create({
+            data: {
+              roadmapId: roadmap.id,
+              title: n.title,
+              description: n.description,
+              type: n.type || 'VIDEO_LESSON',
+              order: n.order ?? i + 1,
+              positionX: n.positionX ?? 200,
+              positionY: n.positionY ?? (i + 1) * 150,
+              xpReward: n.xpReward ?? 50,
+              gemsReward: n.gemsReward ?? 5,
+              isRequired: n.isRequired ?? true,
+              unlockType: n.unlockType ?? 'PREVIOUS_COMPLETED',
+              unlockScore: n.unlockScore,
+              chapterId: n.chapterId,
+              lessonId: n.lessonId,
+              examId: n.examId,
+              config: n.config,
+            },
+          });
+        }
+      }
+
+      const updated = await prisma.roadmap.findUnique({
+        where: { id: roadmap.id },
+        include: { nodes: { orderBy: { order: 'asc' } } },
+      });
+
+      return { course, roadmap: updated };
+    }
+  );
+
+  // POST /:courseId/roadmap/auto-generate
+  fastify.post(
+    '/:courseId/roadmap/auto-generate',
+    {
+      preHandler: [requireRoles('ADMIN', 'SUPER_WRITER')],
+      schema: {
+        tags: ['Roadmap'],
+        summary: 'Auto-generate Duolingo-style roadmap graph from curriculum',
+        params: {
+          type: 'object',
+          required: ['courseId'],
+          properties: { courseId: { type: 'string' } },
+        },
+      },
+    },
+    async (request, reply) => {
+      const { courseId } = request.params as { courseId: string };
+      const course = await prisma.course.findUnique({
+        where: { id: courseId },
+        include: {
+          product: true,
+          chapters: {
+            orderBy: { order: 'asc' },
+            include: {
+              lessons: { orderBy: { order: 'asc' } },
+            },
+          },
+          exams: true,
+        },
+      });
+
+      if (!course) {
+        return reply.status(404).send({ error: 'Course not found' });
+      }
+
+      const roadmap = await prisma.roadmap.upsert({
+        where: { courseId },
+        create: {
+          courseId,
+          title: `نقشه راه خودکار ${course.product.title}`,
+          isPublished: true,
+          canvasConfig: { zoom: 1.0, centerX: 250, centerY: 300 },
+        },
+        update: {
+          title: `نقشه راه خودکار ${course.product.title}`,
+        },
+      });
+
+      await prisma.roadmapNode.deleteMany({
+        where: { roadmapId: roadmap.id },
+      });
+
+      const nodesToCreate: any[] = [];
+      let currentOrder = 1;
+      let posY = 100;
+
+      for (const chapter of course.chapters) {
+        for (const lesson of chapter.lessons) {
+          const posX = 160 + (currentOrder % 2 === 0 ? 80 : -40);
+          nodesToCreate.push({
+            roadmapId: roadmap.id,
+            chapterId: chapter.id,
+            lessonId: lesson.id,
+            title: lesson.title,
+            type: 'VIDEO_LESSON',
+            order: currentOrder++,
+            positionX: posX,
+            positionY: posY,
+            xpReward: 50,
+            gemsReward: 5,
+            isRequired: true,
+            unlockType: 'PREVIOUS_COMPLETED',
+          });
+          posY += 140;
+        }
+
+        const posX = 200;
+        nodesToCreate.push({
+          roadmapId: roadmap.id,
+          chapterId: chapter.id,
+          title: `ارزیابی و چالش فصل ${chapter.title}`,
+          type: 'BOSS_BATTLE',
+          order: currentOrder++,
+          positionX: posX,
+          positionY: posY,
+          xpReward: 200,
+          gemsReward: 25,
+          isRequired: true,
+          unlockType: 'PREVIOUS_COMPLETED',
+        });
+        posY += 160;
+      }
+
+      for (const nodeData of nodesToCreate) {
+        await prisma.roadmapNode.create({ data: nodeData });
+      }
+
+      const updated = await prisma.roadmap.findUnique({
+        where: { id: roadmap.id },
+        include: { nodes: { orderBy: { order: 'asc' } } },
+      });
+
+      return { course, roadmap: updated };
+    }
+  );
+
+  // POST /:courseId/roadmap/publish
+  fastify.post(
+    '/:courseId/roadmap/publish',
+    {
+      preHandler: [requireRoles('ADMIN', 'SUPER_WRITER')],
+      schema: {
+        tags: ['Roadmap'],
+        summary: 'Publish or unpublish roadmap for students',
+        params: {
+          type: 'object',
+          required: ['courseId'],
+          properties: { courseId: { type: 'string' } },
+        },
+        body: {
+          type: 'object',
+          required: ['isPublished'],
+          properties: { isPublished: { type: 'boolean' } },
+        },
+      },
+    },
+    async (request, reply) => {
+      const { courseId } = request.params as { courseId: string };
+      const { isPublished } = request.body as { isPublished: boolean };
+
+      const roadmap = await prisma.roadmap.update({
+        where: { courseId },
+        data: { isPublished },
+      });
+
+      return { success: true, isPublished: roadmap.isPublished };
+    }
+  );
+
+  // PUT /:courseId/roadmap/nodes/:nodeId
+  fastify.put(
+    '/:courseId/roadmap/nodes/:nodeId',
+    {
+      preHandler: [requireRoles('ADMIN', 'SUPER_WRITER')],
+      schema: {
+        tags: ['Roadmap'],
+        summary: 'Update single roadmap node metadata and coordinates',
+        params: {
+          type: 'object',
+          required: ['courseId', 'nodeId'],
+          properties: {
+            courseId: { type: 'string' },
+            nodeId: { type: 'string' },
+          },
+        },
+      },
+    },
+    async (request, reply) => {
+      const { nodeId } = request.params as { courseId: string; nodeId: string };
+      const body = request.body as any;
+
+      const node = await prisma.roadmapNode.update({
+        where: { id: nodeId },
+        data: {
+          ...(body.title !== undefined && { title: body.title }),
+          ...(body.description !== undefined && { description: body.description }),
+          ...(body.type !== undefined && { type: body.type }),
+          ...(body.order !== undefined && { order: body.order }),
+          ...(body.positionX !== undefined && { positionX: body.positionX }),
+          ...(body.positionY !== undefined && { positionY: body.positionY }),
+          ...(body.xpReward !== undefined && { xpReward: body.xpReward }),
+          ...(body.gemsReward !== undefined && { gemsReward: body.gemsReward }),
+          ...(body.isRequired !== undefined && { isRequired: body.isRequired }),
+          ...(body.unlockType !== undefined && { unlockType: body.unlockType }),
+          ...(body.unlockScore !== undefined && { unlockScore: body.unlockScore }),
+          ...(body.requiredNodeId !== undefined && { requiredNodeId: body.requiredNodeId }),
+          ...(body.config !== undefined && { config: body.config }),
+        },
+      });
+
+      return { node };
+    }
+  );
+
+  // DELETE /:courseId/roadmap/nodes/:nodeId
+  fastify.delete(
+    '/:courseId/roadmap/nodes/:nodeId',
+    {
+      preHandler: [requireRoles('ADMIN', 'SUPER_WRITER')],
+      schema: {
+        tags: ['Roadmap'],
+        summary: 'Delete single roadmap node',
+        params: {
+          type: 'object',
+          required: ['courseId', 'nodeId'],
+          properties: {
+            courseId: { type: 'string' },
+            nodeId: { type: 'string' },
+          },
+        },
+      },
+    },
+    async (request, reply) => {
+      const { nodeId } = request.params as { courseId: string; nodeId: string };
+
+      await prisma.roadmapNode.delete({
+        where: { id: nodeId },
+      });
+
+      return { success: true };
+    }
+  );
 };

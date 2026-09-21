@@ -198,7 +198,7 @@ class ExamResult {
   final int examId;
 
   /// The identifier of the student.
-  final int studentId;
+  final dynamic studentId;
 
   /// The score of the exam.
   final double score;

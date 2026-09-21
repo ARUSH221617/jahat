@@ -1,0 +1,582 @@
+import 'dart:async';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:jahat/models/chat/chat_message_model.dart';
+import 'package:jahat/models/chat/chat_room_model.dart';
+import 'package:jahat/provider/chat_provider.dart';
+import 'package:jahat/services/chat_realtime_service.dart';
+import 'package:jahat/services/database/chat_dao.dart';
+import 'package:jahat/widgets/chat/telegram_waveform_widget.dart';
+// ignore: depend_on_referenced_packages
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  sqfliteFfiInit();
+
+  group('Phase 5 - Telegram-Style Chat Models & Serialization', () {
+    test('ChatMessage voice message creation with duration and waveforms', () {
+      final samples = [0.2, 0.5, 0.8, 0.9, 0.4, 0.1, 0.7];
+      final voiceMsg = ChatMessage(
+        id: 'msg_v1',
+        roomId: 'room_1',
+        senderId: 'user_a',
+        senderName: 'علی رضایی',
+        type: MessageType.voice,
+        content: 'پیام صوتی',
+        audioDurationSec: 75,
+        waveformSamples: samples,
+        status: MessageDeliveryStatus.sent,
+        createdAt: DateTime(2025, 3, 1, 12, 0),
+      );
+
+      expect(voiceMsg.isMedia, isTrue);
+      expect(voiceMsg.type, equals(MessageType.voice));
+      expect(voiceMsg.formattedDuration, equals('01:15'));
+      expect(voiceMsg.waveformSamples, equals(samples));
+
+      final json = voiceMsg.toJson();
+      expect(json['id'], equals('msg_v1'));
+      expect(json['type'], equals('VOICE'));
+      expect(json['audioDurationSec'], equals(75));
+      expect(json['waveformSamples'], equals(samples));
+      expect(json['status'], equals('SENT'));
+
+      final restored = ChatMessage.fromJson(json);
+      expect(restored.id, equals('msg_v1'));
+      expect(restored.type, equals(MessageType.voice));
+      expect(restored.audioDurationSec, equals(75));
+      expect(restored.waveformSamples, equals(samples));
+      expect(restored.formattedDuration, equals('01:15'));
+    });
+
+    test('ChatMessage document and image media formatting helpers', () {
+      final docMsg = ChatMessage(
+        id: 'msg_d1',
+        roomId: 'room_1',
+        senderId: 'user_b',
+        senderName: 'مدرس فیزیک',
+        type: MessageType.document,
+        content: 'جزوه فصل دوم.pdf',
+        fileName: 'جزوه فصل دوم.pdf',
+        mediaUrl: 'https://jahat.ir/files/ch2.pdf',
+        fileSizeBytes: 2048 * 1024, // 2 MB
+        createdAt: DateTime.now(),
+      );
+
+      expect(docMsg.isMedia, isTrue);
+      expect(docMsg.fileName, equals('جزوه فصل دوم.pdf'));
+      expect(docMsg.fileExtension, equals('pdf'));
+      expect(docMsg.formattedFileSize, equals('2.0 MB'));
+
+      final smallDoc = docMsg.copyWith(fileSizeBytes: 512 * 1024);
+      expect(smallDoc.formattedFileSize, equals('512.0 KB'));
+
+      final tinyDoc = docMsg.copyWith(fileSizeBytes: 300);
+      expect(tinyDoc.formattedFileSize, equals('300 B'));
+    });
+
+    test('ChatMessage reply-to metadata and JSON roundtrip', () {
+      final parentMsg = ChatMessage(
+        id: 'parent_msg_10',
+        roomId: 'room_1',
+        senderId: 'user_c',
+        senderName: 'سارا',
+        content: 'آیا سوال ۳ آزمون نهایی حذفی دارد؟',
+        createdAt: DateTime.now(),
+      );
+
+      final replyMsg = ChatMessage(
+        id: 'reply_msg_11',
+        roomId: 'room_1',
+        senderId: 'me',
+        senderName: 'من',
+        isFromMe: true,
+        content: 'خیر، سوال ۳ جزو بودجه‌بندی است.',
+        replyToMessageId: parentMsg.id,
+        replyToMessageSnippet: parentMsg.content,
+        createdAt: DateTime.now(),
+      );
+
+      expect(replyMsg.replyToMessageId, equals('parent_msg_10'));
+      expect(replyMsg.replyToMessageSnippet, contains('آیا سوال ۳ آزمون'));
+
+      final json = replyMsg.toJson();
+      final restored = ChatMessage.fromJson(json);
+
+      expect(restored.replyToMessageId, equals('parent_msg_10'));
+      expect(restored.replyToMessageSnippet, equals(replyMsg.replyToMessageSnippet));
+      expect(restored.isFromMe, isTrue);
+    });
+
+    test('ChatRoom model creation, type parsing, and copyWith', () {
+      final room = ChatRoom(
+        id: 'r_group_math',
+        title: 'کلاس هندسه ۱',
+        subtitle: 'تکلیف هفتگی درج شد',
+        type: ChatRoomType.group,
+        unreadCount: 4,
+        isOnline: true,
+        updatedAt: DateTime(2025, 3, 1, 14, 0),
+      );
+
+      expect(room.type, equals(ChatRoomType.group));
+      expect(room.unreadCount, equals(4));
+
+      final updated = room.copyWith(
+        unreadCount: 0,
+        isOnline: false,
+        title: 'کلاس هندسه پیشرفته',
+      );
+
+      expect(updated.unreadCount, equals(0));
+      expect(updated.isOnline, isFalse);
+      expect(updated.title, equals('کلاس هندسه پیشرفته'));
+      expect(updated.id, equals('r_group_math'));
+
+      expect(ChatRoomType.fromString('GROUP'), equals(ChatRoomType.group));
+      expect(ChatRoomType.fromString('direct'), equals(ChatRoomType.direct));
+      expect(ChatRoomType.fromString('CHANNEL'), equals(ChatRoomType.channel));
+      expect(ChatRoomType.fromString('support'), equals(ChatRoomType.support));
+      expect(ChatRoomType.fromString('invalid'), equals(ChatRoomType.direct));
+    });
+  });
+
+  group('Phase 5 - ChatDao SQLite Storage & Retrieval', () {
+    late Database db;
+    late ChatDao chatDao;
+
+    setUp(() async {
+      db = await databaseFactoryFfi.openDatabase(inMemoryDatabasePath);
+      await ChatDao.createTables(db);
+      chatDao = ChatDao(db);
+    });
+
+    tearDown(() async {
+      await db.close();
+    });
+
+    test('saveRooms and getRooms retrieves cached rooms ordered by update time', () async {
+      final rooms = [
+        ChatRoom(
+          id: 'room_older',
+          title: 'اتاق قدیمی',
+          type: ChatRoomType.direct,
+          updatedAt: DateTime.now().subtract(const Duration(hours: 2)),
+        ),
+        ChatRoom(
+          id: 'room_newer',
+          title: 'اتاق جدید',
+          type: ChatRoomType.group,
+          unreadCount: 2,
+          isOnline: true,
+          updatedAt: DateTime.now(),
+        ),
+      ];
+
+      await chatDao.saveRooms(rooms);
+
+      final retrieved = await chatDao.getRooms();
+      expect(retrieved.length, equals(2));
+      expect(retrieved.first.id, equals('room_newer'));
+      expect(retrieved.first.isOnline, isTrue);
+      expect(retrieved.first.unreadCount, equals(2));
+
+      final singleRoom = await chatDao.getRoom('room_older');
+      expect(singleRoom, isNotNull);
+      expect(singleRoom!.title, equals('اتاق قدیمی'));
+      expect(singleRoom.type, equals(ChatRoomType.direct));
+    });
+
+    test('saveMessage and getMessages persists full media attributes and waveforms', () async {
+      final samples = [0.1, 0.4, 0.8, 0.3];
+      final voiceMsg = ChatMessage(
+        id: 'm_voice_100',
+        roomId: 'room_test',
+        senderId: 'u_1',
+        senderName: 'محمد',
+        type: MessageType.voice,
+        content: 'ویس ضبط شده',
+        audioDurationSec: 45,
+        waveformSamples: samples,
+        status: MessageDeliveryStatus.delivered,
+        createdAt: DateTime.now().subtract(const Duration(minutes: 5)),
+      );
+
+      final docMsg = ChatMessage(
+        id: 'm_doc_101',
+        roomId: 'room_test',
+        senderId: 'u_2',
+        senderName: 'استاد',
+        type: MessageType.document,
+        content: 'جزوه ریاضی',
+        mediaUrl: 'https://test.com/math.pdf',
+        fileSizeBytes: 1048576,
+        status: MessageDeliveryStatus.delivered,
+        createdAt: DateTime.now(),
+      );
+
+      await chatDao.saveMessages([voiceMsg, docMsg]);
+
+      final messages = await chatDao.getMessages('room_test');
+      expect(messages.length, equals(2));
+
+      final retrievedVoice = messages.firstWhere((m) => m.id == 'm_voice_100');
+      expect(retrievedVoice.type, equals(MessageType.voice));
+      expect(retrievedVoice.audioDurationSec, equals(45));
+      expect(retrievedVoice.waveformSamples, equals(samples));
+
+      final retrievedDoc = messages.firstWhere((m) => m.id == 'm_doc_101');
+      expect(retrievedDoc.type, equals(MessageType.document));
+      expect(retrievedDoc.mediaUrl, equals('https://test.com/math.pdf'));
+      expect(retrievedDoc.fileSizeBytes, equals(1048576));
+    });
+
+    test('markAsDelivered and markAsRead updates message status', () async {
+      final msg = ChatMessage(
+        id: 'm_status_1',
+        roomId: 'room_status',
+        senderId: 'me',
+        senderName: 'من',
+        isFromMe: true,
+        content: 'سلام استاد',
+        status: MessageDeliveryStatus.sent,
+        createdAt: DateTime.now(),
+      );
+
+      await chatDao.saveMessage(msg);
+
+      await chatDao.markAsDelivered('m_status_1');
+      var updated = await chatDao.getMessage('m_status_1');
+      expect(updated!.status, equals(MessageDeliveryStatus.delivered));
+
+      await chatDao.markAsRead('m_status_1');
+      updated = await chatDao.getMessage('m_status_1');
+      expect(updated!.status, equals(MessageDeliveryStatus.read));
+    });
+
+    test('markRoomMessagesAsRead clears unread count and marks incoming messages read', () async {
+      final room = ChatRoom(
+        id: 'room_unread_test',
+        title: 'گروه تست',
+        type: ChatRoomType.group,
+        unreadCount: 5,
+        updatedAt: DateTime.now(),
+      );
+      await chatDao.saveRoom(room);
+
+      final msg1 = ChatMessage(
+        id: 'in_1',
+        roomId: 'room_unread_test',
+        senderId: 'other',
+        senderName: 'کاربر ۲',
+        isFromMe: false,
+        content: 'پیام دریافت شده ۱',
+        status: MessageDeliveryStatus.delivered,
+        createdAt: DateTime.now().subtract(const Duration(minutes: 2)),
+      );
+      final msg2 = ChatMessage(
+        id: 'out_2',
+        roomId: 'room_unread_test',
+        senderId: 'me',
+        senderName: 'من',
+        isFromMe: true,
+        content: 'پاسخ من',
+        status: MessageDeliveryStatus.sent,
+        createdAt: DateTime.now(),
+      );
+
+      await chatDao.saveMessages([msg1, msg2]);
+
+      await chatDao.markRoomMessagesAsRead('room_unread_test');
+
+      final updatedRoom = await chatDao.getRoom('room_unread_test');
+      expect(updatedRoom!.unreadCount, equals(0));
+
+      final updatedInMsg = await chatDao.getMessage('in_1');
+      expect(updatedInMsg!.status, equals(MessageDeliveryStatus.read));
+
+      final updatedOutMsg = await chatDao.getMessage('out_2');
+      expect(updatedOutMsg!.status, equals(MessageDeliveryStatus.sent));
+    });
+
+    test('syncPendingMessages flushes offline pending messages to sent', () async {
+      final p1 = ChatMessage(
+        id: 'p_1',
+        roomId: 'room_pending',
+        senderId: 'me',
+        senderName: 'من',
+        isFromMe: true,
+        content: 'پیام آفلاین ۱',
+        status: MessageDeliveryStatus.pending,
+        createdAt: DateTime.now().subtract(const Duration(minutes: 10)),
+      );
+      final p2 = ChatMessage(
+        id: 'p_2',
+        roomId: 'room_pending',
+        senderId: 'me',
+        senderName: 'من',
+        isFromMe: true,
+        content: 'پیام آفلاین ۲',
+        status: MessageDeliveryStatus.pending,
+        createdAt: DateTime.now().subtract(const Duration(minutes: 5)),
+      );
+
+      await chatDao.saveMessages([p1, p2]);
+
+      final pendingsBefore = await chatDao.getPendingMessages();
+      expect(pendingsBefore.length, equals(2));
+
+      await chatDao.syncPendingMessages();
+
+      final pendingsAfter = await chatDao.getPendingMessages();
+      expect(pendingsAfter.isEmpty, isTrue);
+
+      final syncdP1 = await chatDao.getMessage('p_1');
+      expect(syncdP1!.status, equals(MessageDeliveryStatus.sent));
+    });
+  });
+
+  group('Phase 5 - Chat Provider Category Filtering & State', () {
+    test('ChatCategory string parsing and Persian labels', () {
+      expect(ChatCategory.fromString('GROUP'), equals(ChatCategory.group));
+      expect(ChatCategory.fromString('direct'), equals(ChatCategory.direct));
+      expect(ChatCategory.fromString('SUPPORT'), equals(ChatCategory.support));
+      expect(ChatCategory.fromString('channel'), equals(ChatCategory.channel));
+      expect(ChatCategory.fromString('AI'), equals(ChatCategory.ai));
+      expect(ChatCategory.fromString('all'), equals(ChatCategory.all));
+
+      expect(ChatCategory.group.labelFa, equals('گروه کلاسی'));
+      expect(ChatCategory.direct.labelFa, equals('چت استاد'));
+      expect(ChatCategory.support.labelFa, equals('پشتیبانی'));
+      expect(ChatCategory.ai.labelFa, equals('دستیار AI'));
+    });
+
+    test('ChatState.filteredRooms accurately filters by category tabs', () {
+      final rooms = [
+        ChatRoom(
+          id: 'r_group',
+          title: 'گروه ریاضی',
+          type: ChatRoomType.group,
+          updatedAt: DateTime.now(),
+        ),
+        ChatRoom(
+          id: 'r_tutor',
+          title: 'استاد فیزیک',
+          type: ChatRoomType.direct,
+          updatedAt: DateTime.now(),
+        ),
+        ChatRoom(
+          id: 'r_channel',
+          title: 'کانال آزمون',
+          type: ChatRoomType.channel,
+          updatedAt: DateTime.now(),
+        ),
+        ChatRoom(
+          id: 'r_support',
+          title: 'پشتیبانی فنی',
+          type: ChatRoomType.support,
+          updatedAt: DateTime.now(),
+        ),
+        ChatRoom(
+          id: 'room_ai_assistant',
+          title: 'جهت‌یار هوش مصنوعی AI',
+          type: ChatRoomType.direct,
+          updatedAt: DateTime.now(),
+        ),
+      ];
+
+      final stateAll = ChatState(rooms: rooms, selectedCategory: ChatCategory.all);
+      expect(stateAll.filteredRooms.length, equals(5));
+
+      final stateGroup = ChatState(rooms: rooms, selectedCategory: ChatCategory.group);
+      expect(stateGroup.filteredRooms.length, equals(1));
+      expect(stateGroup.filteredRooms.first.id, equals('r_group'));
+
+      final stateDirect = ChatState(rooms: rooms, selectedCategory: ChatCategory.direct);
+      expect(stateDirect.filteredRooms.length, equals(1));
+      expect(stateDirect.filteredRooms.first.id, equals('r_tutor'));
+
+      final stateChannel = ChatState(rooms: rooms, selectedCategory: ChatCategory.channel);
+      expect(stateChannel.filteredRooms.length, equals(1));
+      expect(stateChannel.filteredRooms.first.id, equals('r_channel'));
+
+      final stateSupport = ChatState(rooms: rooms, selectedCategory: ChatCategory.support);
+      expect(stateSupport.filteredRooms.length, equals(1));
+      expect(stateSupport.filteredRooms.first.id, equals('r_support'));
+
+      final stateAi = ChatState(rooms: rooms, selectedCategory: ChatCategory.ai);
+      expect(stateAi.filteredRooms.length, equals(1));
+      expect(stateAi.filteredRooms.first.id, equals('room_ai_assistant'));
+    });
+
+    test('ChatAttachment models and size formatting', () {
+      const attach = ChatAttachment(
+        path: '/storage/voice_rec.m4a',
+        name: 'voice_rec.m4a',
+        type: MessageType.voice,
+        sizeBytes: 153600, // 150 KB
+        durationSec: 18,
+      );
+
+      expect(attach.filePath, equals('/storage/voice_rec.m4a'));
+      expect(attach.fileName, equals('voice_rec.m4a'));
+      expect(attach.durationSec, equals(18));
+      expect(attach.formattedSize, equals('150.0 KB'));
+    });
+  });
+
+  group('Phase 5 - ChatRealtimeService & Real-Time Ingestion', () {
+    late ChatRealtimeService realtimeService;
+
+    setUp(() {
+      realtimeService = ChatRealtimeService();
+      realtimeService.connect(userId: 'test_user_me');
+    });
+
+    tearDown(() {
+      realtimeService.dispose();
+    });
+
+    test('Incoming message stream emits parsed ChatMessage event', () async {
+      final completer = Completer<ChatMessage>();
+      final sub = realtimeService.onMessageReceived.listen((msg) {
+        if (!completer.isCompleted) completer.complete(msg);
+      });
+
+      realtimeService.simulateIncomingMessage(
+        roomId: 'room_rt_1',
+        senderId: 'user_x',
+        senderName: 'رضا',
+        content: 'سلام، فایل صوتی رو دریافت کردید؟',
+        type: MessageType.voice,
+        audioDurationSec: 22,
+        waveformSamples: [0.3, 0.6, 0.9, 0.4],
+      );
+
+      final msg = await completer.future.timeout(const Duration(seconds: 10));
+      expect(msg.roomId, equals('room_rt_1'));
+      expect(msg.senderName, equals('رضا'));
+      expect(msg.type, equals(MessageType.voice));
+      expect(msg.audioDurationSec, equals(22));
+      expect(msg.waveformSamples, isNotEmpty);
+
+      await sub.cancel();
+    });
+
+    test('Incoming typing event emits typing state for room', () async {
+      final completer = Completer<ChatTypingEvent>();
+      final sub = realtimeService.onTypingChanged.listen((event) {
+        if (!completer.isCompleted) completer.complete(event);
+      });
+
+      realtimeService.simulateTyping(
+        roomId: 'room_rt_2',
+        userId: 'user_y',
+        userName: 'مریم',
+        isTyping: true,
+      );
+
+      final event = await completer.future.timeout(const Duration(seconds: 10));
+      expect(event.roomId, equals('room_rt_2'));
+      expect(event.userId, equals('user_y'));
+      expect(event.userName, equals('مریم'));
+      expect(event.isTyping, isTrue);
+
+      await sub.cancel();
+    });
+
+    test('Incoming delivery receipt emits receipt event', () async {
+      final completer = Completer<ChatDeliveryReceipt>();
+      final sub = realtimeService.onReceiptReceived.listen((receipt) {
+        if (!completer.isCompleted) completer.complete(receipt);
+      });
+
+      realtimeService.simulateDeliveryReceipt(
+        messageId: 'msg_receipt_99',
+        roomId: 'room_rt_3',
+        status: MessageDeliveryStatus.read,
+      );
+
+      final receipt = await completer.future.timeout(const Duration(seconds: 10));
+      expect(receipt.messageId, equals('msg_receipt_99'));
+      expect(receipt.roomId, equals('room_rt_3'));
+      expect(receipt.status, equals(MessageDeliveryStatus.read));
+
+      await sub.cancel();
+    });
+
+    test('handleIncomingEvent correctly parses SSE JSON payloads', () async {
+      final completer = Completer<ChatMessage>();
+      final sub = realtimeService.onMessageReceived.listen((msg) {
+        if (!completer.isCompleted) completer.complete(msg);
+      });
+
+      realtimeService.handleIncomingEvent({
+        'type': 'chat.message',
+        'data': {
+          'id': 'json_msg_1',
+          'roomId': 'room_json',
+          'senderId': 'sender_1',
+          'senderName': 'مدیر سامانه',
+          'content': 'لینک کلاس آنلاین قرار گرفت',
+          'type': 'TEXT',
+          'status': 'SENT',
+          'createdAt': DateTime.now().toIso8601String(),
+        },
+      });
+
+      final msg = await completer.future.timeout(const Duration(seconds: 10));
+      expect(msg.id, equals('json_msg_1'));
+      expect(msg.content, equals('لینک کلاس آنلاین قرار گرفت'));
+      expect(msg.senderName, equals('مدیر سامانه'));
+
+      await sub.cancel();
+    });
+  });
+
+  group('Phase 5 - TelegramWaveformWidget & Voice Player', () {
+    testWidgets('TelegramWaveformWidget renders play button, duration and waveform', (tester) async {
+      double lastSeek = 0.0;
+      bool playToggled = false;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 280,
+                child: TelegramWaveformWidget(
+                  samples: const [0.2, 0.4, 0.8, 1.0, 0.6, 0.3, 0.5],
+                  duration: '00:42',
+                  progress: 0.35,
+                  isPlaying: false,
+                  isFromMe: true,
+                  onPlayPause: () {
+                    playToggled = true;
+                  },
+                  onSeek: (val) {
+                    lastSeek = val;
+                  },
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(find.byType(TelegramWaveformWidget), findsOneWidget);
+      expect(find.text('00:42'), findsOneWidget);
+      expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
+
+      await tester.tap(find.byIcon(Icons.play_arrow_rounded));
+      await tester.pump();
+      expect(playToggled, isTrue);
+
+      // Tap waveform area to seek
+      await tester.tap(find.byType(CustomPaint).first);
+      await tester.pump();
+      expect(lastSeek, isNotNull);
+    });
+  });
+}

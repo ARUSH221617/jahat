@@ -113,7 +113,7 @@ class _TemplateState extends ConsumerState<Template>
 
   late AnimationController _templateFadeController;
   late Animation<double> _templateFadeAnimation;
-  int _selectedIndex = 2;
+  int _selectedIndex = 0;
   bool _isProfileExpanded = false;
 
   @override
@@ -167,9 +167,7 @@ class _TemplateState extends ConsumerState<Template>
 
   int _mapRouteToIndex(String? route) {
     if (route == null) {
-      return bottomNavigationItems
-          .indexWhere((item) => item.routePath == '/apps')
-          .clamp(0, bottomNavigationItems.length - 1);
+      return 0;
     }
 
     // First check if current route is a direct child route
@@ -200,7 +198,7 @@ class _TemplateState extends ConsumerState<Template>
           userState,
           isCompact,
         );
-        final Widget logoWidget = _buildLeadingSection();
+        final Widget logoWidget = _buildLeadingSection(isCompact);
 
         return Scaffold(
           key: _scaffoldKey,
@@ -265,7 +263,7 @@ class _TemplateState extends ConsumerState<Template>
     );
   }
 
-  Widget _buildLeadingSection() {
+  Widget _buildLeadingSection(bool isCompact) {
     final colorScheme = Theme.of(context).colorScheme;
     if (widget.showBackButton) {
       return IconButton(
@@ -300,19 +298,11 @@ class _TemplateState extends ConsumerState<Template>
 
     return Hero(
       tag: 'app_logo',
-      child: Container(
-        width: 45,
-        height: 45,
-        // padding: const EdgeInsets.all(8),
-        decoration: BoxDecoration(
-          color: colorScheme.surface,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Image.asset(
-          'assets/images/logo.png',
-          fit: BoxFit.contain,
-          semanticLabel: 'لوگوی اپلیکیشن ALC',
-        ),
+      child: Image.asset(
+        'assets/images/logo.png',
+        height: isCompact ? 32 : 38,
+        fit: BoxFit.contain,
+        semanticLabel: 'لوگوی موسسه آموزشی جهت',
       ),
     );
   }

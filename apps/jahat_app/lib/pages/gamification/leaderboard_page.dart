@@ -1,87 +1,53 @@
 import 'package:flutter/material.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:jahat/config/theme/app_colors.dart';
+import 'package:jahat/models/gamification/gamification_model.dart';
+import 'package:jahat/provider/gamification_provider.dart';
+import 'package:jahat/widgets/gamification/gamification_header.dart';
 import 'package:jahat/widgets/template.dart';
 
-class LeaderboardUser {
-  final int rank;
-  final String name;
-  final String avatarUrl;
-  final int xp;
-  final int streak;
-  final bool isMe;
-
-  const LeaderboardUser({
-    required this.rank,
-    required this.name,
-    required this.avatarUrl,
-    required this.xp,
-    required this.streak,
-    this.isMe = false,
-  });
-}
+/// Legacy alias for backward compatibility.
+typedef LeaderboardUser = LeaderboardEntry;
 
 /// Student Leaderboard Page with podium and rankings.
-class LeaderboardPage extends StatefulWidget {
+class LeaderboardPage extends ConsumerStatefulWidget {
   const LeaderboardPage({super.key});
 
   @override
-  State<LeaderboardPage> createState() => _LeaderboardPageState();
+  ConsumerState<LeaderboardPage> createState() => _LeaderboardPageState();
 }
 
-class _LeaderboardPageState extends State<LeaderboardPage>
+class _LeaderboardPageState extends ConsumerState<LeaderboardPage>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
-
-  final List<LeaderboardUser> _mockUsers = const [
-    LeaderboardUser(
-      rank: 1,
-      name: 'آرمان نوری',
-      avatarUrl: '',
-      xp: 2840,
-      streak: 24,
-    ),
-    LeaderboardUser(
-      rank: 2,
-      name: 'سارا رضایی',
-      avatarUrl: '',
-      xp: 2610,
-      streak: 18,
-    ),
-    LeaderboardUser(
-      rank: 3,
-      name: 'شما (علی محمدی)',
-      avatarUrl: '',
-      xp: 2450,
-      streak: 14,
-      isMe: true,
-    ),
-    LeaderboardUser(
-      rank: 4,
-      name: 'محمد مرادی',
-      avatarUrl: '',
-      xp: 2190,
-      streak: 9,
-    ),
-    LeaderboardUser(
-      rank: 5,
-      name: 'فاطمه احمدی',
-      avatarUrl: '',
-      xp: 1980,
-      streak: 12,
-    ),
-    LeaderboardUser(
-      rank: 6,
-      name: 'سینا پاشایی',
-      avatarUrl: '',
-      xp: 1850,
-      streak: 7,
-    ),
-  ];
+  List<LeaderboardEntry> _weeklyUsers = const [];
+  List<LeaderboardEntry> _allTimeUsers = const [];
+  bool _isLoading = false;
 
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
+    _tabController.addListener(() {
+      if (!_tabController.indexIsChanging) {
+        setState(() {});
+      }
+    });
+    _loadLeaderboards();
+  }
+
+  Future<void> _loadLeaderboards() async {
+    setState(() => _isLoading = true);
+    final notifier = ref.read(gamificationProvider.notifier);
+    final weekly = await notifier.fetchWeeklyLeaderboard();
+    final allTime = await notifier.fetchAllTimeLeaderboard();
+    if (mounted) {
+      setState(() {
+        _weeklyUsers = weekly;
+        _allTimeUsers = allTime;
+        _isLoading = false;
+      });
+    }
   }
 
   @override
@@ -93,6 +59,7 @@ class _LeaderboardPageState extends State<LeaderboardPage>
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final activeList = _tabController.index == 0 ? _weeklyUsers : _allTimeUsers;
 
     return Template(
       pageTitle: 'جدول برترین‌ها',
@@ -100,49 +67,69 @@ class _LeaderboardPageState extends State<LeaderboardPage>
       child: Scaffold(
         backgroundColor:
             isDark ? JahatColors.backgroundDark : JahatColors.background,
-        appBar: PreferredSize(
-          preferredSize: const Size.fromHeight(48),
-          child: Container(
-            color: isDark ? JahatColors.cardDark : JahatColors.card,
-            child: TabBar(
-              controller: _tabController,
-              labelStyle: const TextStyle(
-                fontFamily: 'IRANSans',
-                fontWeight: FontWeight.bold,
-              ),
-              labelColor: JahatColors.primary,
-              unselectedLabelColor: JahatColors.mutedForeground,
-              indicatorColor: JahatColors.primary,
-              tabs: const [
-                Tab(text: 'هفتگی'),
-                Tab(text: 'کل دوره'),
-              ],
-            ),
-          ),
-        ),
-        body: ListView(
-          physics: const BouncingScrollPhysics(),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        body: Column(
           children: [
-            // Top 3 Podium
-            _buildPodium(isDark),
-            const SizedBox(height: 24),
+            // Sticky Gamification Header
+            const GamificationHeader(),
 
-            // Ranking List
-            for (final user in _mockUsers) ...[
-              _buildRankingRow(user, isDark),
-              const SizedBox(height: 8),
-            ],
+            // Tab Bar
+            Container(
+              color: isDark ? JahatColors.cardDark : JahatColors.card,
+              child: TabBar(
+                controller: _tabController,
+                labelStyle: const TextStyle(
+                  fontFamily: 'IRANSans',
+                  fontWeight: FontWeight.bold,
+                ),
+                labelColor: JahatColors.primary,
+                unselectedLabelColor: JahatColors.mutedForeground,
+                indicatorColor: JahatColors.primary,
+                tabs: const [
+                  Tab(text: 'هفتگی'),
+                  Tab(text: 'کل دوره'),
+                ],
+              ),
+            ),
+
+            // Leaderboard content
+            Expanded(
+              child: _isLoading
+                  ? const Center(child: CircularProgressIndicator())
+                  : activeList.isEmpty
+                      ? const Center(
+                          child: Text(
+                            'اطلاعاتی یافت نشد',
+                            style: TextStyle(fontFamily: 'IRANSans'),
+                          ),
+                        )
+                      : ListView(
+                          physics: const BouncingScrollPhysics(),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 16, vertical: 16),
+                          children: [
+                            // Top 3 Podium
+                            if (activeList.length >= 3)
+                              _buildPodium(activeList, isDark),
+                            const SizedBox(height: 24),
+
+                            // Ranking List
+                            for (final user in activeList) ...[
+                              _buildRankingRow(user, isDark),
+                              const SizedBox(height: 8),
+                            ],
+                          ],
+                        ),
+            ),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildPodium(bool isDark) {
-    final first = _mockUsers[0];
-    final second = _mockUsers[1];
-    final third = _mockUsers[2];
+  Widget _buildPodium(List<LeaderboardEntry> users, bool isDark) {
+    final first = users[0];
+    final second = users[1];
+    final third = users[2];
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -166,7 +153,7 @@ class _LeaderboardPageState extends State<LeaderboardPage>
   }
 
   Widget _buildPodiumPillar(
-      LeaderboardUser user, int rank, Color crownColor, double height) {
+      LeaderboardEntry user, int rank, Color crownColor, double height) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -225,7 +212,7 @@ class _LeaderboardPageState extends State<LeaderboardPage>
     );
   }
 
-  Widget _buildRankingRow(LeaderboardUser user, bool isDark) {
+  Widget _buildRankingRow(LeaderboardEntry user, bool isDark) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(

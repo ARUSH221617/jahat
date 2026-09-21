@@ -4192,7 +4192,7 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
-                    type?: "course" | "post" | "product";
+                    type?: "course" | "post" | "product" | "learning" | "student";
                     /** @description Target entity ID */
                     connectId?: string;
                     status?: components["schemas"]["WorkflowActionStatus"];
@@ -4232,7 +4232,7 @@ export interface paths {
                 content: {
                     "application/json": {
                         /** @enum {string} */
-                        type: "course" | "post" | "product";
+                        type: "course" | "post" | "product" | "learning" | "student";
                         connectId: string;
                         /** @example توضیحات این بخش بسیار کامل بود. */
                         content: string;
@@ -5022,6 +5022,741 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/remedial/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get remedial learning dashboard
+         * @description Returns student mastery level, active AI intervention cards, and weakness heatmap.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Remedial dashboard data returned */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RemedialDashboardResponse"];
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/remedial/reassess": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Submit answers for topic mastery reassessment quiz
+         * @description Evaluates reassessment answers, updates student mastery score and level, and awards XP.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["RemedialReassessRequest"];
+                };
+            };
+            responses: {
+                /** @description Reassessment evaluated successfully */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RemedialReassessResponse"];
+                    };
+                };
+                /** @description Bad Request - Validation failure or malformed payload */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chat/rooms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List user chat rooms
+         * @description Returns all direct chats, study groups, support channels, and mentor conversations.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    type?: components["schemas"]["ChatRoomType"];
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description List of chat rooms */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            rooms: components["schemas"]["ChatRoomSummary"][];
+                        };
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chat/rooms/{roomId}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get message history for a chat room
+         * @description Returns chronological messages for the room with pagination support.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    limit?: number;
+                    before?: string;
+                };
+                header?: never;
+                path: {
+                    roomId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Chat messages returned */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ChatMessagesResponse"];
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Not Found - The requested resource was not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Send message to chat room
+         * @description Posts a new text, voice note, image, or file attachment to the specified chat room.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    roomId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SendChatMessageRequest"];
+                };
+            };
+            responses: {
+                /** @description Message sent successfully */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            message: components["schemas"]["ChatMessageItem"];
+                        };
+                    };
+                };
+                /** @description Bad Request - Validation failure or malformed payload */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Not Found - The requested resource was not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chat/messages/{messageId}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark chat message as read
+         * @description Updates read receipt status and acknowledges message delivery.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    messageId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Message marked as read */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MarkMessageReadResponse"];
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Not Found - The requested resource was not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/gamification/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get student gamification profile
+         * @description Returns student level, XP, daily streak, league tier, coins, and achievements.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Gamification profile data */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["GamificationProfileResponse"];
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/gamification/skill-tree/{courseId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get skill tree curriculum graph for course
+         * @description Returns topic skill tree nodes with prerequisites, coordinate positions, and unlock status.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    courseId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Skill tree returned */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SkillTreeResponse"];
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Not Found - The requested resource was not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/gamification/skill-tree/unlock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Unlock skill tree topic node
+         * @description Unlocks a skill tree node using earned coins or prerequisite completion.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UnlockSkillNodeRequest"];
+                };
+            };
+            responses: {
+                /** @description Node unlocked successfully */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UnlockSkillNodeResponse"];
+                    };
+                };
+                /** @description Bad Request - Validation failure or malformed payload */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Not Found - The requested resource was not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/gamification/pet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get student virtual pet companion state
+         * @description Retrieves current pet mood, evolution stage, level, XP progress, and equipped skins.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Pet companion state returned */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PetCompanionState"];
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/gamification/pet/interact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Interact with virtual pet companion
+         * @description Feeds, trains, rests, or customizes the pet, boosting mood and earning companion XP.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PetInteractRequest"];
+                };
+            };
+            responses: {
+                /** @description Pet interaction outcome */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PetInteractResponse"];
+                    };
+                };
+                /** @description Bad Request - Validation failure or malformed payload */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sync/batch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Batch sync offline mobile client data
+         * @description Pushes queued offline exam submissions, roadmap node progress, and video watch telemetry in a single batch.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SyncBatchRequest"];
+                };
+            };
+            responses: {
+                /** @description Batch synchronization completed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SyncBatchResponse"];
+                    };
+                };
+                /** @description Bad Request - Validation failure or malformed payload */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sync/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get server sync status and recommendations
+         * @description Checks server synchronization readiness, timestamp clock drift, and upstream changes.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Sync status and recommendation */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SyncStatusResponse"];
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/health": {
         parameters: {
             query?: never;
@@ -5232,6 +5967,51 @@ export interface components {
          * @enum {string}
          */
         GenerationStepStatus: "PENDING" | "RUNNING" | "RETRYING" | "SUCCEEDED" | "FAILED" | "SKIPPED" | "CANCELLED";
+        /**
+         * @description Student mastery level for a specific educational concept or topic
+         * @enum {string}
+         */
+        MasteryLevel: "MASTERED" | "NEEDS_PRACTICE" | "CRITICAL_WEAKNESS";
+        /**
+         * @description Action type prescribed by AI remedial tutor to resolve conceptual weaknesses
+         * @enum {string}
+         */
+        RemedialActionType: "WATCH_VIDEO_SEGMENT" | "READ_BOOK_PAGE" | "SOLVE_PRACTICE_QUESTIONS" | "ASK_TUTOR" | "MICRO_LESSON" | "SCHEDULE_SESSION" | "REASSESSMENT_QUIZ";
+        /**
+         * @description Type of messaging room or discussion channel
+         * @enum {string}
+         */
+        ChatRoomType: "DIRECT" | "GROUP" | "CHANNEL" | "SUPPORT";
+        /**
+         * @description Format and payload type of chat message
+         * @enum {string}
+         */
+        ChatMessageType: "TEXT" | "IMAGE" | "VIDEO" | "AUDIO" | "VOICE" | "DOCUMENT";
+        /**
+         * @description Message delivery and acknowledgment state
+         * @enum {string}
+         */
+        ChatMessageStatus: "PENDING" | "SENT" | "DELIVERED" | "READ" | "FAILED";
+        /**
+         * @description Growth and evolution stage of student virtual pet companion
+         * @enum {string}
+         */
+        PetEvolutionStage: "EGG" | "INFANT" | "TEEN" | "MASTER";
+        /**
+         * @description Emotional and activity mood of student pet companion
+         * @enum {string}
+         */
+        PetMood: "HAPPY" | "SLEEPY" | "HUNGRY" | "STUDYING";
+        /**
+         * @description Interaction action performed on student pet companion
+         * @enum {string}
+         */
+        PetAction: "FEED" | "TRAIN" | "SLEEP" | "CUSTOMIZE" | "PET" | "INTERACT";
+        /**
+         * @description Weekly student competitive leaderboard tier
+         * @enum {string}
+         */
+        LeagueTier: "BRONZE" | "SILVER" | "GOLD" | "PLATINUM" | "DIAMOND" | "MASTER";
         ErrorResponse: {
             /** @description Human-readable error description or code */
             error: string;
@@ -6352,6 +7132,421 @@ export interface components {
         HealthLiveResponse: {
             /** @example LIVE */
             status: string;
+        };
+        RemedialInterventionCard: {
+            /** @example act_482910 */
+            id: string;
+            actionType: components["schemas"]["RemedialActionType"];
+            /** @example مرور ویدیویی مفهوم هم‌ارزی‌ها در حد */
+            title: string;
+            /** @example مشاهده دقایق ۱۲ تا ۱۸ ویدیو جلسه چهارم جهت تسلط بر ابهامات صفر صفرم */
+            description: string;
+            /** @example topic_calc_limits */
+            topicId?: string | null;
+            /** @example lesson_102 */
+            lessonId?: string | null;
+            /** @example 720 */
+            startSeconds?: number | null;
+            /** @example 1080 */
+            endSeconds?: number | null;
+            /** @example 45 */
+            pdfPageNumber?: number | null;
+            /** @example 5 */
+            practiceQuestionCount?: number | null;
+            /** @example false */
+            isCompleted: boolean;
+            /** Format: date-time */
+            scheduledAt?: string | null;
+            microLesson?: {
+                /** @example ml_101 */
+                id?: string;
+                /** @example topic_calc_limits */
+                topicId?: string;
+                /** @example هم‌ارزی برنولی در توابع مثلثاتی */
+                title?: string;
+                /** @example زمانی که x به صفر میل می‌کند... */
+                summary?: string;
+                /** @example در جملات جبری هم‌ارزی‌ها با مرتبه پایین‌تر معتبر نیستند. */
+                keyTakeaway?: string;
+                /** @example 3 */
+                estimatedReadMinutes?: number;
+                /** @example sin(x) ~ x - x^3/6 */
+                formulaOrCode?: string | null;
+                /** @example false */
+                isCompleted?: boolean;
+            } | null;
+        };
+        RemedialDashboardResponse: {
+            /** @example 74.5 */
+            overallMasteryScore: number;
+            /** @example 82 */
+            predictedScore?: number | null;
+            topicMasteries: {
+                /** @example topic_calc_limits */
+                topicId: string;
+                /** @example حد و پیوستگی */
+                topicName: string;
+                masteryLevel: components["schemas"]["MasteryLevel"];
+                /** @example 65 */
+                masteryScore: number;
+                /** Format: date-time */
+                lastUpdated?: string;
+                /** @example 12 */
+                practiceCount?: number;
+                /** @example false */
+                isPassedReassessment?: boolean;
+                /** @example 72 */
+                reassessmentScore?: number | null;
+                /** @example ریاضیات تجربی */
+                subject?: string;
+                /** @example 20 */
+                totalQuestions?: number;
+                /** @example 13 */
+                correctQuestions?: number;
+            }[];
+            interventions: components["schemas"]["RemedialInterventionCard"][];
+            heatmapItems: {
+                /** @example topic_calc_limits */
+                topicId: string;
+                /** @example حد و پیوستگی */
+                topicName: string;
+                /** @example ریاضیات تجربی */
+                subject?: string;
+                /** @example 0.35 */
+                errorRate: number;
+                /** @example 65 */
+                masteryScore: number;
+                masteryLevel: components["schemas"]["MasteryLevel"];
+                /** @example 7 */
+                mistakeCount?: number;
+                /** @example act_482910 */
+                suggestedRemedialActionId?: string | null;
+            }[];
+            /** @example 2 */
+            pendingReassessments?: number;
+        };
+        RemedialReassessRequest: {
+            /** @example topic_calc_limits */
+            topicId: string;
+            answers: {
+                /** @example rq_01 */
+                questionId: string;
+                /** @example 2 */
+                selectedOptionIndex: number;
+            }[];
+            /** @example 180 */
+            timeSpentSeconds?: number | null;
+        };
+        RemedialReassessResponse: {
+            /** @example topic_calc_limits */
+            topicId: string;
+            /** @example 5 */
+            totalQuestions: number;
+            /** @example 4 */
+            correctAnswers: number;
+            /** @example 80 */
+            scorePercent: number;
+            /** @example true */
+            passed: boolean;
+            newMasteryLevel: components["schemas"]["MasteryLevel"];
+            /** @example 85 */
+            newMasteryScore: number;
+            /** Format: date-time */
+            submittedAt: string;
+            oldMasteryLevel?: components["schemas"]["MasteryLevel"];
+            /** @example 75 */
+            xpAwarded: number;
+            /** @example آفرین! تسلط شما به حد و پیوستگی تثبیت شد. */
+            feedback?: string | null;
+        };
+        ChatMessageItem: {
+            /** @example msg_987123 */
+            id: string;
+            /** @example room_123 */
+            roomId: string;
+            /** @example user_456 */
+            senderId: string;
+            /** @example علی رضایی */
+            senderName: string;
+            /** @example https://cdn.jahat.ir/avatars/user_456.jpg */
+            senderAvatar?: string | null;
+            /** @example true */
+            isFromMe: boolean;
+            type: components["schemas"]["ChatMessageType"];
+            /** @example لطفاً راه حل سوال ۳ آزمون را توضیح دهید. */
+            content: string;
+            /** @example https://cdn.jahat.ir/voice/audio_102.m4a */
+            mediaUrl?: string | null;
+            /** @example solution_q3.pdf */
+            fileName?: string | null;
+            /** @example 2048576 */
+            fileSizeBytes?: number | null;
+            /** @example 42 */
+            audioDurationSec?: number | null;
+            /** @description Normalized audio amplitude samples (0.0 to 1.0) for Telegram-style waveform rendering */
+            waveformSamples?: number[] | null;
+            /** @example msg_987110 */
+            replyToMessageId?: string | null;
+            /** @example پاسخ تست ۳ را بررسی کنید */
+            replyToMessageSnippet?: string | null;
+            status: components["schemas"]["ChatMessageStatus"];
+            /** Format: date-time */
+            createdAt: string;
+        };
+        ChatRoomSummary: {
+            /** @example room_123 */
+            id: string;
+            /** @example گروه رفع اشکال حسابان ۱ */
+            title: string;
+            /** @example استاد احمدی: تمرینات جدید بارگذاری شد */
+            subtitle?: string | null;
+            /** @example https://cdn.jahat.ir/avatars/room_123.jpg */
+            avatarUrl?: string | null;
+            type: components["schemas"]["ChatRoomType"];
+            /** @example 2 */
+            unreadCount: number;
+            /** @example true */
+            isOnline?: boolean | null;
+            lastMessage?: components["schemas"]["ChatMessageItem"];
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        SendChatMessageRequest: {
+            /** @default TEXT */
+            type: components["schemas"]["ChatMessageType"];
+            /** @example سلام، این پاسخ سوال تمرینی است. */
+            content: string;
+            mediaUrl?: string | null;
+            fileName?: string | null;
+            fileSizeBytes?: number | null;
+            audioDurationSec?: number | null;
+            waveformSamples?: number[] | null;
+            replyToMessageId?: string | null;
+        };
+        ChatMessagesResponse: {
+            /** @example room_123 */
+            roomId: string;
+            messages: components["schemas"]["ChatMessageItem"][];
+            /** @example false */
+            hasMore?: boolean;
+            nextCursor?: string | null;
+            /** @example 48 */
+            total?: number | null;
+        };
+        MarkMessageReadResponse: {
+            /** @example msg_987123 */
+            messageId: string;
+            /** @example room_123 */
+            roomId: string;
+            /** @example READ */
+            status: string;
+            /** Format: date-time */
+            readAt: string;
+        };
+        SkillTreeNode: {
+            /** @example node_limits_basics */
+            id: string;
+            /** @example مبانی حد و همسایگی */
+            title: string;
+            /** @example حسابان */
+            category: string;
+            /** @example مفاهیم پایه حد راست و چپ */
+            description?: string | null;
+            /** @example true */
+            isUnlocked: boolean;
+            /** @example true */
+            isCompleted: boolean;
+            /**
+             * @example [
+             *       "node_functions_domain"
+             *     ]
+             */
+            dependencies: string[];
+            /** @example 120 */
+            x: number;
+            /** @example 80 */
+            y: number;
+            /** @example 100 */
+            xpReward: number;
+            /** @example 3 */
+            completedLessons: number;
+            /** @example 3 */
+            totalLessons: number;
+            /** @example functions */
+            icon?: string | null;
+            /** @example 50 */
+            costCoins?: number | null;
+        };
+        SkillTreeResponse: {
+            /** @example course_calc_1 */
+            courseId: string;
+            nodes: components["schemas"]["SkillTreeNode"][];
+            /** @example 1200 */
+            totalXpAvailable?: number | null;
+            /** @example 8 */
+            unlockedNodesCount?: number | null;
+        };
+        UnlockSkillNodeRequest: {
+            /** @example node_limits_basics */
+            nodeId: string;
+            /** @example course_calc_1 */
+            courseId?: string | null;
+        };
+        UnlockSkillNodeResponse: {
+            /** @example true */
+            success: boolean;
+            /** @example node_limits_basics */
+            nodeId: string;
+            /** @example true */
+            isUnlocked: boolean;
+            /** @example 270 */
+            remainingCoins?: number | null;
+            /** Format: date-time */
+            unlockedAt: string;
+        };
+        GamificationProfileResponse: {
+            /** @example 1450 */
+            totalXp: number;
+            /** @example 8 */
+            currentLevel: number;
+            /** @example 1400 */
+            levelMinXp: number;
+            /** @example 1600 */
+            levelMaxXp: number;
+            /** @example 14 */
+            streakDays: number;
+            /** @example true */
+            isStreakActiveToday: boolean;
+            /** @example 45 */
+            gems: number;
+            /** @example 320 */
+            coins: number;
+            leagueTier: components["schemas"]["LeagueTier"];
+            /** @example 5 */
+            rank?: number | null;
+            /** @example 42 */
+            totalCompletedLessons: number;
+            /** @example 3 */
+            totalDefeatedBosses: number;
+            /**
+             * @example [
+             *       "FIRST_EXAM",
+             *       "STREAK_7_DAYS",
+             *       "BOSS_SLAYER"
+             *     ]
+             */
+            unlockedAchievements: string[];
+            /** Format: date-time */
+            lastActiveDate?: string | null;
+        };
+        PetCompanionState: {
+            /** @example pet_user_456 */
+            id: string;
+            /** @example جهت‌یار */
+            name: string;
+            stage: components["schemas"]["PetEvolutionStage"];
+            mood: components["schemas"]["PetMood"];
+            /** @example 3 */
+            level: number;
+            /** @example 280 */
+            currentXp: number;
+            /** @example 600 */
+            requiredXpForNextStage: number;
+            /** @example 25 */
+            hungerLevel?: number | null;
+            /** @example 85 */
+            energy?: number | null;
+            /** @example cyber_gold */
+            activeSkin?: string | null;
+            /** @example wizard_hat */
+            activeHat?: string | null;
+            /** Format: date-time */
+            lastInteractedAt: string;
+        };
+        PetInteractRequest: {
+            action: components["schemas"]["PetAction"];
+            newMood?: components["schemas"]["PetMood"];
+            /** @example 15 */
+            bonusXp?: number | null;
+            /** @example cyber_gold */
+            skin?: string | null;
+            /** @example wizard_hat */
+            hat?: string | null;
+        };
+        PetInteractResponse: {
+            pet: components["schemas"]["PetCompanionState"];
+            /** @example 15 */
+            xpEarned: number;
+            /** @example جهت‌یار از تعامل با شما انرژی گرفت! */
+            message?: string | null;
+        };
+        SyncBatchRequest: {
+            /** @description Queued offline exam submissions */
+            pendingExams?: {
+                /** @example pending_sub_101 */
+                id: string;
+                /** @example exam_202 */
+                examId: string;
+                answers: Record<string, never>[];
+                paperAttachmentUrl?: string | null;
+                /** @example 1200 */
+                timeSpentSeconds?: number | null;
+                submissionToken?: string | null;
+                /** Format: date-time */
+                createdAt?: string;
+            }[];
+            /** @description Offline roadmap node progression records */
+            nodeProgress?: {
+                /** @example node_video_04 */
+                nodeId: string;
+                status: components["schemas"]["NodeProgressStatus"];
+                /** @example 95 */
+                score?: number | null;
+                /** @example 3 */
+                stars?: number;
+                /** @example 1 */
+                attempts?: number;
+                /** Format: date-time */
+                completedAt?: string | null;
+            }[];
+            /** @description Offline video playback telemetry records */
+            watchProgress?: components["schemas"]["TrackLessonProgressRequest"][];
+        };
+        SyncBatchResponse: {
+            /** @example 2 */
+            syncedExams: number;
+            /** @example 5 */
+            syncedNodes: number;
+            /** @example 8 */
+            syncedWatchProgress: number;
+            /** @example 3 */
+            syncedChats?: number | null;
+            /** @example 1 */
+            syncedRemedial?: number | null;
+            /** @example 19 */
+            totalSynced?: number | null;
+            /** @example 0 */
+            failedCount: number;
+            errors?: {
+                /** @example pendingExams */
+                resource: string;
+                /** @example pending_sub_101 */
+                id: string;
+                /** @example Exam already finalized */
+                error: string;
+            }[];
+            /** Format: date-time */
+            timestamp: string;
+        };
+        SyncStatusResponse: {
+            /** Format: date-time */
+            serverTimestamp: string;
+            /** Format: date-time */
+            lastSyncAt: string | null;
+            /** @example false */
+            pendingChangesOnServer: boolean;
+            /** @example 300 */
+            recommendedSyncIntervalSeconds?: number | null;
         };
     };
     responses: never;

@@ -19,19 +19,28 @@ class CacheLookup {
 }
 
 class CacheService {
-  CacheService({CacheDao? cacheDao})
-      : _cacheDao = cacheDao ?? DatabaseService().cacheDao;
+  CacheService({CacheDao? cacheDao}) : _explicitCacheDao = cacheDao;
 
   static const Duration defaultTtl = Duration(minutes: 15);
 
-  final CacheDao _cacheDao;
+  final CacheDao? _explicitCacheDao;
+
+  Future<CacheDao?> _getDao() async {
+    if (_explicitCacheDao != null) return _explicitCacheDao;
+    try {
+      await DatabaseService().database;
+      return DatabaseService().cacheDao;
+    } catch (_) {
+      return null;
+    }
+  }
 
   static String buildCacheKey({
     required String method,
     required String baseUrl,
     required String endpoint,
     Map<String, dynamic>? query,
-    int? userId,
+    dynamic userId,
   }) {
     final normalizedUrl = _normalizeUrl(baseUrl, endpoint);
     final normalizedQuery = _canonicalQuery(query);
@@ -40,7 +49,10 @@ class CacheService {
   }
 
   Future<CacheLookup?> getCachedJson(String cacheKey) async {
-    final entry = await _cacheDao.getByKey(cacheKey);
+    final dao = await _getDao();
+    if (dao == null) return null;
+
+    final entry = await dao.getByKey(cacheKey);
     if (entry == null) {
       return null;
     }
@@ -66,8 +78,11 @@ class CacheService {
     required dynamic data,
     Map<String, dynamic>? query,
     Duration ttl = defaultTtl,
-    int? userId,
+    dynamic userId,
   }) async {
+    final dao = await _getDao();
+    if (dao == null) return;
+
     final payload = _encodeJson(data);
     if (payload == null) {
       return;
@@ -86,33 +101,43 @@ class CacheService {
       expiresAt: now.add(ttl),
     );
 
-    await _cacheDao.upsert(entry);
+    await dao.upsert(entry);
   }
 
   Future<void> deleteByKey(String cacheKey) async {
-    await _cacheDao.deleteByKey(cacheKey);
+    final dao = await _getDao();
+    if (dao == null) return;
+    await dao.deleteByKey(cacheKey);
   }
 
-  Future<void> clearForUser(int? userId) async {
-    await _cacheDao.deleteByUser(userId);
+  Future<void> clearForUser(dynamic userId) async {
+    final dao = await _getDao();
+    if (dao == null) return;
+    await dao.deleteByUser(userId);
   }
 
-  Future<void> invalidateEndpoint(String endpoint, {int? userId}) async {
-    await _cacheDao.deleteByEndpoint(endpoint, userId: userId);
+  Future<void> invalidateEndpoint(String endpoint, {dynamic userId}) async {
+    final dao = await _getDao();
+    if (dao == null) return;
+    await dao.deleteByEndpoint(endpoint, userId: userId);
   }
 
   Future<void> invalidateEndpointPrefix(
     String endpointPrefix, {
-    int? userId,
+    dynamic userId,
   }) async {
-    await _cacheDao.deleteByEndpointPrefix(endpointPrefix, userId: userId);
+    final dao = await _getDao();
+    if (dao == null) return;
+    await dao.deleteByEndpointPrefix(endpointPrefix, userId: userId);
   }
 
   Future<void> purgeExpired() async {
-    await _cacheDao.purgeExpired(DateTime.now());
+    final dao = await _getDao();
+    if (dao == null) return;
+    await dao.purgeExpired(DateTime.now());
   }
 
-  Future<int?> resolveUserId() async {
+  Future<dynamic> resolveUserId() async {
     return await AuthService.getCurrentUserId();
   }
 

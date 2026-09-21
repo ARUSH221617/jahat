@@ -15,8 +15,8 @@ class UserGrade {
   /// Creates a [UserGrade] from a JSON object.
   factory UserGrade.fromJson(Map<String, dynamic> json) {
     return UserGrade(
-      subject: json['subject'] ?? '',
-      grade: (json['grade'] as num?)?.toDouble() ?? 0.0,
+      subject: (json['subject'] ?? json['title'] ?? json['name'] ?? '').toString(),
+      grade: ((json['grade'] ?? json['score']) as num?)?.toDouble() ?? 0.0,
     );
   }
 }

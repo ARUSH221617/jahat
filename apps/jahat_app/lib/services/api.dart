@@ -7,6 +7,7 @@ import 'package:jahat/models/lesson_action_response.dart';
 import 'package:jahat/models/quiz_attempt.dart';
 import 'package:jahat/services/auth_service.dart';
 import 'package:jahat/services/cache_service.dart';
+import 'package:jahat/services/logger/logger.dart';
 import 'package:jahat/utils/env.dart';
 import 'package:jahat/utils/xor_cipher.dart';
 import 'package:jahat/widgets/cached_network_image_view.dart';
@@ -32,6 +33,10 @@ export 'api/analytics_api.dart';
 export 'api/settings_api.dart';
 export 'api/notifications_api.dart';
 export 'api/health_api.dart';
+export 'api/remedial_api.dart';
+export 'api/chat_api.dart';
+export 'api/gamification_api.dart';
+export 'api/sync_api.dart';
 
 import 'api/core_api_client.dart';
 import 'api/auth_api.dart';
@@ -48,9 +53,37 @@ import 'api/analytics_api.dart';
 import 'api/settings_api.dart';
 import 'api/notifications_api.dart';
 import 'api/health_api.dart';
+import 'api/remedial_api.dart';
+import 'api/chat_api.dart';
+import 'api/gamification_api.dart';
+import 'api/sync_api.dart';
 
 final apiServiceProvider = Provider<ApiService>((ref) {
   return ApiService(ref: ref);
+});
+
+final remedialApiProvider = Provider<RemedialApi>((ref) {
+  return ref.watch(apiServiceProvider).remedial;
+});
+
+final chatApiProvider = Provider<ChatApi>((ref) {
+  return ref.watch(apiServiceProvider).chat;
+});
+
+final gamificationApiProvider = Provider<GamificationApi>((ref) {
+  return ref.watch(apiServiceProvider).gamification;
+});
+
+final syncApiProvider = Provider<SyncApi>((ref) {
+  return ref.watch(apiServiceProvider).sync;
+});
+
+final roadmapApiProvider = Provider<RoadmapApi>((ref) {
+  return ref.watch(apiServiceProvider).roadmap;
+});
+
+final examsApiProvider = Provider<ExamsApi>((ref) {
+  return ref.watch(apiServiceProvider).exam;
 });
 
 /// Central service facade providing access to Core API, AI Service, and legacy compatibility.
@@ -73,6 +106,13 @@ class ApiService {
   late final SettingsApi settings;
   late final NotificationsApi notificationsApi;
   late final HealthApi health;
+  late final RemedialApi remedial;
+  late final ChatApi chat;
+  late final GamificationApi gamification;
+  late final SyncApi sync;
+
+  /// Convenience getter for [examsApi].
+  ExamsApi get exam => examsApi;
 
   CacheService get cacheService => _cacheService;
   final Map<String, Future<void>> _cacheRefreshes = {};
@@ -204,6 +244,10 @@ class ApiService {
     settings = SettingsApi(coreClient);
     notificationsApi = NotificationsApi(coreClient);
     health = HealthApi(coreClient);
+    remedial = RemedialApi(coreClient);
+    chat = ChatApi(coreClient);
+    gamification = GamificationApi(coreClient);
+    sync = SyncApi(coreClient);
 
     _dio.interceptors.add(
       InterceptorsWrapper(
@@ -222,6 +266,53 @@ class ApiService {
         },
       ),
     );
+  }
+
+  /// Constructor for testing or headless background sync without Ref.
+  ApiService.forTesting({
+    Dio? dio,
+    CacheService? cacheService,
+    CoreApiClient? customCoreClient,
+    ExamsApi? customExamsApi,
+    CommentsApi? customCommentsApi,
+    AnalyticsApi? customAnalyticsApi,
+    RemedialApi? customRemedialApi,
+    ChatApi? customChatApi,
+    GamificationApi? customGamificationApi,
+    SyncApi? customSyncApi,
+  })  : _cacheService = cacheService ?? CacheService(),
+        _dio = dio ??
+            Dio(
+              BaseOptions(
+                baseUrl: baseUrl,
+                headers: defaultHeaders,
+                connectTimeout: const Duration(seconds: 30),
+                receiveTimeout: const Duration(seconds: 60),
+              ),
+            ) {
+    coreClient = customCoreClient ??
+        CoreApiClient(
+          customCoreDio: _dio,
+          customCacheService: _cacheService,
+        );
+    auth = AuthApi(coreClient);
+    users = UsersApi(coreClient);
+    coursesApi = CoursesApi(coreClient);
+    roadmap = RoadmapApi(coreClient);
+    examsApi = customExamsApi ?? ExamsApi(coreClient);
+    aiApi = AiApi(coreClient);
+    media = MediaApi(coreClient);
+    ordersApi = OrdersApi(coreClient);
+    certificates = CertificatesApi(coreClient);
+    comments = customCommentsApi ?? CommentsApi(coreClient);
+    analytics = customAnalyticsApi ?? AnalyticsApi(coreClient);
+    settings = SettingsApi(coreClient);
+    notificationsApi = NotificationsApi(coreClient);
+    health = HealthApi(coreClient);
+    remedial = customRemedialApi ?? RemedialApi(coreClient);
+    chat = customChatApi ?? ChatApi(coreClient);
+    gamification = customGamificationApi ?? GamificationApi(coreClient);
+    sync = customSyncApi ?? SyncApi(coreClient);
   }
 
   /// Checks if the server is healthy.
@@ -385,7 +476,7 @@ class ApiService {
   }
 
   /// Fetches a user by their ID.
-  Future<Map<String, dynamic>> getUserById(int id) async {
+  Future<Map<String, dynamic>> getUserById(dynamic id) async {
     final data = await _getCachedJson(
       '${endpoints['userById']}$id',
       errorMessage: 'Failed to get user by ID',
@@ -433,29 +524,44 @@ class ApiService {
 
   /// Fetches the user's progress.
   Future<List<dynamic>> getUserProgress() async {
-    final data = await _getCachedJson(
-      endpoints['userProgress']!,
-      errorMessage: 'Failed to get user progress',
-    );
-    return _expectList(data, 'user progress');
+    try {
+      final data = await _getCachedJson(
+        endpoints['userProgress']!,
+        errorMessage: 'Failed to get user progress',
+      );
+      return _expectList(data, 'user progress');
+    } catch (e) {
+      AppLogger.log.w('Failed to get user progress: $e');
+      return const [];
+    }
   }
 
   /// Fetches the user's grades.
   Future<List<dynamic>> getUserGrades() async {
-    final data = await _getCachedJson(
-      endpoints['userGrades']!,
-      errorMessage: 'Failed to get user grades',
-    );
-    return _expectList(data, 'user grades');
+    try {
+      final data = await _getCachedJson(
+        endpoints['userGrades']!,
+        errorMessage: 'Failed to get user grades',
+      );
+      return _expectList(data, 'user grades');
+    } catch (e) {
+      AppLogger.log.w('Failed to get user grades: $e');
+      return const [];
+    }
   }
 
   /// Fetches the user's recent activity.
   Future<List<dynamic>> getUserActivity() async {
-    final data = await _getCachedJson(
-      endpoints['userActivity']!,
-      errorMessage: 'Failed to get user activity',
-    );
-    return _expectList(data, 'user activity');
+    try {
+      final data = await _getCachedJson(
+        endpoints['userActivity']!,
+        errorMessage: 'Failed to get user activity',
+      );
+      return _expectList(data, 'user activity');
+    } catch (e) {
+      AppLogger.log.w('Failed to get user activity: $e');
+      return const [];
+    }
   }
 
   /// Fetches historical analytics metrics in date buckets.
@@ -485,19 +591,28 @@ class ApiService {
 
   /// Fetches the user's notifications.
   Future<List<dynamic>> getNotifications() async {
-    final data = await _getCachedJson(
-      endpoints['notifications']!,
-      errorMessage: 'Failed to get notifications',
-    );
-    return _expectList(data, 'notifications');
+    try {
+      final data = await _getCachedJson(
+        endpoints['notifications']!,
+        errorMessage: 'Failed to get notifications',
+      );
+      return _expectList(data, 'notifications');
+    } catch (e) {
+      AppLogger.log.w('Failed to get notifications: $e');
+      return const [];
+    }
   }
 
   /// Marks a specific notification as read.
-  Future<void> markNotificationAsRead(int notificationId) async {
+  Future<void> markNotificationAsRead(dynamic notificationId) async {
     try {
       final endpoint = endpoints['mark-notification-read']!
           .replaceAll('{id}', notificationId.toString());
-      await _dio.put(endpoint);
+      try {
+        await _dio.patch(endpoint);
+      } catch (_) {
+        await _dio.put(endpoint);
+      }
       await _invalidateCacheEndpoint(endpoints['notifications']!);
     } on DioException catch (e) {
       throw ApiException.fromDioError(e, 'Failed to mark notification as read');
@@ -507,7 +622,11 @@ class ApiService {
   /// Marks all notifications as read.
   Future<void> markAllNotificationsAsRead() async {
     try {
-      await _dio.put(endpoints['mark-all-notifications-read']!);
+      try {
+        await _dio.post(endpoints['mark-all-notifications-read']!);
+      } catch (_) {
+        await _dio.put(endpoints['mark-all-notifications-read']!);
+      }
       await _invalidateCacheEndpoint(endpoints['notifications']!);
     } on DioException catch (e) {
       throw ApiException.fromDioError(
@@ -1619,7 +1738,7 @@ class ApiService {
     required String endpoint,
     Map<String, dynamic>? query,
     required Duration ttl,
-    required int? userId,
+    dynamic userId,
     required String errorMessage,
     bool allowNotFound = false,
   }) async {
@@ -1669,7 +1788,7 @@ class ApiService {
     required String endpoint,
     Map<String, dynamic>? query,
     required Duration ttl,
-    required int? userId,
+    dynamic userId,
     required String errorMessage,
     bool allowNotFound = false,
   }) {
@@ -1728,6 +1847,9 @@ class ApiService {
   }
 
   List<dynamic> _expectList(dynamic data, String context) {
+    if (data == null) {
+      return const [];
+    }
     if (data is List) {
       return data;
     }
@@ -1745,14 +1867,47 @@ class ApiService {
         'data',
         'history',
         'devices',
-        'quizzes'
+        'quizzes',
+        'progress',
+        'grades',
+        'activities',
+        'activity',
+        'recentOrders',
+        'orders',
+        'lessonProgress',
+        'records',
+        'results',
+        'scores',
+        'schedule',
+        'chapters',
       ]) {
         if (data[key] is List) {
           return data[key] as List<dynamic>;
         }
       }
+
+      if (data['user'] is Map) {
+        final userMap = data['user'] as Map;
+        for (final key in [
+          'progress',
+          'lessonProgress',
+          'grades',
+          'activities',
+          'activity',
+          'certificates',
+          'orders',
+          'submissions',
+        ]) {
+          if (userMap[key] is List) {
+            return userMap[key] as List<dynamic>;
+          }
+        }
+      }
+
+      // Safe fallback for map responses without throwing FormatException
+      return const [];
     }
-    throw FormatException('Unexpected response format for $context');
+    return const [];
   }
 
   bool _isCoursesListEndpoint(String endpoint) {

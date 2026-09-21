@@ -47,18 +47,10 @@ class WelcomePage extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 10),
-              // Sign Up Button
+              // Login Button
               ElevatedButton(
-                onPressed: () async {
+                onPressed: () {
                   context.go('/login');
-                  final String siteUrl = Env.get('MAIN_SITE_URL');
-                  // ورود به صفحه ورود وب
-                  final url = Uri.parse('$siteUrl/auth/login');
-                  if (await canLaunchUrl(url)) {
-                    await launchUrl(url);
-                  } else {
-                    throw 'عدم امکان باز کردن $url';
-                  }
                 },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF4788F2),
@@ -79,16 +71,21 @@ class WelcomePage extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 8),
-              // Log In Button
+              // Register Button
               TextButton(
                 onPressed: () async {
-                  // ورود به صفحه ورود وب
                   final String siteUrl = Env.get('MAIN_SITE_URL');
-                  final url = Uri.parse('$siteUrl/auth/register');
-                  if (await canLaunchUrl(url)) {
-                    await launchUrl(url);
-                  } else {
-                    throw 'عدم امکان باز کردن $url';
+                  if (siteUrl.isNotEmpty) {
+                    final url = Uri.tryParse('$siteUrl/register');
+                    if (url != null &&
+                        (url.isScheme('http') || url.isScheme('https')) &&
+                        await canLaunchUrl(url)) {
+                      await launchUrl(url, mode: LaunchMode.externalApplication);
+                      return;
+                    }
+                  }
+                  if (context.mounted) {
+                    context.go('/login');
                   }
                 },
                 style: ButtonStyle(

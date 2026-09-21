@@ -33,7 +33,58 @@ class _ExamResultReportPageState extends ConsumerState<ExamResultReportPage> {
     final remedialState = ref.watch(remedialProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    final report = remedialState.report ?? _generateMockReport();
+    if (remedialState.isLoading && remedialState.report == null) {
+      return const Template(
+        pageTitle: 'کارنامه و کارت‌های جبرانی',
+        showBackButton: true,
+        child: Center(
+          child: CircularProgressIndicator(),
+        ),
+      );
+    }
+
+    final report = remedialState.report;
+    if (report == null) {
+      return Template(
+        pageTitle: 'کارنامه و کارت‌های جبرانی',
+        showBackButton: true,
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(
+                  Icons.receipt_long_outlined,
+                  size: 64,
+                  color: JahatColors.textSecondary,
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  remedialState.errorMessage ??
+                      'کارنامه یا گزارش تحلیلی برای این آزمون یافت نشد.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: isDark ? JahatColors.textDark : JahatColors.text,
+                    fontSize: 16,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                ElevatedButton.icon(
+                  onPressed: () {
+                    ref
+                        .read(remedialProvider.notifier)
+                        .loadReportForSubmission(widget.submissionId);
+                  },
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('تلاش مجدد'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
 
     return Template(
       pageTitle: 'کارنامه و کارت‌های جبرانی',
@@ -53,6 +104,45 @@ class _ExamResultReportPageState extends ConsumerState<ExamResultReportPage> {
 
               // AI Diagnosis Section
               _buildAiDiagnosticSection(report, isDark),
+              const SizedBox(height: 20),
+
+              // Button to Full AI Remedial Dashboard
+              Container(
+                width: double.infinity,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [JahatColors.primary, Color(0xFF4B64D9)],
+                  ),
+                  borderRadius: BorderRadius.circular(JahatColors.radiusMd),
+                  boxShadow: [
+                    BoxShadow(
+                      color: JahatColors.primary.withValues(alpha: 0.3),
+                      blurRadius: 10,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
+                child: ElevatedButton.icon(
+                  onPressed: () =>
+                      context.push('/remedial/${widget.submissionId}'),
+                  icon:
+                      const Icon(Icons.analytics_rounded, color: Colors.white),
+                  label: const Text(
+                    'ورود به داشبورد تحلیلی و جبران نقاط ضعف',
+                    style: TextStyle(
+                      fontFamily: 'IRANYekan',
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 14,
+                    ),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.transparent,
+                    shadowColor: Colors.transparent,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                  ),
+                ),
+              ),
               const SizedBox(height: 24),
 
               // AI Remedial Recommendations List
@@ -270,6 +360,18 @@ class _ExamResultReportPageState extends ConsumerState<ExamResultReportPage> {
         icon = Icons.support_agent_rounded;
         color = Colors.purple;
         break;
+      case RemedialActionType.microLesson:
+        icon = Icons.auto_stories_rounded;
+        color = Colors.amber.shade700;
+        break;
+      case RemedialActionType.scheduleSession:
+        icon = Icons.calendar_month_rounded;
+        color = Colors.indigo;
+        break;
+      case RemedialActionType.reassessmentQuiz:
+        icon = Icons.quiz_rounded;
+        color = JahatColors.nodeCompleted;
+        break;
     }
 
     return Container(
@@ -352,6 +454,12 @@ class _ExamResultReportPageState extends ConsumerState<ExamResultReportPage> {
         return 'مطالعه جزوه';
       case RemedialActionType.askTutor:
         return 'گفتگو با پشتیبان';
+      case RemedialActionType.microLesson:
+        return 'مطالعه میکرو-درس';
+      case RemedialActionType.scheduleSession:
+        return 'تنظیم یادآور مطالعه';
+      case RemedialActionType.reassessmentQuiz:
+        return 'کوییز ارزیابی مجدد';
     }
   }
 
@@ -380,38 +488,11 @@ class _ExamResultReportPageState extends ConsumerState<ExamResultReportPage> {
           ),
         );
         break;
+      case RemedialActionType.microLesson:
+      case RemedialActionType.scheduleSession:
+      case RemedialActionType.reassessmentQuiz:
+        context.push('/remedial/${widget.submissionId}');
+        break;
     }
-  }
-
-  ExamDiagnosticReport _generateMockReport() {
-    return const ExamDiagnosticReport(
-      overallScore: 82.0,
-      grade: 'B+',
-      summary:
-          'عملکرد شما در تشخیص نوع ریشه‌ها عالی بود، اما در محاسبات جبری ریشه‌های مضاعف نیاز به دقت بیشتری دارید. مشاهده فیلم رفع اشکال زیر تسلط شما را قطعی می‌کند.',
-      weaknesses: ['محاسبه دلتا در معادلات مضاعف', 'تعیین علامت ریشه‌ها'],
-      recommendations: [
-        RemedialAction(
-          actionType: RemedialActionType.watchVideoSegment,
-          title: 'برش ویدیویی رفع اشکال معادلات درجه ۲',
-          description:
-              'مشاهده مستقیم دقیقه ۱۲:۳۰ تا ۱۸:۰۰ درس اول برای مرور تکنیک دلتا.',
-          lessonId: 'lesson_101',
-          startSeconds: 750,
-          endSeconds: 1080,
-        ),
-        RemedialAction(
-          actionType: RemedialActionType.solvePracticeQuestions,
-          title: 'حل ۵ تست تمرینی تثبیت مهارت',
-          description: 'تست‌های طراحی‌شده متناسب با الگوی خطای شما در آزمون.',
-          practiceQuestionCount: 5,
-        ),
-        RemedialAction(
-          actionType: RemedialActionType.askTutor,
-          title: 'پرسش و ابهام‌زدایی با پشتیبان دوره',
-          description: 'ارسال پیام مستقیم به مربی جهت برطرف شدن سوالات.',
-        ),
-      ],
-    );
   }
 }

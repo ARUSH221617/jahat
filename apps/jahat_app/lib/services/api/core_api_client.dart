@@ -90,10 +90,17 @@ class CoreApiClient {
     dioInstance.interceptors.add(
       InterceptorsWrapper(
         onRequest: (options, handler) async {
+          final cleanBase = options.baseUrl.replaceAll(RegExp(r"/+$"), "");
+          if (cleanBase.endsWith("/api/v1") && options.path.startsWith("/api/v1/")) {
+            options.path = options.path.substring("/api/v1/".length);
+          } else if (cleanBase.endsWith("/ai/v1") && options.path.startsWith("/ai/v1/")) {
+            options.path = options.path.substring("/ai/v1/".length);
+          }
+
           try {
             final token = await AuthService.getToken();
             if (token != null && token.isNotEmpty) {
-              options.headers['Authorization'] = 'Bearer $token';
+              options.headers["Authorization"] = "Bearer $token";
             }
           } catch (_) {
             // Ignore token lookup failure
@@ -102,13 +109,26 @@ class CoreApiClient {
         },
         onError: (DioException e, handler) {
           if (e.response?.statusCode == 401) {
-            AppLogger.log.w('[CoreApiClient] Received 401 Unauthorized.');
+            AppLogger.log.w("[CoreApiClient] Received 401 Unauthorized.");
             onUnauthorized?.call();
           }
           return handler.next(e);
         },
       ),
     );
+  }
+
+  static dynamic _normalizeJson(dynamic data) {
+    if (data is Map) {
+      return Map<String, dynamic>.from(
+        data.map((key, value) =>
+            MapEntry(key.toString(), _normalizeJson(value))),
+      );
+    }
+    if (data is List) {
+      return data.map(_normalizeJson).toList();
+    }
+    return data;
   }
 
   /// Generic GET request with optional local SQLite caching.
@@ -126,7 +146,7 @@ class CoreApiClient {
       try {
         final cached = await cacheService.getCachedJson(cacheKey);
         if (cached != null && !cached.isExpired) {
-          return cached.data;
+          return _normalizeJson(cached.data);
         }
       } catch (e) {
         AppLogger.log.d('[CoreApiClient] Cache read bypass: $e');
@@ -151,9 +171,12 @@ class CoreApiClient {
         }
       }
 
-      return data;
+      return _normalizeJson(data);
     } on DioException catch (e) {
       throw ApiException.fromDioError(e);
+    } catch (e) {
+      if (e is ApiException) rethrow;
+      throw ApiException(e.toString());
     }
   }
 
@@ -173,9 +196,12 @@ class CoreApiClient {
         queryParameters: queryParameters,
         options: options,
       );
-      return response.data;
+      return _normalizeJson(response.data);
     } on DioException catch (e) {
       throw ApiException.fromDioError(e);
+    } catch (e) {
+      if (e is ApiException) rethrow;
+      throw ApiException(e.toString());
     }
   }
 
@@ -190,9 +216,12 @@ class CoreApiClient {
     try {
       final response =
           await dio.patch(path, data: data, queryParameters: queryParameters);
-      return response.data;
+      return _normalizeJson(response.data);
     } on DioException catch (e) {
       throw ApiException.fromDioError(e);
+    } catch (e) {
+      if (e is ApiException) rethrow;
+      throw ApiException(e.toString());
     }
   }
 
@@ -207,9 +236,12 @@ class CoreApiClient {
     try {
       final response =
           await dio.put(path, data: data, queryParameters: queryParameters);
-      return response.data;
+      return _normalizeJson(response.data);
     } on DioException catch (e) {
       throw ApiException.fromDioError(e);
+    } catch (e) {
+      if (e is ApiException) rethrow;
+      throw ApiException(e.toString());
     }
   }
 
@@ -224,9 +256,12 @@ class CoreApiClient {
     try {
       final response =
           await dio.delete(path, data: data, queryParameters: queryParameters);
-      return response.data;
+      return _normalizeJson(response.data);
     } on DioException catch (e) {
       throw ApiException.fromDioError(e);
+    } catch (e) {
+      if (e is ApiException) rethrow;
+      throw ApiException(e.toString());
     }
   }
 }

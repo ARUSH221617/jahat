@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'roadmap_node_model.dart';
+export 'node_progress_model.dart';
+export 'roadmap_node_model.dart';
 
 /// Model representing a full course roadmap with its ordered canvas nodes.
 @immutable
@@ -53,7 +55,45 @@ class RoadmapDetail {
       'nodes': nodes.map((n) => n.toJson()).toList(),
     };
   }
+
+  RoadmapDetail copyWith({
+    String? id,
+    String? courseId,
+    String? title,
+    String? description,
+    bool? isPublished,
+    Map<String, dynamic>? canvasConfig,
+    List<RoadmapNode>? nodes,
+  }) {
+    return RoadmapDetail(
+      id: id ?? this.id,
+      courseId: courseId ?? this.courseId,
+      title: title ?? this.title,
+      description: description ?? this.description,
+      isPublished: isPublished ?? this.isPublished,
+      canvasConfig: canvasConfig ?? this.canvasConfig,
+      nodes: nodes ?? this.nodes,
+    );
+  }
+
+  int completedNodesCount(UserRoadmapProgress? progress) {
+    if (progress == null) return 0;
+    return progress.completedNodesCount;
+  }
+
+  double completionPercent(UserRoadmapProgress? progress) {
+    if (progress == null || nodes.isEmpty) return 0.0;
+    return (completedNodesCount(progress) / nodes.length).clamp(0.0, 1.0);
+  }
+
+  bool isCompleted(UserRoadmapProgress? progress) {
+    if (progress == null || nodes.isEmpty) return false;
+    return completedNodesCount(progress) >= nodes.length;
+  }
 }
+
+/// Backward compatibility and standard naming alias
+typedef RoadmapModel = RoadmapDetail;
 
 /// Model representing user progress across an entire course roadmap.
 @immutable
@@ -69,6 +109,14 @@ class UserRoadmapProgress {
     this.currentOrder = 1,
     this.nodesProgress = const [],
   });
+
+  int get completedNodesCount =>
+      nodesProgress.where((p) => p.status == NodeProgressStatus.completed).length;
+
+  double completionPercent(int totalNodes) =>
+      totalNodes > 0 ? (completedNodesCount / totalNodes) : 0.0;
+
+  bool get isCompleted => status.toUpperCase() == 'COMPLETED';
 
   factory UserRoadmapProgress.fromJson(Map<String, dynamic> json) {
     final rawProgress = json['nodesProgress'] as List<dynamic>? ?? [];
@@ -93,6 +141,20 @@ class UserRoadmapProgress {
     };
   }
 
+  UserRoadmapProgress copyWith({
+    String? roadmapId,
+    String? status,
+    int? currentOrder,
+    List<UserNodeProgress>? nodesProgress,
+  }) {
+    return UserRoadmapProgress(
+      roadmapId: roadmapId ?? this.roadmapId,
+      status: status ?? this.status,
+      currentOrder: currentOrder ?? this.currentOrder,
+      nodesProgress: nodesProgress ?? this.nodesProgress,
+    );
+  }
+
   UserNodeProgress? progressForNode(String nodeId) {
     try {
       return nodesProgress.firstWhere((p) => p.nodeId == nodeId);
@@ -101,3 +163,7 @@ class UserRoadmapProgress {
     }
   }
 }
+
+/// Backward compatibility and standard naming alias
+typedef RoadmapProgressModel = UserRoadmapProgress;
+

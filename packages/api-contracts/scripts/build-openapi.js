@@ -105,6 +105,10 @@ export const openApiSpec = {
     { name: 'Analytics', description: 'Student video watch telemetry, course completion statistics, and admin KPIs' },
     { name: 'Settings', description: 'Global institute settings, AI model routing matrix, and Model Context Protocol (MCP) servers' },
     { name: 'Notifications', description: 'User notifications, announcements, and Web Push subscriptions' },
+    { name: 'Remedial', description: 'AI-driven remedial learning, topic mastery diagnostics, and reassessments' },
+    { name: 'Chat', description: 'Real-time student and mentor messaging, classroom chat rooms, and voice/media notes' },
+    { name: 'Gamification', description: 'Student XP progression, skill tree unlocks, leaderboards, and virtual pet companion' },
+    { name: 'Sync', description: 'Offline data synchronization, batch telemetry uploads, and sync state tracking' },
     { name: 'Health', description: 'Service liveness, database connectivity, and pgvector readiness checks' },
   ],
   components: {
@@ -211,6 +215,60 @@ export const openApiSpec = {
         type: 'string',
         enum: ['PENDING', 'RUNNING', 'RETRYING', 'SUCCEEDED', 'FAILED', 'SKIPPED', 'CANCELLED'],
         description: 'Status of an individual multi-agent generation step',
+      },
+
+      MasteryLevel: {
+        type: 'string',
+        enum: ['MASTERED', 'NEEDS_PRACTICE', 'CRITICAL_WEAKNESS'],
+        description: 'Student mastery level for a specific educational concept or topic',
+      },
+      RemedialActionType: {
+        type: 'string',
+        enum: [
+          'WATCH_VIDEO_SEGMENT',
+          'READ_BOOK_PAGE',
+          'SOLVE_PRACTICE_QUESTIONS',
+          'ASK_TUTOR',
+          'MICRO_LESSON',
+          'SCHEDULE_SESSION',
+          'REASSESSMENT_QUIZ',
+        ],
+        description: 'Action type prescribed by AI remedial tutor to resolve conceptual weaknesses',
+      },
+      ChatRoomType: {
+        type: 'string',
+        enum: ['DIRECT', 'GROUP', 'CHANNEL', 'SUPPORT'],
+        description: 'Type of messaging room or discussion channel',
+      },
+      ChatMessageType: {
+        type: 'string',
+        enum: ['TEXT', 'IMAGE', 'VIDEO', 'AUDIO', 'VOICE', 'DOCUMENT'],
+        description: 'Format and payload type of chat message',
+      },
+      ChatMessageStatus: {
+        type: 'string',
+        enum: ['PENDING', 'SENT', 'DELIVERED', 'READ', 'FAILED'],
+        description: 'Message delivery and acknowledgment state',
+      },
+      PetEvolutionStage: {
+        type: 'string',
+        enum: ['EGG', 'INFANT', 'TEEN', 'MASTER'],
+        description: 'Growth and evolution stage of student virtual pet companion',
+      },
+      PetMood: {
+        type: 'string',
+        enum: ['HAPPY', 'SLEEPY', 'HUNGRY', 'STUDYING'],
+        description: 'Emotional and activity mood of student pet companion',
+      },
+      PetAction: {
+        type: 'string',
+        enum: ['FEED', 'TRAIN', 'SLEEP', 'CUSTOMIZE', 'PET', 'INTERACT'],
+        description: 'Interaction action performed on student pet companion',
+      },
+      LeagueTier: {
+        type: 'string',
+        enum: ['BRONZE', 'SILVER', 'GOLD', 'PLATINUM', 'DIAMOND', 'MASTER'],
+        description: 'Weekly student competitive leaderboard tier',
       },
 
       // ----------------------------------------------------
@@ -1689,6 +1747,422 @@ export const openApiSpec = {
         required: ['status'],
         properties: {
           status: { type: 'string', example: 'LIVE' },
+        },
+      },
+
+      // ----------------------------------------------------
+      // REMEDIAL & DIAGNOSTIC SCHEMAS
+      // ----------------------------------------------------
+      RemedialInterventionCard: {
+        type: 'object',
+        required: ['id', 'actionType', 'title', 'description', 'isCompleted'],
+        properties: {
+          id: { type: 'string', example: 'act_482910' },
+          actionType: { $ref: '#/components/schemas/RemedialActionType' },
+          title: { type: 'string', example: 'مرور ویدیویی مفهوم هم‌ارزی‌ها در حد' },
+          description: { type: 'string', example: 'مشاهده دقایق ۱۲ تا ۱۸ ویدیو جلسه چهارم جهت تسلط بر ابهامات صفر صفرم' },
+          topicId: { type: 'string', nullable: true, example: 'topic_calc_limits' },
+          lessonId: { type: 'string', nullable: true, example: 'lesson_102' },
+          startSeconds: { type: 'integer', nullable: true, example: 720 },
+          endSeconds: { type: 'integer', nullable: true, example: 1080 },
+          pdfPageNumber: { type: 'integer', nullable: true, example: 45 },
+          practiceQuestionCount: { type: 'integer', nullable: true, example: 5 },
+          isCompleted: { type: 'boolean', example: false },
+          scheduledAt: { type: 'string', format: 'date-time', nullable: true },
+          microLesson: {
+            type: 'object',
+            nullable: true,
+            properties: {
+              id: { type: 'string', example: 'ml_101' },
+              topicId: { type: 'string', example: 'topic_calc_limits' },
+              title: { type: 'string', example: 'هم‌ارزی برنولی در توابع مثلثاتی' },
+              summary: { type: 'string', example: 'زمانی که x به صفر میل می‌کند...' },
+              keyTakeaway: { type: 'string', example: 'در جملات جبری هم‌ارزی‌ها با مرتبه پایین‌تر معتبر نیستند.' },
+              estimatedReadMinutes: { type: 'integer', example: 3 },
+              formulaOrCode: { type: 'string', nullable: true, example: 'sin(x) ~ x - x^3/6' },
+              isCompleted: { type: 'boolean', example: false },
+            },
+          },
+        },
+      },
+      RemedialDashboardResponse: {
+        type: 'object',
+        required: ['overallMasteryScore', 'topicMasteries', 'interventions', 'heatmapItems'],
+        properties: {
+          overallMasteryScore: { type: 'number', minimum: 0, maximum: 100, example: 74.5 },
+          predictedScore: { type: 'number', minimum: 0, maximum: 100, nullable: true, example: 82.0 },
+          topicMasteries: {
+            type: 'array',
+            items: {
+              type: 'object',
+              required: ['topicId', 'topicName', 'masteryLevel', 'masteryScore'],
+              properties: {
+                topicId: { type: 'string', example: 'topic_calc_limits' },
+                topicName: { type: 'string', example: 'حد و پیوستگی' },
+                masteryLevel: { $ref: '#/components/schemas/MasteryLevel' },
+                masteryScore: { type: 'number', minimum: 0, maximum: 100, example: 65.0 },
+                lastUpdated: { type: 'string', format: 'date-time' },
+                practiceCount: { type: 'integer', example: 12 },
+                isPassedReassessment: { type: 'boolean', example: false },
+                reassessmentScore: { type: 'number', nullable: true, example: 72.0 },
+                subject: { type: 'string', example: 'ریاضیات تجربی' },
+                totalQuestions: { type: 'integer', example: 20 },
+                correctQuestions: { type: 'integer', example: 13 },
+              },
+            },
+          },
+          interventions: {
+            type: 'array',
+            items: { $ref: '#/components/schemas/RemedialInterventionCard' },
+          },
+          heatmapItems: {
+            type: 'array',
+            items: {
+              type: 'object',
+              required: ['topicId', 'topicName', 'masteryLevel', 'errorRate', 'masteryScore'],
+              properties: {
+                topicId: { type: 'string', example: 'topic_calc_limits' },
+                topicName: { type: 'string', example: 'حد و پیوستگی' },
+                subject: { type: 'string', example: 'ریاضیات تجربی' },
+                errorRate: { type: 'number', minimum: 0, maximum: 1, example: 0.35 },
+                masteryScore: { type: 'number', minimum: 0, maximum: 100, example: 65.0 },
+                masteryLevel: { $ref: '#/components/schemas/MasteryLevel' },
+                mistakeCount: { type: 'integer', example: 7 },
+                suggestedRemedialActionId: { type: 'string', nullable: true, example: 'act_482910' },
+              },
+            },
+          },
+          pendingReassessments: { type: 'integer', example: 2 },
+        },
+      },
+      RemedialReassessRequest: {
+        type: 'object',
+        required: ['topicId', 'answers'],
+        properties: {
+          topicId: { type: 'string', example: 'topic_calc_limits' },
+          answers: {
+            type: 'array',
+            items: {
+              type: 'object',
+              required: ['questionId', 'selectedOptionIndex'],
+              properties: {
+                questionId: { type: 'string', example: 'rq_01' },
+                selectedOptionIndex: { type: 'integer', example: 2 },
+              },
+            },
+          },
+          timeSpentSeconds: { type: 'integer', nullable: true, example: 180 },
+        },
+      },
+      RemedialReassessResponse: {
+        type: 'object',
+        required: ['topicId', 'totalQuestions', 'correctAnswers', 'scorePercent', 'passed', 'newMasteryLevel', 'newMasteryScore', 'submittedAt', 'xpAwarded'],
+        properties: {
+          topicId: { type: 'string', example: 'topic_calc_limits' },
+          totalQuestions: { type: 'integer', example: 5 },
+          correctAnswers: { type: 'integer', example: 4 },
+          scorePercent: { type: 'number', minimum: 0, maximum: 100, example: 80.0 },
+          passed: { type: 'boolean', example: true },
+          newMasteryLevel: { $ref: '#/components/schemas/MasteryLevel' },
+          newMasteryScore: { type: 'number', minimum: 0, maximum: 100, example: 85.0 },
+          submittedAt: { type: 'string', format: 'date-time' },
+          oldMasteryLevel: { $ref: '#/components/schemas/MasteryLevel', nullable: true },
+          xpAwarded: { type: 'integer', example: 75 },
+          feedback: { type: 'string', nullable: true, example: 'آفرین! تسلط شما به حد و پیوستگی تثبیت شد.' },
+        },
+      },
+
+      // ----------------------------------------------------
+      // CHAT & MESSAGING SCHEMAS
+      // ----------------------------------------------------
+      ChatMessageItem: {
+        type: 'object',
+        required: ['id', 'roomId', 'senderId', 'senderName', 'isFromMe', 'type', 'content', 'status', 'createdAt'],
+        properties: {
+          id: { type: 'string', example: 'msg_987123' },
+          roomId: { type: 'string', example: 'room_123' },
+          senderId: { type: 'string', example: 'user_456' },
+          senderName: { type: 'string', example: 'علی رضایی' },
+          senderAvatar: { type: 'string', nullable: true, example: 'https://cdn.jahat.ir/avatars/user_456.jpg' },
+          isFromMe: { type: 'boolean', example: true },
+          type: { $ref: '#/components/schemas/ChatMessageType' },
+          content: { type: 'string', example: 'لطفاً راه حل سوال ۳ آزمون را توضیح دهید.' },
+          mediaUrl: { type: 'string', nullable: true, example: 'https://cdn.jahat.ir/voice/audio_102.m4a' },
+          fileName: { type: 'string', nullable: true, example: 'solution_q3.pdf' },
+          fileSizeBytes: { type: 'integer', nullable: true, example: 2048576 },
+          audioDurationSec: { type: 'integer', nullable: true, example: 42 },
+          waveformSamples: {
+            type: 'array',
+            nullable: true,
+            items: { type: 'number' },
+            description: 'Normalized audio amplitude samples (0.0 to 1.0) for Telegram-style waveform rendering',
+          },
+          replyToMessageId: { type: 'string', nullable: true, example: 'msg_987110' },
+          replyToMessageSnippet: { type: 'string', nullable: true, example: 'پاسخ تست ۳ را بررسی کنید' },
+          status: { $ref: '#/components/schemas/ChatMessageStatus' },
+          createdAt: { type: 'string', format: 'date-time' },
+        },
+      },
+      ChatRoomSummary: {
+        type: 'object',
+        required: ['id', 'title', 'type', 'unreadCount', 'updatedAt'],
+        properties: {
+          id: { type: 'string', example: 'room_123' },
+          title: { type: 'string', example: 'گروه رفع اشکال حسابان ۱' },
+          subtitle: { type: 'string', nullable: true, example: 'استاد احمدی: تمرینات جدید بارگذاری شد' },
+          avatarUrl: { type: 'string', nullable: true, example: 'https://cdn.jahat.ir/avatars/room_123.jpg' },
+          type: { $ref: '#/components/schemas/ChatRoomType' },
+          unreadCount: { type: 'integer', example: 2 },
+          isOnline: { type: 'boolean', nullable: true, example: true },
+          lastMessage: { $ref: '#/components/schemas/ChatMessageItem', nullable: true },
+          updatedAt: { type: 'string', format: 'date-time' },
+        },
+      },
+      SendChatMessageRequest: {
+        type: 'object',
+        required: ['content'],
+        properties: {
+          type: { $ref: '#/components/schemas/ChatMessageType', default: 'TEXT' },
+          content: { type: 'string', example: 'سلام، این پاسخ سوال تمرینی است.' },
+          mediaUrl: { type: 'string', nullable: true },
+          fileName: { type: 'string', nullable: true },
+          fileSizeBytes: { type: 'integer', nullable: true },
+          audioDurationSec: { type: 'integer', nullable: true },
+          waveformSamples: {
+            type: 'array',
+            nullable: true,
+            items: { type: 'number' },
+          },
+          replyToMessageId: { type: 'string', nullable: true },
+        },
+      },
+      ChatMessagesResponse: {
+        type: 'object',
+        required: ['roomId', 'messages'],
+        properties: {
+          roomId: { type: 'string', example: 'room_123' },
+          messages: {
+            type: 'array',
+            items: { $ref: '#/components/schemas/ChatMessageItem' },
+          },
+          hasMore: { type: 'boolean', example: false },
+          nextCursor: { type: 'string', nullable: true },
+          total: { type: 'integer', nullable: true, example: 48 },
+        },
+      },
+      MarkMessageReadResponse: {
+        type: 'object',
+        required: ['messageId', 'roomId', 'status', 'readAt'],
+        properties: {
+          messageId: { type: 'string', example: 'msg_987123' },
+          roomId: { type: 'string', example: 'room_123' },
+          status: { type: 'string', example: 'READ' },
+          readAt: { type: 'string', format: 'date-time' },
+        },
+      },
+
+      // ----------------------------------------------------
+      // GAMIFICATION & PET COMPANION SCHEMAS
+      // ----------------------------------------------------
+      SkillTreeNode: {
+        type: 'object',
+        required: ['id', 'title', 'category', 'isUnlocked', 'isCompleted', 'dependencies', 'x', 'y', 'xpReward', 'completedLessons', 'totalLessons'],
+        properties: {
+          id: { type: 'string', example: 'node_limits_basics' },
+          title: { type: 'string', example: 'مبانی حد و همسایگی' },
+          category: { type: 'string', example: 'حسابان' },
+          description: { type: 'string', nullable: true, example: 'مفاهیم پایه حد راست و چپ' },
+          isUnlocked: { type: 'boolean', example: true },
+          isCompleted: { type: 'boolean', example: true },
+          dependencies: {
+            type: 'array',
+            items: { type: 'string' },
+            example: ['node_functions_domain'],
+          },
+          x: { type: 'number', example: 120.0 },
+          y: { type: 'number', example: 80.0 },
+          xpReward: { type: 'integer', example: 100 },
+          completedLessons: { type: 'integer', example: 3 },
+          totalLessons: { type: 'integer', example: 3 },
+          icon: { type: 'string', nullable: true, example: 'functions' },
+          costCoins: { type: 'integer', nullable: true, example: 50 },
+        },
+      },
+      SkillTreeResponse: {
+        type: 'object',
+        required: ['courseId', 'nodes'],
+        properties: {
+          courseId: { type: 'string', example: 'course_calc_1' },
+          nodes: {
+            type: 'array',
+            items: { $ref: '#/components/schemas/SkillTreeNode' },
+          },
+          totalXpAvailable: { type: 'integer', nullable: true, example: 1200 },
+          unlockedNodesCount: { type: 'integer', nullable: true, example: 8 },
+        },
+      },
+      UnlockSkillNodeRequest: {
+        type: 'object',
+        required: ['nodeId'],
+        properties: {
+          nodeId: { type: 'string', example: 'node_limits_basics' },
+          courseId: { type: 'string', nullable: true, example: 'course_calc_1' },
+        },
+      },
+      UnlockSkillNodeResponse: {
+        type: 'object',
+        required: ['success', 'nodeId', 'isUnlocked', 'unlockedAt'],
+        properties: {
+          success: { type: 'boolean', example: true },
+          nodeId: { type: 'string', example: 'node_limits_basics' },
+          isUnlocked: { type: 'boolean', example: true },
+          remainingCoins: { type: 'integer', nullable: true, example: 270 },
+          unlockedAt: { type: 'string', format: 'date-time' },
+        },
+      },
+      GamificationProfileResponse: {
+        type: 'object',
+        required: ['totalXp', 'currentLevel', 'levelMinXp', 'levelMaxXp', 'streakDays', 'isStreakActiveToday', 'gems', 'coins', 'leagueTier', 'totalCompletedLessons', 'totalDefeatedBosses', 'unlockedAchievements'],
+        properties: {
+          totalXp: { type: 'integer', example: 1450 },
+          currentLevel: { type: 'integer', example: 8 },
+          levelMinXp: { type: 'integer', example: 1400 },
+          levelMaxXp: { type: 'integer', example: 1600 },
+          streakDays: { type: 'integer', example: 14 },
+          isStreakActiveToday: { type: 'boolean', example: true },
+          gems: { type: 'integer', example: 45 },
+          coins: { type: 'integer', example: 320 },
+          leagueTier: { $ref: '#/components/schemas/LeagueTier' },
+          rank: { type: 'integer', nullable: true, example: 5 },
+          totalCompletedLessons: { type: 'integer', example: 42 },
+          totalDefeatedBosses: { type: 'integer', example: 3 },
+          unlockedAchievements: {
+            type: 'array',
+            items: { type: 'string' },
+            example: ['FIRST_EXAM', 'STREAK_7_DAYS', 'BOSS_SLAYER'],
+          },
+          lastActiveDate: { type: 'string', format: 'date-time', nullable: true },
+        },
+      },
+      PetCompanionState: {
+        type: 'object',
+        required: ['id', 'name', 'stage', 'mood', 'level', 'currentXp', 'requiredXpForNextStage', 'lastInteractedAt'],
+        properties: {
+          id: { type: 'string', example: 'pet_user_456' },
+          name: { type: 'string', example: 'جهت‌یار' },
+          stage: { $ref: '#/components/schemas/PetEvolutionStage' },
+          mood: { $ref: '#/components/schemas/PetMood' },
+          level: { type: 'integer', example: 3 },
+          currentXp: { type: 'integer', example: 280 },
+          requiredXpForNextStage: { type: 'integer', example: 600 },
+          hungerLevel: { type: 'integer', minimum: 0, maximum: 100, nullable: true, example: 25 },
+          energy: { type: 'integer', minimum: 0, maximum: 100, nullable: true, example: 85 },
+          activeSkin: { type: 'string', nullable: true, example: 'cyber_gold' },
+          activeHat: { type: 'string', nullable: true, example: 'wizard_hat' },
+          lastInteractedAt: { type: 'string', format: 'date-time' },
+        },
+      },
+      PetInteractRequest: {
+        type: 'object',
+        required: ['action'],
+        properties: {
+          action: { $ref: '#/components/schemas/PetAction' },
+          newMood: { $ref: '#/components/schemas/PetMood', nullable: true },
+          bonusXp: { type: 'integer', nullable: true, example: 15 },
+          skin: { type: 'string', nullable: true, example: 'cyber_gold' },
+          hat: { type: 'string', nullable: true, example: 'wizard_hat' },
+        },
+      },
+      PetInteractResponse: {
+        type: 'object',
+        required: ['pet', 'xpEarned'],
+        properties: {
+          pet: { $ref: '#/components/schemas/PetCompanionState' },
+          xpEarned: { type: 'integer', example: 15 },
+          message: { type: 'string', nullable: true, example: 'جهت‌یار از تعامل با شما انرژی گرفت!' },
+        },
+      },
+
+      // ----------------------------------------------------
+      // OFFLINE SYNC SCHEMAS
+      // ----------------------------------------------------
+      SyncBatchRequest: {
+        type: 'object',
+        properties: {
+          pendingExams: {
+            type: 'array',
+            description: 'Queued offline exam submissions',
+            items: {
+              type: 'object',
+              required: ['id', 'examId', 'answers'],
+              properties: {
+                id: { type: 'string', example: 'pending_sub_101' },
+                examId: { type: 'string', example: 'exam_202' },
+                answers: { type: 'array', items: { type: 'object' } },
+                paperAttachmentUrl: { type: 'string', nullable: true },
+                timeSpentSeconds: { type: 'integer', nullable: true, example: 1200 },
+                submissionToken: { type: 'string', nullable: true },
+                createdAt: { type: 'string', format: 'date-time' },
+              },
+            },
+          },
+          nodeProgress: {
+            type: 'array',
+            description: 'Offline roadmap node progression records',
+            items: {
+              type: 'object',
+              required: ['nodeId', 'status'],
+              properties: {
+                nodeId: { type: 'string', example: 'node_video_04' },
+                status: { $ref: '#/components/schemas/NodeProgressStatus' },
+                score: { type: 'number', nullable: true, example: 95.0 },
+                stars: { type: 'integer', example: 3 },
+                attempts: { type: 'integer', example: 1 },
+                completedAt: { type: 'string', format: 'date-time', nullable: true },
+              },
+            },
+          },
+          watchProgress: {
+            type: 'array',
+            description: 'Offline video playback telemetry records',
+            items: { $ref: '#/components/schemas/TrackLessonProgressRequest' },
+          },
+        },
+      },
+      SyncBatchResponse: {
+        type: 'object',
+        required: ['syncedExams', 'syncedNodes', 'syncedWatchProgress', 'failedCount', 'timestamp'],
+        properties: {
+          syncedExams: { type: 'integer', example: 2 },
+          syncedNodes: { type: 'integer', example: 5 },
+          syncedWatchProgress: { type: 'integer', example: 8 },
+          syncedChats: { type: 'integer', nullable: true, example: 3 },
+          syncedRemedial: { type: 'integer', nullable: true, example: 1 },
+          totalSynced: { type: 'integer', nullable: true, example: 19 },
+          failedCount: { type: 'integer', example: 0 },
+          errors: {
+            type: 'array',
+            items: {
+              type: 'object',
+              required: ['resource', 'id', 'error'],
+              properties: {
+                resource: { type: 'string', example: 'pendingExams' },
+                id: { type: 'string', example: 'pending_sub_101' },
+                error: { type: 'string', example: 'Exam already finalized' },
+              },
+            },
+          },
+          timestamp: { type: 'string', format: 'date-time' },
+        },
+      },
+      SyncStatusResponse: {
+        type: 'object',
+        required: ['serverTimestamp', 'lastSyncAt', 'pendingChangesOnServer'],
+        properties: {
+          serverTimestamp: { type: 'string', format: 'date-time' },
+          lastSyncAt: { type: 'string', format: 'date-time', nullable: true },
+          pendingChangesOnServer: { type: 'boolean', example: false },
+          recommendedSyncIntervalSeconds: { type: 'integer', nullable: true, example: 300 },
         },
       },
     },
@@ -3793,6 +4267,285 @@ export const openApiSpec = {
           200: {
             description: 'All notifications marked as read',
             content: jsonContent('#/components/schemas/SuccessResponse'),
+          },
+          401: errorResponses[401],
+        },
+      },
+    },
+
+    // ----------------------------------------------------
+    // REMEDIAL LEARNING & INTERVENTIONS
+    // ----------------------------------------------------
+    '/api/v1/remedial/dashboard': {
+      get: {
+        tags: ['Remedial'],
+        summary: 'Get remedial learning dashboard',
+        description: 'Returns student mastery level, active AI intervention cards, and weakness heatmap.',
+        security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+        responses: {
+          200: {
+            description: 'Remedial dashboard data returned',
+            content: jsonContent('#/components/schemas/RemedialDashboardResponse'),
+          },
+          401: errorResponses[401],
+        },
+      },
+    },
+    '/api/v1/remedial/reassess': {
+      post: {
+        tags: ['Remedial'],
+        summary: 'Submit answers for topic mastery reassessment quiz',
+        description: 'Evaluates reassessment answers, updates student mastery score and level, and awards XP.',
+        security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+        requestBody: {
+          required: true,
+          content: jsonContent('#/components/schemas/RemedialReassessRequest'),
+        },
+        responses: {
+          200: {
+            description: 'Reassessment evaluated successfully',
+            content: jsonContent('#/components/schemas/RemedialReassessResponse'),
+          },
+          400: errorResponses[400],
+          401: errorResponses[401],
+        },
+      },
+    },
+
+    // ----------------------------------------------------
+    // CHAT & MESSAGING
+    // ----------------------------------------------------
+    '/api/v1/chat/rooms': {
+      get: {
+        tags: ['Chat'],
+        summary: 'List user chat rooms',
+        description: 'Returns all direct chats, study groups, support channels, and mentor conversations.',
+        security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+        parameters: [
+          { name: 'type', in: 'query', schema: { $ref: '#/components/schemas/ChatRoomType' } },
+        ],
+        responses: {
+          200: {
+            description: 'List of chat rooms',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['rooms'],
+                  properties: {
+                    rooms: {
+                      type: 'array',
+                      items: { $ref: '#/components/schemas/ChatRoomSummary' },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          401: errorResponses[401],
+        },
+      },
+    },
+    '/api/v1/chat/rooms/{roomId}/messages': {
+      get: {
+        tags: ['Chat'],
+        summary: 'Get message history for a chat room',
+        description: 'Returns chronological messages for the room with pagination support.',
+        security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+        parameters: [
+          { name: 'roomId', in: 'path', required: true, schema: { type: 'string' } },
+          { name: 'limit', in: 'query', schema: { type: 'integer', default: 50 } },
+          { name: 'before', in: 'query', schema: { type: 'string' } },
+        ],
+        responses: {
+          200: {
+            description: 'Chat messages returned',
+            content: jsonContent('#/components/schemas/ChatMessagesResponse'),
+          },
+          401: errorResponses[401],
+          404: errorResponses[404],
+        },
+      },
+      post: {
+        tags: ['Chat'],
+        summary: 'Send message to chat room',
+        description: 'Posts a new text, voice note, image, or file attachment to the specified chat room.',
+        security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+        parameters: [
+          { name: 'roomId', in: 'path', required: true, schema: { type: 'string' } },
+        ],
+        requestBody: {
+          required: true,
+          content: jsonContent('#/components/schemas/SendChatMessageRequest'),
+        },
+        responses: {
+          201: {
+            description: 'Message sent successfully',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['message'],
+                  properties: {
+                    message: { $ref: '#/components/schemas/ChatMessageItem' },
+                  },
+                },
+              },
+            },
+          },
+          400: errorResponses[400],
+          401: errorResponses[401],
+          404: errorResponses[404],
+        },
+      },
+    },
+    '/api/v1/chat/messages/{messageId}/read': {
+      post: {
+        tags: ['Chat'],
+        summary: 'Mark chat message as read',
+        description: 'Updates read receipt status and acknowledges message delivery.',
+        security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+        parameters: [
+          { name: 'messageId', in: 'path', required: true, schema: { type: 'string' } },
+        ],
+        responses: {
+          200: {
+            description: 'Message marked as read',
+            content: jsonContent('#/components/schemas/MarkMessageReadResponse'),
+          },
+          401: errorResponses[401],
+          404: errorResponses[404],
+        },
+      },
+    },
+
+    // ----------------------------------------------------
+    // GAMIFICATION & PET COMPANION
+    // ----------------------------------------------------
+    '/api/v1/gamification/profile': {
+      get: {
+        tags: ['Gamification'],
+        summary: 'Get student gamification profile',
+        description: 'Returns student level, XP, daily streak, league tier, coins, and achievements.',
+        security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+        responses: {
+          200: {
+            description: 'Gamification profile data',
+            content: jsonContent('#/components/schemas/GamificationProfileResponse'),
+          },
+          401: errorResponses[401],
+        },
+      },
+    },
+    '/api/v1/gamification/skill-tree/{courseId}': {
+      get: {
+        tags: ['Gamification'],
+        summary: 'Get skill tree curriculum graph for course',
+        description: 'Returns topic skill tree nodes with prerequisites, coordinate positions, and unlock status.',
+        security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+        parameters: [
+          { name: 'courseId', in: 'path', required: true, schema: { type: 'string' } },
+        ],
+        responses: {
+          200: {
+            description: 'Skill tree returned',
+            content: jsonContent('#/components/schemas/SkillTreeResponse'),
+          },
+          401: errorResponses[401],
+          404: errorResponses[404],
+        },
+      },
+    },
+    '/api/v1/gamification/skill-tree/unlock': {
+      post: {
+        tags: ['Gamification'],
+        summary: 'Unlock skill tree topic node',
+        description: 'Unlocks a skill tree node using earned coins or prerequisite completion.',
+        security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+        requestBody: {
+          required: true,
+          content: jsonContent('#/components/schemas/UnlockSkillNodeRequest'),
+        },
+        responses: {
+          200: {
+            description: 'Node unlocked successfully',
+            content: jsonContent('#/components/schemas/UnlockSkillNodeResponse'),
+          },
+          400: errorResponses[400],
+          401: errorResponses[401],
+          404: errorResponses[404],
+        },
+      },
+    },
+    '/api/v1/gamification/pet': {
+      get: {
+        tags: ['Gamification'],
+        summary: 'Get student virtual pet companion state',
+        description: 'Retrieves current pet mood, evolution stage, level, XP progress, and equipped skins.',
+        security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+        responses: {
+          200: {
+            description: 'Pet companion state returned',
+            content: jsonContent('#/components/schemas/PetCompanionState'),
+          },
+          401: errorResponses[401],
+        },
+      },
+    },
+    '/api/v1/gamification/pet/interact': {
+      post: {
+        tags: ['Gamification'],
+        summary: 'Interact with virtual pet companion',
+        description: 'Feeds, trains, rests, or customizes the pet, boosting mood and earning companion XP.',
+        security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+        requestBody: {
+          required: true,
+          content: jsonContent('#/components/schemas/PetInteractRequest'),
+        },
+        responses: {
+          200: {
+            description: 'Pet interaction outcome',
+            content: jsonContent('#/components/schemas/PetInteractResponse'),
+          },
+          400: errorResponses[400],
+          401: errorResponses[401],
+        },
+      },
+    },
+
+    // ----------------------------------------------------
+    // OFFLINE SYNC
+    // ----------------------------------------------------
+    '/api/v1/sync/batch': {
+      post: {
+        tags: ['Sync'],
+        summary: 'Batch sync offline mobile client data',
+        description: 'Pushes queued offline exam submissions, roadmap node progress, and video watch telemetry in a single batch.',
+        security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+        requestBody: {
+          required: true,
+          content: jsonContent('#/components/schemas/SyncBatchRequest'),
+        },
+        responses: {
+          200: {
+            description: 'Batch synchronization completed',
+            content: jsonContent('#/components/schemas/SyncBatchResponse'),
+          },
+          400: errorResponses[400],
+          401: errorResponses[401],
+        },
+      },
+    },
+    '/api/v1/sync/status': {
+      get: {
+        tags: ['Sync'],
+        summary: 'Get server sync status and recommendations',
+        description: 'Checks server synchronization readiness, timestamp clock drift, and upstream changes.',
+        security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+        responses: {
+          200: {
+            description: 'Sync status and recommendation',
+            content: jsonContent('#/components/schemas/SyncStatusResponse'),
           },
           401: errorResponses[401],
         },
