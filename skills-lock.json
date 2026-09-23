@@ -1,6 +1,12 @@
 {
   "version": 1,
   "skills": {
+    "rive": {
+      "source": "bowtiedswan/rive-skills",
+      "sourceType": "github",
+      "skillPath": "SKILL.md",
+      "computedHash": "9ce25218af65eb39ef6b92eb9030babf58385e6000a152e8e1ac694fc0cf4f00"
+    },
     "supabase": {
       "source": "supabase/agent-skills",
       "sourceType": "github",
