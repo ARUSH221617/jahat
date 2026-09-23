@@ -82,4 +82,53 @@ class AppTypography {
     fontWeight: FontWeight.w500,
     color: JahatColors.mutedForeground,
   );
+
+  // World-Mood & Arena Typography Extensions
+  static const TextStyle xpNumeral = TextStyle(
+    fontFamily: 'IRANYekan',
+    fontSize: 20,
+    fontWeight: FontWeight.bold,
+    height: 1.2,
+    color: JahatColors.foreground,
+  );
+
+  static const TextStyle hudNumeral = TextStyle(
+    fontFamily: 'IRANYekan',
+    fontSize: 36,
+    fontWeight: FontWeight.w900,
+    height: 1.0,
+    color: JahatColors.foreground,
+  );
+
+  static const TextStyle biomeTitle = TextStyle(
+    fontFamily: 'IRANYekan',
+    fontSize: 24,
+    fontWeight: FontWeight.bold,
+    height: 1.4,
+    color: JahatColors.foreground,
+  );
+
+  static const TextStyle nodeLabel = TextStyle(
+    fontFamily: 'IRANSans',
+    fontSize: 12,
+    fontWeight: FontWeight.w500,
+    height: 1.5,
+    color: JahatColors.foreground,
+  );
+
+  static const TextStyle petStatLabel = TextStyle(
+    fontFamily: 'IRANSans',
+    fontSize: 11,
+    fontWeight: FontWeight.w400,
+    height: 1.6,
+    color: JahatColors.mutedForeground,
+  );
+
+  static const TextStyle codeMono = TextStyle(
+    fontFamily: 'monospace',
+    fontSize: 13,
+    fontWeight: FontWeight.w400,
+    height: 1.5,
+    color: JahatColors.foreground,
+  );
 }

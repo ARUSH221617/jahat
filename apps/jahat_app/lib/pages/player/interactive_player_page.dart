@@ -4,11 +4,14 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:jahat/config/theme/app_colors.dart';
+import 'package:jahat/config/theme/jahat_mood.dart';
 import 'package:jahat/models/video/in_video_quiz.dart';
 import 'package:jahat/models/video/timestamp_comment.dart';
 import 'package:jahat/models/video/video_chapter.dart';
 import 'package:jahat/provider/interactive_video_provider.dart';
 import 'package:jahat/services/api.dart';
+import 'package:jahat/utils/bidi.dart';
+import 'package:jahat/widgets/mood/mood_scope.dart';
 
 /// Interactive Educational Video Player Page with In-Video Quizzes and Chapter Scrubbing.
 class InteractivePlayerPage extends ConsumerStatefulWidget {
@@ -165,21 +168,23 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final currentChapter = videoState.currentChapter;
 
-    return Scaffold(
-      backgroundColor: Colors.black,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        foregroundColor: Colors.white,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded),
-          onPressed: () => context.pop(),
-        ),
-        title: Text(
-          currentChapter?.title ?? 'جلسه آموزشی',
-          style: const TextStyle(
-            fontFamily: 'IRANSans',
-            fontSize: 16,
+    return MoodScope(
+      mood: JahatMood.arena,
+      child: Scaffold(
+        backgroundColor: Colors.black,
+        appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          foregroundColor: Colors.white,
+          elevation: 0,
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back_rounded),
+            onPressed: () => context.pop(),
+          ),
+          title: Text(
+            currentChapter?.title ?? 'جلسه آموزشی',
+            style: const TextStyle(
+              fontFamily: 'IRANSans',
+              fontSize: 16,
             fontWeight: FontWeight.bold,
             color: Colors.white,
           ),
@@ -342,6 +347,7 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
           ],
         ),
       ),
+    ),
     );
   }
 
@@ -1278,6 +1284,6 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
   String _formatTime(int totalSec) {
     final minutes = (totalSec ~/ 60).toString().padLeft(2, '0');
     final seconds = (totalSec % 60).toString().padLeft(2, '0');
-    return '$minutes:$seconds';
+    return JahatBidi.formatTimecode('$minutes:$seconds');
   }
 }

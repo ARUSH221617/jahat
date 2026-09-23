@@ -5,11 +5,15 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:jahat/config/theme/app_colors.dart';
 import 'package:jahat/config/theme/app_dimensions.dart';
 import 'package:jahat/config/theme/app_typography.dart';
+import 'package:jahat/config/theme/jahat_mood.dart';
 import 'package:jahat/models/ai/remedial_model.dart';
 import 'package:jahat/provider/remedial_provider.dart';
+import 'package:jahat/widgets/mascot/mascot_dock.dart';
+import 'package:jahat/widgets/mood/mood_scope.dart';
+import 'package:jahat/widgets/remedial/heatmap_bar.dart';
 import 'package:jahat/widgets/template.dart';
 
-/// Phase 4: AI Remedial Dashboard & Intervention Cards Page.
+/// Phase 4: AI Remedial Dashboard & Intervention Cards Page (§5.6).
 /// Fully RTL Persian interface using Design System tokens.
 class RemedialDashboardPage extends ConsumerStatefulWidget {
   final String? submissionId;
@@ -135,15 +139,23 @@ class _RemedialDashboardPageState
       );
     }
 
-    return Directionality(
-      textDirection: TextDirection.rtl,
-      child: Template(
-        pageTitle: 'داشبورد رفع اشکال هوشمند',
-        showBackButton: true,
-        child: Scaffold(
-          backgroundColor:
-              isDark ? AppColors.backgroundDark : AppColors.background,
-          body: bodyContent,
+    return MoodScope(
+      mood: JahatMood.study,
+      child: Directionality(
+        textDirection: TextDirection.rtl,
+        child: Template(
+          pageTitle: 'میدان تمرین و رفع اشکال',
+          showBackButton: true,
+          child: Scaffold(
+            backgroundColor:
+                isDark ? AppColors.backgroundDark : AppColors.background,
+            body: Stack(
+              children: [
+                bodyContent,
+                const MascotDock(),
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -423,7 +435,7 @@ class _RemedialDashboardPageState
             ),
             const SizedBox(width: 12),
 
-            // Topic name & subject
+            // Topic name, subject & Heatmap bar
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -456,6 +468,11 @@ class _RemedialDashboardPageState
                         ),
                       ],
                     ],
+                  ),
+                  const SizedBox(height: 6),
+                  HeatmapBar(
+                    masteryPercent: item.masteryScore / 100.0,
+                    level: item.masteryLevel,
                   ),
                 ],
               ),

@@ -461,8 +461,8 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 700));
 
-      // Check header XP and progression elements
-      expect(find.textContaining('XP'), findsOneWidget);
+      // Check header XP and progression elements (header and bottom level footer)
+      expect(find.textContaining('XP'), findsWidgets);
       expect(find.text('مسیر آموزشی ریاضی دهم'), findsOneWidget);
       expect(find.text('درس اول'), findsOneWidget);
       expect(find.text('آزمونک اول'), findsOneWidget);

@@ -1,15 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:jahat/config/theme/app_colors.dart';
+import 'package:jahat/config/theme/jahat_mood.dart';
 import 'package:jahat/models/gamification/gamification_model.dart';
 import 'package:jahat/provider/gamification_provider.dart';
+import 'package:jahat/widgets/atoms/jahat_numeral.dart';
 import 'package:jahat/widgets/gamification/gamification_header.dart';
+import 'package:jahat/widgets/mood/mood_scope.dart';
+import 'package:jahat/widgets/states/empty_state.dart';
 import 'package:jahat/widgets/template.dart';
 
 /// Legacy alias for backward compatibility.
 typedef LeaderboardUser = LeaderboardEntry;
 
-/// Student Leaderboard Page with podium and rankings.
+/// Student Leaderboard Page (§5.9) with podium and rankings.
 class LeaderboardPage extends ConsumerStatefulWidget {
   const LeaderboardPage({super.key});
 
@@ -61,66 +65,67 @@ class _LeaderboardPageState extends ConsumerState<LeaderboardPage>
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final activeList = _tabController.index == 0 ? _weeklyUsers : _allTimeUsers;
 
-    return Template(
-      pageTitle: 'جدول برترین‌ها',
-      showBackButton: false,
-      child: Scaffold(
-        backgroundColor:
-            isDark ? JahatColors.backgroundDark : JahatColors.background,
-        body: Column(
-          children: [
-            // Sticky Gamification Header
-            const GamificationHeader(),
+    return MoodScope(
+      mood: JahatMood.world,
+      child: Template(
+        pageTitle: 'جدول برترین‌ها',
+        showBackButton: false,
+        child: Scaffold(
+          backgroundColor:
+              isDark ? JahatColors.backgroundDark : JahatColors.background,
+          body: Column(
+            children: [
+              // Sticky Gamification Header
+              const GamificationHeader(),
 
-            // Tab Bar
-            Container(
-              color: isDark ? JahatColors.cardDark : JahatColors.card,
-              child: TabBar(
-                controller: _tabController,
-                labelStyle: const TextStyle(
-                  fontFamily: 'IRANSans',
-                  fontWeight: FontWeight.bold,
+              // Tab Bar
+              Container(
+                color: isDark ? JahatColors.cardDark : JahatColors.card,
+                child: TabBar(
+                  controller: _tabController,
+                  labelStyle: const TextStyle(
+                    fontFamily: 'IRANSans',
+                    fontWeight: FontWeight.bold,
+                  ),
+                  labelColor: JahatColors.primary,
+                  unselectedLabelColor: JahatColors.mutedForeground,
+                  indicatorColor: JahatColors.primary,
+                  tabs: const [
+                    Tab(text: 'هفتگی'),
+                    Tab(text: 'کل دوره'),
+                  ],
                 ),
-                labelColor: JahatColors.primary,
-                unselectedLabelColor: JahatColors.mutedForeground,
-                indicatorColor: JahatColors.primary,
-                tabs: const [
-                  Tab(text: 'هفتگی'),
-                  Tab(text: 'کل دوره'),
-                ],
               ),
-            ),
 
-            // Leaderboard content
-            Expanded(
-              child: _isLoading
-                  ? const Center(child: CircularProgressIndicator())
-                  : activeList.isEmpty
-                      ? const Center(
-                          child: Text(
-                            'اطلاعاتی یافت نشد',
-                            style: TextStyle(fontFamily: 'IRANSans'),
-                          ),
-                        )
-                      : ListView(
-                          physics: const BouncingScrollPhysics(),
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 16, vertical: 16),
-                          children: [
-                            // Top 3 Podium
-                            if (activeList.length >= 3)
-                              _buildPodium(activeList, isDark),
-                            const SizedBox(height: 24),
+              // Leaderboard content
+              Expanded(
+                child: _isLoading
+                    ? const Center(child: CircularProgressIndicator())
+                    : activeList.isEmpty
+                        ? const EmptyState(
+                            title: 'هنوز کسی امتیاز نگرفته. تو اول باش!',
+                            icon: Icons.emoji_events_outlined,
+                          )
+                        : ListView(
+                            physics: const BouncingScrollPhysics(),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 16, vertical: 16),
+                            children: [
+                              // Top 3 Podium
+                              if (activeList.length >= 3)
+                                _buildPodium(activeList, isDark),
+                              const SizedBox(height: 24),
 
-                            // Ranking List
-                            for (final user in activeList) ...[
-                              _buildRankingRow(user, isDark),
-                              const SizedBox(height: 8),
+                              // Ranking List
+                              for (final user in activeList) ...[
+                                _buildRankingRow(user, isDark),
+                                const SizedBox(height: 8),
+                              ],
                             ],
-                          ],
-                        ),
-            ),
-          ],
+                          ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -162,8 +167,8 @@ class _LeaderboardPageState extends ConsumerState<LeaderboardPage>
         CircleAvatar(
           radius: 22,
           backgroundColor: crownColor.withValues(alpha: 0.2),
-          child: Text(
-            '$rank',
+          child: JahatNumeral.persian(
+            rank,
             style: TextStyle(
               fontWeight: FontWeight.bold,
               color: crownColor,
@@ -179,8 +184,9 @@ class _LeaderboardPageState extends ConsumerState<LeaderboardPage>
             fontWeight: FontWeight.bold,
           ),
         ),
-        Text(
-          '${user.xp} XP',
+        JahatNumeral.persian(
+          user.xp,
+          suffix: ' XP',
           style: const TextStyle(
             fontFamily: 'IRANSans',
             fontSize: 11,
@@ -197,8 +203,8 @@ class _LeaderboardPageState extends ConsumerState<LeaderboardPage>
             border: Border.all(color: crownColor, width: 1.5),
           ),
           child: Center(
-            child: Text(
-              '$rank',
+            child: JahatNumeral.persian(
+              rank,
               style: TextStyle(
                 fontFamily: 'IRANYekan',
                 fontSize: 22,
@@ -217,14 +223,28 @@ class _LeaderboardPageState extends ConsumerState<LeaderboardPage>
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
         color: user.isMe
-            ? JahatColors.primary.withValues(alpha: 0.12)
+            ? JahatColors.primary.withValues(alpha: 0.08)
             : (isDark ? JahatColors.cardDark : JahatColors.card),
         borderRadius: BorderRadius.circular(JahatColors.radiusMd),
-        border: Border.all(
-          color: user.isMe
-              ? JahatColors.primary
-              : (isDark ? JahatColors.borderDark : JahatColors.border),
-          width: user.isMe ? 1.5 : 1.0,
+        border: Border(
+          right: user.isMe
+              ? const BorderSide(color: JahatColors.primary, width: 3.0)
+              : BorderSide(
+                  color: isDark ? JahatColors.borderDark : JahatColors.border,
+                  width: 1.0,
+                ),
+          top: BorderSide(
+            color: isDark ? JahatColors.borderDark : JahatColors.border,
+            width: 1.0,
+          ),
+          bottom: BorderSide(
+            color: isDark ? JahatColors.borderDark : JahatColors.border,
+            width: 1.0,
+          ),
+          left: BorderSide(
+            color: isDark ? JahatColors.borderDark : JahatColors.border,
+            width: 1.0,
+          ),
         ),
       ),
       child: Row(
@@ -232,8 +252,8 @@ class _LeaderboardPageState extends ConsumerState<LeaderboardPage>
           Container(
             width: 28,
             alignment: Alignment.center,
-            child: Text(
-              '${user.rank}',
+            child: JahatNumeral.persian(
+              user.rank,
               style: TextStyle(
                 fontFamily: 'IRANYekan',
                 fontSize: 15,
@@ -267,8 +287,9 @@ class _LeaderboardPageState extends ConsumerState<LeaderboardPage>
                     const Icon(Icons.local_fire_department_rounded,
                         color: JahatColors.streakFlame, size: 14),
                     const SizedBox(width: 2),
-                    Text(
-                      '${user.streak} روز استمرار',
+                    JahatNumeral.persian(
+                      user.streak,
+                      suffix: ' روز استمرار',
                       style: const TextStyle(
                         fontFamily: 'IRANSans',
                         fontSize: 11,
@@ -286,8 +307,9 @@ class _LeaderboardPageState extends ConsumerState<LeaderboardPage>
               color: JahatColors.accent.withValues(alpha: 0.15),
               borderRadius: BorderRadius.circular(JahatColors.radiusPill),
             ),
-            child: Text(
-              '${user.xp} XP',
+            child: JahatNumeral.persian(
+              user.xp,
+              suffix: ' XP',
               style: const TextStyle(
                 fontFamily: 'IRANSans',
                 fontWeight: FontWeight.bold,

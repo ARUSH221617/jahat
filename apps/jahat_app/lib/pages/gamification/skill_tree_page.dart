@@ -1,15 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:jahat/config/theme/app_colors.dart';
+import 'package:jahat/config/theme/jahat_mood.dart';
 import 'package:jahat/models/gamification/gamification_model.dart';
 import 'package:jahat/provider/gamification_provider.dart';
+import 'package:jahat/widgets/atoms/jahat_numeral.dart';
 import 'package:jahat/widgets/gamification/gamification_header.dart';
+import 'package:jahat/widgets/mood/mood_scope.dart';
 import 'package:jahat/widgets/template.dart';
 
 /// Legacy alias for backward compatibility.
 typedef SkillNode = SkillTreeTopic;
 
-/// Interactive Skill Tree Page with zoom and pan support, connected to Riverpod.
+/// Interactive Skill Tree Page (§5.8) with zoom and pan support, connected to Riverpod.
 class SkillTreePage extends ConsumerStatefulWidget {
   final String courseId;
 
@@ -34,20 +37,22 @@ class _SkillTreePageState extends ConsumerState<SkillTreePage> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final topics = ref.watch(skillTreeProvider(widget.courseId));
 
-    return Template(
-      pageTitle: 'درخت مهارت‌ها',
-      showBackButton: false,
-      child: Scaffold(
-        backgroundColor:
-            isDark ? JahatColors.backgroundDark : JahatColors.background,
-        body: Column(
-          children: [
-            // Sticky Gamification Header Bar
-            const GamificationHeader(),
+    return MoodScope(
+      mood: JahatMood.world,
+      child: Template(
+        pageTitle: 'درخت مهارت‌ها',
+        showBackButton: false,
+        child: Scaffold(
+          backgroundColor:
+              isDark ? JahatColors.backgroundDark : JahatColors.background,
+          body: Column(
+            children: [
+              // Sticky Gamification Header Bar
+              const GamificationHeader(),
 
-            // Interactive Zoom & Pan Canvas Area
-            Expanded(
-              child: Stack(
+              // Interactive Zoom & Pan Canvas Area
+              Expanded(
+                child: Stack(
                 children: [
                   InteractiveViewer(
                     transformationController: _transformController,
@@ -113,6 +118,7 @@ class _SkillTreePageState extends ConsumerState<SkillTreePage> {
             ),
           ],
         ),
+      ),
       ),
     );
   }

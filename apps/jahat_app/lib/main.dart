@@ -11,6 +11,9 @@ import 'package:jahat/services/logger/logger.dart';
 import 'package:jahat/hooks/configurators/use_deep_linking.dart';
 import 'package:jahat/config/routes/app_routes.dart';
 import 'package:jahat/config/providers/auth_state_provider.dart';
+import 'package:jahat/config/providers/mood_provider.dart';
+import 'package:jahat/models/world/biome.dart';
+import 'package:jahat/services/world/terrain_cache.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:jahat/config/theme.dart'
     as theme_provider; // Import theme provider
@@ -67,6 +70,10 @@ final routerProvider = Provider((ref) {
       final isLoggedIn = authNotifier.isLoggedIn;
       final location = state.matchedLocation;
 
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        ref.read(currentRoutePathProvider.notifier).state = location;
+      });
+
       // Public routes
       if (!isLoggedIn && location != '/' && location != '/login') {
         return '/';
@@ -109,6 +116,13 @@ class ALC extends HookConsumerWidget {
       PushNotificationRouter.instance.tryHandlePending(router);
       return null;
     }, [router]);
+
+    useEffect(() {
+      final listener = AppLifecycleListener(
+        onDetach: () => TerrainCache.dispose(),
+      );
+      return listener.dispose;
+    }, const []);
 
     final themeMode = ref.watch(themeProvider);
 
@@ -193,6 +207,7 @@ class StartupDependencies {
   final Future<void> Function() initializeNotifications;
   final Future<void> Function() initializeDatabase;
   final Future<bool> Function() checkServerHealth;
+  final Future<void> Function() initializeTerrainCache;
 
   const StartupDependencies({
     required this.loadEnv,
@@ -200,7 +215,10 @@ class StartupDependencies {
     required this.initializeXorCipher,
     required this.initializeDatabase,
     required this.checkServerHealth,
+    this.initializeTerrainCache = _defaultTerrainCache,
   });
+
+  static Future<void> _defaultTerrainCache() async {}
 
   factory StartupDependencies.production() {
     return StartupDependencies(
@@ -220,6 +238,9 @@ class StartupDependencies {
       },
       initializeDatabase: () async {
         await DatabaseService().database;
+      },
+      initializeTerrainCache: () async {
+        await TerrainCache.warm(Biome.valley);
       },
       checkServerHealth: () async {
         final container = ProviderContainer();
@@ -285,6 +306,17 @@ Future<StartupResult> initializeApp(
     errors: errors,
     action: () async {
       await startupDependencies.initializeDatabase();
+    },
+  );
+
+  await _safeInit(
+    startupAudit: startupAudit,
+    label: 'Terrain Cache',
+    phase: 'terrain_cache_init',
+    userSafeError: 'بارگذاری بافت‌های نقشه با خطا مواجه شد.',
+    errors: errors,
+    action: () async {
+      await startupDependencies.initializeTerrainCache();
     },
   );
 

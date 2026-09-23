@@ -2,9 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:jahat/config/theme/app_colors.dart';
+import 'package:jahat/config/theme/jahat_mood.dart';
 import 'package:jahat/models/chat/chat_message_model.dart';
 import 'package:jahat/models/chat/chat_room_model.dart';
 import 'package:jahat/provider/chat_provider.dart';
+import 'package:jahat/widgets/atoms/jahat_badge.dart';
+import 'package:jahat/widgets/mood/mood_scope.dart';
+import 'package:jahat/widgets/states/empty_state.dart';
 import 'package:jahat/widgets/template.dart';
 
 /// Telegram-style multi-channel chat list page with category tabs,
@@ -87,66 +91,69 @@ class _ChatListPageState extends ConsumerState<ChatListPage>
 
     final allRooms = chatRooms;
 
-    return Template(
-      pageTitle: 'گفتگو و پیام‌ها',
-      showBackButton: false,
-      child: Directionality(
-        textDirection: TextDirection.rtl,
-        child: Scaffold(
-          backgroundColor:
-              isDark ? JahatColors.backgroundDark : JahatColors.background,
-          body: Column(
-            children: [
-              // Search Input
-              Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                child: TextField(
-                  controller: _searchController,
-                  decoration: InputDecoration(
-                    hintText: 'جستجو در پیام‌ها و دوره‌ها...',
-                    prefixIcon: const Icon(Icons.search_rounded),
-                    contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 14, vertical: 8),
-                    filled: true,
-                    fillColor: isDark ? JahatColors.cardDark : Colors.white,
+    return MoodScope(
+      mood: JahatMood.study,
+      child: Template(
+        pageTitle: 'گفتگو و پیام‌ها',
+        showBackButton: false,
+        child: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Scaffold(
+            backgroundColor:
+                isDark ? JahatColors.backgroundDark : JahatColors.background,
+            body: Column(
+              children: [
+                // Search Input
+                Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  child: TextField(
+                    controller: _searchController,
+                    decoration: InputDecoration(
+                      hintText: 'جستجو در پیام‌ها و دوره‌ها...',
+                      prefixIcon: const Icon(Icons.search_rounded),
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 8),
+                      filled: true,
+                      fillColor: isDark ? JahatColors.cardDark : Colors.white,
+                    ),
                   ),
                 ),
-              ),
 
-              // Category Filter Tabs
-              TabBar(
-                controller: _tabController,
-                isScrollable: true,
-                labelStyle: const TextStyle(
-                  fontFamily: 'IRANSans',
-                  fontSize: 13,
-                  fontWeight: FontWeight.bold,
-                ),
-                unselectedLabelStyle: const TextStyle(
-                  fontFamily: 'IRANSans',
-                  fontSize: 13,
-                ),
-                labelColor: JahatColors.primary,
-                unselectedLabelColor: JahatColors.mutedForeground,
-                indicatorColor: JahatColors.primary,
-                indicatorWeight: 2.5,
-                tabAlignment: TabAlignment.start,
-                tabs: _categoryTabs.map((t) => Tab(text: t.$1)).toList(),
-              ),
-
-              Expanded(
-                child: TabBarView(
+                // Category Filter Tabs
+                TabBar(
                   controller: _tabController,
-                  children: _categoryTabs.map((cat) {
-                    final categoryRooms =
-                        _getRoomsForCategory(allRooms, cat.$2);
-                    final filtered = _filterByQuery(categoryRooms);
-                    return _buildRoomsList(filtered, chatState, isDark);
-                  }).toList(),
+                  isScrollable: true,
+                  labelStyle: const TextStyle(
+                    fontFamily: 'IRANSans',
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                  ),
+                  unselectedLabelStyle: const TextStyle(
+                    fontFamily: 'IRANSans',
+                    fontSize: 13,
+                  ),
+                  labelColor: JahatColors.primary,
+                  unselectedLabelColor: JahatColors.mutedForeground,
+                  indicatorColor: JahatColors.primary,
+                  indicatorWeight: 2.5,
+                  tabAlignment: TabAlignment.start,
+                  tabs: _categoryTabs.map((t) => Tab(text: t.$1)).toList(),
                 ),
-              ),
-            ],
+
+                Expanded(
+                  child: TabBarView(
+                    controller: _tabController,
+                    children: _categoryTabs.map((cat) {
+                      final categoryRooms =
+                          _getRoomsForCategory(allRooms, cat.$2);
+                      final filtered = _filterByQuery(categoryRooms);
+                      return _buildRoomsList(filtered, chatState, isDark);
+                    }).toList(),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -185,20 +192,9 @@ class _ChatListPageState extends ConsumerState<ChatListPage>
   Widget _buildRoomsList(
       List<ChatRoom> rooms, ChatState chatState, bool isDark) {
     if (rooms.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: const [
-            Icon(Icons.chat_bubble_outline_rounded,
-                size: 56, color: JahatColors.mutedForeground),
-            SizedBox(height: 12),
-            Text(
-              'گفتگویی در این بخش یافت نشد',
-              style: TextStyle(
-                  fontFamily: 'IRANSans', color: JahatColors.mutedForeground),
-            ),
-          ],
-        ),
+      return const EmptyState(
+        title: 'گفتگویی در این بخش یافت نشد',
+        icon: Icons.chat_bubble_outline_rounded,
       );
     }
 
@@ -347,26 +343,10 @@ class _ChatListPageState extends ConsumerState<ChatListPage>
                                 ),
                         ),
 
-                        // Unread Count Badge
+                        // Unread Count Badge (§6.1)
                         if (room.unreadCount > 0) ...[
                           const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 7, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: JahatColors.primary,
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: Text(
-                              '${room.unreadCount}',
-                              style: const TextStyle(
-                                fontFamily: 'IRANSans',
-                                fontSize: 11,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ),
+                          JahatBadge(count: room.unreadCount),
                         ],
                       ],
                     ),

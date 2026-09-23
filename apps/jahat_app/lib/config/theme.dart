@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:jahat/config/theme/app_colors.dart';
+import 'package:jahat/config/theme/jahat_mood.dart';
+import 'package:jahat/config/theme/mood_presets.dart';
 
 export 'package:jahat/config/theme/app_colors.dart';
 export 'package:jahat/config/theme/app_dimensions.dart';
 export 'package:jahat/config/theme/app_typography.dart';
+export 'package:jahat/config/theme/jahat_mood.dart';
+export 'package:jahat/config/theme/mood_presets.dart';
 
 /// Legacy & Material 3 helper values, updated to align with JahatColors
 class M3Theme {
@@ -228,6 +232,9 @@ final ThemeData lightTheme = ThemeData(
     unselectedItemColor: JahatColors.mutedForeground,
     type: BottomNavigationBarType.fixed,
   ),
+  extensions: const [
+    moodStudyLight,
+  ],
 );
 
 /// The Dark Theme for Jahat App (OKLCH dark converted to sRGB)
@@ -393,4 +400,7 @@ final ThemeData darkTheme = ThemeData(
     unselectedItemColor: JahatColors.mutedForegroundDark,
     type: BottomNavigationBarType.fixed,
   ),
+  extensions: const [
+    moodStudyDark,
+  ],
 );

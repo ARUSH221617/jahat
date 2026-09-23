@@ -67,6 +67,47 @@ class JahatColors {
   static const double radiusPill = 999.0;
 }
 
+/// Token extensions for the World & Arena moods (additive)
+class JahatWorldColors {
+  // Reward & Currency Tokens
+  static const Color xp = Color(0xFFFFCB00);
+  static const Color xpDark = Color(0xFFFFD95A);
+  static const Color xpTrack = Color(0xFFE8F4F9);
+  static const Color xpTrackDark = Color(0xFF071318);
+
+  static const Color gem = Color(0xFF2D38C8);
+  static const Color gemDark = Color(0xFF4B64D9);
+  static const Color gemAlt = Color(0xFF7A5BD9);
+
+  static const Color streak = Color(0xFFFF8A3D);
+  static const Color streakCold = Color(0xFF516770);
+  static const Color streakColdDark = Color(0xFF839298);
+
+  static const Color starFilled = Color(0xFFFFCB00);
+  static const Color starFilledDark = Color(0xFFFFD95A);
+  static const Color starEmpty = Color(0xFFD7E4E9);
+  static const Color starEmptyDark = Color(0xFF2A3A42);
+
+  static const Color masteryCritical = Color(0xFFC53637);
+  static const Color masteryCriticalDark = Color(0xFFA12F2F);
+  static const Color masteryPractice = Color(0xFFFF8A3D);
+  static const Color masteryCompetent = Color(0xFF2D38C8);
+  static const Color masteryCompetentDark = Color(0xFF4B64D9);
+  static const Color masteryMastered = Color(0xFF1F9D6B); // Scoped to mastery and pet-health
+
+  // Arena Tokens
+  static const Color bossHpStart = Color(0xFFC53637);
+  static const Color bossHpEnd = Color(0xFFA12F2F);
+  static const Color playerHp = Color(0xFF1F9D6B);
+  static const Color playerShield = Color(0xFF4B9DD9);
+  static const Color combo = Color(0xFFFFCB00);
+  static const Color damageDealt = Color(0xFFFFD95A);
+  static const Color damageTaken = Color(0xFFFF6B6B);
+  static const Color arenaFloor = Color(0xFF0A1218);
+  static const Color arenaVignette = Color(0xFF000000);
+  static const Color vulnerable = Color(0xFFFF3D6E);
+}
+
 /// Token alias for JahatColors
 typedef AppColors = JahatColors;
 

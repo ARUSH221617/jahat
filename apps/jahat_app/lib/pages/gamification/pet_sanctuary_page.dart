@@ -2,9 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:jahat/config/theme/app_colors.dart';
+import 'package:jahat/config/theme/jahat_mood.dart';
 import 'package:jahat/models/gamification/pet_model.dart';
 import 'package:jahat/provider/pet_provider.dart';
+import 'package:jahat/services/mascot/mascot_priority.dart';
+import 'package:jahat/widgets/atoms/jahat_numeral.dart';
 import 'package:jahat/widgets/gamification/gamification_header.dart';
+import 'package:jahat/widgets/mascot/mascot_sprite.dart';
+import 'package:jahat/widgets/mood/mood_scope.dart';
 import 'package:jahat/widgets/template.dart';
 
 /// Virtual Pet Companion (جهت‌یار) Sanctuary Page with stage evolutions,
@@ -62,57 +67,60 @@ class _PetSanctuaryPageState extends ConsumerState<PetSanctuaryPage>
     final pet = ref.watch(petProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return Template(
-      pageTitle: 'همراه مجازی (جهت‌یار)',
-      showBackButton: false,
-      child: Scaffold(
-        backgroundColor:
-            isDark ? JahatColors.backgroundDark : JahatColors.background,
-        body: Column(
-          children: [
-            // Sticky Gamification Header
-            const GamificationHeader(),
+    return MoodScope(
+      mood: JahatMood.world,
+      child: Template(
+        pageTitle: 'همراه مجازی (جهت‌یار)',
+        showBackButton: false,
+        child: Scaffold(
+          backgroundColor:
+              isDark ? JahatColors.backgroundDark : JahatColors.background,
+          body: Column(
+            children: [
+              // Sticky Gamification Header
+              const GamificationHeader(),
 
-            // Scrollable Pet Content
-            Expanded(
-              child: SingleChildScrollView(
-                physics: const BouncingScrollPhysics(),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-                child: Column(
-                  children: [
-                    // Companion Dialogue Bubble
-                    _buildDialogueBubble(pet, isDark),
-                    const SizedBox(height: 20),
+              // Scrollable Pet Content
+              Expanded(
+                child: SingleChildScrollView(
+                  physics: const BouncingScrollPhysics(),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                  child: Column(
+                    children: [
+                      // Companion Dialogue Bubble
+                      _buildDialogueBubble(pet, isDark),
+                      const SizedBox(height: 20),
 
-                    // Stage Evolution Stepper
-                    _buildStageStepper(pet, isDark),
-                    const SizedBox(height: 20),
+                      // Stage Evolution Stepper
+                      _buildStageStepper(pet, isDark),
+                      const SizedBox(height: 20),
 
-                    // Animated Pet Character Viewport
-                    _buildPetAvatar(pet, isDark),
-                    const SizedBox(height: 14),
+                      // Animated Pet Character Viewport
+                      _buildPetAvatar(pet, isDark),
+                      const SizedBox(height: 14),
 
-                    // Mood State Selector / Indicator
-                    _buildMoodIndicatorRow(pet, isDark),
-                    const SizedBox(height: 20),
+                      // Mood State Selector / Indicator
+                      _buildMoodIndicatorRow(pet, isDark),
+                      const SizedBox(height: 20),
 
-                    // Evolution & XP Progress Card
-                    _buildEvolutionCard(pet, isDark),
-                    const SizedBox(height: 20),
+                      // Evolution & XP Progress Card
+                      _buildEvolutionCard(pet, isDark),
+                      const SizedBox(height: 20),
 
-                    // Primary Action Buttons
-                    _buildActionButtons(pet, isDark),
-                    const SizedBox(height: 16),
+                      // Primary Action Buttons
+                      _buildActionButtons(pet, isDark),
+                      const SizedBox(height: 16),
 
-                    // Customization Button (Hats & Skins)
-                    _buildCustomizationButton(pet, isDark),
-                    const SizedBox(height: 32),
-                  ],
+                      // Customization Button (Hats & Skins)
+                      _buildCustomizationButton(pet, isDark),
+                      const SizedBox(height: 32),
+                    ],
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -327,6 +335,16 @@ class _PetSanctuaryPageState extends ConsumerState<PetSanctuaryPage>
     );
   }
 
+  MascotState _petMoodToMascot(PetMood mood, bool isMaster) {
+    if (isMaster) return MascotState.celebrating;
+    return switch (mood) {
+      PetMood.sleepy => MascotState.sleeping,
+      PetMood.happy => MascotState.happy,
+      PetMood.hungry => MascotState.worried,
+      PetMood.studying => MascotState.thinking,
+    };
+  }
+
   Widget _buildStageBody(PetModel pet, Color skinColor) {
     switch (pet.stage) {
       case PetEvolutionStage.egg:
@@ -357,66 +375,26 @@ class _PetSanctuaryPageState extends ConsumerState<PetSanctuaryPage>
         );
 
       case PetEvolutionStage.infant:
-        return Container(
-          width: 120,
-          height: 120,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: skinColor,
-            boxShadow: [
-              BoxShadow(
-                color: skinColor.withValues(alpha: 0.4),
-                blurRadius: 18,
-                offset: const Offset(0, 6),
-              ),
-            ],
-          ),
-          child: const Center(
-            child: Icon(Icons.pets_rounded, size: 60, color: Colors.white),
+        return Center(
+          child: MascotSprite(
+            state: _petMoodToMascot(pet.mood, false),
+            size: 110,
           ),
         );
 
       case PetEvolutionStage.teen:
-        return Container(
-          width: 135,
-          height: 135,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: skinColor,
-            border: Border.all(color: JahatColors.accent, width: 2),
-            boxShadow: [
-              BoxShadow(
-                color: skinColor.withValues(alpha: 0.45),
-                blurRadius: 22,
-                offset: const Offset(0, 8),
-              ),
-            ],
-          ),
-          child: const Center(
-            child:
-                Icon(Icons.psychology_rounded, size: 70, color: Colors.white),
+        return Center(
+          child: MascotSprite(
+            state: _petMoodToMascot(pet.mood, false),
+            size: 135,
           ),
         );
 
       case PetEvolutionStage.master:
-        return Container(
-          width: 145,
-          height: 145,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: skinColor,
-            border: Border.all(color: Colors.amber, width: 3.5),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.amber.withValues(alpha: 0.5),
-                blurRadius: 26,
-                offset: const Offset(0, 8),
-              ),
-            ],
-          ),
-          child: const Center(
-            child: Icon(Icons.workspace_premium_rounded,
-                size: 78, color: Colors.white),
+        return Center(
+          child: MascotSprite(
+            state: _petMoodToMascot(pet.mood, true),
+            size: 155,
           ),
         );
     }

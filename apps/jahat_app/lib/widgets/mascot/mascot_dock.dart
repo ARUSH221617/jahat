@@ -1,0 +1,71 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:jahat/config/providers/mascot_provider.dart';
+import 'package:jahat/config/theme/app_dimensions.dart';
+import 'package:jahat/config/theme/app_motion.dart';
+import 'package:jahat/services/mascot/mascot_priority.dart';
+import 'package:jahat/widgets/mascot/mascot_bubble.dart';
+import 'package:jahat/widgets/mascot/mascot_view.dart';
+
+/// Docked companion overlay (§4.2) that persists across screens,
+/// reacts to real state, and shows speech bubbles.
+class MascotDock extends ConsumerWidget {
+  final VoidCallback? onTap;
+  final double? bottom;
+
+  const MascotDock({
+    super.key,
+    this.onTap,
+    this.bottom,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final dockPos = ref.watch(mascotDockProvider);
+    final mascotState = ref.watch(mascotControllerProvider);
+
+    if (dockPos == MascotDockPosition.dockHidden) {
+      return const SizedBox.shrink();
+    }
+
+    final double size = switch (dockPos) {
+      MascotDockPosition.dockCorner => 64.0,
+      MascotDockPosition.dockArena => 96.0,
+      MascotDockPosition.dockFull => 180.0,
+      MascotDockPosition.dockHidden => 0.0,
+    };
+
+    return AnimatedPositioned(
+      duration: JahatMotion.durationStandard,
+      curve: JahatMotion.settle,
+      bottom: bottom ?? (dockPos == MascotDockPosition.dockFull ? 120.0 : AppDimensions.space24),
+      left: dockPos == MascotDockPosition.dockFull ? null : AppDimensions.space16,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Speech Bubble if active
+          if (mascotState.activeBubble != null) ...[
+            MascotBubble(
+              text: mascotState.activeBubble!,
+              onDismiss: () => ref.read(mascotControllerProvider.notifier).dismissBubble(),
+            ),
+            const SizedBox(height: AppDimensions.space8),
+          ],
+
+          // Mascot Character
+          MascotView(
+            size: size,
+            state: mascotState.currentState,
+            onTap: onTap ?? () {
+              ref.read(mascotControllerProvider.notifier).react(
+                MascotState.happy,
+                speechText: 'سلام! برای یادگیری آماده‌ای؟',
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}

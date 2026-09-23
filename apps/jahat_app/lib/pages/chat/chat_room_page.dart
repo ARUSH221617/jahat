@@ -4,9 +4,13 @@ import 'package:flutter/services.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:jahat/config/theme/app_colors.dart';
+import 'package:jahat/config/theme/jahat_mood.dart';
 import 'package:jahat/models/chat/chat_message_model.dart';
 import 'package:jahat/provider/chat_provider.dart';
+import 'package:jahat/utils/bidi.dart';
 import 'package:jahat/widgets/chat/telegram_waveform_widget.dart';
+import 'package:jahat/widgets/mood/mood_scope.dart';
+import 'package:jahat/widgets/states/offline_banner.dart';
 
 /// Modern Telegram-like Chat Room Page with Persian RTL layout,
 /// voice waveforms, media attachments, recording bar, and reply previews.
@@ -138,12 +142,14 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
         ? '${typing.join('، ')} در حال نوشتن...'
         : (currentRoom?.subtitle ?? '');
 
-    return Directionality(
-      textDirection: TextDirection.rtl,
-      child: Scaffold(
-        backgroundColor:
-            isDark ? JahatColors.backgroundDark : JahatColors.background,
-        appBar: AppBar(
+    return MoodScope(
+      mood: JahatMood.study,
+      child: Directionality(
+        textDirection: TextDirection.rtl,
+        child: Scaffold(
+          backgroundColor:
+              isDark ? JahatColors.backgroundDark : JahatColors.background,
+          appBar: AppBar(
           titleSpacing: 0,
           backgroundColor: isDark ? JahatColors.cardDark : JahatColors.card,
           foregroundColor:
@@ -254,6 +260,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
             ],
           ),
         ),
+      ),
       ),
     );
   }
@@ -1047,7 +1054,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
   String _formatTime(DateTime dt) {
     final h = dt.hour.toString().padLeft(2, '0');
     final m = dt.minute.toString().padLeft(2, '0');
-    return '$h:$m';
+    return JahatBidi.wrapLatin('$h:$m');
   }
 }
 
