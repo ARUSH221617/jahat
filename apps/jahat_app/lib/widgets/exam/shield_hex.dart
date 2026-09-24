@@ -17,7 +17,6 @@ class ShieldHex extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final double percent = maxShield > 0 ? (shieldPoints / maxShield).clamp(0.0, 1.0) : 0.0;
 
     return AnimatedRotation(
       duration: const Duration(milliseconds: 300),

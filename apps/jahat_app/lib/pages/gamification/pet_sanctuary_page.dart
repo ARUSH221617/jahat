@@ -6,7 +6,6 @@ import 'package:jahat/config/theme/jahat_mood.dart';
 import 'package:jahat/models/gamification/pet_model.dart';
 import 'package:jahat/provider/pet_provider.dart';
 import 'package:jahat/services/mascot/mascot_priority.dart';
-import 'package:jahat/widgets/atoms/jahat_numeral.dart';
 import 'package:jahat/widgets/gamification/gamification_header.dart';
 import 'package:jahat/widgets/mascot/mascot_sprite.dart';
 import 'package:jahat/widgets/mood/mood_scope.dart';

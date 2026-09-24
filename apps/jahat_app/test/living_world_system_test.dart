@@ -10,7 +10,6 @@ import 'package:jahat/services/mascot/mascot_priority.dart';
 import 'package:jahat/utils/bidi.dart';
 import 'package:jahat/utils/error_messages.dart';
 import 'package:jahat/utils/numeral_formatter.dart';
-import 'package:jahat/widgets/atoms/jahat_numeral.dart';
 import 'package:jahat/widgets/mascot/mascot_sprite.dart';
 import 'package:jahat/widgets/mood/mood_scope.dart';
 import 'package:jahat/widgets/roadmap/biome_tile.dart';

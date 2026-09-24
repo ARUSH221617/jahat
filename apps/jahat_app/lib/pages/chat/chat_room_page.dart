@@ -10,7 +10,6 @@ import 'package:jahat/provider/chat_provider.dart';
 import 'package:jahat/utils/bidi.dart';
 import 'package:jahat/widgets/chat/telegram_waveform_widget.dart';
 import 'package:jahat/widgets/mood/mood_scope.dart';
-import 'package:jahat/widgets/states/offline_banner.dart';
 
 /// Modern Telegram-like Chat Room Page with Persian RTL layout,
 /// voice waveforms, media attachments, recording bar, and reply previews.
