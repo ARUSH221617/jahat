@@ -16,14 +16,13 @@
   you should still have a viable MVP (Minimum Viable Product) that delivers value.
 
   Assign priorities (P1, P2, P3, etc.) to each story, where P1 is the most critical.
-  Think of each story as a standalone slice of functionality that can be:
-  - Developed independently
-  - Tested independently
-  - Deployed independently
-  - Demonstrated to users independently
+  Any UI-facing user story must satisfy Jahat platform standards:
+  - Persian RTL layout (dir="rtl", lang="fa") and IRANSans typography
+  - Zero-Mock Policy: Loading (shimmer), Empty, Error (retry), and Offline states
+  - Strict LTR exception for video seekbars and KaTeX mathematical formulas
 -->
 
-### User Story 1 - [Brief Title] (Priority: P1)
+### User Story 1 - [Brief Title] (Priority: P1) 🎯 MVP
 
 [Describe this user journey in plain language]
 
@@ -66,58 +65,42 @@
 
 ---
 
-[Add more user stories as needed, each with an assigned priority]
-
 ### Edge Cases
 
-<!--
-  ACTION REQUIRED: The content in this section represents placeholders.
-  Fill them out with the right edge cases.
--->
-
-- What happens when [boundary condition]?
-- How does system handle [error scenario]?
+- **Intermittent Connectivity & Offline**: What happens when network disconnects during playback, form submission, or quiz answering?
+- **Bi-Directional Text Distortion**: How are embedded English code snippets, mathematical formulas, and numbers protected from RTL punctuation jumping?
+- **Session Expiry & Auth Dropouts**: How does the system preserve in-progress state if an authentication token expires mid-session?
+- **Unauthorized Role Actions**: How does the system handle an unauthorized actor (e.g., student accessing admin route, or writer publishing directly without approval)?
 
 ## Requirements *(mandatory)*
 
-<!--
-  ACTION REQUIRED: The content in this section represents placeholders.
-  Fill them out with the right functional requirements.
--->
-
 ### Functional Requirements
 
-- **FR-001**: System MUST [specific capability, e.g., "allow users to create accounts"]
-- **FR-002**: System MUST [specific capability, e.g., "validate email addresses"]
-- **FR-003**: Users MUST be able to [key interaction, e.g., "reset their password"]
-- **FR-004**: System MUST [data requirement, e.g., "persist user preferences"]
-- **FR-005**: System MUST [behavior, e.g., "log all security events"]
-
-*Example of marking unclear requirements:*
-
-- **FR-006**: System MUST authenticate users via [NEEDS CLARIFICATION: auth method not specified - email/password, SSO, OAuth?]
-- **FR-007**: System MUST retain user data for [NEEDS CLARIFICATION: retention period not specified]
+- **FR-001**: System MUST [specific capability, e.g., "provide authenticated course dashboard"]
+- **FR-002**: System MUST [data / integration requirement, e.g., "enforce user-scoped media storage under ${userId}/*"]
+- **FR-003**: System MUST [security requirement, e.g., "validate role permissions via hasPerm guard"]
+- **FR-004**: Users MUST be able to [key interaction in Persian RTL layout]
+- **FR-005**: System MUST [behavior, e.g., "log socket error handlers on all Redis client instances"]
 
 ### Key Entities *(include if feature involves data)*
 
-- **[Entity 1]**: [What it represents, key attributes without implementation]
-- **[Entity 2]**: [What it represents, relationships to other entities]
+- **[Entity 1]**: [e.g., User, Course, Chapter, Lesson, Enrollment, RoadmapNode, Exam, BossBattle, PetState, Post, MediaAction, Order]
+- **[Entity 2]**: [What it represents, relationships, key attributes without implementation details]
 
 ## Success Criteria *(mandatory)*
 
-<!--
-  ACTION REQUIRED: Define measurable success criteria.
-  These must be technology-agnostic and measurable.
--->
-
 ### Measurable Outcomes
 
-- **SC-001**: [Measurable metric, e.g., "Users can complete account creation in under 2 minutes"]
-- **SC-002**: [Measurable metric, e.g., "System handles 1000 concurrent users without degradation"]
-- **SC-003**: [User satisfaction metric, e.g., "90% of users successfully complete primary task on first attempt"]
-- **SC-004**: [Business metric, e.g., "Reduce support tickets related to [X] by 50%"]
+- **SC-001**: [Performance metric, e.g., "API response time < 200ms p95 on standard broadband"]
+- **SC-002**: [Accessibility metric, e.g., "100% of interactive mobile touch targets meet >= 48x48px and WCAG 2.2 AA contrast >= 4.5:1"]
+- **SC-003**: [Resilience metric, e.g., "Screen implements all 4 Zero-Mock states with zero unhandled client exceptions"]
+- **SC-004**: [Business metric, e.g., "95% of students complete lesson transitions without manual page refreshes"]
 
 ## Assumptions
+
+- **Target Audience**: Iranian middle-school & high-school students, educators, and staff.
+- **Language & Typography**: Persian (Farsi) with IRANSans/IRANYekan and Solar Hijri (Jalali) date formatting.
+- **Platform Infrastructure**: Fastify Core API, Next.js Web, Flutter Mobile, PostgreSQL 16 (pgvector), Redis 7.
 
 <!--
   ACTION REQUIRED: The content in this section represents placeholders.

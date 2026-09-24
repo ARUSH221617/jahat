@@ -1,50 +1,40 @@
 # [PROJECT_NAME] Constitution
-<!-- Example: Spec Constitution, TaskFlow Constitution, etc. -->
 
 ## Core Principles
 
-### [PRINCIPLE_1_NAME]
-<!-- Example: I. Library-First -->
+### I. Modular Service Boundaries & Single Responsibility
 [PRINCIPLE_1_DESCRIPTION]
-<!-- Example: Every feature starts as a standalone library; Libraries must be self-contained, independently testable, documented; Clear purpose required - no organizational-only libraries -->
+<!-- Default: Each service maintains isolated responsibility. apps/web handles UI, SSR, and SEO; apps/jahat_app serves native mobile learning; server/core-api encapsulates Prisma DB models, transactions, and business logic; server/ai-service isolates LLMs, RAG, and background workers; server/transcoder-worker encodes HLS video. No raw database access from frontend clients. -->
 
-### [PRINCIPLE_2_NAME]
-<!-- Example: II. CLI Interface -->
+### II. Strict Shared Contracts & Zero-Mock Integration
 [PRINCIPLE_2_DESCRIPTION]
-<!-- Example: Every library exposes functionality via CLI; Text in/out protocol: stdin/args → stdout, errors → stderr; Support JSON + human-readable formats -->
+<!-- Default: Inter-service communication strictly adheres to shared schemas in packages/api-contracts and packages/shared-types. Every UI screen must implement all 4 states: Loading, Empty, Error, and Offline before production release (Zero-Mock Policy). -->
 
-### [PRINCIPLE_3_NAME]
-<!-- Example: III. Test-First (NON-NEGOTIABLE) -->
+### III. RTL & Persian-First
 [PRINCIPLE_3_DESCRIPTION]
-<!-- Example: TDD mandatory: Tests written → User approved → Tests fail → Then implement; Red-Green-Refactor cycle strictly enforced -->
+<!-- Default: Native Persian right-to-left layout (dir="rtl", lang="fa"), IRANSans/IRANYekan typography, CSS logical properties. Video player seekbar and KaTeX formulas remain strictly LTR. Dates formatted via Jalali calendar. -->
 
-### [PRINCIPLE_4_NAME]
-<!-- Example: IV. Integration Testing -->
+### IV. Explicit Security & RBAC Enforcement
 [PRINCIPLE_4_DESCRIPTION]
-<!-- Example: Focus areas requiring integration tests: New library contract tests, Contract changes, Inter-service communication, Shared schemas -->
+<!-- Default: All /admin routes and /api/admin endpoints verified by explicit permission guards (hasPerm). Media storage strictly isolated by user prefix (${userId}/*) with MediaAction approval gates. All Redis instances must attach explicit .on("error", ...) socket handlers. -->
 
-### [PRINCIPLE_5_NAME]
-<!-- Example: V. Observability, VI. Versioning & Breaking Changes, VII. Simplicity -->
+### V. Simplicity & YAGNI Extremism
 [PRINCIPLE_5_DESCRIPTION]
-<!-- Example: Text I/O ensures debuggability; Structured logging required; Or: MAJOR.MINOR.BUILD format; Or: Start simple, YAGNI principles -->
+<!-- Default: Minimum code that works. Stdlib and native platform features over external dependencies. No speculative abstractions or boilerplate. Deletion over addition. Shortest working diff wins. -->
 
-## [SECTION_2_NAME]
-<!-- Example: Additional Constraints, Security Requirements, Performance Standards, etc. -->
+## Technical Constraints & Standards
 
-[SECTION_2_CONTENT]
-<!-- Example: Technology stack requirements, compliance standards, deployment policies, etc. -->
+[TECHNICAL_STANDARDS]
+<!-- Default: pnpm workspaces + Turborepo; Next.js 16 (App Router) + React 19 + Tailwind CSS v4; Flutter 3.x + Riverpod + SQLite; Fastify 5 + PostgreSQL 16 (pgvector) + Prisma ORM; Redis 7 + BullMQ. -->
 
-## [SECTION_3_NAME]
-<!-- Example: Development Workflow, Review Process, Quality Gates, etc. -->
+## Development Workflow & Quality Gates
 
-[SECTION_3_CONTENT]
-<!-- Example: Code review requirements, testing gates, deployment approval process, etc. -->
+[DEVELOPMENT_WORKFLOW]
+<!-- Default: Conventional Commits; TypeScript strict type checks (turbo run check); Jest, Playwright, and Flutter unit tests; Secrets strictly in .env / .env.local (never committed). -->
 
 ## Governance
-<!-- Example: Constitution supersedes all other practices; Amendments require documentation, approval, migration plan -->
 
 [GOVERNANCE_RULES]
-<!-- Example: All PRs/reviews must verify compliance; Complexity must be justified; Use [GUIDANCE_FILE] for runtime development guidance -->
+<!-- Default: Constitution supersedes all other practices; All PRs and specs must verify compliance; Amendments require documented justification and approval. -->
 
 **Version**: [CONSTITUTION_VERSION] | **Ratified**: [RATIFICATION_DATE] | **Last Amended**: [LAST_AMENDED_DATE]
-<!-- Example: Version: 2.1.1 | Ratified: 2025-06-13 | Last Amended: 2025-07-16 -->

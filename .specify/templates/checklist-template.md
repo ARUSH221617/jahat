@@ -10,29 +10,42 @@
 
 <!--
   ============================================================================
-  IMPORTANT: The checklist items below are SAMPLE ITEMS for illustration only.
-
-  The /speckit-checklist command MUST replace these with actual items based on:
-  - User's specific checklist request
-  - Feature requirements from spec.md
-  - Technical context from plan.md
-  - Implementation details from tasks.md
-
-  DO NOT keep these sample items in the generated checklist file.
+  Jahat Platform Quality Gate Criteria:
+  - Architecture: Modular service boundaries, no raw Prisma calls in client UI.
+  - UI/UX & RTL: Persian RTL (dir="rtl", lang="fa"), IRANSans, CSS logical properties, strict LTR seekbar exception.
+  - Zero-Mock Policy: Explicit Loading (shimmer), Empty (illustration), Error (retry), and Offline states.
+  - Security & RBAC: Permission guards (hasPerm), user-scoped media (${userId}/*), Redis socket error handlers.
+  - Accessibility: WCAG 2.2 AA, touch targets >= 48x48px, color contrast >= 4.5:1.
   ============================================================================
 -->
 
-## [Category 1]
+## Architecture & Service Boundaries
 
-- [ ] CHK001 First checklist item with clear action
-- [ ] CHK002 Second checklist item
-- [ ] CHK003 Third checklist item
+- [ ] CHK001 Code changes stay within designated service boundary (`apps/web`, `apps/jahat_app`, `server/core-api`, `server/ai-service`)
+- [ ] CHK002 No raw Prisma or database queries written inside client UI or server actions
+- [ ] CHK003 REST endpoints and DTOs declared in `packages/api-contracts` or `packages/shared-types`
 
-## [Category 2]
+## UI/UX, Typography & RTL Compliance
 
-- [ ] CHK004 Another category item
-- [ ] CHK005 Item with specific criteria
-- [ ] CHK006 Final item in this category
+- [ ] CHK004 Layout natively supports Persian right-to-left (`dir="rtl"`) using CSS logical properties (`margin-inline-start`, etc.)
+- [ ] CHK005 Typography standardizes on `IRANSans` (body) and `IRANYekan` (display/numbers)
+- [ ] CHK006 Video player seekbars, audio waveforms, and KaTeX mathematical formulas remain strictly LTR
+- [ ] CHK007 Touch targets on mobile interfaces meet or exceed 48x48px with >= 8px spacing
+- [ ] CHK008 Contrast ratios satisfy WCAG 2.2 AA (>= 4.5:1 for body copy, >= 3:1 for graphical elements)
+
+## Zero-Mock Policy & State Completeness
+
+- [ ] CHK009 Loading state implemented with layout-matching shimmer skeleton
+- [ ] CHK010 Empty state implemented with contextual illustration, explanatory copy, and call-to-action
+- [ ] CHK011 Error state implemented with friendly Persian explanation and explicit retry button
+- [ ] CHK012 Offline state implemented with offline badge and local SQLite fallback cache
+
+## Security, RBAC & Runtime Resilience
+
+- [ ] CHK013 Administrative routes (`/admin/*`) and endpoints guarded by explicit permission check (`hasPerm`)
+- [ ] CHK014 Media assets uploaded under user-scoped paths (`${userId}/*`) with `MediaAction` approval gate
+- [ ] CHK015 All Redis and queue instances attach an explicit `.on("error", ...)` socket error handler
+- [ ] CHK016 Passwords, tokens, and API secrets are never committed or exposed in client payloads
 
 ## Notes
 

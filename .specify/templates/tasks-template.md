@@ -1,5 +1,4 @@
 ---
-
 description: "Task list template for feature implementation"
 ---
 
@@ -9,7 +8,7 @@ description: "Task list template for feature implementation"
 
 **Prerequisites**: plan.md (required), spec.md (required for user stories), research.md, data-model.md, contracts/
 
-**Tests**: The examples below include test tasks. Tests are OPTIONAL - only include them if explicitly requested in the feature specification.
+**Tests**: Jest unit/integration tests (`core-api`, `ai-service`), Flutter tests (`apps/jahat_app/test/`), and Playwright E2E (`tests/e2e/`).
 
 **Organization**: Tasks are grouped by user story to enable independent implementation and testing of each story.
 
@@ -19,12 +18,14 @@ description: "Task list template for feature implementation"
 - **[Story]**: Which user story this task belongs to (e.g., US1, US2, US3)
 - Include exact file paths in descriptions
 
-## Path Conventions
+## Path Conventions (Jahat Monorepo)
 
-- **Single project**: `src/`, `tests/` at repository root
-- **Web app**: `backend/src/`, `frontend/src/`
-- **Mobile**: `api/src/`, `ios/src/` or `android/src/`
-- Paths shown below assume single project - adjust based on plan.md structure
+- **Web Frontend**: `apps/web/src/app/`, `apps/web/src/components/`, `apps/web/src/lib/`
+- **Mobile App**: `apps/jahat_app/lib/` (pages, widgets, providers, data/daos)
+- **Core API Backend**: `server/core-api/src/` (modules, middleware, db)
+- **AI Microservice**: `server/ai-service/src/` (queues, services)
+- **Contracts & Types**: `packages/api-contracts/`, `packages/shared-types/`
+- **Tests**: `server/core-api/test/`, `apps/jahat_app/test/`, `tests/e2e/`
 
 <!--
   ============================================================================
@@ -40,35 +41,30 @@ description: "Task list template for feature implementation"
   - Implemented independently
   - Tested independently
   - Delivered as an MVP increment
-
-  DO NOT keep these sample tasks in the generated tasks.md file.
   ============================================================================
 -->
 
-## Phase 1: Setup (Shared Infrastructure)
+## Phase 1: Setup & Shared Contracts
 
-**Purpose**: Project initialization and basic structure
+**Purpose**: Project contracts, domain models, and shared type definitions
 
-- [ ] T001 Create project structure per implementation plan
-- [ ] T002 Initialize [language] project with [framework] dependencies
-- [ ] T003 [P] Configure linting and formatting tools
+- [ ] T001 [P] Declare domain interfaces in `packages/shared-types/src/[feature].ts`
+- [ ] T002 Update OpenAPI schema in `packages/api-contracts/openapi.json`
+- [ ] T003 [P] Rebuild API contracts client: `pnpm --filter @jahat/api-contracts build:contracts`
 
 ---
 
-## Phase 2: Foundational (Blocking Prerequisites)
+## Phase 2: Foundational (Core Infrastructure & Data Layer)
 
-**Purpose**: Core infrastructure that MUST be complete before ANY user story can be implemented
+**Purpose**: Database schema, migrations, and service middleware that MUST be complete before ANY user story begins
 
 **⚠️ CRITICAL**: No user story work can begin until this phase is complete
 
-Examples of foundational tasks (adjust based on your project):
-
-- [ ] T004 Setup database schema and migrations framework
-- [ ] T005 [P] Implement authentication/authorization framework
-- [ ] T006 [P] Setup API routing and middleware structure
-- [ ] T007 Create base models/entities that all stories depend on
-- [ ] T008 Configure error handling and logging infrastructure
-- [ ] T009 Setup environment configuration management
+- [ ] T004 Update Prisma schema in `server/core-api/prisma/schema.prisma`
+- [ ] T005 Run migration and generate client: `pnpm db:migrate`
+- [ ] T006 [P] Add RBAC route permissions in `server/core-api/src/middleware/auth.ts`
+- [ ] T007 [P] Configure Redis error handling and queue definitions in `server/core-api/src/lib/redis.ts`
+- [ ] T008 [P] [Mobile] Setup SQLite table migration and DAO in `apps/jahat_app/lib/data/daos/[feature]_dao.dart`
 
 **Checkpoint**: Foundation ready - user story implementation can now begin in parallel
 
@@ -80,21 +76,19 @@ Examples of foundational tasks (adjust based on your project):
 
 **Independent Test**: [How to verify this story works on its own]
 
-### Tests for User Story 1 (OPTIONAL - only if tests requested) ⚠️
+### Tests for User Story 1
 
-> **NOTE: Write these tests FIRST, ensure they FAIL before implementation**
-
-- [ ] T010 [P] [US1] Contract test for [endpoint] in tests/contract/test_[name].py
-- [ ] T011 [P] [US1] Integration test for [user journey] in tests/integration/test_[name].py
+- [ ] T009 [P] [US1] Unit test for module logic in `server/core-api/test/[module].test.ts`
+- [ ] T010 [P] [US1] Widget/DAO test in `apps/jahat_app/test/[feature]_test.dart`
 
 ### Implementation for User Story 1
 
-- [ ] T012 [P] [US1] Create [Entity1] model in src/models/[entity1].py
-- [ ] T013 [P] [US1] Create [Entity2] model in src/models/[entity2].py
-- [ ] T014 [US1] Implement [Service] in src/services/[service].py (depends on T012, T013)
-- [ ] T015 [US1] Implement [endpoint/feature] in src/[location]/[file].py
-- [ ] T016 [US1] Add validation and error handling
-- [ ] T017 [US1] Add logging for user story 1 operations
+- [ ] T011 [P] [US1] Implement service logic in `server/core-api/src/modules/[module]/[module].service.ts`
+- [ ] T012 [US1] Expose REST endpoints in `server/core-api/src/modules/[module]/[module].routes.ts`
+- [ ] T013 [P] [US1] [Web] Implement UI component with RTL layout in `apps/web/src/components/[feature]/[Component].tsx`
+- [ ] T014 [US1] [Web] Wire page route in `apps/web/src/app/(dashboard)/dashboard/[feature]/page.tsx`
+- [ ] T015 [P] [US1] [Mobile] Implement Riverpod state notifier in `apps/jahat_app/lib/providers/[feature]_provider.dart`
+- [ ] T016 [US1] [Mobile] Build UI view with 4 Zero-Mock states (Loading/Empty/Error/Offline) in `apps/jahat_app/lib/pages/[feature]/[feature]_page.dart`
 
 **Checkpoint**: At this point, User Story 1 should be fully functional and testable independently
 
@@ -106,17 +100,43 @@ Examples of foundational tasks (adjust based on your project):
 
 **Independent Test**: [How to verify this story works on its own]
 
-### Tests for User Story 2 (OPTIONAL - only if tests requested) ⚠️
+### Tests for User Story 2
 
-- [ ] T018 [P] [US2] Contract test for [endpoint] in tests/contract/test_[name].py
-- [ ] T019 [P] [US2] Integration test for [user journey] in tests/integration/test_[name].py
+- [ ] T017 [P] [US2] Integration test in `server/core-api/test/[module]_integration.test.ts`
 
 ### Implementation for User Story 2
 
-- [ ] T020 [P] [US2] Create [Entity] model in src/models/[entity].py
-- [ ] T021 [US2] Implement [Service] in src/services/[service].py
-- [ ] T022 [US2] Implement [endpoint/feature] in src/[location]/[file].py
-- [ ] T023 [US2] Integrate with User Story 1 components (if needed)
+- [ ] T018 [P] [US2] Implement backend operations in `server/core-api/src/modules/[module]/...`
+- [ ] T019 [US2] [Web] Add interactive client view in `apps/web/src/components/...`
+- [ ] T020 [US2] [Mobile] Add screen interactions and offline sync integration
+
+**Checkpoint**: User Stories 1 and 2 work independently
+
+---
+
+## Phase 5: User Story 3 - [Title] (Priority: P3)
+
+**Goal**: [Brief description of what this story delivers]
+
+**Independent Test**: [How to verify this story works on its own]
+
+### Implementation for User Story 3
+
+- [ ] T021 [P] [US3] Core API routes and service handlers
+- [ ] T022 [US3] UI integration and role-permission verification
+
+**Checkpoint**: All user stories functional
+
+---
+
+## Phase N: Polish, Quality Gates & Zero-Mock Verification
+
+**Purpose**: Cross-cutting verification, RTL audits, and performance checks
+
+- [ ] T023 [P] Audit WCAG 2.2 AA accessibility, touch targets (>=48x48px), and color contrast (>=4.5:1)
+- [ ] T024 [P] Verify strict LTR seekbar and KaTeX isolation on RTL screens
+- [ ] T025 [P] Verify all mobile screens implement 4 states (Loading shimmer, Empty illustration, Error retry, Offline badge)
+- [ ] T026 Run full test suites: `turbo run test` and `turbo run check`
 
 **Checkpoint**: At this point, User Stories 1 AND 2 should both work independently
 
