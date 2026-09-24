@@ -1,103 +1,136 @@
-# Project Structure
+# Jahat Platform Architecture & Monorepo Structure
 
-This document outlines the file and directory layout of the Jahat Educational Institute project, details the purpose of each major folder, and describes the data and control flow of key modules.
+This document details the authoritative workspace layout, service topology, package boundaries, data flows, and runtime dependencies for the Jahat Educational Platform.
 
 ---
 
-## High-Level Folder Structure
+## 1. High-Level Workspace Layout
 
-The project follows a standard Next.js directory structure with a dedicated Prisma database folder at the root and source code housed within the `src/` directory.
+Jahat is configured as a `pnpm` (v10.x) workspace orchestrated via `Turborepo` (v2.x).
 
 ```
 jahat/
-├── db/                   # Database schemas, migrations, and seeds
-├── docs/                 # Documentation (this folder)
-├── public/               # Public static assets (images, icons)
-├── src/                  # Application source code
-│   ├── app/              # Next.js App Router pages and API routes
-│   ├── components/       # Reusable React components (UI, Admin, Agent, etc.)
-│   ├── hooks/            # Custom React hooks
-│   ├── lib/              # Database queries, AI configuration, authentication
-│   └── types/            # TypeScript interfaces and global type declarations
-├── tests/                # Jest and Playwright testing suites
-└── configurations        # Config files: tsconfig, eslint, postcss, tailwind, playwright
+├── apps/
+│   ├── web/                     # Next.js 16 (React 19) App Router web portal, SSR & UI
+│   └── jahat_app/               # Flutter 3.x / Dart 3.6 mobile client (Android/Web/Windows)
+├── server/
+│   ├── core-api/                # Fastify 5 REST API (Authoritative DB master & business logic)
+│   ├── ai-service/              # Fastify 5 + BullMQ workers (RAG, LLMs & blog generation)
+│   └── transcoder-worker/       # BullMQ worker for HLS video encoding (FFmpeg + S3)
+├── packages/
+│   ├── api-contracts/           # OpenAPI 3.0 specs & typed client codegen
+│   ├── shared-types/            # Shared domain DTOs, enums, and interfaces
+│   └── config/                  # Shared tooling configurations (ESLint, TSConfig)
+├── db/                          # Database seed scripts (seed.ts) and migration backups
+├── docs/                        # Architecture documentation, PRDs, and specifications
+│   ├── specs/                   # System guidelines, flows, and API standards
+│   └── design.md                # Unified design system & UI/UX handbook
+├── specs/                       # Spec-Kit feature specifications (001-jahat-platform, ...)
+├── pgdata/                      # PostgreSQL persistent database cluster files
+└── pgdb/                        # Secondary database mount / backup volume
 ```
 
 ---
 
-## 1. Database Directory (`db/`)
+## 2. Monorepo Apps & Services Breakdown
 
-The database configuration uses **Prisma ORM**. The directory contains:
-*   [schema.prisma](file:///D:/arush/jahat/db/schema.prisma): The primary data model definition containing models for `User`, `Course`, `Testimonial`, `Contact`, `Chat`, `Message`, `Vote`, `Document`, `Suggestion`, `Stream`, `Setting`, `Post`, `Category`, and `Tag`.
-*   [seed.ts](file:///D:/arush/jahat/db/seed.ts): Seeding script to initialize the database with default users, settings, courses, testimonials, and blog posts.
-*   `migrations/`: SQL migration files recorded by Prisma when database updates are applied.
+### 2.1 Web Application (`apps/web/`)
+- **Framework**: Next.js 16 (React 19, TypeScript strict mode).
+- **Styling**: Tailwind CSS v4 using OKLCH color definitions and Radix UI / shadcn/ui primitives.
+- **Route Groups**:
+  - `(default)`: Public marketing portal, course catalog, about, dynamic blog.
+  - `(dashboard)`: Student learning interface (`/dashboard/learn`), course player, quizzes.
+  - `(admin)`: Management cockpit (`/admin`), visual roadmap builder, grading studio.
+  - `(agent)`: Side-by-side interactive AI chat & artifact sandbox (`/chat`).
+  - `(auth)`: OTP verification, credentials login, session callbacks.
+- **Client Strategy**: Transitions from monolith to lightweight consumer of `core-api` and `ai-service` via `@jahat/api-contracts`.
+
+### 2.2 Mobile Application (`apps/jahat_app/`)
+- **Framework**: Flutter 3.x with Dart 3.6.
+- **Architecture**: Clean Architecture with Presentation (Widgets + `flutter_hooks`), State (`hooks_riverpod`), and Local Persistence (SQLite DAOs via `sqflite_common_ffi`).
+- **Pillars**:
+  - **Living World Arcade**: Vertical Duolingo-style roadmap, mascot companion, boss battles, skill trees.
+  - **Offline-First Synchronization**: Local change queuing with batch sync to `POST /api/v1/sync/batch`.
+  - **Strict Zero-Mock Mandate**: Every screen implements Loading, Empty, Error, and Offline states.
+
+### 2.3 Core API Service (`server/core-api/`)
+- **Runtime**: Fastify 5 on Node.js (Pure ESM). Port: `3001`.
+- **Database Master**: Single source of truth for PostgreSQL 16 schema (`server/core-api/prisma/schema.prisma`).
+- **Modules**:
+  - `auth`: Phone OTP (Melipayamak/Bale), JWT tokens, session lifecycle.
+  - `courses` & `lessons`: Curriculum hierarchies, syllabus ordering, enrollment verification.
+  - `roadmaps`: Graph nodes, prerequisite validation, and cycle detection.
+  - `exams` & `submissions`: Questions, auto-grading, and teacher evaluation cockpit.
+  - `gamification`: XP, streaks, gems, boss battle registry, and skill trees.
+  - `media`: User-scoped S3 asset isolation and approval workflows (`MediaAction`).
+  - `sync`: Batch delta synchronization for mobile clients.
+
+### 2.4 AI Service (`server/ai-service/`)
+- **Runtime**: Fastify 5 + BullMQ Workers. Port: `3002`.
+- **Queues**:
+  1. `ai.tutor`: Real-time streaming tutor and artifact generation.
+  2. `ai.quiz`: Automated question generation from lesson transcripts.
+  3. `ai.exam`: Diagnostic analysis and exam generation.
+  4. `ai.embedding`: Chunk vectorization and semantic index updates in `pgvector`.
+  5. `ai.blog`: 4-stage autonomous blog generation pipeline.
+- **Data Access**: Direct read access to PostgreSQL `pgvector` for RAG retrieval; mutates core entities via `X-Internal-Service-Key` API calls back to `core-api`.
+
+### 2.5 Transcoder Worker (`server/transcoder-worker/`)
+- **Runtime**: Node.js worker consuming `video.transcode` BullMQ queue.
+- **Responsibilities**: Downloads raw MP4 uploads from S3/Vercel Blob, executes FFmpeg to generate multi-bitrate HLS streams (`.m3u8` playlists and `.ts` chunks), uploads to S3, and updates `VideoAsset` records in PostgreSQL.
+
+### 2.6 Shared Packages (`packages/`)
+- **`packages/api-contracts`**: Authoritative OpenAPI 3.0 specification (`openapi.json`) and generated TypeScript client SDK (`CoreApiClient`).
+- **`packages/shared-types`**: Shared domain interfaces, DTOs, and cross-tier enums.
+- **`packages/config`**: Unified linting, build, and TypeScript configurations.
 
 ---
 
-## 2. Core Application Source (`src/`)
+## 3. Inter-Service Communication Topology
 
-### 2.1 App Router (`src/app/`)
-Routes are organized using Next.js route groups:
-
-| Directory | Type | Description |
-| :--- | :--- | :--- |
-| [src/app/(default)](file:///D:/arush/jahat/src/app/\(default\)) | Route Group | Public-facing portal including: home landing page, about section, courses catalog, blog catalog, and login page. |
-| [src/app/(admin)](file:///D:/arush/jahat/src/app/\(admin\)) | Route Group | Restricted administrative panel routes (`/admin`) for managing users, courses, testimonials, blog posts, and contact queries. |
-| [src/app/(agent)](file:///D:/arush/jahat/src/app/\(agent\)) | Route Group | Real-time AI chat agent interface (`/chat`). Features custom sidebar navigation, dynamic layout, and streaming answers. |
-| [src/app/api](file:///D:/arush/jahat/src/app/api) | API | Core REST endpoints for public forms, uploads, course retrieval, testimonials, and general system settings. |
-
-### 2.2 Components (`src/components/`)
-Modular UI elements divided by context:
-*   [ui/](file:///D:/arush/jahat/src/components/ui): Built using Radix UI primitives and styled with Tailwind CSS. Includes basic widgets (buttons, dropdowns, dialogs, inputs, data tables, carousels, sheet drawers, etc.).
-*   [agent/](file:///D:/arush/jahat/src/components/agent): The building blocks of the AI agent chat workspace. Key files include:
-    *   [chat.tsx](file:///D:/arush/jahat/src/components/agent/chat.tsx): Orchestrates the chat experience and streaming message views.
-    *   [artifact.tsx](file:///D:/arush/jahat/src/components/agent/artifact.tsx): Splits the screen to show code edits, documents, and spreadsheets on the right side.
-    *   [code-editor.tsx](file:///D:/arush/jahat/src/components/agent/code-editor.tsx): Interactive sandbox using CodeMirror.
-    *   [multimodal-input.tsx](file:///D:/arush/jahat/src/components/agent/multimodal-input.tsx): Handles file attachments and prompt submissions.
-*   [admin/](file:///D:/arush/jahat/src/components/admin): Shell panels, sidebars, custom data tables, and media pickers used specifically for dashboard management.
-*   [blog/](file:///D:/arush/jahat/src/components/blog): Context toolbars and list styling for reading and publishing posts.
-
-### 2.3 Custom Hooks (`src/hooks/`)
-*   [use-artifact.ts](file:///D:/arush/jahat/src/hooks/use-artifact.ts): Manages state and transitions for the side-by-side interactive preview.
-*   [use-scroll-to-bottom.tsx](file:///D:/arush/jahat/src/hooks/use-scroll-to-bottom.tsx): Automatic viewport scroll handling for active chat threads.
-*   [use-chat-visibility.ts](file:///D:/arush/jahat/src/hooks/use-chat-visibility.ts): Toggles thread viewing settings (private vs. public).
-
-### 2.4 Library Utilities (`src/lib/`)
-Contains business logic, database queries, and AI configuration:
-*   [auth.ts](file:///D:/arush/jahat/src/lib/auth.ts) & [auth.config.ts](file:///D:/arush/jahat/src/lib/auth.config.ts): Configures NextAuth.js credentials provider, session callbacks, and route security.
-*   [db.ts](file:///D:/arush/jahat/src/lib/db.ts): Instantiates the Prisma Client singleton instance.
-*   [queries.ts](file:///D:/arush/jahat/src/lib/db/queries.ts): Database helper queries for fetching messages, storing chat histories, auditing model usage, and stream updates.
-*   `ai/`: Houses the backend system prompt, custom tool configurations (e.g. weather lookup, document creation/updating), and OpenRouter model integrations.
-
----
-
-## 3. Data & Communication Flows
-
-### 3.1 AI Chat and Streaming Workflow
 ```mermaid
-sequenceDiagram
-    autonumber
-    actor User as User Interface
-    participant Route as App Router API (api/chat)
-    participant SDK as Vercel AI SDK
-    participant AI as OpenRouter/LLM
-    participant DB as Prisma / Database
+flowchart TD
+    ClientWeb[Web Application - apps/web]
+    ClientMobile[Mobile App - apps/jahat_app]
+    CoreAPI[Core API Service - server/core-api]
+    AIService[AI Service - server/ai-service]
+    Transcoder[Transcoder Worker - server/transcoder-worker]
+    Postgres[(PostgreSQL 16 + pgvector)]
+    Redis[(Redis 7.x Queues & PubSub)]
+    S3Storage[(S3 / Blob Storage)]
 
-    User->>Route: POST request with message & model metadata
-    activate Route
-    Route->>DB: Save User Message
-    Route->>SDK: Initialize Stream / Convert messages format
-    SDK->>AI: Send system prompt + chat history
-    activate AI
-    AI-->>SDK: Stream content tokens
-    deactivate AI
-    SDK-->>Route: Pipe SSE (Server-Sent Events) tokens
-    Route-->>User: Render incoming text/markdown in real-time
-    Route->>DB: Save Assistant Message (on stream completion)
-    deactivate Route
+    ClientWeb -->|HTTP / API Client| CoreAPI
+    ClientWeb -->|Direct SSE Stream| AIService
+    ClientMobile -->|REST / Dio| CoreAPI
+    ClientMobile -->|REST / SSE| AIService
+
+    CoreAPI -->|Prisma Master| Postgres
+    CoreAPI -->|Enqueue Jobs| Redis
+    CoreAPI -->|Presigned URLs| S3Storage
+
+    Redis -->|ai.* Queues| AIService
+    Redis -->|video.transcode Queue| Transcoder
+
+    AIService -->|pgvector Semantic Search| Postgres
+    AIService -->|Push Draft Actions| CoreAPI
+
+    Transcoder -->|Fetch Raw / Push HLS| S3Storage
+    Transcoder -->|Update Status| CoreAPI
 ```
 
-### 3.2 Artifact Generation Workflow
+---
+
+## 4. Environment & Port Allocations
+
+| Service / Component | Default Port | Internal Protocol | Authoritative Source |
+| :--- | :--- | :--- | :--- |
+| `apps/web` | `3000` | HTTP / SSE | Client UI & NextAuth |
+| `server/core-api` | `3001` | HTTP / REST | Master DB & Business Logic |
+| `server/ai-service` | `3002` | HTTP / SSE / BullMQ | AI Workers & RAG |
+| `PostgreSQL` | `5432` | TCP (SQL) | Relational + pgvector Data |
+| `Redis` | `6379` | TCP (RESP) | BullMQ Queues & Pub/Sub |
+| `Swagger / OpenAPI` | `3001/docs` | OpenAPI 3.0 | `packages/api-contracts` |
+
 When the AI decides to create or edit documents:
 1.  The LLM issues a tool call: `createDocument` or `updateDocument` with details (title, type, content).
 2.  The frontend receives the tool invocation from the streaming event and transitions the layout into a split screen.
