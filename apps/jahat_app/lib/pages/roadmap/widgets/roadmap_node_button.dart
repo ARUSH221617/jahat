@@ -43,9 +43,12 @@ class _RoadmapNodeButtonState extends State<RoadmapNodeButton>
       CurvedAnimation(parent: _pulseController, curve: Curves.easeInOut),
     );
 
-    if (widget.isCurrentTarget ||
+    final isVideoLesson = widget.node.type == RoadmapNodeType.videoLesson;
+    final shouldPulse = (!isVideoLesson && widget.isCurrentTarget) ||
         (widget.node.type == RoadmapNodeType.bossBattle &&
-            widget.status != NodeProgressStatus.locked)) {
+            widget.status != NodeProgressStatus.locked);
+
+    if (shouldPulse) {
       _pulseController.repeat(reverse: true);
     }
   }
@@ -53,7 +56,8 @@ class _RoadmapNodeButtonState extends State<RoadmapNodeButton>
   @override
   void didUpdateWidget(covariant RoadmapNodeButton oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final shouldPulse = widget.isCurrentTarget ||
+    final isVideoLesson = widget.node.type == RoadmapNodeType.videoLesson;
+    final shouldPulse = (!isVideoLesson && widget.isCurrentTarget) ||
         (widget.node.type == RoadmapNodeType.bossBattle &&
             widget.status != NodeProgressStatus.locked);
     if (shouldPulse && !_pulseController.isAnimating) {
@@ -76,35 +80,7 @@ class _RoadmapNodeButtonState extends State<RoadmapNodeButton>
     final isFinalExam = widget.node.type == RoadmapNodeType.finalExam;
     final isCompleted = widget.status == NodeProgressStatus.completed;
     final isLocked = widget.status == NodeProgressStatus.locked;
-    final size = isBoss ? 80.0 : (isFinalExam ? 74.0 : 66.0);
-
-    Color primaryColor;
-    Color shadowColor;
-    Border? border;
-
-    if (isCompleted) {
-      primaryColor = JahatColors.nodeCompleted;
-      shadowColor = const Color(0xFF059669);
-    } else if (isBoss) {
-      primaryColor = JahatColors.bossNode;
-      shadowColor = const Color(0xFF6D28D9);
-    } else if (isFinalExam && !isLocked) {
-      primaryColor = const Color(0xFFD97706);
-      shadowColor = const Color(0xFF92400E);
-      border = Border.all(color: JahatColors.accent, width: 2.5);
-    } else if (!isLocked) {
-      primaryColor = JahatColors.primary;
-      shadowColor = const Color(0xFF1E268A);
-    } else {
-      if (isFinalExam) {
-        primaryColor = const Color(0xFF475569);
-        shadowColor = const Color(0xFF334155);
-        border = Border.all(color: const Color(0xFFD97706), width: 2);
-      } else {
-        primaryColor = JahatColors.nodeLocked;
-        shadowColor = const Color(0xFF64748B);
-      }
-    }
+    final size = isBoss ? 86.0 : (isFinalExam ? 78.0 : 68.0);
 
     final hasProgressRing = widget.node.type == RoadmapNodeType.videoLesson &&
         (widget.progressPercent != null &&
@@ -127,32 +103,56 @@ class _RoadmapNodeButtonState extends State<RoadmapNodeButton>
         width: size,
         height: size,
         transform: Matrix4.translationValues(0, _isPressed ? 3 : 0, 0),
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: primaryColor,
-          border: border,
-          boxShadow: [
-            // 3D bottom bevel
-            BoxShadow(
-              color: shadowColor,
-              offset: Offset(0, _isPressed ? 2 : 5),
-              blurRadius: 0,
+        child: Stack(
+          alignment: Alignment.center,
+          clipBehavior: Clip.none,
+          children: [
+            Image.asset(
+              _getNodeButtonAsset(isLocked, isBoss || isFinalExam),
+              width: size,
+              height: size,
+              fit: BoxFit.contain,
+              errorBuilder: (_, __, ___) => _buildFallbackButton(
+                size,
+                isLocked,
+                isCompleted,
+                isBoss,
+                isFinalExam,
+              ),
             ),
-            // Ambient soft glow
-            if (widget.isCurrentTarget || isBoss)
-              BoxShadow(
-                color: primaryColor.withValues(alpha: 0.35),
-                blurRadius: 16,
-                spreadRadius: 2,
-                offset: const Offset(0, 4),
+            if (isCompleted)
+              Positioned(
+                bottom: 0,
+                right: 0,
+                child: Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: const BoxDecoration(
+                    color: JahatColors.nodeCompleted,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.check_rounded,
+                    color: Colors.white,
+                    size: 16,
+                  ),
+                ),
+              ),
+            if (isFinalExam && isLocked)
+              const Positioned(
+                child: Icon(
+                  Icons.lock_rounded,
+                  color: Color(0xFFFBBF24),
+                  size: 26,
+                ),
               ),
           ],
         ),
-        child: Center(
-          child: _buildNodeIcon(isLocked, isCompleted, isBoss),
-        ),
       ),
     );
+
+    final isVideoLesson = widget.node.type == RoadmapNodeType.videoLesson;
+    final shouldPulse = (!isVideoLesson && widget.isCurrentTarget) ||
+        (isBoss && widget.status != NodeProgressStatus.locked);
 
     final interactiveButton = Stack(
       alignment: Alignment.center,
@@ -183,8 +183,7 @@ class _RoadmapNodeButtonState extends State<RoadmapNodeButton>
         ],
 
         // Stepping stone button with pulse animation if active
-        widget.isCurrentTarget ||
-                (isBoss && widget.status != NodeProgressStatus.locked)
+        shouldPulse
             ? ScaleTransition(
                 scale: _pulseAnimation,
                 child: interactiveButton,
@@ -231,6 +230,63 @@ class _RoadmapNodeButtonState extends State<RoadmapNodeButton>
           ),
         ],
       ],
+    );
+  }
+
+  String _getNodeButtonAsset(bool isLocked, bool isBoss) {
+    if (isBoss) {
+      return isLocked
+          ? 'assets/world/buttons/boss-battle-locked.png'
+          : 'assets/world/buttons/boss-batle.png';
+    }
+    return isLocked
+        ? 'assets/world/buttons/locked.png'
+        : 'assets/world/buttons/play.png';
+  }
+
+  Widget _buildFallbackButton(
+    double size,
+    bool isLocked,
+    bool isCompleted,
+    bool isBoss,
+    bool isFinalExam,
+  ) {
+    Color primaryColor;
+    Color shadowColor;
+    if (isCompleted) {
+      primaryColor = JahatColors.nodeCompleted;
+      shadowColor = const Color(0xFF059669);
+    } else if (isBoss) {
+      primaryColor = JahatColors.bossNode;
+      shadowColor = const Color(0xFF6D28D9);
+    } else if (isFinalExam && !isLocked) {
+      primaryColor = const Color(0xFFD97706);
+      shadowColor = const Color(0xFF92400E);
+    } else if (!isLocked) {
+      primaryColor = JahatColors.primary;
+      shadowColor = const Color(0xFF1E268A);
+    } else {
+      primaryColor = JahatColors.nodeLocked;
+      shadowColor = const Color(0xFF64748B);
+    }
+
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: primaryColor,
+        boxShadow: [
+          BoxShadow(
+            color: shadowColor,
+            offset: const Offset(0, 4),
+            blurRadius: 0,
+          ),
+        ],
+      ),
+      child: Center(
+        child: _buildNodeIcon(isLocked, isCompleted, isBoss),
+      ),
     );
   }
 

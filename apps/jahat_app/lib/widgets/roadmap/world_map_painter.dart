@@ -89,13 +89,13 @@ class WorldMapPainter extends CustomPainter {
       _fallbackPaint.color = moodTheme?.surfaceSunken ??
           (isDark ? JahatColors.mutedDark : JahatColors.muted);
       canvas.drawRect(
-        Rect.fromLTWH(0, size.height * 0.60, size.width, size.height * 0.40),
+        Rect.fromLTWH(0, 0, size.width, size.height),
         _fallbackPaint,
       );
       return;
     }
 
-    final double terrainH = size.height * 0.40;
+    final double terrainH = size.height;
     final double scale = terrainH / image.height;
     final double tileW = image.width * scale;
 
@@ -108,7 +108,7 @@ class WorldMapPainter extends CustomPainter {
       final double dx = (i * tileW) - shift;
       final src =
           Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble());
-      final dst = Rect.fromLTWH(dx, size.height - terrainH, tileW, terrainH);
+      final dst = Rect.fromLTWH(dx, 0, tileW, terrainH);
       canvas.drawImageRect(image, src, dst, _terrainPaint);
     }
   }

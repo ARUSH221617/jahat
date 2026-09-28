@@ -6,7 +6,7 @@ import 'package:jahat/models/world/biome.dart';
 class TerrainCache {
   static final Map<Biome, ui.Image> _cache = {};
 
-  /// Decodes biome images at 320px height (2x tablet budget).
+  /// Decodes biome images at natural resolution.
   static Future<void> warm([Biome? initialBiome]) async {
     final biomesToWarm = initialBiome != null ? [initialBiome] : Biome.values;
     await Future.wait(biomesToWarm.map((b) async {
@@ -15,7 +15,6 @@ class TerrainCache {
         final data = await rootBundle.load(b.asset);
         final codec = await ui.instantiateImageCodec(
           data.buffer.asUint8List(),
-          targetHeight: 320,
         );
         final frame = await codec.getNextFrame();
         _cache[b] = frame.image;
@@ -32,7 +31,6 @@ class TerrainCache {
       final data = await rootBundle.load(b.asset);
       final codec = await ui.instantiateImageCodec(
         data.buffer.asUint8List(),
-        targetHeight: 320,
       );
       final frame = await codec.getNextFrame();
       _cache[b] = frame.image;

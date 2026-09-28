@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:jahat/config/theme/app_colors.dart';
-import 'package:jahat/config/theme/jahat_mood.dart';
 import 'package:jahat/config/theme/mood_presets.dart';
 
 export 'package:jahat/config/theme/app_colors.dart';

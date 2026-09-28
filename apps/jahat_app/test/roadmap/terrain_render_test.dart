@@ -1,12 +1,9 @@
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:jahat/config/theme/app_colors.dart';
-import 'package:jahat/config/theme/jahat_mood.dart';
 import 'package:jahat/config/theme/mood_presets.dart';
 import 'package:jahat/models/roadmap/roadmap_node_model.dart';
 import 'package:jahat/models/world/biome.dart';
-import 'package:jahat/services/world/terrain_cache.dart';
 import 'package:jahat/widgets/roadmap/world_map_canvas.dart';
 import 'package:jahat/widgets/roadmap/world_map_painter.dart';
 

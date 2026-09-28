@@ -9,6 +9,7 @@ import 'package:jahat/pages/roadmap/widgets/roadmap_node_button.dart';
 import 'package:jahat/pages/roadmap/widgets/roadmap_path_painter.dart';
 import 'package:jahat/provider/roadmap_provider.dart';
 import 'package:jahat/services/api.dart';
+import 'package:jahat/widgets/roadmap/vertical_roadmap_canvas.dart';
 
 class MockRoadmapNotifier extends RoadmapNotifier {
   MockRoadmapNotifier(Ref ref, RoadmapState initial)
@@ -461,8 +462,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 700));
 
-      // Check header XP and progression elements (header and bottom level footer)
-      expect(find.textContaining('XP'), findsWidgets);
+      // Check header course dropdown and mock nodes
       expect(find.text('مسیر آموزشی ریاضی دهم'), findsOneWidget);
       expect(find.text('درس اول'), findsOneWidget);
       expect(find.text('آزمونک اول'), findsOneWidget);
@@ -502,6 +502,50 @@ void main() {
       await tester.pump();
       expect(find.text('عدم اتصال به اینترنت'), findsOneWidget);
       expect(find.text('تلاش مجدد'), findsOneWidget);
+    });
+
+    testWidgets('VerticalRoadmapCanvas renders stepping stone nodes correctly',
+        (tester) async {
+      const nodes = [
+        RoadmapNode(
+          id: 'n1',
+          roadmapId: 'rm1',
+          title: 'درس اول',
+          type: RoadmapNodeType.videoLesson,
+          order: 1,
+          positionX: 0,
+          positionY: 0,
+        ),
+        RoadmapNode(
+          id: 'n2',
+          roadmapId: 'rm1',
+          title: 'غول پایانی',
+          type: RoadmapNodeType.bossBattle,
+          order: 2,
+          positionX: 0,
+          positionY: 0,
+        ),
+      ];
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: VerticalRoadmapCanvas(
+              nodes: nodes,
+              nodeStatuses: const [
+                NodeProgressStatus.completed,
+                NodeProgressStatus.available,
+              ],
+              onNodeTapped: (_) {},
+            ),
+          ),
+        ),
+      );
+
+      await tester.pump();
+      expect(find.byType(VerticalRoadmapCanvas), findsOneWidget);
+      expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.flash_on_rounded), findsOneWidget);
     });
   });
 }

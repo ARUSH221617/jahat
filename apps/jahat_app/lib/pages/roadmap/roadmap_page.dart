@@ -10,15 +10,11 @@ import 'package:jahat/config/navigation/navigation_items.dart';
 import 'package:jahat/config/theme/app_colors.dart';
 import 'package:jahat/config/theme/app_dimensions.dart';
 import 'package:jahat/config/theme/jahat_mood.dart';
-import 'package:jahat/models/gamification/gamification_model.dart';
 import 'package:jahat/models/roadmap/roadmap_model.dart';
 import 'package:jahat/models/world/biome.dart';
 import 'package:jahat/pages/roadmap/widgets/roadmap_node_button.dart';
-import 'package:jahat/provider/gamification_provider.dart';
 import 'package:jahat/provider/roadmap_provider.dart';
 import 'package:jahat/services/api.dart';
-import 'package:jahat/utils/numeral_formatter.dart';
-import 'package:jahat/widgets/gamification/gamification_header.dart';
 import 'package:jahat/widgets/mascot/mascot_dock.dart';
 import 'package:jahat/widgets/roadmap/world_map_canvas.dart';
 import 'package:jahat/widgets/states/empty_state.dart';
@@ -218,7 +214,6 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
   @override
   Widget build(BuildContext context) {
     final roadmapState = ref.watch(roadmapProvider);
-    final gamificationSummary = ref.watch(gamificationProvider);
     final moodTheme = Theme.of(context).extension<JahatMoodTheme>();
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
@@ -228,14 +223,13 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
     return Scaffold(
       backgroundColor: bgColor,
       extendBody: true,
-      appBar: const GamificationHeader(showLevel: false),
       bottomNavigationBar: _buildBottomNav(context),
       body: Stack(
         children: [
-          _buildBody(context, roadmapState, gamificationSummary, isDark),
+          _buildBody(context, roadmapState, isDark),
 
-          // Docked companion overlay elevated above bottom level card (§4.2)
-          const MascotDock(bottom: 176),
+          // Docked companion overlay elevated above bottom navigation bar
+          const MascotDock(bottom: 84),
         ],
       ),
     );
@@ -284,7 +278,6 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
   Widget _buildBody(
     BuildContext context,
     RoadmapState state,
-    GamificationSummary gamificationSummary,
     bool isDark,
   ) {
     if (state.isLoading && state.roadmap == null) {
@@ -319,7 +312,6 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
       context,
       state,
       roadmap,
-      gamificationSummary,
       isDark,
     );
   }
@@ -328,7 +320,6 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
     BuildContext context,
     RoadmapState state,
     RoadmapDetail roadmap,
-    GamificationSummary gamificationSummary,
     bool isDark,
   ) {
     final moodTheme = Theme.of(context).extension<JahatMoodTheme>();
@@ -504,132 +495,132 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
           ),
         ),
 
-        // Fixed Top-Right Session Dropdown (§5.1)
-        _buildSessionDropdown(context, isDark),
-
-        // Floating Rounded Bottom User Level & Course Switcher Component
-        Positioned(
-          left: 16,
-          right: 16,
-          bottom: 100,
-          child: _buildBottomProgressFooter(
-            context,
-            roadmap,
-            gamificationSummary,
-            isDark,
-          ),
-        ),
+        // Transparent Top Header with Course and Biome Dropdowns
+        _buildTransparentHeader(context, roadmap, isDark),
       ],
     );
   }
 
-  Widget _buildSessionDropdown(BuildContext context, bool isDark) {
-    final currentBiome = Biome.fromIndex(_activeBiomeIndex);
+  Widget _buildTransparentHeader(
+    BuildContext context,
+    RoadmapDetail roadmap,
+    bool isDark,
+  ) {
+    return Positioned(
+      top: 0,
+      left: 0,
+      right: 0,
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              _buildCourseDropdown(context, roadmap, isDark),
+              _buildSessionDropdown(context, isDark),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCourseDropdown(
+    BuildContext context,
+    RoadmapDetail roadmap,
+    bool isDark,
+  ) {
+    final courseMatch = _availableCourses.cast<Map<String, String>?>().firstWhere(
+      (c) => c?['id'] == _currentCourseId,
+      orElse: () => null,
+    );
+    final currentCourseTitle = courseMatch?['title'] ?? roadmap.title;
     final moodTheme = Theme.of(context).extension<JahatMoodTheme>();
 
-    return Positioned(
-      top: 14,
-      right: 14,
-      child: Container(
-        decoration: BoxDecoration(
-          color: (isDark ? const Color(0xFF101D24) : Colors.white)
-              .withValues(alpha: 0.92),
-          borderRadius: BorderRadius.circular(AppDimensions.radiusPill),
-          border: Border.all(
-            color: isDark ? Colors.white12 : Colors.black12,
-            width: 1.0,
-          ),
-          boxShadow: const [
-            BoxShadow(
-              color: Colors.black12,
-              blurRadius: 8,
-              offset: Offset(0, 2),
-            ),
-          ],
+    return Container(
+      decoration: BoxDecoration(
+        color: (isDark ? const Color(0xFF101D24) : Colors.white)
+            .withValues(alpha: 0.92),
+        borderRadius: BorderRadius.circular(AppDimensions.radiusPill),
+        border: Border.all(
+          color: isDark ? Colors.white12 : Colors.black12,
+          width: 1.0,
         ),
-        child: PopupMenuButton<int>(
-          initialValue: _activeBiomeIndex,
-          tooltip: 'انتخاب فصل و اقلیم',
-          offset: const Offset(0, 42),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+        boxShadow: const [
+          BoxShadow(
+            color: Colors.black12,
+            blurRadius: 8,
+            offset: Offset(0, 2),
           ),
-          color: isDark ? const Color(0xFF1A262C) : Colors.white,
-          onSelected: (idx) => _scrollToBiome(idx, 160.0),
-          itemBuilder: (context) {
-            return List.generate(Biome.values.length, (idx) {
-              final b = Biome.fromIndex(idx);
-              final isCur = idx == _activeBiomeIndex;
-              final isLocked = idx > _activeBiomeIndex;
-              return PopupMenuItem<int>(
-                value: idx,
-                enabled: !isLocked,
-                child: Row(
-                  children: [
-                    Icon(
-                      b.icon,
-                      size: 20,
-                      color: isCur
-                          ? b.tint
-                          : (isLocked
-                              ? JahatColors.mutedForeground
-                              : (isDark ? Colors.white70 : Colors.black87)),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        b.titleFa,
-                        style: TextStyle(
-                          fontFamily: 'IRANYekan',
-                          fontSize: 13,
-                          fontWeight: isCur ? FontWeight.bold : FontWeight.w500,
-                          color: isLocked
-                              ? JahatColors.mutedForeground
-                              : (isCur
-                                  ? b.tint
-                                  : (isDark ? Colors.white : Colors.black)),
-                        ),
+        ],
+      ),
+      child: PopupMenuButton<String>(
+        tooltip: 'تغییر دوره',
+        offset: const Offset(0, 42),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+        ),
+        color: isDark ? const Color(0xFF1E2D36) : Colors.white,
+        onOpened: _fetchEnrolledCourses,
+        onSelected: _onSwitchCourse,
+        itemBuilder: (context) {
+          return _availableCourses.map((c) {
+            final isSelected = c['id'] == _currentCourseId;
+            return PopupMenuItem<String>(
+              value: c['id'],
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.school_rounded,
+                    size: 18,
+                    color: isSelected
+                        ? JahatColors.primary
+                        : (isDark ? Colors.white60 : Colors.black54),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      c['title']!,
+                      style: TextStyle(
+                        fontFamily: 'IRANYekan',
+                        fontSize: 12,
+                        fontWeight: isSelected
+                            ? FontWeight.bold
+                            : FontWeight.normal,
+                        color: isSelected
+                            ? JahatColors.primary
+                            : (isDark ? Colors.white : Colors.black),
                       ),
                     ),
-                    if (isCur)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: b.tint.withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: const Text(
-                          'شما',
-                          style: TextStyle(
-                            fontFamily: 'IRANSans',
-                            fontSize: 10,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      )
-                    else if (isLocked)
-                      const Icon(
-                        Icons.lock_outline_rounded,
-                        size: 16,
-                        color: JahatColors.mutedForeground,
-                      ),
-                  ],
-                ),
-              );
-            });
-          },
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(currentBiome.icon, size: 18, color: currentBiome.tint),
-                const SizedBox(width: 8),
-                Text(
-                  currentBiome.titleFa,
+                  ),
+                  if (isSelected)
+                    const Icon(
+                      Icons.check_rounded,
+                      size: 16,
+                      color: JahatColors.primary,
+                    ),
+                ],
+              ),
+            );
+          }).toList();
+        },
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.swap_horiz_rounded,
+                size: 18,
+                color: JahatColors.primary,
+              ),
+              const SizedBox(width: 6),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 130),
+                child: Text(
+                  currentCourseTitle,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontFamily: 'IRANYekan',
                     fontSize: 12,
@@ -638,39 +629,29 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
                         (isDark ? Colors.white : Colors.black87),
                   ),
                 ),
-                const SizedBox(width: 4),
-                Icon(
-                  Icons.keyboard_arrow_down_rounded,
-                  size: 18,
-                  color: isDark ? Colors.white54 : Colors.black54,
-                ),
-              ],
-            ),
+              ),
+              const SizedBox(width: 4),
+              Icon(
+                Icons.keyboard_arrow_down_rounded,
+                size: 18,
+                color: isDark ? Colors.white54 : Colors.black54,
+              ),
+            ],
           ),
         ),
       ),
     );
   }
 
-  Widget _buildBottomProgressFooter(
-    BuildContext context,
-    RoadmapDetail roadmap,
-    GamificationSummary summary,
-    bool isDark,
-  ) {
-    final courseMatch = _availableCourses.cast<Map<String, String>?>().firstWhere(
-      (c) => c?['id'] == _currentCourseId,
-      orElse: () => null,
-    );
-    final currentCourseTitle = courseMatch?['title'] ?? roadmap.title;
+  Widget _buildSessionDropdown(BuildContext context, bool isDark) {
+    final currentBiome = Biome.fromIndex(_activeBiomeIndex);
+    final moodTheme = Theme.of(context).extension<JahatMoodTheme>();
 
     return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       decoration: BoxDecoration(
         color: (isDark ? const Color(0xFF101D24) : Colors.white)
             .withValues(alpha: 0.92),
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(AppDimensions.radiusPill),
         border: Border.all(
           color: isDark ? Colors.white12 : Colors.black12,
           width: 1.0,
@@ -678,171 +659,111 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
         boxShadow: const [
           BoxShadow(
             color: Colors.black12,
-            blurRadius: 12,
-            offset: Offset(0, 4),
+            blurRadius: 8,
+            offset: Offset(0, 2),
           ),
         ],
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              // User Level & XP from Header on Right (RTL start)
-              Row(
-                mainAxisSize: MainAxisSize.min,
+      child: PopupMenuButton<int>(
+        initialValue: _activeBiomeIndex,
+        tooltip: 'انتخاب فصل و اقلیم',
+        offset: const Offset(0, 42),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+        ),
+        color: isDark ? const Color(0xFF1A262C) : Colors.white,
+        onSelected: (idx) => _scrollToBiome(idx, 160.0),
+        itemBuilder: (context) {
+          return List.generate(Biome.values.length, (idx) {
+            final b = Biome.fromIndex(idx);
+            final isCur = idx == _activeBiomeIndex;
+            final isLocked = idx > _activeBiomeIndex;
+            return PopupMenuItem<int>(
+              value: idx,
+              enabled: !isLocked,
+              child: Row(
                 children: [
-                  Container(
-                    padding: const EdgeInsets.all(4),
-                    decoration: BoxDecoration(
-                      color: JahatColors.primary.withValues(alpha: isDark ? 0.25 : 0.12),
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(
-                      Icons.military_tech_rounded,
-                      size: 18,
-                      color: JahatColors.primary,
+                  Icon(
+                    b.icon,
+                    size: 20,
+                    color: isCur
+                        ? b.tint
+                        : (isLocked
+                            ? JahatColors.mutedForeground
+                            : (isDark ? Colors.white70 : Colors.black87)),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      b.titleFa,
+                      style: TextStyle(
+                        fontFamily: 'IRANYekan',
+                        fontSize: 13,
+                        fontWeight: isCur ? FontWeight.bold : FontWeight.w500,
+                        color: isLocked
+                            ? JahatColors.mutedForeground
+                            : (isCur
+                                ? b.tint
+                                : (isDark ? Colors.white : Colors.black)),
+                      ),
                     ),
                   ),
-                  const SizedBox(width: 6),
-                  Text(
-                    'سطح ${NumeralFormatter.toPersianDigits(summary.currentLevel.toString())}',
-                    style: const TextStyle(
-                      fontFamily: 'IRANSans',
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.bold,
-                      color: JahatColors.primary,
+                  if (isCur)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: b.tint.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: const Text(
+                        'شما',
+                        style: TextStyle(
+                          fontFamily: 'IRANSans',
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    )
+                  else if (isLocked)
+                    const Icon(
+                      Icons.lock_outline_rounded,
+                      size: 16,
+                      color: JahatColors.mutedForeground,
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    '${NumeralFormatter.toPersianDigits(summary.totalXp.toString())} XP',
-                    style: TextStyle(
-                      fontFamily: 'IRANSans',
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: isDark
-                          ? JahatColors.mutedForegroundDark
-                          : JahatColors.mutedForeground,
-                    ),
-                  ),
                 ],
               ),
-
-              const SizedBox(width: 12),
-
-              // Course switcher dropdown button on Left (bottom left in RTL)
-              Container(
-                decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF16232B) : Colors.white,
-                  borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
-                  border: Border.all(
-                    color: isDark ? Colors.white12 : Colors.black12,
-                    width: 1.0,
-                  ),
+            );
+          });
+        },
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(currentBiome.icon, size: 18, color: currentBiome.tint),
+              const SizedBox(width: 8),
+              Text(
+                currentBiome.titleFa,
+                style: TextStyle(
+                  fontFamily: 'IRANYekan',
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: moodTheme?.onSurface ??
+                      (isDark ? Colors.white : Colors.black87),
                 ),
-                child: PopupMenuButton<String>(
-                  tooltip: 'تغییر دوره',
-                  offset: const Offset(0, -180),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  color: isDark ? const Color(0xFF1E2D36) : Colors.white,
-                  onOpened: _fetchEnrolledCourses,
-                  onSelected: _onSwitchCourse,
-                  itemBuilder: (context) {
-                    return _availableCourses.map((c) {
-                      final isSelected = c['id'] == _currentCourseId;
-                      return PopupMenuItem<String>(
-                        value: c['id'],
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.school_rounded,
-                              size: 18,
-                              color: isSelected
-                                  ? JahatColors.primary
-                                  : (isDark ? Colors.white60 : Colors.black54),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                c['title']!,
-                                style: TextStyle(
-                                  fontFamily: 'IRANYekan',
-                                  fontSize: 12,
-                                  fontWeight: isSelected
-                                      ? FontWeight.bold
-                                      : FontWeight.normal,
-                                  color: isSelected
-                                      ? JahatColors.primary
-                                      : (isDark ? Colors.white : Colors.black),
-                                ),
-                              ),
-                            ),
-                            if (isSelected)
-                              const Icon(
-                                Icons.check_rounded,
-                                size: 16,
-                                color: JahatColors.primary,
-                              ),
-                          ],
-                        ),
-                      );
-                    }).toList();
-                  },
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 6,
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          Icons.swap_horiz_rounded,
-                          size: 16,
-                          color: JahatColors.primary,
-                        ),
-                        const SizedBox(width: 6),
-                        ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 120),
-                          child: Text(
-                            currentCourseTitle,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontFamily: 'IRANSans',
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 4),
-                        const Icon(Icons.arrow_drop_down_rounded, size: 18),
-                      ],
-                    ),
-                  ),
-                ),
+              ),
+              const SizedBox(width: 4),
+              Icon(
+                Icons.keyboard_arrow_down_rounded,
+                size: 18,
+                color: isDark ? Colors.white54 : Colors.black54,
               ),
             ],
           ),
-
-          const SizedBox(height: 8),
-
-          // Rounded Linear Progress Bar (XP Progress from header)
-          ClipRRect(
-            borderRadius: BorderRadius.circular(AppDimensions.radiusPill),
-            child: LinearProgressIndicator(
-              value: summary.levelProgressPercent,
-              minHeight: 6,
-              backgroundColor: isDark ? Colors.white10 : Colors.black12,
-              valueColor: const AlwaysStoppedAnimation<Color>(
-                JahatWorldColors.xp,
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
