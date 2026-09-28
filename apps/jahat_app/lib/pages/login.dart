@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:jahat/main.dart';
@@ -26,6 +27,48 @@ class LoginPageState extends ConsumerState<LoginPage> {
   bool _otpSent = false; // whether OTP was requested successfully
   String? _errorMessage;
 
+  Timer? _timer;
+  int _secondsRemaining = 120;
+  bool _canResendOtp = false;
+
+  void _startOtpTimer() {
+    _timer?.cancel();
+    setState(() {
+      _secondsRemaining = 120;
+      _canResendOtp = false;
+    });
+
+    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      if (_secondsRemaining > 1) {
+        setState(() {
+          _secondsRemaining--;
+        });
+      } else {
+        timer.cancel();
+        setState(() {
+          _secondsRemaining = 0;
+          _canResendOtp = true;
+          _errorMessage = 'کد تأیید منقضی شد. لطفاً کد جدید دریافت کنید.';
+        });
+      }
+    });
+  }
+
+  String get _timerString {
+    final minutes = (_secondsRemaining ~/ 60).toString().padLeft(2, '0');
+    final seconds = (_secondsRemaining % 60).toString().padLeft(2, '0');
+    return '$minutes:$seconds';
+  }
+
+  Future<void> _resendOtp() async {
+    _otpController.clear();
+    await _requestOtp();
+  }
+
   /// Requests an OTP for the provided mobile number.
   Future<void> _requestOtp() async {
     if (_mobileController.text.isEmpty) {
@@ -43,22 +86,34 @@ class LoginPageState extends ConsumerState<LoginPage> {
     try {
       await ref.read(apiServiceProvider).requestOtp(_mobileController.text);
       // API may return {"message": "otp sent"} or similar. We only need to know it's ok.
+      if (!mounted) return;
       setState(() {
         _otpSent = true;
       });
+      _startOtpTimer();
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _errorMessage = 'خطا در ارسال کد. دوباره تلاش کنید.';
       });
     } finally {
-      setState(() {
-        _isRequestingOtp = false;
-      });
+      if (mounted) {
+        setState(() {
+          _isRequestingOtp = false;
+        });
+      }
     }
   }
 
   /// Verifies the OTP and stores the token.
   Future<void> _verifyOtp() async {
+    if (_canResendOtp || _secondsRemaining <= 0) {
+      setState(() {
+        _errorMessage = 'کد تأیید منقضی شده است. لطفاً کد جدید دریافت کنید.';
+      });
+      return;
+    }
+
     if (_otpController.text.isEmpty) {
       setState(() {
         _errorMessage = 'لطفاً کد ارسالی را وارد کنید.';
@@ -113,6 +168,7 @@ class LoginPageState extends ConsumerState<LoginPage> {
 
   @override
   void dispose() {
+    _timer?.cancel();
     _mobileController.dispose();
     _otpController.dispose();
     super.dispose();
@@ -207,22 +263,44 @@ class LoginPageState extends ConsumerState<LoginPage> {
                                     ),
                                   ),
                           ),
+
+                          if (_otpSent) ...[
+                            const SizedBox(height: 16),
+                            // ponytail: static 120s countdown; upgrade to server-sent ttl when api returns expiry duration.
+                            if (!_canResendOtp)
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  const Icon(
+                                    Icons.timer_outlined,
+                                    size: 16,
+                                    color: Colors.grey,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    'ارسال مجدد کد تا $_timerString',
+                                    style: const TextStyle(
+                                      fontSize: 13,
+                                      color: Colors.grey,
+                                    ),
+                                  ),
+                                ],
+                              )
+                            else
+                              TextButton(
+                                onPressed: _isRequestingOtp ? null : _resendOtp,
+                                child: const Text(
+                                  'ارسال مجدد کد',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                    color: Color(0xFF4788F2),
+                                  ),
+                                ),
+                              ),
+                          ],
                         ],
                       ),
-                    ),
-                    const SizedBox(height: 20),
-                    const Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          'حساب کاربری ندارید؟',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: Color(0xFF212121),
-                          ),
-                        ),
-                      ],
                     ),
                   ],
                 ),
