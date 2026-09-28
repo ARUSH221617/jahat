@@ -102,6 +102,7 @@ model User {
   examSubmissions      ExamSubmission[]
   userRoadmaps         UserRoadmap[]
   userNodeProgress     UserNodeProgress[]
+  petState             PetState?
 }
 
 model Otp {
@@ -1161,5 +1162,22 @@ model UserNodeProgress {
 
   @@unique([userRoadmapId, nodeId])
   @@index([userId, status])
+}
+
+model PetState {
+  id             String    @id @default(cuid())
+  userId         String    @unique
+  name           String    @default("سیمرغ")
+  level          Int       @default(1)
+  currentXp      Int       @default(0)
+  gems           Int       @default(0)
+  streakDays     Int       @default(0)
+  unlockedSkills String[]  @default([])
+  lastActiveDate DateTime?
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([userId])
 }
 

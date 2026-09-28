@@ -744,6 +744,86 @@ export const courseRoutes: FastifyPluginAsync = async (fastify: FastifyInstance)
   );
 
   // POST /:courseId/roadmap (Batch save/update roadmap)
+  const handleSaveRoadmap = async (request: any, reply: any) => {
+    const { courseId } = request.params as { courseId: string };
+    const body = request.body as any;
+
+    const course = await prisma.course.findUnique({
+      where: { id: courseId },
+    });
+    if (!course) {
+      return reply.status(404).send({ error: 'Course not found' });
+    }
+
+    if (Array.isArray(body.nodes)) {
+      const { detectGraphCycles } = await import('../roadmaps/roadmap_builder.service.js');
+      const cycleCheck = detectGraphCycles(body.nodes);
+      if (cycleCheck.hasCycle) {
+        return reply.status(400).send({
+          success: false,
+          error: 'CYCLIC_DEPENDENCY_DETECTED',
+          message: 'وابستگی چرخشی در نقشه راه شناسایی شد',
+          cycle: cycleCheck.cycleNodes,
+        });
+      }
+    }
+
+    const roadmap = await prisma.roadmap.upsert({
+      where: { courseId },
+      create: {
+        courseId,
+        title: body.title || 'مسیر آموزشی دوره',
+        description: body.description,
+        isPublished: body.isPublished ?? true,
+        canvasConfig: body.canvasConfig,
+      },
+      update: {
+        title: body.title,
+        description: body.description,
+        isPublished: body.isPublished,
+        canvasConfig: body.canvasConfig,
+      },
+    });
+
+    if (Array.isArray(body.nodes)) {
+      await prisma.roadmapNode.deleteMany({
+        where: { roadmapId: roadmap.id },
+      });
+
+      for (let i = 0; i < body.nodes.length; i++) {
+        const n = body.nodes[i];
+        await prisma.roadmapNode.create({
+          data: {
+            roadmapId: roadmap.id,
+            title: n.title,
+            description: n.description,
+            type: n.type || 'VIDEO_LESSON',
+            order: n.order ?? i + 1,
+            positionX: n.positionX ?? 200,
+            positionY: n.positionY ?? (i + 1) * 150,
+            xpReward: n.xpReward ?? 50,
+            gemsReward: n.gemsReward ?? 5,
+            isRequired: n.isRequired ?? true,
+            unlockType: n.unlockType ?? 'PREVIOUS_COMPLETED',
+            unlockScore: n.unlockScore,
+            requiredNodeId: n.requiredNodeId || null,
+            chapterId: n.chapterId,
+            lessonId: n.lessonId,
+            examId: n.examId,
+            config: n.config,
+          },
+        });
+      }
+    }
+
+    const updated = await prisma.roadmap.findUnique({
+      where: { id: roadmap.id },
+      include: { nodes: { orderBy: { order: 'asc' } } },
+    });
+
+    return { course, roadmap: updated };
+  };
+
   fastify.post(
     '/:courseId/roadmap',
     {
@@ -758,71 +838,24 @@ export const courseRoutes: FastifyPluginAsync = async (fastify: FastifyInstance)
         },
       },
     },
-    async (request, reply) => {
-      const { courseId } = request.params as { courseId: string };
-      const body = request.body as any;
+    handleSaveRoadmap
+  );
 
-      const course = await prisma.course.findUnique({
-        where: { id: courseId },
-      });
-      if (!course) {
-        return reply.status(404).send({ error: 'Course not found' });
-      }
-
-      const roadmap = await prisma.roadmap.upsert({
-        where: { courseId },
-        create: {
-          courseId,
-          title: body.title || 'مسیر آموزشی دوره',
-          description: body.description,
-          isPublished: body.isPublished ?? true,
-          canvasConfig: body.canvasConfig,
+  fastify.put(
+    '/:courseId/roadmap',
+    {
+      preHandler: [requireRoles('ADMIN', 'SUPER_WRITER')],
+      schema: {
+        tags: ['Roadmap'],
+        summary: 'Update course roadmap with cycle validation',
+        params: {
+          type: 'object',
+          required: ['courseId'],
+          properties: { courseId: { type: 'string' } },
         },
-        update: {
-          title: body.title,
-          description: body.description,
-          isPublished: body.isPublished,
-          canvasConfig: body.canvasConfig,
-        },
-      });
-
-      if (Array.isArray(body.nodes)) {
-        await prisma.roadmapNode.deleteMany({
-          where: { roadmapId: roadmap.id },
-        });
-
-        for (let i = 0; i < body.nodes.length; i++) {
-          const n = body.nodes[i];
-          await prisma.roadmapNode.create({
-            data: {
-              roadmapId: roadmap.id,
-              title: n.title,
-              description: n.description,
-              type: n.type || 'VIDEO_LESSON',
-              order: n.order ?? i + 1,
-              positionX: n.positionX ?? 200,
-              positionY: n.positionY ?? (i + 1) * 150,
-              xpReward: n.xpReward ?? 50,
-              gemsReward: n.gemsReward ?? 5,
-              isRequired: n.isRequired ?? true,
-              unlockType: n.unlockType ?? 'PREVIOUS_COMPLETED',
-              unlockScore: n.unlockScore,
-              chapterId: n.chapterId,
-              lessonId: n.lessonId,
-              examId: n.examId,
-              config: n.config,
-            },
-          });
-        }
-      }
-
-      const updated = await prisma.roadmap.findUnique({
-        where: { id: roadmap.id },
-        include: { nodes: { orderBy: { order: 'asc' } } },
-      });
-
-      return { course, roadmap: updated };
-    }
+      },
+    },
+    handleSaveRoadmap
   );
 
   // POST /:courseId/roadmap/auto-generate

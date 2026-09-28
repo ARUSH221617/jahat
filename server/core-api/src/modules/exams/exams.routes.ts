@@ -149,4 +149,62 @@ export const examRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
       };
     }
   );
+
+  // POST /api/v1/exams/submissions/:id/grade (Teacher & Admin Grading Studio)
+  fastify.post(
+    '/submissions/:id/grade',
+    {
+      preHandler: [requireRoles('ADMIN', 'SUPER_WRITER')],
+      schema: {
+        tags: ['Exams'],
+        summary: 'Grade a student exam submission (Paper upload or descriptive test)',
+        params: {
+          type: 'object',
+          required: ['id'],
+          properties: { id: { type: 'string' } },
+        },
+        body: {
+          type: 'object',
+          required: ['score'],
+          properties: {
+            score: { type: 'number' },
+            feedback: { type: 'string' },
+            isPassed: { type: 'boolean' },
+          },
+        },
+      },
+    },
+    async (request, reply) => {
+      const { id } = request.params as { id: string };
+      const { score, feedback, isPassed = score >= 75 } = request.body as {
+        score: number;
+        feedback?: string;
+        isPassed?: boolean;
+      };
+
+      const existingSubmission = await prisma.examSubmission.findUnique({
+        where: { id },
+      });
+
+      if (!existingSubmission) {
+        return reply.status(404).send({ success: false, error: 'SUBMISSION_NOT_FOUND', message: 'پاسخنامه مورد نظر یافت نشد' });
+      }
+
+      const updatedSubmission = await prisma.examSubmission.update({
+        where: { id },
+        data: {
+          totalScore: score,
+          isPassed,
+          feedback: feedback || null,
+          status: 'GRADED',
+          submittedAt: new Date(),
+        },
+      });
+
+      return {
+        success: true,
+        data: updatedSubmission,
+      };
+    }
+  );
 };

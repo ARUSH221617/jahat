@@ -21,6 +21,8 @@ import { remedialRoutes } from './modules/remedial/remedial.routes.js';
 import { chatRoutes } from './modules/chat/chat.routes.js';
 import { gamificationRoutes } from './modules/gamification/gamification.routes.js';
 import { syncRoutes } from './modules/sync/sync.routes.js';
+import { lessonRoutes } from './modules/lessons/lessons.routes.js';
+import { orderRoutes } from './modules/orders/orders.routes.js';
 import { startTelegramBot } from './modules/auth/telegram.bot.js';
 
 export async function buildApp() {
@@ -113,6 +115,9 @@ export async function buildApp() {
   await fastify.register(chatRoutes, { prefix: '/api/v1/chat' });
   await fastify.register(gamificationRoutes, { prefix: '/api/v1/gamification' });
   await fastify.register(syncRoutes, { prefix: '/api/v1/sync' });
+  await fastify.register(lessonRoutes, { prefix: '/api/v1/lessons' });
+  await fastify.register(lessonRoutes, { prefix: '/api/v1/progress' });
+  await fastify.register(orderRoutes, { prefix: '/api/v1/orders' });
 
   fastify.get('/openapi.json', async (request, reply) => {
     try {

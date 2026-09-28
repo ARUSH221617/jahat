@@ -31,8 +31,9 @@ export const mediaRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) 
         lessonId?: string;
       };
 
+      const { resolveUserScopedMediaKey } = await import('./media.service.js');
       const s3Bucket = process.env.S3_BUCKET || 'jahat-media';
-      const rawKey = `uploads/raw/${Date.now()}-${filename.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
+      const rawKey = resolveUserScopedMediaKey(request.authUser!.id, request.authUser!.role, filename);
 
       const mediaAsset = await prisma.mediaAsset.create({
         data: {
