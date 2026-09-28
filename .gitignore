@@ -69,8 +69,8 @@ server.log
 /dev.db
 
 # Planning docs
-plan.md
-tasks.md
+/plan.md
+/tasks.md
 
 # Transcoding temporary files
 .temp-transcode*
