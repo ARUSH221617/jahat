@@ -6,7 +6,8 @@
   "type": "module",
   "scripts": {
     "build": "tsc --noEmit",
-    "generate": "node scripts/build-openapi.js && openapi-typescript openapi.json -o src/schema.ts"
+    "generate": "node scripts/build-openapi.js && openapi-typescript openapi.json -o src/schema.ts",
+    "build:contracts": "node scripts/build-openapi.js && openapi-typescript openapi.json -o src/schema.ts && tsc --noEmit"
   },
   "devDependencies": {
     "@types/node": "^26.3.0",
