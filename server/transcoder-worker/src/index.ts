@@ -20,8 +20,11 @@ const redisClient = new Redis(process.env.REDIS_URL || "redis://127.0.0.1:6379",
   maxRetriesPerRequest: null,
   lazyConnect: true,
 });
-redisClient.connect().catch((err) => {
-  console.warn("Redis client connection warning in transcoder worker:", err?.message || err);
+redisClient.on("error", (err: unknown) => {
+  console.warn("Redis client socket error in transcoder worker:", err instanceof Error ? err.message : String(err));
+});
+redisClient.connect().catch((err: unknown) => {
+  console.warn("Redis client connection warning in transcoder worker:", err instanceof Error ? err.message : String(err));
 });
 
 function getRedisConnection() {
@@ -806,15 +809,15 @@ export function startWorker() {
     }
   );
 
-  worker.on("completed", (job) => {
+  worker.on("completed", (job: Job) => {
     console.log(`✅ Transcode Job ${job.id} completed successfully`);
   });
 
-  worker.on("failed", (job, err) => {
+  worker.on("failed", (job: Job | undefined, err: Error) => {
     console.error(`❌ Transcode Job ${job?.id} failed:`, err);
   });
 
-  worker.on("error", (err) => {
+  worker.on("error", (err: Error) => {
     console.error("Transcoder worker unexpected error:", err);
   });
 
