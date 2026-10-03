@@ -1,6 +1,9 @@
+import 'dart:io' show Platform;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:jahat/config/theme/app_colors.dart';
 import 'package:jahat/models/roadmap/roadmap_node_model.dart';
+import 'package:rive/rive.dart' as rive;
 
 /// A tactile Duolingo-style stepping stone button for the learning roadmap.
 class RoadmapNodeButton extends StatefulWidget {
@@ -30,6 +33,7 @@ class _RoadmapNodeButtonState extends State<RoadmapNodeButton>
   late AnimationController _pulseController;
   late Animation<double> _pulseAnimation;
   bool _isPressed = false;
+  rive.BooleanInput? _rivePressedInput;
 
   @override
   void initState() {
@@ -90,14 +94,23 @@ class _RoadmapNodeButtonState extends State<RoadmapNodeButton>
         !isLocked;
 
     final buttonWidget = GestureDetector(
-      onTapDown: isLocked ? null : (_) => setState(() => _isPressed = true),
+      onTapDown: isLocked
+          ? null
+          : (_) {
+              _rivePressedInput?.value = true;
+              setState(() => _isPressed = true);
+            },
       onTapUp: isLocked
           ? null
           : (_) {
+              _rivePressedInput?.value = false;
               setState(() => _isPressed = false);
               widget.onTap();
             },
-      onTapCancel: () => setState(() => _isPressed = false),
+      onTapCancel: () {
+        _rivePressedInput?.value = false;
+        setState(() => _isPressed = false);
+      },
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 100),
         width: size,
@@ -107,18 +120,12 @@ class _RoadmapNodeButtonState extends State<RoadmapNodeButton>
           alignment: Alignment.center,
           clipBehavior: Clip.none,
           children: [
-            Image.asset(
-              _getNodeButtonAsset(isLocked, isBoss || isFinalExam),
-              width: size,
-              height: size,
-              fit: BoxFit.contain,
-              errorBuilder: (_, __, ___) => _buildFallbackButton(
-                size,
-                isLocked,
-                isCompleted,
-                isBoss,
-                isFinalExam,
-              ),
+            _buildButtonGraphic(
+              size,
+              isLocked,
+              isBoss,
+              isFinalExam,
+              isCompleted,
             ),
             if (isCompleted)
               Positioned(
@@ -233,15 +240,107 @@ class _RoadmapNodeButtonState extends State<RoadmapNodeButton>
     );
   }
 
-  String _getNodeButtonAsset(bool isLocked, bool isBoss) {
-    if (isBoss) {
-      return isLocked
-          ? 'assets/world/buttons/boss-battle-locked.png'
-          : 'assets/world/buttons/boss-batle.png';
+  static bool get _isFlutterTest =>
+      !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
+
+  Widget _buildButtonGraphic(
+    double size,
+    bool isLocked,
+    bool isBoss,
+    bool isFinalExam,
+    bool isCompleted,
+  ) {
+    final config = _resolveRiveButtonConfig(isLocked, isBoss || isFinalExam);
+
+    // In unit/widget tests, rive_native FFI is not linked in flutter_tester.exe
+    if (_isFlutterTest) {
+      return Image.asset(
+        config.fallbackAsset,
+        width: size,
+        height: size,
+        fit: BoxFit.contain,
+        errorBuilder: (_, __, ___) => _buildFallbackButton(
+          size,
+          isLocked,
+          isCompleted,
+          isBoss,
+          isFinalExam,
+        ),
+      );
     }
-    return isLocked
-        ? 'assets/world/buttons/locked.png'
-        : 'assets/world/buttons/play.png';
+
+    return SizedBox(
+      width: size,
+      height: size,
+      child: rive.RiveWidgetBuilder(
+        fileLoader: rive.FileLoader.fromAsset(
+          config.asset,
+          riveFactory: rive.Factory.rive,
+        ),
+        artboardSelector: rive.ArtboardNamed(config.artboard),
+        stateMachineSelector: rive.StateMachineNamed(config.stateMachine),
+        onLoaded: (state) {
+          _rivePressedInput =
+              // ignore: deprecated_member_use
+              state.controller.stateMachine.boolean('isPressed');
+          _rivePressedInput?.value = _isPressed;
+        },
+        builder: (context, state) {
+          if (state is rive.RiveLoaded) {
+            return rive.RiveWidget(
+              controller: state.controller,
+              fit: rive.Fit.contain,
+            );
+          }
+          return Image.asset(
+            config.fallbackAsset,
+            width: size,
+            height: size,
+            fit: BoxFit.contain,
+            errorBuilder: (_, __, ___) => _buildFallbackButton(
+              size,
+              isLocked,
+              isCompleted,
+              isBoss,
+              isFinalExam,
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  _RiveButtonConfig _resolveRiveButtonConfig(bool isLocked, bool isBoss) {
+    if (isBoss) {
+      if (isLocked) {
+        return const _RiveButtonConfig(
+          asset: 'assets/world/buttons/boss-battle-locked.riv',
+          artboard: 'BossBattleLockedButton',
+          stateMachine: 'BossBattleLockedStateMachine',
+          fallbackAsset: 'assets/world/buttons/boss-battle-locked.png',
+        );
+      }
+      return const _RiveButtonConfig(
+        asset: 'assets/world/buttons/boss-batle.riv',
+        artboard: 'BossBattleButton',
+        stateMachine: 'BossBattleStateMachine',
+        fallbackAsset: 'assets/world/buttons/boss-batle.png',
+      );
+    }
+    if (isLocked) {
+      return const _RiveButtonConfig(
+        asset: 'assets/world/buttons/locked.riv',
+        artboard: 'LockedButton',
+        stateMachine: 'LockedButtonStateMachine',
+        fallbackAsset: 'assets/world/buttons/locked.png',
+      );
+    }
+    return const _RiveButtonConfig(
+      asset: 'assets/world/buttons/play.riv',
+      artboard: 'PlayButton',
+      stateMachine: 'PlayButtonStateMachine',
+      fallbackAsset: 'assets/world/buttons/play.png',
+    );
   }
 
   Widget _buildFallbackButton(
@@ -378,3 +477,16 @@ class _RoadmapNodeButtonState extends State<RoadmapNodeButton>
   }
 }
 
+class _RiveButtonConfig {
+  final String asset;
+  final String artboard;
+  final String stateMachine;
+  final String fallbackAsset;
+
+  const _RiveButtonConfig({
+    required this.asset,
+    required this.artboard,
+    required this.stateMachine,
+    required this.fallbackAsset,
+  });
+}

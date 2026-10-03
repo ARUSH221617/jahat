@@ -34,8 +34,13 @@ class _DesktopScrollBehavior extends MaterialScrollBehavior {
 /// Horizontally-scrolling Living World Arcade Roadmap page (§5.1 & §8.1).
 class RoadmapPage extends ConsumerStatefulWidget {
   final String? courseId;
+  final Offset bgOffset;
 
-  const RoadmapPage({super.key, this.courseId});
+  const RoadmapPage({
+    super.key,
+    this.courseId,
+    this.bgOffset = const Offset(0, 65.0),
+  });
 
   @override
   ConsumerState<RoadmapPage> createState() => _RoadmapPageState();
@@ -188,7 +193,8 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
         if (idx != -1) targetIndex = idx;
       }
 
-      final resolvedViewport = viewportWidth ?? _scrollController.position.viewportDimension;
+      final resolvedViewport =
+          viewportWidth ?? _scrollController.position.viewportDimension;
       final maxScroll = _scrollController.position.maxScrollExtent;
       final resolvedTotalWidth = totalWidth ?? (maxScroll + resolvedViewport);
       final rtl = isRtl ?? (Directionality.of(context) == TextDirection.rtl);
@@ -196,11 +202,13 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
       double targetOffset;
       if (rtl) {
         // In Flutter RTL horizontal scroll: offset 0 is at right edge
-        targetOffset = (resolvedTotalWidth - positions[targetIndex].dx - (resolvedViewport / 2))
+        targetOffset = (resolvedTotalWidth -
+                positions[targetIndex].dx -
+                (resolvedViewport / 2))
             .clamp(0.0, maxScroll);
       } else {
-        targetOffset =
-            (positions[targetIndex].dx - (resolvedViewport / 2)).clamp(0.0, maxScroll);
+        targetOffset = (positions[targetIndex].dx - (resolvedViewport / 2))
+            .clamp(0.0, maxScroll);
       }
 
       _scrollController.animateTo(
@@ -260,7 +268,9 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
         index: 1, // /roadmap is index 1
         onTap: (index) {
           HapticFeedback.lightImpact();
-          if (index >= 0 && index < bottomNavigationItems.length && index != 1) {
+          if (index >= 0 &&
+              index < bottomNavigationItems.length &&
+              index != 1) {
             final targetRoute = bottomNavigationItems[index].routePath;
             context.go(targetRoute);
           }
@@ -352,8 +362,8 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
                 final x = isRtl
                     ? (totalWidth - 100.0 - (i * nodeSpacingX))
                     : (100.0 + (i * nodeSpacingX));
-                final y = baselineY +
-                    waveAmplitude * (i % 2 == 0 ? 0.75 : -0.75);
+                final y =
+                    baselineY + waveAmplitude * (i % 2 == 0 ? 0.75 : -0.75);
                 positions.add(Offset(x, y));
 
                 final nodeProg = progress?.progressForNode(nodes[i].id);
@@ -388,11 +398,11 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
                           ? pointerSignal.scrollDelta.dy
                           : pointerSignal.scrollDelta.dx;
                       if (delta != 0) {
-                        final newOffset = (_scrollController.offset + delta)
-                            .clamp(
-                              0.0,
-                              _scrollController.position.maxScrollExtent,
-                            );
+                        final newOffset =
+                            (_scrollController.offset + delta).clamp(
+                          0.0,
+                          _scrollController.position.maxScrollExtent,
+                        );
                         _scrollController.jumpTo(newOffset);
                       }
                     }
@@ -432,15 +442,14 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
                                     previousBiome: previousBiome,
                                     transitionProgress:
                                         _biomeTransitionController.value,
-                                    scrollOffset:
-                                        _scrollController.hasClients
-                                            ? _scrollController.offset
-                                            : 0.0,
+                                    scrollOffset: _scrollController.hasClients
+                                        ? _scrollController.offset
+                                        : 0.0,
+                                    bgOffset: widget.bgOffset,
                                     isDark: isDark,
                                     isRtl: isRtl,
                                     moodTheme: moodTheme,
-                                    pulseValue:
-                                        _sharedAnimController.value,
+                                    pulseValue: _sharedAnimController.value,
                                   );
                                 },
                               ),
@@ -472,11 +481,11 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
                                               100.0)
                                           .clamp(0.0, 1.0)
                                       : null,
-                                  isCurrentTarget: nodes[i].id ==
-                                          state.activeNodeId ||
-                                      (state.activeNodeId == null &&
-                                          statuses[i] ==
-                                              NodeProgressStatus.available),
+                                  isCurrentTarget:
+                                      nodes[i].id == state.activeNodeId ||
+                                          (state.activeNodeId == null &&
+                                              statuses[i] ==
+                                                  NodeProgressStatus.available),
                                   onTap: () => _handleNodeTap(
                                     nodes[i],
                                     statuses[i],
@@ -531,10 +540,11 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
     RoadmapDetail roadmap,
     bool isDark,
   ) {
-    final courseMatch = _availableCourses.cast<Map<String, String>?>().firstWhere(
-      (c) => c?['id'] == _currentCourseId,
-      orElse: () => null,
-    );
+    final courseMatch =
+        _availableCourses.cast<Map<String, String>?>().firstWhere(
+              (c) => c?['id'] == _currentCourseId,
+              orElse: () => null,
+            );
     final currentCourseTitle = courseMatch?['title'] ?? roadmap.title;
     final moodTheme = Theme.of(context).extension<JahatMoodTheme>();
 
@@ -585,9 +595,8 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
                       style: TextStyle(
                         fontFamily: 'IRANYekan',
                         fontSize: 12,
-                        fontWeight: isSelected
-                            ? FontWeight.bold
-                            : FontWeight.normal,
+                        fontWeight:
+                            isSelected ? FontWeight.bold : FontWeight.normal,
                         color: isSelected
                             ? JahatColors.primary
                             : (isDark ? Colors.white : Colors.black),
@@ -813,7 +822,8 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
             children: [
               Row(
                 children: [
-                  const Icon(Icons.task_alt_rounded, color: JahatColors.primary),
+                  const Icon(Icons.task_alt_rounded,
+                      color: JahatColors.primary),
                   const SizedBox(width: AppDimensions.space8),
                   Text(
                     node.title,

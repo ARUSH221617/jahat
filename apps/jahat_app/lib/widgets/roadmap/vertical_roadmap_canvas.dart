@@ -13,6 +13,7 @@ class VerticalRoadmapCanvas extends StatelessWidget {
   final Function(RoadmapNodeModel) onNodeTapped;
   final Biome biome;
   final double scrollOffset;
+  final Offset bgOffset;
 
   const VerticalRoadmapCanvas({
     super.key,
@@ -21,6 +22,7 @@ class VerticalRoadmapCanvas extends StatelessWidget {
     this.nodeStatuses,
     this.biome = Biome.valley,
     this.scrollOffset = 0.0,
+    this.bgOffset = Offset.zero,
   });
 
   @override
@@ -60,6 +62,7 @@ class VerticalRoadmapCanvas extends StatelessWidget {
                 isDark: isDark,
                 moodTheme: moodTheme,
                 scrollOffset: scrollOffset,
+                bgOffset: bgOffset,
               ),
             ),
             ...List.generate(nodes.length, (i) {

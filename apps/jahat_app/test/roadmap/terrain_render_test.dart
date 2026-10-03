@@ -11,7 +11,8 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('Terrain Integration - Biome Enum & Assets (§2)', () {
-    test('All 6 biomes defined with valid asset path, tint, and capped opacity', () {
+    test('All 6 biomes defined with valid asset path, tint, and capped opacity',
+        () {
       expect(Biome.values.length, 6);
 
       const expectedNames = [
@@ -41,7 +42,9 @@ void main() {
   });
 
   group('Terrain Integration - WorldMapPainter Painting (§3 & §7)', () {
-    test('WorldMapPainter paints all 6 biomes with null-cache fallback without throwing', () {
+    test(
+        'WorldMapPainter paints all 6 biomes with null-cache fallback without throwing',
+        () {
       for (final biome in Biome.values) {
         final painter = WorldMapPainter(
           nodePositions: const [Offset(50, 100), Offset(150, 200)],
@@ -87,7 +90,8 @@ void main() {
       expect(picture, isNotNull);
     });
 
-    test('WorldMapPainter handles biome sliding transition without throwing', () {
+    test('WorldMapPainter handles biome sliding transition without throwing',
+        () {
       final painter = WorldMapPainter(
         nodePositions: const [Offset(50, 100)],
         nodeStatuses: const [NodeProgressStatus.available],
@@ -108,10 +112,53 @@ void main() {
       final picture = recorder.endRecording();
       expect(picture, isNotNull);
     });
+
+    test('WorldMapPainter respects bgOffset without throwing', () {
+      final painter = WorldMapPainter(
+        nodePositions: const [Offset(50, 100)],
+        nodeStatuses: const [NodeProgressStatus.available],
+        biome: Biome.valley,
+        bgOffset: const Offset(50, -40),
+        isDark: false,
+        isRtl: true,
+        moodTheme: moodStudyLight,
+        scrollOffset: 120.0,
+      );
+
+      final recorder = ui.PictureRecorder();
+      final canvas = Canvas(recorder);
+      const size = Size(800, 400);
+
+      expect(() => painter.paint(canvas, size), returnsNormally);
+      final picture = recorder.endRecording();
+      expect(picture, isNotNull);
+    });
+
+    test('WorldMapPainter renders with positive downward bgOffset', () {
+      final painter = WorldMapPainter(
+        nodePositions: const [Offset(50, 100)],
+        nodeStatuses: const [NodeProgressStatus.available],
+        biome: Biome.valley,
+        bgOffset: const Offset(0, 65.0),
+        isDark: false,
+        isRtl: true,
+        moodTheme: moodStudyLight,
+        scrollOffset: 0.0,
+      );
+
+      final recorder = ui.PictureRecorder();
+      final canvas = Canvas(recorder);
+      const size = Size(800, 400);
+
+      expect(() => painter.paint(canvas, size), returnsNormally);
+      final picture = recorder.endRecording();
+      expect(picture, isNotNull);
+    });
   });
 
   group('Terrain Integration - WorldMapCanvas Widget (§6)', () {
-    testWidgets('WorldMapCanvas renders inside RepaintBoundary', (tester) async {
+    testWidgets('WorldMapCanvas renders inside RepaintBoundary',
+        (tester) async {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
@@ -125,6 +172,7 @@ void main() {
                   NodeProgressStatus.available,
                 ],
                 biome: Biome.desert,
+                bgOffset: const Offset(10, 20),
                 isDark: false,
                 isRtl: true,
                 moodTheme: moodWorldLight,

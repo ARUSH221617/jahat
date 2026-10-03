@@ -13,6 +13,7 @@ class WorldMapCanvas extends StatefulWidget {
   final Biome? previousBiome;
   final double transitionProgress;
   final double scrollOffset;
+  final Offset bgOffset;
   final bool isDark;
   final bool isRtl;
   final JahatMoodTheme? moodTheme;
@@ -26,6 +27,7 @@ class WorldMapCanvas extends StatefulWidget {
     this.previousBiome,
     this.transitionProgress = 1.0,
     this.scrollOffset = 0.0,
+    this.bgOffset = Offset.zero,
     required this.isDark,
     this.isRtl = true,
     this.moodTheme,
@@ -66,6 +68,7 @@ class _WorldMapCanvasState extends State<WorldMapCanvas> {
           previousBiome: widget.previousBiome,
           transitionProgress: widget.transitionProgress,
           scrollOffset: widget.scrollOffset,
+          bgOffset: widget.bgOffset,
           isDark: widget.isDark,
           isRtl: widget.isRtl,
           moodTheme: widget.moodTheme,

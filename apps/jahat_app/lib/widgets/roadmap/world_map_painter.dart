@@ -13,6 +13,7 @@ class WorldMapPainter extends CustomPainter {
   final Biome? previousBiome;
   final double transitionProgress;
   final double scrollOffset;
+  final Offset bgOffset;
   final bool isDark;
   final bool isRtl;
   final JahatMoodTheme? moodTheme;
@@ -20,7 +21,8 @@ class WorldMapPainter extends CustomPainter {
 
   // Hoisted reusable Paint objects per performance contract (§6)
   static final Paint _skyPaint = Paint();
-  static final Paint _terrainPaint = Paint()..filterQuality = FilterQuality.medium;
+  static final Paint _terrainPaint = Paint()
+    ..filterQuality = FilterQuality.medium;
   static final Paint _fallbackPaint = Paint()..style = PaintingStyle.fill;
   static final Paint _tintPaint = Paint()..style = PaintingStyle.fill;
   static final Paint _trackPaint = Paint()
@@ -39,6 +41,7 @@ class WorldMapPainter extends CustomPainter {
     this.previousBiome,
     this.transitionProgress = 1.0,
     this.scrollOffset = 0.0,
+    this.bgOffset = Offset.zero,
     this.isDark = false,
     this.isRtl = true,
     this.moodTheme,
@@ -95,20 +98,23 @@ class WorldMapPainter extends CustomPainter {
       return;
     }
 
-    final double terrainH = size.height;
+    final double extraH = bgOffset.dy.abs();
+    final double terrainH = size.height + extraH;
     final double scale = terrainH / image.height;
     final double tileW = image.width * scale;
 
     final double dirMult = isRtl ? -1.0 : 1.0;
-    final double shift =
-        tileW > 0 ? ((scrollOffset * dirMult) + offsetX) % tileW : 0.0;
+    final double rawShift = (scrollOffset * dirMult) + offsetX - bgOffset.dx;
+    final double shift = tileW > 0 ? ((rawShift % tileW) + tileW) % tileW : 0.0;
     final int tilesNeeded = tileW > 0 ? (size.width / tileW).ceil() + 2 : 1;
+
+    final double dstY = bgOffset.dy > 0 ? 0.0 : bgOffset.dy;
 
     for (int i = -1; i < tilesNeeded; i++) {
       final double dx = (i * tileW) - shift;
       final src =
           Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble());
-      final dst = Rect.fromLTWH(dx, 0, tileW, terrainH);
+      final dst = Rect.fromLTWH(dx, dstY, tileW, terrainH);
       canvas.drawImageRect(image, src, dst, _terrainPaint);
     }
   }
@@ -235,6 +241,7 @@ class WorldMapPainter extends CustomPainter {
         oldDelegate.previousBiome != previousBiome ||
         oldDelegate.transitionProgress != transitionProgress ||
         oldDelegate.scrollOffset != scrollOffset ||
+        oldDelegate.bgOffset != bgOffset ||
         oldDelegate.isDark != isDark ||
         oldDelegate.isRtl != isRtl ||
         oldDelegate.moodTheme != moodTheme ||

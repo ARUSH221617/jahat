@@ -49,6 +49,7 @@ dependencies:
   audio_waveforms: ^2.0.1
   appwrite: ^20.3.2
   curved_navigation_bar: ^1.0.6
+  rive: ^0.14.11
 
 flutter_native_splash:
   color: "#ffffff" # background color for Android < 12
