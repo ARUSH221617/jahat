@@ -1,4 +1,5 @@
 import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -13,12 +14,15 @@ import 'package:jahat/widgets/roadmap/vertical_roadmap_canvas.dart';
 
 class MockRoadmapNotifier extends RoadmapNotifier {
   MockRoadmapNotifier(Ref ref, RoadmapState initial)
-      : super(ref.watch(apiServiceProvider)) {
+    : super(ref.watch(apiServiceProvider)) {
     state = initial;
   }
 
   @override
-  Future<void> loadRoadmap(String courseId, {bool forceRefresh = false}) async {}
+  Future<void> loadRoadmap(
+    String courseId, {
+    bool forceRefresh = false,
+  }) async {}
 
   @override
   Future<void> refreshRoadmap(String courseId) async {}
@@ -218,35 +222,39 @@ void main() {
       expect(pictureRecorder.endRecording(), isNotNull);
     });
 
-    test('Paint renders multiple nodes and detects changes in shouldRepaint', () {
-      final p1 = [const Offset(100, 100), const Offset(200, 200)];
-      final s1 = [NodeProgressStatus.completed, NodeProgressStatus.available];
+    test(
+      'Paint renders multiple nodes and detects changes in shouldRepaint',
+      () {
+        final p1 = [const Offset(100, 100), const Offset(200, 200)];
+        final s1 = [NodeProgressStatus.completed, NodeProgressStatus.available];
 
-      final painter1 = RoadmapPathPainter(
-        nodePositions: p1,
-        nodeStatuses: s1,
-        isDark: false,
-      );
+        final painter1 = RoadmapPathPainter(
+          nodePositions: p1,
+          nodeStatuses: s1,
+          isDark: false,
+        );
 
-      final painter2 = RoadmapPathPainter(
-        nodePositions: p1,
-        nodeStatuses: s1,
-        isDark: true,
-      );
+        final painter2 = RoadmapPathPainter(
+          nodePositions: p1,
+          nodeStatuses: s1,
+          isDark: true,
+        );
 
-      expect(painter1.shouldRepaint(painter2), isTrue);
+        expect(painter1.shouldRepaint(painter2), isTrue);
 
-      final pictureRecorder = PictureRecorder();
-      final canvas = Canvas(pictureRecorder);
-      painter1.paint(canvas, const Size(400, 800));
-      final picture = pictureRecorder.endRecording();
-      expect(picture, isNotNull);
-    });
+        final pictureRecorder = PictureRecorder();
+        final canvas = Canvas(pictureRecorder);
+        painter1.paint(canvas, const Size(400, 800));
+        final picture = pictureRecorder.endRecording();
+        expect(picture, isNotNull);
+      },
+    );
   });
 
   group('Phase 1 - RoadmapNodeButton Widget Tests', () {
-    testWidgets('Renders video lesson with progress ring when in progress',
-        (tester) async {
+    testWidgets('Renders video lesson with progress ring when in progress', (
+      tester,
+    ) async {
       const node = RoadmapNode(
         id: 'n_video',
         roadmapId: 'rm1',
@@ -275,8 +283,9 @@ void main() {
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
     });
 
-    testWidgets('Renders final exam with golden lock when locked',
-        (tester) async {
+    testWidgets('Renders final exam with golden lock when locked', (
+      tester,
+    ) async {
       const node = RoadmapNode(
         id: 'n_final',
         roadmapId: 'rm1',
@@ -304,8 +313,9 @@ void main() {
       expect(find.byIcon(Icons.lock_rounded), findsOneWidget);
     });
 
-    testWidgets('Renders companion speech bubble when isCurrentTarget',
-        (tester) async {
+    testWidgets('Renders companion speech bubble when isCurrentTarget', (
+      tester,
+    ) async {
       const node = RoadmapNode(
         id: 'n_active',
         roadmapId: 'rm1',
@@ -423,10 +433,7 @@ void main() {
             status: NodeProgressStatus.completed,
             score: 100,
           ),
-          NodeProgressModel(
-            nodeId: 'n2',
-            status: NodeProgressStatus.available,
-          ),
+          NodeProgressModel(nodeId: 'n2', status: NodeProgressStatus.available),
         ],
       );
 
@@ -444,18 +451,18 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
-            roadmapProvider.overrideWith((ref) => MockRoadmapNotifier(
-                  ref,
-                  const RoadmapState(
-                    roadmap: testRoadmap,
-                    progress: testProgress,
-                    activeNodeId: 'n2',
-                  ),
-                )),
+            roadmapProvider.overrideWith(
+              (ref) => MockRoadmapNotifier(
+                ref,
+                const RoadmapState(
+                  roadmap: testRoadmap,
+                  progress: testProgress,
+                  activeNodeId: 'n2',
+                ),
+              ),
+            ),
           ],
-          child: MaterialApp.router(
-            routerConfig: router,
-          ),
+          child: MaterialApp.router(routerConfig: router),
         ),
       );
 
@@ -470,8 +477,9 @@ void main() {
       expect(find.byType(CustomPaint), findsWidgets);
     });
 
-    testWidgets('RoadmapPage renders error view with retry button on failure',
-        (tester) async {
+    testWidgets('RoadmapPage renders error view with retry button on failure', (
+      tester,
+    ) async {
       final router = GoRouter(
         initialLocation: '/roadmap',
         routes: [
@@ -486,16 +494,14 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
-            roadmapProvider.overrideWith((ref) => MockRoadmapNotifier(
-                  ref,
-                  const RoadmapState(
-                    error: 'عدم اتصال به اینترنت',
-                  ),
-                )),
+            roadmapProvider.overrideWith(
+              (ref) => MockRoadmapNotifier(
+                ref,
+                const RoadmapState(error: 'عدم اتصال به اینترنت'),
+              ),
+            ),
           ],
-          child: MaterialApp.router(
-            routerConfig: router,
-          ),
+          child: MaterialApp.router(routerConfig: router),
         ),
       );
 
@@ -504,48 +510,50 @@ void main() {
       expect(find.text('تلاش مجدد'), findsOneWidget);
     });
 
-    testWidgets('VerticalRoadmapCanvas renders stepping stone nodes correctly',
-        (tester) async {
-      const nodes = [
-        RoadmapNode(
-          id: 'n1',
-          roadmapId: 'rm1',
-          title: 'درس اول',
-          type: RoadmapNodeType.videoLesson,
-          order: 1,
-          positionX: 0,
-          positionY: 0,
-        ),
-        RoadmapNode(
-          id: 'n2',
-          roadmapId: 'rm1',
-          title: 'غول پایانی',
-          type: RoadmapNodeType.bossBattle,
-          order: 2,
-          positionX: 0,
-          positionY: 0,
-        ),
-      ];
+    testWidgets(
+      'VerticalRoadmapCanvas renders stepping stone nodes correctly',
+      (tester) async {
+        const nodes = [
+          RoadmapNode(
+            id: 'n1',
+            roadmapId: 'rm1',
+            title: 'درس اول',
+            type: RoadmapNodeType.videoLesson,
+            order: 1,
+            positionX: 0,
+            positionY: 0,
+          ),
+          RoadmapNode(
+            id: 'n2',
+            roadmapId: 'rm1',
+            title: 'غول پایانی',
+            type: RoadmapNodeType.bossBattle,
+            order: 2,
+            positionX: 0,
+            positionY: 0,
+          ),
+        ];
 
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: VerticalRoadmapCanvas(
-              nodes: nodes,
-              nodeStatuses: const [
-                NodeProgressStatus.completed,
-                NodeProgressStatus.available,
-              ],
-              onNodeTapped: (_) {},
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: VerticalRoadmapCanvas(
+                nodes: nodes,
+                nodeStatuses: const [
+                  NodeProgressStatus.completed,
+                  NodeProgressStatus.available,
+                ],
+                onNodeTapped: (_) {},
+              ),
             ),
           ),
-        ),
-      );
+        );
 
-      await tester.pump();
-      expect(find.byType(VerticalRoadmapCanvas), findsOneWidget);
-      expect(find.byIcon(Icons.check_rounded), findsOneWidget);
-      expect(find.byIcon(Icons.flash_on_rounded), findsOneWidget);
-    });
+        await tester.pump();
+        expect(find.byType(VerticalRoadmapCanvas), findsOneWidget);
+        expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+        expect(find.byIcon(Icons.flash_on_rounded), findsOneWidget);
+      },
+    );
   });
 }

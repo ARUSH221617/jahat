@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:audio_waveforms/audio_waveforms.dart';
 import 'package:path_provider/path_provider.dart';
@@ -143,10 +144,8 @@ class _VoiceRecorderWidgetState extends State<VoiceRecorderWidget> {
               Icons.add_rounded,
               color: addEnabled
                   ? Theme.of(context).colorScheme.onSurfaceVariant
-                  : Theme.of(context)
-                      .colorScheme
-                      .onSurfaceVariant
-                      .withValues(alpha: 0.4),
+                  : Theme.of(context).colorScheme.onSurfaceVariant
+                        .withValues(alpha: 0.4),
             ),
             onPressed: widget.onAdd,
           ),

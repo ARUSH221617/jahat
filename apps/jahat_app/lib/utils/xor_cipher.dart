@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:convert';
+
 import 'package:path_provider/path_provider.dart';
 
 /// Production-ready XOR cipher implementation for file encryption/decryption
@@ -23,7 +24,8 @@ class XorCipher {
     }
     if (key.length < _minKeyLength) {
       throw ArgumentError(
-          'Key must be at least $_minKeyLength characters long');
+        'Key must be at least $_minKeyLength characters long',
+      );
     }
   }
 
@@ -137,7 +139,8 @@ class XorCipher {
 
     if (expectedLength != actualDataLength) {
       throw FormatException(
-          'Data corruption detected: expected $expectedLength bytes, got $actualDataLength');
+        'Data corruption detected: expected $expectedLength bytes, got $actualDataLength',
+      );
     }
   }
 
@@ -148,7 +151,8 @@ class XorCipher {
     }
     if (data.length > _maxFileSize) {
       throw ArgumentError(
-          'Data size (${data.length}) exceeds maximum allowed size ($_maxFileSize bytes)');
+        'Data size (${data.length}) exceeds maximum allowed size ($_maxFileSize bytes)',
+      );
     }
   }
 
@@ -168,8 +172,9 @@ class XorCipher {
       _validateData(imageBytes);
 
       // Auto-encode filename if enabled
-      final processedFileName =
-          autoEncode ? encodeFileName(fileName) : fileName;
+      final processedFileName = autoEncode
+          ? encodeFileName(fileName)
+          : fileName;
 
       final encrypted = encrypt(imageBytes);
       final file = await _getFile(processedFileName, customPath);
@@ -186,8 +191,9 @@ class XorCipher {
       if (fileSize != encrypted.length) {
         await tempFile.delete();
         throw FileSystemException(
-            'File write verification failed. Expected ${encrypted.length} bytes, got $fileSize bytes',
-            file.path);
+          'File write verification failed. Expected ${encrypted.length} bytes, got $fileSize bytes',
+          file.path,
+        );
       }
 
       // Atomic rename
@@ -217,8 +223,9 @@ class XorCipher {
       _validateFileName(fileName);
 
       // Auto-encode filename if enabled
-      final processedFileName =
-          autoEncode ? encodeFileName(fileName) : fileName;
+      final processedFileName = autoEncode
+          ? encodeFileName(fileName)
+          : fileName;
 
       final file = await _getFile(processedFileName, customPath);
 
@@ -233,8 +240,9 @@ class XorCipher {
       }
       if (fileSize > _maxFileSize) {
         throw FileSystemException(
-            'File size ($fileSize) exceeds maximum allowed size ($_maxFileSize bytes)',
-            file.path);
+          'File size ($fileSize) exceeds maximum allowed size ($_maxFileSize bytes)',
+          file.path,
+        );
       }
 
       final encrypted = await file.readAsBytes();
@@ -269,7 +277,9 @@ class XorCipher {
       return false;
     } catch (e) {
       throw FileSystemException(
-          'Failed to delete encrypted image: $e', fileName);
+        'Failed to delete encrypted image: $e',
+        fileName,
+      );
     }
   }
 
@@ -322,12 +332,14 @@ class XorCipher {
 
       final files = await directory
           .list()
-          .where((entity) =>
-              entity is File && entity.path.endsWith(_fileExtension))
+          .where(
+            (entity) => entity is File && entity.path.endsWith(_fileExtension),
+          )
           .map((entity) {
-        final fileName = entity.path.split(Platform.pathSeparator).last;
-        return fileName.replaceAll(_fileExtension, '');
-      }).toList();
+            final fileName = entity.path.split(Platform.pathSeparator).last;
+            return fileName.replaceAll(_fileExtension, '');
+          })
+          .toList();
 
       return files;
     } catch (e) {
@@ -348,7 +360,8 @@ class XorCipher {
 
     final sanitizedFileName = _sanitizeFileName(fileName);
     return File(
-        '$basePath${Platform.pathSeparator}$sanitizedFileName$_fileExtension');
+      '$basePath${Platform.pathSeparator}$sanitizedFileName$_fileExtension',
+    );
   }
 
   /// Encodes a filename to be filesystem-safe
@@ -548,7 +561,9 @@ class XorCipher {
       return destFile;
     } catch (e) {
       throw FileSystemException(
-          'Failed to copy encrypted file: $e', sourceFileName);
+        'Failed to copy encrypted file: $e',
+        sourceFileName,
+      );
     }
   }
 
@@ -571,7 +586,9 @@ class XorCipher {
 
       if (await newFile.exists()) {
         throw FileSystemException(
-            'Destination file already exists', newFile.path);
+          'Destination file already exists',
+          newFile.path,
+        );
       }
 
       await oldFile.rename(newFile.path);
@@ -579,7 +596,9 @@ class XorCipher {
       return newFile;
     } catch (e) {
       throw FileSystemException(
-          'Failed to rename encrypted file: $e', oldFileName);
+        'Failed to rename encrypted file: $e',
+        oldFileName,
+      );
     }
   }
 
@@ -606,7 +625,8 @@ class XorCipher {
       if (headerBytes.length >= 8 &&
           headerBytes[0] == 88 &&
           headerBytes[1] == 67) {
-        originalSize = (headerBytes[4] << 24) |
+        originalSize =
+            (headerBytes[4] << 24) |
             (headerBytes[5] << 16) |
             (headerBytes[6] << 8) |
             headerBytes[7];
@@ -637,7 +657,8 @@ class XorCipher {
   }) async {
     if (!confirm) {
       throw StateError(
-          'clearAllEncryptedFiles requires confirm: true to execute');
+        'clearAllEncryptedFiles requires confirm: true to execute',
+      );
     }
 
     try {
@@ -704,7 +725,9 @@ class XorCipher {
       return true;
     } catch (e) {
       throw FileSystemException(
-          'Failed to securely delete encrypted file: $e', fileName);
+        'Failed to securely delete encrypted file: $e',
+        fileName,
+      );
     }
   }
 }

@@ -1,4 +1,5 @@
 import 'dart:convert';
+
 import 'package:jahat/provider/user_provider.dart';
 import 'package:jahat/services/logger/logger.dart';
 import 'package:jahat/models/setting.dart';
@@ -14,21 +15,20 @@ class AuthService {
   static Future<void> storeToken(String token) async {
     await DatabaseService().database;
     await DatabaseService().settingDao.insertSetting(
-          Setting(
-            key: _authTokenKey,
-            value: token,
-            createdAt: DateTime.now(),
-            updatedAt: DateTime.now(),
-          ),
-        );
+      Setting(
+        key: _authTokenKey,
+        value: token,
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now(),
+      ),
+    );
   }
 
   /// Retrieves the authentication token.
   static Future<String?> getToken() async {
     try {
       await DatabaseService().database;
-      return await DatabaseService()
-          .settingDao
+      return await DatabaseService().settingDao
           .getSetting(_authTokenKey)
           .then((val) => val?.value);
     } catch (_) {
@@ -71,8 +71,8 @@ class AuthService {
   static Future<bool> checkTokenTimeOut() async {
     await DatabaseService().database;
     final tokenRow = await DatabaseService().settingDao.getSetting(
-          _authTokenKey,
-        );
+      _authTokenKey,
+    );
     if (tokenRow == null) {
       return true; // Token does not exist, consider it timed out
     }
@@ -125,9 +125,7 @@ class AuthService {
   }
 
   /// Verifies the authentication token.
-  static Future<bool> verifyToken({
-    required Ref ref,
-  }) async {
+  static Future<bool> verifyToken({required Ref ref}) async {
     try {
       final token = await getToken();
       if (token == null) {

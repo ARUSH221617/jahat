@@ -1,4 +1,5 @@
 import 'dart:convert';
+
 import 'package:jahat/models/chat/chat_message_model.dart';
 import 'package:jahat/models/chat/chat_room_model.dart';
 import 'package:sqflite/sqflite.dart';
@@ -53,7 +54,8 @@ class ChatDao {
     } catch (_) {}
     try {
       await db.execute(
-          'ALTER TABLE $messagesTable ADD COLUMN file_size_bytes INTEGER');
+        'ALTER TABLE $messagesTable ADD COLUMN file_size_bytes INTEGER',
+      );
     } catch (_) {}
   }
 
@@ -61,29 +63,7 @@ class ChatDao {
   Future<void> saveRooms(List<ChatRoom> rooms) async {
     final batch = _db.batch();
     for (final r in rooms) {
-      batch.insert(
-        roomsTable,
-        {
-          'id': r.id,
-          'title': r.title,
-          'subtitle': r.subtitle,
-          'avatar_url': r.avatarUrl,
-          'type': r.type.value,
-          'unread_count': r.unreadCount,
-          'is_online': r.isOnline ? 1 : 0,
-          'updated_at': r.updatedAt.toIso8601String(),
-        },
-        conflictAlgorithm: ConflictAlgorithm.replace,
-      );
-    }
-    await batch.commit(noResult: true);
-  }
-
-  /// Inserts or updates a single room.
-  Future<void> saveRoom(ChatRoom r) async {
-    await _db.insert(
-      roomsTable,
-      {
+      batch.insert(roomsTable, {
         'id': r.id,
         'title': r.title,
         'subtitle': r.subtitle,
@@ -92,9 +72,23 @@ class ChatDao {
         'unread_count': r.unreadCount,
         'is_online': r.isOnline ? 1 : 0,
         'updated_at': r.updatedAt.toIso8601String(),
-      },
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
+    }
+    await batch.commit(noResult: true);
+  }
+
+  /// Inserts or updates a single room.
+  Future<void> saveRoom(ChatRoom r) async {
+    await _db.insert(roomsTable, {
+      'id': r.id,
+      'title': r.title,
+      'subtitle': r.subtitle,
+      'avatar_url': r.avatarUrl,
+      'type': r.type.value,
+      'unread_count': r.unreadCount,
+      'is_online': r.isOnline ? 1 : 0,
+      'updated_at': r.updatedAt.toIso8601String(),
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
   /// Retrieves cached chat rooms.
@@ -133,16 +127,40 @@ class ChatDao {
       type: ChatRoomType.fromString(r['type'] as String?),
       unreadCount: (r['unread_count'] as int?) ?? 0,
       isOnline: (r['is_online'] as int? ?? 0) == 1,
-      updatedAt:
-          DateTime.tryParse(r['updated_at'] as String) ?? DateTime.now(),
+      updatedAt: DateTime.tryParse(r['updated_at'] as String) ?? DateTime.now(),
     );
   }
 
   /// Inserts a message into local database.
   Future<void> saveMessage(ChatMessage msg) async {
-    await _db.insert(
-      messagesTable,
-      {
+    await _db.insert(messagesTable, {
+      'id': msg.id,
+      'room_id': msg.roomId,
+      'sender_id': msg.senderId,
+      'sender_name': msg.senderName,
+      'sender_avatar': msg.senderAvatar,
+      'is_from_me': msg.isFromMe ? 1 : 0,
+      'type': msg.type.value,
+      'content': msg.content,
+      'media_url': msg.mediaUrl,
+      'file_name': msg.fileName,
+      'file_size_bytes': msg.fileSizeBytes,
+      'audio_duration_sec': msg.audioDurationSec,
+      'waveform_samples': msg.waveformSamples != null
+          ? jsonEncode(msg.waveformSamples)
+          : null,
+      'reply_to_id': msg.replyToMessageId,
+      'reply_to_snippet': msg.replyToMessageSnippet,
+      'status': msg.status.value,
+      'created_at': msg.createdAt.toIso8601String(),
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  /// Inserts multiple messages.
+  Future<void> saveMessages(List<ChatMessage> messages) async {
+    final batch = _db.batch();
+    for (final msg in messages) {
+      batch.insert(messagesTable, {
         'id': msg.id,
         'room_id': msg.roomId,
         'sender_id': msg.senderId,
@@ -162,47 +180,17 @@ class ChatDao {
         'reply_to_snippet': msg.replyToMessageSnippet,
         'status': msg.status.value,
         'created_at': msg.createdAt.toIso8601String(),
-      },
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
-  }
-
-  /// Inserts multiple messages.
-  Future<void> saveMessages(List<ChatMessage> messages) async {
-    final batch = _db.batch();
-    for (final msg in messages) {
-      batch.insert(
-        messagesTable,
-        {
-          'id': msg.id,
-          'room_id': msg.roomId,
-          'sender_id': msg.senderId,
-          'sender_name': msg.senderName,
-          'sender_avatar': msg.senderAvatar,
-          'is_from_me': msg.isFromMe ? 1 : 0,
-          'type': msg.type.value,
-          'content': msg.content,
-          'media_url': msg.mediaUrl,
-          'file_name': msg.fileName,
-          'file_size_bytes': msg.fileSizeBytes,
-          'audio_duration_sec': msg.audioDurationSec,
-          'waveform_samples': msg.waveformSamples != null
-              ? jsonEncode(msg.waveformSamples)
-              : null,
-          'reply_to_id': msg.replyToMessageId,
-          'reply_to_snippet': msg.replyToMessageSnippet,
-          'status': msg.status.value,
-          'created_at': msg.createdAt.toIso8601String(),
-        },
-        conflictAlgorithm: ConflictAlgorithm.replace,
-      );
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
     }
     await batch.commit(noResult: true);
   }
 
   /// Retrieves messages for a specific room.
-  Future<List<ChatMessage>> getMessages(String roomId,
-      {int limit = 50, int offset = 0}) async {
+  Future<List<ChatMessage>> getMessages(
+    String roomId, {
+    int limit = 50,
+    int offset = 0,
+  }) async {
     final rows = await _db.query(
       messagesTable,
       where: 'room_id = ?',
@@ -264,7 +252,9 @@ class ChatDao {
 
   /// Updates status for a specific message.
   Future<void> updateMessageStatus(
-      String messageId, MessageDeliveryStatus status) async {
+    String messageId,
+    MessageDeliveryStatus status,
+  ) async {
     await _db.update(
       messagesTable,
       {'status': status.value},
@@ -285,8 +275,9 @@ class ChatDao {
   }
 
   /// Synchronizes pending messages with server using caller-provided sender callback.
-  Future<int> syncPendingMessages(
-      [Future<bool> Function(ChatMessage msg)? sendFunction]) async {
+  Future<int> syncPendingMessages([
+    Future<bool> Function(ChatMessage msg)? sendFunction,
+  ]) async {
     final pending = await getPendingMessages();
     int syncedCount = 0;
     for (final msg in pending) {
@@ -328,8 +319,7 @@ class ChatDao {
       replyToMessageId: r['reply_to_id'] as String?,
       replyToMessageSnippet: r['reply_to_snippet'] as String?,
       status: MessageDeliveryStatus.fromString(r['status'] as String?),
-      createdAt:
-          DateTime.tryParse(r['created_at'] as String) ?? DateTime.now(),
+      createdAt: DateTime.tryParse(r['created_at'] as String) ?? DateTime.now(),
     );
   }
 }

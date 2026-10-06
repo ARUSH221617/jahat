@@ -18,8 +18,10 @@ class LearningOverview {
         json['upcomingExams'] ?? json['upcoming_exams'] ?? [];
 
     return LearningOverview(
-      activeCoursesCount: _readInt(
-              json['activeCoursesCount'] ?? json['active_courses_count']) ??
+      activeCoursesCount:
+          _readInt(
+            json['activeCoursesCount'] ?? json['active_courses_count'],
+          ) ??
           0,
       completionRate:
           _readDouble(json['completionRate'] ?? json['completion_rate']) ?? 0,

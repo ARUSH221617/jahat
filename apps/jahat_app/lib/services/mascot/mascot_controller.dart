@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:jahat/services/mascot/mascot_priority.dart';
 
@@ -33,10 +34,14 @@ class MascotController extends StateNotifier<MascotControllerState> {
   Timer? _bubbleTimer;
 
   MascotController()
-      : super(const MascotControllerState(currentState: MascotState.idle));
+    : super(const MascotControllerState(currentState: MascotState.idle));
 
   /// Reacts to an incoming state transition following §4.4 conflict rules.
-  void react(MascotState next, {String? speechText, Duration? autoExitDuration}) {
+  void react(
+    MascotState next, {
+    String? speechText,
+    Duration? autoExitDuration,
+  }) {
     final current = state.currentState;
 
     // If incoming state is lower priority than current (higher priority number)
@@ -48,7 +53,11 @@ class MascotController extends StateNotifier<MascotControllerState> {
     }
 
     _autoExitTimer?.cancel();
-    _applyState(next, speechText: speechText, autoExitDuration: autoExitDuration);
+    _applyState(
+      next,
+      speechText: speechText,
+      autoExitDuration: autoExitDuration,
+    );
   }
 
   void setDockPosition(MascotDockPosition position) {
@@ -85,10 +94,7 @@ class MascotController extends StateNotifier<MascotControllerState> {
     String? speechText,
     Duration? autoExitDuration,
   }) {
-    state = state.copyWith(
-      currentState: next,
-      activeBubble: speechText,
-    );
+    state = state.copyWith(currentState: next, activeBubble: speechText);
 
     if (speechText != null) {
       _bubbleTimer?.cancel();

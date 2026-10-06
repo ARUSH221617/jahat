@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:jahat/services/api.dart';
 import 'package:jahat/services/database_service.dart';
 import 'package:jahat/services/logger/logger.dart';
@@ -10,19 +11,19 @@ class SyncWorker {
   Timer? _timer;
   bool _isSyncing = false;
 
-  SyncWorker({
-    required ApiService apiService,
-    DatabaseService? dbService,
-  }) : _offlineSyncService = OfflineSyncService(
-          apiService: apiService,
-          dbService: dbService,
-        );
+  SyncWorker({required ApiService apiService, DatabaseService? dbService})
+    : _offlineSyncService = OfflineSyncService(
+        apiService: apiService,
+        dbService: dbService,
+      );
 
   /// Starts background periodic sync interval.
   void startPeriodicSync({Duration interval = const Duration(minutes: 5)}) {
     _timer?.cancel();
     _timer = Timer.periodic(interval, (_) => triggerSync());
-    AppLogger.log.i('[SyncWorker] Background sync scheduled every ${interval.inMinutes} minutes');
+    AppLogger.log.i(
+      '[SyncWorker] Background sync scheduled every ${interval.inMinutes} minutes',
+    );
   }
 
   /// Manually triggers immediate sync batch.

@@ -9,7 +9,10 @@ void main() {
   group('Phase 4 - Remedial Models and Serialization', () {
     test('MasteryLevel calculates correct level from percentage score', () {
       expect(MasteryLevel.fromScore(35), equals(MasteryLevel.criticalWeakness));
-      expect(MasteryLevel.fromScore(49.9), equals(MasteryLevel.criticalWeakness));
+      expect(
+        MasteryLevel.fromScore(49.9),
+        equals(MasteryLevel.criticalWeakness),
+      );
       expect(MasteryLevel.fromScore(50), equals(MasteryLevel.needsPractice));
       expect(MasteryLevel.fromScore(79), equals(MasteryLevel.needsPractice));
       expect(MasteryLevel.fromScore(80), equals(MasteryLevel.mastered));
@@ -17,28 +20,52 @@ void main() {
     });
 
     test('MasteryLevel fromString parses strings and handles aliases', () {
-      expect(MasteryLevel.fromString('mastered'), equals(MasteryLevel.mastered));
-      expect(MasteryLevel.fromString('NEEDS_PRACTICE'),
-          equals(MasteryLevel.needsPractice));
-      expect(MasteryLevel.fromString('CRITICAL_WEAKNESS'),
-          equals(MasteryLevel.criticalWeakness));
-      expect(MasteryLevel.fromString('weakness'),
-          equals(MasteryLevel.criticalWeakness));
+      expect(
+        MasteryLevel.fromString('mastered'),
+        equals(MasteryLevel.mastered),
+      );
+      expect(
+        MasteryLevel.fromString('NEEDS_PRACTICE'),
+        equals(MasteryLevel.needsPractice),
+      );
+      expect(
+        MasteryLevel.fromString('CRITICAL_WEAKNESS'),
+        equals(MasteryLevel.criticalWeakness),
+      );
+      expect(
+        MasteryLevel.fromString('weakness'),
+        equals(MasteryLevel.criticalWeakness),
+      );
       expect(MasteryLevel.fromString(null), equals(MasteryLevel.needsPractice));
     });
 
-    test('MasteryLevel Persian labels and semantic colors match Design System', () {
-      expect(MasteryLevel.mastered.persianTitle, equals('تسلط کامل'));
-      expect(MasteryLevel.needsPractice.persianTitle, equals('نیاز به تمرین'));
-      expect(MasteryLevel.criticalWeakness.persianTitle,
-          equals('نقطه ضعف بحرانی'));
+    test(
+      'MasteryLevel Persian labels and semantic colors match Design System',
+      () {
+        expect(MasteryLevel.mastered.persianTitle, equals('تسلط کامل'));
+        expect(
+          MasteryLevel.needsPractice.persianTitle,
+          equals('نیاز به تمرین'),
+        );
+        expect(
+          MasteryLevel.criticalWeakness.persianTitle,
+          equals('نقطه ضعف بحرانی'),
+        );
 
-      expect(MasteryLevel.mastered.color, equals(JahatColors.masteryMastered));
-      expect(MasteryLevel.needsPractice.color,
-          equals(JahatColors.masteryNeedsPractice));
-      expect(MasteryLevel.criticalWeakness.color,
-          equals(JahatColors.masteryCriticalWeakness));
-    });
+        expect(
+          MasteryLevel.mastered.color,
+          equals(JahatColors.masteryMastered),
+        );
+        expect(
+          MasteryLevel.needsPractice.color,
+          equals(JahatColors.masteryNeedsPractice),
+        );
+        expect(
+          MasteryLevel.criticalWeakness.color,
+          equals(JahatColors.masteryCriticalWeakness),
+        );
+      },
+    );
 
     test('TopicMastery serialization and copyWith', () {
       final item = TopicMastery(
@@ -167,40 +194,43 @@ void main() {
       expect(rRestored.newMasteryLevel, equals(MasteryLevel.mastered));
     });
 
-    test('RemedialAction complete serialization with microLesson and schedule', () {
-      const action = RemedialAction(
-        id: 'act_schedule_01',
-        actionType: RemedialActionType.scheduleSession,
-        title: 'جلسه تمرین متمرکز',
-        description: 'تمرین ۴۵ دقیقه‌ای برای رفع ابهام',
-        topicId: 't_delta_01',
-        isCompleted: false,
-        microLesson: MicroLessonCard(
-          id: 'ml_01',
+    test(
+      'RemedialAction complete serialization with microLesson and schedule',
+      () {
+        const action = RemedialAction(
+          id: 'act_schedule_01',
+          actionType: RemedialActionType.scheduleSession,
+          title: 'جلسه تمرین متمرکز',
+          description: 'تمرین ۴۵ دقیقه‌ای برای رفع ابهام',
           topicId: 't_delta_01',
-          title: 'خلاصه فرمول',
-          keyFormula: 'x = -b / 2a',
-          summaryTip: 'نکته تستی',
-        ),
-      );
+          isCompleted: false,
+          microLesson: MicroLessonCard(
+            id: 'ml_01',
+            topicId: 't_delta_01',
+            title: 'خلاصه فرمول',
+            keyFormula: 'x = -b / 2a',
+            summaryTip: 'نکته تستی',
+          ),
+        );
 
-      final json = action.toJson();
-      expect(json['id'], equals('act_schedule_01'));
-      expect(json['actionType'], equals('SCHEDULE_SESSION'));
-      expect(json['microLesson'], isNotNull);
+        final json = action.toJson();
+        expect(json['id'], equals('act_schedule_01'));
+        expect(json['actionType'], equals('SCHEDULE_SESSION'));
+        expect(json['microLesson'], isNotNull);
 
-      final restored = RemedialAction.fromJson(json);
-      expect(restored.id, equals(action.id));
-      expect(restored.actionType, equals(RemedialActionType.scheduleSession));
-      expect(restored.microLesson?.title, equals('خلاصه فرمول'));
+        final restored = RemedialAction.fromJson(json);
+        expect(restored.id, equals(action.id));
+        expect(restored.actionType, equals(RemedialActionType.scheduleSession));
+        expect(restored.microLesson?.title, equals('خلاصه فرمول'));
 
-      final completed = restored.copyWith(
-        isCompleted: true,
-        scheduledAt: DateTime(2025, 3, 3, 18, 0),
-      );
-      expect(completed.isCompleted, isTrue);
-      expect(completed.scheduledAt, isNotNull);
-    });
+        final completed = restored.copyWith(
+          isCompleted: true,
+          scheduledAt: DateTime(2025, 3, 3, 18, 0),
+        );
+        expect(completed.isCompleted, isTrue);
+        expect(completed.scheduledAt, isNotNull);
+      },
+    );
 
     test('ExamDiagnosticReport serialization and helper getters', () {
       final report = ExamDiagnosticReport(
@@ -334,8 +364,9 @@ void main() {
 
       await notifier.completeIntervention(firstAction.id);
 
-      final updatedAction =
-          notifier.state.actions.firstWhere((a) => a.id == firstAction.id);
+      final updatedAction = notifier.state.actions.firstWhere(
+        (a) => a.id == firstAction.id,
+      );
       expect(updatedAction.isCompleted, isTrue);
     });
 
@@ -346,25 +377,25 @@ void main() {
       final studyTime = DateTime.now().add(const Duration(hours: 4));
       await notifier.scheduleStudySession(firstAction.id, studyTime);
 
-      final updatedAction =
-          notifier.state.actions.firstWhere((a) => a.id == firstAction.id);
+      final updatedAction = notifier.state.actions.firstWhere(
+        (a) => a.id == firstAction.id,
+      );
       expect(updatedAction.scheduledAt, equals(studyTime));
     });
 
-    test('submitReassessmentQuiz: passing score (100%) promotes mastery and updates score',
-        () async {
+    test('submitReassessmentQuiz: passing score (100%) promotes mastery and updates score', () async {
       notifier.setReport(testReport);
 
       final initialScore = notifier.state.predictedScore;
       final topicId = 'topic_delta_01';
 
       // 2 questions for this topic, answering both correctly (index 1 and index 2)
-      final quizAnswers = {
-        'quiz_delta_01': 1,
-        'quiz_delta_02': 2,
-      };
+      final quizAnswers = {'quiz_delta_01': 1, 'quiz_delta_02': 2};
 
-      final result = await notifier.submitReassessmentQuiz(topicId, quizAnswers);
+      final result = await notifier.submitReassessmentQuiz(
+        topicId,
+        quizAnswers,
+      );
 
       expect(result.scorePercent, equals(100.0));
       expect(result.passed, isTrue);
@@ -374,8 +405,9 @@ void main() {
       expect(result.newMasteryLevel, equals(MasteryLevel.mastered));
 
       // Check state reflects the upgrade
-      final updatedTopic =
-          notifier.state.topicMasteries.firstWhere((t) => t.topicId == topicId);
+      final updatedTopic = notifier.state.topicMasteries.firstWhere(
+        (t) => t.topicId == topicId,
+      );
       expect(updatedTopic.masteryLevel, equals(MasteryLevel.mastered));
       expect(updatedTopic.masteryScore, equals(90.0));
 
@@ -383,41 +415,49 @@ void main() {
       expect(notifier.state.predictedScore, greaterThan(initialScore));
     });
 
-    test('submitReassessmentQuiz: failing score (0%) does not promote mastery',
-        () async {
-      notifier.setReport(testReport);
+    test(
+      'submitReassessmentQuiz: failing score (0%) does not promote mastery',
+      () async {
+        notifier.setReport(testReport);
 
-      final topicId = 'topic_delta_01';
+        final topicId = 'topic_delta_01';
 
-      // Answering both incorrectly
-      final quizAnswers = {
-        'quiz_delta_01': 0,
-        'quiz_delta_02': 0,
-      };
+        // Answering both incorrectly
+        final quizAnswers = {'quiz_delta_01': 0, 'quiz_delta_02': 0};
 
-      final result = await notifier.submitReassessmentQuiz(topicId, quizAnswers);
+        final result = await notifier.submitReassessmentQuiz(
+          topicId,
+          quizAnswers,
+        );
 
-      expect(result.scorePercent, equals(0.0));
-      expect(result.passed, isFalse);
-      expect(result.correctAnswers, equals(0));
-      expect(result.xpAwarded, equals(10));
-      expect(result.newMasteryLevel, equals(MasteryLevel.criticalWeakness));
+        expect(result.scorePercent, equals(0.0));
+        expect(result.passed, isFalse);
+        expect(result.correctAnswers, equals(0));
+        expect(result.xpAwarded, equals(10));
+        expect(result.newMasteryLevel, equals(MasteryLevel.criticalWeakness));
 
-      final updatedTopic =
-          notifier.state.topicMasteries.firstWhere((t) => t.topicId == topicId);
-      expect(updatedTopic.masteryLevel, equals(MasteryLevel.criticalWeakness));
-    });
+        final updatedTopic = notifier.state.topicMasteries.firstWhere(
+          (t) => t.topicId == topicId,
+        );
+        expect(
+          updatedTopic.masteryLevel,
+          equals(MasteryLevel.criticalWeakness),
+        );
+      },
+    );
 
-    test('submitReassessmentQuiz: moderate score (70%) promotes to needsPractice',
-        () async {
-      notifier.setReport(testReport);
+    test(
+      'submitReassessmentQuiz: moderate score (70%) promotes to needsPractice',
+      () async {
+        notifier.setReport(testReport);
 
-      // Create a scenario where 70% is reached
-      // For topic_delta_01 (2 questions), 1 out of 2 is 50%, not 70%.
-      // Let's test questions generator
-      final questions = notifier.getQuizForTopic('topic_delta_01');
-      expect(questions.length, equals(2));
-      expect(questions.first.options.length, equals(4));
-    });
+        // Create a scenario where 70% is reached
+        // For topic_delta_01 (2 questions), 1 out of 2 is 50%, not 70%.
+        // Let's test questions generator
+        final questions = notifier.getQuizForTopic('topic_delta_01');
+        expect(questions.length, equals(2));
+        expect(questions.first.options.length, equals(4));
+      },
+    );
   });
 }

@@ -7,7 +7,7 @@ import 'package:sqflite/sqflite.dart';
 class UserDao extends BaseDao<User> {
   /// Creates a [UserDao].
   UserDao(Database db)
-      : super(db: db, tableName: DatabaseSchema.users.tableName);
+    : super(db: db, tableName: DatabaseSchema.users.tableName);
 
   @override
   User fromMap(Map<String, dynamic> map) {
@@ -88,14 +88,7 @@ class UserWriteResult {
   final User user;
   final UserSyncConflict resolution;
 
-  const UserWriteResult({
-    required this.user,
-    required this.resolution,
-  });
+  const UserWriteResult({required this.user, required this.resolution});
 }
 
-enum UserSyncConflict {
-  noConflict,
-  staleLocalRecord,
-  localNewerKept,
-}
+enum UserSyncConflict { noConflict, staleLocalRecord, localNewerKept }

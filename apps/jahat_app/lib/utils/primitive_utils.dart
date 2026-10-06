@@ -1,4 +1,5 @@
 import 'dart:math';
+
 import 'package:uuid/uuid.dart';
 
 /// A utility class for primitive types.

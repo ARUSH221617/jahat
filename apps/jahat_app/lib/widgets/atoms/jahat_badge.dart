@@ -15,7 +15,10 @@ class JahatBadge extends StatelessWidget {
     this.count,
     this.backgroundColor,
     this.textColor,
-  }) : assert(label != null || count != null, 'Either label or count must be provided');
+  }) : assert(
+         label != null || count != null,
+         'Either label or count must be provided',
+       );
 
   @override
   Widget build(BuildContext context) {

@@ -7,11 +7,7 @@ class StartupAuditService {
 
   void phaseStarted(String phase, {Map<String, Object?> context = const {}}) {
     _phaseTimers[phase] = Stopwatch()..start();
-    _logEvent(
-      status: 'started',
-      phase: phase,
-      context: context,
-    );
+    _logEvent(status: 'started', phase: phase, context: context);
   }
 
   void phasePassed(String phase, {Map<String, Object?> context = const {}}) {
@@ -64,7 +60,7 @@ class StartupAuditService {
       'event': 'startup_phase',
       'status': status,
       'phase': phase,
-      if (durationMs != null) 'duration_ms': durationMs,
+      'duration_ms': ?durationMs,
       if (context.isNotEmpty) 'context': context,
       'ts': DateTime.now().toIso8601String(),
     };

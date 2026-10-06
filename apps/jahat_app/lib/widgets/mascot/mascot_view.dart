@@ -94,17 +94,16 @@ class _MascotViewState extends State<MascotView>
       child: AnimatedBuilder(
         animation: _animController,
         builder: (context, child) {
-          final dy = widget.state == MascotState.sleeping ? 2.0 : _bounceAnimation.value;
+          final dy = widget.state == MascotState.sleeping
+              ? 2.0
+              : _bounceAnimation.value;
           final scale = widget.state == MascotState.celebrating
               ? 1.08
               : _scaleAnimation.value;
 
           return Transform.translate(
             offset: Offset(0, dy),
-            child: Transform.scale(
-              scale: scale,
-              child: _buildMascotBody(),
-            ),
+            child: Transform.scale(scale: scale, child: _buildMascotBody()),
           );
         },
       ),
@@ -112,10 +111,7 @@ class _MascotViewState extends State<MascotView>
   }
 
   Widget _buildStaticMascot() {
-    return GestureDetector(
-      onTap: widget.onTap,
-      child: _buildMascotBody(),
-    );
+    return GestureDetector(onTap: widget.onTap, child: _buildMascotBody());
   }
 
   Widget _buildMascotBody() {

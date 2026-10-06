@@ -18,11 +18,7 @@ class WelcomePage extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Image.asset(
-                'assets/images/welcome.png',
-                width: 300,
-                height: 300,
-              ),
+              Image.asset('assets/images/welcome.png', width: 300, height: 300),
               const Padding(
                 padding: EdgeInsets.symmetric(horizontal: 16.0),
                 child: Text(
@@ -39,10 +35,7 @@ class WelcomePage extends StatelessWidget {
                 padding: EdgeInsets.symmetric(horizontal: 16.0),
                 child: Text(
                   'با این برنامه می‌توانید برنامه کلاسی خود را مشاهده کنید، با معلمان خود گفتگو کنید و از سایر خدمات بهره‌مند شوید.',
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: Colors.black54,
-                  ),
+                  style: TextStyle(fontSize: 14, color: Colors.black54),
                   textAlign: TextAlign.center,
                 ),
               ),
@@ -54,8 +47,10 @@ class WelcomePage extends StatelessWidget {
                 },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF4788F2),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 80, vertical: 14),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 80,
+                    vertical: 14,
+                  ),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
                   ),
@@ -80,7 +75,10 @@ class WelcomePage extends StatelessWidget {
                     if (url != null &&
                         (url.isScheme('http') || url.isScheme('https')) &&
                         await canLaunchUrl(url)) {
-                      await launchUrl(url, mode: LaunchMode.externalApplication);
+                      await launchUrl(
+                        url,
+                        mode: LaunchMode.externalApplication,
+                      );
                       return;
                     }
                   }

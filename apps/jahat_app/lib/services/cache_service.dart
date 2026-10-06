@@ -62,11 +62,7 @@ class CacheService {
       final isExpired = entry.expiresAt.isBefore(DateTime.now());
       return CacheLookup(entry: entry, data: decoded, isExpired: isExpired);
     } catch (e, stack) {
-      AppLogger.reportError(
-        e,
-        stack,
-        '[CacheService] Failed to decode cache',
-      );
+      AppLogger.reportError(e, stack, '[CacheService] Failed to decode cache');
       return null;
     }
   }
@@ -145,8 +141,9 @@ class CacheService {
     final normalizedBase = baseUrl.endsWith('/')
         ? baseUrl.substring(0, baseUrl.length - 1)
         : baseUrl;
-    final normalizedEndpoint =
-        endpoint.startsWith('/') ? endpoint : '/$endpoint';
+    final normalizedEndpoint = endpoint.startsWith('/')
+        ? endpoint
+        : '/$endpoint';
     return '$normalizedBase$normalizedEndpoint';
   }
 

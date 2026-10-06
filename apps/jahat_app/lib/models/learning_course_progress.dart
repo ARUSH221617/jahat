@@ -21,12 +21,13 @@ class LearningCourseProgress {
   factory LearningCourseProgress.fromJson(Map<String, dynamic> json) {
     return LearningCourseProgress(
       courseId: _readInt(json['courseId'] ?? json['course_id']) ?? 0,
-      enrollmentStatus: json['enrollmentStatus']?.toString() ??
+      enrollmentStatus:
+          json['enrollmentStatus']?.toString() ??
           json['enrollment_status']?.toString() ??
           'not_enrolled',
       completionPercent:
           _readInt(json['completionPercent'] ?? json['completion_percent']) ??
-              0,
+          0,
       completedLessons:
           _readInt(json['completedLessons'] ?? json['completed_lessons']) ?? 0,
       totalLessons:

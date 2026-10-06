@@ -25,8 +25,9 @@ class DashboardProvider extends Notifier<DashboardState> {
     try {
       final token = await AuthService.getToken();
       if (token == null) {
-        AppLogger.log
-            .w('[DashboardProvider] No token found during refreshData');
+        AppLogger.log.w(
+          '[DashboardProvider] No token found during refreshData',
+        );
       }
 
       final results = await Future.wait([
@@ -67,8 +68,7 @@ class DashboardProvider extends Notifier<DashboardState> {
       final data = await _apiService.getNotifications();
       return data
           .whereType<Map>()
-          .map((json) =>
-              Notification.fromJson(Map<String, dynamic>.from(json)))
+          .map((json) => Notification.fromJson(Map<String, dynamic>.from(json)))
           .toList();
     } catch (e) {
       AppLogger.log.e('Failed to fetch notifications: $e');
@@ -81,8 +81,7 @@ class DashboardProvider extends Notifier<DashboardState> {
       final data = await _apiService.getUserProgress();
       return data
           .whereType<Map>()
-          .map((json) =>
-              UserProgress.fromJson(Map<String, dynamic>.from(json)))
+          .map((json) => UserProgress.fromJson(Map<String, dynamic>.from(json)))
           .toList();
     } catch (e) {
       AppLogger.log.e('Failed to fetch progress: $e');
@@ -95,8 +94,7 @@ class DashboardProvider extends Notifier<DashboardState> {
       final data = await _apiService.getUserGrades();
       return data
           .whereType<Map>()
-          .map((json) =>
-              UserGrade.fromJson(Map<String, dynamic>.from(json)))
+          .map((json) => UserGrade.fromJson(Map<String, dynamic>.from(json)))
           .toList();
     } catch (e) {
       AppLogger.log.e('Failed to fetch grades: $e');
@@ -109,8 +107,7 @@ class DashboardProvider extends Notifier<DashboardState> {
       final data = await _apiService.getUserActivity();
       return data
           .whereType<Map>()
-          .map((json) =>
-              UserActivity.fromJson(Map<String, dynamic>.from(json)))
+          .map((json) => UserActivity.fromJson(Map<String, dynamic>.from(json)))
           .toList();
     } catch (e) {
       AppLogger.log.e('Failed to fetch activity: $e');
@@ -120,9 +117,7 @@ class DashboardProvider extends Notifier<DashboardState> {
 }
 
 final dashboardProviderNotifier =
-    NotifierProvider<DashboardProvider, DashboardState>(
-  DashboardProvider.new,
-);
+    NotifierProvider<DashboardProvider, DashboardState>(DashboardProvider.new);
 
 @immutable
 class DashboardState {

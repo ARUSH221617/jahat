@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:collection';
 import 'dart:io';
+
 import 'package:collection/collection.dart';
 
 import 'package:dio/dio.dart';
@@ -21,7 +22,7 @@ export './download_task.dart';
 
 typedef DownloadStatusEvent = ({
   DownloadStatus status,
-  DownloadRequest request
+  DownloadRequest request,
 });
 
 /// A manager for downloading files.
@@ -54,7 +55,7 @@ class DownloadManager {
   }
 
   /// Creates a callback for tracking download progress.
-  void Function(int, int) createCallback(url, int partialFileLength) =>
+  void Function(int, int) createCallback(String url, int partialFileLength) =>
       (int received, int total) {
         getDownload(url)?.progress.value =
             (received + partialFileLength) / (total + partialFileLength);
@@ -88,16 +89,15 @@ class DownloadManager {
         // So we'll skip the download feature for web, as it's not supported
         // This is a limitation for web since browsers don't allow direct file system access
         AppLogger.reportError(
-            "Download functionality not available on web", null);
+          "Download functionality not available on web",
+          null,
+        );
         setStatus(getDownload(url), DownloadStatus.failed);
         return;
       } else {
         // For mobile/desktop, use the temporary directory
         tmpDirPath = await Directory(
-          path.join(
-            (await getTemporaryDirectory()).path,
-            "alc-downloads",
-          ),
+          path.join((await getTemporaryDirectory()).path, "alc-downloads"),
         ).create(recursive: true).then((dir) => dir.path);
       }
 
@@ -275,8 +275,10 @@ class DownloadManager {
   }
 
   /// Returns a [Future] that completes when the download for the given [url] is complete.
-  Future<DownloadStatus> whenDownloadComplete(String url,
-      {Duration timeout = const Duration(hours: 2)}) async {
+  Future<DownloadStatus> whenDownloadComplete(
+    String url, {
+    Duration timeout = const Duration(hours: 2),
+  }) async {
     DownloadTask? task = getDownload(url);
 
     if (task != null) {
@@ -377,8 +379,10 @@ class DownloadManager {
   }
 
   /// Returns a [Future] that completes when all downloads in a batch are complete.
-  Future<List<DownloadTask?>?> whenBatchDownloadsComplete(List<String> urls,
-      {Duration timeout = const Duration(hours: 2)}) async {
+  Future<List<DownloadTask?>?> whenBatchDownloadsComplete(
+    List<String> urls, {
+    Duration timeout = const Duration(hours: 2),
+  }) async {
     var completer = Completer<List<DownloadTask?>?>();
 
     var completed = 0;

@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:jahat/provider/theme_provider.dart';
 import 'package:jahat/utils/env.dart';
 import 'package:jahat/utils/xor_cipher.dart';
@@ -147,7 +148,7 @@ class StartupGate extends HookConsumerWidget {
   final String? initialLink;
   final StartupAuditService startupAudit;
   final Future<StartupResult> Function(StartupAuditService startupAudit)
-      initializeAppFn;
+  initializeAppFn;
   final Widget Function(String? initialLink) appBuilder;
 
   const StartupGate({
@@ -166,10 +167,9 @@ class StartupGate extends HookConsumerWidget {
     final retryKey = useState(0);
     final continueAnyway = useState(false);
 
-    final startupFuture = useMemoized(
-      () => initializeAppFn(startupAudit),
-      [retryKey.value],
-    );
+    final startupFuture = useMemoized(() => initializeAppFn(startupAudit), [
+      retryKey.value,
+    ]);
     final snapshot = useFuture(startupFuture);
 
     if (continueAnyway.value) {
@@ -324,8 +324,7 @@ Future<StartupResult> initializeApp(
     startupAudit: startupAudit,
     label: 'Server health gate',
     phase: 'server_health_gate',
-    userSafeError:
-        'سرور در حال حاضر در دسترس نیست. می‌توانید با محدودیت ادامه دهید یا بعداً دوباره تلاش کنید.',
+    userSafeError: 'سرور در حال حاضر در دسترس نیست. می‌توانید با محدودیت ادامه دهید یا بعداً دوباره تلاش کنید.',
     errors: errors,
     action: () async {
       final isHealthy = await startupDependencies.checkServerHealth();
@@ -411,10 +410,7 @@ class _StartupScreen extends StatelessWidget {
                 ),
                 if (subtitle.isNotEmpty) ...[
                   const SizedBox(height: 12),
-                  Text(
-                    subtitle,
-                    textAlign: TextAlign.center,
-                  ),
+                  Text(subtitle, textAlign: TextAlign.center),
                 ],
                 if (showRetry) ...[
                   const SizedBox(height: 24),

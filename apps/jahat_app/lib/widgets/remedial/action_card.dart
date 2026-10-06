@@ -27,9 +27,11 @@ class ActionCard extends StatelessWidget {
     final moodTheme = Theme.of(context).extension<JahatMoodTheme>();
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    final bgColor = moodTheme?.surfaceElevated ??
+    final bgColor =
+        moodTheme?.surfaceElevated ??
         (isDark ? JahatColors.cardDark : JahatColors.card);
-    final borderColor = moodTheme?.outline ??
+    final borderColor =
+        moodTheme?.outline ??
         (isDark ? JahatColors.borderDark : JahatColors.border);
 
     return Container(
@@ -38,7 +40,10 @@ class ActionCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: bgColor,
         borderRadius: BorderRadius.circular(AppDimensions.radiusXl),
-        border: Border.all(color: borderColor, width: AppDimensions.strokeHairline),
+        border: Border.all(
+          color: borderColor,
+          width: AppDimensions.strokeHairline,
+        ),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.04),
@@ -77,7 +82,9 @@ class ActionCard extends StatelessWidget {
                   style: TextStyle(
                     fontFamily: 'IRANSans',
                     fontSize: 12,
-                    color: isDark ? JahatColors.mutedForegroundDark : JahatColors.mutedForeground,
+                    color: isDark
+                        ? JahatColors.mutedForegroundDark
+                        : JahatColors.mutedForeground,
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -86,7 +93,9 @@ class ActionCard extends StatelessWidget {
                     Icon(
                       Icons.schedule_rounded,
                       size: 13,
-                      color: isDark ? JahatColors.mutedForegroundDark : JahatColors.mutedForeground,
+                      color: isDark
+                          ? JahatColors.mutedForegroundDark
+                          : JahatColors.mutedForeground,
                     ),
                     const SizedBox(width: 4),
                     Text(
@@ -94,7 +103,9 @@ class ActionCard extends StatelessWidget {
                       style: TextStyle(
                         fontFamily: 'IRANSans',
                         fontSize: 11,
-                        color: isDark ? JahatColors.mutedForegroundDark : JahatColors.mutedForeground,
+                        color: isDark
+                            ? JahatColors.mutedForegroundDark
+                            : JahatColors.mutedForeground,
                       ),
                     ),
                   ],

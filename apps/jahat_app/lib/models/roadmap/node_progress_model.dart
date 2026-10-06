@@ -56,11 +56,13 @@ class NodeProgressModel {
       ),
       score: (json['score'] is num) ? (json['score'] as num).toDouble() : null,
       stars: (json['stars'] is num) ? (json['stars'] as num).toInt() : 0,
-      attempts:
-          (json['attempts'] is num) ? (json['attempts'] as num).toInt() : 0,
+      attempts: (json['attempts'] is num)
+          ? (json['attempts'] as num).toInt()
+          : 0,
       completedAt: (json['completedAt'] ?? json['completed_at']) != null
           ? DateTime.tryParse(
-              (json['completedAt'] ?? json['completed_at']).toString())
+              (json['completedAt'] ?? json['completed_at']).toString(),
+            )
           : null,
     );
   }
@@ -111,15 +113,8 @@ class NodeProgressModel {
           completedAt == other.completedAt;
 
   @override
-  int get hashCode => Object.hash(
-        nodeId,
-        userId,
-        status,
-        score,
-        stars,
-        attempts,
-        completedAt,
-      );
+  int get hashCode =>
+      Object.hash(nodeId, userId, status, score, stars, attempts, completedAt);
 }
 
 /// Backward-compatibility alias

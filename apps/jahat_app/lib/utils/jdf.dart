@@ -12,7 +12,8 @@ library;
 List<int> gregorianToJalali(int gy, int gm, int gd) {
   List<int> gdm = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
   int gy2 = (gm > 2) ? (gy + 1) : gy;
-  int days = 355666 +
+  int days =
+      355666 +
       (365 * gy) +
       ((gy2 + 3) ~/ 4) -
       ((gy2 + 99) ~/ 100) +
@@ -42,7 +43,8 @@ List<int> gregorianToJalali(int gy, int gm, int gd) {
 List<int> jalaliToGregorian(int jy, int jm, int jd) {
   int days;
   jy += 1595;
-  days = -355668 +
+  days =
+      -355668 +
       (365 * jy) +
       ((jy ~/ 33) * 8) +
       (((jy % 33) + 3) ~/ 4) +

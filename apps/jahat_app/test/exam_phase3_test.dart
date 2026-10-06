@@ -74,12 +74,18 @@ void main() {
     });
 
     test('PredefinedBossType parsing and fallbacks', () {
-      expect(PredefinedBossType.fromString('CHRONO_TITAN'),
-          equals(PredefinedBossType.chronoTitan));
-      expect(PredefinedBossType.fromString('logic_beast'),
-          equals(PredefinedBossType.logicBeast));
-      expect(PredefinedBossType.fromString('UNKNOWN_BOSS'),
-          equals(PredefinedBossType.mathGolem));
+      expect(
+        PredefinedBossType.fromString('CHRONO_TITAN'),
+        equals(PredefinedBossType.chronoTitan),
+      );
+      expect(
+        PredefinedBossType.fromString('logic_beast'),
+        equals(PredefinedBossType.logicBeast),
+      );
+      expect(
+        PredefinedBossType.fromString('UNKNOWN_BOSS'),
+        equals(PredefinedBossType.mathGolem),
+      );
     });
   });
 
@@ -112,7 +118,7 @@ void main() {
             'scorePercent': 40.0,
             'percentile': 35.0,
             'isMastered': false,
-          }
+          },
         ],
         'questionFeedbacks': [
           {
@@ -127,7 +133,7 @@ void main() {
             'maxScore': 5.0,
             'skillTag': 'مشتق‌گیری زنجیره‌ای',
             'explanation': 'راه حل تشریحی...',
-          }
+          },
         ],
         'remedialLessonId': 'lesson_diff_02',
         'summary': 'عملکرد شما در این آزمون بسیار خوب بود.',
@@ -158,13 +164,19 @@ void main() {
 
       final json = submission.toJson();
       expect(json['localPath'], equals('/tmp/paper_page_1.jpg'));
-      expect(json['remoteUrl'], equals('https://storage.jahat.ir/papers/p1.jpg'));
+      expect(
+        json['remoteUrl'],
+        equals('https://storage.jahat.ir/papers/p1.jpg'),
+      );
       expect(json['status'], equals('UPLOADED'));
       expect(submission.isUploaded, isTrue);
 
       final reconstructed = PaperSubmission.fromJson(json);
       expect(reconstructed.localPath, equals('/tmp/paper_page_1.jpg'));
-      expect(reconstructed.remoteUrl, equals('https://storage.jahat.ir/papers/p1.jpg'));
+      expect(
+        reconstructed.remoteUrl,
+        equals('https://storage.jahat.ir/papers/p1.jpg'),
+      );
       expect(reconstructed.pageNumber, equals(1));
     });
   });

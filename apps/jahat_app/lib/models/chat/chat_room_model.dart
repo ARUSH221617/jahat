@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+
 import 'chat_message_model.dart';
 
 enum ChatRoomType {
@@ -55,7 +56,8 @@ class ChatRoom {
       isOnline: json['isOnline'] ?? false,
       lastMessage: json['lastMessage'] is Map
           ? ChatMessage.fromJson(
-              Map<String, dynamic>.from(json['lastMessage'] as Map))
+              Map<String, dynamic>.from(json['lastMessage'] as Map),
+            )
           : null,
       updatedAt: json['updatedAt'] != null
           ? (DateTime.tryParse(json['updatedAt']) ?? DateTime.now())

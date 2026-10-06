@@ -1,4 +1,5 @@
 import 'dart:io';
+
 import 'package:jahat/services/api.dart';
 import 'package:jahat/services/auth_service.dart';
 import 'package:jahat/services/logger/logger.dart';
@@ -25,7 +26,8 @@ class AvatarService {
       return normalized;
     }
 
-    final isImagePath = normalized.startsWith('/api/v1/images/') ||
+    final isImagePath =
+        normalized.startsWith('/api/v1/images/') ||
         normalized.startsWith('api/v1/images/');
     final path = isImagePath
         ? normalized.replaceFirst(RegExp(r'^/+'), '')

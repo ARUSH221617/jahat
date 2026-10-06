@@ -1,7 +1,9 @@
 import 'dart:convert';
+
 import 'package:jahat/services/logger/logger.dart';
 import 'package:appwrite/appwrite.dart';
 import 'package:appwrite/models.dart';
+
 import '../utils/env.dart';
 
 class AppwriteHelper {
@@ -11,9 +13,9 @@ class AppwriteHelper {
   final Realtime _realtime;
 
   AppwriteHelper._(this._client)
-      : _functions = Functions(_client),
-        _databases = Databases(_client),
-        _realtime = Realtime(_client);
+    : _functions = Functions(_client),
+      _databases = Databases(_client),
+      _realtime = Realtime(_client);
 
   /// Creates an AppwriteHelper and configures the underlying client.
   factory AppwriteHelper({
@@ -41,7 +43,8 @@ class AppwriteHelper {
 
     if (endpoint.isEmpty || projectId.isEmpty) {
       throw ArgumentError(
-          'Appwrite endpoint and project id must be set in environment variables.');
+        'Appwrite endpoint and project id must be set in environment variables.',
+      );
     }
 
     return AppwriteHelper(
@@ -56,8 +59,11 @@ class AppwriteHelper {
 
   /// Execute a function by id. `data` will be JSON-encoded if non-null.
   /// Returns the created Execution object (as returned by the SDK).
-  Future<Execution> executeFunction(String functionId,
-      {dynamic data, bool xasync = false}) async {
+  Future<Execution> executeFunction(
+    String functionId, {
+    dynamic data,
+    bool xasync = false,
+  }) async {
     final payload = data == null ? null : jsonEncode(data);
     try {
       return await _functions.createExecution(
@@ -75,7 +81,9 @@ class AppwriteHelper {
   Future<Execution> getExecution(String functionId, String executionId) async {
     try {
       return await _functions.getExecution(
-          functionId: functionId, executionId: executionId);
+        functionId: functionId,
+        executionId: executionId,
+      );
     } catch (e, st) {
       AppLogger.reportError(e, st);
       rethrow;

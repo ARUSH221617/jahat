@@ -14,7 +14,7 @@ class OrdersApi {
       ApiEndpoints.orders,
       data: {
         'items': courseIds.map((id) => {'courseId': id}).toList(),
-        if (couponCode != null) 'couponCode': couponCode,
+        'couponCode': ?couponCode,
       },
     );
     return response as Map<String, dynamic>;
@@ -33,10 +33,7 @@ class OrdersApi {
   }) async {
     final response = await _client.post(
       ApiEndpoints.couponsValidate,
-      data: {
-        'code': code,
-        'courseIds': courseIds,
-      },
+      data: {'code': code, 'courseIds': courseIds},
     );
     return response as Map<String, dynamic>;
   }
@@ -48,10 +45,7 @@ class OrdersApi {
   }) async {
     final response = await _client.post(
       ApiEndpoints.zarinpalVerify,
-      data: {
-        'authority': authority,
-        'amount': amount,
-      },
+      data: {'authority': authority, 'amount': amount},
     );
     return response as Map<String, dynamic>;
   }

@@ -67,10 +67,12 @@ class Exam {
       startDate: DateTime.parse(map['start_date']),
       endDate: DateTime.parse(map['end_date']),
       duration: map['duration'],
-      createdAt:
-          map['created_at'] != null ? DateTime.parse(map['created_at']) : null,
-      updatedAt:
-          map['updated_at'] != null ? DateTime.parse(map['updated_at']) : null,
+      createdAt: map['created_at'] != null
+          ? DateTime.parse(map['created_at'])
+          : null,
+      updatedAt: map['updated_at'] != null
+          ? DateTime.parse(map['updated_at'])
+          : null,
     );
   }
 }
@@ -124,10 +126,12 @@ class ExamQuestion {
       examId: map['exam_id'],
       questionText: map['question_text'],
       questionType: map['question_type'],
-      createdAt:
-          map['created_at'] != null ? DateTime.parse(map['created_at']) : null,
-      updatedAt:
-          map['updated_at'] != null ? DateTime.parse(map['updated_at']) : null,
+      createdAt: map['created_at'] != null
+          ? DateTime.parse(map['created_at'])
+          : null,
+      updatedAt: map['updated_at'] != null
+          ? DateTime.parse(map['updated_at'])
+          : null,
     );
   }
 }
@@ -181,10 +185,12 @@ class ExamQuestionOption {
       examQuestionId: map['exam_question_id'],
       options: List<String>.from(jsonDecode(map['options'])),
       correctOption: map['correct_option'],
-      createdAt:
-          map['created_at'] != null ? DateTime.parse(map['created_at']) : null,
-      updatedAt:
-          map['updated_at'] != null ? DateTime.parse(map['updated_at']) : null,
+      createdAt: map['created_at'] != null
+          ? DateTime.parse(map['created_at'])
+          : null,
+      updatedAt: map['updated_at'] != null
+          ? DateTime.parse(map['updated_at'])
+          : null,
     );
   }
 }
@@ -249,10 +255,12 @@ class ExamResult {
       studentId: map['student_id'],
       score: double.tryParse(map['score'].toString()) ?? 0.0,
       answers: map['answers'] != null ? jsonDecode(map['answers']) : null,
-      createdAt:
-          map['created_at'] != null ? DateTime.parse(map['created_at']) : null,
-      updatedAt:
-          map['updated_at'] != null ? DateTime.parse(map['updated_at']) : null,
+      createdAt: map['created_at'] != null
+          ? DateTime.parse(map['created_at'])
+          : null,
+      updatedAt: map['updated_at'] != null
+          ? DateTime.parse(map['updated_at'])
+          : null,
     );
   }
 
@@ -261,23 +269,23 @@ class ExamResult {
     return score >= 90
         ? 'A+'
         : score >= 80
-            ? 'A'
-            : score >= 70
-                ? 'B+'
-                : score >= 60
-                    ? 'B'
-                    : score >= 50
-                        ? 'C+'
-                        : score >= 40
-                            ? 'C'
-                            : score >= 30
-                                ? 'D+'
-                                : score >= 20
-                                    ? 'D'
-                                    : score >= 10
-                                        ? 'F+'
-                                        : score >= 0
-                                            ? 'F'
-                                            : '-';
+        ? 'A'
+        : score >= 70
+        ? 'B+'
+        : score >= 60
+        ? 'B'
+        : score >= 50
+        ? 'C+'
+        : score >= 40
+        ? 'C'
+        : score >= 30
+        ? 'D+'
+        : score >= 20
+        ? 'D'
+        : score >= 10
+        ? 'F+'
+        : score >= 0
+        ? 'F'
+        : '-';
   }
 }

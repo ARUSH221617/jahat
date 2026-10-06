@@ -31,8 +31,10 @@ class CoursesApi {
   }
 
   /// Retrieves comprehensive course details including curriculum chapters.
-  Future<Map<String, dynamic>> getCourse(String idOrSlug,
-      {bool useCache = true}) async {
+  Future<Map<String, dynamic>> getCourse(
+    String idOrSlug, {
+    bool useCache = true,
+  }) async {
     final response = await _client.get(
       ApiEndpoints.courseDetail(idOrSlug),
       useCache: useCache,

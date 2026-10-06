@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:jahat/config/providers/mascot_provider.dart';
 import 'package:jahat/config/theme/app_dimensions.dart';
 import 'package:jahat/config/theme/app_motion.dart';
@@ -8,16 +10,41 @@ import 'package:jahat/widgets/mascot/mascot_bubble.dart';
 import 'package:jahat/widgets/mascot/mascot_view.dart';
 
 /// Docked companion overlay (§4.2) that persists across screens,
-/// reacts to real state, and shows speech bubbles.
+/// reacts to real state, and optionally starts a voice conversation.
 class MascotDock extends ConsumerWidget {
   final VoidCallback? onTap;
   final double? bottom;
+  final bool startsVoiceChat;
 
   const MascotDock({
     super.key,
     this.onTap,
     this.bottom,
+    this.startsVoiceChat = false,
   });
+
+  void _handleTap(BuildContext context, WidgetRef ref) {
+    HapticFeedback.mediumImpact();
+    if (onTap != null) {
+      onTap!();
+      return;
+    }
+
+    if (startsVoiceChat) {
+      ref
+          .read(mascotControllerProvider.notifier)
+          .react(MascotState.happy, speechText: 'در حال شروع گفتگوی صوتی...');
+      try {
+        context.push('/voice-chat');
+      } catch (_) {
+        // Context might not be wrapped in GoRouter during isolated widget tests
+      }
+    } else {
+      ref
+          .read(mascotControllerProvider.notifier)
+          .react(MascotState.happy, speechText: 'سلام! برای یادگیری آماده‌ای؟');
+    }
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -38,8 +65,14 @@ class MascotDock extends ConsumerWidget {
     return AnimatedPositioned(
       duration: JahatMotion.durationStandard,
       curve: JahatMotion.settle,
-      bottom: bottom ?? (dockPos == MascotDockPosition.dockFull ? 120.0 : AppDimensions.space24),
-      left: dockPos == MascotDockPosition.dockFull ? null : AppDimensions.space16,
+      bottom:
+          bottom ??
+          (dockPos == MascotDockPosition.dockFull
+              ? 120.0
+              : AppDimensions.space24),
+      left: dockPos == MascotDockPosition.dockFull
+          ? null
+          : AppDimensions.space16,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -48,21 +81,17 @@ class MascotDock extends ConsumerWidget {
           if (mascotState.activeBubble != null) ...[
             MascotBubble(
               text: mascotState.activeBubble!,
-              onDismiss: () => ref.read(mascotControllerProvider.notifier).dismissBubble(),
+              onDismiss: () =>
+                  ref.read(mascotControllerProvider.notifier).dismissBubble(),
             ),
             const SizedBox(height: AppDimensions.space8),
           ],
 
-          // Mascot Character
+          // Cat Mascot Character (tap starts voice conversation when configured)
           MascotView(
             size: size,
             state: mascotState.currentState,
-            onTap: onTap ?? () {
-              ref.read(mascotControllerProvider.notifier).react(
-                MascotState.happy,
-                speechText: 'سلام! برای یادگیری آماده‌ای؟',
-              );
-            },
+            onTap: () => _handleTap(context, ref),
           ),
         ],
       ),

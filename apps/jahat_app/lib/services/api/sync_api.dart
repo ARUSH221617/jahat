@@ -8,15 +8,12 @@ class SyncApi {
   /// Pushes queued offline exam submissions, roadmap progress,
   /// and telemetry events to the server in a single batch.
   Future<Map<String, dynamic>> syncBatch(Map<String, dynamic> payload) async {
-    final response = await _client.post(
-      ApiEndpoints.syncBatch,
-      data: payload,
-    );
+    final response = await _client.post(ApiEndpoints.syncBatch, data: payload);
     return response is Map<String, dynamic>
         ? response
         : (response is Map
-            ? Map<String, dynamic>.from(response)
-            : <String, dynamic>{});
+              ? Map<String, dynamic>.from(response)
+              : <String, dynamic>{});
   }
 
   /// Retrieves current offline synchronization state, pending queues, and server timestamp.
@@ -25,7 +22,7 @@ class SyncApi {
     return response is Map<String, dynamic>
         ? response
         : (response is Map
-            ? Map<String, dynamic>.from(response)
-            : <String, dynamic>{});
+              ? Map<String, dynamic>.from(response)
+              : <String, dynamic>{});
   }
 }

@@ -27,10 +27,14 @@ class EmptyState extends StatelessWidget {
     final moodTheme = Theme.of(context).extension<JahatMoodTheme>();
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    final effectiveFg = moodTheme?.onSurface ??
+    final effectiveFg =
+        moodTheme?.onSurface ??
         (isDark ? JahatColors.foregroundDark : JahatColors.foreground);
-    final effectiveMuted = moodTheme?.onSurfaceMuted ??
-        (isDark ? JahatColors.mutedForegroundDark : JahatColors.mutedForeground);
+    final effectiveMuted =
+        moodTheme?.onSurfaceMuted ??
+        (isDark
+            ? JahatColors.mutedForegroundDark
+            : JahatColors.mutedForeground);
 
     return Center(
       child: Padding(
@@ -47,11 +51,13 @@ class EmptyState extends StatelessWidget {
                 width: 120,
                 height: 120,
                 fit: BoxFit.contain,
-                errorBuilder: (_, __, ___) => Container(
+                errorBuilder: (_, _, _) => Container(
                   width: 96,
                   height: 96,
                   decoration: BoxDecoration(
-                    color: (moodTheme?.glowSoft ?? JahatColors.primary.withValues(alpha: 0.1)),
+                    color:
+                        (moodTheme?.glowSoft ??
+                        JahatColors.primary.withValues(alpha: 0.1)),
                     shape: BoxShape.circle,
                   ),
                   child: Icon(

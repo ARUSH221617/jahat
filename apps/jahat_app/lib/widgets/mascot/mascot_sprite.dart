@@ -57,7 +57,7 @@ class MascotSprite extends StatelessWidget {
               child: Image.asset(
                 'assets/images/mascot_cat.png',
                 fit: BoxFit.fill,
-                errorBuilder: (_, __, ___) => fallback ?? const SizedBox.shrink(),
+                errorBuilder: (_, _, _) => fallback ?? const SizedBox.shrink(),
               ),
             ),
           ],

@@ -1,4 +1,5 @@
 import 'package:jahat/models/roadmap/roadmap_model.dart';
+
 import 'api_endpoints.dart';
 import 'core_api_client.dart';
 
@@ -7,14 +8,17 @@ class RoadmapApi {
   RoadmapApi(this._client);
 
   /// Retrieves the Duolingo-style roadmap with ordered canvas nodes.
-  Future<RoadmapDetail> getCourseRoadmap(String courseId,
-      {bool useCache = true}) async {
+  Future<RoadmapDetail> getCourseRoadmap(
+    String courseId, {
+    bool useCache = true,
+  }) async {
     final response = await _client.get(
       ApiEndpoints.courseRoadmap(courseId),
       useCache: useCache,
     );
-    final data =
-        response is Map<String, dynamic> ? response : <String, dynamic>{};
+    final data = response is Map<String, dynamic>
+        ? response
+        : <String, dynamic>{};
     final roadmapMap = data['roadmap'] is Map<String, dynamic>
         ? data['roadmap'] as Map<String, dynamic>
         : data;
@@ -26,8 +30,9 @@ class RoadmapApi {
     final response = await _client.get(
       ApiEndpoints.courseRoadmapProgress(courseId),
     );
-    final data =
-        response is Map<String, dynamic> ? response : <String, dynamic>{};
+    final data = response is Map<String, dynamic>
+        ? response
+        : <String, dynamic>{};
     final progressMap = data['progress'] is Map<String, dynamic>
         ? data['progress'] as Map<String, dynamic>
         : data;

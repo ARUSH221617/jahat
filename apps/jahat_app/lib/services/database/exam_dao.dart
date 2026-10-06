@@ -1,4 +1,5 @@
 import 'dart:convert';
+
 import 'package:jahat/models/exam.dart';
 import 'package:jahat/models/exam/exam_model.dart' as modern;
 import 'package:jahat/models/exam/pending_exam_submission.dart';
@@ -16,7 +17,7 @@ class ExamDao extends BaseDao<Exam> {
 
   /// Creates an [ExamDao].
   ExamDao(Database db)
-      : super(db: db, tableName: DatabaseSchema.exams.tableName);
+    : super(db: db, tableName: DatabaseSchema.exams.tableName);
 
   /// Initializes modern exam caching tables.
   static Future<void> createTables(Database db) async {
@@ -69,7 +70,8 @@ class ExamDao extends BaseDao<Exam> {
     } else if (submission is Map<String, dynamic>) {
       item = PendingExamSubmission.fromMap(submission);
     } else {
-      final id = submission?.toString() ??
+      final id =
+          submission?.toString() ??
           'sub_${DateTime.now().millisecondsSinceEpoch}';
       item = PendingExamSubmission(
         id: id,
@@ -90,8 +92,9 @@ class ExamDao extends BaseDao<Exam> {
   }
 
   /// Retrieves pending offline exam submissions awaiting synchronization.
-  Future<List<PendingExamSubmission>> getPendingSubmissions(
-      {bool includeSynced = false}) async {
+  Future<List<PendingExamSubmission>> getPendingSubmissions({
+    bool includeSynced = false,
+  }) async {
     final rows = await db.query(
       pendingExamSubmissionsTable,
       where: includeSynced ? null : 'synced = ? AND is_synced = ?',
@@ -106,11 +109,7 @@ class ExamDao extends BaseDao<Exam> {
     final now = DateTime.now().toIso8601String();
     await db.update(
       pendingExamSubmissionsTable,
-      {
-        'synced': 1,
-        'is_synced': 1,
-        'synced_at': now,
-      },
+      {'synced': 1, 'is_synced': 1, 'synced_at': now},
       where: 'id = ?',
       whereArgs: [id],
     );
@@ -132,15 +131,11 @@ class ExamDao extends BaseDao<Exam> {
 
   /// Caches an ExamDetail in local SQLite storage.
   Future<void> saveCachedExam(modern.ExamDetail exam) async {
-    await db.insert(
-      cachedExamsTable,
-      {
-        'exam_id': exam.id,
-        'exam_json': jsonEncode(exam.toJson()),
-        'updated_at': DateTime.now().toIso8601String(),
-      },
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
+    await db.insert(cachedExamsTable, {
+      'exam_id': exam.id,
+      'exam_json': jsonEncode(exam.toJson()),
+      'updated_at': DateTime.now().toIso8601String(),
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
   /// Alias for saveCachedExam.
@@ -156,21 +151,16 @@ class ExamDao extends BaseDao<Exam> {
     );
     if (rows.isEmpty) return null;
     final raw = rows.first['exam_json'] as String;
-    return modern.ExamDetail.fromJson(
-        jsonDecode(raw) as Map<String, dynamic>);
+    return modern.ExamDetail.fromJson(jsonDecode(raw) as Map<String, dynamic>);
   }
 
   /// Caches an ExamReportDetail in local SQLite storage.
   Future<void> saveExamReport(modern.ExamReportDetail report) async {
-    await db.insert(
-      cachedReportsTable,
-      {
-        'submission_id': report.submissionId,
-        'report_json': jsonEncode(report.toJson()),
-        'updated_at': DateTime.now().toIso8601String(),
-      },
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
+    await db.insert(cachedReportsTable, {
+      'submission_id': report.submissionId,
+      'report_json': jsonEncode(report.toJson()),
+      'updated_at': DateTime.now().toIso8601String(),
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
   /// Retrieves a cached ExamReportDetail by submission ID.
@@ -184,7 +174,8 @@ class ExamDao extends BaseDao<Exam> {
     if (rows.isEmpty) return null;
     final raw = rows.first['report_json'] as String;
     return modern.ExamReportDetail.fromJson(
-        jsonDecode(raw) as Map<String, dynamic>);
+      jsonDecode(raw) as Map<String, dynamic>,
+    );
   }
 
   /// Deletes a cached exam from local SQLite storage.
@@ -236,7 +227,7 @@ class ExamDao extends BaseDao<Exam> {
 class ExamQuestionDao extends BaseDao<ExamQuestion> {
   /// Creates an [ExamQuestionDao].
   ExamQuestionDao(Database db)
-      : super(db: db, tableName: DatabaseSchema.examQuestions.tableName);
+    : super(db: db, tableName: DatabaseSchema.examQuestions.tableName);
 
   @override
   ExamQuestion fromMap(Map<String, dynamic> map) {
@@ -256,8 +247,9 @@ class ExamQuestionDao extends BaseDao<ExamQuestion> {
   /// Retrieves all questions for a given exam.
   Future<List<ExamQuestion>> getQuestionsForExam(int examId) async {
     return await findAll(
-        where: '${DatabaseSchema.examQuestions.examId} = ?',
-        whereArgs: [examId]);
+      where: '${DatabaseSchema.examQuestions.examId} = ?',
+      whereArgs: [examId],
+    );
   }
 }
 
@@ -265,7 +257,7 @@ class ExamQuestionDao extends BaseDao<ExamQuestion> {
 class ExamQuestionOptionDao extends BaseDao<ExamQuestionOption> {
   /// Creates an [ExamQuestionOptionDao].
   ExamQuestionOptionDao(Database db)
-      : super(db: db, tableName: DatabaseSchema.examQuestionOptions.tableName);
+    : super(db: db, tableName: DatabaseSchema.examQuestionOptions.tableName);
 
   @override
   ExamQuestionOption fromMap(Map<String, dynamic> map) {
@@ -285,8 +277,9 @@ class ExamQuestionOptionDao extends BaseDao<ExamQuestionOption> {
   /// Retrieves all options for a given question.
   Future<List<ExamQuestionOption>> getOptionsForQuestion(int questionId) async {
     return await findAll(
-        where: '${DatabaseSchema.examQuestionOptions.examQuestionId} = ?',
-        whereArgs: [questionId]);
+      where: '${DatabaseSchema.examQuestionOptions.examQuestionId} = ?',
+      whereArgs: [questionId],
+    );
   }
 }
 
@@ -294,7 +287,7 @@ class ExamQuestionOptionDao extends BaseDao<ExamQuestionOption> {
 class ExamResultDao extends BaseDao<ExamResult> {
   /// Creates an [ExamResultDao].
   ExamResultDao(Database db)
-      : super(db: db, tableName: DatabaseSchema.examResults.tableName);
+    : super(db: db, tableName: DatabaseSchema.examResults.tableName);
 
   @override
   ExamResult fromMap(Map<String, dynamic> map) {
@@ -314,14 +307,17 @@ class ExamResultDao extends BaseDao<ExamResult> {
   /// Retrieves all results for a given student.
   Future<List<ExamResult>> getResultsForStudent(dynamic studentId) async {
     return await findAll(
-        where: '${DatabaseSchema.examResults.studentId} = ?',
-        whereArgs: [studentId]);
+      where: '${DatabaseSchema.examResults.studentId} = ?',
+      whereArgs: [studentId],
+    );
   }
 
   /// Retrieves all results for a given exam.
   Future<List<ExamResult>> getResultsForExam(int examId) async {
     return await findAll(
-        where: '${DatabaseSchema.examResults.examId} = ?', whereArgs: [examId]);
+      where: '${DatabaseSchema.examResults.examId} = ?',
+      whereArgs: [examId],
+    );
   }
 
   /// Retrieves all exam results from the database.

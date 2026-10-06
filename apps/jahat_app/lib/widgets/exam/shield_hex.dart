@@ -17,7 +17,6 @@ class ShieldHex extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-
     return AnimatedRotation(
       duration: const Duration(milliseconds: 300),
       turns: isBlocking ? 15 / 360 : 0,

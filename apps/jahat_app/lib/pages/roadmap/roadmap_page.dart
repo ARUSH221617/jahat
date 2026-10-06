@@ -1,5 +1,6 @@
 import 'dart:math' as math;
-import 'dart:ui' show PointerDeviceKind;
+import 'dart:ui' show PointerDeviceKind, ImageFilter;
+
 import 'package:curved_navigation_bar/curved_navigation_bar.dart';
 import 'package:flutter/gestures.dart' show PointerScrollEvent;
 import 'package:flutter/material.dart';
@@ -7,6 +8,7 @@ import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:jahat/config/navigation/navigation_items.dart';
+import 'package:jahat/config/providers/mascot_provider.dart';
 import 'package:jahat/config/theme/app_colors.dart';
 import 'package:jahat/config/theme/app_dimensions.dart';
 import 'package:jahat/config/theme/jahat_mood.dart';
@@ -15,20 +17,22 @@ import 'package:jahat/models/world/biome.dart';
 import 'package:jahat/pages/roadmap/widgets/roadmap_node_button.dart';
 import 'package:jahat/provider/roadmap_provider.dart';
 import 'package:jahat/services/api.dart';
+import 'package:jahat/services/mascot/mascot_priority.dart';
 import 'package:jahat/widgets/mascot/mascot_dock.dart';
 import 'package:jahat/widgets/roadmap/world_map_canvas.dart';
 import 'package:jahat/widgets/states/empty_state.dart';
 import 'package:jahat/widgets/states/error_state.dart';
 import 'package:jahat/widgets/states/loading_state.dart';
+import 'package:jahat/widgets/voice_recorder_widget.dart';
 
 class _DesktopScrollBehavior extends MaterialScrollBehavior {
   @override
   Set<PointerDeviceKind> get dragDevices => {
-        PointerDeviceKind.touch,
-        PointerDeviceKind.mouse,
-        PointerDeviceKind.trackpad,
-        PointerDeviceKind.stylus,
-      };
+    PointerDeviceKind.touch,
+    PointerDeviceKind.mouse,
+    PointerDeviceKind.trackpad,
+    PointerDeviceKind.stylus,
+  };
 }
 
 /// Horizontally-scrolling Living World Arcade Roadmap page (§5.1 & §8.1).
@@ -54,6 +58,118 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
   bool _hasAutoScrolled = false;
   int _activeBiomeIndex = 0;
   int? _previousBiomeIndex;
+  bool _isVoiceRecording = false;
+
+  void _onPetVoiceTap() {
+    HapticFeedback.mediumImpact();
+    setState(() {
+      _isVoiceRecording = !_isVoiceRecording;
+    });
+    if (_isVoiceRecording) {
+      ref
+          .read(mascotControllerProvider.notifier)
+          .react(MascotState.thinking, speechText: 'دارم گوش می‌دم... بگو!');
+    } else {
+      ref.read(mascotControllerProvider.notifier).dismissBubble();
+    }
+  }
+
+  void _handleVoiceRecordingCancel() {
+    setState(() {
+      _isVoiceRecording = false;
+    });
+    ref.read(mascotControllerProvider.notifier).react(MascotState.idle);
+    ref.read(mascotControllerProvider.notifier).dismissBubble();
+  }
+
+  Future<void> _handleVoiceRecordingComplete(String path) async {
+    setState(() {
+      _isVoiceRecording = false;
+    });
+    ref
+        .read(mascotControllerProvider.notifier)
+        .react(
+          MascotState.thinking,
+          speechText: 'در حال شنیدن و پردازش صدای شما...',
+        );
+    try {
+      final apiService = ref.read(apiServiceProvider);
+      final response = await apiService.transcribeAiAudio(filePath: path);
+      final transcript = (response['text'] ?? response['transcript'] ?? '')
+          .toString()
+          .trim();
+      if (transcript.isNotEmpty) {
+        ref
+            .read(mascotControllerProvider.notifier)
+            .react(
+              MascotState.happy,
+              speechText:
+                  'شنیدم: "$transcript" 🐾 برای رفتن به درس بعدی آماده‌ای؟',
+            );
+      } else {
+        ref
+            .read(mascotControllerProvider.notifier)
+            .react(
+              MascotState.happy,
+              speechText:
+                  'پیام صوتی دریافت شد! چطور می‌تونم در نقشه راه کمکت کنم؟',
+            );
+      }
+    } catch (_) {
+      ref
+          .read(mascotControllerProvider.notifier)
+          .react(
+            MascotState.happy,
+            speechText: 'پیام صوتی دریافت شد! بزن بریم درس بعدی 🎯',
+          );
+    }
+  }
+
+  Widget _buildVoiceRecorderBar(BuildContext context, bool isDark) {
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(24),
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+            child: Container(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    (isDark ? const Color(0xFF1E293B) : Colors.white)
+                        .withValues(alpha: 0.85),
+                    (isDark ? const Color(0xFF0F172A) : Colors.white)
+                        .withValues(alpha: 0.70),
+                  ],
+                ),
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(
+                  color: (isDark ? Colors.white : JahatColors.primary)
+                      .withValues(alpha: 0.2),
+                  width: 1.5,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.15),
+                    blurRadius: 16,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
+              child: VoiceRecorderWidget(
+                onRecordingComplete: _handleVoiceRecordingComplete,
+                onCancel: _handleVoiceRecordingCancel,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   List<Map<String, String>> _availableCourses = [
     {'id': 'course_default', 'title': 'ریاضی پایه هفتم'},
@@ -202,10 +318,11 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
       double targetOffset;
       if (rtl) {
         // In Flutter RTL horizontal scroll: offset 0 is at right edge
-        targetOffset = (resolvedTotalWidth -
-                positions[targetIndex].dx -
-                (resolvedViewport / 2))
-            .clamp(0.0, maxScroll);
+        targetOffset =
+            (resolvedTotalWidth -
+                    positions[targetIndex].dx -
+                    (resolvedViewport / 2))
+                .clamp(0.0, maxScroll);
       } else {
         targetOffset = (positions[targetIndex].dx - (resolvedViewport / 2))
             .clamp(0.0, maxScroll);
@@ -225,7 +342,8 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
     final moodTheme = Theme.of(context).extension<JahatMoodTheme>();
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    final bgColor = moodTheme?.surface ??
+    final bgColor =
+        moodTheme?.surface ??
         (isDark ? JahatColors.backgroundDark : JahatColors.background);
 
     return Scaffold(
@@ -236,8 +354,21 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
         children: [
           _buildBody(context, roadmapState, isDark),
 
-          // Docked companion overlay elevated above bottom navigation bar
-          const MascotDock(bottom: 84),
+          // Cat companion pet in bottom-left that starts voice conversation
+          MascotDock(
+            bottom: _isVoiceRecording ? 160 : 84,
+            startsVoiceChat: true,
+            onTap: _onPetVoiceTap,
+          ),
+
+          // Voice record UI at bottom of roadmap for voice chat with pet
+          if (_isVoiceRecording)
+            Positioned(
+              left: 16,
+              right: 16,
+              bottom: 84,
+              child: _buildVoiceRecorderBar(context, isDark),
+            ),
         ],
       ),
     );
@@ -285,11 +416,7 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
     );
   }
 
-  Widget _buildBody(
-    BuildContext context,
-    RoadmapState state,
-    bool isDark,
-  ) {
+  Widget _buildBody(BuildContext context, RoadmapState state, bool isDark) {
     if (state.isLoading && state.roadmap == null) {
       return const LoadingState(itemCount: 3, itemHeight: 90);
     }
@@ -318,12 +445,7 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
       );
     }
 
-    return _buildWorldMapScroll(
-      context,
-      state,
-      roadmap,
-      isDark,
-    );
+    return _buildWorldMapScroll(context, state, roadmap, isDark);
   }
 
   Widget _buildWorldMapScroll(
@@ -367,7 +489,8 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
                 positions.add(Offset(x, y));
 
                 final nodeProg = progress?.progressForNode(nodes[i].id);
-                final status = nodeProg?.status ??
+                final status =
+                    nodeProg?.status ??
                     (i == 0
                         ? NodeProgressStatus.available
                         : NodeProgressStatus.locked);
@@ -398,11 +521,11 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
                           ? pointerSignal.scrollDelta.dy
                           : pointerSignal.scrollDelta.dx;
                       if (delta != 0) {
-                        final newOffset =
-                            (_scrollController.offset + delta).clamp(
-                          0.0,
-                          _scrollController.position.maxScrollExtent,
-                        );
+                        final newOffset = (_scrollController.offset + delta)
+                            .clamp(
+                              0.0,
+                              _scrollController.position.maxScrollExtent,
+                            );
                         _scrollController.jumpTo(newOffset);
                       }
                     }
@@ -426,14 +549,13 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
                                   _biomeTransitionController,
                                 ]),
                                 builder: (context, _) {
-                                  final currentBiome =
-                                      Biome.fromIndex(_activeBiomeIndex);
+                                  final currentBiome = Biome.fromIndex(
+                                    _activeBiomeIndex,
+                                  );
                                   final previousBiome =
                                       _previousBiomeIndex != null
-                                          ? Biome.fromIndex(
-                                              _previousBiomeIndex!,
-                                            )
-                                          : null;
+                                      ? Biome.fromIndex(_previousBiomeIndex!)
+                                      : null;
 
                                   return WorldMapCanvas(
                                     nodePositions: positions,
@@ -463,33 +585,31 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
                                 child: RoadmapNodeButton(
                                   node: nodes[i],
                                   status: statuses[i],
-                                  stars: progress
+                                  stars:
+                                      progress
                                           ?.progressForNode(nodes[i].id)
                                           ?.stars ??
                                       0,
-                                  progressPercent: progress
-                                              ?.progressForNode(
-                                                nodes[i].id,
-                                              )
+                                  progressPercent:
+                                      progress
+                                              ?.progressForNode(nodes[i].id)
                                               ?.score !=
                                           null
                                       ? ((progress!
-                                                  .progressForNode(
-                                                    nodes[i].id,
-                                                  )!
-                                                  .score!) /
-                                              100.0)
-                                          .clamp(0.0, 1.0)
+                                                    .progressForNode(
+                                                      nodes[i].id,
+                                                    )!
+                                                    .score!) /
+                                                100.0)
+                                            .clamp(0.0, 1.0)
                                       : null,
                                   isCurrentTarget:
                                       nodes[i].id == state.activeNodeId ||
-                                          (state.activeNodeId == null &&
-                                              statuses[i] ==
-                                                  NodeProgressStatus.available),
-                                  onTap: () => _handleNodeTap(
-                                    nodes[i],
-                                    statuses[i],
-                                  ),
+                                      (state.activeNodeId == null &&
+                                          statuses[i] ==
+                                              NodeProgressStatus.available),
+                                  onTap: () =>
+                                      _handleNodeTap(nodes[i], statuses[i]),
                                 ),
                               ),
                             ],
@@ -540,37 +660,30 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
     RoadmapDetail roadmap,
     bool isDark,
   ) {
-    final courseMatch =
-        _availableCourses.cast<Map<String, String>?>().firstWhere(
-              (c) => c?['id'] == _currentCourseId,
-              orElse: () => null,
-            );
+    final courseMatch = _availableCourses
+        .cast<Map<String, String>?>()
+        .firstWhere((c) => c?['id'] == _currentCourseId, orElse: () => null);
     final currentCourseTitle = courseMatch?['title'] ?? roadmap.title;
     final moodTheme = Theme.of(context).extension<JahatMoodTheme>();
 
     return Container(
       decoration: BoxDecoration(
-        color: (isDark ? const Color(0xFF101D24) : Colors.white)
-            .withValues(alpha: 0.92),
+        color: (isDark ? const Color(0xFF101D24) : Colors.white).withValues(
+          alpha: 0.92,
+        ),
         borderRadius: BorderRadius.circular(AppDimensions.radiusPill),
         border: Border.all(
           color: isDark ? Colors.white12 : Colors.black12,
           width: 1.0,
         ),
         boxShadow: const [
-          BoxShadow(
-            color: Colors.black12,
-            blurRadius: 8,
-            offset: Offset(0, 2),
-          ),
+          BoxShadow(color: Colors.black12, blurRadius: 8, offset: Offset(0, 2)),
         ],
       ),
       child: PopupMenuButton<String>(
         tooltip: 'تغییر دوره',
         offset: const Offset(0, 42),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         color: isDark ? const Color(0xFF1E2D36) : Colors.white,
         onOpened: _fetchEnrolledCourses,
         onSelected: _onSwitchCourse,
@@ -595,8 +708,9 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
                       style: TextStyle(
                         fontFamily: 'IRANYekan',
                         fontSize: 12,
-                        fontWeight:
-                            isSelected ? FontWeight.bold : FontWeight.normal,
+                        fontWeight: isSelected
+                            ? FontWeight.bold
+                            : FontWeight.normal,
                         color: isSelected
                             ? JahatColors.primary
                             : (isDark ? Colors.white : Colors.black),
@@ -634,7 +748,8 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
                     fontFamily: 'IRANYekan',
                     fontSize: 12,
                     fontWeight: FontWeight.bold,
-                    color: moodTheme?.onSurface ??
+                    color:
+                        moodTheme?.onSurface ??
                         (isDark ? Colors.white : Colors.black87),
                   ),
                 ),
@@ -658,28 +773,23 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
 
     return Container(
       decoration: BoxDecoration(
-        color: (isDark ? const Color(0xFF101D24) : Colors.white)
-            .withValues(alpha: 0.92),
+        color: (isDark ? const Color(0xFF101D24) : Colors.white).withValues(
+          alpha: 0.92,
+        ),
         borderRadius: BorderRadius.circular(AppDimensions.radiusPill),
         border: Border.all(
           color: isDark ? Colors.white12 : Colors.black12,
           width: 1.0,
         ),
         boxShadow: const [
-          BoxShadow(
-            color: Colors.black12,
-            blurRadius: 8,
-            offset: Offset(0, 2),
-          ),
+          BoxShadow(color: Colors.black12, blurRadius: 8, offset: Offset(0, 2)),
         ],
       ),
       child: PopupMenuButton<int>(
         initialValue: _activeBiomeIndex,
         tooltip: 'انتخاب فصل و اقلیم',
         offset: const Offset(0, 42),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         color: isDark ? const Color(0xFF1A262C) : Colors.white,
         onSelected: (idx) => _scrollToBiome(idx, 160.0),
         itemBuilder: (context) {
@@ -698,8 +808,8 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
                     color: isCur
                         ? b.tint
                         : (isLocked
-                            ? JahatColors.mutedForeground
-                            : (isDark ? Colors.white70 : Colors.black87)),
+                              ? JahatColors.mutedForeground
+                              : (isDark ? Colors.white70 : Colors.black87)),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -712,8 +822,8 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
                         color: isLocked
                             ? JahatColors.mutedForeground
                             : (isCur
-                                ? b.tint
-                                : (isDark ? Colors.white : Colors.black)),
+                                  ? b.tint
+                                  : (isDark ? Colors.white : Colors.black)),
                       ),
                     ),
                   ),
@@ -760,7 +870,8 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
                   fontFamily: 'IRANYekan',
                   fontSize: 12,
                   fontWeight: FontWeight.bold,
-                  color: moodTheme?.onSurface ??
+                  color:
+                      moodTheme?.onSurface ??
                       (isDark ? Colors.white : Colors.black87),
                 ),
               ),
@@ -822,8 +933,10 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
             children: [
               Row(
                 children: [
-                  const Icon(Icons.task_alt_rounded,
-                      color: JahatColors.primary),
+                  const Icon(
+                    Icons.task_alt_rounded,
+                    color: JahatColors.primary,
+                  ),
                   const SizedBox(width: AppDimensions.space8),
                   Text(
                     node.title,
@@ -837,8 +950,7 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
               ),
               const SizedBox(height: AppDimensions.space12),
               Text(
-                node.description ??
-                    'محتوای آموزشی و دستورالعمل این بخش را مطالعه و اجرا نمایید.',
+                node.description ?? 'محتوای آموزشی و دستورالعمل این بخش را مطالعه و اجرا نمایید.',
                 style: const TextStyle(fontFamily: 'IRANSans', fontSize: 14),
               ),
               const SizedBox(height: AppDimensions.space24),

@@ -11,15 +11,16 @@ class BossBattleNotifier extends StateNotifier<BossBattleState> {
 
   BossBattleNotifier({
     required this.examId,
-    ExamsApi? examsApi,
+    this._examsApi,
     DatabaseService? dbService,
-  })  : _examsApi = examsApi,
-        _dbService = dbService ?? DatabaseService(),
-        super(const BossBattleState(
-          bossType: PredefinedBossType.mathGolem,
-          bossMaxHp: 120,
-          bossCurrentHp: 120,
-        ));
+  }) : _dbService = dbService ?? DatabaseService(),
+       super(
+         const BossBattleState(
+           bossType: PredefinedBossType.mathGolem,
+           bossMaxHp: 120,
+           bossCurrentHp: 120,
+         ),
+       );
 
   /// Executes student attack against the boss.
   void attack(int damage, {String? spellName}) {
@@ -45,11 +46,7 @@ class BossBattleNotifier extends StateNotifier<BossBattleState> {
   Future<void> completeBattle() async {
     if (_examsApi != null) {
       try {
-        await _examsApi.submitExam(
-          examId,
-          answers: [],
-          timeSpentSeconds: 60,
-        );
+        await _examsApi.submitExam(examId, answers: [], timeSpentSeconds: 60);
         return;
       } catch (_) {}
     }
@@ -65,10 +62,7 @@ class BossBattleNotifier extends StateNotifier<BossBattleState> {
   }
 
   /// Sets boss configuration.
-  void initBoss({
-    required PredefinedBossType bossType,
-    required int maxHp,
-  }) {
+  void initBoss({required PredefinedBossType bossType, required int maxHp}) {
     state = BossBattleState(
       bossType: bossType,
       bossMaxHp: maxHp,
@@ -86,13 +80,16 @@ class BossBattleNotifier extends StateNotifier<BossBattleState> {
   }
 }
 
-final bossBattleProvider = StateNotifierProvider.family<BossBattleNotifier,
-    BossBattleState, String>((ref, examId) {
-  final examsApi = ref.watch(examsApiProvider);
-  final dbService = DatabaseService();
-  return BossBattleNotifier(
-    examId: examId,
-    examsApi: examsApi,
-    dbService: dbService,
-  );
-});
+final bossBattleProvider =
+    StateNotifierProvider.family<BossBattleNotifier, BossBattleState, String>((
+      ref,
+      examId,
+    ) {
+      final examsApi = ref.watch(examsApiProvider);
+      final dbService = DatabaseService();
+      return BossBattleNotifier(
+        examId: examId,
+        examsApi: examsApi,
+        dbService: dbService,
+      );
+    });

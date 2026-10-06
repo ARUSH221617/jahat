@@ -1,4 +1,5 @@
 import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -41,10 +42,10 @@ class NotificationService {
     // iOS settings
     const DarwinInitializationSettings iosSettings =
         DarwinInitializationSettings(
-      requestSoundPermission: true,
-      requestBadgePermission: true,
-      requestAlertPermission: true,
-    );
+          requestSoundPermission: true,
+          requestBadgePermission: true,
+          requestAlertPermission: true,
+        );
 
     // Initialize
     const InitializationSettings initSettings = InitializationSettings(
@@ -65,14 +66,16 @@ class NotificationService {
     if (!kIsWeb && Platform.isIOS) {
       await _notifications
           .resolvePlatformSpecificImplementation<
-              IOSFlutterLocalNotificationsPlugin>()
+            IOSFlutterLocalNotificationsPlugin
+          >()
           ?.requestPermissions(alert: true, badge: true, sound: true);
     }
 
     if (!kIsWeb && Platform.isAndroid) {
-      final androidPlugin =
-          _notifications.resolvePlatformSpecificImplementation<
-              AndroidFlutterLocalNotificationsPlugin>();
+      final androidPlugin = _notifications
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >();
       await androidPlugin?.requestNotificationsPermission();
     }
 
@@ -87,19 +90,19 @@ class NotificationService {
   }) async {
     const AndroidNotificationDetails androidDetails =
         AndroidNotificationDetails(
-      'alc_channel',
-      'ALC Notifications',
-      channelDescription: 'اعلان‌های برنامه',
-      importance: Importance.high,
-      priority: Priority.high,
-      icon: 'ic_launcher',
-      color: Color(
-        0xFF1976D2,
-      ), // Optional: tint color for the icon (your blue)
-      largeIcon: DrawableResourceAndroidBitmap(
-        'ic_launcher',
-      ), // Optional: shows app icon
-    );
+          'alc_channel',
+          'ALC Notifications',
+          channelDescription: 'اعلان‌های برنامه',
+          importance: Importance.high,
+          priority: Priority.high,
+          icon: 'ic_launcher',
+          color: Color(
+            0xFF1976D2,
+          ), // Optional: tint color for the icon (your blue)
+          largeIcon: DrawableResourceAndroidBitmap(
+            'ic_launcher',
+          ), // Optional: shows app icon
+        );
 
     const WindowsNotificationDetails windowsDetails =
         WindowsNotificationDetails();
@@ -134,17 +137,15 @@ class NotificationService {
   }) async {
     const AndroidNotificationDetails androidDetails =
         AndroidNotificationDetails(
-      'scheduled_channel',
-      'Scheduled Notifications',
-      channelDescription: 'اعلان‌های زمان‌بندی شده',
-      importance: Importance.high,
-      priority: Priority.high,
-      icon: 'ic_launcher',
-      color: Color(0xFF1976D2), // Optional: your blue color
-      largeIcon: DrawableResourceAndroidBitmap(
-        'ic_launcher',
-      ), // Optional
-    );
+          'scheduled_channel',
+          'Scheduled Notifications',
+          channelDescription: 'اعلان‌های زمان‌بندی شده',
+          importance: Importance.high,
+          priority: Priority.high,
+          icon: 'ic_launcher',
+          color: Color(0xFF1976D2), // Optional: your blue color
+          largeIcon: DrawableResourceAndroidBitmap('ic_launcher'), // Optional
+        );
 
     const DarwinNotificationDetails iosDetails = DarwinNotificationDetails(
       presentAlert: true,

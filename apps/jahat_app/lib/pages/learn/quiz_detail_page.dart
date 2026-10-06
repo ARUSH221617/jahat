@@ -50,9 +50,7 @@ class _QuizDetailPageState extends ConsumerState<QuizDetailPage> {
     }
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(widget.quiz.title),
-      ),
+      appBar: AppBar(title: Text(widget.quiz.title)),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -141,10 +139,7 @@ class _QuizDetailPageState extends ConsumerState<QuizDetailPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'پاسخ‌ها',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
+            Text('پاسخ‌ها', style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 12),
             ..._answers.asMap().entries.map((entry) {
               final index = entry.key;
@@ -223,10 +218,7 @@ class _QuizDetailPageState extends ConsumerState<QuizDetailPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'آخرین تلاش',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
+            Text('آخرین تلاش', style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 8),
             Text('وضعیت: ${attempt.status}'),
             if (attempt.percentScore != null)
@@ -258,8 +250,9 @@ class _QuizDetailPageState extends ConsumerState<QuizDetailPage> {
     setState(() {
       _isStarting = true;
     });
-    final token =
-        await ref.read(learnProviderNotifier).startQuizAttempt(widget.quiz.id);
+    final token = await ref
+        .read(learnProviderNotifier)
+        .startQuizAttempt(widget.quiz.id);
     if (!mounted) {
       return;
     }
@@ -301,11 +294,9 @@ class _QuizDetailPageState extends ConsumerState<QuizDetailPage> {
     setState(() {
       _isSubmitting = true;
     });
-    final result = await ref.read(learnProviderNotifier).submitQuizAttempt(
-          widget.quiz.id,
-          attemptToken,
-          answers,
-        );
+    final result = await ref
+        .read(learnProviderNotifier)
+        .submitQuizAttempt(widget.quiz.id, attemptToken, answers);
     if (!mounted) {
       return;
     }

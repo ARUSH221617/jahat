@@ -32,9 +32,18 @@ class UserActivity {
 
     return UserActivity(
       type: (json['type'] ?? json['action'] ?? '').toString(),
-      title: (json['title'] ?? json['name'] ?? json['lessonId'] ?? '').toString(),
-      status: (json['status'] ?? (json['completed'] == true ? 'completed' : 'in_progress')).toString(),
-      timestamp: (json['timestamp'] ?? json['createdAt'] ?? json['lastWatchedAt'] ?? '').toString(),
+      title: (json['title'] ?? json['name'] ?? json['lessonId'] ?? '')
+          .toString(),
+      status:
+          (json['status'] ??
+                  (json['completed'] == true ? 'completed' : 'in_progress'))
+              .toString(),
+      timestamp:
+          (json['timestamp'] ??
+                  json['createdAt'] ??
+                  json['lastWatchedAt'] ??
+                  '')
+              .toString(),
       progress: _parseProgress(rawProgress),
     );
   }

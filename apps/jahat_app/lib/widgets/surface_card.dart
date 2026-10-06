@@ -11,10 +11,11 @@ class SurfaceCard extends StatelessWidget {
   final EdgeInsets padding;
 
   /// Creates a [SurfaceCard].
-  const SurfaceCard(
-      {super.key,
-      this.padding = const EdgeInsets.all(20),
-      required this.child});
+  const SurfaceCard({
+    super.key,
+    this.padding = const EdgeInsets.all(20),
+    required this.child,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -24,9 +25,12 @@ class SurfaceCard extends StatelessWidget {
         color: Theme.of(context).colorScheme.surfaceContainer,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-            color: Theme.of(context).colorScheme.outlineVariant, width: 1),
+          color: Theme.of(context).colorScheme.outlineVariant,
+          width: 1,
+        ),
         boxShadow: theme_provider
-            .M3Theme.elevation1, // Using central theme for elevation
+            .M3Theme
+            .elevation1, // Using central theme for elevation
       ),
       child: child,
     );

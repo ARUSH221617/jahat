@@ -87,8 +87,10 @@ class InteractiveVideoState {
   }
 
   /// Filter comments close to [seconds] within [tolerance].
-  List<TimestampComment> commentsAtTimestamp(int seconds,
-      {int tolerance = 15}) {
+  List<TimestampComment> commentsAtTimestamp(
+    int seconds, {
+    int tolerance = 15,
+  }) {
     return comments
         .where((c) => (c.timestampSeconds - seconds).abs() <= tolerance)
         .toList();
@@ -145,7 +147,7 @@ class InteractiveVideoNotifier extends StateNotifier<InteractiveVideoState> {
   final ApiService _apiService;
 
   InteractiveVideoNotifier(this._apiService)
-      : super(const InteractiveVideoState());
+    : super(const InteractiveVideoState());
 
   /// Initializes the video lesson and loads quizzes, chapters, and comments.
   Future<void> initLesson({
@@ -213,10 +215,7 @@ class InteractiveVideoNotifier extends StateNotifier<InteractiveVideoState> {
         );
         if (matchesMs || matchesSec) {
           // Pause video automatically when quiz checkpoint is hit
-          state = state.copyWith(
-            activePromptQuiz: quiz,
-            isPlaying: false,
-          );
+          state = state.copyWith(activePromptQuiz: quiz, isPlaying: false);
           break;
         }
       }
@@ -385,7 +384,8 @@ class InteractiveVideoNotifier extends StateNotifier<InteractiveVideoState> {
       );
 
       newComment = TimestampComment(
-        id: res['id']?.toString() ??
+        id:
+            res['id']?.toString() ??
             'tc_${DateTime.now().millisecondsSinceEpoch}',
         lessonId: state.lessonId!,
         userId: res['userId']?.toString() ?? 'me',
@@ -410,9 +410,7 @@ class InteractiveVideoNotifier extends StateNotifier<InteractiveVideoState> {
       );
     }
 
-    state = state.copyWith(
-      comments: [newComment, ...state.comments],
-    );
+    state = state.copyWith(comments: [newComment, ...state.comments]);
     return newComment;
   }
 
@@ -421,12 +419,11 @@ class InteractiveVideoNotifier extends StateNotifier<InteractiveVideoState> {
     required String content,
     required int timestampSeconds,
     String? parentId,
-  }) =>
-      submitTimestampedQuestion(
-        content: content,
-        timestampSeconds: timestampSeconds,
-        parentId: parentId,
-      );
+  }) => submitTimestampedQuestion(
+    content: content,
+    timestampSeconds: timestampSeconds,
+    parentId: parentId,
+  );
 
   /// Reports student progress to the backend telemetry endpoint.
   Future<void> syncProgress({bool completed = false}) async {
@@ -445,8 +442,9 @@ class InteractiveVideoNotifier extends StateNotifier<InteractiveVideoState> {
 }
 
 final interactiveVideoProvider =
-    StateNotifierProvider<InteractiveVideoNotifier, InteractiveVideoState>(
-        (ref) {
-  final apiService = ref.watch(apiServiceProvider);
-  return InteractiveVideoNotifier(apiService);
-});
+    StateNotifierProvider<InteractiveVideoNotifier, InteractiveVideoState>((
+      ref,
+    ) {
+      final apiService = ref.watch(apiServiceProvider);
+      return InteractiveVideoNotifier(apiService);
+    });

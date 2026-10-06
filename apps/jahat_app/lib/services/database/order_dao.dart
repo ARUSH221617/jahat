@@ -7,7 +7,7 @@ import 'package:sqflite/sqflite.dart';
 class OrderDao extends BaseDao<Order> {
   /// Creates an [OrderDao].
   OrderDao(Database db)
-      : super(db: db, tableName: DatabaseSchema.orders.tableName);
+    : super(db: db, tableName: DatabaseSchema.orders.tableName);
 
   @override
   Order fromMap(Map<String, dynamic> map) {
@@ -27,13 +27,17 @@ class OrderDao extends BaseDao<Order> {
   /// Retrieves all orders for a given user.
   Future<List<Order>> getOrdersForUser(dynamic userId) async {
     return await findAll(
-        where: '${DatabaseSchema.orders.userId} = ?', whereArgs: [userId]);
+      where: '${DatabaseSchema.orders.userId} = ?',
+      whereArgs: [userId],
+    );
   }
 
   /// Retrieves an order by its order ID.
   Future<Order?> getOrderByOrderId(String orderId) async {
     return await findOne(
-        where: '${DatabaseSchema.orders.orderId} = ?', whereArgs: [orderId]);
+      where: '${DatabaseSchema.orders.orderId} = ?',
+      whereArgs: [orderId],
+    );
   }
 
   /// Updates an order in the database.

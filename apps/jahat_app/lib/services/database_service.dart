@@ -74,8 +74,7 @@ class DatabaseService {
 
     final db = await openDatabase(
       path,
-      version:
-          11, // Incremented to version 11 for offline pending exam submissions queue & sync hardening
+      version: 11, // Incremented to version 11 for offline pending exam submissions queue & sync hardening
       onConfigure: (db) async {
         if (!kIsWeb) {
           await db.execute('PRAGMA foreign_keys = ON');
@@ -134,20 +133,19 @@ class DatabaseService {
     int? timeSpentSeconds,
     String? submissionToken,
     DateTime? createdAt,
-  }) =>
-      examDao.enqueuePendingSubmission(
-        submission,
-        examId: examId,
-        answers: answers,
-        paperAttachmentUrl: paperAttachmentUrl,
-        timeSpentSeconds: timeSpentSeconds,
-        submissionToken: submissionToken,
-        createdAt: createdAt,
-      );
+  }) => examDao.enqueuePendingSubmission(
+    submission,
+    examId: examId,
+    answers: answers,
+    paperAttachmentUrl: paperAttachmentUrl,
+    timeSpentSeconds: timeSpentSeconds,
+    submissionToken: submissionToken,
+    createdAt: createdAt,
+  );
 
-  Future<List<PendingExamSubmission>> getPendingSubmissions(
-          {bool includeSynced = false}) =>
-      examDao.getPendingSubmissions(includeSynced: includeSynced);
+  Future<List<PendingExamSubmission>> getPendingSubmissions({
+    bool includeSynced = false,
+  }) => examDao.getPendingSubmissions(includeSynced: includeSynced);
 
   Future<void> enqueuePendingExamSubmission(
     dynamic submission, {
@@ -157,20 +155,19 @@ class DatabaseService {
     int? timeSpentSeconds,
     String? submissionToken,
     DateTime? createdAt,
-  }) =>
-      enqueuePendingSubmission(
-        submission,
-        examId: examId,
-        answers: answers,
-        paperAttachmentUrl: paperAttachmentUrl,
-        timeSpentSeconds: timeSpentSeconds,
-        submissionToken: submissionToken,
-        createdAt: createdAt,
-      );
+  }) => enqueuePendingSubmission(
+    submission,
+    examId: examId,
+    answers: answers,
+    paperAttachmentUrl: paperAttachmentUrl,
+    timeSpentSeconds: timeSpentSeconds,
+    submissionToken: submissionToken,
+    createdAt: createdAt,
+  );
 
-  Future<List<PendingExamSubmission>> getPendingExamSubmissions(
-          {bool includeSynced = false}) =>
-      getPendingSubmissions(includeSynced: includeSynced);
+  Future<List<PendingExamSubmission>> getPendingExamSubmissions({
+    bool includeSynced = false,
+  }) => getPendingSubmissions(includeSynced: includeSynced);
 
   Future<void> markSubmissionSynced(String id) =>
       examDao.markSubmissionSynced(id);

@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+
 import 'roadmap_node_model.dart';
 export 'node_progress_model.dart';
 export 'roadmap_node_model.dart';
@@ -26,10 +27,11 @@ class RoadmapDetail {
 
   factory RoadmapDetail.fromJson(Map<String, dynamic> json) {
     final rawNodes = json['nodes'] as List<dynamic>? ?? [];
-    final nodes = rawNodes
-        .map((n) => RoadmapNode.fromJson(n as Map<String, dynamic>))
-        .toList()
-      ..sort((a, b) => a.order.compareTo(b.order));
+    final nodes =
+        rawNodes
+            .map((n) => RoadmapNode.fromJson(n as Map<String, dynamic>))
+            .toList()
+          ..sort((a, b) => a.order.compareTo(b.order));
 
     return RoadmapDetail(
       id: json['id']?.toString() ?? '',
@@ -110,8 +112,9 @@ class UserRoadmapProgress {
     this.nodesProgress = const [],
   });
 
-  int get completedNodesCount =>
-      nodesProgress.where((p) => p.status == NodeProgressStatus.completed).length;
+  int get completedNodesCount => nodesProgress
+      .where((p) => p.status == NodeProgressStatus.completed)
+      .length;
 
   double completionPercent(int totalNodes) =>
       totalNodes > 0 ? (completedNodesCount / totalNodes) : 0.0;
@@ -166,4 +169,3 @@ class UserRoadmapProgress {
 
 /// Backward compatibility and standard naming alias
 typedef RoadmapProgressModel = UserRoadmapProgress;
-

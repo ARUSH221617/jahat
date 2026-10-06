@@ -7,8 +7,5 @@ class Flashcard {
   final String backText;
 
   /// Creates a [Flashcard].
-  const Flashcard({
-    required this.frontText,
-    required this.backText,
-  });
+  const Flashcard({required this.frontText, required this.backText});
 }

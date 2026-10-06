@@ -37,9 +37,7 @@ class _ExamResultReportPageState extends ConsumerState<ExamResultReportPage> {
       return const Template(
         pageTitle: 'کارنامه و کارت‌های جبرانی',
         showBackButton: true,
-        child: Center(
-          child: CircularProgressIndicator(),
-        ),
+        child: Center(child: CircularProgressIndicator()),
       );
     }
 
@@ -90,8 +88,9 @@ class _ExamResultReportPageState extends ConsumerState<ExamResultReportPage> {
       pageTitle: 'کارنامه و کارت‌های جبرانی',
       showBackButton: true,
       child: Scaffold(
-        backgroundColor:
-            isDark ? JahatColors.backgroundDark : JahatColors.background,
+        backgroundColor: isDark
+            ? JahatColors.backgroundDark
+            : JahatColors.background,
         body: SingleChildScrollView(
           physics: const BouncingScrollPhysics(),
           padding: const EdgeInsets.all(20),
@@ -125,8 +124,10 @@ class _ExamResultReportPageState extends ConsumerState<ExamResultReportPage> {
                 child: ElevatedButton.icon(
                   onPressed: () =>
                       context.push('/remedial/${widget.submissionId}'),
-                  icon:
-                      const Icon(Icons.analytics_rounded, color: Colors.white),
+                  icon: const Icon(
+                    Icons.analytics_rounded,
+                    color: Colors.white,
+                  ),
                   label: const Text(
                     'ورود به داشبورد تحلیلی و جبران نقاط ضعف',
                     style: TextStyle(
@@ -261,7 +262,10 @@ class _ExamResultReportPageState extends ConsumerState<ExamResultReportPage> {
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
               _buildStatItem(
-                  'درصد کل', '$scorePercent٪', Icons.bar_chart_rounded),
+                'درصد کل',
+                '$scorePercent٪',
+                Icons.bar_chart_rounded,
+              ),
               _buildStatItem('امتیاز XP', '+180', Icons.bolt_rounded),
               _buildStatItem('الماس پاداش', '+10', Icons.diamond_rounded),
             ],
@@ -309,8 +313,11 @@ class _ExamResultReportPageState extends ConsumerState<ExamResultReportPage> {
         children: [
           Row(
             children: const [
-              Icon(Icons.auto_awesome_rounded,
-                  color: JahatColors.primary, size: 20),
+              Icon(
+                Icons.auto_awesome_rounded,
+                color: JahatColors.primary,
+                size: 20,
+              ),
               SizedBox(width: 8),
               Text(
                 'تحلیل تشخیصی هوش مصنوعی جهت',
@@ -325,9 +332,7 @@ class _ExamResultReportPageState extends ConsumerState<ExamResultReportPage> {
           ),
           const SizedBox(height: 8),
           Text(
-            report.summary.isNotEmpty
-                ? report.summary
-                : 'عملکرد شما در مباحث پایه مثبت بود. جهت تثبیت مفاهیم، مشاهده برش‌های ویدیویی پیشنهاد می‌شود.',
+            report.summary.isNotEmpty ? report.summary : 'عملکرد شما در مباحث پایه مثبت بود. جهت تثبیت مفاهیم، مشاهده برش‌های ویدیویی پیشنهاد می‌شود.',
             style: const TextStyle(
               fontFamily: 'IRANSans',
               fontSize: 13.5,
@@ -427,7 +432,9 @@ class _ExamResultReportPageState extends ConsumerState<ExamResultReportPage> {
                     label: Text(_getActionLabel(action.actionType)),
                     style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 6),
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
                       textStyle: const TextStyle(
                         fontFamily: 'IRANSans',
                         fontSize: 12,
@@ -484,7 +491,8 @@ class _ExamResultReportPageState extends ConsumerState<ExamResultReportPage> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-                'صفحه ${action.pdfPageNumber ?? 42} از کتاب آموزشی باز شد.'),
+              'صفحه ${action.pdfPageNumber ?? 42} از کتاب آموزشی باز شد.',
+            ),
           ),
         );
         break;

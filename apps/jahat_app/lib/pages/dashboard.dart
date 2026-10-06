@@ -46,8 +46,9 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
       pageTitle: 'داشبورد',
       showBackButton: false,
       child: Scaffold(
-        backgroundColor:
-            isDark ? JahatColors.backgroundDark : JahatColors.background,
+        backgroundColor: isDark
+            ? JahatColors.backgroundDark
+            : JahatColors.background,
         body: SingleChildScrollView(
           controller: _scrollController,
           physics: const BouncingScrollPhysics(),
@@ -138,8 +139,9 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                     value: 0.65,
                     minHeight: 6,
                     backgroundColor: isDark ? Colors.white12 : Colors.black12,
-                    valueColor:
-                        const AlwaysStoppedAnimation(JahatColors.primary),
+                    valueColor: const AlwaysStoppedAnimation(
+                      JahatColors.primary,
+                    ),
                   ),
                 ),
               ],
@@ -158,8 +160,11 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.local_fire_department_rounded,
-                        color: JahatColors.streakFlame, size: 16),
+                    const Icon(
+                      Icons.local_fire_department_rounded,
+                      color: JahatColors.streakFlame,
+                      size: 16,
+                    ),
                     const SizedBox(width: 4),
                     Text(
                       '$streak روز',
@@ -182,8 +187,11 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.diamond_rounded,
-                        color: JahatColors.gems, size: 16),
+                    const Icon(
+                      Icons.diamond_rounded,
+                      color: JahatColors.gems,
+                      size: 16,
+                    ),
                     const SizedBox(width: 4),
                     Text(
                       '$gems',
@@ -232,8 +240,10 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: Colors.white24,
                   borderRadius: BorderRadius.circular(8),
@@ -247,8 +257,11 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                   ),
                 ),
               ),
-              const Icon(Icons.trending_up_rounded,
-                  color: JahatColors.accent, size: 22),
+              const Icon(
+                Icons.trending_up_rounded,
+                color: JahatColors.accent,
+                size: 22,
+              ),
             ],
           ),
           const SizedBox(height: 14),
@@ -275,8 +288,10 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
             width: double.infinity,
             child: ElevatedButton.icon(
               onPressed: () => context.push('/roadmap'),
-              icon: const Icon(Icons.play_arrow_rounded,
-                  color: JahatColors.foreground),
+              icon: const Icon(
+                Icons.play_arrow_rounded,
+                color: JahatColors.foreground,
+              ),
               label: const Text(
                 'ادامه یادگیری در نقشه راه',
                 style: TextStyle(
@@ -297,7 +312,10 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
   }
 
   Widget _buildPetCompanionCard(
-      BuildContext context, dynamic pet, bool isDark) {
+    BuildContext context,
+    dynamic pet,
+    bool isDark,
+  ) {
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -322,8 +340,11 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                   color: JahatColors.primary.withValues(alpha: 0.15),
                 ),
                 child: const Center(
-                  child: Icon(Icons.pets_rounded,
-                      color: JahatColors.primary, size: 28),
+                  child: Icon(
+                    Icons.pets_rounded,
+                    color: JahatColors.primary,
+                    size: 28,
+                  ),
                 ),
               ),
               const SizedBox(width: 14),
@@ -351,8 +372,11 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                   ],
                 ),
               ),
-              const Icon(Icons.arrow_forward_ios_rounded,
-                  size: 14, color: JahatColors.mutedForeground),
+              const Icon(
+                Icons.arrow_forward_ios_rounded,
+                size: 14,
+                color: JahatColors.mutedForeground,
+              ),
             ],
           ),
         ),
@@ -422,14 +446,17 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                 borderRadius: BorderRadius.circular(JahatColors.radiusMd),
                 onTap: () => context.push(item.route),
                 child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
                   decoration: BoxDecoration(
                     color: isDark ? JahatColors.cardDark : JahatColors.card,
                     borderRadius: BorderRadius.circular(JahatColors.radiusMd),
                     border: Border.all(
-                      color:
-                          isDark ? JahatColors.borderDark : JahatColors.border,
+                      color: isDark
+                          ? JahatColors.borderDark
+                          : JahatColors.border,
                     ),
                   ),
                   child: Row(
@@ -505,10 +532,16 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
               _buildMetric('زمان مطالعه', '۸.۵ ساعت', Icons.timer_rounded),
-              _buildMetric('تست‌های حل‌شده', '۱۲۴ تست',
-                  Icons.check_circle_outline_rounded),
               _buildMetric(
-                  'دقت پاسخ‌ها', '۸۶٪', Icons.pie_chart_outline_rounded),
+                'تست‌های حل‌شده',
+                '۱۲۴ تست',
+                Icons.check_circle_outline_rounded,
+              ),
+              _buildMetric(
+                'دقت پاسخ‌ها',
+                '۸۶٪',
+                Icons.pie_chart_outline_rounded,
+              ),
             ],
           ),
         ],

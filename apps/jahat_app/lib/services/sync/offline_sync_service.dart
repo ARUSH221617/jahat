@@ -41,13 +41,13 @@ class SyncReport {
   }
 
   Map<String, dynamic> toMap() => {
-        'syncedChats': syncedChats,
-        'syncedExams': syncedExams,
-        'syncedRemedial': syncedRemedial,
-        'failedCount': failedCount,
-        'totalSynced': totalSynced,
-        'timestamp': timestamp.toIso8601String(),
-      };
+    'syncedChats': syncedChats,
+    'syncedExams': syncedExams,
+    'syncedRemedial': syncedRemedial,
+    'failedCount': failedCount,
+    'totalSynced': totalSynced,
+    'timestamp': timestamp.toIso8601String(),
+  };
 
   @override
   String toString() =>
@@ -64,12 +64,10 @@ class OfflineSyncService {
   int _lastRemedialFailures = 0;
 
   OfflineSyncService({
-    required ApiService apiService,
+    required this._apiService,
     DatabaseService? dbService,
-    SyncApi? syncApi,
-  })  : _apiService = apiService,
-        _dbService = dbService ?? DatabaseService(),
-        _syncApi = syncApi;
+    this._syncApi,
+  }) : _dbService = dbService ?? DatabaseService();
 
   /// Synchronizes pending chat messages with the server.
   Future<int> syncPendingChatMessages() async {
@@ -90,8 +88,9 @@ class OfflineSyncService {
           syncedCount++;
         } catch (e) {
           _lastChatFailures++;
-          AppLogger.log
-              .w('[OfflineSyncService] Failed to sync message ${msg.id}: $e');
+          AppLogger.log.w(
+            '[OfflineSyncService] Failed to sync message ${msg.id}: $e',
+          );
         }
       }
     } catch (e) {
@@ -127,7 +126,9 @@ class OfflineSyncService {
       }
     } catch (e) {
       _lastExamFailures++;
-      AppLogger.log.e('[OfflineSyncService] syncPendingExamSubmissions error: $e');
+      AppLogger.log.e(
+        '[OfflineSyncService] syncPendingExamSubmissions error: $e',
+      );
     }
     return syncedCount;
   }
@@ -137,8 +138,8 @@ class OfflineSyncService {
     _lastRemedialFailures = 0;
     int syncedCount = 0;
     try {
-      final pendingList =
-          await _dbService.remedialDao.getPendingSyncInterventions();
+      final pendingList = await _dbService.remedialDao
+          .getPendingSyncInterventions();
       final syncedActionIds = <String>[];
       for (final item in pendingList) {
         final actionId = item['action_id']?.toString() ?? '';
@@ -158,7 +159,9 @@ class OfflineSyncService {
       }
     } catch (e) {
       _lastRemedialFailures++;
-      AppLogger.log.e('[OfflineSyncService] syncPendingRemedialActions error: $e');
+      AppLogger.log.e(
+        '[OfflineSyncService] syncPendingRemedialActions error: $e',
+      );
     }
     return syncedCount;
   }
@@ -172,7 +175,9 @@ class OfflineSyncService {
       await _dbService.gamificationDao.saveGamification(userId, fresh);
       return true;
     } catch (e) {
-      AppLogger.log.w('[OfflineSyncService] Failed to sync gamification state: $e');
+      AppLogger.log.w(
+        '[OfflineSyncService] Failed to sync gamification state: $e',
+      );
       return false;
     }
   }
@@ -189,8 +194,8 @@ class OfflineSyncService {
       total += examPending.length;
     } catch (_) {}
     try {
-      final remedialPending =
-          await _dbService.remedialDao.getPendingSyncInterventions();
+      final remedialPending = await _dbService.remedialDao
+          .getPendingSyncInterventions();
       total += remedialPending.length;
     } catch (_) {}
     return total;
@@ -222,22 +227,25 @@ class OfflineSyncService {
       final pendingExams = await _dbService.examDao.getPendingSubmissions();
       final userId =
           (await AuthService.getCurrentUserId())?.toString() ?? 'default';
-      final nodeProgressList =
-          await _dbService.roadmapDao.getUserProgressList(userId);
+      final nodeProgressList = await _dbService.roadmapDao.getUserProgressList(
+        userId,
+      );
 
       if (_syncApi != null &&
           (pendingExams.isNotEmpty || nodeProgressList.isNotEmpty)) {
         final payload = {
           'examSubmissions': pendingExams
-              .map((e) => {
-                    'id': e.id,
-                    'examId': e.examId,
-                    'answers': e.answers,
-                    'submissionToken': e.submissionToken,
-                    'paperAttachmentUrl': e.paperAttachmentUrl,
-                    'timeSpentSeconds': e.timeSpentSeconds,
-                    'createdAt': e.createdAt.toIso8601String(),
-                  })
+              .map(
+                (e) => {
+                  'id': e.id,
+                  'examId': e.examId,
+                  'answers': e.answers,
+                  'submissionToken': e.submissionToken,
+                  'paperAttachmentUrl': e.paperAttachmentUrl,
+                  'timeSpentSeconds': e.timeSpentSeconds,
+                  'createdAt': e.createdAt.toIso8601String(),
+                },
+              )
               .toList(),
           'nodeProgress': nodeProgressList.map((p) => p.toJson()).toList(),
         };
@@ -252,25 +260,27 @@ class OfflineSyncService {
     }
 
     final report = await syncAllPendingData();
-    return report.copyWith(
-      syncedExams: report.syncedExams + syncedBatchExams,
-    );
+    return report.copyWith(syncedExams: report.syncedExams + syncedBatchExams);
   }
 
   /// Refreshes and caches roadmap and node progress.
   Future<void> prefetchCourseRoadmap(String courseId) async {
     try {
-      final roadmap =
-          await _apiService.roadmap.getCourseRoadmap(courseId, useCache: false);
+      final roadmap = await _apiService.roadmap.getCourseRoadmap(
+        courseId,
+        useCache: false,
+      );
       await _dbService.roadmapDao.saveRoadmap(roadmap);
 
-      final progress =
-          await _apiService.roadmap.getCourseRoadmapProgress(courseId);
+      final progress = await _apiService.roadmap.getCourseRoadmapProgress(
+        courseId,
+      );
       for (final p in progress.nodesProgress) {
         await _dbService.roadmapDao.saveNodeProgress(p);
       }
-      AppLogger.log
-          .i('[OfflineSyncService] Roadmap cached for course $courseId');
+      AppLogger.log.i(
+        '[OfflineSyncService] Roadmap cached for course $courseId',
+      );
     } catch (e) {
       AppLogger.log.w('[OfflineSyncService] prefetchCourseRoadmap failed: $e');
     }

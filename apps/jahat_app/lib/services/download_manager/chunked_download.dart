@@ -17,7 +17,7 @@ extension ChunkDownload on Dio {
   /// - [maxConcurrentChunk]: The maximum number of concurrent chunks to download.
   /// - [tempExtension]: The extension to use for temporary files.
   Future<Response> chunkedDownload(
-    url, {
+    String url, {
     Map<String, dynamic>? queryParameters,
     required String savePath,
     ProgressCallback? onReceiveProgress,
@@ -98,7 +98,8 @@ extension ChunkDownload on Dio {
             '0',
       );
 
-      final reserved = total -
+      final reserved =
+          total -
           int.parse(
             firstResponse.headers.value(HttpHeaders.contentLengthHeader) ??
                 // since its a partial content, the content length will be the chunk size
@@ -129,26 +130,30 @@ extension ChunkDownload on Dio {
         );
       }
 
-      await mergeTempFiles(chunk).then((_) {
-        final response = responses.last;
-        final isPartialStatus =
-            response.statusCode == HttpStatus.partialContent;
+      await mergeTempFiles(chunk)
+          .then((_) {
+            final response = responses.last;
+            final isPartialStatus =
+                response.statusCode == HttpStatus.partialContent;
 
-        completer.complete(
-          Response(
-            data: response.data,
-            headers: response.headers,
-            requestOptions: response.requestOptions,
-            statusCode: isPartialStatus ? HttpStatus.ok : response.statusCode,
-            statusMessage: isPartialStatus ? 'Ok' : response.statusMessage,
-            extra: response.extra,
-            isRedirect: response.isRedirect,
-            redirects: response.redirects,
-          ),
-        );
-      }).catchError((e) {
-        completer.completeError(e);
-      });
+            completer.complete(
+              Response(
+                data: response.data,
+                headers: response.headers,
+                requestOptions: response.requestOptions,
+                statusCode: isPartialStatus
+                    ? HttpStatus.ok
+                    : response.statusCode,
+                statusMessage: isPartialStatus ? 'Ok' : response.statusMessage,
+                extra: response.extra,
+                isRedirect: response.isRedirect,
+                redirects: response.redirects,
+              ),
+            );
+          })
+          .catchError((e) {
+            completer.completeError(e);
+          });
     }
 
     return completer.future;

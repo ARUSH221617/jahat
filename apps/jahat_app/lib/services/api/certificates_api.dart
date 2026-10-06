@@ -1,4 +1,5 @@
 import 'package:jahat/models/certificate/certificate_model.dart';
+
 import 'api_endpoints.dart';
 import 'core_api_client.dart';
 
@@ -22,8 +23,9 @@ class CertificatesApi {
 
   /// Cryptographically verifies a student certificate by its serial number.
   Future<Map<String, dynamic>> verifyCertificate(String certificateNo) async {
-    final response =
-        await _client.get(ApiEndpoints.certificateVerify(certificateNo));
+    final response = await _client.get(
+      ApiEndpoints.certificateVerify(certificateNo),
+    );
     return response as Map<String, dynamic>;
   }
 }

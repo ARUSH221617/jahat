@@ -41,8 +41,8 @@ class ReportsPage extends ConsumerWidget {
                     child: Text(
                       'خطا در بارگذاری گزارشات',
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            color: Theme.of(context).colorScheme.error,
-                          ),
+                        color: Theme.of(context).colorScheme.error,
+                      ),
                     ),
                   ),
                 ReportsTrendChart(
@@ -81,8 +81,9 @@ class ReportsPage extends ConsumerWidget {
                   values: state.examTrend
                       .map((point) => point.averageScore)
                       .toList(),
-                  dates:
-                      state.examTrend.map((point) => point.bucketDate).toList(),
+                  dates: state.examTrend
+                      .map((point) => point.bucketDate)
+                      .toList(),
                   valueFormatter: (value) =>
                       toPersianDigits(value.toStringAsFixed(0)),
                   lineColor: Theme.of(context).colorScheme.secondary,
@@ -101,10 +102,7 @@ class _RangeFilter extends StatelessWidget {
   final AnalyticsRange selectedRange;
   final ValueChanged<AnalyticsRange> onChanged;
 
-  const _RangeFilter({
-    required this.selectedRange,
-    required this.onChanged,
-  });
+  const _RangeFilter({required this.selectedRange, required this.onChanged});
 
   @override
   Widget build(BuildContext context) {
@@ -115,9 +113,7 @@ class _RangeFilter extends StatelessWidget {
             (range) => ChoiceChip(
               label: Text(
                 range.label,
-                style: Theme.of(context)
-                    .textTheme
-                    .labelLarge
+                style: Theme.of(context).textTheme.labelLarge
                     ?.copyWith(fontFamily: 'IRANSans'),
               ),
               selected: selectedRange == range,

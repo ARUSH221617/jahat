@@ -70,8 +70,7 @@ class UserSyncService {
         return const UserSyncResult(
           user: null,
           conflict: UserSyncStatus.deletedRemoteRecord,
-          userMessage:
-              'Your account data is no longer available on the server. Please sign in again.',
+          userMessage: 'Your account data is no longer available on the server. Please sign in again.',
         );
       }
 

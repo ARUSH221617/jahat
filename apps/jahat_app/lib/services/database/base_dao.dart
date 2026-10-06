@@ -13,10 +13,7 @@ abstract class BaseDao<T> {
   @protected
   final String tableName;
 
-  const BaseDao({
-    required this.db,
-    required this.tableName,
-  });
+  const BaseDao({required this.db, required this.tableName});
 
   /// Converts a database row to an entity instance.
   @protected
@@ -88,11 +85,7 @@ abstract class BaseDao<T> {
     required dynamic id,
     String idColumn = 'id',
   }) async {
-    return update(
-      entity,
-      where: '$idColumn = ?',
-      whereArgs: [id],
-    );
+    return update(entity, where: '$idColumn = ?', whereArgs: [id]);
   }
 
   /// Deletes entities matching the specified criteria.
@@ -103,25 +96,15 @@ abstract class BaseDao<T> {
     required List<Object?> whereArgs,
   }) async {
     try {
-      return await db.delete(
-        tableName,
-        where: where,
-        whereArgs: whereArgs,
-      );
+      return await db.delete(tableName, where: where, whereArgs: whereArgs);
     } on DatabaseException catch (e) {
       throw DaoException('Failed to delete entities', e);
     }
   }
 
   /// Deletes an entity by its ID.
-  Future<int> deleteById(
-    dynamic id, {
-    String idColumn = 'id',
-  }) async {
-    return delete(
-      where: '$idColumn = ?',
-      whereArgs: [id],
-    );
+  Future<int> deleteById(dynamic id, {String idColumn = 'id'}) async {
+    return delete(where: '$idColumn = ?', whereArgs: [id]);
   }
 
   /// Deletes all entities from the table.
@@ -158,14 +141,8 @@ abstract class BaseDao<T> {
   }
 
   /// Finds an entity by its ID.
-  Future<T?> findById(
-    dynamic id, {
-    String idColumn = 'id',
-  }) async {
-    return findOne(
-      where: '$idColumn = ?',
-      whereArgs: [id],
-    );
+  Future<T?> findById(dynamic id, {String idColumn = 'id'}) async {
+    return findOne(where: '$idColumn = ?', whereArgs: [id]);
   }
 
   /// Finds all entities matching the specified criteria.
@@ -197,10 +174,7 @@ abstract class BaseDao<T> {
   }
 
   /// Counts entities matching the specified criteria.
-  Future<int> count({
-    String? where,
-    List<Object?>? whereArgs,
-  }) async {
+  Future<int> count({String? where, List<Object?>? whereArgs}) async {
     try {
       final result = await db.rawQuery(
         'SELECT COUNT(*) as count FROM $tableName'
@@ -243,10 +217,7 @@ abstract class BaseDao<T> {
     }
 
     try {
-      await batch.commit(
-        noResult: true,
-        continueOnError: continueOnError,
-      );
+      await batch.commit(noResult: true, continueOnError: continueOnError);
     } on DatabaseException catch (e) {
       throw DaoException('Failed to batch insert entities', e);
     }
@@ -275,10 +246,7 @@ abstract class BaseDao<T> {
     }
 
     try {
-      await batch.commit(
-        noResult: true,
-        continueOnError: continueOnError,
-      );
+      await batch.commit(noResult: true, continueOnError: continueOnError);
     } on DatabaseException catch (e) {
       throw DaoException('Failed to batch update entities', e);
     }

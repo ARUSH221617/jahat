@@ -41,8 +41,8 @@ class CommentsApi {
         'targetType': targetType,
         'targetId': targetId,
         'content': content,
-        if (parentId != null) 'parentId': parentId,
-        if (rating != null) 'rating': rating,
+        'parentId': ?parentId,
+        'rating': ?rating,
       },
     );
     return response as Map<String, dynamic>;

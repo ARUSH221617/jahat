@@ -10,11 +10,7 @@ class Instructor {
   final String? title;
 
   /// Creates an [Instructor].
-  const Instructor({
-    required this.name,
-    this.avatarUrl,
-    this.title,
-  });
+  const Instructor({required this.name, this.avatarUrl, this.title});
 
   /// Creates an [Instructor] from a JSON object or string.
   factory Instructor.fromJson(dynamic json) {
@@ -32,10 +28,6 @@ class Instructor {
 
   /// Converts the [Instructor] to a map.
   Map<String, dynamic> toJson() {
-    return {
-      'name': name,
-      'avatar_url': avatarUrl,
-      'title': title,
-    };
+    return {'name': name, 'avatar_url': avatarUrl, 'title': title};
   }
 }

@@ -123,8 +123,10 @@ class AuthStateNotifier extends ChangeNotifier {
 /// - [initialAuthStatus]: The initial authentication status to be set.
 ///
 /// Returns an instance of [AuthStateNotifier].
-AuthStateNotifier createAuthStateNotifier(
-    {bool initialAuthStatus = false, Ref? ref}) {
+AuthStateNotifier createAuthStateNotifier({
+  bool initialAuthStatus = false,
+  Ref? ref,
+}) {
   return AuthStateNotifier(initialAuthStatus: initialAuthStatus, ref: ref);
 }
 

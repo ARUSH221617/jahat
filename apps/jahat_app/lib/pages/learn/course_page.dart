@@ -50,9 +50,8 @@ class _CoursePageState extends ConsumerState<CoursePage> {
       flexibleSpace: FlexibleSpaceBar(
         title: Text(
           widget.course.title,
-          style: Theme.of(
-            context,
-          ).textTheme.titleLarge!.copyWith(color: Colors.white),
+          style: Theme.of(context).textTheme.titleLarge!
+              .copyWith(color: Colors.white),
         ),
         background: CachedNetworkImageView(
           pathSegments: widget.course.imageUrl!.split("/"),
@@ -61,9 +60,11 @@ class _CoursePageState extends ConsumerState<CoursePage> {
           colorBlendMode: BlendMode.darken,
           errorWidget: Container(
             color: Theme.of(context).colorScheme.primaryContainer,
-            child: Icon(Icons.broken_image,
-                size: 64,
-                color: Theme.of(context).colorScheme.onPrimaryContainer),
+            child: Icon(
+              Icons.broken_image,
+              size: 64,
+              color: Theme.of(context).colorScheme.onPrimaryContainer,
+            ),
           ),
         ),
       ),
@@ -73,10 +74,12 @@ class _CoursePageState extends ConsumerState<CoursePage> {
   SliverList _buildCourseContent(BuildContext context) {
     final learnState = ref.watch(learnProviderNotifier);
     final progress = learnState.courseProgress(widget.course.id);
-    final isEnrolled = progress?.enrollmentStatus == 'active' ||
+    final isEnrolled =
+        progress?.enrollmentStatus == 'active' ||
         progress?.enrollmentStatus == 'completed';
-    final isProgressLoading =
-        learnState.isCourseProgressLoading(widget.course.id);
+    final isProgressLoading = learnState.isCourseProgressLoading(
+      widget.course.id,
+    );
     final isProgressActive = progress != null
         ? progress.completedLessons > 0 || progress.completionPercent > 0
         : false;
@@ -143,16 +146,8 @@ class _CoursePageState extends ConsumerState<CoursePage> {
           Icons.timer_outlined,
           widget.course.getDurationOfCourse(),
         ),
-        _buildInfoChip(
-          context,
-          Icons.bar_chart_outlined,
-          widget.course.level,
-        ),
-        _buildInfoChip(
-          context,
-          Icons.category_outlined,
-          widget.course.type,
-        ),
+        _buildInfoChip(context, Icons.bar_chart_outlined, widget.course.level),
+        _buildInfoChip(context, Icons.category_outlined, widget.course.type),
       ],
     );
   }
@@ -166,9 +161,8 @@ class _CoursePageState extends ConsumerState<CoursePage> {
       ),
       label: Text(
         label,
-        style: Theme.of(context).textTheme.bodyMedium!.copyWith(
-              color: Theme.of(context).colorScheme.onSurface,
-            ),
+        style: Theme.of(context).textTheme.bodyMedium!
+            .copyWith(color: Theme.of(context).colorScheme.onSurface),
       ),
       backgroundColor: Theme.of(context).colorScheme.primaryContainer,
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -229,8 +223,9 @@ class _CoursePageState extends ConsumerState<CoursePage> {
 
   Widget _buildSectionsCard(BuildContext context) {
     return FutureBuilder<List<CourseSectionModel>>(
-      future:
-          ref.read(learnProviderNotifier).fetchCourseSections(widget.course.id),
+      future: ref
+          .read(learnProviderNotifier)
+          .fetchCourseSections(widget.course.id),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return _SectionsLoadingCard();
@@ -276,10 +271,9 @@ class _CoursePageState extends ConsumerState<CoursePage> {
                 children: [
                   FilledButton(
                     onPressed: () async {
-                      final success =
-                          await ref.read(learnProviderNotifier).retryEnroll(
-                                widget.course.id,
-                              );
+                      final success = await ref
+                          .read(learnProviderNotifier)
+                          .retryEnroll(widget.course.id);
                       if (!context.mounted) {
                         return;
                       }
@@ -324,10 +318,9 @@ class _CoursePageState extends ConsumerState<CoursePage> {
           ? null
           : () async {
               HapticFeedback.lightImpact();
-              final success =
-                  await ref.read(learnProviderNotifier).enrollInCourse(
-                        widget.course.id,
-                      );
+              final success = await ref
+                  .read(learnProviderNotifier)
+                  .enrollInCourse(widget.course.id);
               if (!context.mounted) {
                 return;
               }
@@ -406,10 +399,7 @@ class _CoursePageState extends ConsumerState<CoursePage> {
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: 8),
-            Text(
-              statusText,
-              style: Theme.of(context).textTheme.bodyMedium,
-            ),
+            Text(statusText, style: Theme.of(context).textTheme.bodyMedium),
             const SizedBox(height: 8),
             Text(
               '${progress.completedLessons}/${progress.totalLessons} lessons',
@@ -450,12 +440,11 @@ class _CoursePageState extends ConsumerState<CoursePage> {
     }
   }
 
-// ignore: unused_element
+  // ignore: unused_element
   Future<void> _handleStartLesson(int lessonId) async {
-    final success = await ref.read(learnProviderNotifier).startLesson(
-          lessonId,
-          courseId: widget.course.id,
-        );
+    final success = await ref
+        .read(learnProviderNotifier)
+        .startLesson(lessonId, courseId: widget.course.id);
     if (!mounted) {
       return;
     }
@@ -466,13 +455,15 @@ class _CoursePageState extends ConsumerState<CoursePage> {
     );
   }
 
-// ignore: unused_element
+  // ignore: unused_element
   Future<void> _handleCompleteLesson(int lessonId) async {
     final input = await _showCompleteLessonDialog(context);
     if (input == null) {
       return;
     }
-    final success = await ref.read(learnProviderNotifier).completeLesson(
+    final success = await ref
+        .read(learnProviderNotifier)
+        .completeLesson(
           lessonId,
           courseId: widget.course.id,
           timeSpentSeconds: input.timeSpentSeconds,
@@ -627,8 +618,8 @@ class LessonCard extends StatelessWidget {
                     Text(
                       'Completed',
                       style: Theme.of(context).textTheme.bodyMedium!.copyWith(
-                            color: Theme.of(context).colorScheme.primary,
-                          ),
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
                     )
                   else ...[
                     TextButton(
@@ -655,18 +646,13 @@ class _LessonCompleteInput {
   final int? timeSpentSeconds;
   final int? confidence;
 
-  const _LessonCompleteInput({
-    this.timeSpentSeconds,
-    this.confidence,
-  });
+  const _LessonCompleteInput({this.timeSpentSeconds, this.confidence});
 }
 
 class _SectionsCardContent extends StatelessWidget {
   final List<CourseSectionModel> sections;
 
-  const _SectionsCardContent({
-    required this.sections,
-  });
+  const _SectionsCardContent({required this.sections});
 
   @override
   Widget build(BuildContext context) {
@@ -679,9 +665,7 @@ class _SectionsCardContent extends StatelessWidget {
 
     return Card(
       elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -699,8 +683,10 @@ class _SectionsCardContent extends StatelessWidget {
                 ),
                 const Spacer(),
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
                   decoration: BoxDecoration(
                     color: theme.colorScheme.primary.withValues(alpha: 0.08),
                     borderRadius: BorderRadius.circular(999),
@@ -720,10 +706,7 @@ class _SectionsCardContent extends StatelessWidget {
               final index = entry.key;
               final section = entry.value;
 
-              return _SectionTile(
-                index: index + 1,
-                section: section,
-              );
+              return _SectionTile(index: index + 1, section: section);
             }),
           ],
         ),
@@ -736,10 +719,7 @@ class _SectionTile extends StatelessWidget {
   final int index;
   final CourseSectionModel section;
 
-  const _SectionTile({
-    required this.index,
-    required this.section,
-  });
+  const _SectionTile({required this.index, required this.section});
 
   @override
   Widget build(BuildContext context) {
@@ -748,9 +728,7 @@ class _SectionTile extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
-        border: Border.all(
-          color: theme.dividerColor.withValues(alpha: 0.2),
-        ),
+        border: Border.all(color: theme.dividerColor.withValues(alpha: 0.2)),
         borderRadius: BorderRadius.circular(16),
       ),
       child: Theme(
@@ -776,16 +754,18 @@ class _SectionTile extends StatelessWidget {
                       'هیچ درسی در این فصل موجود نمی باشد.',
                       style: theme.textTheme.bodyMedium,
                     ),
-                  )
+                  ),
                 ]
               : section.lessons
-                  .asMap()
-                  .entries
-                  .map((entry) => _LessonTile(
+                    .asMap()
+                    .entries
+                    .map(
+                      (entry) => _LessonTile(
                         lessonIndex: entry.key + 1,
                         lesson: entry.value,
-                      ))
-                  .toList(),
+                      ),
+                    )
+                    .toList(),
         ),
       ),
     );
@@ -796,10 +776,7 @@ class _LessonTile extends StatelessWidget {
   final int lessonIndex;
   final Lesson lesson;
 
-  const _LessonTile({
-    required this.lessonIndex,
-    required this.lesson,
-  });
+  const _LessonTile({required this.lessonIndex, required this.lesson});
 
   @override
   Widget build(BuildContext context) {
@@ -807,15 +784,18 @@ class _LessonTile extends StatelessWidget {
 
     final hasVideo = lesson.type == CourseLessonType.video;
     final hasThumb = (lesson.thumbnailUrl ?? '').trim().isNotEmpty;
-    final duration =
-        (lesson.duration ?? '').trim().isEmpty ? '—' : lesson.duration!;
+    final duration = (lesson.duration ?? '').trim().isEmpty
+        ? '—'
+        : lesson.duration!;
 
     return Container(
       width: double.infinity,
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
+        color: theme.colorScheme.surfaceContainerHighest.withValues(
+          alpha: 0.35,
+        ),
         borderRadius: BorderRadius.circular(14),
       ),
       child: Column(
@@ -833,7 +813,7 @@ class _LessonTile extends StatelessWidget {
                     ? Image.network(
                         lesson.thumbnailUrl!,
                         fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => Icon(
+                        errorBuilder: (_, _, _) => Icon(
                           Icons.play_circle_fill_rounded,
                           color: theme.colorScheme.primary,
                           size: 48,
@@ -870,7 +850,9 @@ class _LessonTile extends StatelessWidget {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.textTheme.bodySmall?.color?.withValues(alpha: 0.8),
+                    color: theme.textTheme.bodySmall?.color?.withValues(
+                      alpha: 0.8,
+                    ),
                   ),
                 ),
               Wrap(
@@ -878,19 +860,13 @@ class _LessonTile extends StatelessWidget {
                 runSpacing: 8,
                 children: [
                   if (duration.isEmpty)
-                    _MetaChip(
-                      icon: Icons.schedule_rounded,
-                      label: duration,
-                    ),
+                    _MetaChip(icon: Icons.schedule_rounded, label: duration),
                   _MetaChip(
                     icon: lesson.type.icon,
                     label: lesson.type.displayName,
                   ),
                   if (lesson.isCompleted)
-                    const _StatusChip(
-                      label: 'Completed',
-                      color: Colors.green,
-                    ),
+                    const _StatusChip(label: 'Completed', color: Colors.green),
                 ],
               ),
             ],
@@ -906,10 +882,7 @@ class _MetaChip extends StatelessWidget {
   final IconData icon;
   final String label;
 
-  const _MetaChip({
-    required this.icon,
-    required this.label,
-  });
+  const _MetaChip({required this.icon, required this.label});
 
   @override
   Widget build(BuildContext context) {
@@ -942,10 +915,7 @@ class _StatusChip extends StatelessWidget {
   final String label;
   final Color color;
 
-  const _StatusChip({
-    required this.label,
-    required this.color,
-  });
+  const _StatusChip({required this.label, required this.color});
 
   @override
   Widget build(BuildContext context) {
@@ -971,19 +941,14 @@ class _SectionsErrorCard extends StatelessWidget {
   final String message;
   final VoidCallback onRetry;
 
-  const _SectionsErrorCard({
-    required this.message,
-    required this.onRetry,
-  });
+  const _SectionsErrorCard({required this.message, required this.onRetry});
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
     return Card(
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       child: Padding(
         padding: const EdgeInsets.all(20),
         child: Column(
@@ -1027,9 +992,7 @@ class _SectionsEmptyCard extends StatelessWidget {
     final theme = Theme.of(context);
 
     return Card(
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       child: SizedBox(
         height: 180,
         child: Center(
@@ -1060,14 +1023,10 @@ class _SectionsLoadingCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       child: const SizedBox(
         height: 220,
-        child: Center(
-          child: CircularProgressIndicator(),
-        ),
+        child: Center(child: CircularProgressIndicator()),
       ),
     );
   }

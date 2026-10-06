@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+
 import 'package:jahat/config/providers/auth_state_provider.dart';
 import 'package:jahat/models/learning_course_progress.dart';
 import 'package:jahat/models/learning_overview.dart';
@@ -14,6 +15,7 @@ import 'package:jahat/widgets/cached_network_image_view.dart';
 import 'package:dio/dio.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:jahat/models/agent_event.dart';
+
 import 'dart:typed_data';
 
 // Export all modern API clients and endpoints
@@ -213,16 +215,17 @@ class ApiService {
 
   /// Constructor for ApiService.
   ApiService({required Ref ref, Dio? dio, CacheService? cacheService})
-      : _cacheService = cacheService ?? CacheService(),
-        _dio = dio ??
-            Dio(
-              BaseOptions(
-                baseUrl: baseUrl,
-                headers: defaultHeaders,
-                connectTimeout: const Duration(seconds: 30),
-                receiveTimeout: const Duration(seconds: 60),
-              ),
-            ) {
+    : _cacheService = cacheService ?? CacheService(),
+      _dio =
+          dio ??
+          Dio(
+            BaseOptions(
+              baseUrl: baseUrl,
+              headers: defaultHeaders,
+              connectTimeout: const Duration(seconds: 30),
+              receiveTimeout: const Duration(seconds: 60),
+            ),
+          ) {
     coreClient = CoreApiClient(
       customCoreDio: _dio,
       customCacheService: _cacheService,
@@ -280,21 +283,20 @@ class ApiService {
     ChatApi? customChatApi,
     GamificationApi? customGamificationApi,
     SyncApi? customSyncApi,
-  })  : _cacheService = cacheService ?? CacheService(),
-        _dio = dio ??
-            Dio(
-              BaseOptions(
-                baseUrl: baseUrl,
-                headers: defaultHeaders,
-                connectTimeout: const Duration(seconds: 30),
-                receiveTimeout: const Duration(seconds: 60),
-              ),
-            ) {
-    coreClient = customCoreClient ??
-        CoreApiClient(
-          customCoreDio: _dio,
-          customCacheService: _cacheService,
-        );
+  }) : _cacheService = cacheService ?? CacheService(),
+       _dio =
+           dio ??
+           Dio(
+             BaseOptions(
+               baseUrl: baseUrl,
+               headers: defaultHeaders,
+               connectTimeout: const Duration(seconds: 30),
+               receiveTimeout: const Duration(seconds: 60),
+             ),
+           ) {
+    coreClient =
+        customCoreClient ??
+        CoreApiClient(customCoreDio: _dio, customCacheService: _cacheService);
     auth = AuthApi(coreClient);
     users = UsersApi(coreClient);
     coursesApi = CoursesApi(coreClient);
@@ -348,8 +350,9 @@ class ApiService {
     final isFileExist = await cipher.encryptedImageExists(imagePath);
 
     if (isFileExist) {
-      final Uint8List bytes =
-          Uint8List.fromList(await cipher.loadDecryptedImage(imagePath));
+      final Uint8List bytes = Uint8List.fromList(
+        await cipher.loadDecryptedImage(imagePath),
+      );
       final metadata = await cipher.getFileMetadata(imagePath);
       final String type = metadata!['contentType'] as String? ?? 'image/jpeg';
       return CachedImageResult(bytes: bytes, contentType: type);
@@ -370,7 +373,7 @@ class ApiService {
       if (response.statusCode == 200 && response.data != null) {
         final String contentType =
             response.headers.value('content-type')?.split(';').first.trim() ??
-                'image/jpeg';
+            'image/jpeg';
 
         final Uint8List bytes = Uint8List.fromList(response.data!);
 
@@ -429,14 +432,11 @@ class ApiService {
         data: {'mobile': mobile, 'code': otp, 'otp': otp},
       );
       final handled = _handleResponse(response);
-      final token = handled['sessionToken'] ??
+      final token =
+          handled['sessionToken'] ??
           handled['token'] ??
           handled['exchange_token'];
-      return {
-        ...handled,
-        if (token != null) 'token': token,
-        if (token != null) 'sessionToken': token,
-      };
+      return {...handled, 'token': ?token, 'sessionToken': ?token};
     } on DioException catch (e) {
       throw ApiException.fromDioError(e, 'OTP verification failed');
     }
@@ -493,10 +493,7 @@ class ApiService {
     final map = _expectMap(data, 'user profile');
     if (map['user'] is Map<String, dynamic>) {
       final userObj = map['user'] as Map<String, dynamic>;
-      return {
-        ...userObj,
-        'user': userObj,
-      };
+      return {...userObj, 'user': userObj};
     }
     return map;
   }
@@ -571,10 +568,7 @@ class ApiService {
   }) async {
     final data = await _getCachedJson(
       endpoints['userAnalyticsHistory']!,
-      query: {
-        'metric': metric,
-        'range': range,
-      },
+      query: {'metric': metric, 'range': range},
       errorMessage: 'Failed to get historical analytics',
     );
     return _expectList(data, 'historical analytics');
@@ -606,8 +600,10 @@ class ApiService {
   /// Marks a specific notification as read.
   Future<void> markNotificationAsRead(dynamic notificationId) async {
     try {
-      final endpoint = endpoints['mark-notification-read']!
-          .replaceAll('{id}', notificationId.toString());
+      final endpoint = endpoints['mark-notification-read']!.replaceAll(
+        '{id}',
+        notificationId.toString(),
+      );
       try {
         await _dio.patch(endpoint);
       } catch (_) {
@@ -630,7 +626,9 @@ class ApiService {
       await _invalidateCacheEndpoint(endpoints['notifications']!);
     } on DioException catch (e) {
       throw ApiException.fromDioError(
-          e, 'Failed to mark all notifications as read');
+        e,
+        'Failed to mark all notifications as read',
+      );
     }
   }
 
@@ -896,8 +894,12 @@ class ApiService {
 
   Future<List<dynamic>> getCourseSections(int courseId) async {
     try {
-      final response = await _dio.get(endpoints['course_sections']!
-          .replaceAll('{courseId}', courseId.toString()));
+      final response = await _dio.get(
+        endpoints['course_sections']!.replaceAll(
+          '{courseId}',
+          courseId.toString(),
+        ),
+      );
       return response.data;
     } on DioException catch (e) {
       throw ApiException.fromDioError(e, 'Failed to get courses');
@@ -906,15 +908,21 @@ class ApiService {
 
   /// Reads cached courses list if available.
   Future<List<dynamic>?> getCachedCourseSection(int courseId) async {
-    return _getCachedListForEndpoint(endpoints['course_sections']!
-        .replaceAll('{courseId}', courseId.toString()));
+    return _getCachedListForEndpoint(
+      endpoints['course_sections']!.replaceAll(
+        '{courseId}',
+        courseId.toString(),
+      ),
+    );
   }
 
   /// Fetches courses from network and refreshes cache.
   Future<List<dynamic>> refreshCourseSections(int courseId) async {
     return _refreshListForEndpoint(
-      endpoints['course_sections']!
-          .replaceAll('{courseId}', courseId.toString()),
+      endpoints['course_sections']!.replaceAll(
+        '{courseId}',
+        courseId.toString(),
+      ),
       errorMessage: 'Failed to get courses',
     );
   }
@@ -945,8 +953,10 @@ class ApiService {
 
   /// Persists a successful enrollment in local sqlite-backed cache.
   Future<void> persistEnrollmentInCache(int courseId) async {
-    final endpoint = endpoints['learningCourseProgress']!
-        .replaceAll('{courseId}', courseId.toString());
+    final endpoint = endpoints['learningCourseProgress']!.replaceAll(
+      '{courseId}',
+      courseId.toString(),
+    );
     final userId = await _cacheService.resolveUserId();
     final cacheKey = CacheService.buildCacheKey(
       method: 'GET',
@@ -965,11 +975,7 @@ class ApiService {
         'completionPercent': 0,
         'completedLessons': 0,
         'totalLessons': 0,
-        'quizStats': {
-          'attempted': 0,
-          'averageScore': 0,
-          'bestScore': 0,
-        },
+        'quizStats': {'attempted': 0, 'averageScore': 0, 'bestScore': 0},
         'updatedAt': DateTime.now().toIso8601String(),
       },
       userId: userId,
@@ -994,22 +1000,24 @@ class ApiService {
 
   /// Fetches the learning progress for a course.
   Future<LearningCourseProgress> getCourseProgress(int courseId) async {
-    final endpoint = endpoints['learningCourseProgress']!
-        .replaceAll('{courseId}', courseId.toString());
+    final endpoint = endpoints['learningCourseProgress']!.replaceAll(
+      '{courseId}',
+      courseId.toString(),
+    );
     final data = await _getCachedJson(
       endpoint,
       errorMessage: 'Failed to load course progress',
     );
-    return LearningCourseProgress.fromJson(
-      _expectMap(data, 'course progress'),
-    );
+    return LearningCourseProgress.fromJson(_expectMap(data, 'course progress'));
   }
 
   /// Marks a lesson as started.
   Future<LessonActionResponse> startLesson(int lessonId) async {
     try {
-      final endpoint = endpoints['learningLessonStart']!
-          .replaceAll('{lessonId}', lessonId.toString());
+      final endpoint = endpoints['learningLessonStart']!.replaceAll(
+        '{lessonId}',
+        lessonId.toString(),
+      );
       final response = await _dio.post(endpoint);
       final result = LessonActionResponse.fromJson(
         _handleResponse(response),
@@ -1030,8 +1038,10 @@ class ApiService {
     int? confidence,
   }) async {
     try {
-      final endpoint = endpoints['learningLessonComplete']!
-          .replaceAll('{lessonId}', lessonId.toString());
+      final endpoint = endpoints['learningLessonComplete']!.replaceAll(
+        '{lessonId}',
+        lessonId.toString(),
+      );
       final payload = <String, dynamic>{};
       if (timeSpentSeconds != null) {
         payload['timeSpentSeconds'] = timeSpentSeconds;
@@ -1058,8 +1068,10 @@ class ApiService {
   /// Starts a quiz attempt.
   Future<QuizAttempt> startQuizAttempt(int quizId) async {
     try {
-      final endpoint = endpoints['learningQuizAttempts']!
-          .replaceAll('{quizId}', quizId.toString());
+      final endpoint = endpoints['learningQuizAttempts']!.replaceAll(
+        '{quizId}',
+        quizId.toString(),
+      );
       final response = await _dio.post(endpoint, data: {'action': 'start'});
       final result = QuizAttempt.fromJson(_handleResponse(response));
       await _invalidateCachePrefix(_learningQuizzesPrefix);
@@ -1077,8 +1089,10 @@ class ApiService {
     List<QuizAnswerInput> answers,
   ) async {
     try {
-      final endpoint = endpoints['learningQuizAttempts']!
-          .replaceAll('{quizId}', quizId.toString());
+      final endpoint = endpoints['learningQuizAttempts']!.replaceAll(
+        '{quizId}',
+        quizId.toString(),
+      );
       final response = await _dio.post(
         endpoint,
         data: {
@@ -1098,8 +1112,10 @@ class ApiService {
 
   /// Fetches the latest quiz attempt.
   Future<QuizAttempt?> getLatestQuizAttempt(int quizId) async {
-    final endpoint = endpoints['learningLatestQuizAttempt']!
-        .replaceAll('{quizId}', quizId.toString());
+    final endpoint = endpoints['learningLatestQuizAttempt']!.replaceAll(
+      '{quizId}',
+      quizId.toString(),
+    );
     final data = await _getCachedJson(
       endpoint,
       errorMessage: 'Failed to load latest quiz attempt',
@@ -1194,10 +1210,7 @@ class ApiService {
   }) async {
     final data = await _getCachedJson(
       endpoints['aiChatIndex']!,
-      query: {
-        'page': page,
-        'limit': limit,
-      },
+      query: {'page': page, 'limit': limit},
       errorMessage: 'Failed to fetch chat sessions',
     );
     return _expectMap(data, 'chat sessions');
@@ -1266,8 +1279,9 @@ class ApiService {
   /// Deletes a chat session.
   Future<bool> deleteAiChat(String sessionUid) async {
     try {
-      final response =
-          await _dio.delete('${endpoints['aiChatDelete']}$sessionUid');
+      final response = await _dio.delete(
+        '${endpoints['aiChatDelete']}$sessionUid',
+      );
       if (response.statusCode == 204) {
         await _invalidateCachePrefix(endpoints['aiChatIndex']!);
         return true;
@@ -1297,10 +1311,7 @@ class ApiService {
     int? historyLimit,
   }) async {
     try {
-      final payload = <String, dynamic>{
-        'mode': 'text',
-        'messages': messages,
-      };
+      final payload = <String, dynamic>{'mode': 'text', 'messages': messages};
       if (presetId != null) {
         payload['presetId'] = presetId;
       }
@@ -1338,11 +1349,7 @@ class ApiService {
     try {
       final response = await _dio.post(
         endpoints['aiConversation']!,
-        data: {
-          'mode': 'json',
-          'messages': messages,
-          'schema': schema,
-        },
+        data: {'mode': 'json', 'messages': messages, 'schema': schema},
       );
       return _handleResponse(response);
     } on DioException catch (e) {
@@ -1356,10 +1363,7 @@ class ApiService {
     String? toolsAllowedPresetId,
   }) async {
     try {
-      final payload = <String, dynamic>{
-        'tool_use': true,
-        'messages': messages,
-      };
+      final payload = <String, dynamic>{'tool_use': true, 'messages': messages};
       if (toolsAllowedPresetId != null) {
         payload['toolsAllowedPresetId'] = toolsAllowedPresetId;
       }
@@ -1442,7 +1446,7 @@ class ApiService {
       );
       final formData = FormData.fromMap({
         'audio': multipartFile,
-        if (language != null) 'language': language,
+        'language': ?language,
       });
       final response = await _dio.post(
         endpoints['aiAudioTranscribe']!,
@@ -1494,10 +1498,7 @@ class ApiService {
         data: payload,
         options: Options(
           responseType: ResponseType.stream,
-          headers: {
-            'Accept': 'text/event-stream',
-            'Cache-Control': 'no-cache',
-          },
+          headers: {'Accept': 'text/event-stream', 'Cache-Control': 'no-cache'},
         ),
       );
 
@@ -1507,8 +1508,9 @@ class ApiService {
       // Buffer to handle split chunks
       String buffer = '';
 
-      await for (final chunk
-          in stream.cast<List<int>>().transform(utf8.decoder)) {
+      await for (final chunk in stream.cast<List<int>>().transform(
+        utf8.decoder,
+      )) {
         buffer += chunk;
 
         // Process complete SSE blocks (terminated by double newline)
@@ -1542,16 +1544,15 @@ class ApiService {
     String? sessionId,
     int? historyPage,
     int? historyLimit,
-  }) =>
-      sendAiTextStream(
-        messages,
-        presetId: presetId,
-        provider: provider,
-        model: model,
-        sessionId: sessionId,
-        historyPage: historyPage,
-        historyLimit: historyLimit,
-      );
+  }) => sendAiTextStream(
+    messages,
+    presetId: presetId,
+    provider: provider,
+    model: model,
+    sessionId: sessionId,
+    historyPage: historyPage,
+    historyLimit: historyLimit,
+  );
 
   Stream<AgentEvent> _parseSseBlock(String block) async* {
     final lines = block.split('\n');
@@ -1709,10 +1710,7 @@ class ApiService {
     String endpoint, {
     required String errorMessage,
   }) async {
-    final data = await _fetchJson(
-      endpoint,
-      errorMessage: errorMessage,
-    );
+    final data = await _fetchJson(endpoint, errorMessage: errorMessage);
     final list = _expectList(data, endpoint);
 
     final userId = await AuthService.getCurrentUserId();
@@ -1773,10 +1771,7 @@ class ApiService {
     required String errorMessage,
   }) async {
     try {
-      final response = await _dio.get(
-        endpoint,
-        queryParameters: query,
-      );
+      final response = await _dio.get(endpoint, queryParameters: query);
       return _handleResponseDynamic(response);
     } on DioException catch (e) {
       throw ApiException.fromDioError(e, errorMessage);
@@ -1813,9 +1808,11 @@ class ApiService {
     }();
 
     _cacheRefreshes[cacheKey] = refresh;
-    unawaited(refresh.whenComplete(() {
-      _cacheRefreshes.remove(cacheKey);
-    }));
+    unawaited(
+      refresh.whenComplete(() {
+        _cacheRefreshes.remove(cacheKey);
+      }),
+    );
   }
 
   Future<void> _invalidateCacheEndpoint(String endpoint) async {
@@ -1991,15 +1988,15 @@ class ApiException implements Exception {
       case DioExceptionType.badResponse:
         statusCode = dioError.response?.statusCode;
         responseBody = dioError.response?.data;
-        message = _getErrorMessageFromResponse(responseBody) ??
+        message =
+            _getErrorMessageFromResponse(responseBody) ??
             'Request failed with status code: $statusCode';
         break;
       case DioExceptionType.cancel:
         message = 'Request was cancelled.';
         break;
       case DioExceptionType.connectionError:
-        message =
-            'Failed to connect to the server. Please check your internet connection or try again later.';
+        message = 'Failed to connect to the server. Please check your internet connection or try again later.';
         break;
       case DioExceptionType.unknown:
       default:

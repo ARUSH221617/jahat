@@ -13,19 +13,9 @@ import 'package:jahat/services/logger/logger.dart';
 import 'package:flutter/foundation.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
-enum LessonProgressStatus {
-  notStarted,
-  inProgress,
-  completed,
-}
+enum LessonProgressStatus { notStarted, inProgress, completed }
 
-enum EnrollFlowState {
-  idle,
-  creatingOrder,
-  paying,
-  success,
-  failure,
-}
+enum EnrollFlowState { idle, creatingOrder, paying, success, failure }
 
 class EnrollFailureContext {
   final String message;
@@ -73,7 +63,7 @@ class LearnProvider extends ChangeNotifier {
   LearningOverview? get overview => _overview;
 
   LearnProvider(this._apiService, {DatabaseService? databaseService})
-      : _databaseService = databaseService ?? DatabaseService() {
+    : _databaseService = databaseService ?? DatabaseService() {
     refreshData();
   }
 
@@ -135,8 +125,9 @@ class LearnProvider extends ChangeNotifier {
     try {
       final cachedExams = await _apiService.getCachedExams();
       if (cachedExams != null) {
-        _exams =
-            cachedExams.map((json) => ExamApiModel.fromJson(json)).toList();
+        _exams = cachedExams
+            .map((json) => ExamApiModel.fromJson(json))
+            .toList();
         hadCache = true;
       }
     } catch (_) {
@@ -146,8 +137,9 @@ class LearnProvider extends ChangeNotifier {
     try {
       final cachedQuizzes = await _apiService.getCachedQuizzes();
       if (cachedQuizzes != null) {
-        _quizzes =
-            cachedQuizzes.map((json) => QuizApiModel.fromJson(json)).toList();
+        _quizzes = cachedQuizzes
+            .map((json) => QuizApiModel.fromJson(json))
+            .toList();
         hadCache = true;
       }
     } catch (_) {
@@ -200,7 +192,9 @@ class LearnProvider extends ChangeNotifier {
     } catch (e, stack) {
       _error = e.toString();
       AppLogger.reportError(
-          '[LearnProvider] Error fetching course progress', stack);
+        '[LearnProvider] Error fetching course progress',
+        stack,
+      );
     } finally {
       _loadingCourseProgress.remove(courseId);
       notifyListeners();
@@ -212,7 +206,8 @@ class LearnProvider extends ChangeNotifier {
       return false;
     }
 
-    final idempotencyKey = _idempotencyKeyByCourseId[courseId] ??
+    final idempotencyKey =
+        _idempotencyKeyByCourseId[courseId] ??
         'course-$courseId-${DateTime.now().millisecondsSinceEpoch}';
     _idempotencyKeyByCourseId[courseId] = idempotencyKey;
     _enrollFailureByCourseId.remove(courseId);
@@ -299,10 +294,7 @@ class LearnProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<bool> startLesson(
-    int lessonId, {
-    required int courseId,
-  }) async {
+  Future<bool> startLesson(int lessonId, {required int courseId}) async {
     final previousStatus =
         _lessonStatusById[lessonId] ?? LessonProgressStatus.notStarted;
     _lessonStatusById[lessonId] = LessonProgressStatus.inProgress;
@@ -360,7 +352,9 @@ class LearnProvider extends ChangeNotifier {
     } catch (e, stack) {
       _error = e.toString();
       AppLogger.reportError(
-          '[LearnProvider] Error loading latest quiz attempt', stack);
+        '[LearnProvider] Error loading latest quiz attempt',
+        stack,
+      );
     } finally {
       notifyListeners();
     }
@@ -376,7 +370,9 @@ class LearnProvider extends ChangeNotifier {
     } catch (e, stack) {
       _error = e.toString();
       AppLogger.reportError(
-          '[LearnProvider] Error starting quiz attempt', stack);
+        '[LearnProvider] Error starting quiz attempt',
+        stack,
+      );
       notifyListeners();
       return null;
     }
@@ -400,7 +396,9 @@ class LearnProvider extends ChangeNotifier {
     } catch (e, stack) {
       _error = e.toString();
       AppLogger.reportError(
-          '[LearnProvider] Error submitting quiz attempt', stack);
+        '[LearnProvider] Error submitting quiz attempt',
+        stack,
+      );
       notifyListeners();
       return null;
     }
@@ -466,7 +464,7 @@ class LearnProvider extends ChangeNotifier {
       orderId: orderId,
       userId: userId,
       cartItems: jsonEncode([
-        {'type': 'course', 'course_id': courseId}
+        {'type': 'course', 'course_id': courseId},
       ]),
       shippingInfo: '{}',
       paymentMethod: response['payment_method']?.toString() ?? 'online',
@@ -486,8 +484,9 @@ class LearnProvider extends ChangeNotifier {
 
   Future<List<CourseSectionModel>> fetchCourseSections(int courseId) async {
     try {
-      final cachedCourseSection =
-          await _apiService.getCachedCourseSection(courseId);
+      final cachedCourseSection = await _apiService.getCachedCourseSection(
+        courseId,
+      );
       if (cachedCourseSection != null) {
         return cachedCourseSection
             .map((json) => CourseSectionModel.fromJson(json))
@@ -498,7 +497,9 @@ class LearnProvider extends ChangeNotifier {
     }
 
     final data = await _apiService.refreshCourseSections(courseId);
-    return data.map((json) => CourseSectionModel.fromJson(json['sections'])).toList();
+    return data
+        .map((json) => CourseSectionModel.fromJson(json['sections']))
+        .toList();
   }
 }
 

@@ -39,44 +39,41 @@ class _ExamResultPageState extends ConsumerState<ExamResultPage> {
       body: state.isLoadingResult
           ? const Center(child: CircularProgressIndicator())
           : state.error != null && result == null
-              ? Center(child: Text(state.error!))
-              : result == null
-                  ? const Center(child: Text('No result available.'))
-                  : ListView(
-                      padding: const EdgeInsets.all(16),
-                      children: [
-                        Text(
-                          result.examTitle,
-                          style: Theme.of(context).textTheme.headlineSmall,
-                        ),
-                        const SizedBox(height: 8),
-                        Text('Score: ${result.score}/${result.totalScore}'),
-                        Text('Graded at: ${result.gradedAt.toLocal()}'),
-                        const SizedBox(height: 16),
-                        const Text(
-                          'Per-question feedback',
-                          style: TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                        const SizedBox(height: 8),
-                        ...result.feedback.map(
-                          (item) => Card(
-                            child: ListTile(
-                              title: Text(item.questionText),
-                              subtitle: Text(
-                                'Your answer: ${item.userAnswer}\nCorrect answer: ${item.correctAnswer}',
-                              ),
-                              trailing: Icon(
-                                item.isCorrect
-                                    ? Icons.check_circle
-                                    : Icons.cancel,
-                                color:
-                                    item.isCorrect ? Colors.green : Colors.red,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
+          ? Center(child: Text(state.error!))
+          : result == null
+          ? const Center(child: Text('No result available.'))
+          : ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                Text(
+                  result.examTitle,
+                  style: Theme.of(context).textTheme.headlineSmall,
+                ),
+                const SizedBox(height: 8),
+                Text('Score: ${result.score}/${result.totalScore}'),
+                Text('Graded at: ${result.gradedAt.toLocal()}'),
+                const SizedBox(height: 16),
+                const Text(
+                  'Per-question feedback',
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 8),
+                ...result.feedback.map(
+                  (item) => Card(
+                    child: ListTile(
+                      title: Text(item.questionText),
+                      subtitle: Text(
+                        'Your answer: ${item.userAnswer}\nCorrect answer: ${item.correctAnswer}',
+                      ),
+                      trailing: Icon(
+                        item.isCorrect ? Icons.check_circle : Icons.cancel,
+                        color: item.isCorrect ? Colors.green : Colors.red,
+                      ),
                     ),
+                  ),
+                ),
+              ],
+            ),
     );
   }
 }

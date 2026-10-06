@@ -54,7 +54,7 @@ void useDeepLinking(
       appLinks.value = links;
 
       // Check for initial link from native platform
-      final initialUri = await links.getInitialAppLink();
+      final initialUri = await links.getInitialLink();
       if (initialUri != null) {
         AppLogger.log.d('AppLinks initial URI: $initialUri');
         if (context.mounted) await handleUri(initialUri, router, ref, context);

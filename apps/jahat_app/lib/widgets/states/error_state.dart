@@ -28,19 +28,23 @@ class ErrorState extends StatelessWidget {
         padding: const EdgeInsets.all(AppDimensions.space12),
         margin: const EdgeInsets.all(AppDimensions.space8),
         decoration: BoxDecoration(
-          color: (isDark ? JahatColors.destructiveDark : JahatColors.destructive)
-              .withValues(alpha: 0.1),
+          color:
+              (isDark ? JahatColors.destructiveDark : JahatColors.destructive)
+                  .withValues(alpha: 0.1),
           borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
           border: Border.all(
-            color: (isDark ? JahatColors.destructiveDark : JahatColors.destructive)
-                .withValues(alpha: 0.3),
+            color:
+                (isDark ? JahatColors.destructiveDark : JahatColors.destructive)
+                    .withValues(alpha: 0.3),
           ),
         ),
         child: Row(
           children: [
             Icon(
               Icons.warning_amber_rounded,
-              color: isDark ? JahatColors.destructiveDark : JahatColors.destructive,
+              color: isDark
+                  ? JahatColors.destructiveDark
+                  : JahatColors.destructive,
               size: 20,
             ),
             const SizedBox(width: AppDimensions.space8),
@@ -50,7 +54,9 @@ class ErrorState extends StatelessWidget {
                 style: TextStyle(
                   fontFamily: 'IRANSans',
                   fontSize: 13,
-                  color: isDark ? JahatColors.foregroundDark : JahatColors.foreground,
+                  color: isDark
+                      ? JahatColors.foregroundDark
+                      : JahatColors.foreground,
                 ),
               ),
             ),
@@ -78,14 +84,19 @@ class ErrorState extends StatelessWidget {
               width: 80,
               height: 80,
               decoration: BoxDecoration(
-                color: (isDark ? JahatColors.destructiveDark : JahatColors.destructive)
-                    .withValues(alpha: 0.12),
+                color:
+                    (isDark
+                            ? JahatColors.destructiveDark
+                            : JahatColors.destructive)
+                        .withValues(alpha: 0.12),
                 shape: BoxShape.circle,
               ),
               child: Icon(
                 Icons.wifi_off_rounded,
                 size: 40,
-                color: isDark ? JahatColors.destructiveDark : JahatColors.destructive,
+                color: isDark
+                    ? JahatColors.destructiveDark
+                    : JahatColors.destructive,
               ),
             ),
             const SizedBox(height: AppDimensions.space20),
@@ -96,8 +107,11 @@ class ErrorState extends StatelessWidget {
                 fontFamily: 'IRANYekan',
                 fontWeight: FontWeight.bold,
                 fontSize: 16,
-                color: moodTheme?.onSurface ??
-                    (isDark ? JahatColors.foregroundDark : JahatColors.foreground),
+                color:
+                    moodTheme?.onSurface ??
+                    (isDark
+                        ? JahatColors.foregroundDark
+                        : JahatColors.foreground),
               ),
             ),
             if (onRetry != null) ...[

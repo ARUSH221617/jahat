@@ -22,11 +22,7 @@ class UsersApi {
   }) async {
     final response = await _client.patch(
       ApiEndpoints.usersMe,
-      data: {
-        if (name != null) 'name': name,
-        if (avatar != null) 'avatar': avatar,
-        if (gradeId != null) 'gradeId': gradeId,
-      },
+      data: {'name': ?name, 'avatar': ?avatar, 'gradeId': ?gradeId},
     );
     return response as Map<String, dynamic>;
   }

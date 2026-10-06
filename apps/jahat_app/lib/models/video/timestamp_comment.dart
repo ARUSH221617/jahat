@@ -89,7 +89,8 @@ class TimestampComment {
     } else if (json['timestampSec'] is num) {
       tsSec = (json['timestampSec'] as num).toInt();
     } else if (json['content'] is String) {
-      final match = RegExp(r'زمان\s*\[(\d{1,2}):(\d{2})\]').firstMatch(json['content'] as String);
+      final match = RegExp(r'زمان\s*\[(\d{1,2}):(\d{2})\]')
+          .firstMatch(json['content'] as String);
       if (match != null) {
         final m = int.tryParse(match.group(1) ?? '0') ?? 0;
         final s = int.tryParse(match.group(2) ?? '0') ?? 0;
@@ -97,25 +98,37 @@ class TimestampComment {
       }
     }
 
-    final userObj = json['user'] is Map<String, dynamic> ? json['user'] as Map<String, dynamic> : null;
+    final userObj = json['user'] is Map<String, dynamic>
+        ? json['user'] as Map<String, dynamic>
+        : null;
 
     return TimestampComment(
       id: json['id']?.toString() ?? '',
-      lessonId: json['lessonId']?.toString() ?? json['targetId']?.toString() ?? '',
+      lessonId:
+          json['lessonId']?.toString() ?? json['targetId']?.toString() ?? '',
       userId: json['userId']?.toString() ?? userObj?['id']?.toString() ?? '',
-      userName: json['userName']?.toString() ?? userObj?['name']?.toString() ?? 'دانش‌آموز',
-      userAvatar: json['userAvatar']?.toString() ?? userObj?['avatar']?.toString(),
+      userName:
+          json['userName']?.toString() ??
+          userObj?['name']?.toString() ??
+          'دانش‌آموز',
+      userAvatar:
+          json['userAvatar']?.toString() ?? userObj?['avatar']?.toString(),
       timestampSeconds: tsSec,
       content: json['content']?.toString() ?? '',
       createdAt: json['createdAt'] != null
           ? DateTime.tryParse(json['createdAt'].toString()) ?? DateTime.now()
           : DateTime.now(),
-      isInstructor: json['isInstructor'] == true || userObj?['role'] == 'INSTRUCTOR',
+      isInstructor:
+          json['isInstructor'] == true || userObj?['role'] == 'INSTRUCTOR',
       isQuestion: json['isQuestion'] ?? true,
       isResolved: json['isResolved'] == true,
       replyToId: json['replyToId']?.toString() ?? json['parentId']?.toString(),
-      replyText: json['replyText']?.toString() ?? json['instructorReply']?.toString() ?? json['reply']?.toString(),
-      repliedByName: json['repliedByName']?.toString() ?? json['replyAuthor']?.toString(),
+      replyText:
+          json['replyText']?.toString() ??
+          json['instructorReply']?.toString() ??
+          json['reply']?.toString(),
+      repliedByName:
+          json['repliedByName']?.toString() ?? json['replyAuthor']?.toString(),
     );
   }
 

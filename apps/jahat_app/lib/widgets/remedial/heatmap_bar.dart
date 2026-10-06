@@ -44,12 +44,11 @@ class HeatmapBar extends StatelessWidget {
                 child: Container(
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
-                      colors: [
-                        barColor.withValues(alpha: 0.8),
-                        barColor,
-                      ],
+                      colors: [barColor.withValues(alpha: 0.8), barColor],
                     ),
-                    borderRadius: BorderRadius.circular(AppDimensions.radiusPill),
+                    borderRadius: BorderRadius.circular(
+                      AppDimensions.radiusPill,
+                    ),
                     boxShadow: [
                       BoxShadow(
                         color: barColor.withValues(alpha: 0.35),

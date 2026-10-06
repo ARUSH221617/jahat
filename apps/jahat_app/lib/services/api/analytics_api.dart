@@ -1,4 +1,5 @@
 import 'package:jahat/models/gamification/gamification_model.dart';
+
 import 'api_endpoints.dart';
 import 'core_api_client.dart';
 
@@ -34,8 +35,9 @@ class AnalyticsApi {
   /// Retrieves student dashboard KPIs, XP, daily streak, and gamification summary.
   Future<GamificationSummary> getDashboardAnalytics() async {
     final response = await _client.get(ApiEndpoints.analyticsDashboard);
-    final data =
-        response is Map<String, dynamic> ? response : <String, dynamic>{};
+    final data = response is Map<String, dynamic>
+        ? response
+        : <String, dynamic>{};
     return GamificationSummary.fromJson(data);
   }
 }

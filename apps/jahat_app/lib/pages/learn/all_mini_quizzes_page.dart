@@ -48,9 +48,8 @@ class _AllMiniQuizzesPageState extends ConsumerState<AllMiniQuizzesPage> {
             ? _buildSearchBar()
             : Text(
                 'همه کوئیزهای کوچک',
-                style: Theme.of(
-                  context,
-                ).textTheme.titleLarge!.copyWith(fontFamily: 'IRANYekan'),
+                style: Theme.of(context).textTheme.titleLarge!
+                    .copyWith(fontFamily: 'IRANYekan'),
               ),
         backgroundColor: Theme.of(context).colorScheme.surface,
         elevation: 0,
@@ -94,9 +93,8 @@ class _AllMiniQuizzesPageState extends ConsumerState<AllMiniQuizzesPage> {
       controller: _searchController,
       decoration: InputDecoration(
         hintText: 'جستجوی کوئیزها...',
-        hintStyle: Theme.of(context).textTheme.bodyMedium!.copyWith(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
+        hintStyle: Theme.of(context).textTheme.bodyMedium!
+            .copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
         prefixIcon: Icon(
           Icons.search,
           color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -114,9 +112,8 @@ class _AllMiniQuizzesPageState extends ConsumerState<AllMiniQuizzesPage> {
         filled: true,
         fillColor: Theme.of(context).colorScheme.surfaceContainer,
       ),
-      style: Theme.of(context).textTheme.bodyLarge!.copyWith(
-            color: Theme.of(context).colorScheme.onSurface,
-          ),
+      style: Theme.of(context).textTheme.bodyLarge!
+          .copyWith(color: Theme.of(context).colorScheme.onSurface),
       onChanged: (value) {
         setState(() {});
       },
@@ -161,9 +158,8 @@ class _AllMiniQuizzesPageState extends ConsumerState<AllMiniQuizzesPage> {
                 children: [
                   Text(
                     quiz.title,
-                    style: Theme.of(
-                      context,
-                    ).textTheme.titleMedium!.copyWith(fontFamily: 'IRANSans'),
+                    style: Theme.of(context).textTheme.titleMedium!
+                        .copyWith(fontFamily: 'IRANSans'),
                   ),
                   const SizedBox(height: 8),
                   Row(
@@ -174,10 +170,7 @@ class _AllMiniQuizzesPageState extends ConsumerState<AllMiniQuizzesPage> {
                         color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                       const SizedBox(width: 4),
-                      Text(
-                        '-',
-                        style: Theme.of(context).textTheme.bodyMedium,
-                      ),
+                      Text('-', style: Theme.of(context).textTheme.bodyMedium),
                       const SizedBox(width: 16),
                       Icon(
                         Icons.timer,
@@ -185,10 +178,7 @@ class _AllMiniQuizzesPageState extends ConsumerState<AllMiniQuizzesPage> {
                         color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                       const SizedBox(width: 4),
-                      Text(
-                        '-',
-                        style: Theme.of(context).textTheme.bodyMedium,
-                      ),
+                      Text('-', style: Theme.of(context).textTheme.bodyMedium),
                     ],
                   ),
                   if (quiz.description != null &&
@@ -199,9 +189,8 @@ class _AllMiniQuizzesPageState extends ConsumerState<AllMiniQuizzesPage> {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.bodyMedium!.copyWith(
-                            color:
-                                Theme.of(context).colorScheme.onSurfaceVariant,
-                          ),
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
                     ),
                   ],
                 ],

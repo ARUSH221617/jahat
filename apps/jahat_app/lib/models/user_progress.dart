@@ -7,14 +7,12 @@ class UserProgress {
   final double score;
 
   /// Creates a [UserProgress].
-  const UserProgress({
-    required this.timestamp,
-    required this.score,
-  });
+  const UserProgress({required this.timestamp, required this.score});
 
   /// Creates a [UserProgress] from a JSON object.
   factory UserProgress.fromJson(Map<String, dynamic> json) {
-    final rawTimestamp = json['timestamp'] ??
+    final rawTimestamp =
+        json['timestamp'] ??
         json['date'] ??
         json['created_at'] ??
         json['at'] ??

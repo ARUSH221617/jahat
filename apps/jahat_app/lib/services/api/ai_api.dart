@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'package:jahat/models/ai/remedial_model.dart';
+
 import 'api_endpoints.dart';
 import 'core_api_client.dart';
 
@@ -23,8 +25,8 @@ class AiApi {
         ApiEndpoints.aiChatStream,
         data: {
           'messages': messages,
-          if (courseId != null) 'courseId': courseId,
-          if (lessonId != null) 'lessonId': lessonId,
+          'courseId': ?courseId,
+          'lessonId': ?lessonId,
         },
         options: Options(
           responseType: ResponseType.stream,
@@ -87,8 +89,8 @@ class AiApi {
         'topic': topic,
         'difficulty': difficulty,
         'count': count,
-        if (courseId != null) 'courseId': courseId,
-        if (lessonId != null) 'lessonId': lessonId,
+        'courseId': ?courseId,
+        'lessonId': ?lessonId,
       },
       isAiService: true,
     );
@@ -105,14 +107,12 @@ class AiApi {
   }) async {
     final response = await _client.post(
       ApiEndpoints.aiExamAnalyze,
-      data: {
-        'submissionId': submissionId,
-        'answers': questionsAndAnswers,
-      },
+      data: {'submissionId': submissionId, 'answers': questionsAndAnswers},
       isAiService: true,
     );
-    final data =
-        response is Map<String, dynamic> ? response : <String, dynamic>{};
+    final data = response is Map<String, dynamic>
+        ? response
+        : <String, dynamic>{};
     final reportData = data['data'] is Map<String, dynamic>
         ? data['data'] as Map<String, dynamic>
         : data;

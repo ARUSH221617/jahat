@@ -21,10 +21,10 @@ void main() {
                 data: {
                   'masteryLevel': 0.82,
                   'weaknessHeatmap': [
-                    {'topicId': 'top_1', 'weaknessScore': 0.65}
+                    {'topicId': 'top_1', 'weaknessScore': 0.65},
                   ],
                   'activeInterventions': [
-                    {'id': 'int_1', 'type': 'VIDEO_REVIEW'}
+                    {'id': 'int_1', 'type': 'VIDEO_REVIEW'},
                   ],
                 },
               ),
@@ -42,13 +42,13 @@ void main() {
       expect(recordedOptions?.path, equals(ApiEndpoints.remedialDashboard));
       expect(result['masteryLevel'], equals(0.82));
       expect(result['weaknessHeatmap'], isList);
-      expect((result['weaknessHeatmap'] as List).first['topicId'],
-          equals('top_1'));
+      expect(
+        (result['weaknessHeatmap'] as List).first['topicId'],
+        equals('top_1'),
+      );
     });
 
-    test(
-        'requestReassessment dispatches POST to /api/v1/remedial/reassess with payload',
-        () async {
+    test('requestReassessment dispatches POST to /api/v1/remedial/reassess with payload', () async {
       RequestOptions? recordedOptions;
       final dio = Dio(BaseOptions(baseUrl: ApiEndpoints.coreBaseUrl));
       dio.interceptors.add(
@@ -81,8 +81,10 @@ void main() {
       expect(recordedOptions?.method, equals('POST'));
       expect(recordedOptions?.path, equals(ApiEndpoints.remedialReassess));
       expect(recordedOptions?.data['conceptId'], equals('concept_calculus_01'));
-      expect(recordedOptions?.data['targetConcept'],
-          equals('integration_by_parts'));
+      expect(
+        recordedOptions?.data['targetConcept'],
+        equals('integration_by_parts'),
+      );
       expect(result['reassessmentId'], equals('reassess_99'));
       expect(result['status'], equals('SCHEDULED'));
     });
@@ -90,200 +92,214 @@ void main() {
 
   group('ChatApi Unit Tests', () {
     test(
-        'getRooms dispatches GET to /api/v1/chat/rooms and parses List<ChatRoom>',
-        () async {
-      RequestOptions? recordedOptions;
-      final dio = Dio(BaseOptions(baseUrl: ApiEndpoints.coreBaseUrl));
-      dio.interceptors.add(
-        InterceptorsWrapper(
-          onRequest: (options, handler) {
-            recordedOptions = options;
-            handler.resolve(
-              Response(
-                requestOptions: options,
-                statusCode: 200,
-                data: {
-                  'rooms': [
-                    {
-                      'id': 'room_math_101',
-                      'title': 'گفتگوی کلاس ریاضی',
-                      'type': 'GROUP',
-                      'unreadCount': 4,
-                      'updatedAt': '2026-03-30T10:00:00Z',
-                    },
-                    {
-                      'id': 'room_support_01',
-                      'title': 'پشتیبانی دوره',
-                      'type': 'DIRECT',
-                      'unreadCount': 0,
-                      'updatedAt': '2026-03-30T11:00:00Z',
-                    }
-                  ]
-                },
-              ),
-            );
-          },
-        ),
-      );
+      'getRooms dispatches GET to /api/v1/chat/rooms and parses List<ChatRoom>',
+      () async {
+        RequestOptions? recordedOptions;
+        final dio = Dio(BaseOptions(baseUrl: ApiEndpoints.coreBaseUrl));
+        dio.interceptors.add(
+          InterceptorsWrapper(
+            onRequest: (options, handler) {
+              recordedOptions = options;
+              handler.resolve(
+                Response(
+                  requestOptions: options,
+                  statusCode: 200,
+                  data: {
+                    'rooms': [
+                      {
+                        'id': 'room_math_101',
+                        'title': 'گفتگوی کلاس ریاضی',
+                        'type': 'GROUP',
+                        'unreadCount': 4,
+                        'updatedAt': '2026-03-30T10:00:00Z',
+                      },
+                      {
+                        'id': 'room_support_01',
+                        'title': 'پشتیبانی دوره',
+                        'type': 'DIRECT',
+                        'unreadCount': 0,
+                        'updatedAt': '2026-03-30T11:00:00Z',
+                      },
+                    ],
+                  },
+                ),
+              );
+            },
+          ),
+        );
 
-      final client = CoreApiClient(customCoreDio: dio);
-      final chatApi = ChatApi(client);
+        final client = CoreApiClient(customCoreDio: dio);
+        final chatApi = ChatApi(client);
 
-      final rooms = await chatApi.getRooms(limit: 15, offset: 5);
+        final rooms = await chatApi.getRooms(limit: 15, offset: 5);
 
-      expect(recordedOptions?.method, equals('GET'));
-      expect(recordedOptions?.path, equals(ApiEndpoints.chatRooms));
-      expect(recordedOptions?.queryParameters['limit'], equals(15));
-      expect(recordedOptions?.queryParameters['offset'], equals(5));
-      expect(rooms.length, equals(2));
-      expect(rooms[0].id, equals('room_math_101'));
-      expect(rooms[0].title, equals('گفتگوی کلاس ریاضی'));
-      expect(rooms[0].type, equals(ChatRoomType.group));
-      expect(rooms[0].unreadCount, equals(4));
-    });
+        expect(recordedOptions?.method, equals('GET'));
+        expect(recordedOptions?.path, equals(ApiEndpoints.chatRooms));
+        expect(recordedOptions?.queryParameters['limit'], equals(15));
+        expect(recordedOptions?.queryParameters['offset'], equals(5));
+        expect(rooms.length, equals(2));
+        expect(rooms[0].id, equals('room_math_101'));
+        expect(rooms[0].title, equals('گفتگوی کلاس ریاضی'));
+        expect(rooms[0].type, equals(ChatRoomType.group));
+        expect(rooms[0].unreadCount, equals(4));
+      },
+    );
 
-    test('getMessages dispatches GET to /api/v1/chat/rooms/{roomId}/messages',
-        () async {
-      RequestOptions? recordedOptions;
-      final dio = Dio(BaseOptions(baseUrl: ApiEndpoints.coreBaseUrl));
-      dio.interceptors.add(
-        InterceptorsWrapper(
-          onRequest: (options, handler) {
-            recordedOptions = options;
-            handler.resolve(
-              Response(
-                requestOptions: options,
-                statusCode: 200,
-                data: {
-                  'messages': [
-                    {
-                      'id': 'msg_01',
+    test(
+      'getMessages dispatches GET to /api/v1/chat/rooms/{roomId}/messages',
+      () async {
+        RequestOptions? recordedOptions;
+        final dio = Dio(BaseOptions(baseUrl: ApiEndpoints.coreBaseUrl));
+        dio.interceptors.add(
+          InterceptorsWrapper(
+            onRequest: (options, handler) {
+              recordedOptions = options;
+              handler.resolve(
+                Response(
+                  requestOptions: options,
+                  statusCode: 200,
+                  data: {
+                    'messages': [
+                      {
+                        'id': 'msg_01',
+                        'roomId': 'room_101',
+                        'senderId': 'user_reza',
+                        'senderName': 'رضا',
+                        'content': 'سلام، سوال اول آزمون چگونه حل می‌شود؟',
+                        'type': 'TEXT',
+                        'status': 'DELIVERED',
+                        'createdAt': '2026-03-30T10:05:00Z',
+                      },
+                    ],
+                  },
+                ),
+              );
+            },
+          ),
+        );
+
+        final client = CoreApiClient(customCoreDio: dio);
+        final chatApi = ChatApi(client);
+
+        final messages = await chatApi.getMessages(
+          'room_101',
+          limit: 25,
+          before: 'msg_00',
+        );
+
+        expect(recordedOptions?.method, equals('GET'));
+        expect(
+          recordedOptions?.path,
+          equals(ApiEndpoints.chatRoomMessages('room_101')),
+        );
+        expect(recordedOptions?.queryParameters['limit'], equals(25));
+        expect(recordedOptions?.queryParameters['before'], equals('msg_00'));
+        expect(messages.length, equals(1));
+        expect(messages.first.id, equals('msg_01'));
+        expect(messages.first.content, contains('سوال اول'));
+      },
+    );
+
+    test(
+      'sendMessage dispatches POST with text, media, voice and replyToId',
+      () async {
+        RequestOptions? recordedOptions;
+        final dio = Dio(BaseOptions(baseUrl: ApiEndpoints.coreBaseUrl));
+        dio.interceptors.add(
+          InterceptorsWrapper(
+            onRequest: (options, handler) {
+              recordedOptions = options;
+              handler.resolve(
+                Response(
+                  requestOptions: options,
+                  statusCode: 201,
+                  data: {
+                    'message': {
+                      'id': 'msg_voice_01',
                       'roomId': 'room_101',
-                      'senderId': 'user_reza',
-                      'senderName': 'رضا',
-                      'content': 'سلام، سوال اول آزمون چگونه حل می‌شود؟',
-                      'type': 'TEXT',
-                      'status': 'DELIVERED',
-                      'createdAt': '2026-03-30T10:05:00Z',
-                    }
-                  ]
-                },
-              ),
-            );
-          },
-        ),
-      );
+                      'senderId': 'user_me',
+                      'senderName': 'علی',
+                      'content': 'پاسخ صوتی ارسال شد',
+                      'type': 'VOICE',
+                      'mediaUrl': 'https://cdn.jahat.ir/audio/v1.m4a',
+                      'audioDurationSec': 42,
+                      'waveformSamples': [0.1, 0.4, 0.9, 0.2],
+                      'replyToMessageId': 'msg_01',
+                      'status': 'SENT',
+                      'createdAt': '2026-03-30T10:10:00Z',
+                    },
+                  },
+                ),
+              );
+            },
+          ),
+        );
 
-      final client = CoreApiClient(customCoreDio: dio);
-      final chatApi = ChatApi(client);
+        final client = CoreApiClient(customCoreDio: dio);
+        final chatApi = ChatApi(client);
 
-      final messages =
-          await chatApi.getMessages('room_101', limit: 25, before: 'msg_00');
+        final sentMessage = await chatApi.sendMessage(
+          'room_101',
+          text: 'پاسخ صوتی ارسال شد',
+          type: 'voice',
+          mediaUrl: 'https://cdn.jahat.ir/audio/v1.m4a',
+          audioDurationSec: 42,
+          waveformSamples: [0.1, 0.4, 0.9, 0.2],
+          replyToId: 'msg_01',
+        );
 
-      expect(recordedOptions?.method, equals('GET'));
-      expect(recordedOptions?.path,
-          equals(ApiEndpoints.chatRoomMessages('room_101')));
-      expect(recordedOptions?.queryParameters['limit'], equals(25));
-      expect(recordedOptions?.queryParameters['before'], equals('msg_00'));
-      expect(messages.length, equals(1));
-      expect(messages.first.id, equals('msg_01'));
-      expect(messages.first.content, contains('سوال اول'));
-    });
+        expect(recordedOptions?.method, equals('POST'));
+        expect(
+          recordedOptions?.path,
+          equals(ApiEndpoints.chatRoomMessages('room_101')),
+        );
+        expect(recordedOptions?.data['content'], equals('پاسخ صوتی ارسال شد'));
+        expect(recordedOptions?.data['type'], equals('voice'));
+        expect(recordedOptions?.data['audioDurationSec'], equals(42));
+        expect(recordedOptions?.data['replyToMessageId'], equals('msg_01'));
+        expect(sentMessage.id, equals('msg_voice_01'));
+        expect(sentMessage.isVoice, isTrue);
+        expect(sentMessage.audioDurationSec, equals(42));
+      },
+    );
 
-    test('sendMessage dispatches POST with text, media, voice and replyToId',
-        () async {
-      RequestOptions? recordedOptions;
-      final dio = Dio(BaseOptions(baseUrl: ApiEndpoints.coreBaseUrl));
-      dio.interceptors.add(
-        InterceptorsWrapper(
-          onRequest: (options, handler) {
-            recordedOptions = options;
-            handler.resolve(
-              Response(
-                requestOptions: options,
-                statusCode: 201,
-                data: {
-                  'message': {
-                    'id': 'msg_voice_01',
-                    'roomId': 'room_101',
-                    'senderId': 'user_me',
-                    'senderName': 'علی',
-                    'content': 'پاسخ صوتی ارسال شد',
-                    'type': 'VOICE',
-                    'mediaUrl': 'https://cdn.jahat.ir/audio/v1.m4a',
-                    'audioDurationSec': 42,
-                    'waveformSamples': [0.1, 0.4, 0.9, 0.2],
-                    'replyToMessageId': 'msg_01',
-                    'status': 'SENT',
-                    'createdAt': '2026-03-30T10:10:00Z',
-                  }
-                },
-              ),
-            );
-          },
-        ),
-      );
+    test(
+      'markAsRead dispatches POST to /api/v1/chat/messages/{messageId}/read',
+      () async {
+        RequestOptions? recordedOptions;
+        final dio = Dio(BaseOptions(baseUrl: ApiEndpoints.coreBaseUrl));
+        dio.interceptors.add(
+          InterceptorsWrapper(
+            onRequest: (options, handler) {
+              recordedOptions = options;
+              handler.resolve(
+                Response(
+                  requestOptions: options,
+                  statusCode: 200,
+                  data: {'success': true, 'readAt': '2026-03-30T10:15:00Z'},
+                ),
+              );
+            },
+          ),
+        );
 
-      final client = CoreApiClient(customCoreDio: dio);
-      final chatApi = ChatApi(client);
+        final client = CoreApiClient(customCoreDio: dio);
+        final chatApi = ChatApi(client);
 
-      final sentMessage = await chatApi.sendMessage(
-        'room_101',
-        text: 'پاسخ صوتی ارسال شد',
-        type: 'voice',
-        mediaUrl: 'https://cdn.jahat.ir/audio/v1.m4a',
-        audioDurationSec: 42,
-        waveformSamples: [0.1, 0.4, 0.9, 0.2],
-        replyToId: 'msg_01',
-      );
+        final response = await chatApi.markAsRead('msg_read_test_01');
 
-      expect(recordedOptions?.method, equals('POST'));
-      expect(recordedOptions?.path,
-          equals(ApiEndpoints.chatRoomMessages('room_101')));
-      expect(recordedOptions?.data['content'], equals('پاسخ صوتی ارسال شد'));
-      expect(recordedOptions?.data['type'], equals('voice'));
-      expect(recordedOptions?.data['audioDurationSec'], equals(42));
-      expect(recordedOptions?.data['replyToMessageId'], equals('msg_01'));
-      expect(sentMessage.id, equals('msg_voice_01'));
-      expect(sentMessage.isVoice, isTrue);
-      expect(sentMessage.audioDurationSec, equals(42));
-    });
-
-    test('markAsRead dispatches POST to /api/v1/chat/messages/{messageId}/read',
-        () async {
-      RequestOptions? recordedOptions;
-      final dio = Dio(BaseOptions(baseUrl: ApiEndpoints.coreBaseUrl));
-      dio.interceptors.add(
-        InterceptorsWrapper(
-          onRequest: (options, handler) {
-            recordedOptions = options;
-            handler.resolve(
-              Response(
-                requestOptions: options,
-                statusCode: 200,
-                data: {'success': true, 'readAt': '2026-03-30T10:15:00Z'},
-              ),
-            );
-          },
-        ),
-      );
-
-      final client = CoreApiClient(customCoreDio: dio);
-      final chatApi = ChatApi(client);
-
-      final response = await chatApi.markAsRead('msg_read_test_01');
-
-      expect(recordedOptions?.method, equals('POST'));
-      expect(recordedOptions?.path,
-          equals(ApiEndpoints.chatMessageRead('msg_read_test_01')));
-      expect(response['success'], isTrue);
-    });
+        expect(recordedOptions?.method, equals('POST'));
+        expect(
+          recordedOptions?.path,
+          equals(ApiEndpoints.chatMessageRead('msg_read_test_01')),
+        );
+        expect(response['success'], isTrue);
+      },
+    );
   });
 
   group('GamificationApi Unit Tests', () {
-    test(
-        'getProfile dispatches GET to /api/v1/gamification/profile and returns GamificationSummary',
-        () async {
+    test('getProfile dispatches GET to /api/v1/gamification/profile and returns GamificationSummary', () async {
       RequestOptions? recordedOptions;
       final dio = Dio(BaseOptions(baseUrl: ApiEndpoints.coreBaseUrl));
       dio.interceptors.add(
@@ -327,9 +343,7 @@ void main() {
       expect(profile.unlockedAchievements, contains('FIRST_BOSS'));
     });
 
-    test(
-        'getSkillTree dispatches GET to /api/v1/gamification/skill-tree/{courseId}',
-        () async {
+    test('getSkillTree dispatches GET to /api/v1/gamification/skill-tree/{courseId}', () async {
       RequestOptions? recordedOptions;
       final dio = Dio(BaseOptions(baseUrl: ApiEndpoints.coreBaseUrl));
       dio.interceptors.add(
@@ -367,8 +381,8 @@ void main() {
                       'xpReward': 250,
                       'completedLessons': 0,
                       'totalLessons': 5,
-                    }
-                  ]
+                    },
+                  ],
                 },
               ),
             );
@@ -382,8 +396,10 @@ void main() {
       final skillTree = await gamificationApi.getSkillTree('course_math_pro');
 
       expect(recordedOptions?.method, equals('GET'));
-      expect(recordedOptions?.path,
-          equals(ApiEndpoints.gamificationSkillTree('course_math_pro')));
+      expect(
+        recordedOptions?.path,
+        equals(ApiEndpoints.gamificationSkillTree('course_math_pro')),
+      );
       expect(skillTree.length, equals(2));
       expect(skillTree[0].id, equals('skill_node_01'));
       expect(skillTree[0].isUnlocked, isTrue);
@@ -421,8 +437,10 @@ void main() {
       );
 
       expect(recordedOptions?.method, equals('POST'));
-      expect(recordedOptions?.path,
-          equals(ApiEndpoints.gamificationSkillTreeUnlock));
+      expect(
+        recordedOptions?.path,
+        equals(ApiEndpoints.gamificationSkillTreeUnlock),
+      );
       expect(recordedOptions?.data['courseId'], equals('course_math_pro'));
       expect(recordedOptions?.data['nodeId'], equals('skill_node_02'));
       expect(result['success'], isTrue);
@@ -430,141 +448,148 @@ void main() {
     });
 
     test(
-        'getPet dispatches GET to /api/v1/gamification/pet and returns PetModel',
-        () async {
-      RequestOptions? recordedOptions;
-      final dio = Dio(BaseOptions(baseUrl: ApiEndpoints.coreBaseUrl));
-      dio.interceptors.add(
-        InterceptorsWrapper(
-          onRequest: (options, handler) {
-            recordedOptions = options;
-            handler.resolve(
-              Response(
-                requestOptions: options,
-                statusCode: 200,
-                data: {
-                  'pet': {
-                    'id': 'pet_jahatyar',
-                    'name': 'جهت‌یار',
-                    'stage': 'TEEN',
-                    'mood': 'HAPPY',
-                    'level': 5,
-                    'currentXp': 850,
-                    'requiredXpForNextStage': 1500,
-                    'activeSkin': 'golden_feather',
-                    'activeHat': 'scholar_cap',
-                    'lastInteractedAt': '2026-03-30T09:00:00Z',
-                  }
-                },
-              ),
-            );
-          },
-        ),
-      );
+      'getPet dispatches GET to /api/v1/gamification/pet and returns PetModel',
+      () async {
+        RequestOptions? recordedOptions;
+        final dio = Dio(BaseOptions(baseUrl: ApiEndpoints.coreBaseUrl));
+        dio.interceptors.add(
+          InterceptorsWrapper(
+            onRequest: (options, handler) {
+              recordedOptions = options;
+              handler.resolve(
+                Response(
+                  requestOptions: options,
+                  statusCode: 200,
+                  data: {
+                    'pet': {
+                      'id': 'pet_jahatyar',
+                      'name': 'جهت‌یار',
+                      'stage': 'TEEN',
+                      'mood': 'HAPPY',
+                      'level': 5,
+                      'currentXp': 850,
+                      'requiredXpForNextStage': 1500,
+                      'activeSkin': 'golden_feather',
+                      'activeHat': 'scholar_cap',
+                      'lastInteractedAt': '2026-03-30T09:00:00Z',
+                    },
+                  },
+                ),
+              );
+            },
+          ),
+        );
 
-      final client = CoreApiClient(customCoreDio: dio);
-      final gamificationApi = GamificationApi(client);
+        final client = CoreApiClient(customCoreDio: dio);
+        final gamificationApi = GamificationApi(client);
 
-      final pet = await gamificationApi.getPet();
+        final pet = await gamificationApi.getPet();
 
-      expect(recordedOptions?.method, equals('GET'));
-      expect(recordedOptions?.path, equals(ApiEndpoints.gamificationPet));
-      expect(pet.id, equals('pet_jahatyar'));
-      expect(pet.stage, equals(PetEvolutionStage.teen));
-      expect(pet.mood, equals(PetMood.happy));
-      expect(pet.activeSkin, equals('golden_feather'));
-      expect(pet.activeHat, equals('scholar_cap'));
-    });
+        expect(recordedOptions?.method, equals('GET'));
+        expect(recordedOptions?.path, equals(ApiEndpoints.gamificationPet));
+        expect(pet.id, equals('pet_jahatyar'));
+        expect(pet.stage, equals(PetEvolutionStage.teen));
+        expect(pet.mood, equals(PetMood.happy));
+        expect(pet.activeSkin, equals('golden_feather'));
+        expect(pet.activeHat, equals('scholar_cap'));
+      },
+    );
 
-    test('interactWithPet dispatches POST to /api/v1/gamification/pet/interact',
-        () async {
-      RequestOptions? recordedOptions;
-      final dio = Dio(BaseOptions(baseUrl: ApiEndpoints.coreBaseUrl));
-      dio.interceptors.add(
-        InterceptorsWrapper(
-          onRequest: (options, handler) {
-            recordedOptions = options;
-            handler.resolve(
-              Response(
-                requestOptions: options,
-                statusCode: 200,
-                data: {
-                  'success': true,
-                  'action': 'FEED',
-                  'xpGained': 20,
-                  'newEnergy': 90,
-                },
-              ),
-            );
-          },
-        ),
-      );
+    test(
+      'interactWithPet dispatches POST to /api/v1/gamification/pet/interact',
+      () async {
+        RequestOptions? recordedOptions;
+        final dio = Dio(BaseOptions(baseUrl: ApiEndpoints.coreBaseUrl));
+        dio.interceptors.add(
+          InterceptorsWrapper(
+            onRequest: (options, handler) {
+              recordedOptions = options;
+              handler.resolve(
+                Response(
+                  requestOptions: options,
+                  statusCode: 200,
+                  data: {
+                    'success': true,
+                    'action': 'FEED',
+                    'xpGained': 20,
+                    'newEnergy': 90,
+                  },
+                ),
+              );
+            },
+          ),
+        );
 
-      final client = CoreApiClient(customCoreDio: dio);
-      final gamificationApi = GamificationApi(client);
+        final client = CoreApiClient(customCoreDio: dio);
+        final gamificationApi = GamificationApi(client);
 
-      final result = await gamificationApi.interactWithPet(
-        action: 'FEED',
-        intensity: 2,
-      );
+        final result = await gamificationApi.interactWithPet(
+          action: 'FEED',
+          intensity: 2,
+        );
 
-      expect(recordedOptions?.method, equals('POST'));
-      expect(
-          recordedOptions?.path, equals(ApiEndpoints.gamificationPetInteract));
-      expect(recordedOptions?.data['action'], equals('FEED'));
-      expect(recordedOptions?.data['intensity'], equals(2));
-      expect(result['xpGained'], equals(20));
-      expect(result['newEnergy'], equals(90));
-    });
+        expect(recordedOptions?.method, equals('POST'));
+        expect(
+          recordedOptions?.path,
+          equals(ApiEndpoints.gamificationPetInteract),
+        );
+        expect(recordedOptions?.data['action'], equals('FEED'));
+        expect(recordedOptions?.data['intensity'], equals(2));
+        expect(result['xpGained'], equals(20));
+        expect(result['newEnergy'], equals(90));
+      },
+    );
   });
 
   group('SyncApi Unit Tests', () {
-    test('syncBatch dispatches POST to /api/v1/sync/batch with batch payload',
-        () async {
-      RequestOptions? recordedOptions;
-      final dio = Dio(BaseOptions(baseUrl: ApiEndpoints.coreBaseUrl));
-      dio.interceptors.add(
-        InterceptorsWrapper(
-          onRequest: (options, handler) {
-            recordedOptions = options;
-            handler.resolve(
-              Response(
-                requestOptions: options,
-                statusCode: 200,
-                data: {
-                  'processedItems': 5,
-                  'conflicts': [],
-                  'serverTimestamp': '2026-03-30T10:20:00Z',
-                },
-              ),
-            );
-          },
-        ),
-      );
+    test(
+      'syncBatch dispatches POST to /api/v1/sync/batch with batch payload',
+      () async {
+        RequestOptions? recordedOptions;
+        final dio = Dio(BaseOptions(baseUrl: ApiEndpoints.coreBaseUrl));
+        dio.interceptors.add(
+          InterceptorsWrapper(
+            onRequest: (options, handler) {
+              recordedOptions = options;
+              handler.resolve(
+                Response(
+                  requestOptions: options,
+                  statusCode: 200,
+                  data: {
+                    'processedItems': 5,
+                    'conflicts': [],
+                    'serverTimestamp': '2026-03-30T10:20:00Z',
+                  },
+                ),
+              );
+            },
+          ),
+        );
 
-      final client = CoreApiClient(customCoreDio: dio);
-      final syncApi = SyncApi(client);
+        final client = CoreApiClient(customCoreDio: dio);
+        final syncApi = SyncApi(client);
 
-      final payload = {
-        'submissions': [
-          {
-            'examId': 'exam_offline_1',
-            'answers': [1, 3, 2]
-          }
-        ],
-        'events': [
-          {'type': 'VIDEO_WATCH', 'duration': 120}
-        ]
-      };
+        final payload = {
+          'submissions': [
+            {
+              'examId': 'exam_offline_1',
+              'answers': [1, 3, 2],
+            },
+          ],
+          'events': [
+            {'type': 'VIDEO_WATCH', 'duration': 120},
+          ],
+        };
 
-      final result = await syncApi.syncBatch(payload);
+        final result = await syncApi.syncBatch(payload);
 
-      expect(recordedOptions?.method, equals('POST'));
-      expect(recordedOptions?.path, equals(ApiEndpoints.syncBatch));
-      expect(recordedOptions?.data, equals(payload));
-      expect(result['processedItems'], equals(5));
-      expect(result['conflicts'], isEmpty);
-    });
+        expect(recordedOptions?.method, equals('POST'));
+        expect(recordedOptions?.path, equals(ApiEndpoints.syncBatch));
+        expect(recordedOptions?.data, equals(payload));
+        expect(result['processedItems'], equals(5));
+        expect(result['conflicts'], isEmpty);
+      },
+    );
 
     test('getSyncStatus dispatches GET to /api/v1/sync/status', () async {
       RequestOptions? recordedOptions;
@@ -601,27 +626,25 @@ void main() {
   });
 
   group('ApiService Integration & Riverpod Providers Test Suite', () {
-    test('ApiService.forTesting initializes and wires all 4 new API clients',
-        () {
-      final dio = Dio(BaseOptions(baseUrl: ApiEndpoints.coreBaseUrl));
-      final apiService = ApiService.forTesting(dio: dio);
-
-      expect(apiService.remedial, isA<RemedialApi>());
-      expect(apiService.chat, isA<ChatApi>());
-      expect(apiService.gamification, isA<GamificationApi>());
-      expect(apiService.sync, isA<SyncApi>());
-    });
-
     test(
-        'Riverpod providers resolve respective API clients from apiServiceProvider',
-        () {
+      'ApiService.forTesting initializes and wires all 4 new API clients',
+      () {
+        final dio = Dio(BaseOptions(baseUrl: ApiEndpoints.coreBaseUrl));
+        final apiService = ApiService.forTesting(dio: dio);
+
+        expect(apiService.remedial, isA<RemedialApi>());
+        expect(apiService.chat, isA<ChatApi>());
+        expect(apiService.gamification, isA<GamificationApi>());
+        expect(apiService.sync, isA<SyncApi>());
+      },
+    );
+
+    test('Riverpod providers resolve respective API clients from apiServiceProvider', () {
       final dio = Dio(BaseOptions(baseUrl: ApiEndpoints.coreBaseUrl));
       final testApiService = ApiService.forTesting(dio: dio);
 
       final container = ProviderContainer(
-        overrides: [
-          apiServiceProvider.overrideWithValue(testApiService),
-        ],
+        overrides: [apiServiceProvider.overrideWithValue(testApiService)],
       );
       addTearDown(container.dispose);
 

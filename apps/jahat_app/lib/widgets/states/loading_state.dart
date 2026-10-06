@@ -7,11 +7,7 @@ class LoadingState extends StatelessWidget {
   final int itemCount;
   final double itemHeight;
 
-  const LoadingState({
-    super.key,
-    this.itemCount = 4,
-    this.itemHeight = 80.0,
-  });
+  const LoadingState({super.key, this.itemCount = 4, this.itemHeight = 80.0});
 
   @override
   Widget build(BuildContext context) {
@@ -43,8 +39,9 @@ class LoadingState extends StatelessWidget {
             child: ListView.separated(
               physics: const NeverScrollableScrollPhysics(),
               itemCount: itemCount,
-              separatorBuilder: (_, __) => const SizedBox(height: AppDimensions.space12),
-              itemBuilder: (_, __) => JahatSkeleton(
+              separatorBuilder: (_, _) =>
+                  const SizedBox(height: AppDimensions.space12),
+              itemBuilder: (_, _) => JahatSkeleton(
                 width: double.infinity,
                 height: itemHeight,
                 borderRadius: BorderRadius.circular(AppDimensions.radiusLg),

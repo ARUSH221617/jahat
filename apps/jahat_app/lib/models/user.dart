@@ -144,8 +144,9 @@ class User {
       }
 
       final normalizedDate = datePart.replaceAll('/', '-');
-      final normalizedInput =
-          timePart.isNotEmpty ? '$normalizedDate $timePart' : normalizedDate;
+      final normalizedInput = timePart.isNotEmpty
+          ? '$normalizedDate $timePart'
+          : normalizedDate;
       return DateTime.tryParse(normalizedInput) ??
           DateTime.tryParse(normalizedDate) ??
           DateTime.fromMillisecondsSinceEpoch(0);

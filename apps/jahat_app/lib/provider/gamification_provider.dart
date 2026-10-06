@@ -8,14 +8,15 @@ class GamificationNotifier extends StateNotifier<GamificationSummary> {
   final ApiService? _apiService;
   final DatabaseService? _dbService;
   final GamificationApi? _gamificationApi;
-  List<SkillTreeTopic> _skillTreeTopics = SkillTreeNotifier.defaultSkillTreeTopics;
+  List<SkillTreeTopic> _skillTreeTopics =
+      SkillTreeNotifier.defaultSkillTreeTopics;
 
   GamificationNotifier([
     this._apiService,
     this._dbService,
     GamificationApi? gamificationApi,
-  ])  : _gamificationApi = gamificationApi ?? _apiService?.gamification,
-        super(const GamificationSummary());
+  ]) : _gamificationApi = gamificationApi ?? _apiService?.gamification,
+       super(const GamificationSummary());
 
   List<SkillTreeTopic> get skillTreeTopics => _skillTreeTopics;
 
@@ -206,7 +207,12 @@ class GamificationNotifier extends StateNotifier<GamificationSummary> {
       const LeaderboardEntry(rank: 2, name: 'سارا رضایی', xp: 2610, streak: 18),
       me,
       const LeaderboardEntry(rank: 4, name: 'محمد مرادی', xp: 2190, streak: 9),
-      const LeaderboardEntry(rank: 5, name: 'فاطمه احمدی', xp: 1980, streak: 12),
+      const LeaderboardEntry(
+        rank: 5,
+        name: 'فاطمه احمدی',
+        xp: 1980,
+        streak: 12,
+      ),
       const LeaderboardEntry(rank: 6, name: 'سینا پاشایی', xp: 1850, streak: 7),
     ];
 
@@ -226,9 +232,17 @@ class GamificationNotifier extends StateNotifier<GamificationSummary> {
 
     final entries = [
       const LeaderboardEntry(
-          rank: 1, name: 'امیرحسین کاظمی', xp: 12400, streak: 62),
+        rank: 1,
+        name: 'امیرحسین کاظمی',
+        xp: 12400,
+        streak: 62,
+      ),
       const LeaderboardEntry(
-          rank: 2, name: 'نیلوفر امینی', xp: 9800, streak: 45),
+        rank: 2,
+        name: 'نیلوفر امینی',
+        xp: 9800,
+        streak: 45,
+      ),
       const LeaderboardEntry(rank: 3, name: 'آرمان نوری', xp: 7600, streak: 38),
       const LeaderboardEntry(rank: 4, name: 'سارا رضایی', xp: 6200, streak: 30),
       me,
@@ -437,8 +451,10 @@ class SkillTreeNotifier extends StateNotifier<List<SkillTreeTopic>> {
 
   /// Sets topics and recalculates unlock states.
   void setTopics(List<SkillTreeTopic> topics) {
-    final completedIds =
-        topics.where((t) => t.isCompleted).map((t) => t.id).toSet();
+    final completedIds = topics
+        .where((t) => t.isCompleted)
+        .map((t) => t.id)
+        .toSet();
     state = topics.map((topic) {
       if (topic.isCompleted) {
         return topic.copyWith(isUnlocked: true);
@@ -448,25 +464,33 @@ class SkillTreeNotifier extends StateNotifier<List<SkillTreeTopic>> {
   }
 }
 
-final skillTreeProvider = StateNotifierProvider.family<SkillTreeNotifier,
-    List<SkillTreeTopic>, String>((ref, courseId) {
-  final gamification = ref.watch(gamificationProvider.notifier);
-  final gamificationApi = ref.watch(gamificationApiProvider);
-  final dbService = DatabaseService();
-  return SkillTreeNotifier(
-    gamification,
-    gamificationApi,
-    dbService,
-    courseId,
-  );
-});
+final skillTreeProvider =
+    StateNotifierProvider.family<
+      SkillTreeNotifier,
+      List<SkillTreeTopic>,
+      String
+    >((ref, courseId) {
+      final gamification = ref.watch(gamificationProvider.notifier);
+      final gamificationApi = ref.watch(gamificationApiProvider);
+      final dbService = DatabaseService();
+      return SkillTreeNotifier(
+        gamification,
+        gamificationApi,
+        dbService,
+        courseId,
+      );
+    });
 
 final gamificationProvider =
     StateNotifierProvider<GamificationNotifier, GamificationSummary>((ref) {
-  final apiService = ref.watch(apiServiceProvider);
-  final gamificationApi = ref.watch(gamificationApiProvider);
-  final dbService = DatabaseService();
-  final notifier = GamificationNotifier(apiService, dbService, gamificationApi);
-  notifier.fetchProfile();
-  return notifier;
-});
+      final apiService = ref.watch(apiServiceProvider);
+      final gamificationApi = ref.watch(gamificationApiProvider);
+      final dbService = DatabaseService();
+      final notifier = GamificationNotifier(
+        apiService,
+        dbService,
+        gamificationApi,
+      );
+      notifier.fetchProfile();
+      return notifier;
+    });

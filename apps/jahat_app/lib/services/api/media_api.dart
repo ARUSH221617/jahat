@@ -1,6 +1,8 @@
 import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 import 'package:jahat/models/media/media_asset_model.dart';
+
 import 'api_endpoints.dart';
 import 'core_api_client.dart';
 
@@ -50,15 +52,14 @@ class MediaApi {
   }
 
   /// Retrieves list of user or institute media assets.
-  Future<List<MediaAssetModel>> getAssets(
-      {String? folder, int page = 1, int limit = 20}) async {
+  Future<List<MediaAssetModel>> getAssets({
+    String? folder,
+    int page = 1,
+    int limit = 20,
+  }) async {
     final response = await _client.get(
       ApiEndpoints.mediaAssets,
-      queryParameters: {
-        'page': page,
-        'limit': limit,
-        if (folder != null) 'folder': folder,
-      },
+      queryParameters: {'page': page, 'limit': limit, 'folder': ?folder},
     );
     List items = [];
     if (response is Map && response['assets'] is List) {
@@ -74,8 +75,9 @@ class MediaApi {
   /// Retrieves detailed information for a single media asset.
   Future<MediaAssetModel> getAsset(String id) async {
     final response = await _client.get(ApiEndpoints.mediaAsset(id));
-    final data =
-        response is Map<String, dynamic> ? response : <String, dynamic>{};
+    final data = response is Map<String, dynamic>
+        ? response
+        : <String, dynamic>{};
     final assetMap = data['asset'] is Map<String, dynamic>
         ? data['asset'] as Map<String, dynamic>
         : data;

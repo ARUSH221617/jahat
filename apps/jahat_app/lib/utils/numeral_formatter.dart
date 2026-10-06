@@ -1,12 +1,18 @@
-enum NumeralScript {
-  persian,
-  latin,
-}
+enum NumeralScript { persian, latin }
 
 /// Numeral formatter enforcing strict Persian vs Latin numeral rules.
 class NumeralFormatter {
   static const List<String> _persianDigits = [
-    '۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹',
+    '۰',
+    '۱',
+    '۲',
+    '۳',
+    '۴',
+    '۵',
+    '۶',
+    '۷',
+    '۸',
+    '۹',
   ];
 
   /// Formats a number according to the specified [script].

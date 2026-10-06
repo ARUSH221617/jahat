@@ -9,8 +9,8 @@ class PetNotifier extends StateNotifier<PetModel> {
   final GamificationApi? _gamificationApi;
 
   PetNotifier([DatabaseService? dbService, this._gamificationApi])
-      : _dbService = dbService ?? DatabaseService(),
-        super(PetModel(lastInteractedAt: DateTime.now()));
+    : _dbService = dbService ?? DatabaseService(),
+      super(PetModel(lastInteractedAt: DateTime.now()));
 
   Future<void> fetchPet() async {
     final userId =

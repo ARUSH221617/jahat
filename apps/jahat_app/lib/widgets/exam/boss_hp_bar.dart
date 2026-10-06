@@ -19,7 +19,9 @@ class BossHpBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final double percent = maxHp > 0 ? (currentHp / maxHp).clamp(0.0, 1.0) : 0.0;
+    final double percent = maxHp > 0
+        ? (currentHp / maxHp).clamp(0.0, 1.0)
+        : 0.0;
     final isRtl = Directionality.of(context) == TextDirection.rtl;
 
     return Container(
@@ -86,7 +88,11 @@ class BossHpBar extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: const [
-                Icon(Icons.arrow_drop_up_rounded, color: JahatWorldColors.vulnerable, size: 20),
+                Icon(
+                  Icons.arrow_drop_up_rounded,
+                  color: JahatWorldColors.vulnerable,
+                  size: 20,
+                ),
                 Text(
                   'نقطه ضعف فعال',
                   style: TextStyle(
@@ -128,10 +134,14 @@ class BossHpBar extends StatelessWidget {
                               JahatWorldColors.bossHpEnd,
                             ],
                           ),
-                          borderRadius: BorderRadius.circular(AppDimensions.radiusPill),
+                          borderRadius: BorderRadius.circular(
+                            AppDimensions.radiusPill,
+                          ),
                           boxShadow: [
                             BoxShadow(
-                              color: JahatWorldColors.bossHpStart.withValues(alpha: 0.5),
+                              color: JahatWorldColors.bossHpStart.withValues(
+                                alpha: 0.5,
+                              ),
                               blurRadius: 8,
                               spreadRadius: 1,
                             ),
@@ -143,7 +153,9 @@ class BossHpBar extends StatelessWidget {
                             height: 1.5,
                             decoration: BoxDecoration(
                               color: Colors.white.withValues(alpha: 0.4),
-                              borderRadius: BorderRadius.circular(AppDimensions.radiusPill),
+                              borderRadius: BorderRadius.circular(
+                                AppDimensions.radiusPill,
+                              ),
                             ),
                           ),
                         ),

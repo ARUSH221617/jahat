@@ -48,8 +48,8 @@ class RoadmapNotifier extends StateNotifier<RoadmapState> {
     this._apiService, [
     DatabaseService? dbService,
     this._roadmapApi,
-  ])  : _dbService = dbService ?? DatabaseService(),
-        super(const RoadmapState());
+  ]) : _dbService = dbService ?? DatabaseService(),
+       super(const RoadmapState());
 
   Future<RoadmapDao?> _getDao() async {
     try {
@@ -71,8 +71,9 @@ class RoadmapNotifier extends StateNotifier<RoadmapState> {
         final dao = await _getDao();
         final cachedRoadmap = await dao?.getRoadmap(courseId);
         if (cachedRoadmap != null) {
-          final cachedProgress =
-              await dao?.getRoadmapProgress(cachedRoadmap.id);
+          final cachedProgress = await dao?.getRoadmapProgress(
+            cachedRoadmap.id,
+          );
           final activeId = _computeActiveNodeId(cachedRoadmap, cachedProgress);
           state = state.copyWith(
             roadmap: cachedRoadmap,
@@ -82,16 +83,23 @@ class RoadmapNotifier extends StateNotifier<RoadmapState> {
           );
         }
       } catch (e) {
-        AppLogger.log.w('[RoadmapNotifier] Failed to load from local cache: $e');
+        AppLogger.log.w(
+          '[RoadmapNotifier] Failed to load from local cache: $e',
+        );
       }
     }
 
     // 2. Fetch fresh roadmap and progress from Core API / RoadmapApi
     try {
       final freshRoadmap = _roadmapApi != null
-          ? await _roadmapApi.getCourseRoadmap(courseId, useCache: !forceRefresh)
-          : await _apiService.roadmap
-              .getCourseRoadmap(courseId, useCache: !forceRefresh);
+          ? await _roadmapApi.getCourseRoadmap(
+              courseId,
+              useCache: !forceRefresh,
+            )
+          : await _apiService.roadmap.getCourseRoadmap(
+              courseId,
+              useCache: !forceRefresh,
+            );
       final freshProgress = _roadmapApi != null
           ? await _roadmapApi.getCourseRoadmapProgress(courseId)
           : await _apiService.roadmap.getCourseRoadmapProgress(courseId);
@@ -114,14 +122,18 @@ class RoadmapNotifier extends StateNotifier<RoadmapState> {
       );
     } catch (e, stack) {
       AppLogger.reportError(
-          e, stack, '[RoadmapNotifier] Failed to load roadmap from API');
+        e,
+        stack,
+        '[RoadmapNotifier] Failed to load roadmap from API',
+      );
       // Fall back to local DAO
       try {
         final dao = await _getDao();
         final cachedRoadmap = await dao?.getRoadmap(courseId);
         if (cachedRoadmap != null) {
-          final cachedProgress =
-              await dao?.getRoadmapProgress(cachedRoadmap.id);
+          final cachedProgress = await dao?.getRoadmapProgress(
+            cachedRoadmap.id,
+          );
           final activeId = _computeActiveNodeId(cachedRoadmap, cachedProgress);
           state = state.copyWith(
             roadmap: cachedRoadmap,
@@ -135,7 +147,9 @@ class RoadmapNotifier extends StateNotifier<RoadmapState> {
 
       if (state.roadmap == null) {
         state = state.copyWith(
-            isLoading: false, error: 'خطا در دریافت نقشه راه آموزشی');
+          isLoading: false,
+          error: 'خطا در دریافت نقشه راه آموزشی',
+        );
       } else {
         state = state.copyWith(isLoading: false);
       }
@@ -153,7 +167,9 @@ class RoadmapNotifier extends StateNotifier<RoadmapState> {
   }
 
   String? _computeActiveNodeId(
-      RoadmapDetail roadmap, UserRoadmapProgress? progress) {
+    RoadmapDetail roadmap,
+    UserRoadmapProgress? progress,
+  ) {
     if (roadmap.nodes.isEmpty) return null;
 
     // First node that is inProgress
@@ -192,7 +208,8 @@ class RoadmapNotifier extends StateNotifier<RoadmapState> {
     final roadmap = state.roadmap;
     if (roadmap == null) return;
 
-    final existingProgress = state.progress ??
+    final existingProgress =
+        state.progress ??
         UserRoadmapProgress(
           roadmapId: roadmap.id,
           status: 'IN_PROGRESS',
@@ -200,8 +217,9 @@ class RoadmapNotifier extends StateNotifier<RoadmapState> {
           nodesProgress: const [],
         );
 
-    final updatedNodesProgress =
-        List<UserNodeProgress>.from(existingProgress.nodesProgress);
+    final updatedNodesProgress = List<UserNodeProgress>.from(
+      existingProgress.nodesProgress,
+    );
     final idx = updatedNodesProgress.indexWhere((p) => p.nodeId == nodeId);
 
     final updatedProg = UserNodeProgress(
@@ -229,8 +247,9 @@ class RoadmapNotifier extends StateNotifier<RoadmapState> {
     final dao = await _getDao();
     if (currentNodeIndex != -1 && currentNodeIndex + 1 < roadmap.nodes.length) {
       final nextNode = roadmap.nodes[currentNodeIndex + 1];
-      final nextIdx =
-          updatedNodesProgress.indexWhere((p) => p.nodeId == nextNode.id);
+      final nextIdx = updatedNodesProgress.indexWhere(
+        (p) => p.nodeId == nextNode.id,
+      );
 
       final nextProg = nextIdx != -1
           ? updatedNodesProgress[nextIdx]
@@ -241,8 +260,9 @@ class RoadmapNotifier extends StateNotifier<RoadmapState> {
             );
 
       if (nextProg.status == NodeProgressStatus.locked) {
-        final unlockedProg =
-            nextProg.copyWith(status: NodeProgressStatus.available);
+        final unlockedProg = nextProg.copyWith(
+          status: NodeProgressStatus.available,
+        );
         if (nextIdx != -1) {
           updatedNodesProgress[nextIdx] = unlockedProg;
         } else {
@@ -255,7 +275,8 @@ class RoadmapNotifier extends StateNotifier<RoadmapState> {
       nextActiveId = nodeId;
     }
 
-    final allCompleted = updatedNodesProgress
+    final allCompleted =
+        updatedNodesProgress
             .where((p) => p.status == NodeProgressStatus.completed)
             .length ==
         roadmap.nodes.length;
@@ -269,18 +290,16 @@ class RoadmapNotifier extends StateNotifier<RoadmapState> {
       nodesProgress: updatedNodesProgress,
     );
 
-    state = state.copyWith(
-      progress: newProgress,
-      activeNodeId: nextActiveId,
-    );
+    state = state.copyWith(progress: newProgress, activeNodeId: nextActiveId);
 
     await dao?.saveNodeProgress(updatedProg);
     await dao?.saveRoadmapProgress(newProgress);
   }
 }
 
-final roadmapProvider =
-    StateNotifierProvider<RoadmapNotifier, RoadmapState>((ref) {
+final roadmapProvider = StateNotifierProvider<RoadmapNotifier, RoadmapState>((
+  ref,
+) {
   final apiService = ref.watch(apiServiceProvider);
   final roadmapApi = ref.watch(roadmapApiProvider);
   final dbService = DatabaseService();

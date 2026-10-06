@@ -20,17 +20,17 @@ class ExamService {
   final ApiService _apiService;
   final Dio _dio;
 
-  ExamService({required ApiService apiService, Dio? dio})
-      : _apiService = apiService,
-        _dio = dio ??
-            Dio(
-              BaseOptions(
-                baseUrl: ApiService.baseUrl,
-                headers: ApiService.defaultHeaders,
-                connectTimeout: const Duration(seconds: 30),
-                receiveTimeout: const Duration(seconds: 60),
-              ),
-            );
+  ExamService({required this._apiService, Dio? dio})
+    : _dio =
+          dio ??
+          Dio(
+            BaseOptions(
+              baseUrl: ApiService.baseUrl,
+              headers: ApiService.defaultHeaders,
+              connectTimeout: const Duration(seconds: 30),
+              receiveTimeout: const Duration(seconds: 60),
+            ),
+          );
 
   Future<ExamDetails> getExamDetails(int examId) async {
     final response = await _apiService.getData('/exams/$examId');
@@ -67,8 +67,9 @@ class ExamService {
   }
 
   Future<ExamResult> getExamResult(String submissionId) async {
-    final response =
-        await _apiService.getData('/exams/submissions/$submissionId/result');
+    final response = await _apiService.getData(
+      '/exams/submissions/$submissionId/result',
+    );
     return ExamResult.fromJson(response);
   }
 
@@ -124,7 +125,8 @@ class ExamService {
       }
 
       throw const FormatException(
-          'Unexpected response format for exam endpoint.');
+        'Unexpected response format for exam endpoint.',
+      );
     } on DioException catch (e) {
       throw ApiException.fromDioError(e, 'Exam request failed');
     }

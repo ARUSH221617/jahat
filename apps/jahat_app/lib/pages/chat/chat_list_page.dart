@@ -70,14 +70,16 @@ class _ChatListPageState extends ConsumerState<ChatListPage>
   List<ChatRoom> _filterByQuery(List<ChatRoom> rooms) {
     if (_searchQuery.isEmpty) return rooms;
     return rooms.where((r) {
-      final titleMatch =
-          r.title.toLowerCase().contains(_searchQuery.toLowerCase());
+      final titleMatch = r.title.toLowerCase().contains(
+        _searchQuery.toLowerCase(),
+      );
       final subMatch =
           r.subtitle?.toLowerCase().contains(_searchQuery.toLowerCase()) ??
-              false;
-      final msgMatch = r.lastMessage?.content
-              .toLowerCase()
-              .contains(_searchQuery.toLowerCase()) ??
+          false;
+      final msgMatch =
+          r.lastMessage?.content.toLowerCase().contains(
+            _searchQuery.toLowerCase(),
+          ) ??
           false;
       return titleMatch || subMatch || msgMatch;
     }).toList();
@@ -99,21 +101,26 @@ class _ChatListPageState extends ConsumerState<ChatListPage>
         child: Directionality(
           textDirection: TextDirection.rtl,
           child: Scaffold(
-            backgroundColor:
-                isDark ? JahatColors.backgroundDark : JahatColors.background,
+            backgroundColor: isDark
+                ? JahatColors.backgroundDark
+                : JahatColors.background,
             body: Column(
               children: [
                 // Search Input
                 Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 8,
+                  ),
                   child: TextField(
                     controller: _searchController,
                     decoration: InputDecoration(
                       hintText: 'جستجو در پیام‌ها و دوره‌ها...',
                       prefixIcon: const Icon(Icons.search_rounded),
                       contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 8),
+                        horizontal: 14,
+                        vertical: 8,
+                      ),
                       filled: true,
                       fillColor: isDark ? JahatColors.cardDark : Colors.white,
                     ),
@@ -145,8 +152,10 @@ class _ChatListPageState extends ConsumerState<ChatListPage>
                   child: TabBarView(
                     controller: _tabController,
                     children: _categoryTabs.map((cat) {
-                      final categoryRooms =
-                          _getRoomsForCategory(allRooms, cat.$2);
+                      final categoryRooms = _getRoomsForCategory(
+                        allRooms,
+                        cat.$2,
+                      );
                       final filtered = _filterByQuery(categoryRooms);
                       return _buildRoomsList(filtered, chatState, isDark);
                     }).toList(),
@@ -161,7 +170,9 @@ class _ChatListPageState extends ConsumerState<ChatListPage>
   }
 
   List<ChatRoom> _getRoomsForCategory(
-      List<ChatRoom> rooms, ChatCategory category) {
+    List<ChatRoom> rooms,
+    ChatCategory category,
+  ) {
     switch (category) {
       case ChatCategory.all:
         return rooms;
@@ -169,11 +180,13 @@ class _ChatListPageState extends ConsumerState<ChatListPage>
         return rooms.where((r) => r.type == ChatRoomType.group).toList();
       case ChatCategory.direct:
         return rooms
-            .where((r) =>
-                r.type == ChatRoomType.direct &&
-                !r.id.contains('ai') &&
-                !r.title.contains('هوش') &&
-                !r.title.contains('AI'))
+            .where(
+              (r) =>
+                  r.type == ChatRoomType.direct &&
+                  !r.id.contains('ai') &&
+                  !r.title.contains('هوش') &&
+                  !r.title.contains('AI'),
+            )
             .toList();
       case ChatCategory.channel:
         return rooms.where((r) => r.type == ChatRoomType.channel).toList();
@@ -181,16 +194,21 @@ class _ChatListPageState extends ConsumerState<ChatListPage>
         return rooms.where((r) => r.type == ChatRoomType.support).toList();
       case ChatCategory.ai:
         return rooms
-            .where((r) =>
-                r.id.contains('ai') ||
-                r.title.contains('هوش') ||
-                r.title.contains('AI'))
+            .where(
+              (r) =>
+                  r.id.contains('ai') ||
+                  r.title.contains('هوش') ||
+                  r.title.contains('AI'),
+            )
             .toList();
     }
   }
 
   Widget _buildRoomsList(
-      List<ChatRoom> rooms, ChatState chatState, bool isDark) {
+    List<ChatRoom> rooms,
+    ChatState chatState,
+    bool isDark,
+  ) {
     if (rooms.isEmpty) {
       return const EmptyState(
         title: 'گفتگویی در این بخش یافت نشد',
@@ -202,7 +220,7 @@ class _ChatListPageState extends ConsumerState<ChatListPage>
       physics: const BouncingScrollPhysics(),
       padding: const EdgeInsets.symmetric(vertical: 8),
       itemCount: rooms.length,
-      separatorBuilder: (_, __) => Divider(
+      separatorBuilder: (_, _) => Divider(
         color: isDark ? JahatColors.borderDark : JahatColors.border,
         height: 1,
         indent: 74,
@@ -232,8 +250,8 @@ class _ChatListPageState extends ConsumerState<ChatListPage>
                 children: [
                   CircleAvatar(
                     radius: 26,
-                    backgroundColor:
-                        _getAvatarColor(room.type).withValues(alpha: 0.15),
+                    backgroundColor: _getAvatarColor(room.type)
+                        .withValues(alpha: 0.15),
                     child: Icon(
                       _getRoomIcon(room.type),
                       color: _getAvatarColor(room.type),
@@ -303,7 +321,9 @@ class _ChatListPageState extends ConsumerState<ChatListPage>
                         ],
 
                         // Media icon if voice, image, or doc
-                        if (!isTyping && lastMsg != null && lastMsg.isMedia) ...[
+                        if (!isTyping &&
+                            lastMsg != null &&
+                            lastMsg.isMedia) ...[
                           Icon(
                             _getMediaIcon(lastMsg.type),
                             size: 14,

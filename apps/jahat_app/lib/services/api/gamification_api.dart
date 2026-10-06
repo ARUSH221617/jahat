@@ -1,5 +1,6 @@
 import 'package:jahat/models/gamification/gamification_model.dart';
 import 'package:jahat/models/gamification/pet_model.dart';
+
 import 'api_endpoints.dart';
 import 'core_api_client.dart';
 
@@ -13,8 +14,8 @@ class GamificationApi {
     final data = response is Map<String, dynamic>
         ? response
         : (response is Map
-            ? Map<String, dynamic>.from(response)
-            : <String, dynamic>{});
+              ? Map<String, dynamic>.from(response)
+              : <String, dynamic>{});
     return GamificationSummary.fromJson(data);
   }
 
@@ -34,9 +35,11 @@ class GamificationApi {
       items = response;
     }
     return items
-        .map((e) => e is SkillTreeTopic
-            ? e
-            : SkillTreeTopic.fromJson(e as Map<String, dynamic>))
+        .map(
+          (e) => e is SkillTreeTopic
+              ? e
+              : SkillTreeTopic.fromJson(e as Map<String, dynamic>),
+        )
         .toList();
   }
 
@@ -47,16 +50,13 @@ class GamificationApi {
   }) async {
     final response = await _client.post(
       ApiEndpoints.gamificationSkillTreeUnlock,
-      data: {
-        'courseId': courseId,
-        'nodeId': nodeId,
-      },
+      data: {'courseId': courseId, 'nodeId': nodeId},
     );
     return response is Map<String, dynamic>
         ? response
         : (response is Map
-            ? Map<String, dynamic>.from(response)
-            : <String, dynamic>{});
+              ? Map<String, dynamic>.from(response)
+              : <String, dynamic>{});
   }
 
   /// Retrieves student virtual pet companion state.
@@ -65,15 +65,15 @@ class GamificationApi {
     final data = response is Map<String, dynamic>
         ? response
         : (response is Map
-            ? Map<String, dynamic>.from(response)
-            : <String, dynamic>{});
+              ? Map<String, dynamic>.from(response)
+              : <String, dynamic>{});
     final petMap = data['pet'] is Map<String, dynamic>
         ? data['pet'] as Map<String, dynamic>
         : (data['pet'] is Map
-            ? Map<String, dynamic>.from(data['pet'])
-            : (data['data'] is Map
-                ? Map<String, dynamic>.from(data['data'])
-                : data));
+              ? Map<String, dynamic>.from(data['pet'])
+              : (data['data'] is Map
+                    ? Map<String, dynamic>.from(data['data'])
+                    : data));
     return PetModel.fromJson(petMap);
   }
 
@@ -84,15 +84,12 @@ class GamificationApi {
   }) async {
     final response = await _client.post(
       ApiEndpoints.gamificationPetInteract,
-      data: {
-        'action': action,
-        'intensity': intensity,
-      },
+      data: {'action': action, 'intensity': intensity},
     );
     return response is Map<String, dynamic>
         ? response
         : (response is Map
-            ? Map<String, dynamic>.from(response)
-            : <String, dynamic>{});
+              ? Map<String, dynamic>.from(response)
+              : <String, dynamic>{});
   }
 }

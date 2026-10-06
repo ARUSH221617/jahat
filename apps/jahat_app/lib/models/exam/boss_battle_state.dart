@@ -1,23 +1,50 @@
 import 'dart:math';
+
 import 'package:flutter/foundation.dart';
 
 /// Predefined boss characters for gamified assessments.
 enum PredefinedBossType {
-  mathGolem('MATH_GOLEM', 'غول ریاضی سنگین', 'assets/images/bosses/golem.png', 120),
+  mathGolem(
+    'MATH_GOLEM',
+    'غول ریاضی سنگین',
+    'assets/images/bosses/golem.png',
+    120,
+  ),
   shadowAlgebra(
-      'SHADOW_ALGEBRA', 'شبح جبر تاریک', 'assets/images/bosses/shadow.png', 100),
+    'SHADOW_ALGEBRA',
+    'شبح جبر تاریک',
+    'assets/images/bosses/shadow.png',
+    100,
+  ),
   vectorDragon(
-      'VECTOR_DRAGON', 'اژدهای بردارها', 'assets/images/bosses/dragon.png', 150),
+    'VECTOR_DRAGON',
+    'اژدهای بردارها',
+    'assets/images/bosses/dragon.png',
+    150,
+  ),
   chronoTitan(
-      'CHRONO_TITAN', 'تایتان زمان و شتاب', 'assets/images/bosses/titan.png', 140),
+    'CHRONO_TITAN',
+    'تایتان زمان و شتاب',
+    'assets/images/bosses/titan.png',
+    140,
+  ),
   logicBeast(
-      'LOGIC_BEAST', 'هیولای منطق و مدار', 'assets/images/bosses/beast.png', 110);
+    'LOGIC_BEAST',
+    'هیولای منطق و مدار',
+    'assets/images/bosses/beast.png',
+    110,
+  );
 
   final String value;
   final String titleFa;
   final String assetPath;
   final int defaultHp;
-  const PredefinedBossType(this.value, this.titleFa, this.assetPath, [this.defaultHp = 100]);
+  const PredefinedBossType(
+    this.value,
+    this.titleFa,
+    this.assetPath, [
+    this.defaultHp = 100,
+  ]);
 
   static PredefinedBossType fromString(String? val) {
     return PredefinedBossType.values.firstWhere(
@@ -97,7 +124,8 @@ class BossBattleState {
       lastDamageDealt: totalDamage,
       isBossHit: true,
       isStudentHit: false,
-      activeSpell: spellName ?? (nextCombo > 2 ? 'رگبار صاعقه‌ای' : 'پرتاب جادو'),
+      activeSpell:
+          spellName ?? (nextCombo > 2 ? 'رگبار صاعقه‌ای' : 'پرتاب جادو'),
       isVictory: victory,
       earnedXp: xp,
       earnedGems: gems,

@@ -41,16 +41,17 @@ class _ExamPageState extends ConsumerState<ExamPage> {
     final provider = ref.read(examProviderNotifier);
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(state.examDetails?.title ?? 'Exam'),
-      ),
+      appBar: AppBar(title: Text(state.examDetails?.title ?? 'Exam')),
       body: _buildBody(context, state, provider),
       bottomNavigationBar: _buildSubmitBar(context, state, provider),
     );
   }
 
   Widget _buildBody(
-      BuildContext context, ExamProvider state, ExamProvider provider) {
+    BuildContext context,
+    ExamProvider state,
+    ExamProvider provider,
+  ) {
     if (state.error != null && state.examDetails == null) {
       return Center(child: Text(state.error!));
     }

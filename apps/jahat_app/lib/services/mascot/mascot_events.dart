@@ -7,7 +7,10 @@ sealed class MascotEvent {
 class MascotAnswerEvaluated extends MascotEvent {
   final bool isCorrect;
   final bool isFirstTime;
-  const MascotAnswerEvaluated({required this.isCorrect, this.isFirstTime = false});
+  const MascotAnswerEvaluated({
+    required this.isCorrect,
+    this.isFirstTime = false,
+  });
 }
 
 class MascotLevelUp extends MascotEvent {
@@ -16,7 +19,8 @@ class MascotLevelUp extends MascotEvent {
 }
 
 class MascotBossBattleHit extends MascotEvent {
-  final bool playerHit; // true if player dealt damage, false if boss dealt damage
+  final bool
+  playerHit; // true if player dealt damage, false if boss dealt damage
   const MascotBossBattleHit({required this.playerHit});
 }
 

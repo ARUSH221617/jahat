@@ -13,8 +13,8 @@ class ExamSession {
 
   factory ExamSession.fromJson(Map<String, dynamic> json) {
     return ExamSession(
-      examSessionId:
-          (json['examSessionId'] ?? json['sessionId'] ?? '').toString(),
+      examSessionId: (json['examSessionId'] ?? json['sessionId'] ?? '')
+          .toString(),
       startTime: DateTime.parse((json['startTime'] ?? '').toString()),
       endTime: DateTime.parse((json['endTime'] ?? '').toString()),
     );
@@ -25,16 +25,10 @@ class ExamAnswerSubmission {
   final int questionId;
   final String answer;
 
-  const ExamAnswerSubmission({
-    required this.questionId,
-    required this.answer,
-  });
+  const ExamAnswerSubmission({required this.questionId, required this.answer});
 
   Map<String, dynamic> toJson() {
-    return {
-      'questionId': questionId,
-      'answer': answer,
-    };
+    return {'questionId': questionId, 'answer': answer};
   }
 }
 
@@ -64,11 +58,12 @@ class ExamSubmission {
           (json['submissionId'] ?? json['id'] ?? json['submission_id'] ?? '')
               .toString(),
       message: (json['message'] ?? json['detail'] ?? '').toString(),
-      examSessionId: (json['examSessionId'] ??
-              json['sessionId'] ??
-              json['session_id'] ??
-              '')
-          .toString(),
+      examSessionId:
+          (json['examSessionId'] ??
+                  json['sessionId'] ??
+                  json['session_id'] ??
+                  '')
+              .toString(),
       examId: _asNullableInt(json['examId'] ?? json['exam_id']),
       status: (json['status'] ?? 'submitted').toString(),
       isDuplicate: json['duplicate'] == true || json['isDuplicate'] == true,

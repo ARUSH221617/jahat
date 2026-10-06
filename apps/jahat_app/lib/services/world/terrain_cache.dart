@@ -1,4 +1,5 @@
 import 'dart:ui' as ui;
+
 import 'package:flutter/services.dart';
 import 'package:jahat/models/world/biome.dart';
 
@@ -9,19 +10,21 @@ class TerrainCache {
   /// Decodes biome images at natural resolution.
   static Future<void> warm([Biome? initialBiome]) async {
     final biomesToWarm = initialBiome != null ? [initialBiome] : Biome.values;
-    await Future.wait(biomesToWarm.map((b) async {
-      if (_cache.containsKey(b)) return;
-      try {
-        final data = await rootBundle.load(b.asset);
-        final codec = await ui.instantiateImageCodec(
-          data.buffer.asUint8List(),
-        );
-        final frame = await codec.getNextFrame();
-        _cache[b] = frame.image;
-      } catch (_) {
-        // Fallback handled gracefully in painter
-      }
-    }));
+    await Future.wait(
+      biomesToWarm.map((b) async {
+        if (_cache.containsKey(b)) return;
+        try {
+          final data = await rootBundle.load(b.asset);
+          final codec = await ui.instantiateImageCodec(
+            data.buffer.asUint8List(),
+          );
+          final frame = await codec.getNextFrame();
+          _cache[b] = frame.image;
+        } catch (_) {
+          // Fallback handled gracefully in painter
+        }
+      }),
+    );
   }
 
   /// Lazy loads a single biome if not yet in cache.
@@ -29,9 +32,7 @@ class TerrainCache {
     if (_cache.containsKey(b)) return _cache[b];
     try {
       final data = await rootBundle.load(b.asset);
-      final codec = await ui.instantiateImageCodec(
-        data.buffer.asUint8List(),
-      );
+      final codec = await ui.instantiateImageCodec(data.buffer.asUint8List());
       final frame = await codec.getNextFrame();
       _cache[b] = frame.image;
       return frame.image;

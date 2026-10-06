@@ -8,19 +8,15 @@ class JahatDivider extends StatelessWidget {
   final double? endIndent;
   final Color? color;
 
-  const JahatDivider({
-    super.key,
-    this.indent,
-    this.endIndent,
-    this.color,
-  });
+  const JahatDivider({super.key, this.indent, this.endIndent, this.color});
 
   @override
   Widget build(BuildContext context) {
     final moodTheme = Theme.of(context).extension<JahatMoodTheme>();
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    final effectiveColor = color ??
+    final effectiveColor =
+        color ??
         moodTheme?.outline ??
         (isDark ? JahatColors.borderDark : JahatColors.border);
 

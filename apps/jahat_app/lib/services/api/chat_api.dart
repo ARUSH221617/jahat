@@ -1,5 +1,6 @@
 import 'package:jahat/models/chat/chat_message_model.dart';
 import 'package:jahat/models/chat/chat_room_model.dart';
+
 import 'api_endpoints.dart';
 import 'core_api_client.dart';
 
@@ -8,16 +9,10 @@ class ChatApi {
   ChatApi(this._client);
 
   /// Lists chat rooms for the authenticated user.
-  Future<List<ChatRoom>> getRooms({
-    int limit = 20,
-    int offset = 0,
-  }) async {
+  Future<List<ChatRoom>> getRooms({int limit = 20, int offset = 0}) async {
     final response = await _client.get(
       ApiEndpoints.chatRooms,
-      queryParameters: {
-        'limit': limit,
-        'offset': offset,
-      },
+      queryParameters: {'limit': limit, 'offset': offset},
     );
     List items = [];
     if (response is Map && response['rooms'] is List) {
@@ -28,11 +23,13 @@ class ChatApi {
       items = response;
     }
     return items
-        .map((e) => e is ChatRoom
-            ? e
-            : (e is Map
-                ? ChatRoom.fromJson(Map<String, dynamic>.from(e))
-                : e as ChatRoom))
+        .map(
+          (e) => e is ChatRoom
+              ? e
+              : (e is Map
+                    ? ChatRoom.fromJson(Map<String, dynamic>.from(e))
+                    : e as ChatRoom),
+        )
         .toList();
   }
 
@@ -44,10 +41,7 @@ class ChatApi {
   }) async {
     final response = await _client.get(
       ApiEndpoints.chatRoomMessages(roomId),
-      queryParameters: {
-        'limit': limit,
-        if (before != null) 'before': before,
-      },
+      queryParameters: {'limit': limit, 'before': ?before},
     );
     List items = [];
     if (response is Map && response['messages'] is List) {
@@ -58,11 +52,13 @@ class ChatApi {
       items = response;
     }
     return items
-        .map((e) => e is ChatMessage
-            ? e
-            : (e is Map
-                ? ChatMessage.fromJson(Map<String, dynamic>.from(e))
-                : e as ChatMessage))
+        .map(
+          (e) => e is ChatMessage
+              ? e
+              : (e is Map
+                    ? ChatMessage.fromJson(Map<String, dynamic>.from(e))
+                    : e as ChatMessage),
+        )
         .toList();
   }
 
@@ -82,9 +78,9 @@ class ChatApi {
         'content': text,
         'text': text,
         'type': type,
-        if (mediaUrl != null) 'mediaUrl': mediaUrl,
-        if (audioDurationSec != null) 'audioDurationSec': audioDurationSec,
-        if (waveformSamples != null) 'waveformSamples': waveformSamples,
+        'mediaUrl': ?mediaUrl,
+        'audioDurationSec': ?audioDurationSec,
+        'waveformSamples': ?waveformSamples,
         if (replyToId != null) ...{
           'replyToMessageId': replyToId,
           'replyToId': replyToId,
@@ -94,15 +90,15 @@ class ChatApi {
     final data = response is Map<String, dynamic>
         ? response
         : (response is Map
-            ? Map<String, dynamic>.from(response)
-            : <String, dynamic>{});
+              ? Map<String, dynamic>.from(response)
+              : <String, dynamic>{});
     final msgMap = data['message'] is Map<String, dynamic>
         ? data['message'] as Map<String, dynamic>
         : (data['message'] is Map
-            ? Map<String, dynamic>.from(data['message'])
-            : (data['data'] is Map
-                ? Map<String, dynamic>.from(data['data'])
-                : data));
+              ? Map<String, dynamic>.from(data['message'])
+              : (data['data'] is Map
+                    ? Map<String, dynamic>.from(data['data'])
+                    : data));
     return ChatMessage.fromJson(msgMap);
   }
 
@@ -114,7 +110,7 @@ class ChatApi {
     return response is Map<String, dynamic>
         ? response
         : (response is Map
-            ? Map<String, dynamic>.from(response)
-            : <String, dynamic>{});
+              ? Map<String, dynamic>.from(response)
+              : <String, dynamic>{});
   }
 }

@@ -64,7 +64,8 @@ class Course {
       imageUrl: json['image_url'],
       createdAt: json['created_at'],
       updatedAt: json['updated_at'],
-      lessons: (json['lessons'] as List<dynamic>?)
+      lessons:
+          (json['lessons'] as List<dynamic>?)
               ?.map((lessonJson) => Lesson.fromJson(lessonJson))
               .toList() ??
           [],

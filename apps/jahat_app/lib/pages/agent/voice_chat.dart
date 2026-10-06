@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+
 import 'dart:async';
 import 'dart:math';
+
 import 'package:simple_animations/simple_animations.dart';
 
 // --- UI Constants ---
@@ -110,8 +112,9 @@ class VoiceChatNotifier extends StateNotifier<VoiceChatState> {
 
   void _simulateConnection() async {
     state = state.copyWith(status: VoiceChatStatus.connecting, audioLevel: 0.0);
-    await Future.delayed(const Duration(seconds: 2));
-    state = state.copyWith(status: VoiceChatStatus.idle);
+    await Future.delayed(const Duration(milliseconds: 1000));
+    state = state.copyWith(status: VoiceChatStatus.listening);
+    _startAudioSimulation();
   }
 
   /// Starts listening for audio.
@@ -169,8 +172,8 @@ class VoiceChatNotifier extends StateNotifier<VoiceChatState> {
 /// A provider for the voice chat notifier.
 final voiceChatProvider =
     StateNotifierProvider<VoiceChatNotifier, VoiceChatState>(
-  (ref) => VoiceChatNotifier(),
-);
+      (ref) => VoiceChatNotifier(),
+    );
 
 /// The main page for the voice chat.
 class VoiceChatPage extends ConsumerWidget {
@@ -277,7 +280,8 @@ class _AIStatusOrbState extends ConsumerState<_AIStatusOrb>
   @override
   Widget build(BuildContext context) {
     final colors = _getColorsForStatus(widget.status);
-    final isVisualizerActive = widget.status == VoiceChatStatus.listening ||
+    final isVisualizerActive =
+        widget.status == VoiceChatStatus.listening ||
         widget.status == VoiceChatStatus.speaking;
 
     return RotationTransition(
@@ -429,7 +433,13 @@ class _ControlPanel extends ConsumerWidget {
           children: [
             _ControlButton(
               icon: Icons.home_rounded,
-              onTap: () => context.goNamed("dashboard"),
+              onTap: () {
+                if (context.canPop()) {
+                  context.pop();
+                } else {
+                  context.goNamed("dashboard");
+                }
+              },
             ),
             _ControlButton(
               icon: Icons.close_rounded,
@@ -437,7 +447,11 @@ class _ControlPanel extends ConsumerWidget {
               onTap: () {
                 HapticFeedback.heavyImpact();
                 notifier.endSession();
-                context.goNamed("chat");
+                if (context.canPop()) {
+                  context.pop();
+                } else {
+                  context.go('/roadmap');
+                }
               },
             ),
             _ControlButton(
@@ -518,8 +532,9 @@ class _LoadingDots extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: List.generate(3, (index) {
               final delay = index * 0.2;
-              final dotValue =
-                  (value > delay) ? (value - delay) / (1 - delay) : 0.0;
+              final dotValue = (value > delay)
+                  ? (value - delay) / (1 - delay)
+                  : 0.0;
               return Opacity(
                 opacity: 0.5 + (dotValue * 0.5),
                 child: const CircleAvatar(

@@ -7,7 +7,7 @@ import 'package:sqflite/sqflite.dart';
 class PaymentDao extends BaseDao<Payment> {
   /// Creates a [PaymentDao].
   PaymentDao(Database db)
-      : super(db: db, tableName: DatabaseSchema.payments.tableName);
+    : super(db: db, tableName: DatabaseSchema.payments.tableName);
 
   @override
   Payment fromMap(Map<String, dynamic> map) {
@@ -27,7 +27,9 @@ class PaymentDao extends BaseDao<Payment> {
   /// Retrieves all payments for a given user.
   Future<List<Payment>> getPaymentsForUser(dynamic userId) async {
     return await findAll(
-        where: '${DatabaseSchema.payments.userId} = ?', whereArgs: [userId]);
+      where: '${DatabaseSchema.payments.userId} = ?',
+      whereArgs: [userId],
+    );
   }
 
   /// Updates a payment in the database.

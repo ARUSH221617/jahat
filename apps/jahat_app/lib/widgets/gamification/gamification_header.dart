@@ -51,15 +51,12 @@ class _GamificationHeaderState extends ConsumerState<GamificationHeader>
     );
 
     _flameScale = Tween<double>(begin: 1.0, end: 1.22).animate(
-      CurvedAnimation(
-        parent: _flameController,
-        curve: Curves.easeInOut,
-      ),
+      CurvedAnimation(parent: _flameController, curve: Curves.easeInOut),
     );
 
     if (widget.summary != null) {
-      final active = widget.summary!.isStreakActiveToday ||
-          widget.summary!.streakDays > 0;
+      final active =
+          widget.summary!.isStreakActiveToday || widget.summary!.streakDays > 0;
       if (active) {
         _flameController.repeat(reverse: true);
       }
@@ -106,16 +103,22 @@ class _GamificationHeaderState extends ConsumerState<GamificationHeader>
     final moodTheme = Theme.of(context).extension<JahatMoodTheme>();
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    final bgColor = moodTheme?.surfaceElevated ??
+    final bgColor =
+        moodTheme?.surfaceElevated ??
         (isDark ? JahatColors.cardDark : JahatColors.card);
-    final borderColor = moodTheme?.outline ??
+    final borderColor =
+        moodTheme?.outline ??
         (isDark ? JahatColors.borderDark : JahatColors.border);
 
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Container(
-        padding: widget.padding ??
-            const EdgeInsets.symmetric(horizontal: AppDimensions.space12, vertical: AppDimensions.space8),
+        padding:
+            widget.padding ??
+            const EdgeInsets.symmetric(
+              horizontal: AppDimensions.space12,
+              vertical: AppDimensions.space8,
+            ),
         decoration: BoxDecoration(
           color: bgColor,
           border: Border(
@@ -164,10 +167,15 @@ class _GamificationHeaderState extends ConsumerState<GamificationHeader>
                       bottom: -2,
                       left: -2,
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 4,
+                          vertical: 1,
+                        ),
                         decoration: BoxDecoration(
                           color: JahatWorldColors.xp,
-                          borderRadius: BorderRadius.circular(AppDimensions.radiusPill),
+                          borderRadius: BorderRadius.circular(
+                            AppDimensions.radiusPill,
+                          ),
                         ),
                         child: Text(
                           _toPersianDigits(summary.currentLevel),
@@ -288,15 +296,20 @@ class _GamificationHeaderState extends ConsumerState<GamificationHeader>
     );
   }
 
-  Widget _buildStreakSection(GamificationSummary summary, bool isDark, bool active) {
+  Widget _buildStreakSection(
+    GamificationSummary summary,
+    bool isDark,
+    bool active,
+  ) {
     return InkWell(
       onTap: widget.onTapStreak,
       borderRadius: BorderRadius.circular(AppDimensions.radiusPill),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
         decoration: BoxDecoration(
-          color: JahatWorldColors.streak
-              .withValues(alpha: active ? (isDark ? 0.25 : 0.12) : 0.05),
+          color: JahatWorldColors.streak.withValues(
+            alpha: active ? (isDark ? 0.25 : 0.12) : 0.05,
+          ),
           borderRadius: BorderRadius.circular(AppDimensions.radiusPill),
           border: Border.all(
             color: active
@@ -320,7 +333,9 @@ class _GamificationHeaderState extends ConsumerState<GamificationHeader>
                 size: 18,
                 color: active
                     ? JahatWorldColors.streak
-                    : (isDark ? JahatWorldColors.streakColdDark : JahatWorldColors.streakCold),
+                    : (isDark
+                          ? JahatWorldColors.streakColdDark
+                          : JahatWorldColors.streakCold),
               ),
             ),
             const SizedBox(width: 4),
@@ -341,17 +356,23 @@ class _GamificationHeaderState extends ConsumerState<GamificationHeader>
     );
   }
 
-  Widget _buildGemsSection(GamificationSummary summary, bool isDark, JahatMoodTheme? moodTheme) {
+  Widget _buildGemsSection(
+    GamificationSummary summary,
+    bool isDark,
+    JahatMoodTheme? moodTheme,
+  ) {
     return InkWell(
       onTap: widget.onTapGems,
       borderRadius: BorderRadius.circular(AppDimensions.radiusPill),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
         decoration: BoxDecoration(
-          color: (isDark ? JahatWorldColors.gemDark : JahatWorldColors.gem).withValues(alpha: isDark ? 0.2 : 0.1),
+          color: (isDark ? JahatWorldColors.gemDark : JahatWorldColors.gem)
+              .withValues(alpha: isDark ? 0.2 : 0.1),
           borderRadius: BorderRadius.circular(AppDimensions.radiusPill),
           border: Border.all(
-            color: (isDark ? JahatWorldColors.gemDark : JahatWorldColors.gem).withValues(alpha: isDark ? 0.35 : 0.2),
+            color: (isDark ? JahatWorldColors.gemDark : JahatWorldColors.gem)
+                .withValues(alpha: isDark ? 0.35 : 0.2),
           ),
         ),
         child: Row(

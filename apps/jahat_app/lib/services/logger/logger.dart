@@ -47,10 +47,7 @@ class AppLogger {
           Isolate.current.addErrorListener(
             RawReceivePort((pair) async {
               final isolateError = pair as List<dynamic>;
-              reportError(
-                isolateError.first.toString(),
-                isolateError.last,
-              );
+              reportError(isolateError.first.toString(), isolateError.last);
             }).sendPort,
           );
         }

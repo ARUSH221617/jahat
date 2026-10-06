@@ -52,23 +52,32 @@ class PendingExamSubmission {
       id: (map['id'] ?? map['submission_id'] ?? '').toString(),
       examId: (map['exam_id'] ?? map['examId'] ?? '').toString(),
       answers: parsedAnswers,
-      paperAttachmentUrl: (map['paper_attachment_url'] ??
-              map['paperAttachmentUrl']) as String?,
+      paperAttachmentUrl:
+          (map['paper_attachment_url'] ?? map['paperAttachmentUrl']) as String?,
       timeSpentSeconds: map['time_spent_seconds'] is int
           ? map['time_spent_seconds'] as int
           : (map['timeSpentSeconds'] is int
-              ? map['timeSpentSeconds'] as int
-              : int.tryParse(map['time_spent_seconds']?.toString() ??
-                  map['timeSpentSeconds']?.toString() ??
-                  '')),
+                ? map['timeSpentSeconds'] as int
+                : int.tryParse(
+                    map['time_spent_seconds']?.toString() ??
+                        map['timeSpentSeconds']?.toString() ??
+                        '',
+                  )),
       submissionToken:
           (map['submission_token'] ?? map['submissionToken']) as String?,
       createdAt: (map['queued_at'] ?? map['created_at']) != null
-          ? DateTime.tryParse((map['queued_at'] ?? map['created_at']).toString()) ?? DateTime.now()
+          ? DateTime.tryParse(
+                  (map['queued_at'] ?? map['created_at']).toString(),
+                ) ??
+                DateTime.now()
           : ((map['queuedAt'] ?? map['createdAt']) != null
-              ? DateTime.tryParse((map['queuedAt'] ?? map['createdAt']).toString()) ?? DateTime.now()
-              : DateTime.now()),
-      isSynced: (map['is_synced'] == 1 ||
+                ? DateTime.tryParse(
+                        (map['queuedAt'] ?? map['createdAt']).toString(),
+                      ) ??
+                      DateTime.now()
+                : DateTime.now()),
+      isSynced:
+          (map['is_synced'] == 1 ||
           map['is_synced'] == true ||
           map['isSynced'] == true ||
           map['synced'] == 1 ||
@@ -76,8 +85,8 @@ class PendingExamSubmission {
       syncedAt: map['synced_at'] != null
           ? DateTime.tryParse(map['synced_at'].toString())
           : (map['syncedAt'] != null
-              ? DateTime.tryParse(map['syncedAt'].toString())
-              : null),
+                ? DateTime.tryParse(map['syncedAt'].toString())
+                : null),
     );
   }
 

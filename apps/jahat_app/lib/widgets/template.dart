@@ -1,4 +1,5 @@
 import 'dart:io';
+
 import 'package:jahat/services/logger/logger.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
@@ -152,9 +153,10 @@ class _TemplateState extends ConsumerState<Template>
   void _syncBottomNavIndex() {
     if (!mounted) return;
 
-    final Uri currentUri = GoRouter.of(
-      context,
-    ).routeInformationProvider.value.uri;
+    final Uri currentUri = GoRouter.of(context)
+        .routeInformationProvider
+        .value
+        .uri;
     final String currentPath = currentUri.path;
     final int newIndex = _mapRouteToIndex(currentPath);
 
@@ -289,8 +291,9 @@ class _TemplateState extends ConsumerState<Template>
             // Fallback strategy: if the router cannot pop (e.g., deep linking or page refresh),
             // navigate to the dashboard (home) to ensure the user is not stuck.
             router.goNamed("dashboard");
-            AppLogger.log
-                .d("Cannot pop further back, defaulting to dashboard.");
+            AppLogger.log.d(
+              "Cannot pop further back, defaulting to dashboard.",
+            );
           }
         },
       );
@@ -352,8 +355,9 @@ class _TemplateState extends ConsumerState<Template>
     final colorScheme = Theme.of(context).colorScheme;
 
     return Tooltip(
-      message:
-          fullName.length > _TemplateConstants.maxNameLength ? fullName : '',
+      message: fullName.length > _TemplateConstants.maxNameLength
+          ? fullName
+          : '',
       child: PopupMenuButton<String>(
         position: PopupMenuPosition.under,
         offset: const Offset(0, 8),

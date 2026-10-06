@@ -55,14 +55,24 @@ void main() {
 
   group('Living World - Numerals & Bidi (§3.5 & §8.3)', () {
     test('Persian numerals format digits 0-9 to Persian digits', () {
-      expect(NumeralFormatter.format(1234, script: NumeralScript.persian), '۱۲۳۴');
+      expect(
+        NumeralFormatter.format(1234, script: NumeralScript.persian),
+        '۱۲۳۴',
+      );
       expect(NumeralFormatter.format(0, script: NumeralScript.persian), '۰');
-      expect(NumeralFormatter.format(2026, script: NumeralScript.latin), '2026');
+      expect(
+        NumeralFormatter.format(2026, script: NumeralScript.latin),
+        '2026',
+      );
     });
 
     test('Persian commas formatted properly', () {
       expect(
-        NumeralFormatter.format(1240, script: NumeralScript.persian, showCommas: true),
+        NumeralFormatter.format(
+          1240,
+          script: NumeralScript.persian,
+          showCommas: true,
+        ),
         '۱٬۲۴۰',
       );
     });
@@ -75,12 +85,30 @@ void main() {
 
   group('Living World - Mascot Priority & Conflict (§4.4)', () {
     test('Mascot priority order adheres strictly to §4.4', () {
-      expect(MascotState.evolving.hasHigherPriorityThan(MascotState.defeated), isTrue);
-      expect(MascotState.defeated.hasHigherPriorityThan(MascotState.celebrating), isTrue);
-      expect(MascotState.celebrating.hasHigherPriorityThan(MascotState.hurt), isTrue);
-      expect(MascotState.hurt.hasHigherPriorityThan(MascotState.worried), isTrue);
-      expect(MascotState.worried.hasHigherPriorityThan(MascotState.excited), isTrue);
-      expect(MascotState.excited.hasHigherPriorityThan(MascotState.happy), isTrue);
+      expect(
+        MascotState.evolving.hasHigherPriorityThan(MascotState.defeated),
+        isTrue,
+      );
+      expect(
+        MascotState.defeated.hasHigherPriorityThan(MascotState.celebrating),
+        isTrue,
+      );
+      expect(
+        MascotState.celebrating.hasHigherPriorityThan(MascotState.hurt),
+        isTrue,
+      );
+      expect(
+        MascotState.hurt.hasHigherPriorityThan(MascotState.worried),
+        isTrue,
+      );
+      expect(
+        MascotState.worried.hasHigherPriorityThan(MascotState.excited),
+        isTrue,
+      );
+      expect(
+        MascotState.excited.hasHigherPriorityThan(MascotState.happy),
+        isTrue,
+      );
       expect(MascotState.happy.hasHigherPriorityThan(MascotState.idle), isTrue);
     });
   });
@@ -90,7 +118,9 @@ void main() {
       final msgTimeout = ErrorMessages.humanize('Connection timeout');
       expect(msgTimeout.contains('اتصال کند شد'), isTrue);
 
-      final msgSocket = ErrorMessages.humanize('SocketException: Failed host lookup');
+      final msgSocket = ErrorMessages.humanize(
+        'SocketException: Failed host lookup',
+      );
       expect(msgSocket.contains('اینترنت قطع است'), isTrue);
     });
   });
@@ -105,7 +135,9 @@ void main() {
   });
 
   group('Living World - MoodScope Widget Lifecycle', () {
-    testWidgets('MoodScope mounts and disposes cleanly without ref error', (tester) async {
+    testWidgets('MoodScope mounts and disposes cleanly without ref error', (
+      tester,
+    ) async {
       await tester.pumpWidget(
         ProviderScope(
           child: MaterialApp(
@@ -122,11 +154,7 @@ void main() {
 
       // Unmount widget to trigger dispose
       await tester.pumpWidget(
-        const ProviderScope(
-          child: MaterialApp(
-            home: SizedBox.shrink(),
-          ),
-        ),
+        const ProviderScope(child: MaterialApp(home: SizedBox.shrink())),
       );
 
       await tester.pumpAndSettle();

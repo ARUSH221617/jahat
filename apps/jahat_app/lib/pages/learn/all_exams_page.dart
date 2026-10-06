@@ -29,8 +29,9 @@ class _AllExamsPageState extends ConsumerState<AllExamsPage> {
 
     // Map API models to UI models
     final allExams = learnState.exams.map((e) {
-      final quizCount =
-          learnState.quizzes.where((q) => q.courseId == e.courseId).length;
+      final quizCount = learnState.quizzes
+          .where((q) => q.courseId == e.courseId)
+          .length;
       return ExamOverview(
         id: e.id,
         title: e.title,
@@ -65,9 +66,8 @@ class _AllExamsPageState extends ConsumerState<AllExamsPage> {
             ? _buildSearchBar()
             : Text(
                 'همه امتحانات',
-                style: Theme.of(
-                  context,
-                ).textTheme.titleLarge!.copyWith(fontFamily: 'IRANYekan'),
+                style: Theme.of(context).textTheme.titleLarge!
+                    .copyWith(fontFamily: 'IRANYekan'),
               ),
         backgroundColor: Theme.of(context).colorScheme.surface,
         elevation: 0,
@@ -111,9 +111,8 @@ class _AllExamsPageState extends ConsumerState<AllExamsPage> {
       controller: _searchController,
       decoration: InputDecoration(
         hintText: 'جستجوی امتحانات...',
-        hintStyle: Theme.of(context).textTheme.bodyMedium!.copyWith(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
+        hintStyle: Theme.of(context).textTheme.bodyMedium!
+            .copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
         prefixIcon: Icon(
           Icons.search,
           color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -131,9 +130,8 @@ class _AllExamsPageState extends ConsumerState<AllExamsPage> {
         filled: true,
         fillColor: Theme.of(context).colorScheme.surfaceContainer,
       ),
-      style: Theme.of(context).textTheme.bodyLarge!.copyWith(
-            color: Theme.of(context).colorScheme.onSurface,
-          ),
+      style: Theme.of(context).textTheme.bodyLarge!
+          .copyWith(color: Theme.of(context).colorScheme.onSurface),
       onChanged: (value) {
         setState(() {});
       },
@@ -171,9 +169,8 @@ class _AllExamsPageState extends ConsumerState<AllExamsPage> {
               children: [
                 Text(
                   exam.title,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.titleMedium!.copyWith(fontFamily: 'IRANSans'),
+                  style: Theme.of(context).textTheme.titleMedium!
+                      .copyWith(fontFamily: 'IRANSans'),
                 ),
                 const SizedBox(height: 8),
                 Row(
@@ -214,8 +211,8 @@ class _AllExamsPageState extends ConsumerState<AllExamsPage> {
                       Text(
                         'نمره: ${exam.grade}',
                         style: Theme.of(context).textTheme.bodyMedium!.copyWith(
-                              color: Theme.of(context).colorScheme.primary,
-                            ),
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
                       ),
                     ],
                   ),

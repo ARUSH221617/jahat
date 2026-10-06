@@ -47,8 +47,9 @@ class _AllCoursesPageState extends ConsumerState<AllCoursesPage> {
       final cachedCourses = await apiService.getCachedCourses();
       if (cachedCourses != null && mounted) {
         setState(() {
-          _allCourses =
-              cachedCourses.map((data) => Course.fromJson(data)).toList();
+          _allCourses = cachedCourses
+              .map((data) => Course.fromJson(data))
+              .toList();
           _filteredCourses = _applyFilter(_allCourses);
           _isLoading = false;
           _isRefreshing = true;
@@ -64,8 +65,9 @@ class _AllCoursesPageState extends ConsumerState<AllCoursesPage> {
       final coursesData = await apiService.refreshCourses();
       if (mounted) {
         setState(() {
-          _allCourses =
-              coursesData.map((data) => Course.fromJson(data)).toList();
+          _allCourses = coursesData
+              .map((data) => Course.fromJson(data))
+              .toList();
           _filteredCourses = _applyFilter(_allCourses);
           _isLoading = false;
           _isRefreshing = false;
@@ -93,13 +95,15 @@ class _AllCoursesPageState extends ConsumerState<AllCoursesPage> {
       final titleMatches = course.title.toLowerCase().contains(query);
       final descriptionMatches =
           course.description?.toLowerCase().contains(query) ?? false;
-      final instructorMatches =
-          course.instructor.name.toLowerCase().contains(query);
+      final instructorMatches = course.instructor.name.toLowerCase().contains(
+        query,
+      );
       final levelMatches = course.level.toLowerCase().contains(query);
       final typeMatches = course.type.toLowerCase().contains(query);
 
       // Check if course matches search query (or if there's no search query)
-      bool matchesSearch = query.isEmpty ||
+      bool matchesSearch =
+          query.isEmpty ||
           titleMatches ||
           descriptionMatches ||
           instructorMatches ||
@@ -142,9 +146,8 @@ class _AllCoursesPageState extends ConsumerState<AllCoursesPage> {
             ? _buildSearchBar()
             : Text(
                 'همه دوره‌ها',
-                style: Theme.of(
-                  context,
-                ).textTheme.titleLarge!.copyWith(fontFamily: 'IRANYekan'),
+                style: Theme.of(context).textTheme.titleLarge!
+                    .copyWith(fontFamily: 'IRANYekan'),
               ),
         backgroundColor: Theme.of(context).colorScheme.surface,
         elevation: 0,
@@ -180,9 +183,8 @@ class _AllCoursesPageState extends ConsumerState<AllCoursesPage> {
       controller: _searchController,
       decoration: InputDecoration(
         hintText: 'جستجوی دوره‌ها...',
-        hintStyle: Theme.of(context).textTheme.bodyMedium!.copyWith(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
+        hintStyle: Theme.of(context).textTheme.bodyMedium!
+            .copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
         prefixIcon: Icon(
           Icons.search,
           color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -203,9 +205,8 @@ class _AllCoursesPageState extends ConsumerState<AllCoursesPage> {
         filled: true,
         fillColor: Theme.of(context).colorScheme.surfaceContainer,
       ),
-      style: Theme.of(context).textTheme.bodyLarge!.copyWith(
-            color: Theme.of(context).colorScheme.onSurface,
-          ),
+      style: Theme.of(context).textTheme.bodyLarge!
+          .copyWith(color: Theme.of(context).colorScheme.onSurface),
     );
   }
 
@@ -232,10 +233,10 @@ class _AllCoursesPageState extends ConsumerState<AllCoursesPage> {
       label: Text(
         label,
         style: Theme.of(context).textTheme.labelLarge!.copyWith(
-              color: _selectedFilter == filterValue
-                  ? Theme.of(context).colorScheme.onPrimary
-                  : Theme.of(context).colorScheme.onSurface,
-            ),
+          color: _selectedFilter == filterValue
+              ? Theme.of(context).colorScheme.onPrimary
+              : Theme.of(context).colorScheme.onSurface,
+        ),
       ),
       selected: _selectedFilter == filterValue,
       onSelected: (selected) => _onFilterChanged(filterValue),
@@ -270,8 +271,8 @@ class _AllCoursesPageState extends ConsumerState<AllCoursesPage> {
             Text(
               _errorMessage!,
               style: Theme.of(context).textTheme.titleMedium!.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
               textAlign: TextAlign.center,
             ),
           ],
@@ -293,8 +294,8 @@ class _AllCoursesPageState extends ConsumerState<AllCoursesPage> {
             Text(
               'هیچ دوره ای یافت نشد.',
               style: Theme.of(context).textTheme.titleMedium!.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
               textAlign: TextAlign.center,
             ),
           ],
@@ -349,9 +350,7 @@ class _AllCoursesPageState extends ConsumerState<AllCoursesPage> {
                     children: [
                       Text(
                         course.title,
-                        style: Theme.of(context)
-                            .textTheme
-                            .titleMedium!
+                        style: Theme.of(context).textTheme.titleMedium!
                             .copyWith(fontFamily: 'IRANSans'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -362,9 +361,9 @@ class _AllCoursesPageState extends ConsumerState<AllCoursesPage> {
                           Icon(
                             Icons.timer_outlined,
                             size: 16,
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.onSurfaceVariant,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onSurfaceVariant,
                           ),
                           const SizedBox(width: 4),
                           Expanded(
@@ -380,31 +379,29 @@ class _AllCoursesPageState extends ConsumerState<AllCoursesPage> {
                             course.isComplete
                                 ? Icons.check_circle
                                 : course.getProgressPercentage() > 0
-                                    ? Icons.hourglass_bottom
-                                    : Icons.radio_button_unchecked,
+                                ? Icons.hourglass_bottom
+                                : Icons.radio_button_unchecked,
                             size: 16,
                             color: course.isComplete
                                 ? Theme.of(context).colorScheme.primary
-                                : Theme.of(
-                                    context,
-                                  ).colorScheme.onSurfaceVariant,
+                                : Theme.of(context)
+                                      .colorScheme
+                                      .onSurfaceVariant,
                           ),
                           const SizedBox(width: 4),
                           Text(
                             course.isComplete
                                 ? 'تکمیل شده'
                                 : course.getProgressPercentage() > 0
-                                    ? 'در حال انجام'
-                                    : 'شروع نشده',
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodyMedium!
+                                ? 'در حال انجام'
+                                : 'شروع نشده',
+                            style: Theme.of(context).textTheme.bodyMedium!
                                 .copyWith(
                                   color: course.isComplete
                                       ? Theme.of(context).colorScheme.primary
-                                      : Theme.of(
-                                          context,
-                                        ).colorScheme.onSurfaceVariant,
+                                      : Theme.of(context)
+                                            .colorScheme
+                                            .onSurfaceVariant,
                                 ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,

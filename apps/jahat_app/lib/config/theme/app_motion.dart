@@ -21,7 +21,8 @@ class JahatMotion {
   // Curves
   static const Curve enter = Curves.easeOutCubic;
   static const Curve exit = Curves.easeInCubic;
-  static const Curve spring = Curves.easeOutBack; // overshoot, use <= 1.06 scale
+  static const Curve spring =
+      Curves.easeOutBack; // overshoot, use <= 1.06 scale
   static const Curve settle = Curves.easeInOutCubic;
   static const Curve ambient = Curves.easeInOutSine; // loops only
 

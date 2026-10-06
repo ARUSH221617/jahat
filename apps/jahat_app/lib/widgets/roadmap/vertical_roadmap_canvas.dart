@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:jahat/config/theme/app_colors.dart';
 import 'package:jahat/config/theme/jahat_mood.dart';
@@ -41,10 +42,12 @@ class VerticalRoadmapCanvas extends StatelessWidget {
       return Offset(x, y);
     });
 
-    final statuses = nodeStatuses ??
+    final statuses =
+        nodeStatuses ??
         List.generate(
           nodes.length,
-          (i) => i == 0 ? NodeProgressStatus.available : NodeProgressStatus.locked,
+          (i) =>
+              i == 0 ? NodeProgressStatus.available : NodeProgressStatus.locked,
         );
     final totalHeight = 120.0 + nodes.length * stepY;
 
@@ -99,7 +102,8 @@ class _SteppingStoneNode extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isCompleted = status == NodeProgressStatus.completed;
-    final isCurrent = status == NodeProgressStatus.inProgress ||
+    final isCurrent =
+        status == NodeProgressStatus.inProgress ||
         status == NodeProgressStatus.available;
     final isBoss = node.type == RoadmapNodeType.bossBattle;
 
@@ -138,7 +142,9 @@ class _SteppingStoneNode extends StatelessWidget {
                   ),
                 ],
           border: Border.all(
-            color: isCurrent ? JahatColors.accent : Colors.white.withValues(alpha: 0.3),
+            color: isCurrent
+                ? JahatColors.accent
+                : Colors.white.withValues(alpha: 0.3),
             width: isCurrent ? 3 : 1.5,
           ),
         ),
@@ -146,10 +152,18 @@ class _SteppingStoneNode extends StatelessWidget {
           child: isCompleted
               ? const Icon(Icons.check_rounded, color: Colors.white, size: 28)
               : isBoss
-                  ? const Icon(Icons.flash_on_rounded, color: Colors.amber, size: 30)
-                  : isCurrent
-                      ? const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 30)
-                      : const Icon(Icons.lock_rounded, color: Colors.black38, size: 22),
+              ? const Icon(
+                  Icons.flash_on_rounded,
+                  color: Colors.amber,
+                  size: 30,
+                )
+              : isCurrent
+              ? const Icon(
+                  Icons.play_arrow_rounded,
+                  color: Colors.white,
+                  size: 30,
+                )
+              : const Icon(Icons.lock_rounded, color: Colors.black38, size: 22),
         ),
       ),
     );

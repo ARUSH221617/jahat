@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+
 import 'package:jahat/services/api.dart';
 import 'package:jahat/utils/env.dart';
 import 'package:jahat/utils/xor_cipher.dart';
@@ -62,18 +63,20 @@ class _CachedNetworkImageViewState
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return widget.placeholder ??
-              Center(
-                child: const CircularProgressIndicator(),
-              );
+              Center(child: const CircularProgressIndicator());
         }
         if (snapshot.hasError) {
           return Center(
-            child: widget.errorWidget ??
+            child:
+                widget.errorWidget ??
                 Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.error_outline,
-                        color: Colors.red, size: 32),
+                    const Icon(
+                      Icons.error_outline,
+                      color: Colors.red,
+                      size: 32,
+                    ),
                     const SizedBox(height: 4),
                     Text(
                       'خطا در بارگذاری تصویر',
@@ -83,8 +86,10 @@ class _CachedNetworkImageViewState
                     TextButton.icon(
                       onPressed: _refresh,
                       icon: const Icon(Icons.refresh, size: 16),
-                      label: const Text('تلاش مجدد',
-                          style: TextStyle(fontSize: 12)),
+                      label: const Text(
+                        'تلاش مجدد',
+                        style: TextStyle(fontSize: 12),
+                      ),
                     ),
                   ],
                 ),

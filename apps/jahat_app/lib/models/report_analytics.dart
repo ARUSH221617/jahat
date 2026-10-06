@@ -1,11 +1,7 @@
 import 'package:jahat/utils/jdf.dart';
 
 /// Supported analytics range filters.
-enum AnalyticsRange {
-  weekly,
-  monthly,
-  term,
-}
+enum AnalyticsRange { weekly, monthly, term }
 
 extension AnalyticsRangeX on AnalyticsRange {
   String get apiValue {
@@ -60,8 +56,8 @@ class AttendanceTrendPoint {
   factory AttendanceTrendPoint.fromJson(Map<String, dynamic> json) {
     return AttendanceTrendPoint(
       bucketDate: _parseDate(json),
-      attendanceRate:
-          (json['attendance_rate'] ?? json['attendance'] ?? 0).toDouble(),
+      attendanceRate: (json['attendance_rate'] ?? json['attendance'] ?? 0)
+          .toDouble(),
     );
   }
 }
@@ -87,8 +83,8 @@ class ExamTrendPoint {
 }
 
 DateTime _parseDate(Map<String, dynamic> json) {
-  final raw =
-      (json['bucket_date'] ?? json['date'] ?? json['bucket_start'])?.toString();
+  final raw = (json['bucket_date'] ?? json['date'] ?? json['bucket_start'])
+      ?.toString();
   if (raw == null || raw.isEmpty) {
     return DateTime.now();
   }

@@ -4,6 +4,7 @@ import 'package:jahat/config/theme/app_dimensions.dart';
 import 'package:jahat/config/theme/jahat_mood.dart';
 
 enum JahatButtonVariant { primary, secondary, ghost, danger }
+
 enum JahatButtonSize { sm, md, lg }
 
 class JahatButton extends StatelessWidget {
@@ -50,22 +51,34 @@ class JahatButton extends StatelessWidget {
     switch (variant) {
       case JahatButtonVariant.primary:
         bgColor = isDark ? JahatColors.primaryDark : JahatColors.primary;
-        fgColor = isDark ? JahatColors.primaryForegroundDark : JahatColors.primaryForeground;
+        fgColor = isDark
+            ? JahatColors.primaryForegroundDark
+            : JahatColors.primaryForeground;
         break;
       case JahatButtonVariant.secondary:
-        bgColor = moodTheme?.surfaceElevated ?? (isDark ? JahatColors.cardDark : JahatColors.card);
-        fgColor = moodTheme?.onSurface ?? (isDark ? JahatColors.foregroundDark : JahatColors.foreground);
+        bgColor =
+            moodTheme?.surfaceElevated ??
+            (isDark ? JahatColors.cardDark : JahatColors.card);
+        fgColor =
+            moodTheme?.onSurface ??
+            (isDark ? JahatColors.foregroundDark : JahatColors.foreground);
         borderSide = BorderSide(
-          color: moodTheme?.outline ?? (isDark ? JahatColors.borderDark : JahatColors.border),
+          color:
+              moodTheme?.outline ??
+              (isDark ? JahatColors.borderDark : JahatColors.border),
           width: AppDimensions.strokeHairline,
         );
         break;
       case JahatButtonVariant.ghost:
         bgColor = Colors.transparent;
-        fgColor = moodTheme?.onSurface ?? (isDark ? JahatColors.foregroundDark : JahatColors.foreground);
+        fgColor =
+            moodTheme?.onSurface ??
+            (isDark ? JahatColors.foregroundDark : JahatColors.foreground);
         break;
       case JahatButtonVariant.danger:
-        bgColor = isDark ? JahatColors.destructiveDark : JahatColors.destructive;
+        bgColor = isDark
+            ? JahatColors.destructiveDark
+            : JahatColors.destructive;
         fgColor = Colors.white;
         break;
     }
@@ -113,7 +126,9 @@ class JahatButton extends StatelessWidget {
         child: Container(
           height: height,
           constraints: const BoxConstraints(minWidth: AppDimensions.touchMin),
-          padding: const EdgeInsets.symmetric(horizontal: AppDimensions.space16),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppDimensions.space16,
+          ),
           alignment: Alignment.center,
           child: content,
         ),
@@ -128,6 +143,8 @@ class JahatButton extends StatelessWidget {
       );
     }
 
-    return isFullWidth ? SizedBox(width: double.infinity, child: button) : button;
+    return isFullWidth
+        ? SizedBox(width: double.infinity, child: button)
+        : button;
   }
 }

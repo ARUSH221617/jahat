@@ -52,8 +52,9 @@ class _LearnOverviewPageState extends ConsumerState<LearnOverviewPage> {
       final cachedCourses = await apiService.getCachedCourses();
       if (cachedCourses != null && mounted) {
         setState(() {
-          _courses =
-              cachedCourses.map((data) => Course.fromJson(data)).toList();
+          _courses = cachedCourses
+              .map((data) => Course.fromJson(data))
+              .toList();
           _isLoadingCourses = false;
           _isRefreshingCourses = true;
           _coursesErrorMessage = null;
@@ -343,51 +344,48 @@ class _LearnOverviewPageState extends ConsumerState<LearnOverviewPage> {
           child: _isLoadingCourses
               ? const Center(child: CircularProgressIndicator())
               : _coursesErrorMessage != null
-                  ? Center(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            Icons.cloud_off,
-                            size: 48,
-                            color:
-                                Theme.of(context).colorScheme.onSurfaceVariant,
-                          ),
-                          const SizedBox(height: 16),
-                          Text(
-                            _coursesErrorMessage ?? 'خطا در بارگذاری دوره‌ها.',
-                            style: Theme.of(context).textTheme.titleMedium,
-                            textAlign: TextAlign.center,
-                          ),
-                        ],
+              ? Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        Icons.cloud_off,
+                        size: 48,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
-                    )
-                  : _courses.isEmpty
-                      ? Center(
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(
-                                Icons.school_outlined,
-                                size: 48,
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .onSurfaceVariant,
-                              ),
-                              const SizedBox(height: 16),
-                              Text(
-                                'هیچ دوره ای در دسترس نیست.',
-                                style: Theme.of(context).textTheme.titleMedium,
-                                textAlign: TextAlign.center,
-                              ),
-                            ],
-                          ),
-                        )
-                      : _AutoScrollingSlider(
-                          children: _courses
-                              .map((course) => CourseCard(course: course))
-                              .toList(),
-                        ),
+                      const SizedBox(height: 16),
+                      Text(
+                        _coursesErrorMessage ?? 'خطا در بارگذاری دوره‌ها.',
+                        style: Theme.of(context).textTheme.titleMedium,
+                        textAlign: TextAlign.center,
+                      ),
+                    ],
+                  ),
+                )
+              : _courses.isEmpty
+              ? Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        Icons.school_outlined,
+                        size: 48,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        'هیچ دوره ای در دسترس نیست.',
+                        style: Theme.of(context).textTheme.titleMedium,
+                        textAlign: TextAlign.center,
+                      ),
+                    ],
+                  ),
+                )
+              : _AutoScrollingSlider(
+                  children: _courses
+                      .map((course) => CourseCard(course: course))
+                      .toList(),
+                ),
         ),
       ],
     );
@@ -400,16 +398,18 @@ class _LearnOverviewPageState extends ConsumerState<LearnOverviewPage> {
   ) {
     final learnState = ref.watch(learnProviderNotifier);
     final exams = learnState.exams.map((e) {
-      final quizCount =
-          learnState.quizzes.where((q) => q.courseId == e.courseId).length;
+      final quizCount = learnState.quizzes
+          .where((q) => q.courseId == e.courseId)
+          .length;
       return ExamOverview(
-          id: e.id,
-          title: e.title,
-          date: e.startTime.split('T')[0],
-          duration: '${e.durationMinutes} دقیقه',
-          grade: '-',
-          hasGrade: false,
-          quizCount: quizCount);
+        id: e.id,
+        title: e.title,
+        date: e.startTime.split('T')[0],
+        duration: '${e.durationMinutes} دقیقه',
+        grade: '-',
+        hasGrade: false,
+        quizCount: quizCount,
+      );
     }).toList();
 
     return Column(
@@ -433,9 +433,7 @@ class _LearnOverviewPageState extends ConsumerState<LearnOverviewPage> {
               onPressed: () {
                 Navigator.push(
                   context,
-                  MaterialPageRoute(
-                    builder: (context) => const AllExamsPage(),
-                  ),
+                  MaterialPageRoute(builder: (context) => const AllExamsPage()),
                 );
               },
               child: Text(
@@ -458,11 +456,10 @@ class _LearnOverviewPageState extends ConsumerState<LearnOverviewPage> {
           child: learnState.isLoading && learnState.exams.isEmpty
               ? const Center(child: CircularProgressIndicator())
               : exams.isEmpty
-                  ? Center(child: Text('هیچ امتحانی موجود نیست'))
-                  : _AutoScrollingSlider(
-                      children:
-                          exams.map((exam) => _ExamCard(exam: exam)).toList(),
-                    ),
+              ? Center(child: Text('هیچ امتحانی موجود نیست'))
+              : _AutoScrollingSlider(
+                  children: exams.map((exam) => _ExamCard(exam: exam)).toList(),
+                ),
         ),
       ],
     );
@@ -522,11 +519,12 @@ class _LearnOverviewPageState extends ConsumerState<LearnOverviewPage> {
           child: learnState.isLoading && learnState.quizzes.isEmpty
               ? const Center(child: CircularProgressIndicator())
               : quizzes.isEmpty
-                  ? Center(child: Text('هیچ کوییزی موجود نیست'))
-                  : _AutoScrollingSlider(
-                      children:
-                          quizzes.map((quiz) => _QuizCard(quiz: quiz)).toList(),
-                    ),
+              ? Center(child: Text('هیچ کوییزی موجود نیست'))
+              : _AutoScrollingSlider(
+                  children: quizzes
+                      .map((quiz) => _QuizCard(quiz: quiz))
+                      .toList(),
+                ),
         ),
       ],
     );
@@ -867,8 +865,7 @@ class _ExamCard extends StatelessWidget {
                     ),
                     const SizedBox(width: 12),
                     Icon(
-                      Icons
-                          .timer, // Changed to timer icon as we are showing duration now
+                      Icons.timer, // Changed to timer icon as we are showing duration now
                       size: 16,
                       color: M3Theme.onSurfaceVariant,
                     ),
@@ -921,9 +918,7 @@ class _QuizCard extends StatelessWidget {
       onTap: () {
         Navigator.push(
           context,
-          MaterialPageRoute(
-            builder: (context) => QuizDetailPage(quiz: quiz),
-          ),
+          MaterialPageRoute(builder: (context) => QuizDetailPage(quiz: quiz)),
         );
       },
       child: Container(
@@ -941,16 +936,11 @@ class _QuizCard extends StatelessWidget {
               padding: const EdgeInsets.all(12),
               decoration: const BoxDecoration(
                 color: M3Theme.warningContainer,
-                borderRadius: BorderRadius.vertical(
-                  top: Radius.circular(12),
-                ),
+                borderRadius: BorderRadius.vertical(top: Radius.circular(12)),
               ),
               child: Row(
                 children: [
-                  const Icon(
-                    Icons.psychology_outlined,
-                    color: M3Theme.warning,
-                  ),
+                  const Icon(Icons.psychology_outlined, color: M3Theme.warning),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(

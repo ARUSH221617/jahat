@@ -5,8 +5,8 @@ import 'package:jahat/services/mascot/mascot_priority.dart';
 
 final mascotControllerProvider =
     StateNotifierProvider<MascotController, MascotControllerState>((ref) {
-  return MascotController();
-});
+      return MascotController();
+    });
 
 /// Route-aware mascot dock position controller
 final mascotDockProvider = Provider<MascotDockPosition>((ref) {

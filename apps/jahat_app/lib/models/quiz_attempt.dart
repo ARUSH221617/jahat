@@ -23,7 +23,8 @@ class QuizAttempt {
   factory QuizAttempt.fromJson(Map<String, dynamic> json) {
     return QuizAttempt(
       quizId: _readInt(json['quizId'] ?? json['quiz_id']) ?? 0,
-      attemptToken: json['attemptToken']?.toString() ??
+      attemptToken:
+          json['attemptToken']?.toString() ??
           json['attempt_token']?.toString() ??
           '',
       status: json['status']?.toString() ?? '',
@@ -69,15 +70,9 @@ class QuizAnswerInput {
   final int questionId;
   final String answer;
 
-  const QuizAnswerInput({
-    required this.questionId,
-    required this.answer,
-  });
+  const QuizAnswerInput({required this.questionId, required this.answer});
 
   Map<String, dynamic> toJson() {
-    return {
-      'questionId': questionId,
-      'answer': answer,
-    };
+    return {'questionId': questionId, 'answer': answer};
   }
 }

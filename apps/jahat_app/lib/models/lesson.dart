@@ -1,12 +1,6 @@
 import 'package:flutter/material.dart';
 
-enum CourseLessonType {
-  meet,
-  video,
-  audio,
-  exam,
-  preview,
-}
+enum CourseLessonType { meet, video, audio, exam, preview }
 
 /// Extension to add type helpers
 extension CourseLessonTypeX on CourseLessonType {
@@ -67,10 +61,9 @@ class Lesson {
     this.url,
     required this.sectionId,
     this.isFree = false,
-    bool? isCompleted,
-    String? progress,
-  })  : _isCompleted = isCompleted,
-        _progress = progress;
+    this._isCompleted,
+    this._progress,
+  });
 
   bool get isCompleted => _isCompleted ?? false;
 

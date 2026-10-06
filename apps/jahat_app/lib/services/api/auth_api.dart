@@ -25,11 +25,7 @@ class AuthApi {
   }) async {
     final response = await _client.post(
       ApiEndpoints.authVerifyOtp,
-      data: {
-        'mobile': mobile,
-        'code': code,
-        if (fingerprint != null) 'fingerprint': fingerprint,
-      },
+      data: {'mobile': mobile, 'code': code, 'fingerprint': ?fingerprint},
     );
     return response as Map<String, dynamic>;
   }

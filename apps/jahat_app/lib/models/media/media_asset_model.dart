@@ -33,8 +33,9 @@ class MediaAssetModel {
       storageKey: json['storageKey'] ?? '',
       url: json['url'],
       mimeType: json['mimeType'] ?? 'application/octet-stream',
-      sizeBytes:
-          (json['sizeBytes'] is num) ? (json['sizeBytes'] as num).toInt() : 0,
+      sizeBytes: (json['sizeBytes'] is num)
+          ? (json['sizeBytes'] as num).toInt()
+          : 0,
       status: json['status'] ?? 'READY',
       durationSec: (json['durationSec'] is num)
           ? (json['durationSec'] as num).toInt()

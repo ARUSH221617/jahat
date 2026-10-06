@@ -10,11 +10,7 @@ class MoodScope extends ConsumerStatefulWidget {
   final JahatMood mood;
   final Widget child;
 
-  const MoodScope({
-    super.key,
-    required this.mood,
-    required this.child,
-  });
+  const MoodScope({super.key, required this.mood, required this.child});
 
   @override
   ConsumerState<MoodScope> createState() => _MoodScopeState();
@@ -71,11 +67,7 @@ class _MoodScopeState extends ConsumerState<MoodScope> {
 
     // Provide the theme extension down the widget tree with smooth lerp
     return Theme(
-      data: currentTheme.copyWith(
-        extensions: [
-          moodTheme,
-        ],
-      ),
+      data: currentTheme.copyWith(extensions: [moodTheme]),
       child: widget.child,
     );
   }

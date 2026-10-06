@@ -72,8 +72,9 @@ class _PetSanctuaryPageState extends ConsumerState<PetSanctuaryPage>
         pageTitle: 'همراه مجازی (جهت‌یار)',
         showBackButton: false,
         child: Scaffold(
-          backgroundColor:
-              isDark ? JahatColors.backgroundDark : JahatColors.background,
+          backgroundColor: isDark
+              ? JahatColors.backgroundDark
+              : JahatColors.background,
           body: Column(
             children: [
               // Sticky Gamification Header
@@ -83,8 +84,10 @@ class _PetSanctuaryPageState extends ConsumerState<PetSanctuaryPage>
               Expanded(
                 child: SingleChildScrollView(
                   physics: const BouncingScrollPhysics(),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 16,
+                  ),
                   child: Column(
                     children: [
                       // Companion Dialogue Bubble
@@ -207,16 +210,16 @@ class _PetSanctuaryPageState extends ConsumerState<PetSanctuaryPage>
                     color: isCurrent
                         ? JahatColors.primary
                         : isUnlocked
-                            ? JahatColors.primary.withValues(alpha: 0.2)
-                            : (isDark
-                                ? const Color(0xFF1E293B)
-                                : const Color(0xFFE2E8F0)),
+                        ? JahatColors.primary.withValues(alpha: 0.2)
+                        : (isDark
+                              ? const Color(0xFF1E293B)
+                              : const Color(0xFFE2E8F0)),
                     border: Border.all(
                       color: isCurrent
                           ? JahatColors.accent
                           : isUnlocked
-                              ? JahatColors.primary
-                              : Colors.transparent,
+                          ? JahatColors.primary
+                          : Colors.transparent,
                       width: isCurrent ? 2.5 : 1,
                     ),
                   ),
@@ -226,8 +229,8 @@ class _PetSanctuaryPageState extends ConsumerState<PetSanctuaryPage>
                     color: isCurrent
                         ? Colors.white
                         : isUnlocked
-                            ? JahatColors.primary
-                            : (isDark ? Colors.white38 : Colors.black38),
+                        ? JahatColors.primary
+                        : (isDark ? Colors.white38 : Colors.black38),
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -285,10 +288,7 @@ class _PetSanctuaryPageState extends ConsumerState<PetSanctuaryPage>
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             gradient: RadialGradient(
-              colors: [
-                skinColor.withValues(alpha: 0.35),
-                Colors.transparent,
-              ],
+              colors: [skinColor.withValues(alpha: 0.35), Colors.transparent],
             ),
           ),
           child: Center(
@@ -429,9 +429,7 @@ class _PetSanctuaryPageState extends ConsumerState<PetSanctuaryPage>
       decoration: BoxDecoration(
         color: hatColor,
         shape: BoxShape.circle,
-        boxShadow: const [
-          BoxShadow(color: Colors.black26, blurRadius: 4),
-        ],
+        boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 4)],
       ),
       child: Icon(hatIcon, size: 20, color: Colors.black87),
     );
@@ -453,8 +451,11 @@ class _PetSanctuaryPageState extends ConsumerState<PetSanctuaryPage>
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(_getMoodIcon(pet.mood),
-                  size: 16, color: _getMoodColor(pet.mood)),
+              Icon(
+                _getMoodIcon(pet.mood),
+                size: 16,
+                color: _getMoodColor(pet.mood),
+              ),
               const SizedBox(width: 6),
               Text(
                 'حال و هوا: ${pet.mood.titleFa}',
@@ -519,8 +520,10 @@ class _PetSanctuaryPageState extends ConsumerState<PetSanctuaryPage>
                 ],
               ),
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: JahatColors.accent.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(JahatColors.radiusPill),
@@ -568,8 +571,10 @@ class _PetSanctuaryPageState extends ConsumerState<PetSanctuaryPage>
                         'به‌به! انرژی مضاعف گرفتم. بزن بریم درس بخونیم!';
                   });
                 },
-                icon: const Icon(Icons.cookie_rounded,
-                    color: JahatColors.accent),
+                icon: const Icon(
+                  Icons.cookie_rounded,
+                  color: JahatColors.accent,
+                ),
                 label: const Text('تغذیه دانایی'),
                 style: OutlinedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 14),
@@ -615,8 +620,10 @@ class _PetSanctuaryPageState extends ConsumerState<PetSanctuaryPage>
                         'هیس... جهت‌یار خوابیده تا انرژی ذهنش ریکاوری بشه.';
                   });
                 },
-                icon: const Icon(Icons.bedtime_rounded,
-                    color: Color(0xFF6366F1)),
+                icon: const Icon(
+                  Icons.bedtime_rounded,
+                  color: Color(0xFF6366F1),
+                ),
                 label: const Text('خواب و استراحت'),
                 style: OutlinedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 12),
@@ -636,8 +643,10 @@ class _PetSanctuaryPageState extends ConsumerState<PetSanctuaryPage>
                     _dialogueText = 'آخ جون نوازش! پر از انرژی مثبت شدم!';
                   });
                 },
-                icon: const Icon(Icons.favorite_rounded,
-                    color: Color(0xFFEC4899)),
+                icon: const Icon(
+                  Icons.favorite_rounded,
+                  color: Color(0xFFEC4899),
+                ),
                 label: const Text('نوازش و نشاط'),
                 style: OutlinedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 12),
@@ -708,8 +717,10 @@ class _PetSanctuaryPageState extends ConsumerState<PetSanctuaryPage>
             return Directionality(
               textDirection: TextDirection.rtl,
               child: Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 20,
+                ),
                 child: SingleChildScrollView(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -730,12 +741,15 @@ class _PetSanctuaryPageState extends ConsumerState<PetSanctuaryPage>
                         children: hats.map((item) {
                           final id = item.$1;
                           final label = item.$2;
-                          final isSelected =
-                              (pet.equippedHat ?? 'none') == id;
+                          final isSelected = (pet.equippedHat ?? 'none') == id;
                           return ChoiceChip(
-                            label: Text(label,
-                                style: const TextStyle(
-                                    fontFamily: 'IRANSans', fontSize: 11)),
+                            label: Text(
+                              label,
+                              style: const TextStyle(
+                                fontFamily: 'IRANSans',
+                                fontSize: 11,
+                              ),
+                            ),
                             selected: isSelected,
                             onSelected: (selected) {
                               if (selected) {
@@ -792,8 +806,11 @@ class _PetSanctuaryPageState extends ConsumerState<PetSanctuaryPage>
                                 ],
                               ),
                               child: isSelected
-                                  ? const Icon(Icons.check,
-                                      color: Colors.white, size: 22)
+                                  ? const Icon(
+                                      Icons.check,
+                                      color: Colors.white,
+                                      size: 22,
+                                    )
                                   : null,
                             ),
                           );

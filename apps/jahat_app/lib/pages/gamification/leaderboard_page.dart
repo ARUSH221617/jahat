@@ -71,8 +71,9 @@ class _LeaderboardPageState extends ConsumerState<LeaderboardPage>
         pageTitle: 'جدول برترین‌ها',
         showBackButton: false,
         child: Scaffold(
-          backgroundColor:
-              isDark ? JahatColors.backgroundDark : JahatColors.background,
+          backgroundColor: isDark
+              ? JahatColors.backgroundDark
+              : JahatColors.background,
           body: Column(
             children: [
               // Sticky Gamification Header
@@ -102,27 +103,29 @@ class _LeaderboardPageState extends ConsumerState<LeaderboardPage>
                 child: _isLoading
                     ? const Center(child: CircularProgressIndicator())
                     : activeList.isEmpty
-                        ? const EmptyState(
-                            title: 'هنوز کسی امتیاز نگرفته. تو اول باش!',
-                            icon: Icons.emoji_events_outlined,
-                          )
-                        : ListView(
-                            physics: const BouncingScrollPhysics(),
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 16, vertical: 16),
-                            children: [
-                              // Top 3 Podium
-                              if (activeList.length >= 3)
-                                _buildPodium(activeList, isDark),
-                              const SizedBox(height: 24),
+                    ? const EmptyState(
+                        title: 'هنوز کسی امتیاز نگرفته. تو اول باش!',
+                        icon: Icons.emoji_events_outlined,
+                      )
+                    : ListView(
+                        physics: const BouncingScrollPhysics(),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 16,
+                        ),
+                        children: [
+                          // Top 3 Podium
+                          if (activeList.length >= 3)
+                            _buildPodium(activeList, isDark),
+                          const SizedBox(height: 24),
 
-                              // Ranking List
-                              for (final user in activeList) ...[
-                                _buildRankingRow(user, isDark),
-                                const SizedBox(height: 8),
-                              ],
-                            ],
-                          ),
+                          // Ranking List
+                          for (final user in activeList) ...[
+                            _buildRankingRow(user, isDark),
+                            const SizedBox(height: 8),
+                          ],
+                        ],
+                      ),
               ),
             ],
           ),
@@ -158,7 +161,11 @@ class _LeaderboardPageState extends ConsumerState<LeaderboardPage>
   }
 
   Widget _buildPodiumPillar(
-      LeaderboardEntry user, int rank, Color crownColor, double height) {
+    LeaderboardEntry user,
+    int rank,
+    Color crownColor,
+    double height,
+  ) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -169,10 +176,7 @@ class _LeaderboardPageState extends ConsumerState<LeaderboardPage>
           backgroundColor: crownColor.withValues(alpha: 0.2),
           child: JahatNumeral.persian(
             rank,
-            style: TextStyle(
-              fontWeight: FontWeight.bold,
-              color: crownColor,
-            ),
+            style: TextStyle(fontWeight: FontWeight.bold, color: crownColor),
           ),
         ),
         const SizedBox(height: 4),
@@ -266,8 +270,11 @@ class _LeaderboardPageState extends ConsumerState<LeaderboardPage>
           CircleAvatar(
             radius: 18,
             backgroundColor: JahatColors.primary.withValues(alpha: 0.1),
-            child: const Icon(Icons.person_rounded,
-                size: 20, color: JahatColors.primary),
+            child: const Icon(
+              Icons.person_rounded,
+              size: 20,
+              color: JahatColors.primary,
+            ),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -284,8 +291,11 @@ class _LeaderboardPageState extends ConsumerState<LeaderboardPage>
                 ),
                 Row(
                   children: [
-                    const Icon(Icons.local_fire_department_rounded,
-                        color: JahatColors.streakFlame, size: 14),
+                    const Icon(
+                      Icons.local_fire_department_rounded,
+                      color: JahatColors.streakFlame,
+                      size: 14,
+                    ),
                     const SizedBox(width: 2),
                     JahatNumeral.persian(
                       user.streak,

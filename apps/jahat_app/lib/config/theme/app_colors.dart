@@ -48,8 +48,12 @@ class JahatColors {
 
   // Remedial & Mastery Level semantic tokens
   static const Color masteryMastered = Color(0xFF10B981); // Emerald / تسلط کامل
-  static const Color masteryNeedsPractice = Color(0xFFF59E0B); // Amber / نیاز به تمرین
-  static const Color masteryCriticalWeakness = Color(0xFFEF4444); // Red / نقطه ضعف بحرانی
+  static const Color masteryNeedsPractice = Color(
+    0xFFF59E0B,
+  ); // Amber / نیاز به تمرین
+  static const Color masteryCriticalWeakness = Color(
+    0xFFEF4444,
+  ); // Red / نقطه ضعف بحرانی
 
   // Surface & Text Aliases
   static const Color surface = card;
@@ -93,7 +97,9 @@ class JahatWorldColors {
   static const Color masteryPractice = Color(0xFFFF8A3D);
   static const Color masteryCompetent = Color(0xFF2D38C8);
   static const Color masteryCompetentDark = Color(0xFF4B64D9);
-  static const Color masteryMastered = Color(0xFF1F9D6B); // Scoped to mastery and pet-health
+  static const Color masteryMastered = Color(
+    0xFF1F9D6B,
+  ); // Scoped to mastery and pet-health
 
   // Arena Tokens
   static const Color bossHpStart = Color(0xFFC53637);
@@ -110,4 +116,3 @@ class JahatWorldColors {
 
 /// Token alias for JahatColors
 typedef AppColors = JahatColors;
-

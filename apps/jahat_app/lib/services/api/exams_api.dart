@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:jahat/models/exam/exam_model.dart';
 import 'package:jahat/models/video/in_video_quiz.dart';
+
 import 'api_endpoints.dart';
 import 'core_api_client.dart';
 
@@ -19,12 +20,14 @@ class ExamsApi {
     final query = {
       'page': page,
       'limit': limit,
-      if (courseId != null) 'courseId': courseId,
-      if (chapterId != null) 'chapterId': chapterId,
+      'courseId': ?courseId,
+      'chapterId': ?chapterId,
       if (type != null) 'type': type.value,
     };
-    final response =
-        await _client.get(ApiEndpoints.exams, queryParameters: query);
+    final response = await _client.get(
+      ApiEndpoints.exams,
+      queryParameters: query,
+    );
     List items = [];
     if (response is Map && response['exams'] is List) {
       items = response['exams'];
@@ -39,8 +42,9 @@ class ExamsApi {
   /// Retrieves an exam by its unique ID.
   Future<ExamDetail> getExam(String id) async {
     final response = await _client.get(ApiEndpoints.examDetail(id));
-    final data =
-        response is Map<String, dynamic> ? response : <String, dynamic>{};
+    final data = response is Map<String, dynamic>
+        ? response
+        : <String, dynamic>{};
     final examMap = data['exam'] is Map<String, dynamic>
         ? data['exam'] as Map<String, dynamic>
         : data;
@@ -64,9 +68,8 @@ class ExamsApi {
       ApiEndpoints.examSubmit(id),
       data: {
         'answers': answers,
-        if (paperAttachmentUrl != null)
-          'paperAttachmentUrl': paperAttachmentUrl,
-        if (timeSpentSeconds != null) 'timeSpentSeconds': timeSpentSeconds,
+        'paperAttachmentUrl': ?paperAttachmentUrl,
+        'timeSpentSeconds': ?timeSpentSeconds,
       },
     );
     return response as Map<String, dynamic>;
@@ -109,9 +112,8 @@ class ExamsApi {
         'answers': formattedAnswers,
         if (submissionToken != null && submissionToken.isNotEmpty)
           'submissionToken': submissionToken,
-        if (paperAttachmentUrl != null)
-          'paperAttachmentUrl': paperAttachmentUrl,
-        if (timeSpentSeconds != null) 'timeSpentSeconds': timeSpentSeconds,
+        'paperAttachmentUrl': ?paperAttachmentUrl,
+        'timeSpentSeconds': ?timeSpentSeconds,
       },
       options: headers.isNotEmpty ? Options(headers: headers) : null,
     );
@@ -119,15 +121,14 @@ class ExamsApi {
   }
 
   /// Retrieves previous exam submissions.
-  Future<List<dynamic>> getSubmissions(
-      {String? examId, int page = 1, int limit = 20}) async {
+  Future<List<dynamic>> getSubmissions({
+    String? examId,
+    int page = 1,
+    int limit = 20,
+  }) async {
     final response = await _client.get(
       ApiEndpoints.examSubmissions,
-      queryParameters: {
-        'page': page,
-        'limit': limit,
-        if (examId != null) 'examId': examId,
-      },
+      queryParameters: {'page': page, 'limit': limit, 'examId': ?examId},
     );
     if (response is Map && response['submissions'] is List) {
       return response['submissions'] as List<dynamic>;
@@ -137,8 +138,9 @@ class ExamsApi {
 
   /// Retrieves a specific submission report.
   Future<Map<String, dynamic>> getSubmission(String submissionId) async {
-    final response =
-        await _client.get(ApiEndpoints.examSubmissionDetail(submissionId));
+    final response = await _client.get(
+      ApiEndpoints.examSubmissionDetail(submissionId),
+    );
     return response as Map<String, dynamic>;
   }
 
@@ -158,7 +160,9 @@ class ExamsApi {
 
   /// Submits an answer for an in-video quiz checkpoint.
   Future<Map<String, dynamic>> submitQuiz(
-      String quizId, int selectedOptionIndex) async {
+    String quizId,
+    int selectedOptionIndex,
+  ) async {
     final response = await _client.post(
       ApiEndpoints.quizSubmit(quizId),
       data: {'selectedOptionIndex': selectedOptionIndex},

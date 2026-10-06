@@ -16,20 +16,17 @@ class JahatSkeleton extends StatefulWidget {
     this.shape = BoxShape.rectangle,
   });
 
-  const JahatSkeleton.circle({
-    super.key,
-    required double size,
-  })  : width = size,
-        height = size,
-        borderRadius = null,
-        shape = BoxShape.circle;
+  const JahatSkeleton.circle({super.key, required double size})
+    : width = size,
+      height = size,
+      borderRadius = null,
+      shape = BoxShape.circle;
 
-  const JahatSkeleton.pill({
-    super.key,
-    this.width,
-    this.height = 32.0,
-  })  : borderRadius = const BorderRadius.all(Radius.circular(AppDimensions.radiusPill)),
-        shape = BoxShape.rectangle;
+  const JahatSkeleton.pill({super.key, this.width, this.height = 32.0})
+    : borderRadius = const BorderRadius.all(
+        Radius.circular(AppDimensions.radiusPill),
+      ),
+      shape = BoxShape.rectangle;
 
   @override
   State<JahatSkeleton> createState() => _JahatSkeletonState();
@@ -71,7 +68,8 @@ class _JahatSkeletonState extends State<JahatSkeleton>
           color: baseColor,
           shape: widget.shape,
           borderRadius: widget.shape == BoxShape.rectangle
-              ? (widget.borderRadius ?? BorderRadius.circular(AppDimensions.radiusMd))
+              ? (widget.borderRadius ??
+                    BorderRadius.circular(AppDimensions.radiusMd))
               : null,
         ),
       );
@@ -80,9 +78,11 @@ class _JahatSkeletonState extends State<JahatSkeleton>
     final moodTheme = Theme.of(context).extension<JahatMoodTheme>();
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    final baseColor = moodTheme?.surfaceSunken ??
+    final baseColor =
+        moodTheme?.surfaceSunken ??
         (isDark ? const Color(0xFF142028) : const Color(0xFFE8F4F9));
-    final highlightColor = moodTheme?.surfaceElevated ??
+    final highlightColor =
+        moodTheme?.surfaceElevated ??
         (isDark ? const Color(0xFF22323D) : const Color(0xFFFFFFFF));
 
     return AnimatedBuilder(
@@ -94,16 +94,13 @@ class _JahatSkeletonState extends State<JahatSkeleton>
           decoration: BoxDecoration(
             shape: widget.shape,
             borderRadius: widget.shape == BoxShape.rectangle
-                ? (widget.borderRadius ?? BorderRadius.circular(AppDimensions.radiusMd))
+                ? (widget.borderRadius ??
+                      BorderRadius.circular(AppDimensions.radiusMd))
                 : null,
             gradient: LinearGradient(
               begin: Alignment(_animation.value - 1, 0),
               end: Alignment(_animation.value, 0),
-              colors: [
-                baseColor,
-                highlightColor,
-                baseColor,
-              ],
+              colors: [baseColor, highlightColor, baseColor],
             ),
           ),
         );

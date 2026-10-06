@@ -37,12 +37,15 @@ class GamificationSummary {
     List<String>? achievements,
     DateTime? lastActiveDate,
     DateTime? lastStudyDate,
-  })  : currentLevel = level ?? currentLevel,
-        levelMinXp = levelMinXp ??
-            ((level ?? currentLevel) > 1 ? ((level ?? currentLevel) - 1) * 200 : 0),
-        levelMaxXp = levelMaxXp ?? ((level ?? currentLevel) * 200),
-        unlockedAchievements = achievements ?? unlockedAchievements,
-        lastActiveDate = lastStudyDate ?? lastActiveDate;
+  }) : currentLevel = level ?? currentLevel,
+       levelMinXp =
+           levelMinXp ??
+           ((level ?? currentLevel) > 1
+               ? ((level ?? currentLevel) - 1) * 200
+               : 0),
+       levelMaxXp = levelMaxXp ?? ((level ?? currentLevel) * 200),
+       unlockedAchievements = achievements ?? unlockedAchievements,
+       lastActiveDate = lastStudyDate ?? lastActiveDate;
 
   double get levelProgressPercent {
     if (levelMaxXp <= levelMinXp) return 1.0;
@@ -101,10 +104,16 @@ class GamificationSummary {
       return 1;
     }
 
-    final lastDateOnly =
-        DateTime(lastActiveDate.year, lastActiveDate.month, lastActiveDate.day);
-    final currentDateOnly =
-        DateTime(currentDate.year, currentDate.month, currentDate.day);
+    final lastDateOnly = DateTime(
+      lastActiveDate.year,
+      lastActiveDate.month,
+      lastActiveDate.day,
+    );
+    final currentDateOnly = DateTime(
+      currentDate.year,
+      currentDate.month,
+      currentDate.day,
+    );
 
     final diffDays = currentDateOnly.difference(lastDateOnly).inDays;
 
@@ -132,8 +141,9 @@ class GamificationSummary {
       currentLevel: lvlInt,
       levelMinXp: minXp,
       levelMaxXp: maxXp,
-      streakDays:
-          (json['streakDays'] is num) ? (json['streakDays'] as num).toInt() : 0,
+      streakDays: (json['streakDays'] is num)
+          ? (json['streakDays'] as num).toInt()
+          : 0,
       isStreakActiveToday: json['isStreakActiveToday'] ?? false,
       gems: (json['gems'] is num) ? (json['gems'] as num).toInt() : 0,
       coins: (json['coins'] is num) ? (json['coins'] as num).toInt() : 0,
@@ -146,15 +156,15 @@ class GamificationSummary {
       unlockedAchievements: (json['achievements'] is List)
           ? (json['achievements'] as List).map((e) => e.toString()).toList()
           : (json['unlockedAchievements'] is List)
-              ? (json['unlockedAchievements'] as List)
-                  .map((e) => e.toString())
-                  .toList()
-              : const [],
+          ? (json['unlockedAchievements'] as List)
+                .map((e) => e.toString())
+                .toList()
+          : const [],
       lastActiveDate: json['lastActiveDate'] != null
           ? DateTime.tryParse(json['lastActiveDate'].toString())
           : json['lastStudyDate'] != null
-              ? DateTime.tryParse(json['lastStudyDate'].toString())
-              : null,
+          ? DateTime.tryParse(json['lastStudyDate'].toString())
+          : null,
     );
   }
 
@@ -377,7 +387,9 @@ class SkillTreeTopic {
       dependencies: deps,
       x: (json['x'] is num) ? (json['x'] as num).toDouble() : 0.0,
       y: (json['y'] is num) ? (json['y'] as num).toDouble() : 0.0,
-      xpReward: (json['xpReward'] is num) ? (json['xpReward'] as num).toInt() : 100,
+      xpReward: (json['xpReward'] is num)
+          ? (json['xpReward'] as num).toInt()
+          : 100,
       completedLessons: (json['completedLessons'] is num)
           ? (json['completedLessons'] as num).toInt()
           : 0,

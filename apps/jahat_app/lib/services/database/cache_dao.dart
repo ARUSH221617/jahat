@@ -9,7 +9,7 @@ import 'package:sqflite/sqflite.dart';
 /// DAO for cached API responses.
 class CacheDao extends BaseDao<CacheEntry> {
   CacheDao(Database db)
-      : super(db: db, tableName: DatabaseSchema.cachedResponses.tableName);
+    : super(db: db, tableName: DatabaseSchema.cachedResponses.tableName);
 
   @override
   CacheEntry fromMap(Map<String, dynamic> map) {
@@ -35,8 +35,10 @@ class CacheDao extends BaseDao<CacheEntry> {
       return;
     }
 
-    final merged =
-        _mergeWithConflictPolicy(existing: existing, incoming: entry);
+    final merged = _mergeWithConflictPolicy(
+      existing: existing,
+      incoming: entry,
+    );
     await insert(merged, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
@@ -221,10 +223,7 @@ class CacheDao extends BaseDao<CacheEntry> {
     );
   }
 
-  Future<int> deleteByEndpoint(
-    String endpoint, {
-    dynamic userId,
-  }) async {
+  Future<int> deleteByEndpoint(String endpoint, {dynamic userId}) async {
     final where = <String>[
       '${DatabaseSchema.cachedResponses.endpoint} = ?',
       if (userId == null)
@@ -236,10 +235,7 @@ class CacheDao extends BaseDao<CacheEntry> {
     if (userId != null) {
       args.add(userId);
     }
-    return delete(
-      where: where.join(' AND '),
-      whereArgs: args,
-    );
+    return delete(where: where.join(' AND '), whereArgs: args);
   }
 
   Future<int> deleteByEndpointPrefix(
@@ -257,10 +253,7 @@ class CacheDao extends BaseDao<CacheEntry> {
     if (userId != null) {
       args.add(userId);
     }
-    return delete(
-      where: where.join(' AND '),
-      whereArgs: args,
-    );
+    return delete(where: where.join(' AND '), whereArgs: args);
   }
 
   Future<int> purgeExpired(DateTime now) async {

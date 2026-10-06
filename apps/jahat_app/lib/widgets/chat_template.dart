@@ -10,7 +10,7 @@ enum ChatMode {
   ask,
 
   /// The user is in learning mode.
-  learn
+  learn,
 }
 
 /// A provider for the chat mode.
@@ -116,11 +116,11 @@ class _ChatTemplateState extends ConsumerState<ChatTemplate>
     );
     _slideAnimation =
         Tween<Offset>(begin: const Offset(1.0, 0.0), end: Offset.zero).animate(
-      CurvedAnimation(
-        parent: _slideController!,
-        curve: Curves.easeOutCubic,
-      ),
-    );
+          CurvedAnimation(
+            parent: _slideController!,
+            curve: Curves.easeOutCubic,
+          ),
+        );
     _fadeAnimation = Tween<double>(
       begin: 0.0,
       end: 1.0,
@@ -175,9 +175,7 @@ class _ChatTemplateState extends ConsumerState<ChatTemplate>
         backgroundColor: colorScheme.surface,
         body: Center(
           child: CircularProgressIndicator(
-            valueColor: AlwaysStoppedAnimation<Color>(
-              colorScheme.primary,
-            ),
+            valueColor: AlwaysStoppedAnimation<Color>(colorScheme.primary),
           ),
         ),
       );
@@ -302,10 +300,7 @@ class _ChatTemplateState extends ConsumerState<ChatTemplate>
                 decoration: BoxDecoration(
                   color: colorScheme.surface,
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: colorScheme.outline,
-                    width: 1,
-                  ),
+                  border: Border.all(color: colorScheme.outline, width: 1),
                 ),
                 child: Row(
                   children: [
@@ -487,10 +482,7 @@ class _ChatTemplateState extends ConsumerState<ChatTemplate>
                   decoration: BoxDecoration(
                     color: colorScheme.surfaceContainer,
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: colorScheme.outline,
-                      width: 1,
-                    ),
+                    border: Border.all(color: colorScheme.outline, width: 1),
                   ),
                   child: TextField(
                     controller: _searchController,
@@ -522,9 +514,7 @@ class _ChatTemplateState extends ConsumerState<ChatTemplate>
             ),
           ),
           // History List
-          Expanded(
-            child: _buildHistoryBody(context),
-          ),
+          Expanded(child: _buildHistoryBody(context)),
           // Bottom User Section
           Container(
             padding: const EdgeInsets.all(16),
@@ -541,8 +531,7 @@ class _ChatTemplateState extends ConsumerState<ChatTemplate>
                   width: 40,
                   height: 40,
                   decoration: BoxDecoration(
-                    color: colorScheme
-                        .tertiaryContainer, // Used tertiaryContainer for warning container look
+                    color: colorScheme.tertiaryContainer, // Used tertiaryContainer for warning container look
                     shape: BoxShape.circle,
                   ),
                   child: Center(
@@ -625,10 +614,7 @@ class _ChatTemplateState extends ConsumerState<ChatTemplate>
     return Column(
       children: [
         if (widget.isHistoryLoading)
-          LinearProgressIndicator(
-            minHeight: 2,
-            color: colorScheme.primary,
-          ),
+          LinearProgressIndicator(minHeight: 2, color: colorScheme.primary),
         Expanded(
           child: ListView.builder(
             padding: const EdgeInsets.symmetric(vertical: 8),
@@ -657,8 +643,11 @@ class _ChatTemplateState extends ConsumerState<ChatTemplate>
         if (widget.historyError != null && widget.chatHistory.isNotEmpty)
           Padding(
             padding: const EdgeInsets.all(12),
-            child:
-                _buildHistoryError(context, widget.historyError!, dense: true),
+            child: _buildHistoryError(
+              context,
+              widget.historyError!,
+              dense: true,
+            ),
           ),
       ],
     );
@@ -705,8 +694,9 @@ class _ChatTemplateState extends ConsumerState<ChatTemplate>
   }) {
     final colorScheme = Theme.of(context).colorScheme;
     return Column(
-      mainAxisAlignment:
-          dense ? MainAxisAlignment.start : MainAxisAlignment.center,
+      mainAxisAlignment: dense
+          ? MainAxisAlignment.start
+          : MainAxisAlignment.center,
       children: [
         Icon(
           Icons.cloud_off,
@@ -813,9 +803,7 @@ class _ChatTemplateState extends ConsumerState<ChatTemplate>
               widget.onDeleteHistory?.call(item);
               Navigator.pop(context);
             },
-            style: FilledButton.styleFrom(
-              backgroundColor: colorScheme.error,
-            ),
+            style: FilledButton.styleFrom(backgroundColor: colorScheme.error),
             child: const Text('حذف', style: TextStyle(fontFamily: 'IRANSans')),
           ),
         ],
@@ -856,8 +844,9 @@ class _ChatHistoryItem extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       child: Material(
-        color:
-            item.isActive ? colorScheme.primaryContainer : Colors.transparent,
+        color: item.isActive
+            ? colorScheme.primaryContainer
+            : Colors.transparent,
         borderRadius: BorderRadius.circular(12),
         child: InkWell(
           onTap: () {

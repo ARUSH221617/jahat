@@ -19,7 +19,8 @@ class Migrations {
       try {
         await db.transaction((txn) async {
           await _migrations[i - 1](
-              txn); // Pass the transaction directly without casting
+            txn,
+          ); // Pass the transaction directly without casting
         });
       } catch (e) {
         AppLogger.log.e('Error migrating from version $i to ${i + 1}: $e');

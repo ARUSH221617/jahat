@@ -10,8 +10,8 @@ import 'package:jahat/utils/notification_date_formatter.dart';
 /// A provider for the notification state.
 final notificationProvider =
     StateNotifierProvider<NotificationNotifier, NotificationState>(
-  (ref) => NotificationNotifier(ref),
-);
+      (ref) => NotificationNotifier(ref),
+    );
 
 /// The state of the notification page.
 class NotificationState {
@@ -62,8 +62,9 @@ class NotificationNotifier extends StateNotifier<NotificationState> {
 
       final List<dynamic> responseList = response;
       final notifications = responseList
-          .map((item) =>
-              model.Notification.fromJson(item as Map<String, dynamic>))
+          .map(
+            (item) => model.Notification.fromJson(item as Map<String, dynamic>),
+          )
           .toList();
 
       state = state.copyWith(notifications: notifications, isLoading: false);
@@ -159,7 +160,8 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage>
       showNotificationButton: false,
       child: Scaffold(
         backgroundColor: Theme.of(context).colorScheme.surface,
-        body: notificationState.isLoading &&
+        body:
+            notificationState.isLoading &&
                 notificationState.notifications.isEmpty
             ? const Center(child: CircularProgressIndicator())
             : Padding(
@@ -187,22 +189,24 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage>
                             return FadeTransition(
                               opacity: _animationController,
                               child: SlideTransition(
-                                position: Tween<Offset>(
-                                  begin: const Offset(0, 0.1),
-                                  end: Offset.zero,
-                                ).animate(
-                                  CurvedAnimation(
-                                    parent: _animationController,
-                                    curve: Interval(
-                                      (1 /
-                                              notificationState
-                                                  .notifications.length) *
-                                          index,
-                                      1.0,
-                                      curve: Curves.easeOutCubic,
+                                position:
+                                    Tween<Offset>(
+                                      begin: const Offset(0, 0.1),
+                                      end: Offset.zero,
+                                    ).animate(
+                                      CurvedAnimation(
+                                        parent: _animationController,
+                                        curve: Interval(
+                                          (1 /
+                                                  notificationState
+                                                      .notifications
+                                                      .length) *
+                                              index,
+                                          1.0,
+                                          curve: Curves.easeOutCubic,
+                                        ),
+                                      ),
                                     ),
-                                  ),
-                                ),
                                 child: _NotificationItem(
                                   notification: notification,
                                   onMarkAsRead: () {
@@ -237,27 +241,19 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage>
               Text(
                 'اعلان‌ها',
                 style: isMobile
-                    ? Theme.of(context)
-                        .textTheme
-                        .headlineSmall!
-                        .copyWith(fontFamily: 'IRANYekan')
-                    : Theme.of(context)
-                        .textTheme
-                        .headlineMedium!
-                        .copyWith(fontFamily: 'IRANYekan'),
+                    ? Theme.of(context).textTheme.headlineSmall!
+                          .copyWith(fontFamily: 'IRANYekan')
+                    : Theme.of(context).textTheme.headlineMedium!
+                          .copyWith(fontFamily: 'IRANYekan'),
               ),
               const SizedBox(height: 4),
               Text(
                 isMobile ? 'اعلان‌های شما' : 'همه اعلان‌های شما',
                 style: isMobile
-                    ? Theme.of(context)
-                        .textTheme
-                        .bodySmall!
-                        .copyWith(fontFamily: 'IRANSans')
-                    : Theme.of(context)
-                        .textTheme
-                        .bodyMedium!
-                        .copyWith(fontFamily: 'IRANSans'),
+                    ? Theme.of(context).textTheme.bodySmall!
+                          .copyWith(fontFamily: 'IRANSans')
+                    : Theme.of(context).textTheme.bodyMedium!
+                          .copyWith(fontFamily: 'IRANSans'),
               ),
             ],
           ),
@@ -270,9 +266,9 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage>
             child: Text(
               isMobile ? 'خوانده شد' : 'علامت همه به عنوان خوانده شده',
               style: Theme.of(context).textTheme.labelLarge!.copyWith(
-                    color: Theme.of(context).colorScheme.primary,
-                    fontFamily: 'IRANSans',
-                  ),
+                color: Theme.of(context).colorScheme.primary,
+                fontFamily: 'IRANSans',
+              ),
             ),
           ),
         const SizedBox(width: 8),
@@ -291,15 +287,15 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage>
             '$unreadCount',
             style: isMobile
                 ? Theme.of(context).textTheme.bodySmall!.copyWith(
-                      color: unreadCount > 0
-                          ? Theme.of(context).colorScheme.primary
-                          : Theme.of(context).colorScheme.onSurfaceVariant,
-                    )
+                    color: unreadCount > 0
+                        ? Theme.of(context).colorScheme.primary
+                        : Theme.of(context).colorScheme.onSurfaceVariant,
+                  )
                 : Theme.of(context).textTheme.bodyMedium!.copyWith(
-                      color: unreadCount > 0
-                          ? Theme.of(context).colorScheme.primary
-                          : Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
+                    color: unreadCount > 0
+                        ? Theme.of(context).colorScheme.primary
+                        : Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
           ),
         ),
       ],
@@ -311,11 +307,7 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage>
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const Icon(
-            Icons.error_outline,
-            size: 64,
-            color: Colors.red,
-          ),
+          const Icon(Icons.error_outline, size: 64, color: Colors.red),
           const SizedBox(height: 16),
           Text(
             'خطا در بارگذاری اعلان‌ها',
@@ -357,18 +349,16 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage>
             const SizedBox(height: 24),
             Text(
               'هیچ اعلانی وجود ندارد',
-              style: Theme.of(context)
-                  .textTheme
-                  .titleLarge!
+              style: Theme.of(context).textTheme.titleLarge!
                   .copyWith(fontFamily: 'IRANYekan'),
             ),
             const SizedBox(height: 8),
             Text(
               'اعلان‌های جدید شما در اینجا نمایش داده خواهند شد',
               style: Theme.of(context).textTheme.bodyMedium!.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    fontFamily: 'IRANSans',
-                  ),
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                fontFamily: 'IRANSans',
+              ),
               textAlign: TextAlign.center,
             ),
           ],
@@ -387,10 +377,7 @@ class _NotificationItem extends StatelessWidget {
   final VoidCallback? onMarkAsRead;
 
   /// Creates a [_NotificationItem].
-  const _NotificationItem({
-    required this.notification,
-    this.onMarkAsRead,
-  });
+  const _NotificationItem({required this.notification, this.onMarkAsRead});
 
   @override
   Widget build(BuildContext context) {
@@ -510,7 +497,8 @@ class _NotificationItem extends StatelessWidget {
                       const SizedBox(height: 8),
                       Text(
                         NotificationDateFormatter.format(
-                            notification.createdAt),
+                          notification.createdAt,
+                        ),
                         style: textTheme.labelSmall!.copyWith(
                           color: colorScheme.onSurfaceVariant,
                         ),

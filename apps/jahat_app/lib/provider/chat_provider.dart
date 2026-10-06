@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:jahat/models/chat/chat_message_model.dart';
@@ -98,8 +99,10 @@ class ChatState {
       final msg = activeRoomMessages.firstWhere((m) => m.id == msgId);
       final totalSec = msg.audioDurationSec ?? 0;
       if (totalSec <= 0) return 0.0;
-      return (voicePlaybackPosition.inMilliseconds / (totalSec * 1000))
-          .clamp(0.0, 1.0);
+      return (voicePlaybackPosition.inMilliseconds / (totalSec * 1000)).clamp(
+        0.0,
+        1.0,
+      );
     } catch (_) {
       return 0.0;
     }
@@ -113,11 +116,13 @@ class ChatState {
         return rooms.where((r) => r.type == ChatRoomType.group).toList();
       case ChatCategory.direct:
         return rooms
-            .where((r) =>
-                r.type == ChatRoomType.direct &&
-                !r.id.contains('ai') &&
-                !r.title.contains('هوش') &&
-                !r.title.contains('AI'))
+            .where(
+              (r) =>
+                  r.type == ChatRoomType.direct &&
+                  !r.id.contains('ai') &&
+                  !r.title.contains('هوش') &&
+                  !r.title.contains('AI'),
+            )
             .toList();
       case ChatCategory.support:
         return rooms.where((r) => r.type == ChatRoomType.support).toList();
@@ -125,10 +130,12 @@ class ChatState {
         return rooms.where((r) => r.type == ChatRoomType.channel).toList();
       case ChatCategory.ai:
         return rooms
-            .where((r) =>
-                r.id.contains('ai') ||
-                r.title.contains('هوش') ||
-                r.title.contains('AI'))
+            .where(
+              (r) =>
+                  r.id.contains('ai') ||
+                  r.title.contains('هوش') ||
+                  r.title.contains('AI'),
+            )
             .toList();
     }
   }
@@ -142,8 +149,9 @@ class ChatState {
     }
   }
 
-  List<String> get activeRoomTypingUsers =>
-      activeRoomId != null ? (typingUsers[activeRoomId!] ?? const []) : const [];
+  List<String> get activeRoomTypingUsers => activeRoomId != null
+      ? (typingUsers[activeRoomId!] ?? const [])
+      : const [];
 
   ChatState copyWith({
     List<ChatRoom>? rooms,
@@ -169,8 +177,9 @@ class ChatState {
       selectedCategory: selectedCategory ?? this.selectedCategory,
       isLoading: isLoading ?? this.isLoading,
       error: error ?? this.error,
-      replyToMessage:
-          clearReplyTo ? null : (replyToMessage ?? this.replyToMessage),
+      replyToMessage: clearReplyTo
+          ? null
+          : (replyToMessage ?? this.replyToMessage),
       pendingAttachment: clearAttachment
           ? null
           : (pendingAttachment ?? this.pendingAttachment),
@@ -201,8 +210,8 @@ class ChatNotifier extends StateNotifier<ChatState> {
     this._dbService,
     this._realtimeService,
     ChatApi? chatApi,
-  ])  : _chatApi = chatApi ?? _apiService?.chat,
-        super(const ChatState()) {
+  ]) : _chatApi = chatApi ?? _apiService?.chat,
+       super(const ChatState()) {
     _initRealtimeListeners();
   }
 
@@ -424,8 +433,8 @@ class ChatNotifier extends StateNotifier<ChatState> {
     final effectiveReplyToId = replyToId ?? state.replyToMessage?.id;
     final effectiveReplySnippet = state.replyToMessage != null
         ? (state.replyToMessage!.content.isNotEmpty
-            ? state.replyToMessage!.content
-            : state.replyToMessage!.type.value)
+              ? state.replyToMessage!.content
+              : state.replyToMessage!.type.value)
         : null;
 
     final newMsg = ChatMessage(
@@ -448,7 +457,8 @@ class ChatNotifier extends StateNotifier<ChatState> {
     );
 
     // 1. Immediately append to state and clear reply/attachment
-    final updated = List<ChatMessage>.from(state.activeRoomMessages)..add(newMsg);
+    final updated = List<ChatMessage>.from(state.activeRoomMessages)
+      ..add(newMsg);
     final updatedRooms = state.rooms.map((r) {
       return r.id == roomId
           ? r.copyWith(lastMessage: newMsg, updatedAt: DateTime.now())
@@ -663,8 +673,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
         senderId: 'tutor_1',
         senderName: 'استاد حسینی',
         isFromMe: false,
-        content:
-            'مربوط به صفحه ۴۸ کتاب است. حتماً تمرین‌های تکمیلی آن را هم بررسی کن.',
+        content: 'مربوط به صفحه ۴۸ کتاب است. حتماً تمرین‌های تکمیلی آن را هم بررسی کن.',
         createdAt: DateTime.now().subtract(const Duration(minutes: 45)),
       ),
     ];
@@ -683,8 +692,10 @@ final chatListProvider = Provider<List<ChatRoom>>((ref) {
   return ref.watch(chatProvider).rooms;
 });
 
-final chatMessagesProvider =
-    Provider.family<List<ChatMessage>, String>((ref, roomId) {
+final chatMessagesProvider = Provider.family<List<ChatMessage>, String>((
+  ref,
+  roomId,
+) {
   final chatState = ref.watch(chatProvider);
   if (chatState.activeRoomId == roomId) {
     return chatState.activeRoomMessages;

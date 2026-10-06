@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -50,7 +51,9 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
     _currentSeconds = widget.startSeconds ?? 0;
 
     Future.microtask(() {
-      ref.read(interactiveVideoProvider.notifier).initLesson(
+      ref
+          .read(interactiveVideoProvider.notifier)
+          .initLesson(
             lessonId: widget.lessonId,
             videoUrl: '',
             chapters: const [],
@@ -63,35 +66,41 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
   void _startPlaybackSimulation() {
     _playbackTimer?.cancel();
     _playbackTimer = Timer.periodic(
-        Duration(milliseconds: (1000 / _playbackSpeed).round()), (timer) {
-      if (_isPlaying && mounted) {
-        setState(() {
-          if (_currentSeconds < _totalSeconds) {
-            _currentSeconds++;
-            if (widget.endSeconds != null &&
-                _currentSeconds >= widget.endSeconds!) {
+      Duration(milliseconds: (1000 / _playbackSpeed).round()),
+      (timer) {
+        if (_isPlaying && mounted) {
+          setState(() {
+            if (_currentSeconds < _totalSeconds) {
+              _currentSeconds++;
+              if (widget.endSeconds != null &&
+                  _currentSeconds >= widget.endSeconds!) {
+                _isPlaying = false;
+              }
+            } else {
               _isPlaying = false;
+              ref
+                  .read(interactiveVideoProvider.notifier)
+                  .syncProgress(completed: true);
             }
-          } else {
-            _isPlaying = false;
-            ref
-                .read(interactiveVideoProvider.notifier)
-                .syncProgress(completed: true);
+          });
+
+          ref
+              .read(interactiveVideoProvider.notifier)
+              .onPositionChangedPrecise(
+                positionMs: _currentSeconds * 1000,
+                durationMs: _totalSeconds * 1000,
+              );
+
+          final activeQuiz = ref
+              .read(interactiveVideoProvider)
+              .activePromptQuiz;
+          if (activeQuiz != null && !_isQuizModalShowing) {
+            _pausePlayback();
+            _showQuizModal(activeQuiz);
           }
-        });
-
-        ref.read(interactiveVideoProvider.notifier).onPositionChangedPrecise(
-              positionMs: _currentSeconds * 1000,
-              durationMs: _totalSeconds * 1000,
-            );
-
-        final activeQuiz = ref.read(interactiveVideoProvider).activePromptQuiz;
-        if (activeQuiz != null && !_isQuizModalShowing) {
-          _pausePlayback();
-          _showQuizModal(activeQuiz);
         }
-      }
-    });
+      },
+    );
   }
 
   void _pausePlayback() {
@@ -185,175 +194,184 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
             style: const TextStyle(
               fontFamily: 'IRANSans',
               fontSize: 16,
-            fontWeight: FontWeight.bold,
-            color: Colors.white,
-          ),
-        ),
-        actions: [
-          Container(
-            margin: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
-            decoration: BoxDecoration(
-              color: JahatColors.accent.withValues(alpha: 0.2),
-              borderRadius: BorderRadius.circular(JahatColors.radiusSm),
+              fontWeight: FontWeight.bold,
+              color: Colors.white,
             ),
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Icons.bolt_rounded,
-                    color: JahatColors.accent, size: 16),
-                const SizedBox(width: 4),
-                Text(
-                  '${videoState.totalQuizXpAwarded} XP',
-                  style: const TextStyle(
-                    fontFamily: 'IRANSans',
+          ),
+          actions: [
+            Container(
+              margin: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+              decoration: BoxDecoration(
+                color: JahatColors.accent.withValues(alpha: 0.2),
+                borderRadius: BorderRadius.circular(JahatColors.radiusSm),
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.bolt_rounded,
                     color: JahatColors.accent,
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
+                    size: 16,
                   ),
-                ),
-              ],
-            ),
-          ),
-          IconButton(
-            icon: const Icon(Icons.speed_rounded, color: Colors.white),
-            tooltip: 'سرعت پخش',
-            onPressed: _showSpeedSelector,
-          ),
-          IconButton(
-            icon: const Icon(Icons.help_outline_rounded, color: Colors.white),
-            tooltip: 'پرسش جدید',
-            onPressed: _showQuestionModal,
-          ),
-        ],
-      ),
-      body: SafeArea(
-        child: Column(
-          children: [
-            // Video Canvas Viewport
-            Expanded(
-              flex: 5,
-              child: Container(
-                width: double.infinity,
-                color: const Color(0xFF0F172A),
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    // Canvas Placeholder with play indicator
-                    Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          _isPlaying
-                              ? Icons.ondemand_video_rounded
-                              : Icons.pause_circle_filled_rounded,
-                          size: 72,
-                          color: Colors.white.withValues(alpha: 0.8),
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          currentChapter != null
-                              ? 'سرفصل: ${currentChapter.title}'
-                              : 'در حال پخش ویدیو آموزشی...',
-                          style: const TextStyle(
-                            fontFamily: 'IRANSans',
-                            color: Colors.white70,
-                            fontSize: 14,
-                          ),
-                        ),
-                      ],
+                  const SizedBox(width: 4),
+                  Text(
+                    '${videoState.totalQuizXpAwarded} XP',
+                    style: const TextStyle(
+                      fontFamily: 'IRANSans',
+                      color: JahatColors.accent,
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
                     ),
-
-                    // Center Play/Pause Tap Target
-                    Positioned.fill(
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () {
-                          if (_isPlaying) {
-                            _pausePlayback();
-                          } else {
-                            _resumePlayback();
-                          }
-                        },
-                      ),
-                    ),
-
-                    // Speed Badge overlay
-                    if (_playbackSpeed != 1.0)
-                      Positioned(
-                        top: 12,
-                        right: 12,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.6),
-                            borderRadius:
-                                BorderRadius.circular(JahatColors.radiusSm),
-                          ),
-                          child: Text(
-                            '${_playbackSpeed}x',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                      ),
-
-                    // Video Controls Bar
-                    Positioned(
-                      bottom: 0,
-                      left: 0,
-                      right: 0,
-                      child: _buildVideoControlsBar(),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
-
-            // Horizontal Chapters Quick-Jump Bar
-            _buildHorizontalChaptersBar(videoState.chapters, currentChapter),
-
-            // Tabs Section (Chapters & Timestamped Q&A)
-            Expanded(
-              flex: 6,
-              child: Container(
-                decoration: BoxDecoration(
-                  color: isDark
-                      ? JahatColors.backgroundDark
-                      : JahatColors.background,
-                  borderRadius:
-                      const BorderRadius.vertical(top: Radius.circular(20)),
-                ),
-                child: Column(
-                  children: [
-                    _buildTabBar(isDark, videoState.comments.length),
-                    Expanded(
-                      child: TabBarView(
-                        controller: _tabController,
-                        children: [
-                          _buildChaptersList(videoState.chapters, isDark),
-                          _buildQnATab(videoState.comments, isDark),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+            IconButton(
+              icon: const Icon(Icons.speed_rounded, color: Colors.white),
+              tooltip: 'سرعت پخش',
+              onPressed: _showSpeedSelector,
+            ),
+            IconButton(
+              icon: const Icon(Icons.help_outline_rounded, color: Colors.white),
+              tooltip: 'پرسش جدید',
+              onPressed: _showQuestionModal,
             ),
           ],
         ),
+        body: SafeArea(
+          child: Column(
+            children: [
+              // Video Canvas Viewport
+              Expanded(
+                flex: 5,
+                child: Container(
+                  width: double.infinity,
+                  color: const Color(0xFF0F172A),
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      // Canvas Placeholder with play indicator
+                      Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            _isPlaying
+                                ? Icons.ondemand_video_rounded
+                                : Icons.pause_circle_filled_rounded,
+                            size: 72,
+                            color: Colors.white.withValues(alpha: 0.8),
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            currentChapter != null
+                                ? 'سرفصل: ${currentChapter.title}'
+                                : 'در حال پخش ویدیو آموزشی...',
+                            style: const TextStyle(
+                              fontFamily: 'IRANSans',
+                              color: Colors.white70,
+                              fontSize: 14,
+                            ),
+                          ),
+                        ],
+                      ),
+
+                      // Center Play/Pause Tap Target
+                      Positioned.fill(
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () {
+                            if (_isPlaying) {
+                              _pausePlayback();
+                            } else {
+                              _resumePlayback();
+                            }
+                          },
+                        ),
+                      ),
+
+                      // Speed Badge overlay
+                      if (_playbackSpeed != 1.0)
+                        Positioned(
+                          top: 12,
+                          right: 12,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.6),
+                              borderRadius: BorderRadius.circular(
+                                JahatColors.radiusSm,
+                              ),
+                            ),
+                            child: Text(
+                              '${_playbackSpeed}x',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                        ),
+
+                      // Video Controls Bar
+                      Positioned(
+                        bottom: 0,
+                        left: 0,
+                        right: 0,
+                        child: _buildVideoControlsBar(),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+
+              // Horizontal Chapters Quick-Jump Bar
+              _buildHorizontalChaptersBar(videoState.chapters, currentChapter),
+
+              // Tabs Section (Chapters & Timestamped Q&A)
+              Expanded(
+                flex: 6,
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: isDark
+                        ? JahatColors.backgroundDark
+                        : JahatColors.background,
+                    borderRadius: const BorderRadius.vertical(
+                      top: Radius.circular(20),
+                    ),
+                  ),
+                  child: Column(
+                    children: [
+                      _buildTabBar(isDark, videoState.comments.length),
+                      Expanded(
+                        child: TabBarView(
+                          controller: _tabController,
+                          children: [
+                            _buildChaptersList(videoState.chapters, isDark),
+                            _buildQnATab(videoState.comments, isDark),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
-    ),
     );
   }
 
   /// Horizontal scrollable bar with chapter chips for rapid scrubbing.
   Widget _buildHorizontalChaptersBar(
-      List<VideoChapter> chapters, VideoChapter? currentChapter) {
+    List<VideoChapter> chapters,
+    VideoChapter? currentChapter,
+  ) {
     if (chapters.isEmpty) return const SizedBox.shrink();
 
     return Container(
@@ -363,10 +381,11 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         scrollDirection: Axis.horizontal,
         itemCount: chapters.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 8),
+        separatorBuilder: (_, _) => const SizedBox(width: 8),
         itemBuilder: (context, index) {
           final chapter = chapters[index];
-          final isCurrent = currentChapter?.id == chapter.id ||
+          final isCurrent =
+              currentChapter?.id == chapter.id ||
               (_currentSeconds >= chapter.startSeconds &&
                   _currentSeconds <= chapter.endSeconds);
           final isCompleted = _currentSeconds > chapter.endSeconds;
@@ -380,8 +399,8 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
                 color: isCurrent
                     ? JahatColors.primary
                     : (isCompleted
-                        ? JahatColors.primary.withValues(alpha: 0.2)
-                        : Colors.white10),
+                          ? JahatColors.primary.withValues(alpha: 0.2)
+                          : Colors.white10),
                 borderRadius: BorderRadius.circular(JahatColors.radiusPill),
                 border: Border.all(
                   color: isCurrent ? JahatColors.accent : Colors.transparent,
@@ -395,8 +414,8 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
                     isCompleted
                         ? Icons.check_circle_rounded
                         : (isCurrent
-                            ? Icons.play_arrow_rounded
-                            : Icons.circle_outlined),
+                              ? Icons.play_arrow_rounded
+                              : Icons.circle_outlined),
                     size: 14,
                     color: isCurrent ? Colors.white : Colors.white70,
                   ),
@@ -406,8 +425,7 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
                     style: TextStyle(
                       fontFamily: 'IRANSans',
                       fontSize: 12,
-                      fontWeight:
-                          isCurrent ? FontWeight.bold : FontWeight.w500,
+                      fontWeight: isCurrent ? FontWeight.bold : FontWeight.w500,
                       color: isCurrent ? Colors.white : Colors.white70,
                     ),
                   ),
@@ -433,8 +451,9 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
   }
 
   Widget _buildVideoControlsBar() {
-    final progress =
-        _totalSeconds > 0 ? (_currentSeconds / _totalSeconds) : 0.0;
+    final progress = _totalSeconds > 0
+        ? (_currentSeconds / _totalSeconds)
+        : 0.0;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
@@ -483,14 +502,18 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
                     },
                   ),
                   IconButton(
-                    icon: const Icon(Icons.replay_10_rounded,
-                        color: Colors.white70),
+                    icon: const Icon(
+                      Icons.replay_10_rounded,
+                      color: Colors.white70,
+                    ),
                     tooltip: '۱۰ ثانیه به عقب',
                     onPressed: () => _seekTo(_currentSeconds - 10),
                   ),
                   IconButton(
-                    icon: const Icon(Icons.forward_10_rounded,
-                        color: Colors.white70),
+                    icon: const Icon(
+                      Icons.forward_10_rounded,
+                      color: Colors.white70,
+                    ),
                     tooltip: '۱۰ ثانیه به جلو',
                     onPressed: () => _seekTo(_currentSeconds + 10),
                   ),
@@ -605,10 +628,11 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
     return ListView.separated(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       itemCount: chapters.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 8),
+      separatorBuilder: (_, _) => const SizedBox(height: 8),
       itemBuilder: (context, index) {
         final chapter = chapters[index];
-        final isActive = _currentSeconds >= chapter.startSeconds &&
+        final isActive =
+            _currentSeconds >= chapter.startSeconds &&
             _currentSeconds <= chapter.endSeconds;
 
         return Material(
@@ -673,8 +697,11 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
                             ),
                             if (!chapter.allowSkip) ...[
                               const SizedBox(width: 6),
-                              const Icon(Icons.lock_rounded,
-                                  size: 14, color: JahatColors.accent),
+                              const Icon(
+                                Icons.lock_rounded,
+                                size: 14,
+                                color: JahatColors.accent,
+                              ),
                             ],
                           ],
                         ),
@@ -729,8 +756,11 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
             children: [
               Row(
                 children: [
-                  const Icon(Icons.push_pin_rounded,
-                      color: JahatColors.primary, size: 18),
+                  const Icon(
+                    Icons.push_pin_rounded,
+                    color: JahatColors.primary,
+                    size: 18,
+                  ),
                   const SizedBox(width: 6),
                   Text(
                     'لحظه فعلی: ${_formatTime(_currentSeconds)}',
@@ -748,10 +778,14 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
                 icon: const Icon(Icons.add_comment_rounded, size: 16),
                 label: const Text('ثبت پرسش'),
                 style: ElevatedButton.styleFrom(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  textStyle:
-                      const TextStyle(fontFamily: 'IRANSans', fontSize: 12),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
+                  textStyle: const TextStyle(
+                    fontFamily: 'IRANSans',
+                    fontSize: 12,
+                  ),
                 ),
               ),
             ],
@@ -774,18 +808,21 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
                   ),
                 )
               : ListView.separated(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
                   itemCount: comments.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 10),
+                  separatorBuilder: (_, _) => const SizedBox(height: 10),
                   itemBuilder: (context, index) {
                     final c = comments[index];
                     return Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
                         color: isDark ? JahatColors.cardDark : JahatColors.card,
-                        borderRadius:
-                            BorderRadius.circular(JahatColors.radiusMd),
+                        borderRadius: BorderRadius.circular(
+                          JahatColors.radiusMd,
+                        ),
                         border: Border.all(
                           color: isDark
                               ? JahatColors.borderDark
@@ -809,19 +846,24 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
                               // Timestamp badge - tapping seeks video
                               InkWell(
                                 borderRadius: BorderRadius.circular(
-                                    JahatColors.radiusSm),
+                                  JahatColors.radiusSm,
+                                ),
                                 onTap: () {
                                   _seekTo(c.timestampSeconds);
                                   _resumePlayback();
                                 },
                                 child: Container(
                                   padding: const EdgeInsets.symmetric(
-                                      horizontal: 8, vertical: 3),
+                                    horizontal: 8,
+                                    vertical: 3,
+                                  ),
                                   decoration: BoxDecoration(
-                                    color: JahatColors.primary
-                                        .withValues(alpha: 0.12),
+                                    color: JahatColors.primary.withValues(
+                                      alpha: 0.12,
+                                    ),
                                     borderRadius: BorderRadius.circular(
-                                        JahatColors.radiusSm),
+                                      JahatColors.radiusSm,
+                                    ),
                                   ),
                                   child: Row(
                                     mainAxisSize: MainAxisSize.min,
@@ -864,13 +906,16 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
                             Container(
                               padding: const EdgeInsets.all(10),
                               decoration: BoxDecoration(
-                                color: JahatColors.nodeCompleted
-                                    .withValues(alpha: 0.08),
-                                borderRadius:
-                                    BorderRadius.circular(JahatColors.radiusSm),
+                                color: JahatColors.nodeCompleted.withValues(
+                                  alpha: 0.08,
+                                ),
+                                borderRadius: BorderRadius.circular(
+                                  JahatColors.radiusSm,
+                                ),
                                 border: Border.all(
-                                  color: JahatColors.nodeCompleted
-                                      .withValues(alpha: 0.3),
+                                  color: JahatColors.nodeCompleted.withValues(
+                                    alpha: 0.3,
+                                  ),
                                 ),
                               ),
                               child: Column(
@@ -946,8 +991,11 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
                     children: [
                       Row(
                         children: const [
-                          Icon(Icons.bolt_rounded,
-                              color: JahatColors.accent, size: 24),
+                          Icon(
+                            Icons.bolt_rounded,
+                            color: JahatColors.accent,
+                            size: 24,
+                          ),
                           SizedBox(width: 6),
                           Text(
                             'آزمونک تمرکز داخل ویدیو',
@@ -961,7 +1009,9 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
                       ),
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 4),
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
                         decoration: BoxDecoration(
                           color: JahatColors.accent.withValues(alpha: 0.2),
                           borderRadius: BorderRadius.circular(12),
@@ -995,8 +1045,9 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
                     Material(
                       color: Colors.transparent,
                       child: InkWell(
-                        borderRadius:
-                            BorderRadius.circular(JahatColors.radiusMd),
+                        borderRadius: BorderRadius.circular(
+                          JahatColors.radiusMd,
+                        ),
                         onTap: isCorrectResult != null
                             ? null
                             : () {
@@ -1006,13 +1057,16 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
                         child: Container(
                           margin: const EdgeInsets.only(bottom: 10),
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 16, vertical: 12),
+                            horizontal: 16,
+                            vertical: 12,
+                          ),
                           decoration: BoxDecoration(
                             color: selectedOption == i
                                 ? JahatColors.primary.withValues(alpha: 0.1)
                                 : null,
-                            borderRadius:
-                                BorderRadius.circular(JahatColors.radiusMd),
+                            borderRadius: BorderRadius.circular(
+                              JahatColors.radiusMd,
+                            ),
                             border: Border.all(
                               color: selectedOption == i
                                   ? JahatColors.primary
@@ -1025,13 +1079,16 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
                               Text(
                                 '${i + 1}. ',
                                 style: const TextStyle(
-                                    fontWeight: FontWeight.bold),
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
                               Expanded(
                                 child: Text(
                                   quiz.options[i],
                                   style: const TextStyle(
-                                      fontFamily: 'IRANSans', fontSize: 14),
+                                    fontFamily: 'IRANSans',
+                                    fontSize: 14,
+                                  ),
                                 ),
                               ),
                             ],
@@ -1051,8 +1108,9 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
                         color: isCorrectResult!
                             ? JahatColors.nodeCompleted.withValues(alpha: 0.15)
                             : JahatColors.destructive.withValues(alpha: 0.15),
-                        borderRadius:
-                            BorderRadius.circular(JahatColors.radiusMd),
+                        borderRadius: BorderRadius.circular(
+                          JahatColors.radiusMd,
+                        ),
                         border: Border.all(
                           color: isCorrectResult!
                               ? JahatColors.nodeCompleted
@@ -1094,12 +1152,13 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
                   SizedBox(
                     width: double.infinity,
                     child: ElevatedButton(
-                      onPressed: selectedOption == null ||
-                              isCorrectResult != null
+                      onPressed:
+                          selectedOption == null || isCorrectResult != null
                           ? null
                           : () async {
-                              final notifier =
-                                  ref.read(interactiveVideoProvider.notifier);
+                              final notifier = ref.read(
+                                interactiveVideoProvider.notifier,
+                              );
                               final result = await notifier
                                   .answerActiveQuizWithResult(selectedOption!);
                               if (result != null) {
@@ -1111,14 +1170,18 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
 
                               // Auto-resume playback after animated visual feedback
                               await Future.delayed(
-                                  const Duration(milliseconds: 1200));
+                                const Duration(milliseconds: 1200),
+                              );
                               if (context.mounted) {
                                 Navigator.pop(context);
                                 _resumePlayback();
                               }
                             },
                       child: Text(
-                          isCorrectResult == null ? 'ثبت پاسخ' : 'در حال ادامه...'),
+                        isCorrectResult == null
+                            ? 'ثبت پاسخ'
+                            : 'در حال ادامه...',
+                      ),
                     ),
                   ),
                 ],
@@ -1156,8 +1219,10 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
             children: [
               Row(
                 children: [
-                  const Icon(Icons.push_pin_rounded,
-                      color: JahatColors.primary),
+                  const Icon(
+                    Icons.push_pin_rounded,
+                    color: JahatColors.primary,
+                  ),
                   const SizedBox(width: 8),
                   Text(
                     'پرسش در دقیقه ${_formatTime(pinnedSecond)}',
@@ -1197,8 +1262,7 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
                         await api.comments.createComment(
                           targetType: 'LESSON',
                           targetId: widget.lessonId,
-                          content:
-                              'زمان [${_formatTime(pinnedSecond)}]: $text',
+                          content: 'زمان [${_formatTime(pinnedSecond)}]: $text',
                         );
                       } catch (_) {}
 
@@ -1206,8 +1270,7 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
                         Navigator.pop(context);
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(
-                            content: Text(
-                                'پرسش شما با برچسب زمانی ثبت شد.'),
+                            content: Text('پرسش شما با برچسب زمانی ثبت شد.'),
                           ),
                         );
                       }
@@ -1248,8 +1311,10 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
               for (final sp in _availableSpeeds) ...[
                 ListTile(
                   leading: _playbackSpeed == sp
-                      ? const Icon(Icons.check_rounded,
-                          color: JahatColors.primary)
+                      ? const Icon(
+                          Icons.check_rounded,
+                          color: JahatColors.primary,
+                        )
                       : const SizedBox(width: 24),
                   title: Text(
                     '${sp}x ${sp == 1.0 ? "(عادی)" : ""}',

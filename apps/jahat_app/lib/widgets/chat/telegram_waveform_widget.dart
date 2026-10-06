@@ -23,9 +23,31 @@ class TelegramWaveformWidget extends StatelessWidget {
   });
 
   static const List<double> defaultSamples = [
-    0.2, 0.4, 0.7, 0.5, 0.9, 0.6, 0.3, 0.8, 1.0, 0.7,
-    0.4, 0.6, 0.8, 0.5, 0.3, 0.7, 0.9, 0.6, 0.4, 0.8,
-    0.5, 0.3, 0.6, 0.4, 0.2,
+    0.2,
+    0.4,
+    0.7,
+    0.5,
+    0.9,
+    0.6,
+    0.3,
+    0.8,
+    1.0,
+    0.7,
+    0.4,
+    0.6,
+    0.8,
+    0.5,
+    0.3,
+    0.7,
+    0.9,
+    0.6,
+    0.4,
+    0.8,
+    0.5,
+    0.3,
+    0.6,
+    0.4,
+    0.2,
   ];
 
   @override
@@ -78,9 +100,11 @@ class TelegramWaveformWidget extends StatelessWidget {
                     if (onSeek != null && context.size != null) {
                       final box = context.findRenderObject() as RenderBox?;
                       if (box != null) {
-                        final localPos = box.globalToLocal(details.globalPosition);
-                        final newProgress =
-                            (localPos.dx / box.size.width).clamp(0.0, 1.0);
+                        final localPos = box.globalToLocal(
+                          details.globalPosition,
+                        );
+                        final newProgress = (localPos.dx / box.size.width)
+                            .clamp(0.0, 1.0);
                         onSeek!(newProgress);
                       }
                     }
@@ -89,9 +113,11 @@ class TelegramWaveformWidget extends StatelessWidget {
                     if (onSeek != null && context.size != null) {
                       final box = context.findRenderObject() as RenderBox?;
                       if (box != null) {
-                        final localPos = box.globalToLocal(details.globalPosition);
-                        final newProgress =
-                            (localPos.dx / box.size.width).clamp(0.0, 1.0);
+                        final localPos = box.globalToLocal(
+                          details.globalPosition,
+                        );
+                        final newProgress = (localPos.dx / box.size.width)
+                            .clamp(0.0, 1.0);
                         onSeek!(newProgress);
                       }
                     }
@@ -161,8 +187,10 @@ class _WaveformPainter extends CustomPainter {
     final barCount = samples.length;
     final totalWidth = size.width;
     const spacing = 2.0;
-    final barWidth = ((totalWidth - (barCount - 1) * spacing) / barCount)
-        .clamp(2.0, 4.5);
+    final barWidth = ((totalWidth - (barCount - 1) * spacing) / barCount).clamp(
+      2.0,
+      4.5,
+    );
     final maxHeight = size.height;
     const minHeight = 4.0;
 

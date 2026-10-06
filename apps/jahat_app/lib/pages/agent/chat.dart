@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_highlight/flutter_highlight.dart';
@@ -17,7 +18,9 @@ import 'package:jahat/utils/env.dart';
 import 'package:jahat/config/theme.dart'
     as theme_provider; // Import the central theme
 import 'package:image_picker/image_picker.dart';
+
 import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:markdown/markdown.dart' as md;
 import 'package:url_launcher/url_launcher.dart';
@@ -193,16 +196,16 @@ class ChatNotifier extends StateNotifier<ChatState> {
   // AI request defaults (optional)
   static final String? _aiProvider =
       Env.get('AI_DEFAULT_PROVIDER', defaultValue: '').isEmpty
-          ? null
-          : Env.get('AI_DEFAULT_PROVIDER');
+      ? null
+      : Env.get('AI_DEFAULT_PROVIDER');
   static final String? _aiModel =
       Env.get('AI_DEFAULT_MODEL', defaultValue: '').isEmpty
-          ? null
-          : Env.get('AI_DEFAULT_MODEL');
+      ? null
+      : Env.get('AI_DEFAULT_MODEL');
   static final String? _aiPresetId =
       Env.get('AI_DEFAULT_PRESET_ID', defaultValue: '').isEmpty
-          ? null
-          : Env.get('AI_DEFAULT_PRESET_ID');
+      ? null
+      : Env.get('AI_DEFAULT_PRESET_ID');
   static const int _historyPage = 1;
   static const int _historyLimit = 20;
   static const int _sessionsPageSize = 20;
@@ -253,8 +256,9 @@ class ChatNotifier extends StateNotifier<ChatState> {
           response['chats'] ?? (data is Map ? data['chats'] : null);
       final fetched = _parseSessions(rawChats);
       final hasMore = fetched.length >= _sessionsPageSize;
-      final sessions =
-          append ? _mergeSessions(state.sessions, fetched) : fetched;
+      final sessions = append
+          ? _mergeSessions(state.sessions, fetched)
+          : fetched;
       if (!mounted) return;
       state = state.copyWith(
         sessions: sessions,
@@ -298,9 +302,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
       );
     } catch (e) {
       if (!mounted) return;
-      state = state.copyWith(
-        messagesError: e.toString(),
-      );
+      state = state.copyWith(messagesError: e.toString());
     } finally {
       _isCreatingSession = false;
     }
@@ -396,12 +398,12 @@ class ChatNotifier extends StateNotifier<ChatState> {
     final chat = response['chat'] ?? (data is Map ? data['chat'] : null);
     if (chat is Map) {
       final session = AiChatSession.fromMap(Map<String, dynamic>.from(chat));
-      final updatedSessions =
-          _upsertSession(state.sessions, session, insertAtTop: true);
-      state = state.copyWith(
-        sessions: updatedSessions,
-        sessionsError: null,
+      final updatedSessions = _upsertSession(
+        state.sessions,
+        session,
+        insertAtTop: true,
       );
+      state = state.copyWith(sessions: updatedSessions, sessionsError: null);
       return session;
     }
     return null;
@@ -452,8 +454,9 @@ class ChatNotifier extends StateNotifier<ChatState> {
         final aiMessage = AiChatMessage.fromMap(item);
         messages.add(_mapAiMessageToChatMessage(aiMessage));
       } else if (item is Map) {
-        final aiMessage =
-            AiChatMessage.fromMap(Map<String, dynamic>.from(item));
+        final aiMessage = AiChatMessage.fromMap(
+          Map<String, dynamic>.from(item),
+        );
         messages.add(_mapAiMessageToChatMessage(aiMessage));
       }
     }
@@ -472,8 +475,9 @@ class ChatNotifier extends StateNotifier<ChatState> {
 
   void _updateSession(AiChatSession session, {bool moveToTop = false}) {
     final updatedSessions = List<AiChatSession>.from(state.sessions);
-    final index =
-        updatedSessions.indexWhere((s) => s.sessionUid == session.sessionUid);
+    final index = updatedSessions.indexWhere(
+      (s) => s.sessionUid == session.sessionUid,
+    );
     if (index == -1) {
       if (moveToTop) {
         updatedSessions.insert(0, session);
@@ -530,10 +534,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
       return;
     }
     final session = state.sessions[index];
-    final updated = session.copyWith(
-      lastMessageAt: time,
-      updatedAt: time,
-    );
+    final updated = session.copyWith(lastMessageAt: time, updatedAt: time);
     _updateSession(updated, moveToTop: true);
   }
 
@@ -542,8 +543,9 @@ class ChatNotifier extends StateNotifier<ChatState> {
     if (sessionId == null) {
       return;
     }
-    final sessionIndex =
-        state.sessions.indexWhere((s) => s.sessionUid == sessionId);
+    final sessionIndex = state.sessions.indexWhere(
+      (s) => s.sessionUid == sessionId,
+    );
     if (sessionIndex == -1) {
       return;
     }
@@ -557,9 +559,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
 
   Future<void> _loadSessionTitle(String sessionId, String title) async {
     try {
-      final response = await apiService.getAiChat(
-        sessionId,
-      );
+      final response = await apiService.getAiChat(sessionId);
       final data = response['data'];
       final chat = response['chat'] ?? (data is Map ? data['chat'] : null);
       if (chat is Map) {
@@ -583,8 +583,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
     }
     final userMessage = ChatMessage(
       id: DateTime.now().millisecondsSinceEpoch.toString(),
-      content:
-          '', // Empty content for image-only message, or we could add description
+      content: '', // Empty content for image-only message, or we could add description
       isUser: true,
       timestamp: DateTime.now(),
       imagePath: imagePath,
@@ -597,7 +596,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
 
     try {
       final messages = [
-        {'role': 'user', 'content': '[User sent an image]'}
+        {'role': 'user', 'content': '[User sent an image]'},
       ];
       final response = await apiService.callAiText(
         messages: messages,
@@ -624,10 +623,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
       );
       _touchActiveSession(DateTime.now());
     } catch (e) {
-      state = state.copyWith(
-        isTyping: false,
-        error: e.toString(),
-      );
+      state = state.copyWith(isTyping: false, error: e.toString());
       // Show error in chat
       final errorMessage = ChatMessage(
         id: DateTime.now().millisecondsSinceEpoch.toString(),
@@ -636,9 +632,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
         timestamp: DateTime.now(),
         status: MessageStatus.error,
       );
-      state = state.copyWith(
-        messages: [...state.messages, errorMessage],
-      );
+      state = state.copyWith(messages: [...state.messages, errorMessage]);
     }
   }
 
@@ -681,7 +675,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
 
       final stream = apiService.sendAiTextStream(
         [
-          {'role': 'user', 'content': content}
+          {'role': 'user', 'content': content},
         ],
         presetId: _aiPresetId,
         provider: _aiProvider,
@@ -734,10 +728,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
             return;
           case AgentEventType.error:
             final errorMessage = _extractStreamError(event.data);
-            state = state.copyWith(
-              isTyping: false,
-              error: errorMessage,
-            );
+            state = state.copyWith(isTyping: false, error: errorMessage);
             _updateMessageById(
               aiMessageId,
               content: "Error: $errorMessage",
@@ -777,10 +768,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
     } catch (e) {
       if (!mounted) return;
 
-      state = state.copyWith(
-        isTyping: false,
-        error: e.toString(),
-      );
+      state = state.copyWith(isTyping: false, error: e.toString());
 
       _updateMessageById(
         aiMessageId,
@@ -843,7 +831,8 @@ class ChatNotifier extends StateNotifier<ChatState> {
     String? status,
   }) {
     final normalized = Map<String, dynamic>.from(entry);
-    final toolName = normalized['toolName'] ??
+    final toolName =
+        normalized['toolName'] ??
         normalized['name'] ??
         normalized['tool'] ??
         normalized['type'];
@@ -898,8 +887,9 @@ class ChatNotifier extends StateNotifier<ChatState> {
     Map<String, dynamic> entry,
   ) {
     final key = _toolEntryKey(entry);
-    final existingIndex =
-        target.indexWhere((tool) => _toolEntryKey(tool) == key);
+    final existingIndex = target.indexWhere(
+      (tool) => _toolEntryKey(tool) == key,
+    );
     if (existingIndex == -1) {
       target.add(entry);
     } else {
@@ -958,14 +948,10 @@ class ChatNotifier extends StateNotifier<ChatState> {
     final toolResults = payload['toolResults'];
     final collected = <Map<String, dynamic>>[];
     if (toolCalls is List) {
-      collected.addAll(
-        _normalizeToolEntries(toolCalls, status: 'requested'),
-      );
+      collected.addAll(_normalizeToolEntries(toolCalls, status: 'requested'));
     }
     if (toolResults is List) {
-      collected.addAll(
-        _normalizeToolEntries(toolResults, status: 'completed'),
-      );
+      collected.addAll(_normalizeToolEntries(toolResults, status: 'completed'));
     }
     if (collected.isEmpty) {
       return null;
@@ -1029,9 +1015,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
 
 /// A provider for the chat notifier.
 final chatProvider = StateNotifierProvider<ChatNotifier, ChatState>(
-  (ref) => ChatNotifier(
-    ref.watch(apiServiceProvider),
-  ),
+  (ref) => ChatNotifier(ref.watch(apiServiceProvider)),
 );
 
 /// A page that allows the user to chat with an AI.
@@ -1103,7 +1087,8 @@ class _ChatWithAIPageState extends ConsumerState<ChatWithAIPage>
         lastMessageChanged = true;
       }
     }
-    final typingChanged = previous.isTyping != next.isTyping ||
+    final typingChanged =
+        previous.isTyping != next.isTyping ||
         previous.isThinking != next.isThinking;
     return lengthChanged || lastMessageChanged || typingChanged;
   }
@@ -1126,7 +1111,8 @@ class _ChatWithAIPageState extends ConsumerState<ChatWithAIPage>
     if (!_scrollController.hasClients) {
       return false;
     }
-    final isUserScroll = notification is UserScrollNotification ||
+    final isUserScroll =
+        notification is UserScrollNotification ||
         (notification is ScrollUpdateNotification &&
             notification.dragDetails != null);
     if (!isUserScroll) {
@@ -1332,13 +1318,13 @@ class _ChatWithAIPageState extends ConsumerState<ChatWithAIPage>
               ),
               child: chatState.messages.isEmpty && !chatState.isTyping
                   ? (chatState.isMessagesLoading
-                      ? _buildMessagesLoading()
-                      : chatState.messagesError != null
-                          ? _buildMessagesError(chatState.messagesError!)
-                          : _buildEmptyState())
+                        ? _buildMessagesLoading()
+                        : chatState.messagesError != null
+                        ? _buildMessagesError(chatState.messagesError!)
+                        : _buildEmptyState())
                   : (chatState.isMessagesLoading
-                      ? _buildMessagesLoading()
-                      : _buildMessagesList(chatState, isDesktop)),
+                        ? _buildMessagesLoading()
+                        : _buildMessagesList(chatState, isDesktop)),
             ),
           ),
           // Fixed input area with suggest box
@@ -1490,10 +1476,12 @@ class _ChatWithAIPageState extends ConsumerState<ChatWithAIPage>
   List<ChatHistoryItem> _buildHistoryItems(ChatState chatState) {
     final sessions = List<AiChatSession>.from(chatState.sessions);
     sessions.sort((a, b) {
-      final aTime = a.lastActivity ??
+      final aTime =
+          a.lastActivity ??
           a.createdAt ??
           DateTime.fromMillisecondsSinceEpoch(0);
-      final bTime = b.lastActivity ??
+      final bTime =
+          b.lastActivity ??
           b.createdAt ??
           DateTime.fromMillisecondsSinceEpoch(0);
       return bTime.compareTo(aTime);
@@ -1532,8 +1520,7 @@ class _ChatWithAIPageState extends ConsumerState<ChatWithAIPage>
       {
         "icon": Icons.school_rounded,
         "label": "تست آموزشی",
-        "prompt":
-            "5 تا سوال تستی در مورد انقلاب مشروطه ایران با گزینه‌های چهارگزینه‌ای بساز",
+        "prompt": "5 تا سوال تستی در مورد انقلاب مشروطه ایران با گزینه‌های چهارگزینه‌ای بساز",
       },
       {
         "icon": Icons.book_rounded,
@@ -1549,8 +1536,7 @@ class _ChatWithAIPageState extends ConsumerState<ChatWithAIPage>
       {
         "icon": Icons.analytics_rounded,
         "label": "تحلیل متن",
-        "prompt":
-            "این پاراگراف رو از نظر ساختار و دستور زبان تحلیل کن: «اگر من می‌دانستم، دیگر این کار را نمی‌کردم.»",
+        "prompt": "این پاراگراف رو از نظر ساختار و دستور زبان تحلیل کن: «اگر من می‌دانستم، دیگر این کار را نمی‌کردم.»",
       },
       {
         "icon": Icons.question_answer_rounded,
@@ -1560,14 +1546,12 @@ class _ChatWithAIPageState extends ConsumerState<ChatWithAIPage>
       {
         "icon": Icons.edit_rounded,
         "label": "ویرایش متن",
-        "prompt":
-            "این متن رو ویرایش کن تا روان‌تر و حرفه‌ای‌تر بشه: «من خیلی دوست دارم کتاب بخونم ولی وقت ندارم.»",
+        "prompt": "این متن رو ویرایش کن تا روان‌تر و حرفه‌ای‌تر بشه: «من خیلی دوست دارم کتاب بخونم ولی وقت ندارم.»",
       },
       {
         "icon": Icons.language_rounded,
         "label": "یادگیری زبان",
-        "prompt":
-            "یه تمرین مکالمه‌ای ساده انگلیسی برای سطح مبتدی دربارهٔ معرفی خودت بساز",
+        "prompt": "یه تمرین مکالمه‌ای ساده انگلیسی برای سطح مبتدی دربارهٔ معرفی خودت بساز",
       },
     ];
 
@@ -1610,8 +1594,7 @@ class _ChatWithAIPageState extends ConsumerState<ChatWithAIPage>
                         sugg['label'].toString(),
                         textAlign: TextAlign.center,
                         style: const TextStyle(
-                          color: Colors
-                              .black, // Fallback to black if onSurface is not defined
+                          color: Colors.black, // Fallback to black if onSurface is not defined
                           fontWeight: FontWeight.w600,
                           fontSize: 15,
                           letterSpacing: 0.1,
@@ -1774,8 +1757,8 @@ class _ChatWithAIPageState extends ConsumerState<ChatWithAIPage>
                                 onPressed: _isTranscribing
                                     ? null
                                     : hasText
-                                        ? () => _sendMessage(chatNotifier)
-                                        : _startDictation,
+                                    ? () => _sendMessage(chatNotifier)
+                                    : _startDictation,
                                 icon: _isTranscribing
                                     ? SizedBox(
                                         width: 22,
@@ -1784,19 +1767,19 @@ class _ChatWithAIPageState extends ConsumerState<ChatWithAIPage>
                                           strokeWidth: 2.4,
                                           valueColor:
                                               AlwaysStoppedAnimation<Color>(
-                                            Theme.of(context)
-                                                .colorScheme
-                                                .primary,
-                                          ),
+                                                Theme.of(context)
+                                                    .colorScheme
+                                                    .primary,
+                                              ),
                                         ),
                                       )
                                     : Icon(
                                         hasText
                                             ? Icons.keyboard_arrow_up_rounded
                                             : Icons.multitrack_audio_rounded,
-                                        color: Theme.of(
-                                          context,
-                                        ).colorScheme.onSurfaceVariant,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .onSurfaceVariant,
                                         size: 24,
                                       ),
                               ),
@@ -1829,22 +1812,30 @@ class _ChatWithAIPageState extends ConsumerState<ChatWithAIPage>
                                     borderRadius: BorderRadius.circular(12),
                                     child: BackdropFilter(
                                       filter: ImageFilter.blur(
-                                          sigmaX: 10, sigmaY: 10),
+                                        sigmaX: 10,
+                                        sigmaY: 10,
+                                      ),
                                       child: Container(
                                         decoration: BoxDecoration(
                                           gradient: LinearGradient(
                                             begin: Alignment.topLeft,
                                             end: Alignment.bottomRight,
                                             colors: [
-                                              Colors.white.withValues(alpha: 0.2),
-                                              Colors.white.withValues(alpha: 0.1),
+                                              Colors.white.withValues(
+                                                alpha: 0.2,
+                                              ),
+                                              Colors.white.withValues(
+                                                alpha: 0.1,
+                                              ),
                                             ],
                                           ),
-                                          borderRadius:
-                                              BorderRadius.circular(12),
+                                          borderRadius: BorderRadius.circular(
+                                            12,
+                                          ),
                                           border: Border.all(
-                                            color:
-                                                Colors.white.withValues(alpha: 0.2),
+                                            color: Colors.white.withValues(
+                                              alpha: 0.2,
+                                            ),
                                             width: 1.5,
                                           ),
                                         ),
@@ -1887,22 +1878,30 @@ class _ChatWithAIPageState extends ConsumerState<ChatWithAIPage>
                                     borderRadius: BorderRadius.circular(12),
                                     child: BackdropFilter(
                                       filter: ImageFilter.blur(
-                                          sigmaX: 10, sigmaY: 10),
+                                        sigmaX: 10,
+                                        sigmaY: 10,
+                                      ),
                                       child: Container(
                                         decoration: BoxDecoration(
                                           gradient: LinearGradient(
                                             begin: Alignment.topLeft,
                                             end: Alignment.bottomRight,
                                             colors: [
-                                              Colors.white.withValues(alpha: 0.2),
-                                              Colors.white.withValues(alpha: 0.1),
+                                              Colors.white.withValues(
+                                                alpha: 0.2,
+                                              ),
+                                              Colors.white.withValues(
+                                                alpha: 0.1,
+                                              ),
                                             ],
                                           ),
-                                          borderRadius:
-                                              BorderRadius.circular(12),
+                                          borderRadius: BorderRadius.circular(
+                                            12,
+                                          ),
                                           border: Border.all(
-                                            color:
-                                                Colors.white.withValues(alpha: 0.2),
+                                            color: Colors.white.withValues(
+                                              alpha: 0.2,
+                                            ),
                                             width: 1.5,
                                           ),
                                         ),
@@ -2053,8 +2052,9 @@ class _ChatWithAIPageState extends ConsumerState<ChatWithAIPage>
                         title: Text(
                           'Choose from gallery',
                           style: TextStyle(
-                            color:
-                                Theme.of(context).colorScheme.onSurfaceVariant,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onSurfaceVariant,
                           ),
                         ),
                         onTap: () {
@@ -2077,8 +2077,9 @@ class _ChatWithAIPageState extends ConsumerState<ChatWithAIPage>
                         title: Text(
                           'Take a photo',
                           style: TextStyle(
-                            color:
-                                Theme.of(context).colorScheme.onSurfaceVariant,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onSurfaceVariant,
                           ),
                         ),
                         onTap: () {
@@ -2174,9 +2175,7 @@ class _MessageBubble extends StatelessWidget {
     if (uri.scheme != 'http' && uri.scheme != 'https') {
       return;
     }
-    unawaited(
-      launchUrl(uri, mode: LaunchMode.externalApplication),
-    );
+    unawaited(launchUrl(uri, mode: LaunchMode.externalApplication));
   }
 
   Widget _buildMarkdownMessage(
@@ -2272,8 +2271,9 @@ class _MessageBubble extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: Row(
-        mainAxisAlignment:
-            isUser ? MainAxisAlignment.end : MainAxisAlignment.start,
+        mainAxisAlignment: isUser
+            ? MainAxisAlignment.end
+            : MainAxisAlignment.start,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (!isUser) ...[
@@ -2282,8 +2282,9 @@ class _MessageBubble extends StatelessWidget {
           ],
           Flexible(
             child: Column(
-              crossAxisAlignment:
-                  isUser ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+              crossAxisAlignment: isUser
+                  ? CrossAxisAlignment.end
+                  : CrossAxisAlignment.start,
               children: [
                 Container(
                   constraints: BoxConstraints(maxWidth: isDesktop ? 500 : 280),
@@ -2360,23 +2361,21 @@ class _MessageBubble extends StatelessWidget {
                                   vertical: 6,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: Theme.of(
-                                    context,
-                                  ).colorScheme.primaryContainer,
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .primaryContainer,
                                   borderRadius: BorderRadius.circular(16),
                                   border: Border.all(
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .primary
+                                    color: Theme.of(context).colorScheme.primary
                                         .withValues(alpha: 0.3),
                                   ),
                                 ),
                                 child: Text(
                                   suggestion,
                                   style: TextStyle(
-                                    color: Theme.of(
-                                      context,
-                                    ).colorScheme.primary,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .primary,
                                     fontSize: 12,
                                     fontFamily: 'IRANSans',
                                   ),
@@ -2438,8 +2437,8 @@ class _MarkdownCodeBlockBuilder extends MarkdownElementBuilder {
     required this.backgroundColor,
     required this.borderColor,
     required this.textStyle,
-  })  : padding = const EdgeInsets.all(12),
-        borderRadius = const BorderRadius.all(Radius.circular(8));
+  }) : padding = const EdgeInsets.all(12),
+       borderRadius = const BorderRadius.all(Radius.circular(8));
 
   @override
   Widget visitElementAfter(md.Element element, TextStyle? preferredStyle) {
@@ -2541,10 +2540,7 @@ class _StreamingMessageContent extends StatelessWidget {
   final String text;
   final TextStyle textStyle;
 
-  const _StreamingMessageContent({
-    required this.text,
-    required this.textStyle,
-  });
+  const _StreamingMessageContent({required this.text, required this.textStyle});
 
   @override
   Widget build(BuildContext context) {
@@ -2558,10 +2554,7 @@ class _StreamingMessageContent extends StatelessWidget {
           WidgetSpan(
             alignment: PlaceholderAlignment.baseline,
             baseline: TextBaseline.alphabetic,
-            child: _TypingCursor(
-              color: cursorColor,
-              height: cursorHeight,
-            ),
+            child: _TypingCursor(color: cursorColor, height: cursorHeight),
           ),
         ],
       ),
@@ -2577,13 +2570,12 @@ class _TypingDots extends StatefulWidget {
   final double maxOpacity;
   final Duration duration;
 
-  const _TypingDots({
-    required this.color,
-  })  : dotSize = 8,
-        spacing = 2,
-        minOpacity = 0.3,
-        maxOpacity = 1.0,
-        duration = const Duration(milliseconds: 1500);
+  const _TypingDots({required this.color})
+    : dotSize = 8,
+      spacing = 2,
+      minOpacity = 0.3,
+      maxOpacity = 1.0,
+      duration = const Duration(milliseconds: 1500);
 
   @override
   State<_TypingDots> createState() => _TypingDotsState();
@@ -2597,10 +2589,8 @@ class _TypingDotsState extends State<_TypingDots>
   @override
   void initState() {
     super.initState();
-    _controller = AnimationController(
-      duration: widget.duration,
-      vsync: this,
-    )..repeat();
+    _controller = AnimationController(duration: widget.duration, vsync: this)
+      ..repeat();
     _animation = CurvedAnimation(parent: _controller, curve: Curves.easeInOut);
   }
 
@@ -2619,7 +2609,8 @@ class _TypingDotsState extends State<_TypingDots>
           children: List.generate(3, (index) {
             final delay = index * 0.2;
             final value = (_animation.value - delay).clamp(0.0, 1.0);
-            final opacity = widget.minOpacity +
+            final opacity =
+                widget.minOpacity +
                 ((widget.maxOpacity - widget.minOpacity) * value);
             return Container(
               margin: EdgeInsets.symmetric(horizontal: widget.spacing),
@@ -2644,12 +2635,10 @@ class _TypingCursor extends StatefulWidget {
   final double radius;
   final Duration duration;
 
-  const _TypingCursor({
-    required this.color,
-    required this.height,
-  })  : width = 2,
-        radius = 1,
-        duration = const Duration(milliseconds: 700);
+  const _TypingCursor({required this.color, required this.height})
+    : width = 2,
+      radius = 1,
+      duration = const Duration(milliseconds: 700);
 
   @override
   State<_TypingCursor> createState() => _TypingCursorState();
@@ -2662,10 +2651,8 @@ class _TypingCursorState extends State<_TypingCursor>
   @override
   void initState() {
     super.initState();
-    _controller = AnimationController(
-      duration: widget.duration,
-      vsync: this,
-    )..repeat(reverse: true);
+    _controller = AnimationController(duration: widget.duration, vsync: this)
+      ..repeat(reverse: true);
   }
 
   @override

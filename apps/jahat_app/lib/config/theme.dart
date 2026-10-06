@@ -231,9 +231,7 @@ final ThemeData lightTheme = ThemeData(
     unselectedItemColor: JahatColors.mutedForeground,
     type: BottomNavigationBarType.fixed,
   ),
-  extensions: const [
-    moodStudyLight,
-  ],
+  extensions: const [moodStudyLight],
 );
 
 /// The Dark Theme for Jahat App (OKLCH dark converted to sRGB)
@@ -399,7 +397,5 @@ final ThemeData darkTheme = ThemeData(
     unselectedItemColor: JahatColors.mutedForegroundDark,
     type: BottomNavigationBarType.fixed,
   ),
-  extensions: const [
-    moodStudyDark,
-  ],
+  extensions: const [moodStudyDark],
 );

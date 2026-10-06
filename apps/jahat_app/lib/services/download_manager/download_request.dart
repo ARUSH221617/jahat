@@ -15,10 +15,7 @@ class DownloadRequest {
   var forceDownload = false;
 
   /// Creates a [DownloadRequest].
-  DownloadRequest(
-    this.url,
-    this.path,
-  );
+  DownloadRequest(this.url, this.path);
 
   @override
   bool operator ==(Object other) =>

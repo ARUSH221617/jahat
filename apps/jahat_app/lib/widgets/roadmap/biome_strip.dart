@@ -25,11 +25,15 @@ class BiomeStrip extends StatelessWidget {
       height: 52,
       padding: const EdgeInsets.symmetric(horizontal: AppDimensions.space12),
       decoration: BoxDecoration(
-        color: (moodTheme?.surfaceElevated ?? (isDark ? JahatColors.cardDark : JahatColors.card))
-            .withValues(alpha: 0.92),
+        color:
+            (moodTheme?.surfaceElevated ??
+                    (isDark ? JahatColors.cardDark : JahatColors.card))
+                .withValues(alpha: 0.92),
         border: Border(
           bottom: BorderSide(
-            color: moodTheme?.outline ?? (isDark ? JahatColors.borderDark : JahatColors.border),
+            color:
+                moodTheme?.outline ??
+                (isDark ? JahatColors.borderDark : JahatColors.border),
             width: AppDimensions.strokeHairline,
           ),
         ),
@@ -39,7 +43,8 @@ class BiomeStrip extends StatelessWidget {
         child: ListView.separated(
           scrollDirection: Axis.horizontal,
           itemCount: totalBiomes,
-          separatorBuilder: (_, __) => const SizedBox(width: AppDimensions.space8),
+          separatorBuilder: (_, _) =>
+              const SizedBox(width: AppDimensions.space8),
           itemBuilder: (context, index) {
             final biome = BiomeData.forUnitIndex(index);
             final isActive = index == activeBiomeIndex;
@@ -60,7 +65,9 @@ class BiomeStrip extends StatelessWidget {
                 ),
                 decoration: BoxDecoration(
                   color: isActive
-                      ? biome.ambientColor.withValues(alpha: isDark ? 0.25 : 0.12)
+                      ? biome.ambientColor.withValues(
+                          alpha: isDark ? 0.25 : 0.12,
+                        )
                       : Colors.transparent,
                   borderRadius: BorderRadius.circular(AppDimensions.radiusPill),
                   border: Border.all(
@@ -78,7 +85,9 @@ class BiomeStrip extends StatelessWidget {
                       size: 16,
                       color: isActive
                           ? biome.ambientColor
-                          : (isDark ? JahatColors.mutedForegroundDark : JahatColors.mutedForeground),
+                          : (isDark
+                                ? JahatColors.mutedForegroundDark
+                                : JahatColors.mutedForeground),
                     ),
                     const SizedBox(width: AppDimensions.space6),
                     Column(
@@ -90,10 +99,17 @@ class BiomeStrip extends StatelessWidget {
                           style: TextStyle(
                             fontFamily: 'IRANYekan',
                             fontSize: 11,
-                            fontWeight: isActive ? FontWeight.bold : FontWeight.w500,
+                            fontWeight: isActive
+                                ? FontWeight.bold
+                                : FontWeight.w500,
                             color: isLocked
-                                ? (isDark ? JahatColors.mutedForegroundDark : JahatColors.mutedForeground)
-                                : (moodTheme?.onSurface ?? (isDark ? JahatColors.foregroundDark : JahatColors.foreground)),
+                                ? (isDark
+                                      ? JahatColors.mutedForegroundDark
+                                      : JahatColors.mutedForeground)
+                                : (moodTheme?.onSurface ??
+                                      (isDark
+                                          ? JahatColors.foregroundDark
+                                          : JahatColors.foreground)),
                           ),
                         ),
                         Text(
@@ -101,10 +117,14 @@ class BiomeStrip extends StatelessWidget {
                           style: TextStyle(
                             fontFamily: 'IRANSans',
                             fontSize: 9,
-                            fontWeight: isActive ? FontWeight.bold : FontWeight.w400,
+                            fontWeight: isActive
+                                ? FontWeight.bold
+                                : FontWeight.w400,
                             color: isActive
                                 ? biome.ambientColor
-                                : (isDark ? JahatColors.mutedForegroundDark : JahatColors.mutedForeground),
+                                : (isDark
+                                      ? JahatColors.mutedForegroundDark
+                                      : JahatColors.mutedForeground),
                           ),
                         ),
                       ],

@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -12,9 +13,9 @@ import 'package:go_router/go_router.dart';
 class MyCustomScrollBehavior extends MaterialScrollBehavior {
   @override
   Set<PointerDeviceKind> get dragDevices => {
-        PointerDeviceKind.touch,
-        PointerDeviceKind.mouse,
-      };
+    PointerDeviceKind.touch,
+    PointerDeviceKind.mouse,
+  };
 }
 
 /// The state of the calendar.
@@ -41,10 +42,9 @@ class CalendarState {
 class CalendarNotifier extends StateNotifier<CalendarState> {
   /// Creates a [CalendarNotifier].
   CalendarNotifier()
-      : super(
-          CalendarState(
-              focusedDay: DateTime.now(), selectedDay: DateTime.now()),
-        );
+    : super(
+        CalendarState(focusedDay: DateTime.now(), selectedDay: DateTime.now()),
+      );
 
   /// Called when a day is selected.
   void onDaySelected(DateTime selectedDay, DateTime focusedDay) {
@@ -108,9 +108,7 @@ class _StudentProfilePageState extends ConsumerState<StudentProfilePage>
           backgroundColor: colorScheme.surface,
           body: Center(
             child: CircularProgressIndicator(
-              valueColor: AlwaysStoppedAnimation<Color>(
-                colorScheme.primary,
-              ),
+              valueColor: AlwaysStoppedAnimation<Color>(colorScheme.primary),
             ),
           ),
         ),
@@ -133,15 +131,9 @@ class _StudentProfilePageState extends ConsumerState<StudentProfilePage>
                   color: Colors.red, // Fallback to red
                 ),
                 const SizedBox(height: 16),
-                Text(
-                  'خطا در بارگذاری اطلاعات',
-                  style: textTheme.titleMedium,
-                ),
+                Text('خطا در بارگذاری اطلاعات', style: textTheme.titleMedium),
                 const SizedBox(height: 8),
-                Text(
-                  userState.error ?? '',
-                  style: textTheme.bodyMedium,
-                ),
+                Text(userState.error ?? '', style: textTheme.bodyMedium),
                 const SizedBox(height: 24),
                 FilledButton.icon(
                   onPressed: () {
@@ -166,8 +158,9 @@ class _StudentProfilePageState extends ConsumerState<StudentProfilePage>
     final userMobile = user?.mobile;
     final userAvatar = user?.avatar;
     final grade = user?.grade?.trim();
-    final userGrade =
-        (grade != null && grade.isNotEmpty) ? grade : 'تعیین نشده';
+    final userGrade = (grade != null && grade.isNotEmpty)
+        ? grade
+        : 'تعیین نشده';
 
     return Template(
       pageTitle: "پروفایل",
@@ -189,15 +182,16 @@ class _StudentProfilePageState extends ConsumerState<StudentProfilePage>
                   FadeTransition(
                     opacity: _animationController,
                     child: SlideTransition(
-                      position: Tween<Offset>(
-                        begin: const Offset(0, 0.1),
-                        end: Offset.zero,
-                      ).animate(
-                        CurvedAnimation(
-                          parent: _animationController,
-                          curve: Curves.easeOutCubic,
-                        ),
-                      ),
+                      position:
+                          Tween<Offset>(
+                            begin: const Offset(0, 0.1),
+                            end: Offset.zero,
+                          ).animate(
+                            CurvedAnimation(
+                              parent: _animationController,
+                              curve: Curves.easeOutCubic,
+                            ),
+                          ),
                       child: Column(
                         children: [
                           _ProfileHeader(
@@ -304,9 +298,7 @@ class _ProfileHeaderState extends ConsumerState<_ProfileHeader> {
       decoration: BoxDecoration(
         color: colorScheme.primaryContainer,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: colorScheme.primary.withAlpha(51),
-        ),
+        border: Border.all(color: colorScheme.primary.withAlpha(51)),
       ),
       child: Column(
         children: [
@@ -317,32 +309,29 @@ class _ProfileHeaderState extends ConsumerState<_ProfileHeader> {
                 padding: const EdgeInsets.all(3),
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  border: Border.all(
-                    color: colorScheme.primary,
-                    width: 2,
-                  ),
+                  border: Border.all(color: colorScheme.primary, width: 2),
                 ),
                 child:
                     widget.userAvatar != null && widget.userAvatar!.isNotEmpty
-                        ? CircleAvatar(
-                            radius: 50,
-                            backgroundImage: widget.userAvatar!.startsWith('/')
-                                ? FileImage(File(widget.userAvatar!))
-                                : NetworkImage(widget.userAvatar!),
-                          )
-                        : CircleAvatar(
-                            radius: 50,
-                            backgroundColor: colorScheme.primary.withAlpha(26),
-                            child: Text(
-                              widget.userName.isNotEmpty
-                                  ? widget.userName[0].toUpperCase()
-                                  : 'U',
-                              style: textTheme.displaySmall!.copyWith(
-                                color: colorScheme.primary,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
+                    ? CircleAvatar(
+                        radius: 50,
+                        backgroundImage: widget.userAvatar!.startsWith('/')
+                            ? FileImage(File(widget.userAvatar!))
+                            : NetworkImage(widget.userAvatar!),
+                      )
+                    : CircleAvatar(
+                        radius: 50,
+                        backgroundColor: colorScheme.primary.withAlpha(26),
+                        child: Text(
+                          widget.userName.isNotEmpty
+                              ? widget.userName[0].toUpperCase()
+                              : 'U',
+                          style: textTheme.displaySmall!.copyWith(
+                            color: colorScheme.primary,
+                            fontWeight: FontWeight.bold,
                           ),
+                        ),
+                      ),
               ),
               Positioned(
                 top: 0,
@@ -387,8 +376,9 @@ class _ProfileHeaderState extends ConsumerState<_ProfileHeader> {
           const SizedBox(height: 16),
           Text(
             widget.userName,
-            style:
-                textTheme.headlineMedium!.copyWith(fontWeight: FontWeight.w500),
+            style: textTheme.headlineMedium!.copyWith(
+              fontWeight: FontWeight.w500,
+            ),
           ),
           const SizedBox(height: 4),
           Container(
@@ -399,17 +389,12 @@ class _ProfileHeaderState extends ConsumerState<_ProfileHeader> {
             ),
             child: Text(
               widget.userGrade,
-              style: textTheme.bodyMedium!.copyWith(
-                color: colorScheme.primary,
-              ),
+              style: textTheme.bodyMedium!.copyWith(color: colorScheme.primary),
             ),
           ),
           if (widget.userMobile != null) ...[
             const SizedBox(height: 8),
-            Text(
-              widget.userMobile!,
-              style: textTheme.bodyMedium,
-            ),
+            Text(widget.userMobile!, style: textTheme.bodyMedium),
           ],
         ],
       ),
@@ -431,24 +416,14 @@ class _QuickStats extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     final stats = [
-      _StatItem(
-        'سطح',
-        'A',
-        colorScheme.primary,
-        Icons.school_outlined,
-      ),
+      _StatItem('سطح', 'A', colorScheme.primary, Icons.school_outlined),
       _StatItem(
         'رتبه',
         '5',
         Colors.amber,
         Icons.emoji_events_outlined,
       ), // Using central theme for warning
-      _StatItem(
-        'حضور',
-        '95%',
-        colorScheme.error,
-        Icons.check_circle_outline,
-      ),
+      _StatItem('حضور', '95%', colorScheme.error, Icons.check_circle_outline),
       _StatItem(
         'تکالیف',
         '12/15',
@@ -638,8 +613,9 @@ class _CalendarSection extends StatelessWidget {
         headerStyle: HeaderStyle(
           formatButtonVisible: false,
           titleCentered: true,
-          titleTextStyle:
-              textTheme.titleMedium!.copyWith(fontFamily: 'IRANYekan'),
+          titleTextStyle: textTheme.titleMedium!.copyWith(
+            fontFamily: 'IRANYekan',
+          ),
           leftChevronIcon: const Icon(
             Icons.chevron_left,
             color: Colors.black, // Fallback to black
@@ -656,9 +632,7 @@ class _CalendarSection extends StatelessWidget {
             color: colorScheme.primary.withAlpha(51),
             shape: BoxShape.circle,
           ),
-          todayTextStyle: TextStyle(
-            color: colorScheme.primary,
-          ),
+          todayTextStyle: TextStyle(color: colorScheme.primary),
           selectedDecoration: BoxDecoration(
             color: colorScheme.primary,
             shape: BoxShape.circle,
@@ -667,12 +641,8 @@ class _CalendarSection extends StatelessWidget {
             color: Colors.white,
             fontWeight: FontWeight.bold,
           ),
-          weekendTextStyle: TextStyle(
-            color: colorScheme.error.withAlpha(204),
-          ),
-          defaultTextStyle: TextStyle(
-            color: colorScheme.onSurface,
-          ),
+          weekendTextStyle: TextStyle(color: colorScheme.error.withAlpha(204)),
+          defaultTextStyle: TextStyle(color: colorScheme.onSurface),
           outsideTextStyle: TextStyle(
             color: colorScheme.onSurfaceVariant.withAlpha(128),
           ),
@@ -751,8 +721,9 @@ class _ScheduleSection extends StatelessWidget {
               Expanded(
                 child: Text(
                   formattedDate,
-                  style:
-                      textTheme.titleMedium!.copyWith(fontFamily: 'IRANYekan'),
+                  style: textTheme.titleMedium!.copyWith(
+                    fontFamily: 'IRANYekan',
+                  ),
                 ),
               ),
             ],
@@ -776,8 +747,9 @@ class _ScheduleSection extends StatelessWidget {
                     const SizedBox(height: 12),
                     Text(
                       'یک روز را از تقویم انتخاب کنید',
-                      style: textTheme.bodyMedium!
-                          .copyWith(fontFamily: 'IRANSans'),
+                      style: textTheme.bodyMedium!.copyWith(
+                        fontFamily: 'IRANSans',
+                      ),
                     ),
                   ],
                 ),
@@ -832,8 +804,9 @@ class _ScheduleSection extends StatelessWidget {
                     const SizedBox(width: 4),
                     Text(
                       schedule.teacher,
-                      style: textTheme.labelSmall!
-                          .copyWith(fontFamily: 'IRANSans'),
+                      style: textTheme.labelSmall!.copyWith(
+                        fontFamily: 'IRANSans',
+                      ),
                     ),
                   ],
                 ),

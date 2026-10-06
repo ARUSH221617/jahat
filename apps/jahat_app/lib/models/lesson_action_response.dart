@@ -14,11 +14,13 @@ class LessonActionResponse {
     Map<String, dynamic> json, {
     int? fallbackLessonId,
   }) {
-    final progressMap =
-        _readMap(json['courseProgress'] ?? json['course_progress']);
+    final progressMap = _readMap(
+      json['courseProgress'] ?? json['course_progress'],
+    );
 
     return LessonActionResponse(
-      lessonId: _readInt(json['lessonId'] ?? json['lesson_id']) ??
+      lessonId:
+          _readInt(json['lessonId'] ?? json['lesson_id']) ??
           fallbackLessonId ??
           0,
       status: json['status']?.toString() ?? '',
@@ -64,7 +66,7 @@ class LessonCourseProgressSnapshot {
       courseId: _readInt(json['courseId'] ?? json['course_id']) ?? 0,
       completionPercent:
           _readInt(json['completionPercent'] ?? json['completion_percent']) ??
-              0,
+          0,
     );
   }
 

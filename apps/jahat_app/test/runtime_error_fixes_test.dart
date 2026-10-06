@@ -12,66 +12,72 @@ import 'package:jahat/services/api.dart';
 import 'package:jahat/services/database_service.dart';
 
 void main() {
-  group('Runtime Error Fixes - Error 1: User ID parsing (CUID String vs int)', () {
-    test('User.fromMap parses Prisma cuid string id without TypeError', () {
-      const cuid = 'cmtjyy51a0000d0h6xj7kfjwc';
-      final map = {
-        'id': cuid,
-        'name': 'Test User',
-        'mobile': '09123456789',
-        'role': 'USER',
-        'createdAt': '2026-03-30T10:00:00.000Z',
-        'updatedAt': '2026-03-30T11:00:00.000Z',
-      };
+  group(
+    'Runtime Error Fixes - Error 1: User ID parsing (CUID String vs int)',
+    () {
+      test('User.fromMap parses Prisma cuid string id without TypeError', () {
+        const cuid = 'cmtjyy51a0000d0h6xj7kfjwc';
+        final map = {
+          'id': cuid,
+          'name': 'Test User',
+          'mobile': '09123456789',
+          'role': 'USER',
+          'createdAt': '2026-03-30T10:00:00.000Z',
+          'updatedAt': '2026-03-30T11:00:00.000Z',
+        };
 
-      final user = User.fromMap(map);
-      expect(user.id, equals(cuid));
-      expect(user.name, equals('Test User'));
-      expect(user.createdAt.year, equals(2026));
-      expect(user.updatedAt.year, equals(2026));
+        final user = User.fromMap(map);
+        expect(user.id, equals(cuid));
+        expect(user.name, equals('Test User'));
+        expect(user.createdAt.year, equals(2026));
+        expect(user.updatedAt.year, equals(2026));
 
-      final outMap = user.toMap();
-      expect(outMap['id'], equals(cuid));
+        final outMap = user.toMap();
+        expect(outMap['id'], equals(cuid));
 
-      final updated = user.copyWith(name: 'Updated Name');
-      expect(updated.id, equals(cuid));
-      expect(updated.name, equals('Updated Name'));
-    });
+        final updated = user.copyWith(name: 'Updated Name');
+        expect(updated.id, equals(cuid));
+        expect(updated.name, equals('Updated Name'));
+      });
 
-    test('User.fromMap continues to parse legacy integer id', () {
-      final map = {
-        'id': 42,
-        'name': 'Int User',
-        'mobile': '09121111111',
-        'role': 'USER',
-      };
+      test('User.fromMap continues to parse legacy integer id', () {
+        final map = {
+          'id': 42,
+          'name': 'Int User',
+          'mobile': '09121111111',
+          'role': 'USER',
+        };
 
-      final user = User.fromMap(map);
-      expect(user.id, equals(42));
-      expect(user.toMap()['id'], equals(42));
-    });
+        final user = User.fromMap(map);
+        expect(user.id, equals(42));
+        expect(user.toMap()['id'], equals(42));
+      });
 
-    test('Notification parses cuid string id, read boolean, and timestamps', () {
-      const notifCuid = 'notif_cmtjyy51a0000d0h6xj7';
-      final json = {
-        'id': notifCuid,
-        'title': 'Test Notice',
-        'body': 'Message content',
-        'read': true,
-        'createdAt': '2026-03-30T12:00:00.000Z',
-      };
+      test(
+        'Notification parses cuid string id, read boolean, and timestamps',
+        () {
+          const notifCuid = 'notif_cmtjyy51a0000d0h6xj7';
+          final json = {
+            'id': notifCuid,
+            'title': 'Test Notice',
+            'body': 'Message content',
+            'read': true,
+            'createdAt': '2026-03-30T12:00:00.000Z',
+          };
 
-      final notification = Notification.fromJson(json);
-      expect(notification.id, equals(notifCuid));
-      expect(notification.title, equals('Test Notice'));
-      expect(notification.message, equals('Message content'));
-      expect(notification.isRead, isTrue);
+          final notification = Notification.fromJson(json);
+          expect(notification.id, equals(notifCuid));
+          expect(notification.title, equals('Test Notice'));
+          expect(notification.message, equals('Message content'));
+          expect(notification.isRead, isTrue);
 
-      final map = notification.toMap();
-      expect(map['id'], equals(notifCuid));
-      expect(map['is_read'], isTrue);
-    });
-  });
+          final map = notification.toMap();
+          expect(map['id'], equals(notifCuid));
+          expect(map['is_read'], isTrue);
+        },
+      );
+    },
+  );
 
   group('Runtime Error Fixes - Error 2: Dashboard progress, grades, activity FormatException', () {
     test('UserProgress, UserGrade, and UserActivity parse safely from various backend shapes', () {
@@ -127,7 +133,9 @@ void main() {
 
       final container = ProviderContainer(
         overrides: [
-          apiServiceProvider.overrideWith((ref) => ApiService(ref: ref, dio: dio)),
+          apiServiceProvider.overrideWith(
+            (ref) => ApiService(ref: ref, dio: dio),
+          ),
         ],
       );
       addTearDown(container.dispose);
@@ -188,87 +196,106 @@ void main() {
   });
 
   group('Runtime Error Fixes - Error 3: Roadmap API and URL normalization', () {
-    test('CoreApiClient normalizes path to prevent duplicate /api/v1/api/v1', () async {
-      final dio = Dio(BaseOptions(baseUrl: 'http://localhost:3001/api/v1/'));
-      final client = CoreApiClient(customCoreDio: dio);
+    test(
+      'CoreApiClient normalizes path to prevent duplicate /api/v1/api/v1',
+      () async {
+        final dio = Dio(BaseOptions(baseUrl: 'http://localhost:3001/api/v1/'));
+        final client = CoreApiClient(customCoreDio: dio);
 
-      client.coreDio.interceptors.add(InterceptorsWrapper(
-        onRequest: (options, handler) {
-          // Verify normalized path without duplicate /api/v1 prefix
-          expect(options.path, equals('courses/course_default/roadmap'));
-          return handler.resolve(Response(
-            requestOptions: options,
-            statusCode: 200,
-            data: {
-              'course': {'id': 'course_default'},
-              'roadmap': {
-                'id': 'roadmap_1',
-                'courseId': 'course_default',
-                'title': 'Test Roadmap',
-                'isPublished': true,
-                'nodes': [
-                  {
-                    'id': 'node_1',
-                    'roadmapId': 'roadmap_1',
-                    'title': 'Intro Node',
-                    'type': 'VIDEO_LESSON',
-                    'order': 1,
-                    'positionX': 100.0,
-                    'positionY': 100.0,
-                    'xpReward': 50,
-                    'gemsReward': 5,
-                    'isRequired': true,
-                    'unlockType': 'PREVIOUS_COMPLETED',
-                  }
-                ],
-              },
+        client.coreDio.interceptors.add(
+          InterceptorsWrapper(
+            onRequest: (options, handler) {
+              // Verify normalized path without duplicate /api/v1 prefix
+              expect(options.path, equals('courses/course_default/roadmap'));
+              return handler.resolve(
+                Response(
+                  requestOptions: options,
+                  statusCode: 200,
+                  data: {
+                    'course': {'id': 'course_default'},
+                    'roadmap': {
+                      'id': 'roadmap_1',
+                      'courseId': 'course_default',
+                      'title': 'Test Roadmap',
+                      'isPublished': true,
+                      'nodes': [
+                        {
+                          'id': 'node_1',
+                          'roadmapId': 'roadmap_1',
+                          'title': 'Intro Node',
+                          'type': 'VIDEO_LESSON',
+                          'order': 1,
+                          'positionX': 100.0,
+                          'positionY': 100.0,
+                          'xpReward': 50,
+                          'gemsReward': 5,
+                          'isRequired': true,
+                          'unlockType': 'PREVIOUS_COMPLETED',
+                        },
+                      ],
+                    },
+                  },
+                ),
+              );
             },
-          ));
-        },
-      ));
+          ),
+        );
 
-      final roadmapApi = RoadmapApi(client);
-      final roadmap = await roadmapApi.getCourseRoadmap('course_default', useCache: false);
+        final roadmapApi = RoadmapApi(client);
+        final roadmap = await roadmapApi.getCourseRoadmap(
+          'course_default',
+          useCache: false,
+        );
 
-      expect(roadmap.id, equals('roadmap_1'));
-      expect(roadmap.courseId, equals('course_default'));
-      expect(roadmap.nodes.length, equals(1));
-      expect(roadmap.nodes.first.title, equals('Intro Node'));
-    });
+        expect(roadmap.id, equals('roadmap_1'));
+        expect(roadmap.courseId, equals('course_default'));
+        expect(roadmap.nodes.length, equals(1));
+        expect(roadmap.nodes.first.title, equals('Intro Node'));
+      },
+    );
 
     test('RoadmapApi handles roadmap progress response cleanly', () async {
       final dio = Dio(BaseOptions(baseUrl: 'http://localhost:3001/api/v1/'));
       final client = CoreApiClient(customCoreDio: dio);
 
-      client.coreDio.interceptors.add(InterceptorsWrapper(
-        onRequest: (options, handler) {
-          expect(options.path, equals('courses/course_default/roadmap/progress'));
-          return handler.resolve(Response(
-            requestOptions: options,
-            statusCode: 200,
-            data: {
-              'progress': {
-                'roadmapId': 'roadmap_1',
-                'status': 'IN_PROGRESS',
-                'currentOrder': 1,
-                'nodesProgress': [
-                  {
-                    'nodeId': 'node_1',
-                    'userId': 'user_1',
-                    'status': 'AVAILABLE',
-                    'score': null,
-                    'stars': 0,
-                    'attempts': 0,
-                  }
-                ],
-              },
-            },
-          ));
-        },
-      ));
+      client.coreDio.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (options, handler) {
+            expect(
+              options.path,
+              equals('courses/course_default/roadmap/progress'),
+            );
+            return handler.resolve(
+              Response(
+                requestOptions: options,
+                statusCode: 200,
+                data: {
+                  'progress': {
+                    'roadmapId': 'roadmap_1',
+                    'status': 'IN_PROGRESS',
+                    'currentOrder': 1,
+                    'nodesProgress': [
+                      {
+                        'nodeId': 'node_1',
+                        'userId': 'user_1',
+                        'status': 'AVAILABLE',
+                        'score': null,
+                        'stars': 0,
+                        'attempts': 0,
+                      },
+                    ],
+                  },
+                },
+              ),
+            );
+          },
+        ),
+      );
 
       final roadmapApi = RoadmapApi(client);
-      final progress = await roadmapApi.getCourseRoadmapProgress('course_default');
+      final progress = await roadmapApi.getCourseRoadmapProgress(
+        'course_default',
+      );
 
       expect(progress.roadmapId, equals('roadmap_1'));
       expect(progress.nodesProgress.length, equals(1));

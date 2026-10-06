@@ -72,9 +72,7 @@ class Toast {
         },
       ),
       behavior: SnackBarBehavior.floating,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(8),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
     );
     _showSnackBar(context, snackBar);
   }
@@ -126,7 +124,7 @@ class Toast {
     required VoidCallback onConfirm,
     Color? primaryColor,
   }) {
-    final color = primaryColor ?? Theme.of(context).primaryColor;
+    final color = primaryColor ?? Theme.of(context).colorScheme.primary;
 
     showDialog(
       context: context,
@@ -164,7 +162,8 @@ class Toast {
       (BuildContext context) => Container(
         decoration: ShapeDecoration(
           color: backgroundColor,
-          shape: shape ??
+          shape:
+              shape ??
               const RoundedRectangleBorder(
                 borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
               ),
@@ -220,7 +219,8 @@ class Toast {
       isDismissible: isDismissible,
       enableDrag: enableDrag,
       backgroundColor: backgroundColor,
-      shape: shape ??
+      shape:
+          shape ??
           const RoundedRectangleBorder(
             borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
           ),
@@ -250,9 +250,7 @@ class Toast {
       content: _buildSnackBarContent(icon, message),
       duration: duration,
       behavior: SnackBarBehavior.floating,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(8),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
     );
     _showSnackBar(context, snackBar);
   }
@@ -263,10 +261,7 @@ class Toast {
         Icon(icon, color: Colors.white),
         const SizedBox(width: 12),
         Expanded(
-          child: Text(
-            message,
-            style: const TextStyle(color: Colors.white),
-          ),
+          child: Text(message, style: const TextStyle(color: Colors.white)),
         ),
       ],
     );

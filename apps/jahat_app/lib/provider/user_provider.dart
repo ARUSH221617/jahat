@@ -59,10 +59,12 @@ class UserProvider extends Notifier<UserState> {
         isLoading: false,
       );
       AppLogger.log.i(
-          '[UserProvider] User data loaded from local DB: ${localUser.name}');
+        '[UserProvider] User data loaded from local DB: ${localUser.name}',
+      );
     } else {
-      AppLogger.log
-          .i('[UserProvider] No local user found. Fetching from API...');
+      AppLogger.log.i(
+        '[UserProvider] No local user found. Fetching from API...',
+      );
       await fetchUserData();
     }
   }
@@ -84,8 +86,9 @@ class UserProvider extends Notifier<UserState> {
     try {
       final token = await AuthService.getToken();
       if (token == null) {
-        AppLogger.log
-            .w('[UserProvider] No token found. User is not authenticated.');
+        AppLogger.log.w(
+          '[UserProvider] No token found. User is not authenticated.',
+        );
         state = state.copyWith(isLoading: false);
         return;
       }
@@ -105,8 +108,9 @@ class UserProvider extends Notifier<UserState> {
       } else if (user != null &&
           user.avatar != null &&
           user.avatar!.isNotEmpty) {
-        final canonical =
-            AvatarService().resolveCanonicalAvatarUrl(user.avatar);
+        final canonical = AvatarService().resolveCanonicalAvatarUrl(
+          user.avatar,
+        );
         if (canonical != null) {
           user = user.copyWith(avatar: canonical);
         }
@@ -130,11 +134,14 @@ class UserProvider extends Notifier<UserState> {
         error: kDebugMode && errorMessage.isNotEmpty ? errorMessage : fallback,
       );
       AppLogger.reportError(
-          '[UserProvider] ERROR fetching user data from API: $e', stack);
+        '[UserProvider] ERROR fetching user data from API: $e',
+        stack,
+      );
     } finally {
       state = state.copyWith(isLoading: false);
       AppLogger.log.i(
-          '[UserProvider] User data fetched: ${state.userData?.name ?? 'No user data'}');
+        '[UserProvider] User data fetched: ${state.userData?.name ?? 'No user data'}',
+      );
     }
   }
 
@@ -145,12 +152,16 @@ class UserProvider extends Notifier<UserState> {
         AvatarService().resolveCanonicalAvatarUrl(user.avatar) ?? user.avatar!;
     if (bustCache) {
       _avatarVersion++;
-      fullAvatarUrl =
-          AvatarService().appendCacheBuster(fullAvatarUrl, _avatarVersion);
+      fullAvatarUrl = AvatarService().appendCacheBuster(
+        fullAvatarUrl,
+        _avatarVersion,
+      );
     }
 
-    final String? localAvatarPath = await AvatarService()
-        .downloadAndSaveAvatar(fullAvatarUrl, user.id.toString());
+    final String? localAvatarPath = await AvatarService().downloadAndSaveAvatar(
+      fullAvatarUrl,
+      user.id.toString(),
+    );
 
     if (localAvatarPath != null) {
       return user.copyWith(avatar: localAvatarPath);
@@ -168,8 +179,9 @@ class UserProvider extends Notifier<UserState> {
       return;
     }
 
-    final canonicalAvatar =
-        AvatarService().resolveCanonicalAvatarUrl(avatarUrl);
+    final canonicalAvatar = AvatarService().resolveCanonicalAvatarUrl(
+      avatarUrl,
+    );
     if (canonicalAvatar == null) {
       return;
     }
@@ -180,8 +192,10 @@ class UserProvider extends Notifier<UserState> {
     } else {
       _avatarVersion++;
       updatedUser = updatedUser.copyWith(
-        avatar:
-            AvatarService().appendCacheBuster(canonicalAvatar, _avatarVersion),
+        avatar: AvatarService().appendCacheBuster(
+          canonicalAvatar,
+          _avatarVersion,
+        ),
       );
     }
 

@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jahat/config/theme/app_colors.dart';
@@ -87,7 +88,8 @@ void main() {
         expect(
           biome.tintOpacity,
           lessThanOrEqualTo(0.14),
-          reason: '${biome.name} ambient opacity exceeds 0.14 contrast safety limit',
+          reason:
+              '${biome.name} ambient opacity exceeds 0.14 contrast safety limit',
         );
       }
     });

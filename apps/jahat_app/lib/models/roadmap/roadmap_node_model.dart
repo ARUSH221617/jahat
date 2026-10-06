@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+
 export 'node_progress_model.dart';
 
 /// Enum representing the node type on the visual roadmap canvas.
@@ -100,10 +101,12 @@ class RoadmapNode {
       positionY: (json['positionY'] is num)
           ? (json['positionY'] as num).toDouble()
           : 0.0,
-      xpReward:
-          (json['xpReward'] is num) ? (json['xpReward'] as num).toInt() : 50,
-      gemsReward:
-          (json['gemsReward'] is num) ? (json['gemsReward'] as num).toInt() : 5,
+      xpReward: (json['xpReward'] is num)
+          ? (json['xpReward'] as num).toInt()
+          : 50,
+      gemsReward: (json['gemsReward'] is num)
+          ? (json['gemsReward'] as num).toInt()
+          : 5,
       isRequired: json['isRequired'] ?? true,
       unlockType: NodeUnlockType.fromString(json['unlockType']?.toString()),
       unlockScore: (json['unlockScore'] is num)
@@ -182,4 +185,3 @@ class RoadmapNode {
 
 /// Backward compatibility and standard naming alias
 typedef RoadmapNodeModel = RoadmapNode;
-

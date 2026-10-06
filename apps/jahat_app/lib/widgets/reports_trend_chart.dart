@@ -124,11 +124,11 @@ class ReportsTrendChart extends StatelessWidget {
                     show: true,
                     getDotPainter: (spot, percent, barData, index) =>
                         FlDotCirclePainter(
-                      radius: 3,
-                      color: Theme.of(context).colorScheme.surface,
-                      strokeWidth: 1.5,
-                      strokeColor: lineColor,
-                    ),
+                          radius: 3,
+                          color: Theme.of(context).colorScheme.surface,
+                          strokeWidth: 1.5,
+                          strokeColor: lineColor,
+                        ),
                   ),
                   belowBarData: BarAreaData(
                     show: true,
@@ -170,9 +170,7 @@ class _SectionHeader extends StatelessWidget {
       children: [
         Text(
           title,
-          style: Theme.of(context)
-              .textTheme
-              .titleMedium!
+          style: Theme.of(context).textTheme.titleMedium!
               .copyWith(fontFamily: 'IRANYekan'),
         ),
         const SizedBox(height: 16),

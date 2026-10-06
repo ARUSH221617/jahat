@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+
 import 'boss_battle_state.dart';
 
 enum ExamType {
@@ -259,8 +260,9 @@ class QuestionAnswerFeedback {
       questionId: json['questionId']?.toString() ?? '',
       questionText: json['questionText']?.toString() ?? '',
       type: QuestionType.fromString(json['type']?.toString()),
-      submissionType:
-          SubmissionType.fromString(json['submissionType']?.toString()),
+      submissionType: SubmissionType.fromString(
+        json['submissionType']?.toString(),
+      ),
       userAnswer: json['userAnswer']?.toString() ?? '',
       correctAnswer: json['correctAnswer']?.toString(),
       isCorrect: json['isCorrect'] == true,
@@ -358,14 +360,16 @@ class ExamReportDetail {
       xpEarned: (json['xpEarned'] is num)
           ? (json['xpEarned'] as num).toInt()
           : 100,
-      gemsEarned:
-          (json['gemsEarned'] is num) ? (json['gemsEarned'] as num).toInt() : 10,
+      gemsEarned: (json['gemsEarned'] is num)
+          ? (json['gemsEarned'] as num).toInt()
+          : 10,
       skillMasteries: rawSkills
           .map((s) => SkillMastery.fromJson(s as Map<String, dynamic>))
           .toList(),
       questionFeedbacks: rawFeedbacks
-          .map((f) =>
-              QuestionAnswerFeedback.fromJson(f as Map<String, dynamic>))
+          .map(
+            (f) => QuestionAnswerFeedback.fromJson(f as Map<String, dynamic>),
+          )
           .toList(),
       remedialLessonId: json['remedialLessonId']?.toString(),
       summary: json['summary']?.toString(),
@@ -512,8 +516,9 @@ class ExamQuestion {
       questionText: json['questionText'] ?? '',
       mediaUrl: json['mediaUrl'],
       type: QuestionType.fromString(json['type']?.toString()),
-      submissionType:
-          SubmissionType.fromString(json['submissionType']?.toString()),
+      submissionType: SubmissionType.fromString(
+        json['submissionType']?.toString(),
+      ),
       options: parsedOptions,
       correctAnswer: json['correctAnswer'],
       score: (json['score'] is num) ? (json['score'] as num).toDouble() : 1.0,
@@ -604,10 +609,11 @@ class ExamDetail {
 
   factory ExamDetail.fromJson(Map<String, dynamic> json) {
     final rawQuestions = json['questions'] as List<dynamic>? ?? [];
-    final questions = rawQuestions
-        .map((q) => ExamQuestion.fromJson(q as Map<String, dynamic>))
-        .toList()
-      ..sort((a, b) => a.order.compareTo(b.order));
+    final questions =
+        rawQuestions
+            .map((q) => ExamQuestion.fromJson(q as Map<String, dynamic>))
+            .toList()
+          ..sort((a, b) => a.order.compareTo(b.order));
 
     return ExamDetail(
       id: json['id']?.toString() ?? '',
@@ -625,8 +631,9 @@ class ExamDetail {
       passScore: (json['passScore'] is num)
           ? (json['passScore'] as num).toDouble()
           : 60.0,
-      xpReward:
-          (json['xpReward'] is num) ? (json['xpReward'] as num).toInt() : 100,
+      xpReward: (json['xpReward'] is num)
+          ? (json['xpReward'] as num).toInt()
+          : 100,
       questions: questions,
     );
   }

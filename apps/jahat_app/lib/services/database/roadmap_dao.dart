@@ -1,4 +1,5 @@
 import 'dart:convert';
+
 import 'package:jahat/models/roadmap/roadmap_model.dart';
 import 'package:sqflite/sqflite.dart';
 
@@ -43,15 +44,11 @@ class RoadmapDao {
 
   /// Saves a roadmap into local SQLite cache.
   Future<void> saveRoadmap(RoadmapDetail roadmap) async {
-    await _db.insert(
-      roadmapTable,
-      {
-        'course_id': roadmap.courseId,
-        'roadmap_json': jsonEncode(roadmap.toJson()),
-        'updated_at': DateTime.now().toIso8601String(),
-      },
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
+    await _db.insert(roadmapTable, {
+      'course_id': roadmap.courseId,
+      'roadmap_json': jsonEncode(roadmap.toJson()),
+      'updated_at': DateTime.now().toIso8601String(),
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
   /// Retrieves a roadmap from local SQLite cache.
@@ -78,15 +75,11 @@ class RoadmapDao {
 
   /// Saves overall roadmap progress into local SQLite cache.
   Future<void> saveRoadmapProgress(UserRoadmapProgress progress) async {
-    await _db.insert(
-      roadmapProgressTable,
-      {
-        'roadmap_id': progress.roadmapId,
-        'progress_json': jsonEncode(progress.toJson()),
-        'updated_at': DateTime.now().toIso8601String(),
-      },
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
+    await _db.insert(roadmapProgressTable, {
+      'roadmap_id': progress.roadmapId,
+      'progress_json': jsonEncode(progress.toJson()),
+      'updated_at': DateTime.now().toIso8601String(),
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
   /// Retrieves overall roadmap progress from local SQLite cache.
@@ -100,7 +93,8 @@ class RoadmapDao {
     if (rows.isEmpty) return null;
     final jsonStr = rows.first['progress_json'] as String;
     return UserRoadmapProgress.fromJson(
-        jsonDecode(jsonStr) as Map<String, dynamic>);
+      jsonDecode(jsonStr) as Map<String, dynamic>,
+    );
   }
 
   /// Deletes overall roadmap progress from local SQLite cache.
@@ -114,19 +108,15 @@ class RoadmapDao {
 
   /// Saves or updates node progress.
   Future<void> saveNodeProgress(UserNodeProgress progress) async {
-    await _db.insert(
-      progressTable,
-      {
-        'node_id': progress.nodeId,
-        'user_id': progress.userId,
-        'status': progress.status.value,
-        'score': progress.score,
-        'stars': progress.stars,
-        'attempts': progress.attempts,
-        'completed_at': progress.completedAt?.toIso8601String(),
-      },
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
+    await _db.insert(progressTable, {
+      'node_id': progress.nodeId,
+      'user_id': progress.userId,
+      'status': progress.status.value,
+      'score': progress.score,
+      'stars': progress.stars,
+      'attempts': progress.attempts,
+      'completed_at': progress.completedAt?.toIso8601String(),
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
   /// Batch saves multiple node progress items in a single transaction.
@@ -134,19 +124,15 @@ class RoadmapDao {
     if (progressList.isEmpty) return;
     final batch = _db.batch();
     for (final p in progressList) {
-      batch.insert(
-        progressTable,
-        {
-          'node_id': p.nodeId,
-          'user_id': p.userId,
-          'status': p.status.value,
-          'score': p.score,
-          'stars': p.stars,
-          'attempts': p.attempts,
-          'completed_at': p.completedAt?.toIso8601String(),
-        },
-        conflictAlgorithm: ConflictAlgorithm.replace,
-      );
+      batch.insert(progressTable, {
+        'node_id': p.nodeId,
+        'user_id': p.userId,
+        'status': p.status.value,
+        'score': p.score,
+        'stars': p.stars,
+        'attempts': p.attempts,
+        'completed_at': p.completedAt?.toIso8601String(),
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
     }
     await batch.commit(noResult: true);
   }

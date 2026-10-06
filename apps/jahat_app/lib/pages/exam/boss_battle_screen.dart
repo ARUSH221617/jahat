@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -68,7 +69,9 @@ class _BossBattleScreenState extends ConsumerState<BossBattleScreen>
 
     _startTimer();
     Future.microtask(() {
-      ref.read(mascotControllerProvider.notifier).setDockPosition(MascotDockPosition.dockArena);
+      ref
+          .read(mascotControllerProvider.notifier)
+          .setDockPosition(MascotDockPosition.dockArena);
       _loadExamData();
     });
   }
@@ -107,7 +110,9 @@ class _BossBattleScreenState extends ConsumerState<BossBattleScreen>
           0,
           (sum, q) => sum + (q.damagePoints > 0 ? q.damagePoints : 25),
         );
-        ref.read(bossBattleProvider(widget.examId).notifier).initBoss(
+        ref
+            .read(bossBattleProvider(widget.examId).notifier)
+            .initBoss(
               bossType: detail.bossType ?? PredefinedBossType.mathGolem,
               maxHp: _bossMaxHp,
             );
@@ -161,10 +166,7 @@ class _BossBattleScreenState extends ConsumerState<BossBattleScreen>
 
   @override
   Widget build(BuildContext context) {
-    return MoodScope(
-      mood: JahatMood.arena,
-      child: _buildScaffold(),
-    );
+    return MoodScope(mood: JahatMood.arena, child: _buildScaffold());
   }
 
   Widget _buildScaffold() {
@@ -226,10 +228,7 @@ class _BossBattleScreenState extends ConsumerState<BossBattleScreen>
       animation: _shakeController,
       builder: (context, child) {
         final dx = sin(_shakeController.value * pi * 8) * 6;
-        return Transform.translate(
-          offset: Offset(dx, 0),
-          child: child,
-        );
+        return Transform.translate(offset: Offset(dx, 0), child: child);
       },
       child: Scaffold(
         backgroundColor: JahatWorldColors.arenaFloor,
@@ -259,19 +258,37 @@ class _BossBattleScreenState extends ConsumerState<BossBattleScreen>
                   children: [
                     const Text(
                       'دور ',
-                      style: TextStyle(fontFamily: 'IRANSans', fontSize: 12, color: Colors.white70),
+                      style: TextStyle(
+                        fontFamily: 'IRANSans',
+                        fontSize: 12,
+                        color: Colors.white70,
+                      ),
                     ),
                     JahatNumeral.persian(
                       _currentQuestionIndex + 1,
-                      style: const TextStyle(fontFamily: 'IRANSans', fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white),
+                      style: const TextStyle(
+                        fontFamily: 'IRANSans',
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                      ),
                     ),
                     const Text(
                       '/',
-                      style: TextStyle(fontFamily: 'IRANSans', fontSize: 12, color: Colors.white70),
+                      style: TextStyle(
+                        fontFamily: 'IRANSans',
+                        fontSize: 12,
+                        color: Colors.white70,
+                      ),
                     ),
                     JahatNumeral.persian(
                       _questions.length,
-                      style: const TextStyle(fontFamily: 'IRANSans', fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white),
+                      style: const TextStyle(
+                        fontFamily: 'IRANSans',
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                      ),
                     ),
                   ],
                 ),
@@ -287,7 +304,9 @@ class _BossBattleScreenState extends ConsumerState<BossBattleScreen>
                     : Colors.white12,
                 borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
                 border: Border.all(
-                  color: _remainingSeconds < 30 ? JahatColors.destructive : Colors.white24,
+                  color: _remainingSeconds < 30
+                      ? JahatColors.destructive
+                      : Colors.white24,
                 ),
               ),
               child: Row(
@@ -296,7 +315,9 @@ class _BossBattleScreenState extends ConsumerState<BossBattleScreen>
                   Icon(
                     Icons.timer_outlined,
                     size: 14,
-                    color: _remainingSeconds < 30 ? JahatColors.destructive : Colors.white70,
+                    color: _remainingSeconds < 30
+                        ? JahatColors.destructive
+                        : Colors.white70,
                   ),
                   const SizedBox(width: 4),
                   Text(
@@ -304,7 +325,9 @@ class _BossBattleScreenState extends ConsumerState<BossBattleScreen>
                       '${(_remainingSeconds ~/ 60).toString().padLeft(2, '0')}:${(_remainingSeconds % 60).toString().padLeft(2, '0')}',
                     ),
                     style: AppTypography.codeMono.copyWith(
-                      color: _remainingSeconds < 30 ? JahatColors.destructive : Colors.white,
+                      color: _remainingSeconds < 30
+                          ? JahatColors.destructive
+                          : Colors.white,
                       fontSize: 12,
                       fontWeight: FontWeight.bold,
                     ),
@@ -363,12 +386,20 @@ class _BossBattleScreenState extends ConsumerState<BossBattleScreen>
         // Question Arena Card (§5.3)
         Expanded(
           child: Container(
-            margin: const EdgeInsets.symmetric(horizontal: AppDimensions.space16, vertical: AppDimensions.space8),
+            margin: const EdgeInsets.symmetric(
+              horizontal: AppDimensions.space16,
+              vertical: AppDimensions.space8,
+            ),
             padding: const EdgeInsets.all(AppDimensions.space16),
             decoration: BoxDecoration(
               color: const Color(0xFF101D22),
-              borderRadius: BorderRadius.circular(AppDimensions.radiusArenaPanel),
-              border: Border.all(color: const Color(0x1AFFFFFF), width: AppDimensions.strokeBold),
+              borderRadius: BorderRadius.circular(
+                AppDimensions.radiusArenaPanel,
+              ),
+              border: Border.all(
+                color: const Color(0x1AFFFFFF),
+                width: AppDimensions.strokeBold,
+              ),
             ),
             child: SingleChildScrollView(
               physics: const BouncingScrollPhysics(),
@@ -379,7 +410,10 @@ class _BossBattleScreenState extends ConsumerState<BossBattleScreen>
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
                         decoration: BoxDecoration(
                           color: JahatColors.primary.withValues(alpha: 0.3),
                           borderRadius: BorderRadius.circular(8),
@@ -442,8 +476,13 @@ class _BossBattleScreenState extends ConsumerState<BossBattleScreen>
               onTap: () => setState(() => _selectedOptionIndex = i),
               child: Container(
                 margin: const EdgeInsets.only(bottom: 10),
-                constraints: const BoxConstraints(minHeight: 56), // 56dp min height (§5.3)
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                constraints: const BoxConstraints(
+                  minHeight: 56,
+                ), // 56dp min height (§5.3)
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
                 decoration: BoxDecoration(
                   color: _selectedOptionIndex == i
                       ? JahatColors.primary.withValues(alpha: 0.4)
@@ -496,12 +535,20 @@ class _BossBattleScreenState extends ConsumerState<BossBattleScreen>
       ),
       child: Column(
         children: [
-          const Icon(Icons.document_scanner_rounded, size: 48, color: JahatWorldColors.xp),
+          const Icon(
+            Icons.document_scanner_rounded,
+            size: 48,
+            color: JahatWorldColors.xp,
+          ),
           const SizedBox(height: 12),
           const Text(
             'پاسخ خود را روی یک برگه سفید بنویسید و تصویر آن را با دوربین بگیرید.',
             textAlign: TextAlign.center,
-            style: TextStyle(fontFamily: 'IRANSans', color: Colors.white70, fontSize: 13),
+            style: TextStyle(
+              fontFamily: 'IRANSans',
+              color: Colors.white70,
+              fontSize: 13,
+            ),
           ),
           const SizedBox(height: 16),
           if (_uploadedPaperUrl != null) ...[
@@ -514,9 +561,16 @@ class _BossBattleScreenState extends ConsumerState<BossBattleScreen>
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: const [
-                  Icon(Icons.check_circle_rounded, color: JahatWorldColors.playerHp, size: 18),
+                  Icon(
+                    Icons.check_circle_rounded,
+                    color: JahatWorldColors.playerHp,
+                    size: 18,
+                  ),
                   SizedBox(width: 6),
-                  Text('تصویر برگه با موفقیت ثبت شد', style: TextStyle(color: Colors.white, fontSize: 12)),
+                  Text(
+                    'تصویر برگه با موفقیت ثبت شد',
+                    style: TextStyle(color: Colors.white, fontSize: 12),
+                  ),
                 ],
               ),
             ),
@@ -528,19 +582,32 @@ class _BossBattleScreenState extends ConsumerState<BossBattleScreen>
                 ? const SizedBox(
                     width: 16,
                     height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
                   )
                 : const Icon(Icons.camera_alt_rounded),
-            label: Text(_uploadedPaperUrl != null ? 'تغییر تصویر برگه' : 'عکس گرفتن از برگه'),
+            label: Text(
+              _uploadedPaperUrl != null
+                  ? 'تغییر تصویر برگه'
+                  : 'عکس گرفتن از برگه',
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildStudentFooter(ExamQuestion question, BossBattleState battleState) {
+  Widget _buildStudentFooter(
+    ExamQuestion question,
+    BossBattleState battleState,
+  ) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: AppDimensions.space16, vertical: AppDimensions.space12),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppDimensions.space16,
+        vertical: AppDimensions.space12,
+      ),
       decoration: const BoxDecoration(
         color: Color(0xFF0C161B),
         border: Border(top: BorderSide(color: Color(0x1AFFFFFF))),
@@ -553,17 +620,18 @@ class _BossBattleScreenState extends ConsumerState<BossBattleScreen>
               // Shield Hex Ring (§5.3)
               Row(
                 children: [
-                  ShieldHex(
-                    shieldPoints: 42,
-                    isBlocking: _isShieldBlocking,
-                  ),
+                  ShieldHex(shieldPoints: 42, isBlocking: _isShieldBlocking),
                   const SizedBox(width: AppDimensions.space8),
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const Text(
                         'جان شما:',
-                        style: TextStyle(fontFamily: 'IRANSans', fontSize: 11, color: Colors.white70),
+                        style: TextStyle(
+                          fontFamily: 'IRANSans',
+                          fontSize: 11,
+                          color: Colors.white70,
+                        ),
                       ),
                       Row(
                         children: [
@@ -576,10 +644,20 @@ class _BossBattleScreenState extends ConsumerState<BossBattleScreen>
                               color: JahatWorldColors.playerHp,
                             ),
                           ),
-                          const Text(' / ', style: TextStyle(color: Colors.white38, fontSize: 11)),
+                          const Text(
+                            ' / ',
+                            style: TextStyle(
+                              color: Colors.white38,
+                              fontSize: 11,
+                            ),
+                          ),
                           JahatNumeral.persian(
                             battleState.studentMaxHp,
-                            style: const TextStyle(fontFamily: 'IRANYekan', fontSize: 12, color: Colors.white70),
+                            style: const TextStyle(
+                              fontFamily: 'IRANYekan',
+                              fontSize: 12,
+                              color: Colors.white70,
+                            ),
                           ),
                         ],
                       ),
@@ -607,8 +685,13 @@ class _BossBattleScreenState extends ConsumerState<BossBattleScreen>
             width: double.infinity,
             height: 48,
             child: JahatButton(
-              label: _currentQuestionIndex < _questions.length - 1 ? 'پرتاب ضربه و نوبت بعد' : 'پایان نبرد',
-              onPressed: (_selectedOptionIndex == null && _uploadedPaperUrl == null) ? null : _handleAttackAction,
+              label: _currentQuestionIndex < _questions.length - 1
+                  ? 'پرتاب ضربه و نوبت بعد'
+                  : 'پایان نبرد',
+              onPressed:
+                  (_selectedOptionIndex == null && _uploadedPaperUrl == null)
+                  ? null
+                  : _handleAttackAction,
               variant: JahatButtonVariant.primary,
               icon: const Icon(Icons.flash_on_rounded, size: 20),
             ),
@@ -657,9 +740,8 @@ class _BossBattleScreenState extends ConsumerState<BossBattleScreen>
             _uploadedPaperUrl = null;
             _isUploadingPaper = false;
           });
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('خطا در ارسال تصویر: $e')),
-          );
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text('خطا در ارسال تصویر: $e')));
         }
       }
     }
@@ -679,14 +761,20 @@ class _BossBattleScreenState extends ConsumerState<BossBattleScreen>
       final dmg = currentQ.damagePoints > 0 ? currentQ.damagePoints : 25;
       _spawnDamageNumber(amount: dmg, isPlayerDealt: true);
       notifier.attackBoss(dmg);
-      mascotNotifier.react(MascotState.happy, speechText: 'عالی بود! ضربه کاری زدی.');
+      mascotNotifier.react(
+        MascotState.happy,
+        speechText: 'عالی بود! ضربه کاری زدی.',
+      );
       setState(() => _combo++);
     } else {
       _triggerShake();
       _isShieldBlocking = true;
       _spawnDamageNumber(amount: 35, isPlayerDealt: false);
       notifier.bossAttack(35);
-      mascotNotifier.react(MascotState.hurt, speechText: 'مراقب باش! غول ضدحمله زد.');
+      mascotNotifier.react(
+        MascotState.hurt,
+        speechText: 'مراقب باش! غول ضدحمله زد.',
+      );
       setState(() {
         _combo = 1;
       });
@@ -697,11 +785,17 @@ class _BossBattleScreenState extends ConsumerState<BossBattleScreen>
 
     final updatedState = ref.read(bossBattleProvider(widget.examId));
     if (updatedState.isVictory) {
-      mascotNotifier.react(MascotState.celebrating, speechText: 'تبریک! غول شکست خورد!');
+      mascotNotifier.react(
+        MascotState.celebrating,
+        speechText: 'تبریک! غول شکست خورد!',
+      );
       return;
     }
     if (updatedState.isDefeat) {
-      mascotNotifier.react(MascotState.defeated, speechText: 'این بار نشد، اما دوباره تلاش می‌کنیم.');
+      mascotNotifier.react(
+        MascotState.defeated,
+        speechText: 'این بار نشد، اما دوباره تلاش می‌کنیم.',
+      );
       return;
     }
 
@@ -723,7 +817,11 @@ class _BossBattleScreenState extends ConsumerState<BossBattleScreen>
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(Icons.military_tech_rounded, size: 96, color: JahatWorldColors.xp),
+            const Icon(
+              Icons.military_tech_rounded,
+              size: 96,
+              color: JahatWorldColors.xp,
+            ),
             const SizedBox(height: 20),
             const Text(
               'پیروزی در نبرد غول!',
@@ -739,10 +837,32 @@ class _BossBattleScreenState extends ConsumerState<BossBattleScreen>
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Text('امتیاز کسب شده: ', style: TextStyle(fontFamily: 'IRANSans', color: Colors.white70)),
-                JahatNumeral.persian(250, suffix: ' XP', style: const TextStyle(fontFamily: 'IRANYekan', fontWeight: FontWeight.bold, color: JahatWorldColors.xp)),
+                const Text(
+                  'امتیاز کسب شده: ',
+                  style: TextStyle(
+                    fontFamily: 'IRANSans',
+                    color: Colors.white70,
+                  ),
+                ),
+                JahatNumeral.persian(
+                  250,
+                  suffix: ' XP',
+                  style: const TextStyle(
+                    fontFamily: 'IRANYekan',
+                    fontWeight: FontWeight.bold,
+                    color: JahatWorldColors.xp,
+                  ),
+                ),
                 const SizedBox(width: 16),
-                JahatNumeral.persian(15, suffix: ' الماس', style: const TextStyle(fontFamily: 'IRANYekan', fontWeight: FontWeight.bold, color: JahatWorldColors.gem)),
+                JahatNumeral.persian(
+                  15,
+                  suffix: ' الماس',
+                  style: const TextStyle(
+                    fontFamily: 'IRANYekan',
+                    fontWeight: FontWeight.bold,
+                    color: JahatWorldColors.gem,
+                  ),
+                ),
               ],
             ),
             const SizedBox(height: 16),
@@ -752,7 +872,11 @@ class _BossBattleScreenState extends ConsumerState<BossBattleScreen>
               children: List.generate(3, (index) {
                 return const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 4),
-                  child: Icon(Icons.star_rounded, size: 36, color: JahatWorldColors.xp),
+                  child: Icon(
+                    Icons.star_rounded,
+                    size: 36,
+                    color: JahatWorldColors.xp,
+                  ),
                 );
               }),
             ),
@@ -778,7 +902,11 @@ class _BossBattleScreenState extends ConsumerState<BossBattleScreen>
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(Icons.shield_outlined, size: 72, color: JahatColors.mutedForegroundDark),
+            const Icon(
+              Icons.shield_outlined,
+              size: 72,
+              color: JahatColors.mutedForegroundDark,
+            ),
             const SizedBox(height: 20),
             // Non-punitive copy (§5.3)
             const Text(
@@ -795,7 +923,11 @@ class _BossBattleScreenState extends ConsumerState<BossBattleScreen>
             const Text(
               'هیچ امتیازی از دست نرفت! تمرین هدفمند بهت کمک میکنه راحت‌تر شکستش بدی.',
               textAlign: TextAlign.center,
-              style: TextStyle(fontFamily: 'IRANSans', fontSize: 14, color: Colors.white70),
+              style: TextStyle(
+                fontFamily: 'IRANSans',
+                fontSize: 14,
+                color: Colors.white70,
+              ),
             ),
             const SizedBox(height: 32),
             Row(
@@ -828,9 +960,14 @@ class _BossBattleScreenState extends ConsumerState<BossBattleScreen>
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('خروج از نبرد'),
-        content: const Text('با خروج از صفحه، پیشرفت این نبرد ذخیره نخواهد شد.'),
+        content: const Text(
+          'با خروج از صفحه، پیشرفت این نبرد ذخیره نخواهد شد.',
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('ادامه نبرد')),
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('ادامه نبرد'),
+          ),
           TextButton(
             onPressed: () {
               Navigator.pop(context);

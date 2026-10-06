@@ -16,13 +16,12 @@ class DownloadTask {
   ValueNotifier<double> progress = ValueNotifier(0);
 
   /// Creates a [DownloadTask].
-  DownloadTask(
-    this.request,
-  );
+  DownloadTask(this.request);
 
   /// Returns a [Future] that completes when the download is complete.
-  Future<DownloadStatus> whenDownloadComplete(
-      {Duration timeout = const Duration(hours: 2)}) async {
+  Future<DownloadStatus> whenDownloadComplete({
+    Duration timeout = const Duration(hours: 2),
+  }) async {
     var completer = Completer<DownloadStatus>();
 
     if (status.value.isCompleted) {

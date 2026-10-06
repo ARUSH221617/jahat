@@ -125,8 +125,9 @@ class TopicMastery {
       lastUpdated: json['lastUpdated'] != null
           ? DateTime.tryParse(json['lastUpdated'].toString()) ?? DateTime.now()
           : json['lastAssessedAt'] != null
-              ? DateTime.tryParse(json['lastAssessedAt'].toString()) ?? DateTime.now()
-              : DateTime.now(),
+          ? DateTime.tryParse(json['lastAssessedAt'].toString()) ??
+                DateTime.now()
+          : DateTime.now(),
       practiceCount: (json['practiceCount'] is num)
           ? (json['practiceCount'] as num).toInt()
           : 0,
@@ -269,9 +270,9 @@ class MicroLessonCard {
     String? formulaOrCode,
     String? keyFormula,
     this.isCompleted = false,
-  })  : summary = summary ?? summaryTip ?? '',
-        keyTakeaway = keyTakeaway ?? commonMistakeWarning ?? '',
-        formulaOrCode = formulaOrCode ?? keyFormula;
+  }) : summary = summary ?? summaryTip ?? '',
+       keyTakeaway = keyTakeaway ?? commonMistakeWarning ?? '',
+       formulaOrCode = formulaOrCode ?? keyFormula;
 
   String? get keyFormula => formulaOrCode;
   String get summaryTip => summary;
@@ -296,8 +297,7 @@ class MicroLessonCard {
       title: title ?? this.title,
       summary: summary ?? summaryTip ?? this.summary,
       keyTakeaway: keyTakeaway ?? commonMistakeWarning ?? this.keyTakeaway,
-      estimatedReadMinutes:
-          estimatedReadMinutes ?? this.estimatedReadMinutes,
+      estimatedReadMinutes: estimatedReadMinutes ?? this.estimatedReadMinutes,
       formulaOrCode: formulaOrCode ?? keyFormula ?? this.formulaOrCode,
       isCompleted: isCompleted ?? this.isCompleted,
     );
@@ -308,18 +308,20 @@ class MicroLessonCard {
       id: json['id']?.toString() ?? '',
       topicId: json['topicId']?.toString() ?? '',
       title: json['title']?.toString() ?? '',
-      summary: json['summary']?.toString() ??
+      summary:
+          json['summary']?.toString() ??
           json['summaryTip']?.toString() ??
           json['concept']?.toString() ??
           '',
-      keyTakeaway: json['keyTakeaway']?.toString() ??
+      keyTakeaway:
+          json['keyTakeaway']?.toString() ??
           json['commonMistakeWarning']?.toString() ??
           '',
       estimatedReadMinutes: (json['estimatedReadMinutes'] is num)
           ? (json['estimatedReadMinutes'] as num).toInt()
           : 3,
-      formulaOrCode: json['formulaOrCode']?.toString() ??
-          json['keyFormula']?.toString(),
+      formulaOrCode:
+          json['formulaOrCode']?.toString() ?? json['keyFormula']?.toString(),
       isCompleted: json['isCompleted'] == true,
     );
   }
@@ -480,19 +482,20 @@ class ReassessmentQuizResult {
       scorePercent: (json['scorePercent'] is num)
           ? (json['scorePercent'] as num).toDouble()
           : (json['scorePercentage'] is num)
-              ? (json['scorePercentage'] as num).toDouble()
-              : 0.0,
+          ? (json['scorePercentage'] as num).toDouble()
+          : 0.0,
       passed: json['passed'] == true || json['isPassed'] == true,
-      newMasteryLevel:
-          MasteryLevel.fromString(json['newMasteryLevel']?.toString()),
+      newMasteryLevel: MasteryLevel.fromString(
+        json['newMasteryLevel']?.toString(),
+      ),
       newMasteryScore: (json['newMasteryScore'] is num)
           ? (json['newMasteryScore'] as num).toDouble()
           : 0.0,
       submittedAt: json['submittedAt'] != null
           ? DateTime.tryParse(json['submittedAt'].toString()) ?? DateTime.now()
           : json['completedAt'] != null
-              ? DateTime.tryParse(json['completedAt'].toString()) ?? DateTime.now()
-              : DateTime.now(),
+          ? DateTime.tryParse(json['completedAt'].toString()) ?? DateTime.now()
+          : DateTime.now(),
       oldMasteryLevel: json['oldMasteryLevel'] != null
           ? MasteryLevel.fromString(json['oldMasteryLevel']?.toString())
           : null,
@@ -541,8 +544,7 @@ enum RemedialActionType {
     if (normalized == 'REASSESSMENT_QUIZ' || normalized == 'QUIZ') {
       return RemedialActionType.reassessmentQuiz;
     }
-    if (normalized == 'PRACTICE' ||
-        normalized == 'SOLVE_PRACTICE_QUESTIONS') {
+    if (normalized == 'PRACTICE' || normalized == 'SOLVE_PRACTICE_QUESTIONS') {
       return RemedialActionType.solvePracticeQuestions;
     }
     return RemedialActionType.values.firstWhere(
@@ -652,7 +654,8 @@ class RemedialAction {
           : null,
       microLesson: json['microLesson'] is Map<String, dynamic>
           ? MicroLessonCard.fromJson(
-              json['microLesson'] as Map<String, dynamic>)
+              json['microLesson'] as Map<String, dynamic>,
+            )
           : null,
     );
   }
@@ -755,7 +758,8 @@ class ExamDiagnosticReport {
     final rawWeaknesses = (json['weaknesses'] as List<dynamic>? ?? [])
         .map((e) => e.toString())
         .toList();
-    final rawRecs = json['recommendedStudyTopics'] ??
+    final rawRecs =
+        json['recommendedStudyTopics'] ??
         json['recommendations'] ??
         json['actions'];
     List<RemedialAction> recs = [];
@@ -793,16 +797,17 @@ class ExamDiagnosticReport {
     List<ReassessmentQuizQuestion> reassessment = [];
     if (rawReassessment is List) {
       reassessment = rawReassessment
-          .map((q) =>
-              ReassessmentQuizQuestion.fromJson(q as Map<String, dynamic>))
+          .map(
+            (q) => ReassessmentQuizQuestion.fromJson(q as Map<String, dynamic>),
+          )
           .toList();
     }
 
     final predicted = (json['predictedExamScore'] is num)
         ? (json['predictedExamScore'] as num).toDouble()
         : (json['predictedScore'] is num)
-            ? (json['predictedScore'] as num).toDouble()
-            : null;
+        ? (json['predictedScore'] as num).toDouble()
+        : null;
 
     return ExamDiagnosticReport(
       submissionId: submissionId,
@@ -835,9 +840,9 @@ class ExamDiagnosticReport {
       'topicMasteries': topicMasteries.map((m) => m.toJson()).toList(),
       'heatmapItems': heatmapItems.map((h) => h.toJson()).toList(),
       'microLessons': microLessons.map((l) => l.toJson()).toList(),
-      'reassessmentQuestions':
-          reassessmentQuestions.map((q) => q.toJson()).toList(),
+      'reassessmentQuestions': reassessmentQuestions
+          .map((q) => q.toJson())
+          .toList(),
     };
   }
 }
-

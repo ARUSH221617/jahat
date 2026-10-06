@@ -18,7 +18,8 @@ class CourseSectionModel {
       id: json['id'] ?? 0,
       title: json['title']?.toString() ?? '',
       courseId: json['course_id'] ?? 0,
-      lessons: (json['lessons'] as List?)
+      lessons:
+          (json['lessons'] as List?)
               ?.whereType<Map<String, dynamic>>()
               .map((lesson) => Lesson.fromJson(lesson))
               .toList() ??

@@ -23,17 +23,17 @@ class JahatIconButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final moodTheme = Theme.of(context).extension<JahatMoodTheme>();
-    final effectiveColor = color ?? moodTheme?.onSurface ?? Theme.of(context).colorScheme.onSurface;
+    final effectiveColor =
+        color ??
+        moodTheme?.onSurface ??
+        Theme.of(context).colorScheme.onSurface;
 
     Widget button = InkResponse(
       onTap: onPressed,
       radius: 24,
       child: Center(
         child: IconTheme(
-          data: IconThemeData(
-            size: iconSize,
-            color: effectiveColor,
-          ),
+          data: IconThemeData(size: iconSize, color: effectiveColor),
           child: icon,
         ),
       ),

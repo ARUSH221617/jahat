@@ -23,9 +23,4 @@ enum MascotState {
   bool hasHigherPriorityThan(MascotState other) => priority < other.priority;
 }
 
-enum MascotDockPosition {
-  dockCorner,
-  dockFull,
-  dockArena,
-  dockHidden,
-}
+enum MascotDockPosition { dockCorner, dockFull, dockArena, dockHidden }

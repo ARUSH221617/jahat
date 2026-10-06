@@ -11,8 +11,8 @@ class RemedialApi {
     return response is Map<String, dynamic>
         ? response
         : (response is Map
-            ? Map<String, dynamic>.from(response)
-            : <String, dynamic>{});
+              ? Map<String, dynamic>.from(response)
+              : <String, dynamic>{});
   }
 
   /// Requests or submits a topic mastery reassessment quiz.
@@ -25,13 +25,13 @@ class RemedialApi {
       data: {
         'conceptId': conceptId,
         'topicId': conceptId,
-        if (targetConcept != null) 'targetConcept': targetConcept,
+        'targetConcept': ?targetConcept,
       },
     );
     return response is Map<String, dynamic>
         ? response
         : (response is Map
-            ? Map<String, dynamic>.from(response)
-            : <String, dynamic>{});
+              ? Map<String, dynamic>.from(response)
+              : <String, dynamic>{});
   }
 }

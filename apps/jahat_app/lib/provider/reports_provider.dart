@@ -40,7 +40,9 @@ class ReportsProvider extends Notifier<ReportsState> {
     } catch (e, stack) {
       state = state.copyWith(error: e.toString());
       AppLogger.reportError(
-          '[ReportsProvider] Error fetching report data', stack);
+        '[ReportsProvider] Error fetching report data',
+        stack,
+      );
     } finally {
       state = state.copyWith(isLoading: false);
     }
@@ -53,8 +55,10 @@ class ReportsProvider extends Notifier<ReportsState> {
         range: state.range.apiValue,
       );
       return data
-          .map((json) =>
-              PerformanceTrendPoint.fromJson(json as Map<String, dynamic>))
+          .map(
+            (json) =>
+                PerformanceTrendPoint.fromJson(json as Map<String, dynamic>),
+          )
           .toList()
         ..sort((a, b) => a.bucketDate.compareTo(b.bucketDate));
     } catch (e) {
@@ -70,8 +74,10 @@ class ReportsProvider extends Notifier<ReportsState> {
         range: state.range.apiValue,
       );
       return data
-          .map((json) =>
-              AttendanceTrendPoint.fromJson(json as Map<String, dynamic>))
+          .map(
+            (json) =>
+                AttendanceTrendPoint.fromJson(json as Map<String, dynamic>),
+          )
           .toList()
         ..sort((a, b) => a.bucketDate.compareTo(b.bucketDate));
     } catch (e) {

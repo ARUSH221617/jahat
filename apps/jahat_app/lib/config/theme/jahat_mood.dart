@@ -100,7 +100,8 @@ class JahatMoodTheme extends ThemeExtension<JahatMoodTheme> {
       mood: t < 0.5 ? mood : other.mood,
       surface: Color.lerp(surface, other.surface, t) ?? surface,
       surfaceElevated:
-          Color.lerp(surfaceElevated, other.surfaceElevated, t) ?? surfaceElevated,
+          Color.lerp(surfaceElevated, other.surfaceElevated, t) ??
+          surfaceElevated,
       surfaceSunken:
           Color.lerp(surfaceSunken, other.surfaceSunken, t) ?? surfaceSunken,
       onSurface: Color.lerp(onSurface, other.onSurface, t) ?? onSurface,
@@ -111,8 +112,10 @@ class JahatMoodTheme extends ThemeExtension<JahatMoodTheme> {
       outline: Color.lerp(outline, other.outline, t) ?? outline,
       ambient: Color.lerp(ambient, other.ambient, t) ?? ambient,
       ambientOpacity:
-          (ambientOpacity + (other.ambientOpacity - ambientOpacity) * t)
-              .clamp(0.0, 0.14),
+          (ambientOpacity + (other.ambientOpacity - ambientOpacity) * t).clamp(
+            0.0,
+            0.14,
+          ),
       elevation: t < 0.5 ? elevation : other.elevation,
       motionScale: motionScale + (other.motionScale - motionScale) * t,
     );

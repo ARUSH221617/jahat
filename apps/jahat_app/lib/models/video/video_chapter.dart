@@ -70,8 +70,9 @@ class VideoChapter {
       startSeconds: (json['startSeconds'] is num)
           ? (json['startSeconds'] as num).toInt()
           : 0,
-      endSeconds:
-          (json['endSeconds'] is num) ? (json['endSeconds'] as num).toInt() : 0,
+      endSeconds: (json['endSeconds'] is num)
+          ? (json['endSeconds'] as num).toInt()
+          : 0,
       description: json['description'],
       allowSkip: json['allowSkip'] ?? true,
       thumbnailUrl: json['thumbnailUrl'] ?? json['thumbnail'],

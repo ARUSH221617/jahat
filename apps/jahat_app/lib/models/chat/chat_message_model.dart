@@ -1,4 +1,5 @@
 import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 
 enum MessageType {
@@ -132,11 +133,12 @@ class ChatMessage {
     return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
   }
 
-  factory ChatMessage.fromJson(Map<String, dynamic> json,
-      {String? currentUserId}) {
-    final senderId = json['senderId']?.toString() ??
-        json['sender_id']?.toString() ??
-        '';
+  factory ChatMessage.fromJson(
+    Map<String, dynamic> json, {
+    String? currentUserId,
+  }) {
+    final senderId =
+        json['senderId']?.toString() ?? json['sender_id']?.toString() ?? '';
     final isMe = currentUserId != null
         ? (senderId == currentUserId)
         : (json['isFromMe'] ?? json['is_from_me'] ?? false);
@@ -144,9 +146,7 @@ class ChatMessage {
     List<double>? parsedWaveforms;
     final rawWaveforms = json['waveformSamples'] ?? json['waveform_samples'];
     if (rawWaveforms is List) {
-      parsedWaveforms = rawWaveforms
-          .map((e) => (e as num).toDouble())
-          .toList();
+      parsedWaveforms = rawWaveforms.map((e) => (e as num).toDouble()).toList();
     } else if (rawWaveforms is String && rawWaveforms.isNotEmpty) {
       try {
         final decoded = jsonDecode(rawWaveforms);
@@ -156,7 +156,8 @@ class ChatMessage {
       } catch (_) {}
     }
 
-    final durationVal = json['durationSec'] ??
+    final durationVal =
+        json['durationSec'] ??
         json['duration_sec'] ??
         json['audioDurationSec'] ??
         json['audio_duration_sec'];
@@ -176,16 +177,18 @@ class ChatMessage {
       fileSizeBytes: (sizeVal is num) ? sizeVal.toInt() : null,
       audioDurationSec: (durationVal is num) ? durationVal.toInt() : null,
       waveformSamples: parsedWaveforms,
-      replyToMessageId: json['replyToMessageId']?.toString() ??
+      replyToMessageId:
+          json['replyToMessageId']?.toString() ??
           json['reply_to_id']?.toString(),
-      replyToMessageSnippet: json['replyToMessageSnippet']?.toString() ??
+      replyToMessageSnippet:
+          json['replyToMessageSnippet']?.toString() ??
           json['reply_to_snippet']?.toString(),
       status: MessageDeliveryStatus.fromString(json['status']?.toString()),
       createdAt: json['createdAt'] != null
           ? (DateTime.tryParse(json['createdAt']) ?? DateTime.now())
           : (json['created_at'] != null
-              ? (DateTime.tryParse(json['created_at']) ?? DateTime.now())
-              : DateTime.now()),
+                ? (DateTime.tryParse(json['created_at']) ?? DateTime.now())
+                : DateTime.now()),
     );
   }
 

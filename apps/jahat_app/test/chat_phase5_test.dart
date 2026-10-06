@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jahat/models/chat/chat_message_model.dart';
@@ -105,7 +106,10 @@ void main() {
       final restored = ChatMessage.fromJson(json);
 
       expect(restored.replyToMessageId, equals('parent_msg_10'));
-      expect(restored.replyToMessageSnippet, equals(replyMsg.replyToMessageSnippet));
+      expect(
+        restored.replyToMessageSnippet,
+        equals(replyMsg.replyToMessageSnippet),
+      );
       expect(restored.isFromMe, isTrue);
     });
 
@@ -156,37 +160,40 @@ void main() {
       await db.close();
     });
 
-    test('saveRooms and getRooms retrieves cached rooms ordered by update time', () async {
-      final rooms = [
-        ChatRoom(
-          id: 'room_older',
-          title: 'اتاق قدیمی',
-          type: ChatRoomType.direct,
-          updatedAt: DateTime.now().subtract(const Duration(hours: 2)),
-        ),
-        ChatRoom(
-          id: 'room_newer',
-          title: 'اتاق جدید',
-          type: ChatRoomType.group,
-          unreadCount: 2,
-          isOnline: true,
-          updatedAt: DateTime.now(),
-        ),
-      ];
+    test(
+      'saveRooms and getRooms retrieves cached rooms ordered by update time',
+      () async {
+        final rooms = [
+          ChatRoom(
+            id: 'room_older',
+            title: 'اتاق قدیمی',
+            type: ChatRoomType.direct,
+            updatedAt: DateTime.now().subtract(const Duration(hours: 2)),
+          ),
+          ChatRoom(
+            id: 'room_newer',
+            title: 'اتاق جدید',
+            type: ChatRoomType.group,
+            unreadCount: 2,
+            isOnline: true,
+            updatedAt: DateTime.now(),
+          ),
+        ];
 
-      await chatDao.saveRooms(rooms);
+        await chatDao.saveRooms(rooms);
 
-      final retrieved = await chatDao.getRooms();
-      expect(retrieved.length, equals(2));
-      expect(retrieved.first.id, equals('room_newer'));
-      expect(retrieved.first.isOnline, isTrue);
-      expect(retrieved.first.unreadCount, equals(2));
+        final retrieved = await chatDao.getRooms();
+        expect(retrieved.length, equals(2));
+        expect(retrieved.first.id, equals('room_newer'));
+        expect(retrieved.first.isOnline, isTrue);
+        expect(retrieved.first.unreadCount, equals(2));
 
-      final singleRoom = await chatDao.getRoom('room_older');
-      expect(singleRoom, isNotNull);
-      expect(singleRoom!.title, equals('اتاق قدیمی'));
-      expect(singleRoom.type, equals(ChatRoomType.direct));
-    });
+        final singleRoom = await chatDao.getRoom('room_older');
+        expect(singleRoom, isNotNull);
+        expect(singleRoom!.title, equals('اتاق قدیمی'));
+        expect(singleRoom.type, equals(ChatRoomType.direct));
+      },
+    );
 
     test('saveMessage and getMessages persists full media attributes and waveforms', () async {
       final samples = [0.1, 0.4, 0.8, 0.3];
@@ -300,41 +307,44 @@ void main() {
       expect(updatedOutMsg!.status, equals(MessageDeliveryStatus.sent));
     });
 
-    test('syncPendingMessages flushes offline pending messages to sent', () async {
-      final p1 = ChatMessage(
-        id: 'p_1',
-        roomId: 'room_pending',
-        senderId: 'me',
-        senderName: 'من',
-        isFromMe: true,
-        content: 'پیام آفلاین ۱',
-        status: MessageDeliveryStatus.pending,
-        createdAt: DateTime.now().subtract(const Duration(minutes: 10)),
-      );
-      final p2 = ChatMessage(
-        id: 'p_2',
-        roomId: 'room_pending',
-        senderId: 'me',
-        senderName: 'من',
-        isFromMe: true,
-        content: 'پیام آفلاین ۲',
-        status: MessageDeliveryStatus.pending,
-        createdAt: DateTime.now().subtract(const Duration(minutes: 5)),
-      );
+    test(
+      'syncPendingMessages flushes offline pending messages to sent',
+      () async {
+        final p1 = ChatMessage(
+          id: 'p_1',
+          roomId: 'room_pending',
+          senderId: 'me',
+          senderName: 'من',
+          isFromMe: true,
+          content: 'پیام آفلاین ۱',
+          status: MessageDeliveryStatus.pending,
+          createdAt: DateTime.now().subtract(const Duration(minutes: 10)),
+        );
+        final p2 = ChatMessage(
+          id: 'p_2',
+          roomId: 'room_pending',
+          senderId: 'me',
+          senderName: 'من',
+          isFromMe: true,
+          content: 'پیام آفلاین ۲',
+          status: MessageDeliveryStatus.pending,
+          createdAt: DateTime.now().subtract(const Duration(minutes: 5)),
+        );
 
-      await chatDao.saveMessages([p1, p2]);
+        await chatDao.saveMessages([p1, p2]);
 
-      final pendingsBefore = await chatDao.getPendingMessages();
-      expect(pendingsBefore.length, equals(2));
+        final pendingsBefore = await chatDao.getPendingMessages();
+        expect(pendingsBefore.length, equals(2));
 
-      await chatDao.syncPendingMessages();
+        await chatDao.syncPendingMessages();
 
-      final pendingsAfter = await chatDao.getPendingMessages();
-      expect(pendingsAfter.isEmpty, isTrue);
+        final pendingsAfter = await chatDao.getPendingMessages();
+        expect(pendingsAfter.isEmpty, isTrue);
 
-      final syncdP1 = await chatDao.getMessage('p_1');
-      expect(syncdP1!.status, equals(MessageDeliveryStatus.sent));
-    });
+        final syncdP1 = await chatDao.getMessage('p_1');
+        expect(syncdP1!.status, equals(MessageDeliveryStatus.sent));
+      },
+    );
   });
 
   group('Phase 5 - Chat Provider Category Filtering & State', () {
@@ -386,26 +396,44 @@ void main() {
         ),
       ];
 
-      final stateAll = ChatState(rooms: rooms, selectedCategory: ChatCategory.all);
+      final stateAll = ChatState(
+        rooms: rooms,
+        selectedCategory: ChatCategory.all,
+      );
       expect(stateAll.filteredRooms.length, equals(5));
 
-      final stateGroup = ChatState(rooms: rooms, selectedCategory: ChatCategory.group);
+      final stateGroup = ChatState(
+        rooms: rooms,
+        selectedCategory: ChatCategory.group,
+      );
       expect(stateGroup.filteredRooms.length, equals(1));
       expect(stateGroup.filteredRooms.first.id, equals('r_group'));
 
-      final stateDirect = ChatState(rooms: rooms, selectedCategory: ChatCategory.direct);
+      final stateDirect = ChatState(
+        rooms: rooms,
+        selectedCategory: ChatCategory.direct,
+      );
       expect(stateDirect.filteredRooms.length, equals(1));
       expect(stateDirect.filteredRooms.first.id, equals('r_tutor'));
 
-      final stateChannel = ChatState(rooms: rooms, selectedCategory: ChatCategory.channel);
+      final stateChannel = ChatState(
+        rooms: rooms,
+        selectedCategory: ChatCategory.channel,
+      );
       expect(stateChannel.filteredRooms.length, equals(1));
       expect(stateChannel.filteredRooms.first.id, equals('r_channel'));
 
-      final stateSupport = ChatState(rooms: rooms, selectedCategory: ChatCategory.support);
+      final stateSupport = ChatState(
+        rooms: rooms,
+        selectedCategory: ChatCategory.support,
+      );
       expect(stateSupport.filteredRooms.length, equals(1));
       expect(stateSupport.filteredRooms.first.id, equals('r_support'));
 
-      final stateAi = ChatState(rooms: rooms, selectedCategory: ChatCategory.ai);
+      final stateAi = ChatState(
+        rooms: rooms,
+        selectedCategory: ChatCategory.ai,
+      );
       expect(stateAi.filteredRooms.length, equals(1));
       expect(stateAi.filteredRooms.first.id, equals('room_ai_assistant'));
     });
@@ -498,7 +526,9 @@ void main() {
         status: MessageDeliveryStatus.read,
       );
 
-      final receipt = await completer.future.timeout(const Duration(seconds: 10));
+      final receipt = await completer.future.timeout(
+        const Duration(seconds: 10),
+      );
       expect(receipt.messageId, equals('msg_receipt_99'));
       expect(receipt.roomId, equals('room_rt_3'));
       expect(receipt.status, equals(MessageDeliveryStatus.read));
@@ -536,47 +566,50 @@ void main() {
   });
 
   group('Phase 5 - TelegramWaveformWidget & Voice Player', () {
-    testWidgets('TelegramWaveformWidget renders play button, duration and waveform', (tester) async {
-      double lastSeek = 0.0;
-      bool playToggled = false;
+    testWidgets(
+      'TelegramWaveformWidget renders play button, duration and waveform',
+      (tester) async {
+        double lastSeek = 0.0;
+        bool playToggled = false;
 
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: Center(
-              child: SizedBox(
-                width: 280,
-                child: TelegramWaveformWidget(
-                  samples: const [0.2, 0.4, 0.8, 1.0, 0.6, 0.3, 0.5],
-                  duration: '00:42',
-                  progress: 0.35,
-                  isPlaying: false,
-                  isFromMe: true,
-                  onPlayPause: () {
-                    playToggled = true;
-                  },
-                  onSeek: (val) {
-                    lastSeek = val;
-                  },
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: Center(
+                child: SizedBox(
+                  width: 280,
+                  child: TelegramWaveformWidget(
+                    samples: const [0.2, 0.4, 0.8, 1.0, 0.6, 0.3, 0.5],
+                    duration: '00:42',
+                    progress: 0.35,
+                    isPlaying: false,
+                    isFromMe: true,
+                    onPlayPause: () {
+                      playToggled = true;
+                    },
+                    onSeek: (val) {
+                      lastSeek = val;
+                    },
+                  ),
                 ),
               ),
             ),
           ),
-        ),
-      );
+        );
 
-      expect(find.byType(TelegramWaveformWidget), findsOneWidget);
-      expect(find.text('00:42'), findsOneWidget);
-      expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
+        expect(find.byType(TelegramWaveformWidget), findsOneWidget);
+        expect(find.text('00:42'), findsOneWidget);
+        expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
 
-      await tester.tap(find.byIcon(Icons.play_arrow_rounded));
-      await tester.pump();
-      expect(playToggled, isTrue);
+        await tester.tap(find.byIcon(Icons.play_arrow_rounded));
+        await tester.pump();
+        expect(playToggled, isTrue);
 
-      // Tap waveform area to seek
-      await tester.tap(find.byType(CustomPaint).first);
-      await tester.pump();
-      expect(lastSeek, isNotNull);
-    });
+        // Tap waveform area to seek
+        await tester.tap(find.byType(CustomPaint).first);
+        await tester.pump();
+        expect(lastSeek, isNotNull);
+      },
+    );
   });
 }

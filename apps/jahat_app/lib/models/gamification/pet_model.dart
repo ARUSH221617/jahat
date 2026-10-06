@@ -101,8 +101,9 @@ class PetModel {
       stage: PetEvolutionStage.fromString(json['stage']?.toString()),
       mood: PetMood.fromString(json['mood']?.toString()),
       level: (json['level'] is num) ? (json['level'] as num).toInt() : 1,
-      currentXp:
-          (json['currentXp'] is num) ? (json['currentXp'] as num).toInt() : 50,
+      currentXp: (json['currentXp'] is num)
+          ? (json['currentXp'] as num).toInt()
+          : 50,
       requiredXpForNextStage: (json['requiredXpForNextStage'] is num)
           ? (json['requiredXpForNextStage'] as num).toInt()
           : 500,

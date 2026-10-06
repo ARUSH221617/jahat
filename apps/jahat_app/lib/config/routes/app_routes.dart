@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
+import 'package:jahat/pages/agent/voice_chat.dart';
 import 'package:jahat/pages/ai/remedial_dashboard_page.dart';
 import 'package:jahat/pages/chat/chat_list_page.dart';
 import 'package:jahat/pages/chat/chat_room_page.dart';
@@ -30,11 +31,13 @@ CustomTransitionPage _buildPage(Widget child) {
     child: child,
     transitionsBuilder: (context, animation, secondaryAnimation, child) {
       return SlideTransition(
-        position: Tween<Offset>(
-          begin: const Offset(-1.0, 0.0), // Slide from start (RTL)
-          end: Offset.zero,
-        ).animate(
-            CurvedAnimation(parent: animation, curve: Curves.easeOutCubic)),
+        position:
+            Tween<Offset>(
+              begin: const Offset(-1.0, 0.0), // Slide from start (RTL)
+              end: Offset.zero,
+            ).animate(
+              CurvedAnimation(parent: animation, curve: Curves.easeOutCubic),
+            ),
         child: FadeTransition(opacity: animation, child: child),
       );
     },
@@ -98,8 +101,11 @@ class _ExitConfirmationDialogState extends State<ExitConfirmationDialog>
               mainAxisSize: MainAxisSize.min,
               children: [
                 const SizedBox(height: 28),
-                const Icon(Icons.logout_rounded,
-                    size: 48, color: Colors.redAccent),
+                const Icon(
+                  Icons.logout_rounded,
+                  size: 48,
+                  color: Colors.redAccent,
+                ),
                 const SizedBox(height: 16),
                 const Text(
                   'خروج از برنامه',
@@ -120,8 +126,10 @@ class _ExitConfirmationDialogState extends State<ExitConfirmationDialog>
                 ),
                 const SizedBox(height: 28),
                 Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 16,
+                  ),
                   child: Row(
                     children: [
                       Expanded(
@@ -138,7 +146,8 @@ class _ExitConfirmationDialogState extends State<ExitConfirmationDialog>
                             Navigator.of(context).pop(true);
                           },
                           style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.redAccent),
+                            backgroundColor: Colors.redAccent,
+                          ),
                           child: const Text('خروج'),
                         ),
                       ),
@@ -200,173 +209,178 @@ class _DashboardPageWrapperState extends State<DashboardPageWrapper> {
 
 /// Central GoRouter configuration matching the modern user flow.
 List<GoRoute> get routes => [
-      // Splash / Welcome
-      GoRoute(
-        path: '/',
-        name: 'root',
-        pageBuilder: (context, state) => _buildPage(const WelcomePage()),
-      ),
-      // Login OTP
-      GoRoute(
-        path: '/login',
-        name: 'login',
-        pageBuilder: (context, state) => _buildPage(const LoginPage()),
-      ),
-      // Dashboard with Gamification & Pet
-      GoRoute(
-        path: '/dashboard',
-        name: 'dashboard',
-        pageBuilder: (context, state) =>
-            _buildPage(const DashboardPageWrapper()),
-      ),
+  // Splash / Welcome
+  GoRoute(
+    path: '/',
+    name: 'root',
+    pageBuilder: (context, state) => _buildPage(const WelcomePage()),
+  ),
+  // Login OTP
+  GoRoute(
+    path: '/login',
+    name: 'login',
+    pageBuilder: (context, state) => _buildPage(const LoginPage()),
+  ),
+  // Dashboard with Gamification & Pet
+  GoRoute(
+    path: '/dashboard',
+    name: 'dashboard',
+    pageBuilder: (context, state) => _buildPage(const DashboardPageWrapper()),
+  ),
 
-      // Duolingo-style Roadmap
+  // Duolingo-style Roadmap
+  GoRoute(
+    path: '/roadmap',
+    name: 'roadmap',
+    pageBuilder: (context, state) => _buildPage(const RoadmapPage()),
+  ),
+  GoRoute(
+    path: '/roadmap/:courseId',
+    name: 'course-roadmap',
+    pageBuilder: (context, state) {
+      final courseId = state.pathParameters['courseId'];
+      return _buildPage(RoadmapPage(courseId: courseId));
+    },
+  ),
+  // Legacy Learn URL redirects to Roadmap
+  GoRoute(
+    path: '/learn',
+    name: 'learn',
+    pageBuilder: (context, state) => _buildPage(const RoadmapPage()),
+  ),
+
+  // Interactive Video Player with chapters & quizzes
+  GoRoute(
+    path: '/player/:lessonId',
+    name: 'interactive-player',
+    pageBuilder: (context, state) {
+      final lessonId = state.pathParameters['lessonId'] ?? '';
+      final extra = state.extra as Map<String, dynamic>?;
+      return _buildPage(
+        InteractivePlayerPage(
+          lessonId: lessonId,
+          startSeconds: extra?['startSeconds'] as int?,
+          endSeconds: extra?['endSeconds'] as int?,
+        ),
+      );
+    },
+  ),
+
+  // Telegram-style Multi-Channel Chat
+  GoRoute(
+    path: '/chat',
+    name: 'chat',
+    pageBuilder: (context, state) => _buildPage(const ChatListPage()),
+    routes: [
       GoRoute(
-        path: '/roadmap',
-        name: 'roadmap',
-        pageBuilder: (context, state) => _buildPage(const RoadmapPage()),
-      ),
-      GoRoute(
-        path: '/roadmap/:courseId',
-        name: 'course-roadmap',
+        path: ':roomId',
+        name: 'chat-room',
         pageBuilder: (context, state) {
-          final courseId = state.pathParameters['courseId'];
-          return _buildPage(RoadmapPage(courseId: courseId));
+          final roomId = state.pathParameters['roomId'] ?? '';
+          return _buildPage(ChatRoomPage(roomId: roomId));
         },
       ),
-      // Legacy Learn URL redirects to Roadmap
-      GoRoute(
-        path: '/learn',
-        name: 'learn',
-        pageBuilder: (context, state) => _buildPage(const RoadmapPage()),
-      ),
+    ],
+  ),
 
-      // Interactive Video Player with chapters & quizzes
-      GoRoute(
-        path: '/player/:lessonId',
-        name: 'interactive-player',
-        pageBuilder: (context, state) {
-          final lessonId = state.pathParameters['lessonId'] ?? '';
-          final extra = state.extra as Map<String, dynamic>?;
-          return _buildPage(
-            InteractivePlayerPage(
-              lessonId: lessonId,
-              startSeconds: extra?['startSeconds'] as int?,
-              endSeconds: extra?['endSeconds'] as int?,
-            ),
-          );
-        },
-      ),
+  // AI Voice Conversation
+  GoRoute(
+    path: '/voice-chat',
+    name: 'voice-chat',
+    pageBuilder: (context, state) => _buildPage(const VoiceChatPage()),
+  ),
 
-      // Telegram-style Multi-Channel Chat
-      GoRoute(
-        path: '/chat',
-        name: 'chat',
-        pageBuilder: (context, state) => _buildPage(const ChatListPage()),
-        routes: [
-          GoRoute(
-            path: ':roomId',
-            name: 'chat-room',
-            pageBuilder: (context, state) {
-              final roomId = state.pathParameters['roomId'] ?? '';
-              return _buildPage(ChatRoomPage(roomId: roomId));
-            },
-          ),
-        ],
-      ),
+  // Exams & Boss Battle Arena
+  GoRoute(
+    path: '/exams',
+    name: 'exams',
+    pageBuilder: (context, state) => _buildPage(const ExamsPage()),
+  ),
+  GoRoute(
+    path: '/exam/boss/:examId',
+    name: 'exam-boss',
+    pageBuilder: (context, state) {
+      final examId = state.pathParameters['examId'] ?? '';
+      return _buildPage(BossBattleScreen(examId: examId));
+    },
+  ),
+  GoRoute(
+    path: '/exam/result/:submissionId',
+    name: 'exam-result-report',
+    pageBuilder: (context, state) {
+      final subId = state.pathParameters['submissionId'] ?? '';
+      return _buildPage(ExamResultReportPage(submissionId: subId));
+    },
+  ),
+  GoRoute(
+    path: '/exam/:examId',
+    name: 'exam-detail',
+    pageBuilder: (context, state) {
+      final examIdRaw = state.pathParameters['examId'];
+      final examId = int.tryParse(examIdRaw ?? '');
+      if (examId == null) {
+        return _buildPage(const NotificationsPage());
+      }
+      return _buildPage(ExamPage(examId: examId));
+    },
+  ),
 
-      // Exams & Boss Battle Arena
-      GoRoute(
-        path: '/exams',
-        name: 'exams',
-        pageBuilder: (context, state) => _buildPage(const ExamsPage()),
-      ),
-      GoRoute(
-        path: '/exam/boss/:examId',
-        name: 'exam-boss',
-        pageBuilder: (context, state) {
-          final examId = state.pathParameters['examId'] ?? '';
-          return _buildPage(BossBattleScreen(examId: examId));
-        },
-      ),
-      GoRoute(
-        path: '/exam/result/:submissionId',
-        name: 'exam-result-report',
-        pageBuilder: (context, state) {
-          final subId = state.pathParameters['submissionId'] ?? '';
-          return _buildPage(ExamResultReportPage(submissionId: subId));
-        },
-      ),
-      GoRoute(
-        path: '/exam/:examId',
-        name: 'exam-detail',
-        pageBuilder: (context, state) {
-          final examIdRaw = state.pathParameters['examId'];
-          final examId = int.tryParse(examIdRaw ?? '');
-          if (examId == null) {
-            return _buildPage(const NotificationsPage());
-          }
-          return _buildPage(ExamPage(examId: examId));
-        },
-      ),
+  // Gamification Hub (Skill Tree, Leaderboard, Pet Sanctuary)
+  GoRoute(
+    path: '/gamification',
+    name: 'gamification',
+    pageBuilder: (context, state) => _buildPage(const SkillTreePage()),
+  ),
+  GoRoute(
+    path: '/gamification/skill-tree',
+    name: 'skill-tree',
+    pageBuilder: (context, state) => _buildPage(const SkillTreePage()),
+  ),
+  GoRoute(
+    path: '/gamification/leaderboard',
+    name: 'leaderboard',
+    pageBuilder: (context, state) => _buildPage(const LeaderboardPage()),
+  ),
+  GoRoute(
+    path: '/gamification/pet',
+    name: 'pet-sanctuary',
+    pageBuilder: (context, state) => _buildPage(const PetSanctuaryPage()),
+  ),
 
-      // Gamification Hub (Skill Tree, Leaderboard, Pet Sanctuary)
-      GoRoute(
-        path: '/gamification',
-        name: 'gamification',
-        pageBuilder: (context, state) => _buildPage(const SkillTreePage()),
-      ),
-      GoRoute(
-        path: '/gamification/skill-tree',
-        name: 'skill-tree',
-        pageBuilder: (context, state) => _buildPage(const SkillTreePage()),
-      ),
-      GoRoute(
-        path: '/gamification/leaderboard',
-        name: 'leaderboard',
-        pageBuilder: (context, state) => _buildPage(const LeaderboardPage()),
-      ),
-      GoRoute(
-        path: '/gamification/pet',
-        name: 'pet-sanctuary',
-        pageBuilder: (context, state) => _buildPage(const PetSanctuaryPage()),
-      ),
+  // Profile & Settings
+  GoRoute(
+    path: '/profile',
+    name: 'profile',
+    pageBuilder: (context, state) => _buildPage(const StudentProfilePage()),
+  ),
+  GoRoute(
+    path: '/settings',
+    name: 'settings',
+    pageBuilder: (context, state) => _buildPage(const SettingsPage()),
+  ),
+  GoRoute(
+    path: '/notifications',
+    name: 'notifications',
+    pageBuilder: (context, state) => _buildPage(const NotificationsPage()),
+  ),
+  GoRoute(
+    path: '/reports',
+    name: 'reports',
+    pageBuilder: (context, state) => _buildPage(const ReportsPage()),
+  ),
 
-      // Profile & Settings
-      GoRoute(
-        path: '/profile',
-        name: 'profile',
-        pageBuilder: (context, state) => _buildPage(const StudentProfilePage()),
-      ),
-      GoRoute(
-        path: '/settings',
-        name: 'settings',
-        pageBuilder: (context, state) => _buildPage(const SettingsPage()),
-      ),
-      GoRoute(
-        path: '/notifications',
-        name: 'notifications',
-        pageBuilder: (context, state) => _buildPage(const NotificationsPage()),
-      ),
-      GoRoute(
-        path: '/reports',
-        name: 'reports',
-        pageBuilder: (context, state) => _buildPage(const ReportsPage()),
-      ),
-
-      // AI Remedial Dashboard & Intervention Cards
-      GoRoute(
-        path: '/remedial',
-        name: 'remedial',
-        pageBuilder: (context, state) =>
-            _buildPage(const RemedialDashboardPage()),
-      ),
-      GoRoute(
-        path: '/remedial/:submissionId',
-        name: 'remedial-submission',
-        pageBuilder: (context, state) {
-          final subId = state.pathParameters['submissionId'];
-          return _buildPage(RemedialDashboardPage(submissionId: subId));
-        },
-      ),
-    ];
+  // AI Remedial Dashboard & Intervention Cards
+  GoRoute(
+    path: '/remedial',
+    name: 'remedial',
+    pageBuilder: (context, state) => _buildPage(const RemedialDashboardPage()),
+  ),
+  GoRoute(
+    path: '/remedial/:submissionId',
+    name: 'remedial-submission',
+    pageBuilder: (context, state) {
+      final subId = state.pathParameters['submissionId'];
+      return _buildPage(RemedialDashboardPage(submissionId: subId));
+    },
+  ),
+];

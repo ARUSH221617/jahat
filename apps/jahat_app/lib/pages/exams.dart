@@ -30,8 +30,9 @@ class _ExamsPageState extends ConsumerState<ExamsPage> {
 
     // Map API models to UI models
     final allExams = learnState.exams.map((e) {
-      final quizCount =
-          learnState.quizzes.where((q) => q.courseId == e.courseId).length;
+      final quizCount = learnState.quizzes
+          .where((q) => q.courseId == e.courseId)
+          .length;
       return ExamOverview(
         id: e.id,
         title: e.title,
@@ -63,9 +64,9 @@ class _ExamsPageState extends ConsumerState<ExamsPage> {
               : Text(
                   'لیست امتحانات',
                   style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        fontFamily: 'IRANYekan',
-                        fontWeight: FontWeight.bold,
-                      ),
+                    fontFamily: 'IRANYekan',
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
           actions: [
             IconButton(
@@ -105,14 +106,13 @@ class _ExamsPageState extends ConsumerState<ExamsPage> {
       decoration: InputDecoration(
         hintText: 'جستجوی امتحانات...',
         hintStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-              fontFamily: 'IRANSans',
-            ),
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+          fontFamily: 'IRANSans',
+        ),
         border: InputBorder.none,
       ),
-      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-            fontFamily: 'IRANSans',
-          ),
+      style: Theme.of(context).textTheme.bodyLarge
+          ?.copyWith(fontFamily: 'IRANSans'),
       onChanged: (value) {
         setState(() {});
       },
@@ -133,9 +133,8 @@ class _ExamsPageState extends ConsumerState<ExamsPage> {
             const SizedBox(height: 16),
             Text(
               'هیچ امتحانی یافت نشد',
-              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                    fontFamily: 'IRANSans',
-                  ),
+              style: Theme.of(context).textTheme.bodyLarge
+                  ?.copyWith(fontFamily: 'IRANSans'),
             ),
           ],
         ),
@@ -168,19 +167,14 @@ class _ExamListItem extends StatelessWidget {
       decoration: BoxDecoration(
         color: colorScheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: colorScheme.outlineVariant,
-          width: 1,
-        ),
+        border: Border.all(color: colorScheme.outlineVariant, width: 1),
       ),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
           onTap: () {
             Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => ExamPage(examId: exam.id),
-              ),
+              MaterialPageRoute(builder: (_) => ExamPage(examId: exam.id)),
             );
           },
           borderRadius: BorderRadius.circular(16),
@@ -246,10 +240,7 @@ class _ExamListItem extends StatelessWidget {
                       label: exam.date,
                     ),
                     const SizedBox(width: 16),
-                    _InfoChip(
-                      icon: Icons.timer_outlined,
-                      label: exam.duration,
-                    ),
+                    _InfoChip(icon: Icons.timer_outlined, label: exam.duration),
                     const SizedBox(width: 16),
                     _InfoChip(
                       icon: Icons.quiz_outlined,
@@ -285,9 +276,9 @@ class _InfoChip extends StatelessWidget {
         Text(
           label,
           style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-                fontFamily: 'IRANSans',
-              ),
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+            fontFamily: 'IRANSans',
+          ),
         ),
       ],
     );

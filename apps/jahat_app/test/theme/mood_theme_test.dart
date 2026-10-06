@@ -22,16 +22,15 @@ void main() {
       expect(moodWorldLight.elevation, equals(JahatElevation.tactile));
     });
 
-    testWidgets('MoodScope provides correct JahatMoodTheme in widget tree',
-        (tester) async {
+    testWidgets('MoodScope provides correct JahatMoodTheme in widget tree', (
+      tester,
+    ) async {
       JahatMoodTheme? resolvedMood;
 
       await tester.pumpWidget(
         ProviderScope(
           child: MaterialApp(
-            theme: ThemeData(
-              extensions: const [moodArenaDark],
-            ),
+            theme: ThemeData(extensions: const [moodArenaDark]),
             home: MoodScope(
               mood: JahatMood.arena,
               child: Builder(

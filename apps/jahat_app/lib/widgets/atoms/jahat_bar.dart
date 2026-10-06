@@ -30,11 +30,11 @@ class JahatBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final moodTheme = Theme.of(context).extension<JahatMoodTheme>();
-    final effectiveTrack = trackColor ??
-        moodTheme?.surfaceSunken ??
-        Colors.black12;
+    final effectiveTrack =
+        trackColor ?? moodTheme?.surfaceSunken ?? Colors.black12;
 
-    final effectiveRadius = borderRadius ?? BorderRadius.circular(AppDimensions.radiusPill);
+    final effectiveRadius =
+        borderRadius ?? BorderRadius.circular(AppDimensions.radiusPill);
     final clampedValue = value.clamp(0.0, 1.0);
     final isRtl = Directionality.of(context) == TextDirection.rtl;
 
@@ -66,7 +66,8 @@ class JahatBar extends StatelessWidget {
                     boxShadow: hasGlow
                         ? [
                             BoxShadow(
-                              color: glowColor ?? fillColor.withValues(alpha: 0.4),
+                              color:
+                                  glowColor ?? fillColor.withValues(alpha: 0.4),
                               blurRadius: 6,
                               spreadRadius: 1,
                             ),

@@ -78,10 +78,10 @@ class SearchableDropdown<T> extends StatelessWidget {
                 Column(
                   spacing: 0,
                   children: [
-                    Icon(Icons.keyboard_arrow_up_rounded, size: 12,),
-                    Icon(Icons.keyboard_arrow_down_rounded, size: 12,),
+                    Icon(Icons.keyboard_arrow_up_rounded, size: 12),
+                    Icon(Icons.keyboard_arrow_down_rounded, size: 12),
                   ],
-                )
+                ),
               ],
             ),
           ),
@@ -126,8 +126,12 @@ class _SearchDialogState<T> extends State<_SearchDialog<T>> {
     setState(() {
       _query = txt;
       _filtered = widget.items
-          .where((e) =>
-              widget.itemLabel(e).toLowerCase().contains(_query.toLowerCase()))
+          .where(
+            (e) => widget
+                .itemLabel(e)
+                .toLowerCase()
+                .contains(_query.toLowerCase()),
+          )
           .toList();
     });
   }
@@ -135,8 +139,10 @@ class _SearchDialogState<T> extends State<_SearchDialog<T>> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title:
-          Text(widget.title, style: const TextStyle(fontFamily: 'IRANYekan')),
+      title: Text(
+        widget.title,
+        style: const TextStyle(fontFamily: 'IRANYekan'),
+      ),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -154,8 +160,10 @@ class _SearchDialogState<T> extends State<_SearchDialog<T>> {
           Expanded(
             child: _filtered.isEmpty
                 ? Center(
-                    child: Text(widget.hint ?? 'موردی یافت نشد',
-                        style: const TextStyle(color: Colors.grey)),
+                    child: Text(
+                      widget.hint ?? 'موردی یافت نشد',
+                      style: const TextStyle(color: Colors.grey),
+                    ),
                   )
                 : ListView.builder(
                     shrinkWrap: true,

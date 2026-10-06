@@ -30,9 +30,11 @@ class RoadmapPathPainter extends CustomPainter {
           ? nodeStatuses[i + 1]
           : NodeProgressStatus.locked;
 
-      final isCompleted = status1 == NodeProgressStatus.completed &&
+      final isCompleted =
+          status1 == NodeProgressStatus.completed &&
           status2 == NodeProgressStatus.completed;
-      final isActive = status1 == NodeProgressStatus.completed &&
+      final isActive =
+          status1 == NodeProgressStatus.completed &&
           (status2 == NodeProgressStatus.available ||
               status2 == NodeProgressStatus.inProgress);
 
@@ -63,8 +65,9 @@ class RoadmapPathPainter extends CustomPainter {
       // Foreground active/completed colored path
       if (isCompleted || isActive) {
         final progressPaint = Paint()
-          ..color =
-              isCompleted ? JahatColors.nodeCompleted : JahatColors.primary
+          ..color = isCompleted
+              ? JahatColors.nodeCompleted
+              : JahatColors.primary
           ..style = PaintingStyle.stroke
           ..strokeWidth = 6.0
           ..strokeCap = StrokeCap.round;

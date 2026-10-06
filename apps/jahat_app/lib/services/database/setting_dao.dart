@@ -7,7 +7,7 @@ import 'package:sqflite/sqflite.dart';
 class SettingDao extends BaseDao<Setting> {
   /// Creates a [SettingDao].
   SettingDao(Database db)
-      : super(db: db, tableName: DatabaseSchema.settings.tableName);
+    : super(db: db, tableName: DatabaseSchema.settings.tableName);
 
   @override
   Setting fromMap(Map<String, dynamic> map) {
@@ -22,7 +22,9 @@ class SettingDao extends BaseDao<Setting> {
   /// Retrieves a setting by its key.
   Future<Setting?> getSetting(String key) async {
     return await findOne(
-        where: '${DatabaseSchema.settings.key} = ?', whereArgs: [key]);
+      where: '${DatabaseSchema.settings.key} = ?',
+      whereArgs: [key],
+    );
   }
 
   /// Inserts a setting into the database.

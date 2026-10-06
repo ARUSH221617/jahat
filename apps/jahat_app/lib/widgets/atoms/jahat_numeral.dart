@@ -63,7 +63,9 @@ class JahatNumeral extends StatelessWidget {
     return Text(
       output,
       style: style,
-      textDirection: script == NumeralScript.persian ? TextDirection.rtl : TextDirection.ltr,
+      textDirection: script == NumeralScript.persian
+          ? TextDirection.rtl
+          : TextDirection.ltr,
     );
   }
 }

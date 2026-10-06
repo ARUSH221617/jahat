@@ -6,7 +6,8 @@ import 'package:jahat/widgets/atoms/jahat_numeral.dart';
 class FloatingDamageItem {
   final int id;
   final int amount;
-  final bool isPlayerDealt; // true = damage dealt to boss, false = taken by player
+  final bool
+  isPlayerDealt; // true = damage dealt to boss, false = taken by player
   final double xOffset;
 
   const FloatingDamageItem({
@@ -46,9 +47,10 @@ class _DamageNumberWidgetState extends State<DamageNumberWidget>
       duration: const Duration(milliseconds: 900),
     );
 
-    _translateY = Tween<double>(begin: 0.0, end: -64.0).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic),
-    );
+    _translateY = Tween<double>(
+      begin: 0.0,
+      end: -64.0,
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic));
 
     _opacity = TweenSequence<double>([
       TweenSequenceItem(tween: Tween<double>(begin: 0.0, end: 1.0), weight: 20),
@@ -57,8 +59,14 @@ class _DamageNumberWidgetState extends State<DamageNumberWidget>
     ]).animate(_controller);
 
     _scale = TweenSequence<double>([
-      TweenSequenceItem(tween: Tween<double>(begin: 0.6, end: 1.15), weight: 25),
-      TweenSequenceItem(tween: Tween<double>(begin: 1.15, end: 1.0), weight: 75),
+      TweenSequenceItem(
+        tween: Tween<double>(begin: 0.6, end: 1.15),
+        weight: 25,
+      ),
+      TweenSequenceItem(
+        tween: Tween<double>(begin: 1.15, end: 1.0),
+        weight: 75,
+      ),
     ]).animate(_controller);
 
     _controller.forward().then((_) {

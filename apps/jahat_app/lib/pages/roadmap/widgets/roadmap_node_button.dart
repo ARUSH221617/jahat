@@ -1,4 +1,5 @@
 import 'dart:io' show Platform;
+
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:jahat/config/theme/app_colors.dart';
@@ -48,7 +49,8 @@ class _RoadmapNodeButtonState extends State<RoadmapNodeButton>
     );
 
     final isVideoLesson = widget.node.type == RoadmapNodeType.videoLesson;
-    final shouldPulse = (!isVideoLesson && widget.isCurrentTarget) ||
+    final shouldPulse =
+        (!isVideoLesson && widget.isCurrentTarget) ||
         (widget.node.type == RoadmapNodeType.bossBattle &&
             widget.status != NodeProgressStatus.locked);
 
@@ -61,7 +63,8 @@ class _RoadmapNodeButtonState extends State<RoadmapNodeButton>
   void didUpdateWidget(covariant RoadmapNodeButton oldWidget) {
     super.didUpdateWidget(oldWidget);
     final isVideoLesson = widget.node.type == RoadmapNodeType.videoLesson;
-    final shouldPulse = (!isVideoLesson && widget.isCurrentTarget) ||
+    final shouldPulse =
+        (!isVideoLesson && widget.isCurrentTarget) ||
         (widget.node.type == RoadmapNodeType.bossBattle &&
             widget.status != NodeProgressStatus.locked);
     if (shouldPulse && !_pulseController.isAnimating) {
@@ -86,7 +89,8 @@ class _RoadmapNodeButtonState extends State<RoadmapNodeButton>
     final isLocked = widget.status == NodeProgressStatus.locked;
     final size = isBoss ? 86.0 : (isFinalExam ? 78.0 : 68.0);
 
-    final hasProgressRing = widget.node.type == RoadmapNodeType.videoLesson &&
+    final hasProgressRing =
+        widget.node.type == RoadmapNodeType.videoLesson &&
         (widget.progressPercent != null &&
             widget.progressPercent! > 0 &&
             widget.progressPercent! < 1.0) &&
@@ -158,7 +162,8 @@ class _RoadmapNodeButtonState extends State<RoadmapNodeButton>
     );
 
     final isVideoLesson = widget.node.type == RoadmapNodeType.videoLesson;
-    final shouldPulse = (!isVideoLesson && widget.isCurrentTarget) ||
+    final shouldPulse =
+        (!isVideoLesson && widget.isCurrentTarget) ||
         (isBoss && widget.status != NodeProgressStatus.locked);
 
     final interactiveButton = Stack(
@@ -172,8 +177,9 @@ class _RoadmapNodeButtonState extends State<RoadmapNodeButton>
               value: widget.progressPercent!.clamp(0.0, 1.0),
               strokeWidth: 3.5,
               backgroundColor: Colors.white24,
-              valueColor:
-                  const AlwaysStoppedAnimation<Color>(JahatColors.accent),
+              valueColor: const AlwaysStoppedAnimation<Color>(
+                JahatColors.accent,
+              ),
             ),
           ),
         buttonWidget,
@@ -191,10 +197,7 @@ class _RoadmapNodeButtonState extends State<RoadmapNodeButton>
 
         // Stepping stone button with pulse animation if active
         shouldPulse
-            ? ScaleTransition(
-                scale: _pulseAnimation,
-                child: interactiveButton,
-              )
+            ? ScaleTransition(scale: _pulseAnimation, child: interactiveButton)
             : interactiveButton,
 
         const SizedBox(height: 8),
@@ -210,13 +213,14 @@ class _RoadmapNodeButtonState extends State<RoadmapNodeButton>
             style: TextStyle(
               fontFamily: 'IRANSans',
               fontSize: 12.5,
-              fontWeight:
-                  widget.isCurrentTarget ? FontWeight.bold : FontWeight.w500,
+              fontWeight: widget.isCurrentTarget
+                  ? FontWeight.bold
+                  : FontWeight.w500,
               color: isLocked
                   ? JahatColors.mutedForeground
                   : (Theme.of(context).brightness == Brightness.dark
-                      ? JahatColors.foregroundDark
-                      : JahatColors.foreground),
+                        ? JahatColors.foregroundDark
+                        : JahatColors.foreground),
             ),
           ),
         ),
@@ -259,7 +263,7 @@ class _RoadmapNodeButtonState extends State<RoadmapNodeButton>
         width: size,
         height: size,
         fit: BoxFit.contain,
-        errorBuilder: (_, __, ___) => _buildFallbackButton(
+        errorBuilder: (_, _, _) => _buildFallbackButton(
           size,
           isLocked,
           isCompleted,
@@ -297,7 +301,7 @@ class _RoadmapNodeButtonState extends State<RoadmapNodeButton>
             width: size,
             height: size,
             fit: BoxFit.contain,
-            errorBuilder: (_, __, ___) => _buildFallbackButton(
+            errorBuilder: (_, _, _) => _buildFallbackButton(
               size,
               isLocked,
               isCompleted,
@@ -383,17 +387,18 @@ class _RoadmapNodeButtonState extends State<RoadmapNodeButton>
           ),
         ],
       ),
-      child: Center(
-        child: _buildNodeIcon(isLocked, isCompleted, isBoss),
-      ),
+      child: Center(child: _buildNodeIcon(isLocked, isCompleted, isBoss)),
     );
   }
 
   Widget _buildNodeIcon(bool isLocked, bool isCompleted, bool isBoss) {
     if (isLocked) {
       if (widget.node.type == RoadmapNodeType.finalExam) {
-        return const Icon(Icons.lock_rounded,
-            color: Color(0xFFFBBF24), size: 30);
+        return const Icon(
+          Icons.lock_rounded,
+          color: Color(0xFFFBBF24),
+          size: 30,
+        );
       }
       return const Icon(Icons.lock_rounded, color: Colors.white, size: 28);
     }
@@ -403,26 +408,47 @@ class _RoadmapNodeButtonState extends State<RoadmapNodeButton>
 
     switch (widget.node.type) {
       case RoadmapNodeType.videoLesson:
-        return const Icon(Icons.play_arrow_rounded,
-            color: Colors.white, size: 34);
+        return const Icon(
+          Icons.play_arrow_rounded,
+          color: Colors.white,
+          size: 34,
+        );
       case RoadmapNodeType.readingLesson:
-        return const Icon(Icons.menu_book_rounded,
-            color: Colors.white, size: 28);
+        return const Icon(
+          Icons.menu_book_rounded,
+          color: Colors.white,
+          size: 28,
+        );
       case RoadmapNodeType.miniExam:
-        return const Icon(Icons.bolt_rounded,
-            color: JahatColors.accent, size: 32);
+        return const Icon(
+          Icons.bolt_rounded,
+          color: JahatColors.accent,
+          size: 32,
+        );
       case RoadmapNodeType.bossBattle:
-        return const Icon(Icons.military_tech_rounded,
-            color: JahatColors.accent, size: 38);
+        return const Icon(
+          Icons.military_tech_rounded,
+          color: JahatColors.accent,
+          size: 38,
+        );
       case RoadmapNodeType.finalExam:
-        return const Icon(Icons.emoji_events_rounded,
-            color: JahatColors.accent, size: 36);
+        return const Icon(
+          Icons.emoji_events_rounded,
+          color: JahatColors.accent,
+          size: 36,
+        );
       case RoadmapNodeType.consultation:
-        return const Icon(Icons.support_agent_rounded,
-            color: Colors.white, size: 28);
+        return const Icon(
+          Icons.support_agent_rounded,
+          color: Colors.white,
+          size: 28,
+        );
       case RoadmapNodeType.task:
-        return const Icon(Icons.assignment_rounded,
-            color: Colors.white, size: 28);
+        return const Icon(
+          Icons.assignment_rounded,
+          color: Colors.white,
+          size: 28,
+        );
     }
   }
 
@@ -447,18 +473,17 @@ class _RoadmapNodeButtonState extends State<RoadmapNodeButton>
         color: JahatColors.accent,
         borderRadius: BorderRadius.circular(12),
         boxShadow: const [
-          BoxShadow(
-            color: Colors.black12,
-            blurRadius: 4,
-            offset: Offset(0, 2),
-          ),
+          BoxShadow(color: Colors.black12, blurRadius: 4, offset: Offset(0, 2)),
         ],
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.pets_rounded,
-              size: 14, color: JahatColors.foreground),
+          const Icon(
+            Icons.pets_rounded,
+            size: 14,
+            color: JahatColors.foreground,
+          ),
           const SizedBox(width: 4),
           Text(
             bubbleText,

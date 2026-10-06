@@ -1,4 +1,5 @@
 import 'dart:convert';
+
 import 'package:jahat/models/gamification/gamification_model.dart';
 import 'package:jahat/models/gamification/pet_model.dart';
 import 'package:sqflite/sqflite.dart';
@@ -39,16 +40,14 @@ class GamificationDao {
   }
 
   Future<void> saveSkillTree(
-      String courseId, List<SkillTreeTopic> topics) async {
-    await _db.insert(
-      skillTreeTable,
-      {
-        'course_id': courseId,
-        'topics_json': jsonEncode(topics.map((t) => t.toJson()).toList()),
-        'updated_at': DateTime.now().toIso8601String(),
-      },
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
+    String courseId,
+    List<SkillTreeTopic> topics,
+  ) async {
+    await _db.insert(skillTreeTable, {
+      'course_id': courseId,
+      'topics_json': jsonEncode(topics.map((t) => t.toJson()).toList()),
+      'updated_at': DateTime.now().toIso8601String(),
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
   Future<List<SkillTreeTopic>?> getSkillTree(String courseId) async {
@@ -71,16 +70,14 @@ class GamificationDao {
   }
 
   Future<void> saveGamification(
-      String userId, GamificationSummary summary) async {
-    await _db.insert(
-      gamificationTable,
-      {
-        'user_id': userId,
-        'data_json': jsonEncode(summary.toJson()),
-        'updated_at': DateTime.now().toIso8601String(),
-      },
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
+    String userId,
+    GamificationSummary summary,
+  ) async {
+    await _db.insert(gamificationTable, {
+      'user_id': userId,
+      'data_json': jsonEncode(summary.toJson()),
+      'updated_at': DateTime.now().toIso8601String(),
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
   Future<GamificationSummary?> getGamification(String userId) async {
@@ -93,19 +90,16 @@ class GamificationDao {
     if (rows.isEmpty) return null;
     final jsonStr = rows.first['data_json'] as String;
     return GamificationSummary.fromJson(
-        jsonDecode(jsonStr) as Map<String, dynamic>);
+      jsonDecode(jsonStr) as Map<String, dynamic>,
+    );
   }
 
   Future<void> savePet(String userId, PetModel pet) async {
-    await _db.insert(
-      petTable,
-      {
-        'user_id': userId,
-        'pet_json': jsonEncode(pet.toJson()),
-        'updated_at': DateTime.now().toIso8601String(),
-      },
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
+    await _db.insert(petTable, {
+      'user_id': userId,
+      'pet_json': jsonEncode(pet.toJson()),
+      'updated_at': DateTime.now().toIso8601String(),
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
   Future<PetModel?> getPet(String userId) async {

@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -87,11 +88,31 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
     _recordTimer?.cancel();
     final durationSec = _recordSeconds > 0 ? _recordSeconds : 3;
     final samples = [
-      0.2, 0.4, 0.7, 0.5, 0.9, 0.6, 0.3, 0.8, 1.0, 0.7,
-      0.4, 0.6, 0.8, 0.5, 0.3, 0.7, 0.9, 0.6, 0.4, 0.8,
+      0.2,
+      0.4,
+      0.7,
+      0.5,
+      0.9,
+      0.6,
+      0.3,
+      0.8,
+      1.0,
+      0.7,
+      0.4,
+      0.6,
+      0.8,
+      0.5,
+      0.3,
+      0.7,
+      0.9,
+      0.6,
+      0.4,
+      0.8,
     ];
 
-    ref.read(chatProvider.notifier).sendMessage(
+    ref
+        .read(chatProvider.notifier)
+        .sendMessage(
           content: '🎤 پیام صوتی ($_formatSeconds(durationSec))',
           type: MessageType.voice,
           audioDurationSec: durationSec,
@@ -146,120 +167,126 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
       child: Directionality(
         textDirection: TextDirection.rtl,
         child: Scaffold(
-          backgroundColor:
-              isDark ? JahatColors.backgroundDark : JahatColors.background,
+          backgroundColor: isDark
+              ? JahatColors.backgroundDark
+              : JahatColors.background,
           appBar: AppBar(
-          titleSpacing: 0,
-          backgroundColor: isDark ? JahatColors.cardDark : JahatColors.card,
-          foregroundColor:
-              isDark ? JahatColors.foregroundDark : JahatColors.foreground,
-          elevation: 0.5,
-          title: Row(
-            children: [
-              CircleAvatar(
-                radius: 18,
-                backgroundColor: JahatColors.primary.withValues(alpha: 0.15),
-                child: const Icon(
-                  Icons.group_rounded,
-                  color: JahatColors.primary,
-                  size: 20,
+            titleSpacing: 0,
+            backgroundColor: isDark ? JahatColors.cardDark : JahatColors.card,
+            foregroundColor: isDark
+                ? JahatColors.foregroundDark
+                : JahatColors.foreground,
+            elevation: 0.5,
+            title: Row(
+              children: [
+                CircleAvatar(
+                  radius: 18,
+                  backgroundColor: JahatColors.primary.withValues(alpha: 0.15),
+                  child: const Icon(
+                    Icons.group_rounded,
+                    color: JahatColors.primary,
+                    size: 20,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      currentRoom?.title ?? 'گفتگو',
-                      style: const TextStyle(
-                        fontFamily: 'IRANSans',
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.bold,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    if (typingText.isNotEmpty)
-                      AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 200),
-                        child: Text(
-                          typingText,
-                          key: ValueKey(typingText),
-                          style: TextStyle(
-                            fontFamily: 'IRANSans',
-                            fontSize: 11,
-                            color: typing.isNotEmpty
-                                ? JahatColors.primary
-                                : JahatColors.mutedForeground,
-                            fontWeight: typing.isNotEmpty
-                                ? FontWeight.bold
-                                : FontWeight.normal,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        currentRoom?.title ?? 'گفتگو',
+                        style: const TextStyle(
+                          fontFamily: 'IRANSans',
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.bold,
                         ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
-                  ],
+                      if (typingText.isNotEmpty)
+                        AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 200),
+                          child: Text(
+                            typingText,
+                            key: ValueKey(typingText),
+                            style: TextStyle(
+                              fontFamily: 'IRANSans',
+                              fontSize: 11,
+                              color: typing.isNotEmpty
+                                  ? JahatColors.primary
+                                  : JahatColors.mutedForeground,
+                              fontWeight: typing.isNotEmpty
+                                  ? FontWeight.bold
+                                  : FontWeight.normal,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
-          ),
-          actions: [
-            IconButton(
-              icon: const Icon(Icons.more_vert_rounded),
-              onPressed: () {},
+              ],
             ),
-          ],
-        ),
-        body: SafeArea(
-          child: Column(
-            children: [
-              // Messages List
-              Expanded(
-                child: messages.isEmpty
-                    ? Center(
-                        child: Text(
-                          'هنوز پیامی در این گفتگو ارسال نشده است.',
-                          style: TextStyle(
-                            fontFamily: 'IRANSans',
-                            fontSize: 13,
-                            color: isDark
-                                ? JahatColors.mutedForegroundDark
-                                : JahatColors.mutedForeground,
-                          ),
-                        ),
-                      )
-                    : ListView.builder(
-                        controller: _scrollController,
-                        physics: const BouncingScrollPhysics(),
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 12),
-                        itemCount: messages.length,
-                        itemBuilder: (context, index) {
-                          final msg = messages[index];
-                          return _buildMessageBubble(msg, chatState, isDark);
-                        },
-                      ),
+            actions: [
+              IconButton(
+                icon: const Icon(Icons.more_vert_rounded),
+                onPressed: () {},
               ),
-
-              // Reply preview banner
-              if (chatState.replyToMessage != null)
-                _buildReplyPreviewBanner(chatState.replyToMessage!, isDark),
-
-              // Pending attachment banner
-              if (chatState.pendingAttachment != null)
-                _buildAttachmentPreviewBanner(
-                    chatState.pendingAttachment!, isDark),
-
-              // Bottom Input or Voice Recording Bar
-              _isRecordingVoice
-                  ? _buildVoiceRecordingBar(isDark)
-                  : _buildInputBar(chatState, isDark),
             ],
           ),
+          body: SafeArea(
+            child: Column(
+              children: [
+                // Messages List
+                Expanded(
+                  child: messages.isEmpty
+                      ? Center(
+                          child: Text(
+                            'هنوز پیامی در این گفتگو ارسال نشده است.',
+                            style: TextStyle(
+                              fontFamily: 'IRANSans',
+                              fontSize: 13,
+                              color: isDark
+                                  ? JahatColors.mutedForegroundDark
+                                  : JahatColors.mutedForeground,
+                            ),
+                          ),
+                        )
+                      : ListView.builder(
+                          controller: _scrollController,
+                          physics: const BouncingScrollPhysics(),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 12,
+                          ),
+                          itemCount: messages.length,
+                          itemBuilder: (context, index) {
+                            final msg = messages[index];
+                            return _buildMessageBubble(msg, chatState, isDark);
+                          },
+                        ),
+                ),
+
+                // Reply preview banner
+                if (chatState.replyToMessage != null)
+                  _buildReplyPreviewBanner(chatState.replyToMessage!, isDark),
+
+                // Pending attachment banner
+                if (chatState.pendingAttachment != null)
+                  _buildAttachmentPreviewBanner(
+                    chatState.pendingAttachment!,
+                    isDark,
+                  ),
+
+                // Bottom Input or Voice Recording Bar
+                _isRecordingVoice
+                    ? _buildVoiceRecordingBar(isDark)
+                    : _buildInputBar(chatState, isDark),
+              ],
+            ),
+          ),
         ),
-      ),
       ),
     );
   }
@@ -286,11 +313,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
             ),
           ),
           const SizedBox(width: 10),
-          const Icon(
-            Icons.reply_rounded,
-            color: JahatColors.primary,
-            size: 20,
-          ),
+          const Icon(Icons.reply_rounded, color: JahatColors.primary, size: 20),
           const SizedBox(width: 8),
           Expanded(
             child: Column(
@@ -332,8 +355,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
     );
   }
 
-  Widget _buildAttachmentPreviewBanner(
-      ChatAttachment attachment, bool isDark) {
+  Widget _buildAttachmentPreviewBanner(ChatAttachment attachment, bool isDark) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       decoration: BoxDecoration(
@@ -391,7 +413,10 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
   }
 
   Widget _buildMessageBubble(
-      ChatMessage message, ChatState chatState, bool isDark) {
+    ChatMessage message,
+    ChatState chatState,
+    bool isDark,
+  ) {
     final isMe = message.isFromMe;
     final isVoicePlaying = chatState.playingVoiceId == message.id;
 
@@ -476,7 +501,9 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
                     style: TextStyle(
                       fontFamily: 'IRANSans',
                       fontSize: 11,
-                      color: isMe ? Colors.white70 : JahatColors.mutedForeground,
+                      color: isMe
+                          ? Colors.white70
+                          : JahatColors.mutedForeground,
                     ),
                   ),
                 ),
@@ -499,7 +526,9 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
                     }
                   },
                   onSeek: (pos) {
-                    ref.read(chatProvider.notifier).updateVoicePositionFraction(pos);
+                    ref
+                        .read(chatProvider.notifier)
+                        .updateVoicePositionFraction(pos);
                   },
                 ),
               ]
@@ -547,8 +576,8 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
                       color: isMe
                           ? Colors.white
                           : (isDark
-                              ? JahatColors.foregroundDark
-                              : JahatColors.foreground),
+                                ? JahatColors.foregroundDark
+                                : JahatColors.foreground),
                     ),
                   ),
                 ],
@@ -585,8 +614,8 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
                               color: isMe
                                   ? Colors.white
                                   : (isDark
-                                      ? JahatColors.foregroundDark
-                                      : JahatColors.foreground),
+                                        ? JahatColors.foregroundDark
+                                        : JahatColors.foreground),
                             ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -627,8 +656,8 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
                     color: isMe
                         ? Colors.white
                         : (isDark
-                            ? JahatColors.foregroundDark
-                            : JahatColors.foreground),
+                              ? JahatColors.foregroundDark
+                              : JahatColors.foreground),
                     height: 1.45,
                   ),
                 ),
@@ -646,8 +675,9 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
                     style: TextStyle(
                       fontFamily: 'IRANSans',
                       fontSize: 10,
-                      color:
-                          isMe ? Colors.white70 : JahatColors.mutedForeground,
+                      color: isMe
+                          ? Colors.white70
+                          : JahatColors.mutedForeground,
                     ),
                   ),
                   if (isMe) ...[
@@ -672,11 +702,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
           color: Colors.white70,
         );
       case MessageDeliveryStatus.sent:
-        return const Icon(
-          Icons.done_rounded,
-          size: 14,
-          color: Colors.white70,
-        );
+        return const Icon(Icons.done_rounded, size: 14, color: Colors.white70);
       case MessageDeliveryStatus.delivered:
         return const Icon(
           Icons.done_all_rounded,
@@ -713,8 +739,10 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
         children: [
           // Cancel recording
           IconButton(
-            icon: const Icon(Icons.delete_outline_rounded,
-                color: Colors.redAccent),
+            icon: const Icon(
+              Icons.delete_outline_rounded,
+              color: Colors.redAccent,
+            ),
             tooltip: 'لغو ضبط',
             onPressed: _cancelVoiceRecording,
           ),
@@ -793,8 +821,10 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
         children: [
           // Attachment Button
           IconButton(
-            icon: const Icon(Icons.attach_file_rounded,
-                color: JahatColors.mutedForeground),
+            icon: const Icon(
+              Icons.attach_file_rounded,
+              color: JahatColors.mutedForeground,
+            ),
             onPressed: () => _showAttachmentModal(context),
           ),
 
@@ -812,8 +842,10 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
                 enabledBorder: InputBorder.none,
                 focusedBorder: InputBorder.none,
                 filled: false,
-                contentPadding:
-                    EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                contentPadding: EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 8,
+                ),
               ),
             ),
           ),
@@ -824,8 +856,10 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
             child: canSend
                 ? IconButton(
                     key: const ValueKey('send'),
-                    icon: const Icon(Icons.send_rounded,
-                        color: JahatColors.primary),
+                    icon: const Icon(
+                      Icons.send_rounded,
+                      color: JahatColors.primary,
+                    ),
                     onPressed: _handleSendMessage,
                   )
                 : IconButton(
@@ -850,7 +884,9 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
     if (text.isEmpty && attachment == null) return;
 
     if (attachment != null) {
-      ref.read(chatProvider.notifier).sendMessage(
+      ref
+          .read(chatProvider.notifier)
+          .sendMessage(
             content: text.isNotEmpty ? text : attachment.fileName,
             type: attachment.type,
             mediaUrl: attachment.filePath,
@@ -878,8 +914,9 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
             decoration: BoxDecoration(
               color: isDark ? JahatColors.cardDark : Colors.white,
-              borderRadius:
-                  const BorderRadius.vertical(top: Radius.circular(20)),
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(20),
+              ),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -904,9 +941,12 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
                         Navigator.pop(ctx);
                         final picker = ImagePicker();
                         final img = await picker.pickImage(
-                            source: ImageSource.gallery);
+                          source: ImageSource.gallery,
+                        );
                         if (img != null) {
-                          ref.read(chatProvider.notifier).setAttachment(
+                          ref
+                              .read(chatProvider.notifier)
+                              .setAttachment(
                                 ChatAttachment(
                                   path: img.path,
                                   name: img.name,
@@ -925,9 +965,12 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
                         Navigator.pop(ctx);
                         final picker = ImagePicker();
                         final img = await picker.pickImage(
-                            source: ImageSource.camera);
+                          source: ImageSource.camera,
+                        );
                         if (img != null) {
-                          ref.read(chatProvider.notifier).setAttachment(
+                          ref
+                              .read(chatProvider.notifier)
+                              .setAttachment(
                                 ChatAttachment(
                                   path: img.path,
                                   name: img.name,
@@ -947,7 +990,9 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
                         final picker = ImagePicker();
                         final media = await picker.pickMedia();
                         if (media != null) {
-                          ref.read(chatProvider.notifier).setAttachment(
+                          ref
+                              .read(chatProvider.notifier)
+                              .setAttachment(
                                 ChatAttachment(
                                   path: media.path,
                                   name: media.name,
@@ -1019,8 +1064,10 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
               children: [
                 ListTile(
                   leading: const Icon(Icons.reply_rounded),
-                  title: const Text('پاسخ (Reply)',
-                      style: TextStyle(fontFamily: 'IRANSans')),
+                  title: const Text(
+                    'پاسخ (Reply)',
+                    style: TextStyle(fontFamily: 'IRANSans'),
+                  ),
                   onTap: () {
                     Navigator.pop(ctx);
                     ref.read(chatProvider.notifier).setReplyTo(message);
@@ -1029,15 +1076,19 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
                 ),
                 ListTile(
                   leading: const Icon(Icons.copy_rounded),
-                  title: const Text('کپی متن',
-                      style: TextStyle(fontFamily: 'IRANSans')),
+                  title: const Text(
+                    'کپی متن',
+                    style: TextStyle(fontFamily: 'IRANSans'),
+                  ),
                   onTap: () {
                     Navigator.pop(ctx);
                     Clipboard.setData(ClipboardData(text: message.content));
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(
-                        content: Text('متن پیام کپی شد',
-                            style: TextStyle(fontFamily: 'IRANSans')),
+                        content: Text(
+                          'متن پیام کپی شد',
+                          style: TextStyle(fontFamily: 'IRANSans'),
+                        ),
                       ),
                     );
                   },
@@ -1056,4 +1107,3 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
     return JahatBidi.wrapLatin('$h:$m');
   }
 }
-

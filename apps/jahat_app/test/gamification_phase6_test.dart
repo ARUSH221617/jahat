@@ -152,19 +152,43 @@ void main() {
   });
 
   group('3. Pet Evolution Stages & Companion Tests', () {
-    test('Evolves companion through egg, infant, teen, and master milestones', () {
-      expect(PetEvolutionStage.stageForXp(0), equals(PetEvolutionStage.egg));
-      expect(PetEvolutionStage.stageForXp(149), equals(PetEvolutionStage.egg));
+    test(
+      'Evolves companion through egg, infant, teen, and master milestones',
+      () {
+        expect(PetEvolutionStage.stageForXp(0), equals(PetEvolutionStage.egg));
+        expect(
+          PetEvolutionStage.stageForXp(149),
+          equals(PetEvolutionStage.egg),
+        );
 
-      expect(PetEvolutionStage.stageForXp(150), equals(PetEvolutionStage.infant));
-      expect(PetEvolutionStage.stageForXp(599), equals(PetEvolutionStage.infant));
+        expect(
+          PetEvolutionStage.stageForXp(150),
+          equals(PetEvolutionStage.infant),
+        );
+        expect(
+          PetEvolutionStage.stageForXp(599),
+          equals(PetEvolutionStage.infant),
+        );
 
-      expect(PetEvolutionStage.stageForXp(600), equals(PetEvolutionStage.teen));
-      expect(PetEvolutionStage.stageForXp(1499), equals(PetEvolutionStage.teen));
+        expect(
+          PetEvolutionStage.stageForXp(600),
+          equals(PetEvolutionStage.teen),
+        );
+        expect(
+          PetEvolutionStage.stageForXp(1499),
+          equals(PetEvolutionStage.teen),
+        );
 
-      expect(PetEvolutionStage.stageForXp(1500), equals(PetEvolutionStage.master));
-      expect(PetEvolutionStage.stageForXp(5000), equals(PetEvolutionStage.master));
-    });
+        expect(
+          PetEvolutionStage.stageForXp(1500),
+          equals(PetEvolutionStage.master),
+        );
+        expect(
+          PetEvolutionStage.stageForXp(5000),
+          equals(PetEvolutionStage.master),
+        );
+      },
+    );
 
     test('Required XP milestones match stage evolution targets', () {
       expect(
@@ -186,11 +210,26 @@ void main() {
     });
 
     test('PetEvolutionStage and PetMood parse strings case-insensitively', () {
-      expect(PetEvolutionStage.fromString('egg'), equals(PetEvolutionStage.egg));
-      expect(PetEvolutionStage.fromString('INFANT'), equals(PetEvolutionStage.infant));
-      expect(PetEvolutionStage.fromString('teen'), equals(PetEvolutionStage.teen));
-      expect(PetEvolutionStage.fromString('MASTER'), equals(PetEvolutionStage.master));
-      expect(PetEvolutionStage.fromString('unknown'), equals(PetEvolutionStage.infant));
+      expect(
+        PetEvolutionStage.fromString('egg'),
+        equals(PetEvolutionStage.egg),
+      );
+      expect(
+        PetEvolutionStage.fromString('INFANT'),
+        equals(PetEvolutionStage.infant),
+      );
+      expect(
+        PetEvolutionStage.fromString('teen'),
+        equals(PetEvolutionStage.teen),
+      );
+      expect(
+        PetEvolutionStage.fromString('MASTER'),
+        equals(PetEvolutionStage.master),
+      );
+      expect(
+        PetEvolutionStage.fromString('unknown'),
+        equals(PetEvolutionStage.infant),
+      );
 
       expect(PetMood.fromString('happy'), equals(PetMood.happy));
       expect(PetMood.fromString('SLEEPY'), equals(PetMood.sleepy));
@@ -230,31 +269,34 @@ void main() {
       expect(restored.equippedHat, equals('crown'));
     });
 
-    test('PetNotifier handles feeding, training, sleeping, and customization', () async {
-      final notifier = PetNotifier();
+    test(
+      'PetNotifier handles feeding, training, sleeping, and customization',
+      () async {
+        final notifier = PetNotifier();
 
-      // Test Feed
-      await notifier.feed();
-      expect(notifier.state.mood, equals(PetMood.happy));
-      expect(notifier.state.currentXp, greaterThanOrEqualTo(65));
+        // Test Feed
+        await notifier.feed();
+        expect(notifier.state.mood, equals(PetMood.happy));
+        expect(notifier.state.currentXp, greaterThanOrEqualTo(65));
 
-      // Test Train
-      await notifier.train();
-      expect(notifier.state.mood, equals(PetMood.studying));
-      expect(notifier.state.currentXp, greaterThanOrEqualTo(95));
+        // Test Train
+        await notifier.train();
+        expect(notifier.state.mood, equals(PetMood.studying));
+        expect(notifier.state.currentXp, greaterThanOrEqualTo(95));
 
-      // Test Sleep
-      await notifier.sleep();
-      expect(notifier.state.mood, equals(PetMood.sleepy));
+        // Test Sleep
+        await notifier.sleep();
+        expect(notifier.state.mood, equals(PetMood.sleepy));
 
-      // Test Customization
-      await notifier.customize(
-        equippedSkin: 'gold_sun',
-        equippedHat: 'grad_cap',
-      );
-      expect(notifier.state.equippedSkin, equals('gold_sun'));
-      expect(notifier.state.equippedHat, equals('grad_cap'));
-    });
+        // Test Customization
+        await notifier.customize(
+          equippedSkin: 'gold_sun',
+          equippedHat: 'grad_cap',
+        );
+        expect(notifier.state.equippedSkin, equals('gold_sun'));
+        expect(notifier.state.equippedHat, equals('grad_cap'));
+      },
+    );
   });
 
   group('4. Leaderboard Sorting & Ranking Tests', () {
@@ -284,10 +326,34 @@ void main() {
 
     test('sortAndRank orders descending by XP, then streak, and assigns 1-based ranks', () {
       final rawList = [
-        const LeaderboardEntry(rank: 0, name: 'C', avatarUrl: '', xp: 1200, streak: 5),
-        const LeaderboardEntry(rank: 0, name: 'A', avatarUrl: '', xp: 2500, streak: 12),
-        const LeaderboardEntry(rank: 0, name: 'B2', avatarUrl: '', xp: 1800, streak: 10),
-        const LeaderboardEntry(rank: 0, name: 'B1', avatarUrl: '', xp: 1800, streak: 20), // higher streak
+        const LeaderboardEntry(
+          rank: 0,
+          name: 'C',
+          avatarUrl: '',
+          xp: 1200,
+          streak: 5,
+        ),
+        const LeaderboardEntry(
+          rank: 0,
+          name: 'A',
+          avatarUrl: '',
+          xp: 2500,
+          streak: 12,
+        ),
+        const LeaderboardEntry(
+          rank: 0,
+          name: 'B2',
+          avatarUrl: '',
+          xp: 1800,
+          streak: 10,
+        ),
+        const LeaderboardEntry(
+          rank: 0,
+          name: 'B1',
+          avatarUrl: '',
+          xp: 1800,
+          streak: 20,
+        ), // higher streak
       ];
 
       final ranked = LeaderboardEntry.sortAndRank(rawList);
@@ -329,19 +395,22 @@ void main() {
       expect(notifier.state.gems, equals(initialGems + 5));
     });
 
-    test('GamificationNotifier fetches sorted weekly and all-time leaderboards', () async {
-      final notifier = GamificationNotifier();
+    test(
+      'GamificationNotifier fetches sorted weekly and all-time leaderboards',
+      () async {
+        final notifier = GamificationNotifier();
 
-      final weekly = await notifier.fetchWeeklyLeaderboard();
-      expect(weekly, isNotEmpty);
-      expect(weekly.first.rank, equals(1));
-      expect(weekly.first.xp, greaterThanOrEqualTo(weekly.last.xp));
+        final weekly = await notifier.fetchWeeklyLeaderboard();
+        expect(weekly, isNotEmpty);
+        expect(weekly.first.rank, equals(1));
+        expect(weekly.first.xp, greaterThanOrEqualTo(weekly.last.xp));
 
-      final allTime = await notifier.fetchAllTimeLeaderboard();
-      expect(allTime, isNotEmpty);
-      expect(allTime.first.rank, equals(1));
-      expect(allTime.first.xp, greaterThanOrEqualTo(allTime.last.xp));
-    });
+        final allTime = await notifier.fetchAllTimeLeaderboard();
+        expect(allTime, isNotEmpty);
+        expect(allTime.first.rank, equals(1));
+        expect(allTime.first.xp, greaterThanOrEqualTo(allTime.last.xp));
+      },
+    );
   });
 
   group('5. Skill Tree Node Unlock Logic Tests', () {
@@ -411,20 +480,32 @@ void main() {
       // Initial state: s1 is completed, s2 and s3 are unlocked, s4, s5, s6 locked
       final initialS4 = notifier.state.firstWhere((t) => t.id == 's4');
       final initialS6 = notifier.state.firstWhere((t) => t.id == 's6');
-      expect(initialS4.isUnlocked, isTrue); // depends on s2 which was completed initially
+      expect(
+        initialS4.isUnlocked,
+        isTrue,
+      ); // depends on s2 which was completed initially
       expect(initialS6.isUnlocked, isFalse);
 
       // Complete s4
       notifier.completeTopic('s4');
-      expect(notifier.state.firstWhere((t) => t.id == 's4').isCompleted, isTrue);
+      expect(
+        notifier.state.firstWhere((t) => t.id == 's4').isCompleted,
+        isTrue,
+      );
 
       // s6 still locked because s5 is not yet completed
-      expect(notifier.state.firstWhere((t) => t.id == 's6').isUnlocked, isFalse);
+      expect(
+        notifier.state.firstWhere((t) => t.id == 's6').isUnlocked,
+        isFalse,
+      );
 
       // Now unlock and complete s5
       notifier.unlockTopic('s5');
       notifier.completeTopic('s5');
-      expect(notifier.state.firstWhere((t) => t.id == 's5').isCompleted, isTrue);
+      expect(
+        notifier.state.firstWhere((t) => t.id == 's5').isCompleted,
+        isTrue,
+      );
 
       // Now s6 dependencies ('s4' and 's5') are all satisfied -> s6 must unlock!
       expect(notifier.state.firstWhere((t) => t.id == 's6').isUnlocked, isTrue);
@@ -432,55 +513,59 @@ void main() {
   });
 
   group('6. Gamification Header Widget Tests', () {
-    testWidgets('GamificationHeader renders streak flame, level badge, XP, gems, and coins',
-        (tester) async {
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            gamificationProvider.overrideWith(
-              (ref) => _MockGamificationNotifier(),
-            ),
-          ],
-          child: const MaterialApp(
-            home: Scaffold(
-              body: Directionality(
-                textDirection: TextDirection.rtl,
-                child: GamificationHeader(),
+    testWidgets(
+      'GamificationHeader renders streak flame, level badge, XP, gems, and coins',
+      (tester) async {
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              gamificationProvider.overrideWith(
+                (ref) => _MockGamificationNotifier(),
+              ),
+            ],
+            child: const MaterialApp(
+              home: Scaffold(
+                body: Directionality(
+                  textDirection: TextDirection.rtl,
+                  child: GamificationHeader(),
+                ),
               ),
             ),
           ),
-        ),
-      );
+        );
 
-      await tester.pump();
+        await tester.pump();
 
-      // Verify streak flame icon & text
-      expect(find.byIcon(Icons.local_fire_department_rounded), findsOneWidget);
-      expect(find.text('۷ روز'), findsOneWidget);
+        // Verify streak flame icon & text
+        expect(
+          find.byIcon(Icons.local_fire_department_rounded),
+          findsOneWidget,
+        );
+        expect(find.text('۷ روز'), findsOneWidget);
 
-      // Verify level badge
-      expect(find.text('سطح ۳'), findsOneWidget);
+        // Verify level badge
+        expect(find.text('سطح ۳'), findsOneWidget);
 
-      // Verify XP text
-      expect(find.text('۴۸۰ XP'), findsOneWidget);
+        // Verify XP text
+        expect(find.text('۴۸۰ XP'), findsOneWidget);
 
-      // Verify Gems
-      expect(find.byIcon(Icons.diamond_rounded), findsOneWidget);
-      expect(find.text('۲۵'), findsOneWidget);
+        // Verify Gems
+        expect(find.byIcon(Icons.diamond_rounded), findsOneWidget);
+        expect(find.text('۲۵'), findsOneWidget);
 
-      // Verify Coins
-      expect(find.byIcon(Icons.monetization_on_rounded), findsOneWidget);
-      expect(find.text('۳۵۰'), findsOneWidget);
+        // Verify Coins
+        expect(find.byIcon(Icons.monetization_on_rounded), findsOneWidget);
+        expect(find.text('۳۵۰'), findsOneWidget);
 
-      // Verify LinearProgressIndicator presence
-      expect(find.byType(LinearProgressIndicator), findsOneWidget);
-    });
+        // Verify LinearProgressIndicator presence
+        expect(find.byType(LinearProgressIndicator), findsOneWidget);
+      },
+    );
   });
 }
 
 class _MockGamificationNotifier extends GamificationNotifier {
-  _MockGamificationNotifier()
-      : super() {
+  _MockGamificationNotifier() : super() {
     state = const GamificationSummary(
       totalXp: 480,
       streakDays: 7,

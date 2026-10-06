@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:jahat/models/chat/chat_message_model.dart';
@@ -33,7 +34,10 @@ class ChatTypingEvent {
       roomId: json['roomId']?.toString() ?? json['room_id']?.toString() ?? '',
       userId: json['userId']?.toString() ?? json['user_id']?.toString() ?? '',
       userName:
-          json['userName'] ?? json['user_name'] ?? json['senderName'] ?? 'کاربر',
+          json['userName'] ??
+          json['user_name'] ??
+          json['senderName'] ??
+          'کاربر',
       isTyping: (json['isTyping'] ?? json['is_typing'] ?? true) as bool,
       timestamp: json['timestamp'] != null
           ? (DateTime.tryParse(json['timestamp']) ?? DateTime.now())
@@ -100,7 +104,7 @@ class ChatRealtimeService {
   final Set<String> _subscribedRooms = {};
   ChatConnectionState _connectionState = ChatConnectionState.disconnected;
 
-  ChatRealtimeService({ChatDao? chatDao}) : _chatDao = chatDao;
+  ChatRealtimeService({this._chatDao});
 
   ChatConnectionState get connectionState => _connectionState;
   bool get isConnected => _connectionState == ChatConnectionState.connected;
@@ -111,12 +115,17 @@ class ChatRealtimeService {
   Stream<ChatTypingEvent> get onTyping => _typingController.stream;
   Stream<ChatTypingEvent> get onTypingChanged => _typingController.stream;
   Stream<ChatDeliveryReceipt> get onReceipt => _receiptController.stream;
-  Stream<ChatDeliveryReceipt> get onReceiptReceived => _receiptController.stream;
+  Stream<ChatDeliveryReceipt> get onReceiptReceived =>
+      _receiptController.stream;
   Stream<ChatConnectionState> get onConnectionChange =>
       _connectionController.stream;
 
   /// Connects to real-time service (SSE/WS).
-  Future<void> connect({String? endpoint, String? authToken, String? userId}) async {
+  Future<void> connect({
+    String? endpoint,
+    String? authToken,
+    String? userId,
+  }) async {
     _updateState(ChatConnectionState.connecting);
     // Simulates or initiates real-time transport handshake
     await Future.delayed(const Duration(milliseconds: 50));
@@ -144,8 +153,9 @@ class ChatRealtimeService {
 
   /// Processes raw payload received from SSE or WebSocket stream.
   Future<void> handleRawEvent(Map<String, dynamic> event) async {
-    final type =
-        (event['type'] ?? event['event'] ?? 'message').toString().toLowerCase();
+    final type = (event['type'] ?? event['event'] ?? 'message')
+        .toString()
+        .toLowerCase();
     final data = (event['data'] is Map<String, dynamic>)
         ? event['data'] as Map<String, dynamic>
         : event;
@@ -259,13 +269,15 @@ class ChatRealtimeService {
     required String userName,
     bool isTyping = true,
   }) {
-    ingestTyping(ChatTypingEvent(
-      roomId: roomId,
-      userId: userId,
-      userName: userName,
-      isTyping: isTyping,
-      timestamp: DateTime.now(),
-    ));
+    ingestTyping(
+      ChatTypingEvent(
+        roomId: roomId,
+        userId: userId,
+        userName: userName,
+        isTyping: isTyping,
+        timestamp: DateTime.now(),
+      ),
+    );
   }
 
   /// Convenience simulation method for receipts
@@ -274,12 +286,14 @@ class ChatRealtimeService {
     required String roomId,
     required MessageDeliveryStatus status,
   }) {
-    ingestDeliveryReceipt(ChatDeliveryReceipt(
-      messageId: messageId,
-      roomId: roomId,
-      status: status,
-      timestamp: DateTime.now(),
-    ));
+    ingestDeliveryReceipt(
+      ChatDeliveryReceipt(
+        messageId: messageId,
+        roomId: roomId,
+        status: status,
+        timestamp: DateTime.now(),
+      ),
+    );
   }
 
   void _updateState(ChatConnectionState newState) {
@@ -312,8 +326,10 @@ final chatIncomingMessagesProvider = StreamProvider<ChatMessage>((ref) {
 });
 
 /// Riverpod stream provider for room-specific typing indicators
-final chatRoomTypingProvider =
-    StreamProvider.family<ChatTypingEvent, String>((ref, roomId) {
+final chatRoomTypingProvider = StreamProvider.family<ChatTypingEvent, String>((
+  ref,
+  roomId,
+) {
   final service = ref.watch(chatRealtimeServiceProvider);
   return service.onTyping.where((event) => event.roomId == roomId);
 });

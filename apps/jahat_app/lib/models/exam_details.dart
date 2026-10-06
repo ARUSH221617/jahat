@@ -21,13 +21,14 @@ class ExamDetails {
       id: _asInt(json['id']),
       title: (json['title'] ?? '').toString(),
       description: json['description']?.toString(),
-      durationMinutes:
-          _asInt(json['durationMinutes'] ?? json['duration_minutes']),
+      durationMinutes: _asInt(
+        json['durationMinutes'] ?? json['duration_minutes'],
+      ),
       questions: rawQuestions is List
           ? rawQuestions
-              .whereType<Map<String, dynamic>>()
-              .map(Question.fromJson)
-              .toList()
+                .whereType<Map<String, dynamic>>()
+                .map(Question.fromJson)
+                .toList()
           : const [],
     );
   }

@@ -67,8 +67,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     try {
       final apiService = ref.read(apiServiceProvider);
       final response = await apiService.uploadAvatar(fileData);
-      final uploadedAvatarUrl =
-          AvatarService().extractAvatarFromUploadResponse(response);
+      final uploadedAvatarUrl = AvatarService().extractAvatarFromUploadResponse(
+        response,
+      );
 
       if (uploadedAvatarUrl != null) {
         await userNotifier.applyUploadedAvatar(uploadedAvatarUrl);
@@ -88,8 +89,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       if (previousAvatar != null && previousAvatar.isNotEmpty) {
         final currentUser = ref.read(userProviderNotifier).userData;
         if (currentUser != null) {
-          userNotifier
-              .updateUserData(currentUser.copyWith(avatar: previousAvatar));
+          userNotifier.updateUserData(
+            currentUser.copyWith(avatar: previousAvatar),
+          );
         }
       }
 
@@ -212,14 +214,11 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                       )
                     : CircleAvatar(
                         radius: 50,
-                        backgroundColor: Theme.of(
-                          context,
-                        ).colorScheme.primary.withAlpha(26),
+                        backgroundColor: Theme.of(context).colorScheme.primary
+                            .withAlpha(26),
                         child: Text(
                           userName.isNotEmpty ? userName[0].toUpperCase() : 'U',
-                          style: Theme.of(context)
-                              .textTheme
-                              .displaySmall!
+                          style: Theme.of(context).textTheme.displaySmall!
                               .copyWith(
                                 color: Theme.of(context).colorScheme.primary,
                                 fontWeight: FontWeight.bold,
@@ -232,8 +231,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             FilledButton.icon(
               onPressed: _isUploadingAvatar ? null : uploadAvatar,
               icon: const Icon(Icons.camera_alt_outlined),
-              label:
-                  Text(_isUploadingAvatar ? 'در حال آپلود...' : 'تغییر آواتار'),
+              label: Text(
+                _isUploadingAvatar ? 'در حال آپلود...' : 'تغییر آواتار',
+              ),
               style: FilledButton.styleFrom(
                 backgroundColor: Theme.of(context).colorScheme.primary,
               ),

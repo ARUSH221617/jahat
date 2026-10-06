@@ -43,7 +43,7 @@ const List<NavigationItem> bottomNavigationItems = [
       '/gamification',
       '/gamification/skill-tree',
       '/gamification/leaderboard',
-      '/gamification/pet'
+      '/gamification/pet',
     ],
   ),
   NavigationItem(

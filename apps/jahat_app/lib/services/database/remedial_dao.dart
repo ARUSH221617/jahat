@@ -1,4 +1,5 @@
 import 'dart:convert';
+
 import 'package:jahat/models/ai/remedial_model.dart';
 import 'package:jahat/services/cache_service.dart';
 import 'package:sqflite/sqflite.dart';
@@ -65,17 +66,15 @@ class RemedialDao {
 
   /// Caches an ExamDiagnosticReport in SQLite.
   Future<void> saveReport(
-      String submissionId, ExamDiagnosticReport report) async {
-    await _db.insert(
-      reportsTable,
-      {
-        'submission_id': submissionId,
-        'report_json': jsonEncode(report.toJson()),
-        'predicted_score': report.predictedExamScore ?? report.overallScore,
-        'updated_at': DateTime.now().toIso8601String(),
-      },
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
+    String submissionId,
+    ExamDiagnosticReport report,
+  ) async {
+    await _db.insert(reportsTable, {
+      'submission_id': submissionId,
+      'report_json': jsonEncode(report.toJson()),
+      'predicted_score': report.predictedExamScore ?? report.overallScore,
+      'updated_at': DateTime.now().toIso8601String(),
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
 
     if (report.topicMasteries.isNotEmpty) {
       await saveTopicMasteries(report.topicMasteries);
@@ -83,8 +82,7 @@ class RemedialDao {
   }
 
   /// Alias for saveReport using report.submissionId or fallback.
-  Future<void> savePlan(ExamDiagnosticReport report,
-          {String? submissionId}) =>
+  Future<void> savePlan(ExamDiagnosticReport report, {String? submissionId}) =>
       saveReport(
         submissionId ??
             ((report.submissionId != null && report.submissionId!.isNotEmpty)
@@ -105,7 +103,8 @@ class RemedialDao {
     if (rows.isNotEmpty) {
       final jsonStr = rows.first['report_json'] as String;
       return ExamDiagnosticReport.fromJson(
-          jsonDecode(jsonStr) as Map<String, dynamic>);
+        jsonDecode(jsonStr) as Map<String, dynamic>,
+      );
     }
 
     // CacheService fallback if available
@@ -114,7 +113,8 @@ class RemedialDao {
       final lookup = await _cacheService.getCachedJson(cacheKey);
       if (lookup != null && lookup.data is Map<String, dynamic>) {
         return ExamDiagnosticReport.fromJson(
-            lookup.data as Map<String, dynamic>);
+          lookup.data as Map<String, dynamic>,
+        );
       }
     }
 
@@ -135,23 +135,20 @@ class RemedialDao {
     if (rows.isEmpty) return null;
     final jsonStr = rows.first['report_json'] as String;
     return ExamDiagnosticReport.fromJson(
-        jsonDecode(jsonStr) as Map<String, dynamic>);
+      jsonDecode(jsonStr) as Map<String, dynamic>,
+    );
   }
 
   /// Saves or updates a single topic mastery.
   Future<void> saveTopicMastery(TopicMastery mastery) async {
-    await _db.insert(
-      topicMasteriesTable,
-      {
-        'topic_id': mastery.topicId,
-        'topic_name': mastery.topicName,
-        'mastery_level': mastery.masteryLevel.value,
-        'mastery_score': mastery.masteryScore,
-        'practice_count': mastery.practiceCount,
-        'last_updated': mastery.lastUpdated.toIso8601String(),
-      },
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
+    await _db.insert(topicMasteriesTable, {
+      'topic_id': mastery.topicId,
+      'topic_name': mastery.topicName,
+      'mastery_level': mastery.masteryLevel.value,
+      'mastery_score': mastery.masteryScore,
+      'practice_count': mastery.practiceCount,
+      'last_updated': mastery.lastUpdated.toIso8601String(),
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
   /// Batch saves multiple topic masteries.
@@ -159,38 +156,39 @@ class RemedialDao {
     if (masteries.isEmpty) return;
     final batch = _db.batch();
     for (final m in masteries) {
-      batch.insert(
-        topicMasteriesTable,
-        {
-          'topic_id': m.topicId,
-          'topic_name': m.topicName,
-          'mastery_level': m.masteryLevel.value,
-          'mastery_score': m.masteryScore,
-          'practice_count': m.practiceCount,
-          'last_updated': m.lastUpdated.toIso8601String(),
-        },
-        conflictAlgorithm: ConflictAlgorithm.replace,
-      );
+      batch.insert(topicMasteriesTable, {
+        'topic_id': m.topicId,
+        'topic_name': m.topicName,
+        'mastery_level': m.masteryLevel.value,
+        'mastery_score': m.masteryScore,
+        'practice_count': m.practiceCount,
+        'last_updated': m.lastUpdated.toIso8601String(),
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
     }
     await batch.commit(noResult: true);
   }
 
   /// Retrieves all cached topic masteries.
   Future<List<TopicMastery>> getAllTopicMasteries() async {
-    final rows =
-        await _db.query(topicMasteriesTable, orderBy: 'last_updated DESC');
+    final rows = await _db.query(
+      topicMasteriesTable,
+      orderBy: 'last_updated DESC',
+    );
     return rows
-        .map((r) => TopicMastery(
-              topicId: r['topic_id'] as String,
-              topicName: r['topic_name'] as String,
-              masteryLevel:
-                  MasteryLevel.fromString(r['mastery_level'] as String?),
-              masteryScore: (r['mastery_score'] as num).toDouble(),
-              practiceCount: (r['practice_count'] as num).toInt(),
-              lastUpdated:
-                  DateTime.tryParse(r['last_updated'] as String? ?? '') ??
-                      DateTime.now(),
-            ))
+        .map(
+          (r) => TopicMastery(
+            topicId: r['topic_id'] as String,
+            topicName: r['topic_name'] as String,
+            masteryLevel: MasteryLevel.fromString(
+              r['mastery_level'] as String?,
+            ),
+            masteryScore: (r['mastery_score'] as num).toDouble(),
+            practiceCount: (r['practice_count'] as num).toInt(),
+            lastUpdated:
+                DateTime.tryParse(r['last_updated'] as String? ?? '') ??
+                DateTime.now(),
+          ),
+        )
         .toList();
   }
 
@@ -210,7 +208,8 @@ class RemedialDao {
       masteryLevel: MasteryLevel.fromString(r['mastery_level'] as String?),
       masteryScore: (r['mastery_score'] as num).toDouble(),
       practiceCount: (r['practice_count'] as num).toInt(),
-      lastUpdated: DateTime.tryParse(r['last_updated'] as String? ?? '') ??
+      lastUpdated:
+          DateTime.tryParse(r['last_updated'] as String? ?? '') ??
           DateTime.now(),
     );
   }
@@ -223,18 +222,14 @@ class RemedialDao {
     DateTime? completedAt,
   }) async {
     final now = (completedAt ?? DateTime.now()).toIso8601String();
-    await _db.insert(
-      interventionsTable,
-      {
-        'action_id': actionId,
-        'submission_id': submissionId,
-        'topic_id': topicId,
-        'is_completed': 1,
-        'completed_at': now,
-        'synced': 0,
-      },
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
+    await _db.insert(interventionsTable, {
+      'action_id': actionId,
+      'submission_id': submissionId,
+      'topic_id': topicId,
+      'is_completed': 1,
+      'completed_at': now,
+      'synced': 0,
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
   /// Schedules a future study session for an intervention.
@@ -244,17 +239,13 @@ class RemedialDao {
     String? submissionId,
     String? topicId,
   }) async {
-    await _db.insert(
-      interventionsTable,
-      {
-        'action_id': actionId,
-        'submission_id': submissionId,
-        'topic_id': topicId,
-        'scheduled_at': scheduledAt.toIso8601String(),
-        'synced': 0,
-      },
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
+    await _db.insert(interventionsTable, {
+      'action_id': actionId,
+      'submission_id': submissionId,
+      'topic_id': topicId,
+      'scheduled_at': scheduledAt.toIso8601String(),
+      'synced': 0,
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
   /// Retrieves all completed intervention IDs.
@@ -274,7 +265,6 @@ class RemedialDao {
 
   /// Alias for getAllTopicMasteries.
   Future<List<TopicMastery>> getTopicMasteries() => getAllTopicMasteries();
-
 
   /// Retrieves all scheduled interventions mapped as {actionId: DateTime}.
   Future<Map<String, DateTime>> getScheduledInterventions() async {

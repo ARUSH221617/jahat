@@ -25,8 +25,7 @@ class RemedialDashboardPage extends ConsumerStatefulWidget {
       _RemedialDashboardPageState();
 }
 
-class _RemedialDashboardPageState
-    extends ConsumerState<RemedialDashboardPage> {
+class _RemedialDashboardPageState extends ConsumerState<RemedialDashboardPage> {
   String _selectedFilter = 'all'; // all, microLesson, practice, tutor, schedule
 
   @override
@@ -58,8 +57,11 @@ class _RemedialDashboardPageState
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.analytics_outlined,
-                  size: 64, color: AppColors.mutedForeground),
+              const Icon(
+                Icons.analytics_outlined,
+                size: 64,
+                color: AppColors.mutedForeground,
+              ),
               const SizedBox(height: 16),
               Text(
                 remedialState.error ?? 'داده‌های کارنامه هوشمند در دسترس نیست.',
@@ -93,8 +95,7 @@ class _RemedialDashboardPageState
     } else {
       bodyContent = RefreshIndicator(
         onRefresh: () async {
-          if (widget.submissionId != null &&
-              widget.submissionId!.isNotEmpty) {
+          if (widget.submissionId != null && widget.submissionId!.isNotEmpty) {
             await ref
                 .read(remedialProvider.notifier)
                 .loadReportForSubmission(
@@ -147,14 +148,10 @@ class _RemedialDashboardPageState
           pageTitle: 'میدان تمرین و رفع اشکال',
           showBackButton: true,
           child: Scaffold(
-            backgroundColor:
-                isDark ? AppColors.backgroundDark : AppColors.background,
-            body: Stack(
-              children: [
-                bodyContent,
-                const MascotDock(),
-              ],
-            ),
+            backgroundColor: isDark
+                ? AppColors.backgroundDark
+                : AppColors.background,
+            body: Stack(children: [bodyContent, const MascotDock()]),
           ),
         ),
       ),
@@ -227,14 +224,13 @@ class _RemedialDashboardPageState
               ),
               // Gauge / Badge
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 8,
+                ),
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
-                    colors: [
-                      AppColors.primary,
-                      AppColors.primaryDark,
-                    ],
+                    colors: [AppColors.primary, AppColors.primaryDark],
                   ),
                   borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
                 ),
@@ -251,7 +247,9 @@ class _RemedialDashboardPageState
           Row(
             children: [
               Icon(
-                diff >= 0 ? Icons.trending_up_rounded : Icons.trending_down_rounded,
+                diff >= 0
+                    ? Icons.trending_up_rounded
+                    : Icons.trending_down_rounded,
                 size: 20,
                 color: diff >= 0
                     ? AppColors.masteryMastered
@@ -292,7 +290,10 @@ class _RemedialDashboardPageState
   // ---------------------------------------------------------------------------
   // 2. WEAKNESS HEATMAP & MASTERY MATRIX
   // ---------------------------------------------------------------------------
-  Widget _buildWeaknessHeatmapSection(ExamDiagnosticReport report, bool isDark) {
+  Widget _buildWeaknessHeatmapSection(
+    ExamDiagnosticReport report,
+    bool isDark,
+  ) {
     final heatmapItems = report.heatmapItems;
 
     return Column(
@@ -324,11 +325,7 @@ class _RemedialDashboardPageState
           spacing: 12,
           runSpacing: 6,
           children: [
-            _buildLegendItem(
-              'تسلط کامل',
-              AppColors.masteryMastered,
-              isDark,
-            ),
+            _buildLegendItem('تسلط کامل', AppColors.masteryMastered, isDark),
             _buildLegendItem(
               'نیاز به تمرین',
               AppColors.masteryNeedsPractice,
@@ -391,10 +388,7 @@ class _RemedialDashboardPageState
         Container(
           width: 10,
           height: 10,
-          decoration: BoxDecoration(
-            color: color,
-            shape: BoxShape.circle,
-          ),
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
         ),
         const SizedBox(width: 5),
         Text(
@@ -483,8 +477,10 @@ class _RemedialDashboardPageState
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: levelColor.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(AppDimensions.radiusSm),
@@ -899,8 +895,7 @@ class _RemedialDashboardPageState
                   backgroundColor: Colors.orange,
                   foregroundColor: Colors.white,
                   shape: RoundedRectangleBorder(
-                    borderRadius:
-                        BorderRadius.circular(AppDimensions.radiusMd),
+                    borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
                   ),
                 ),
                 icon: const Icon(Icons.play_arrow_rounded, size: 18),
@@ -1068,8 +1063,11 @@ class _RemedialDashboardPageState
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.alarm_on_rounded,
-                      size: 16, color: Colors.teal),
+                  const Icon(
+                    Icons.alarm_on_rounded,
+                    size: 16,
+                    color: Colors.teal,
+                  ),
                   const SizedBox(width: 6),
                   Text(
                     'زمان‌بندی: ${scheduled.hour.toString().padLeft(2, '0')}:${scheduled.minute.toString().padLeft(2, '0')}',
@@ -1092,14 +1090,13 @@ class _RemedialDashboardPageState
                   backgroundColor: Colors.teal,
                   foregroundColor: Colors.white,
                   shape: RoundedRectangleBorder(
-                    borderRadius:
-                        BorderRadius.circular(AppDimensions.radiusMd),
+                    borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
                   ),
                 ),
                 icon: const Icon(Icons.edit_calendar_rounded, size: 18),
-                label: Text(scheduled == null
-                    ? 'تنظیم زمان مطالعه'
-                    : 'تغییر زمان‌بندی'),
+                label: Text(
+                  scheduled == null ? 'تنظیم زمان مطالعه' : 'تغییر زمان‌بندی',
+                ),
               ),
             ],
           ),
@@ -1191,7 +1188,8 @@ class _RemedialDashboardPageState
     String topicName,
   ) {
     final report = ref.read(remedialProvider).report;
-    final List<ReassessmentQuizQuestion> questions = report?.reassessmentQuestions
+    final List<ReassessmentQuizQuestion> questions =
+        report?.reassessmentQuestions
             .where((q) => q.topicId == topicId)
             .toList() ??
         [];
@@ -1255,8 +1253,9 @@ class _RemedialDashboardPageState
                           child: Text(
                             'ارزیابی مجدد تسلط: $topicName',
                             style: AppTypography.titleLarge.copyWith(
-                              color:
-                                  isDark ? AppColors.textDark : AppColors.text,
+                              color: isDark
+                                  ? AppColors.textDark
+                                  : AppColors.text,
                             ),
                           ),
                         ),
@@ -1296,9 +1295,11 @@ class _RemedialDashboardPageState
                                 ),
                               ),
                               const SizedBox(height: 8),
-                              for (int optIdx = 0;
-                                  optIdx < q.options.length;
-                                  optIdx++) ...[
+                              for (
+                                int optIdx = 0;
+                                optIdx < q.options.length;
+                                optIdx++
+                              ) ...[
                                 InkWell(
                                   onTap: () {
                                     setModalState(() {
@@ -1316,11 +1317,12 @@ class _RemedialDashboardPageState
                                     ),
                                     decoration: BoxDecoration(
                                       color: selectedAnswers[q.id] == optIdx
-                                          ? AppColors.primary
-                                              .withValues(alpha: 0.12)
+                                          ? AppColors.primary.withValues(
+                                              alpha: 0.12,
+                                            )
                                           : (isDark
-                                              ? AppColors.cardDark
-                                              : AppColors.card),
+                                                ? AppColors.cardDark
+                                                : AppColors.card),
                                       borderRadius: BorderRadius.circular(
                                         AppDimensions.radiusSm,
                                       ),
@@ -1328,8 +1330,8 @@ class _RemedialDashboardPageState
                                         color: selectedAnswers[q.id] == optIdx
                                             ? AppColors.primary
                                             : (isDark
-                                                ? AppColors.borderDark
-                                                : AppColors.border),
+                                                  ? AppColors.borderDark
+                                                  : AppColors.border),
                                       ),
                                     ),
                                     child: Row(
@@ -1349,10 +1351,10 @@ class _RemedialDashboardPageState
                                             q.options[optIdx],
                                             style: AppTypography.bodySmall
                                                 .copyWith(
-                                              color: isDark
-                                                  ? AppColors.textDark
-                                                  : AppColors.text,
-                                            ),
+                                                  color: isDark
+                                                      ? AppColors.textDark
+                                                      : AppColors.text,
+                                                ),
                                           ),
                                         ),
                                       ],
@@ -1388,14 +1390,16 @@ class _RemedialDashboardPageState
                           foregroundColor: Colors.white,
                           padding: const EdgeInsets.symmetric(vertical: 14),
                           shape: RoundedRectangleBorder(
-                            borderRadius:
-                                BorderRadius.circular(AppDimensions.radiusMd),
+                            borderRadius: BorderRadius.circular(
+                              AppDimensions.radiusMd,
+                            ),
                           ),
                         ),
                         child: Text(
                           'ثبت پاسخ‌ها و سنجش تسلط (${selectedAnswers.length}/${questions.length})',
-                          style: AppTypography.titleMedium
-                              .copyWith(color: Colors.white),
+                          style: AppTypography.titleMedium.copyWith(
+                            color: Colors.white,
+                          ),
                         ),
                       ),
                     ),
@@ -1410,10 +1414,7 @@ class _RemedialDashboardPageState
   }
 
   // Quiz Result Feedback Dialog
-  void _showQuizResultDialog(
-    ReassessmentQuizResult result,
-    String topicName,
-  ) {
+  void _showQuizResultDialog(ReassessmentQuizResult result, String topicName) {
     final passed = result.passed;
     final score = result.scorePercent.toStringAsFixed(0);
 
@@ -1425,8 +1426,7 @@ class _RemedialDashboardPageState
         return Directionality(
           textDirection: TextDirection.rtl,
           child: AlertDialog(
-            backgroundColor:
-                isDark ? AppColors.surfaceDark : AppColors.surface,
+            backgroundColor: isDark ? AppColors.surfaceDark : AppColors.surface,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(AppDimensions.radiusLg),
             ),
@@ -1474,12 +1474,12 @@ class _RemedialDashboardPageState
                 Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: (passed
-                            ? AppColors.masteryMastered
-                            : AppColors.masteryNeedsPractice)
-                        .withValues(alpha: 0.12),
-                    borderRadius:
-                        BorderRadius.circular(AppDimensions.radiusSm),
+                    color:
+                        (passed
+                                ? AppColors.masteryMastered
+                                : AppColors.masteryNeedsPractice)
+                            .withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(AppDimensions.radiusSm),
                   ),
                   child: Row(
                     children: [

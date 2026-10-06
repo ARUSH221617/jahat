@@ -54,12 +54,13 @@ class ExamResult {
       score: _asDouble(json['score']),
       totalScore: _asDouble(json['totalScore']),
       gradedAt: DateTime.parse(
-          (json['gradedAt'] ?? DateTime.now().toIso8601String()).toString()),
+        (json['gradedAt'] ?? DateTime.now().toIso8601String()).toString(),
+      ),
       feedback: rawFeedback is List
           ? rawFeedback
-              .whereType<Map<String, dynamic>>()
-              .map(ExamQuestionFeedback.fromJson)
-              .toList()
+                .whereType<Map<String, dynamic>>()
+                .map(ExamQuestionFeedback.fromJson)
+                .toList()
           : const [],
     );
   }

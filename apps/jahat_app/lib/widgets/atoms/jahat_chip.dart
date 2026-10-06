@@ -26,15 +26,21 @@ class JahatChip extends StatelessWidget {
     final moodTheme = Theme.of(context).extension<JahatMoodTheme>();
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    final effectiveBg = backgroundColor ??
+    final effectiveBg =
+        backgroundColor ??
         (isSelected
             ? (isDark ? JahatColors.primaryDark : JahatColors.primary)
-            : (moodTheme?.surfaceSunken ?? (isDark ? JahatColors.mutedDark : JahatColors.muted)));
+            : (moodTheme?.surfaceSunken ??
+                  (isDark ? JahatColors.mutedDark : JahatColors.muted)));
 
-    final effectiveFg = textColor ??
+    final effectiveFg =
+        textColor ??
         (isSelected
             ? Colors.white
-            : (moodTheme?.onSurface ?? (isDark ? JahatColors.foregroundDark : JahatColors.foreground)));
+            : (moodTheme?.onSurface ??
+                  (isDark
+                      ? JahatColors.foregroundDark
+                      : JahatColors.foreground)));
 
     return Material(
       color: effectiveBg,

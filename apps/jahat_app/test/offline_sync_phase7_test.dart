@@ -119,8 +119,10 @@ void main() {
       expect(map['id'], equals('sub_queue_1'));
       expect(map['exam_id'], equals('exam_math_101'));
       expect(map['submission_token'], equals('idemp_tok_abc123'));
-      expect(map['paper_attachment_url'],
-          equals('https://storage.jahat.ir/papers/p1.jpg'));
+      expect(
+        map['paper_attachment_url'],
+        equals('https://storage.jahat.ir/papers/p1.jpg'),
+      );
       expect(map['time_spent_seconds'], equals(1800));
       expect(map['synced'], equals(0));
 
@@ -181,46 +183,56 @@ void main() {
       await db.close();
     });
 
-    test('enqueuePendingSubmission and getPendingSubmissions FIFO order',
-        () async {
-      final sub1 = PendingExamSubmission(
-        id: 'sub_1',
-        examId: 'exam_1',
-        answers: [{'q': 1}],
-        queuedAt: DateTime(2025, 3, 1, 10, 0),
-      );
-      final sub2 = PendingExamSubmission(
-        id: 'sub_2',
-        examId: 'exam_2',
-        answers: [{'q': 2}],
-        queuedAt: DateTime(2025, 3, 1, 10, 5),
-      );
+    test(
+      'enqueuePendingSubmission and getPendingSubmissions FIFO order',
+      () async {
+        final sub1 = PendingExamSubmission(
+          id: 'sub_1',
+          examId: 'exam_1',
+          answers: [
+            {'q': 1},
+          ],
+          queuedAt: DateTime(2025, 3, 1, 10, 0),
+        );
+        final sub2 = PendingExamSubmission(
+          id: 'sub_2',
+          examId: 'exam_2',
+          answers: [
+            {'q': 2},
+          ],
+          queuedAt: DateTime(2025, 3, 1, 10, 5),
+        );
 
-      await dbService.enqueuePendingExamSubmission(sub1);
-      await dbService.enqueuePendingExamSubmission(sub2);
+        await dbService.enqueuePendingExamSubmission(sub1);
+        await dbService.enqueuePendingExamSubmission(sub2);
 
-      final list = await dbService.getPendingExamSubmissions();
-      expect(list.length, equals(2));
-      expect(list[0].id, equals('sub_1'));
-      expect(list[1].id, equals('sub_2'));
-    });
+        final list = await dbService.getPendingExamSubmissions();
+        expect(list.length, equals(2));
+        expect(list[0].id, equals('sub_1'));
+        expect(list[1].id, equals('sub_2'));
+      },
+    );
 
-    test('markSubmissionSynced sets synced flag and excludes from queue',
-        () async {
-      final sub = PendingExamSubmission(
-        id: 'sub_sync_test',
-        examId: 'exam_sync_1',
-        answers: [{'q': 1}],
-      );
+    test(
+      'markSubmissionSynced sets synced flag and excludes from queue',
+      () async {
+        final sub = PendingExamSubmission(
+          id: 'sub_sync_test',
+          examId: 'exam_sync_1',
+          answers: [
+            {'q': 1},
+          ],
+        );
 
-      await dbService.examDao.enqueuePendingSubmission(sub);
-      var pending = await dbService.examDao.getPendingSubmissions();
-      expect(pending.length, equals(1));
+        await dbService.examDao.enqueuePendingSubmission(sub);
+        var pending = await dbService.examDao.getPendingSubmissions();
+        expect(pending.length, equals(1));
 
-      await dbService.examDao.markSubmissionSynced('sub_sync_test');
-      pending = await dbService.examDao.getPendingSubmissions();
-      expect(pending.isEmpty, isTrue);
-    });
+        await dbService.examDao.markSubmissionSynced('sub_sync_test');
+        pending = await dbService.examDao.getPendingSubmissions();
+        expect(pending.isEmpty, isTrue);
+      },
+    );
 
     test('removePendingSubmission deletes item completely', () async {
       final sub = PendingExamSubmission(
@@ -274,149 +286,162 @@ void main() {
       await db.close();
     });
 
-    test('syncPendingExamSubmissions pushes queued exams to apiService.exam',
-        () async {
-      final sub1 = PendingExamSubmission(
-        id: 'sub_e1',
-        examId: 'exam_physics_1',
-        answers: [{'q1': 3}],
-        submissionToken: 'tok_e1',
-        paperAttachmentUrl: 'https://file.ir/p1.png',
-        timeSpentSeconds: 900,
-      );
-      final sub2 = PendingExamSubmission(
-        id: 'sub_e2',
-        examId: 'exam_physics_2',
-        answers: [{'q2': 1}],
-        submissionToken: 'tok_e2',
-      );
+    test(
+      'syncPendingExamSubmissions pushes queued exams to apiService.exam',
+      () async {
+        final sub1 = PendingExamSubmission(
+          id: 'sub_e1',
+          examId: 'exam_physics_1',
+          answers: [
+            {'q1': 3},
+          ],
+          submissionToken: 'tok_e1',
+          paperAttachmentUrl: 'https://file.ir/p1.png',
+          timeSpentSeconds: 900,
+        );
+        final sub2 = PendingExamSubmission(
+          id: 'sub_e2',
+          examId: 'exam_physics_2',
+          answers: [
+            {'q2': 1},
+          ],
+          submissionToken: 'tok_e2',
+        );
 
-      await dbService.examDao.enqueuePendingSubmission(sub1);
-      await dbService.examDao.enqueuePendingSubmission(sub2);
+        await dbService.examDao.enqueuePendingSubmission(sub1);
+        await dbService.examDao.enqueuePendingSubmission(sub2);
 
-      final syncedCount = await syncService.syncPendingExamSubmissions();
-      expect(syncedCount, equals(2));
-      expect(fakeExamsApi.submissions.length, equals(2));
-      expect(fakeExamsApi.submissions[0]['id'], equals('exam_physics_1'));
-      expect(fakeExamsApi.submissions[0]['submissionToken'], equals('tok_e1'));
-      expect(fakeExamsApi.submissions[0]['paperAttachmentUrl'],
-          equals('https://file.ir/p1.png'));
+        final syncedCount = await syncService.syncPendingExamSubmissions();
+        expect(syncedCount, equals(2));
+        expect(fakeExamsApi.submissions.length, equals(2));
+        expect(fakeExamsApi.submissions[0]['id'], equals('exam_physics_1'));
+        expect(
+          fakeExamsApi.submissions[0]['submissionToken'],
+          equals('tok_e1'),
+        );
+        expect(
+          fakeExamsApi.submissions[0]['paperAttachmentUrl'],
+          equals('https://file.ir/p1.png'),
+        );
 
-      final remaining = await dbService.examDao.getPendingSubmissions();
-      expect(remaining.isEmpty, isTrue);
-    });
+        final remaining = await dbService.examDao.getPendingSubmissions();
+        expect(remaining.isEmpty, isTrue);
+      },
+    );
 
-    test('syncPendingRemedialActions marks offline interventions as synced',
-        () async {
-      await dbService.remedialDao.markInterventionCompleted(
-        'act_geom_01',
-        submissionId: 'sub_10',
-        topicId: 'topic_geom',
-      );
-      await dbService.remedialDao.markInterventionCompleted(
-        'act_geom_02',
-        submissionId: 'sub_10',
-        topicId: 'topic_geom',
-      );
+    test(
+      'syncPendingRemedialActions marks offline interventions as synced',
+      () async {
+        await dbService.remedialDao.markInterventionCompleted(
+          'act_geom_01',
+          submissionId: 'sub_10',
+          topicId: 'topic_geom',
+        );
+        await dbService.remedialDao.markInterventionCompleted(
+          'act_geom_02',
+          submissionId: 'sub_10',
+          topicId: 'topic_geom',
+        );
 
-      var pendingInterventions =
-          await dbService.remedialDao.getPendingSyncInterventions();
-      expect(pendingInterventions.length, equals(2));
+        var pendingInterventions = await dbService.remedialDao
+            .getPendingSyncInterventions();
+        expect(pendingInterventions.length, equals(2));
 
-      final synced = await syncService.syncPendingRemedialActions();
-      expect(synced, equals(2));
+        final synced = await syncService.syncPendingRemedialActions();
+        expect(synced, equals(2));
 
-      pendingInterventions =
-          await dbService.remedialDao.getPendingSyncInterventions();
-      expect(pendingInterventions.isEmpty, isTrue);
-    });
+        pendingInterventions = await dbService.remedialDao
+            .getPendingSyncInterventions();
+        expect(pendingInterventions.isEmpty, isTrue);
+      },
+    );
 
-    test('syncPendingChatMessages syncs pending messages and updates to sent',
-        () async {
-      final msg = ChatMessage(
-        id: 'msg_offline_1',
-        roomId: 'room_math',
-        senderId: 'me',
-        senderName: 'من',
-        content: 'سلام استاد، این پیام در حالت آفلاین ارسال شد',
-        status: MessageDeliveryStatus.pending,
-        createdAt: DateTime.now(),
-      );
-
-      await dbService.chatDao.saveMessage(msg);
-
-      final synced = await syncService.syncPendingChatMessages();
-      expect(synced, equals(1));
-      expect(fakeCommentsApi.createdComments.length, equals(1));
-      expect(fakeCommentsApi.createdComments.first['targetId'],
-          equals('room_math'));
-
-      final stored = await dbService.chatDao.getMessage('msg_offline_1');
-      expect(stored?.status, equals(MessageDeliveryStatus.sent));
-    });
-
-    test('syncAllPendingData coordinates all domains and produces SyncReport',
-        () async {
-      // 1. Seed chat
-      await dbService.chatDao.saveMessage(
-        ChatMessage(
-          id: 'chat_1',
-          roomId: 'room_test',
+    test(
+      'syncPendingChatMessages syncs pending messages and updates to sent',
+      () async {
+        final msg = ChatMessage(
+          id: 'msg_offline_1',
+          roomId: 'room_math',
           senderId: 'me',
           senderName: 'من',
-          content: 'Hello',
+          content: 'سلام استاد، این پیام در حالت آفلاین ارسال شد',
           status: MessageDeliveryStatus.pending,
           createdAt: DateTime.now(),
-        ),
-      );
+        );
 
-      // 2. Seed exam
-      await dbService.examDao.enqueuePendingSubmission(
-        PendingExamSubmission(
-          id: 'sub_all_1',
-          examId: 'exam_all_1',
-          answers: [{'a': 1}],
-        ),
-      );
+        await dbService.chatDao.saveMessage(msg);
 
-      // 3. Seed remedial
-      await dbService.remedialDao.markInterventionCompleted('act_all_1');
+        final synced = await syncService.syncPendingChatMessages();
+        expect(synced, equals(1));
+        expect(fakeCommentsApi.createdComments.length, equals(1));
+        expect(
+          fakeCommentsApi.createdComments.first['targetId'],
+          equals('room_math'),
+        );
 
-      // Verify pending count before sync
-      final pendingCountBefore = await syncService.getPendingCount();
-      expect(pendingCountBefore, equals(3));
+        final stored = await dbService.chatDao.getMessage('msg_offline_1');
+        expect(stored?.status, equals(MessageDeliveryStatus.sent));
+      },
+    );
 
-      // Execute full orchestration
-      final report = await syncService.syncAllPendingData();
+    test(
+      'syncAllPendingData coordinates all domains and produces SyncReport',
+      () async {
+        // 1. Seed chat
+        await dbService.chatDao.saveMessage(
+          ChatMessage(
+            id: 'chat_1',
+            roomId: 'room_test',
+            senderId: 'me',
+            senderName: 'من',
+            content: 'Hello',
+            status: MessageDeliveryStatus.pending,
+            createdAt: DateTime.now(),
+          ),
+        );
 
-      expect(report.syncedChats, equals(1));
-      expect(report.syncedExams, equals(1));
-      expect(report.syncedRemedial, equals(1));
-      expect(report.failedCount, equals(0));
-      expect(report.totalSynced, equals(3));
-      expect(report.isSuccess, isTrue);
+        // 2. Seed exam
+        await dbService.examDao.enqueuePendingSubmission(
+          PendingExamSubmission(
+            id: 'sub_all_1',
+            examId: 'exam_all_1',
+            answers: [
+              {'a': 1},
+            ],
+          ),
+        );
 
-      // Verify pending count after sync
-      final pendingCountAfter = await syncService.getPendingCount();
-      expect(pendingCountAfter, equals(0));
-      expect(fakeAnalyticsApi.analyticsFetchCount, equals(1));
-    });
+        // 3. Seed remedial
+        await dbService.remedialDao.markInterventionCompleted('act_all_1');
+
+        // Verify pending count before sync
+        final pendingCountBefore = await syncService.getPendingCount();
+        expect(pendingCountBefore, equals(3));
+
+        // Execute full orchestration
+        final report = await syncService.syncAllPendingData();
+
+        expect(report.syncedChats, equals(1));
+        expect(report.syncedExams, equals(1));
+        expect(report.syncedRemedial, equals(1));
+        expect(report.failedCount, equals(0));
+        expect(report.totalSynced, equals(3));
+        expect(report.isSuccess, isTrue);
+
+        // Verify pending count after sync
+        final pendingCountAfter = await syncService.getPendingCount();
+        expect(pendingCountAfter, equals(0));
+        expect(fakeAnalyticsApi.analyticsFetchCount, equals(1));
+      },
+    );
 
     test('syncAllPendingData tracks failedCount on partial failure', () async {
       // Seed two exams, one configured to fail
       await dbService.examDao.enqueuePendingSubmission(
-        PendingExamSubmission(
-          id: 'sub_pass',
-          examId: 'exam_pass',
-          answers: [],
-        ),
+        PendingExamSubmission(id: 'sub_pass', examId: 'exam_pass', answers: []),
       );
       await dbService.examDao.enqueuePendingSubmission(
-        PendingExamSubmission(
-          id: 'sub_fail',
-          examId: 'exam_fail',
-          answers: [],
-        ),
+        PendingExamSubmission(id: 'sub_fail', examId: 'exam_fail', answers: []),
       );
 
       fakeExamsApi.failOnExamId = 'exam_fail';
@@ -466,11 +491,7 @@ void main() {
 
     test('SyncNotifier initializes and reflects pending items', () async {
       await dbService.examDao.enqueuePendingSubmission(
-        PendingExamSubmission(
-          id: 'p_exam_1',
-          examId: 'e_1',
-          answers: [],
-        ),
+        PendingExamSubmission(id: 'p_exam_1', examId: 'e_1', answers: []),
       );
 
       final notifier = SyncNotifier(syncService);
@@ -481,27 +502,25 @@ void main() {
       expect(notifier.state.lastReport, isNull);
     });
 
-    test('syncNow performs orchestration, updates timestamp and resets pending',
-        () async {
-      await dbService.examDao.enqueuePendingSubmission(
-        PendingExamSubmission(
-          id: 'p_exam_2',
-          examId: 'e_2',
-          answers: [],
-        ),
-      );
+    test(
+      'syncNow performs orchestration, updates timestamp and resets pending',
+      () async {
+        await dbService.examDao.enqueuePendingSubmission(
+          PendingExamSubmission(id: 'p_exam_2', examId: 'e_2', answers: []),
+        );
 
-      final notifier = SyncNotifier(syncService);
-      await notifier.refreshPendingCount();
-      expect(notifier.state.pendingCount, equals(1));
+        final notifier = SyncNotifier(syncService);
+        await notifier.refreshPendingCount();
+        expect(notifier.state.pendingCount, equals(1));
 
-      final report = await notifier.syncNow();
-      expect(report, isNotNull);
-      expect(report!.syncedExams, equals(1));
-      expect(notifier.state.isSyncing, isFalse);
-      expect(notifier.state.pendingCount, equals(0));
-      expect(notifier.state.lastReport, equals(report));
-      expect(notifier.state.lastSyncTime, isNotNull);
-    });
+        final report = await notifier.syncNow();
+        expect(report, isNotNull);
+        expect(report!.syncedExams, equals(1));
+        expect(notifier.state.isSyncing, isFalse);
+        expect(notifier.state.pendingCount, equals(0));
+        expect(notifier.state.lastReport, equals(report));
+        expect(notifier.state.lastSyncTime, isNotNull);
+      },
+    );
   });
 }

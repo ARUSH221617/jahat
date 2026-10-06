@@ -46,10 +46,12 @@ VoidCallback useCustomStatusBarColor(
         final isLight = color.computeLuminance() > 0.179;
         SystemChrome.setSystemUIOverlayStyle(
           SystemUiOverlayStyle(
-            statusBarColor:
-                noSetBGColor ? Colors.transparent : color, // status bar color
-            statusBarIconBrightness:
-                isLight ? Brightness.dark : Brightness.light,
+            statusBarColor: noSetBGColor
+                ? Colors.transparent
+                : color, // status bar color
+            statusBarIconBrightness: isLight
+                ? Brightness.dark
+                : Brightness.light,
           ),
         );
       } else if (!isCurrentRoute && statusBarColor == color) {

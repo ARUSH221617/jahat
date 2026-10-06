@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:jahat/main.dart';
@@ -130,13 +131,13 @@ class LoginPageState extends ConsumerState<LoginPage> {
       final otpInt = int.tryParse(_otpController.text);
       if (otpInt == null) throw Exception('Invalid OTP');
 
-      final response = await ref.read(apiServiceProvider).verifyOtp(
-            _mobileController.text,
-            otpInt,
-          );
+      final response = await ref
+          .read(apiServiceProvider)
+          .verifyOtp(_mobileController.text, otpInt);
 
       // Response may contain either 'token' (JWT) or 'exchange_token'.
-      final token = response['token'] ??
+      final token =
+          response['token'] ??
           response['access_token'] ??
           response['exchange_token'];
 
@@ -183,128 +184,128 @@ class LoginPageState extends ConsumerState<LoginPage> {
           child: Padding(
             padding: const EdgeInsets.all(16.0),
             // child: SingleChildScrollView(
-              child: Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Image.asset(
-                      'assets/images/login.png',
-                      width: 480,
-                      height: 270,
+            child: Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Image.asset(
+                    'assets/images/login.png',
+                    width: 480,
+                    height: 270,
+                  ),
+                  const Text(
+                    'ورود به پنل کاربری',
+                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 12),
+                  if (_errorMessage != null)
+                    Text(
+                      _errorMessage!,
+                      style: const TextStyle(color: Colors.red, fontSize: 14),
                     ),
-                    const Text(
-                      'ورود به پنل کاربری',
-                      style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
-                    ),
-                    const SizedBox(height: 12),
-                    if (_errorMessage != null)
-                      Text(
-                        _errorMessage!,
-                        style: const TextStyle(color: Colors.red, fontSize: 14),
-                      ),
-                    const SizedBox(height: 12),
-                    Form(
-                      key: _formKey,
-                      child: Column(
-                        children: [
-                          // Mobile input
+                  const SizedBox(height: 12),
+                  Form(
+                    key: _formKey,
+                    child: Column(
+                      children: [
+                        // Mobile input
+                        TextFormField(
+                          controller: _mobileController,
+                          decoration: const InputDecoration(
+                            labelText: 'شماره موبایل',
+                            border: OutlineInputBorder(),
+                          ),
+                          keyboardType: TextInputType.phone,
+                        ),
+                        const SizedBox(height: 12),
+
+                        // If OTP was sent, show OTP input
+                        if (_otpSent) ...[
                           TextFormField(
-                            controller: _mobileController,
+                            controller: _otpController,
                             decoration: const InputDecoration(
-                              labelText: 'شماره موبایل',
+                              labelText: 'کد تأیید',
                               border: OutlineInputBorder(),
                             ),
-                            keyboardType: TextInputType.phone,
+                            keyboardType: TextInputType.number,
                           ),
                           const SizedBox(height: 12),
-          
-                          // If OTP was sent, show OTP input
-                          if (_otpSent) ...[
-                            TextFormField(
-                              controller: _otpController,
-                              decoration: const InputDecoration(
-                                labelText: 'کد تأیید',
-                                border: OutlineInputBorder(),
-                              ),
-                              keyboardType: TextInputType.number,
-                            ),
-                            const SizedBox(height: 12),
-                          ],
-          
-                          const SizedBox(height: 4),
-          
-                          ElevatedButton(
-                            onPressed: _otpSent
-                                ? (_isVerifyingOtp ? null : _verifyOtp)
-                                : (_isRequestingOtp ? null : _requestOtp),
-                            style: ElevatedButton.styleFrom(
-                              minimumSize: const Size(double.infinity, 50),
-                              backgroundColor: const Color(0xFF4788F2),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 80,
-                                vertical: 14,
-                              ),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              elevation: 0,
-                            ),
-                            child: (_isRequestingOtp || _isVerifyingOtp)
-                                ? const CircularProgressIndicator(
-                                    color: Colors.white,
-                                  )
-                                : Text(
-                                    _otpSent ? 'تایید کد' : 'ارسال کد',
-                                    style: const TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w700,
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                          ),
+                        ],
 
-                          if (_otpSent) ...[
-                            const SizedBox(height: 16),
-                            // ponytail: static 120s countdown; upgrade to server-sent ttl when api returns expiry duration.
-                            if (!_canResendOtp)
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  const Icon(
-                                    Icons.timer_outlined,
-                                    size: 16,
-                                    color: Colors.grey,
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    'ارسال مجدد کد تا $_timerString',
-                                    style: const TextStyle(
-                                      fontSize: 13,
-                                      color: Colors.grey,
-                                    ),
-                                  ),
-                                ],
-                              )
-                            else
-                              TextButton(
-                                onPressed: _isRequestingOtp ? null : _resendOtp,
-                                child: const Text(
-                                  'ارسال مجدد کد',
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w600,
-                                    color: Color(0xFF4788F2),
+                        const SizedBox(height: 4),
+
+                        ElevatedButton(
+                          onPressed: _otpSent
+                              ? (_isVerifyingOtp ? null : _verifyOtp)
+                              : (_isRequestingOtp ? null : _requestOtp),
+                          style: ElevatedButton.styleFrom(
+                            minimumSize: const Size(double.infinity, 50),
+                            backgroundColor: const Color(0xFF4788F2),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 80,
+                              vertical: 14,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            elevation: 0,
+                          ),
+                          child: (_isRequestingOtp || _isVerifyingOtp)
+                              ? const CircularProgressIndicator(
+                                  color: Colors.white,
+                                )
+                              : Text(
+                                  _otpSent ? 'تایید کد' : 'ارسال کد',
+                                  style: const TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w700,
+                                    color: Colors.white,
                                   ),
                                 ),
+                        ),
+
+                        if (_otpSent) ...[
+                          const SizedBox(height: 16),
+                          // ponytail: static 120s countdown; upgrade to server-sent ttl when api returns expiry duration.
+                          if (!_canResendOtp)
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                const Icon(
+                                  Icons.timer_outlined,
+                                  size: 16,
+                                  color: Colors.grey,
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  'ارسال مجدد کد تا $_timerString',
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    color: Colors.grey,
+                                  ),
+                                ),
+                              ],
+                            )
+                          else
+                            TextButton(
+                              onPressed: _isRequestingOtp ? null : _resendOtp,
+                              child: const Text(
+                                'ارسال مجدد کد',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                  color: Color(0xFF4788F2),
+                                ),
                               ),
-                          ],
+                            ),
                         ],
-                      ),
+                      ],
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
+            ),
             // ),
           ),
         ),

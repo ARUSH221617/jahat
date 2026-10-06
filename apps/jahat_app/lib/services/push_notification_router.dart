@@ -2,12 +2,7 @@ import 'package:jahat/services/logger/logger.dart';
 import 'package:go_router/go_router.dart';
 
 /// Supported push notification intents.
-enum NotificationIntent {
-  newExam,
-  classReminder,
-  homework,
-  unknown,
-}
+enum NotificationIntent { newExam, classReminder, homework, unknown }
 
 /// Parsed payload used for safe navigation.
 class NotificationNavigationPayload {

@@ -48,13 +48,8 @@ class SyncState {
           error == other.error;
 
   @override
-  int get hashCode => Object.hash(
-        isSyncing,
-        lastSyncTime,
-        pendingCount,
-        lastReport,
-        error,
-      );
+  int get hashCode =>
+      Object.hash(isSyncing, lastSyncTime, pendingCount, lastReport, error);
 
   @override
   String toString() =>
@@ -93,10 +88,7 @@ class SyncNotifier extends StateNotifier<SyncState> {
       );
       return report;
     } catch (e) {
-      state = state.copyWith(
-        isSyncing: false,
-        error: e.toString(),
-      );
+      state = state.copyWith(isSyncing: false, error: e.toString());
       return null;
     }
   }

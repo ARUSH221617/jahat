@@ -8,21 +8,21 @@ class OfflineBanner extends StatelessWidget {
   final String? lastUpdatedTime;
   final VoidCallback? onRetry;
 
-  const OfflineBanner({
-    super.key,
-    this.lastUpdatedTime,
-    this.onRetry,
-  });
+  const OfflineBanner({super.key, this.lastUpdatedTime, this.onRetry});
 
   @override
   Widget build(BuildContext context) {
     final moodTheme = Theme.of(context).extension<JahatMoodTheme>();
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    final bannerBg = moodTheme?.surfaceSunken ??
+    final bannerBg =
+        moodTheme?.surfaceSunken ??
         (isDark ? JahatColors.cardDark : JahatColors.muted);
-    final textMuted = moodTheme?.onSurfaceMuted ??
-        (isDark ? JahatColors.mutedForegroundDark : JahatColors.mutedForeground);
+    final textMuted =
+        moodTheme?.onSurfaceMuted ??
+        (isDark
+            ? JahatColors.mutedForegroundDark
+            : JahatColors.mutedForeground);
 
     final timeString = lastUpdatedTime != null
         ? ' — آخرین به‌روزرسانی: ${JahatBidi.wrapLatin(lastUpdatedTime!)}'

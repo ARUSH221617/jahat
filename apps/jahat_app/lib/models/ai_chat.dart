@@ -54,18 +54,20 @@ class AiChatSession {
   factory AiChatSession.fromMap(Map<String, dynamic> map) {
     return AiChatSession(
       id: _asInt(map['id']),
-      sessionUid: (map['sessionUid'] ??
-              map['session_uid'] ??
-              map['sessionId'] ??
-              map['session_id'] ??
-              '')
-          .toString(),
+      sessionUid:
+          (map['sessionUid'] ??
+                  map['session_uid'] ??
+                  map['sessionId'] ??
+                  map['session_id'] ??
+                  '')
+              .toString(),
       title: map['title']?.toString(),
       metadata: _asMap(map['metadata']),
       createdAt: _parseTimestamp(map['createdAt'] ?? map['created_at']),
       updatedAt: _parseTimestamp(map['updatedAt'] ?? map['updated_at']),
-      lastMessageAt:
-          _parseTimestamp(map['lastMessageAt'] ?? map['last_message_at']),
+      lastMessageAt: _parseTimestamp(
+        map['lastMessageAt'] ?? map['last_message_at'],
+      ),
     );
   }
 

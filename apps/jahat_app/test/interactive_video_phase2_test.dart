@@ -62,7 +62,10 @@ void main() {
       expect(fromJson.title, equals(chapter1.title));
       expect(fromJson.allowSkip, isTrue);
 
-      final copied = chapter2.copyWith(allowSkip: true, title: 'عنوان ویرایش شده');
+      final copied = chapter2.copyWith(
+        allowSkip: true,
+        title: 'عنوان ویرایش شده',
+      );
       expect(copied.allowSkip, isTrue);
       expect(copied.title, equals('عنوان ویرایش شده'));
       expect(copied.id, equals('c2'));
@@ -92,7 +95,10 @@ void main() {
       // Millisecond precision
       expect(quiz1.isAtTimestampMs(currentMs: 65000), isTrue);
       expect(quiz1.isAtTimestampMs(currentMs: 65400, toleranceMs: 500), isTrue);
-      expect(quiz1.isAtTimestampMs(currentMs: 66000, toleranceMs: 500), isFalse);
+      expect(
+        quiz1.isAtTimestampMs(currentMs: 66000, toleranceMs: 500),
+        isFalse,
+      );
     });
 
     test('isCorrect verification', () {
@@ -251,48 +257,54 @@ void main() {
       container.dispose();
     });
 
-    test('initLesson populates state with chapters, quizzes, and initial state', () async {
-      await notifier.initLesson(
-        lessonId: 'lesson_100',
-        videoUrl: 'https://cdn.jahat.ir/video.mp4',
-        chapters: testChapters,
-        initialQuizzes: testQuizzes,
-      );
+    test(
+      'initLesson populates state with chapters, quizzes, and initial state',
+      () async {
+        await notifier.initLesson(
+          lessonId: 'lesson_100',
+          videoUrl: 'https://cdn.jahat.ir/video.mp4',
+          chapters: testChapters,
+          initialQuizzes: testQuizzes,
+        );
 
-      final state = notifier.state;
-      expect(state.lessonId, equals('lesson_100'));
-      expect(state.videoUrl, equals('https://cdn.jahat.ir/video.mp4'));
-      expect(state.chapters.length, equals(3));
-      expect(state.quizzes.length, equals(2));
-      expect(state.currentChapter?.id, equals('c1'));
-      expect(state.currentChapterIndex, equals(0));
-      expect(state.totalEarnedXp, equals(0));
-      expect(state.totalQuizXpAwarded, equals(0));
-    });
+        final state = notifier.state;
+        expect(state.lessonId, equals('lesson_100'));
+        expect(state.videoUrl, equals('https://cdn.jahat.ir/video.mp4'));
+        expect(state.chapters.length, equals(3));
+        expect(state.quizzes.length, equals(2));
+        expect(state.currentChapter?.id, equals('c1'));
+        expect(state.currentChapterIndex, equals(0));
+        expect(state.totalEarnedXp, equals(0));
+        expect(state.totalQuizXpAwarded, equals(0));
+      },
+    );
 
-    test('Chapter detection updates currentChapter as playback advances', () async {
-      await notifier.initLesson(
-        lessonId: 'lesson_100',
-        videoUrl: 'https://cdn.jahat.ir/video.mp4',
-        chapters: testChapters,
-        initialQuizzes: testQuizzes,
-      );
+    test(
+      'Chapter detection updates currentChapter as playback advances',
+      () async {
+        await notifier.initLesson(
+          lessonId: 'lesson_100',
+          videoUrl: 'https://cdn.jahat.ir/video.mp4',
+          chapters: testChapters,
+          initialQuizzes: testQuizzes,
+        );
 
-      // Position 30s -> Chapter 1
-      notifier.onPositionChanged(30, 400);
-      expect(notifier.state.currentChapter?.id, equals('c1'));
-      expect(notifier.state.currentChapterIndex, equals(0));
+        // Position 30s -> Chapter 1
+        notifier.onPositionChanged(30, 400);
+        expect(notifier.state.currentChapter?.id, equals('c1'));
+        expect(notifier.state.currentChapterIndex, equals(0));
 
-      // Position 150s -> Chapter 2
-      notifier.onPositionChanged(150, 400);
-      expect(notifier.state.currentChapter?.id, equals('c2'));
-      expect(notifier.state.currentChapterIndex, equals(1));
+        // Position 150s -> Chapter 2
+        notifier.onPositionChanged(150, 400);
+        expect(notifier.state.currentChapter?.id, equals('c2'));
+        expect(notifier.state.currentChapterIndex, equals(1));
 
-      // Position 300s -> Chapter 3
-      notifier.onPositionChanged(300, 400);
-      expect(notifier.state.currentChapter?.id, equals('c3'));
-      expect(notifier.state.currentChapterIndex, equals(2));
-    });
+        // Position 300s -> Chapter 3
+        notifier.onPositionChanged(300, 400);
+        expect(notifier.state.currentChapter?.id, equals('c3'));
+        expect(notifier.state.currentChapterIndex, equals(2));
+      },
+    );
 
     test('Chapter scrubbing and locked skip protection (canSeekTo)', () async {
       await notifier.initLesson(
@@ -415,27 +427,33 @@ void main() {
       expect(notifier.state.isPlaying, isFalse);
     });
 
-    test('Timestamped Q&A question submission pins timestamp to comment', () async {
-      await notifier.initLesson(
-        lessonId: 'l10',
-        videoUrl: 'https://cdn.jahat.ir/video.mp4',
-      );
+    test(
+      'Timestamped Q&A question submission pins timestamp to comment',
+      () async {
+        await notifier.initLesson(
+          lessonId: 'l10',
+          videoUrl: 'https://cdn.jahat.ir/video.mp4',
+        );
 
-      final comment = await notifier.submitComment(
-        content: 'چرا در این مرحله توان‌ها جمع شدند؟',
-        timestampSeconds: 84, // 01:24
-      );
+        final comment = await notifier.submitComment(
+          content: 'چرا در این مرحله توان‌ها جمع شدند؟',
+          timestampSeconds: 84, // 01:24
+        );
 
-      expect(comment, isNotNull);
-      expect(comment!.timestampSeconds, equals(84));
-      expect(comment.formattedTimestamp, equals('01:24'));
-      expect(notifier.state.comments.first.content, contains('چرا در این مرحله توان‌ها جمع شدند؟'));
+        expect(comment, isNotNull);
+        expect(comment!.timestampSeconds, equals(84));
+        expect(comment.formattedTimestamp, equals('01:24'));
+        expect(
+          notifier.state.comments.first.content,
+          contains('چرا در این مرحله توان‌ها جمع شدند؟'),
+        );
 
-      // Filter comments at timestamp
-      final nearby = notifier.state.commentsAtTimestamp(80, tolerance: 10);
-      expect(nearby.length, equals(1));
-      expect(nearby.first.id, equals(comment.id));
-    });
+        // Filter comments at timestamp
+        final nearby = notifier.state.commentsAtTimestamp(80, tolerance: 10);
+        expect(nearby.length, equals(1));
+        expect(nearby.first.id, equals(comment.id));
+      },
+    );
 
     test('Progress percent and ratio calculation', () async {
       await notifier.initLesson(

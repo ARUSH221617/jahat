@@ -17,7 +17,7 @@ enum NoticeType {
   info,
 
   /// A warning notice.
-  warning
+  warning,
 }
 
 /// The kind of dialog to display.
@@ -35,7 +35,7 @@ enum DialogKind {
   warning,
 
   /// A quiz dialog.
-  quiz
+  quiz,
 }
 
 /// A utility class for showing various types of notifications.
@@ -322,7 +322,8 @@ class AppNotifier {
                             color: isSelected
                                 ? theme_provider.M3Theme.primaryContainer
                                 : theme_provider
-                                    .M3Theme.surfaceContainerHighest,
+                                      .M3Theme
+                                      .surfaceContainerHighest,
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(
                               color: isSelected
@@ -406,15 +407,15 @@ class AppNotifier {
 
     const AndroidNotificationDetails androidDetails =
         AndroidNotificationDetails(
-      'app_notifications',
-      'اعلان‌های برنامه',
-      channelDescription: 'اعلان‌های مهم برنامه',
-      importance: Importance.high,
-      priority: Priority.high,
-      icon: 'ic_launcher',
-      playSound: true,
-      enableVibration: true,
-    );
+          'app_notifications',
+          'اعلان‌های برنامه',
+          channelDescription: 'اعلان‌های مهم برنامه',
+          importance: Importance.high,
+          priority: Priority.high,
+          icon: 'ic_launcher',
+          playSound: true,
+          enableVibration: true,
+        );
 
     const DarwinNotificationDetails iosDetails = DarwinNotificationDetails(
       presentAlert: true,
@@ -443,7 +444,8 @@ class AppNotifier {
     Color containerColor,
     Color textColor,
     Color actionColor,
-  }) _getColorForNotice(NoticeType type) {
+  })
+  _getColorForNotice(NoticeType type) {
     switch (type) {
       case NoticeType.success:
         return (

@@ -1,4 +1,5 @@
 import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import 'package:jahat/config/theme/app_colors.dart';
 import 'package:jahat/config/theme/jahat_mood.dart';
@@ -64,19 +65,17 @@ class WorldMapPainter extends CustomPainter {
   }
 
   void _paintSkyGradient(Canvas canvas, Size size) {
-    final surfaceColor = moodTheme?.surface ??
+    final surfaceColor =
+        moodTheme?.surface ??
         (isDark ? JahatColors.backgroundDark : JahatColors.background);
-    final sunkenColor = moodTheme?.surfaceSunken ??
+    final sunkenColor =
+        moodTheme?.surfaceSunken ??
         (isDark ? JahatColors.mutedDark : JahatColors.muted);
 
-    _skyPaint.shader = ui.Gradient.linear(
-      Offset.zero,
-      Offset(0, size.height),
-      [
-        surfaceColor,
-        sunkenColor,
-      ],
-    );
+    _skyPaint.shader = ui.Gradient.linear(Offset.zero, Offset(0, size.height), [
+      surfaceColor,
+      sunkenColor,
+    ]);
     canvas.drawRect(Rect.fromLTWH(0, 0, size.width, size.height), _skyPaint);
   }
 
@@ -89,7 +88,8 @@ class WorldMapPainter extends CustomPainter {
     final image = TerrainCache.get(targetBiome);
     if (image == null) {
       // Fallback (§8): paint flat surfaceSunken rect and log warning
-      _fallbackPaint.color = moodTheme?.surfaceSunken ??
+      _fallbackPaint.color =
+          moodTheme?.surfaceSunken ??
           (isDark ? JahatColors.mutedDark : JahatColors.muted);
       canvas.drawRect(
         Rect.fromLTWH(0, 0, size.width, size.height),
@@ -112,8 +112,12 @@ class WorldMapPainter extends CustomPainter {
 
     for (int i = -1; i < tilesNeeded; i++) {
       final double dx = (i * tileW) - shift;
-      final src =
-          Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble());
+      final src = Rect.fromLTWH(
+        0,
+        0,
+        image.width.toDouble(),
+        image.height.toDouble(),
+      );
       final dst = Rect.fromLTWH(dx, dstY, tileW, terrainH);
       canvas.drawImageRect(image, src, dst, _terrainPaint);
     }
@@ -127,8 +131,9 @@ class WorldMapPainter extends CustomPainter {
 
     if (previousBiome != null && transitionProgress < 1.0) {
       // Slide incoming biome over 400ms per §5
-      final double curvedT =
-          Curves.easeInOutCubic.transform(transitionProgress);
+      final double curvedT = Curves.easeInOutCubic.transform(
+        transitionProgress,
+      );
       final double slideDistance = size.width * (isRtl ? -1.0 : 1.0);
       final double outgoingOffset = -curvedT * slideDistance;
       final double incomingOffset = (1.0 - curvedT) * slideDistance;
@@ -154,11 +159,8 @@ class WorldMapPainter extends CustomPainter {
       final double t = transitionProgress.clamp(0.0, 1.0);
       effectiveTint =
           Color.lerp(previousBiome!.tint, biome.tint, t) ?? biome.tint;
-      effectiveOpacity = ui.lerpDouble(
-            previousBiome!.tintOpacity,
-            biome.tintOpacity,
-            t,
-          ) ??
+      effectiveOpacity =
+          ui.lerpDouble(previousBiome!.tintOpacity, biome.tintOpacity, t) ??
           biome.tintOpacity;
     } else if (moodTheme != null && moodTheme!.ambientOpacity > 0) {
       effectiveTint = moodTheme!.ambient;
@@ -197,7 +199,8 @@ class WorldMapPainter extends CustomPainter {
     }
 
     // Path track using theme border token (no raw Color literals per Step 11)
-    _trackPaint.color = moodTheme?.outline ??
+    _trackPaint.color =
+        moodTheme?.outline ??
         (isDark ? JahatColors.borderDark : JahatColors.border);
     canvas.drawPath(path, _trackPaint);
 

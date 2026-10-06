@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:jahat/services/auth_service.dart';
 import 'package:jahat/services/cache_service.dart';
 import 'package:jahat/services/logger/logger.dart';
+
 import 'api_endpoints.dart';
 
 /// Structured API exception with status code and parsed error message.
@@ -15,8 +17,10 @@ class ApiException implements Exception {
 
   const ApiException(this.message, {this.statusCode, this.responseBody});
 
-  factory ApiException.fromDioError(DioException error,
-      [String fallback = 'خطا در برقراری ارتباط با سرور']) {
+  factory ApiException.fromDioError(
+    DioException error, [
+    String fallback = 'خطا در برقراری ارتباط با سرور',
+  ]) {
     int? code = error.response?.statusCode;
     dynamic data = error.response?.data;
     String msg = fallback;
@@ -32,8 +36,7 @@ class ApiException implements Exception {
     } else if (error.type == DioExceptionType.connectionTimeout ||
         error.type == DioExceptionType.receiveTimeout ||
         error.type == DioExceptionType.sendTimeout) {
-      msg =
-          'زمان پاسخگویی سرور به پایان رسید. لطفاً اتصال اینترنت خود را بررسی نمایید.';
+      msg = 'زمان پاسخگویی سرور به پایان رسید. لطفاً اتصال اینترنت خود را بررسی نمایید.';
     } else if (error.type == DioExceptionType.connectionError) {
       msg = 'امکان اتصال به سرور جهت وجود ندارد. اینترنت خود را بررسی کنید.';
     }
@@ -57,31 +60,33 @@ class CoreApiClient {
     Dio? customAiDio,
     CacheService? customCacheService,
     this.onUnauthorized,
-  })  : cacheService = customCacheService ?? CacheService(),
-        coreDio = customCoreDio ??
-            Dio(
-              BaseOptions(
-                baseUrl: ApiEndpoints.coreBaseUrl,
-                headers: {
-                  'Content-Type': 'application/json',
-                  'Accept': 'application/json',
-                },
-                connectTimeout: const Duration(seconds: 25),
-                receiveTimeout: const Duration(seconds: 40),
-              ),
-            ),
-        aiDio = customAiDio ??
-            Dio(
-              BaseOptions(
-                baseUrl: ApiEndpoints.aiBaseUrl,
-                headers: {
-                  'Content-Type': 'application/json',
-                  'Accept': 'application/json',
-                },
-                connectTimeout: const Duration(seconds: 30),
-                receiveTimeout: const Duration(seconds: 90),
-              ),
-            ) {
+  }) : cacheService = customCacheService ?? CacheService(),
+       coreDio =
+           customCoreDio ??
+           Dio(
+             BaseOptions(
+               baseUrl: ApiEndpoints.coreBaseUrl,
+               headers: {
+                 'Content-Type': 'application/json',
+                 'Accept': 'application/json',
+               },
+               connectTimeout: const Duration(seconds: 25),
+               receiveTimeout: const Duration(seconds: 40),
+             ),
+           ),
+       aiDio =
+           customAiDio ??
+           Dio(
+             BaseOptions(
+               baseUrl: ApiEndpoints.aiBaseUrl,
+               headers: {
+                 'Content-Type': 'application/json',
+                 'Accept': 'application/json',
+               },
+               connectTimeout: const Duration(seconds: 30),
+               receiveTimeout: const Duration(seconds: 90),
+             ),
+           ) {
     _setupInterceptors(coreDio);
     _setupInterceptors(aiDio);
   }
@@ -91,9 +96,11 @@ class CoreApiClient {
       InterceptorsWrapper(
         onRequest: (options, handler) async {
           final cleanBase = options.baseUrl.replaceAll(RegExp(r"/+$"), "");
-          if (cleanBase.endsWith("/api/v1") && options.path.startsWith("/api/v1/")) {
+          if (cleanBase.endsWith("/api/v1") &&
+              options.path.startsWith("/api/v1/")) {
             options.path = options.path.substring("/api/v1/".length);
-          } else if (cleanBase.endsWith("/ai/v1") && options.path.startsWith("/ai/v1/")) {
+          } else if (cleanBase.endsWith("/ai/v1") &&
+              options.path.startsWith("/ai/v1/")) {
             options.path = options.path.substring("/ai/v1/".length);
           }
 
@@ -121,8 +128,9 @@ class CoreApiClient {
   static dynamic _normalizeJson(dynamic data) {
     if (data is Map) {
       return Map<String, dynamic>.from(
-        data.map((key, value) =>
-            MapEntry(key.toString(), _normalizeJson(value))),
+        data.map(
+          (key, value) => MapEntry(key.toString(), _normalizeJson(value)),
+        ),
       );
     }
     if (data is List) {
@@ -214,8 +222,11 @@ class CoreApiClient {
   }) async {
     final dio = isAiService ? aiDio : coreDio;
     try {
-      final response =
-          await dio.patch(path, data: data, queryParameters: queryParameters);
+      final response = await dio.patch(
+        path,
+        data: data,
+        queryParameters: queryParameters,
+      );
       return _normalizeJson(response.data);
     } on DioException catch (e) {
       throw ApiException.fromDioError(e);
@@ -234,8 +245,11 @@ class CoreApiClient {
   }) async {
     final dio = isAiService ? aiDio : coreDio;
     try {
-      final response =
-          await dio.put(path, data: data, queryParameters: queryParameters);
+      final response = await dio.put(
+        path,
+        data: data,
+        queryParameters: queryParameters,
+      );
       return _normalizeJson(response.data);
     } on DioException catch (e) {
       throw ApiException.fromDioError(e);
@@ -254,8 +268,11 @@ class CoreApiClient {
   }) async {
     final dio = isAiService ? aiDio : coreDio;
     try {
-      final response =
-          await dio.delete(path, data: data, queryParameters: queryParameters);
+      final response = await dio.delete(
+        path,
+        data: data,
+        queryParameters: queryParameters,
+      );
       return _normalizeJson(response.data);
     } on DioException catch (e) {
       throw ApiException.fromDioError(e);

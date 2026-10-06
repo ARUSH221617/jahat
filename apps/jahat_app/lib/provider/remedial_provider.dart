@@ -38,7 +38,8 @@ class RemedialState {
 
   String? get errorMessage => error;
   List<TopicMastery> get topicMasteries => report?.topics ?? const [];
-  List<WeaknessHeatmapItem> get heatmapItems => report?.heatmapItems ?? const [];
+  List<WeaknessHeatmapItem> get heatmapItems =>
+      report?.heatmapItems ?? const [];
   List<RemedialAction> get actions => report?.actions ?? const [];
   double get predictedScore => report?.predictedScore ?? 0.0;
 }
@@ -51,11 +52,10 @@ class RemedialNotifier extends StateNotifier<RemedialState> {
   RemedialNotifier({
     ApiService? apiService,
     RemedialApi? remedialApi,
-    DatabaseService? dbService,
-  })  : _apiService = apiService,
-        _remedialApi = remedialApi ?? apiService?.remedial,
-        _dbService = dbService,
-        super(const RemedialState());
+    this._dbService,
+  }) : _apiService = apiService,
+       _remedialApi = remedialApi ?? apiService?.remedial,
+       super(const RemedialState());
 
   /// Sets the report directly (useful for testing or initial routing).
   void setReport(ExamDiagnosticReport report) {
@@ -82,7 +82,8 @@ class RemedialNotifier extends StateNotifier<RemedialState> {
         return;
       } catch (e) {
         debugPrint(
-            '[RemedialNotifier] getDashboard API error: $e, falling back to local DAO');
+          '[RemedialNotifier] getDashboard API error: $e, falling back to local DAO',
+        );
       }
     }
 
@@ -181,7 +182,7 @@ class RemedialNotifier extends StateNotifier<RemedialState> {
       // Merge with any offline completed interventions or saved topic masteries
       final offlineCompletions =
           await _dbService?.remedialDao.getOfflineCompletedInterventions() ??
-              <String>{};
+          <String>{};
       final savedMasteries =
           await _dbService?.remedialDao.getTopicMasteries() ?? <TopicMastery>[];
 
@@ -194,8 +195,9 @@ class RemedialNotifier extends StateNotifier<RemedialState> {
 
       final updatedMasteries = List<TopicMastery>.from(report.topicMasteries);
       for (final saved in savedMasteries) {
-        final idx =
-            updatedMasteries.indexWhere((m) => m.topicId == saved.topicId);
+        final idx = updatedMasteries.indexWhere(
+          (m) => m.topicId == saved.topicId,
+        );
         if (idx >= 0) {
           updatedMasteries[idx] = saved;
         } else {
@@ -317,8 +319,9 @@ class RemedialNotifier extends StateNotifier<RemedialState> {
     final allQuestions = currentReport?.reassessmentQuestions ?? [];
 
     // Filter questions matching this topic, or all if none specifically match
-    List<ReassessmentQuizQuestion> targetQuestions =
-        allQuestions.where((q) => q.topicId == topicId).toList();
+    List<ReassessmentQuizQuestion> targetQuestions = allQuestions
+        .where((q) => q.topicId == topicId)
+        .toList();
     if (targetQuestions.isEmpty) {
       targetQuestions = getQuizForTopic(topicId);
     }
@@ -332,10 +335,12 @@ class RemedialNotifier extends StateNotifier<RemedialState> {
       }
     }
 
-    final totalCount =
-        targetQuestions.isNotEmpty ? targetQuestions.length : answers.length;
-    final scorePercent =
-        totalCount > 0 ? (correctCount / totalCount) * 100.0 : 0.0;
+    final totalCount = targetQuestions.isNotEmpty
+        ? targetQuestions.length
+        : answers.length;
+    final scorePercent = totalCount > 0
+        ? (correctCount / totalCount) * 100.0
+        : 0.0;
     final isPassed = scorePercent >= 70.0;
 
     // Determine current/old mastery level
@@ -383,8 +388,9 @@ class RemedialNotifier extends StateNotifier<RemedialState> {
 
     // Update state & mastery in real time
     if (currentReport != null) {
-      final updatedMasteries =
-          List<TopicMastery>.from(currentReport.topicMasteries);
+      final updatedMasteries = List<TopicMastery>.from(
+        currentReport.topicMasteries,
+      );
       final idx = updatedMasteries.indexWhere((m) => m.topicId == topicId);
       final updatedMastery = (idx >= 0)
           ? updatedMasteries[idx].copyWith(
@@ -410,8 +416,9 @@ class RemedialNotifier extends StateNotifier<RemedialState> {
       }
 
       // Real-time Weakness Heatmap update
-      final updatedHeatmaps =
-          List<WeaknessHeatmapItem>.from(currentReport.heatmapItems);
+      final updatedHeatmaps = List<WeaknessHeatmapItem>.from(
+        currentReport.heatmapItems,
+      );
       final heatIdx = updatedHeatmaps.indexWhere((h) => h.topicId == topicId);
       if (heatIdx >= 0) {
         updatedHeatmaps[heatIdx] = updatedHeatmaps[heatIdx].copyWith(
@@ -445,10 +452,7 @@ class RemedialNotifier extends StateNotifier<RemedialState> {
         predictedScore: updatedPredicted,
       );
 
-      state = state.copyWith(
-        report: updatedReport,
-        lastQuizResult: quizResult,
-      );
+      state = state.copyWith(report: updatedReport, lastQuizResult: quizResult);
 
       // Persist mastery & plan locally
       try {
@@ -467,15 +471,15 @@ class RemedialNotifier extends StateNotifier<RemedialState> {
   }
 }
 
-final remedialProvider =
-    StateNotifierProvider<RemedialNotifier, RemedialState>((ref) {
-  final apiService = ref.watch(apiServiceProvider);
-  final remedialApi = ref.watch(remedialApiProvider);
-  final dbService = DatabaseService();
-  return RemedialNotifier(
-    apiService: apiService,
-    remedialApi: remedialApi,
-    dbService: dbService,
-  );
-});
-
+final remedialProvider = StateNotifierProvider<RemedialNotifier, RemedialState>(
+  (ref) {
+    final apiService = ref.watch(apiServiceProvider);
+    final remedialApi = ref.watch(remedialApiProvider);
+    final dbService = DatabaseService();
+    return RemedialNotifier(
+      apiService: apiService,
+      remedialApi: remedialApi,
+      dbService: dbService,
+    );
+  },
+);

@@ -24,11 +24,7 @@ class ExamProvider extends ChangeNotifier {
   final DatabaseService? _dbService;
   final ExamsApi? _examsApi;
 
-  ExamProvider(
-    this._examService, [
-    this._dbService,
-    this._examsApi,
-  ]);
+  ExamProvider(this._examService, [this._dbService, this._examsApi]);
 
   bool _isLoading = false;
   bool _isSubmitting = false;
@@ -75,14 +71,16 @@ class ExamProvider extends ChangeNotifier {
           description: modernDetail.description,
           durationMinutes: modernDetail.durationMin,
           questions: modernDetail.questions
-              .map((q) => Question(
-                    id: int.tryParse(q.id) ?? 0,
-                    text: q.questionText,
-                    type: q.type.value,
-                    options: q.options
-                        .map((opt) => opt['text']?.toString() ?? '')
-                        .toList(),
-                  ))
+              .map(
+                (q) => Question(
+                  id: int.tryParse(q.id) ?? 0,
+                  text: q.questionText,
+                  type: q.type.value,
+                  options: q.options
+                      .map((opt) => opt['text']?.toString() ?? '')
+                      .toList(),
+                ),
+              )
               .toList(),
         );
       } else {
@@ -90,8 +88,9 @@ class ExamProvider extends ChangeNotifier {
       }
     } catch (e) {
       try {
-        final cached =
-            await _dbService?.examDao.getCachedExam(examId.toString());
+        final cached = await _dbService?.examDao.getCachedExam(
+          examId.toString(),
+        );
         if (cached != null) {
           _examDetails = ExamDetails(
             id: examId,
@@ -99,14 +98,16 @@ class ExamProvider extends ChangeNotifier {
             description: cached.description,
             durationMinutes: cached.durationMin,
             questions: cached.questions
-                .map((q) => Question(
-                      id: int.tryParse(q.id) ?? 0,
-                      text: q.questionText,
-                      type: q.type.value,
-                      options: q.options
-                          .map((opt) => opt['text']?.toString() ?? '')
-                          .toList(),
-                    ))
+                .map(
+                  (q) => Question(
+                    id: int.tryParse(q.id) ?? 0,
+                    text: q.questionText,
+                    type: q.type.value,
+                    options: q.options
+                        .map((opt) => opt['text']?.toString() ?? '')
+                        .toList(),
+                  ),
+                )
                 .toList(),
           );
         } else {
@@ -158,8 +159,12 @@ class ExamProvider extends ChangeNotifier {
     try {
       _submitToken ??= _buildSubmitToken();
       final answers = _selectedAnswers.entries
-          .map((entry) =>
-              ExamAnswerSubmission(questionId: entry.key, answer: entry.value))
+          .map(
+            (entry) => ExamAnswerSubmission(
+              questionId: entry.key,
+              answer: entry.value,
+            ),
+          )
           .toList();
 
       _submission = await _examService.submitExamAnswers(

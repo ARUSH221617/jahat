@@ -8,23 +8,24 @@ class MascotBubble extends StatelessWidget {
   final String text;
   final VoidCallback? onDismiss;
 
-  const MascotBubble({
-    super.key,
-    required this.text,
-    this.onDismiss,
-  });
+  const MascotBubble({super.key, required this.text, this.onDismiss});
 
   @override
   Widget build(BuildContext context) {
     final moodTheme = Theme.of(context).extension<JahatMoodTheme>();
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    final bgColor = moodTheme?.surfaceElevated ??
+    final bgColor =
+        moodTheme?.surfaceElevated ??
         (isDark ? JahatColors.cardDark : Colors.white);
-    final textColor = moodTheme?.onSurface ??
+    final textColor =
+        moodTheme?.onSurface ??
         (isDark ? JahatColors.foregroundDark : JahatColors.foreground);
-    final borderColor = moodTheme?.glowSoft ??
-        (isDark ? JahatWorldColors.xpDark.withValues(alpha: 0.3) : JahatColors.primary.withValues(alpha: 0.2));
+    final borderColor =
+        moodTheme?.glowSoft ??
+        (isDark
+            ? JahatWorldColors.xpDark.withValues(alpha: 0.3)
+            : JahatColors.primary.withValues(alpha: 0.2));
 
     return GestureDetector(
       onTap: onDismiss,
