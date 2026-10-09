@@ -82,4 +82,7 @@ single-course.html
 /pgdb
 /pgdata
 
+uploads/
+**/uploads/
+
 .kilo
