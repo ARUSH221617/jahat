@@ -260,6 +260,7 @@ List<GoRoute> get routes => [
       return _buildPage(
         InteractivePlayerPage(
           lessonId: lessonId,
+          videoUrl: extra?['videoUrl'] as String?,
           startSeconds: extra?['startSeconds'] as int?,
           endSeconds: extra?['endSeconds'] as int?,
         ),

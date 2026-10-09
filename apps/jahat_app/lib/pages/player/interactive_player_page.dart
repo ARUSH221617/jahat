@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -13,17 +15,22 @@ import 'package:jahat/provider/interactive_video_provider.dart';
 import 'package:jahat/services/api.dart';
 import 'package:jahat/utils/bidi.dart';
 import 'package:jahat/widgets/mood/mood_scope.dart';
+import 'package:jahat/widgets/player/floating_video_watermark.dart';
 import 'package:jahat/widgets/roadmap/roadmap_pet_agent.dart';
+import 'package:video_player/video_player.dart';
+import 'package:video_player_win/video_player_win.dart';
 
 /// Interactive Educational Video Player Page with In-Video Quizzes and Chapter Scrubbing.
 class InteractivePlayerPage extends ConsumerStatefulWidget {
   final String lessonId;
+  final String? videoUrl;
   final int? startSeconds;
   final int? endSeconds;
 
   const InteractivePlayerPage({
     super.key,
     required this.lessonId,
+    this.videoUrl,
     this.startSeconds,
     this.endSeconds,
   });
@@ -37,6 +44,8 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
     with SingleTickerProviderStateMixin {
   final GlobalKey<RoadmapPetAgentState> _petAgentKey =
       GlobalKey<RoadmapPetAgentState>();
+  VideoPlayerController? _videoController;
+  bool _isVideoInitialized = false;
   Timer? _playbackTimer;
   int _currentSeconds = 0;
   final int _totalSeconds = 600; // Default lesson duration fallback
@@ -58,12 +67,73 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
           .read(interactiveVideoProvider.notifier)
           .initLesson(
             lessonId: widget.lessonId,
-            videoUrl: '',
+            videoUrl: widget.videoUrl ?? '',
             chapters: const [],
           );
+      if (widget.videoUrl != null && widget.videoUrl!.isNotEmpty) {
+        _initializePlayer(widget.videoUrl!);
+      } else {
+        _startPlaybackSimulation();
+      }
     });
+  }
 
-    _startPlaybackSimulation();
+  Future<void> _initializePlayer(String url) async {
+    try {
+      if (!kIsWeb && Platform.isWindows) {
+        try {
+          WindowsVideoPlayer.registerWith();
+        } catch (_) {}
+      }
+
+      final controller = VideoPlayerController.networkUrl(Uri.parse(url));
+      await controller.initialize();
+      if (!mounted) {
+        controller.dispose();
+        return;
+      }
+      _videoController = controller;
+      _isVideoInitialized = true;
+      _videoController!.addListener(_videoControllerListener);
+      if (widget.startSeconds != null && widget.startSeconds! > 0) {
+        await _videoController!.seekTo(Duration(seconds: widget.startSeconds!));
+      }
+      _videoController!.setPlaybackSpeed(_playbackSpeed);
+      _videoController!.play();
+      _playbackTimer?.cancel();
+      if (mounted) setState(() {});
+    } catch (e) {
+      debugPrint('[InteractivePlayerPage] Failed to init real video player: $e');
+    }
+  }
+
+  void _videoControllerListener() {
+    if (!mounted || _videoController == null) return;
+    final position = _videoController!.value.position;
+    final duration = _videoController!.value.duration;
+    final isPlaying = _videoController!.value.isPlaying;
+
+    if (isPlaying != _isPlaying) {
+      setState(() => _isPlaying = isPlaying);
+    }
+
+    _currentSeconds = position.inSeconds;
+    ref.read(interactiveVideoProvider.notifier).onPositionChangedPrecise(
+      positionMs: position.inMilliseconds,
+      durationMs: duration.inMilliseconds,
+    );
+
+    final activeQuiz = ref.read(interactiveVideoProvider).activePromptQuiz;
+    if (activeQuiz != null && !_isQuizModalShowing) {
+      _videoController?.pause();
+      _pausePlayback();
+      _showQuizModal(activeQuiz);
+    }
+
+    if (widget.endSeconds != null && position.inSeconds >= widget.endSeconds!) {
+      _videoController?.pause();
+      _pausePlayback();
+    }
   }
 
   void _startPlaybackSimulation() {
@@ -107,6 +177,9 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
   }
 
   void _pausePlayback() {
+    if (_videoController != null && _isVideoInitialized) {
+      _videoController!.pause();
+    }
     if (_isPlaying) {
       setState(() => _isPlaying = false);
       ref.read(interactiveVideoProvider.notifier).pause();
@@ -114,6 +187,9 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
   }
 
   void _resumePlayback() {
+    if (_videoController != null && _isVideoInitialized) {
+      _videoController!.play();
+    }
     if (!_isPlaying) {
       setState(() => _isPlaying = true);
       ref.read(interactiveVideoProvider.notifier).resume();
@@ -134,6 +210,10 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
         ),
       );
       return;
+    }
+
+    if (_videoController != null && _isVideoInitialized) {
+      _videoController!.seekTo(Duration(seconds: target));
     }
 
     setState(() {
@@ -160,6 +240,10 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
       return;
     }
 
+    if (_videoController != null && _isVideoInitialized) {
+      _videoController!.seekTo(Duration(seconds: chapter.startSeconds));
+    }
+
     notifier.scrubToChapter(chapter);
     setState(() {
       _currentSeconds = chapter.startSeconds;
@@ -169,6 +253,8 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
 
   @override
   void dispose() {
+    _videoController?.removeListener(_videoControllerListener);
+    _videoController?.dispose();
     _playbackTimer?.cancel();
     _tabController.dispose();
     super.dispose();
@@ -261,29 +347,48 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
                       child: Stack(
                         alignment: Alignment.center,
                         children: [
-                          // Canvas Placeholder with play indicator
-                          Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(
-                                _isPlaying
-                                    ? Icons.ondemand_video_rounded
-                                    : Icons.pause_circle_filled_rounded,
-                                size: 72,
-                                color: Colors.white.withValues(alpha: 0.8),
+                          if (_isVideoInitialized && _videoController != null)
+                            Center(
+                              child: AspectRatio(
+                                aspectRatio:
+                                    _videoController!.value.aspectRatio > 0
+                                        ? _videoController!.value.aspectRatio
+                                        : 16 / 9,
+                                child: VideoPlayer(_videoController!),
                               ),
-                              const SizedBox(height: 12),
-                              Text(
-                                currentChapter != null
-                                    ? 'سرفصل: ${currentChapter.title}'
-                                    : 'در حال پخش ویدیو آموزشی...',
-                                style: const TextStyle(
-                                  fontFamily: 'IRANSans',
-                                  color: Colors.white70,
-                                  fontSize: 14,
+                            )
+                          else
+                            // Canvas Placeholder with play indicator
+                            Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(
+                                  _isPlaying
+                                      ? Icons.ondemand_video_rounded
+                                      : Icons.pause_circle_filled_rounded,
+                                  size: 72,
+                                  color: Colors.white.withValues(alpha: 0.8),
                                 ),
-                              ),
-                            ],
+                                const SizedBox(height: 12),
+                                Text(
+                                  currentChapter != null
+                                      ? 'سرفصل: ${currentChapter.title}'
+                                      : 'در حال پخش ویدیو آموزشی...',
+                                  style: const TextStyle(
+                                    fontFamily: 'IRANSans',
+                                    color: Colors.white70,
+                                    fontSize: 14,
+                                  ),
+                                ),
+                              ],
+                            ),
+
+                          // Floating Dynamic Watermark (PRD FR-7)
+                          const Positioned.fill(
+                            child: FloatingVideoWatermark(
+                              userId: 'جهت • دانش‌آموز',
+                              opacity: 0.28,
+                            ),
                           ),
 
                           // Center Play/Pause Tap Target
@@ -1371,10 +1476,14 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
                     setState(() {
                       _playbackSpeed = sp;
                     });
+                    if (_videoController != null && _isVideoInitialized) {
+                      _videoController!.setPlaybackSpeed(sp);
+                    } else {
+                      _startPlaybackSimulation();
+                    }
                     ref
                         .read(interactiveVideoProvider.notifier)
                         .setPlaybackSpeed(sp);
-                    _startPlaybackSimulation();
                     Navigator.pop(context);
                   },
                 ),

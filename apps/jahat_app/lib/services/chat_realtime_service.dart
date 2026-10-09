@@ -3,6 +3,9 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:jahat/models/chat/chat_message_model.dart';
+import 'package:jahat/services/api/api_endpoints.dart';
+import 'package:jahat/services/auth_service.dart';
+import 'package:jahat/services/chat/remote_websocket_client.dart';
 import 'package:jahat/services/database/chat_dao.dart';
 import 'package:jahat/services/database_service.dart';
 
@@ -93,7 +96,13 @@ class ChatDeliveryReceipt {
 
 /// Real-time event listener for chat messages, typing events, and delivery receipts.
 class ChatRealtimeService {
-  final ChatDao? _chatDao;
+  final ChatDao? chatDao;
+  final Future<String?> Function()? tokenProvider;
+  final ChannelFactory? channelFactory;
+
+  ChatDao? get _chatDao => chatDao;
+  Future<String?> Function()? get _tokenProvider => tokenProvider;
+  ChannelFactory? get _channelFactory => channelFactory;
 
   final _messageController = StreamController<ChatMessage>.broadcast();
   final _typingController = StreamController<ChatTypingEvent>.broadcast();
@@ -103,12 +112,18 @@ class ChatRealtimeService {
 
   final Set<String> _subscribedRooms = {};
   ChatConnectionState _connectionState = ChatConnectionState.disconnected;
+  RemoteWebSocketClient? _remoteClient;
 
-  ChatRealtimeService({this._chatDao});
+  ChatRealtimeService({
+    this.chatDao,
+    this.tokenProvider,
+    this.channelFactory,
+  });
 
   ChatConnectionState get connectionState => _connectionState;
   bool get isConnected => _connectionState == ChatConnectionState.connected;
   Set<String> get subscribedRooms => Set.unmodifiable(_subscribedRooms);
+  RemoteWebSocketClient? get remoteClient => _remoteClient;
 
   Stream<ChatMessage> get onMessage => _messageController.stream;
   Stream<ChatMessage> get onMessageReceived => _messageController.stream;
@@ -127,13 +142,109 @@ class ChatRealtimeService {
     String? userId,
   }) async {
     _updateState(ChatConnectionState.connecting);
-    // Simulates or initiates real-time transport handshake
-    await Future.delayed(const Duration(milliseconds: 50));
-    _updateState(ChatConnectionState.connected);
+
+    final wsUrl = endpoint ?? ApiEndpoints.wsChatUrl;
+    _remoteClient?.dispose();
+
+    _remoteClient = RemoteWebSocketClient(
+      baseWsUrl: wsUrl,
+      tokenProvider: () async {
+        if (authToken != null && authToken.isNotEmpty) return authToken;
+        final tp = _tokenProvider;
+        if (tp != null) return await tp();
+        return await AuthService.getToken();
+      },
+      channelFactory: _channelFactory,
+      onEventReceived: (event) {
+        handleRawEvent(event);
+      },
+      onStateChanged: (isConnected, error) {
+        if (isConnected) {
+          _updateState(ChatConnectionState.connected);
+        } else if (error != null) {
+          _updateState(ChatConnectionState.error);
+        } else {
+          _updateState(ChatConnectionState.disconnected);
+        }
+      },
+    );
+
+    await _remoteClient!.connect();
+  }
+
+  /// Sends an outgoing message over WebSocket if connected.
+  bool sendTextMessage({
+    required String roomId,
+    required String content,
+    String type = 'TEXT',
+    String? mediaUrl,
+    int? audioDurationSec,
+    List<double>? waveformSamples,
+    String? replyToId,
+  }) {
+    if (_remoteClient == null || !_remoteClient!.isConnected) {
+      return false;
+    }
+    return _remoteClient!.send({
+      'type': 'chat.message',
+      'data': {
+        'roomId': roomId,
+        'content': content,
+        'type': type,
+        'mediaUrl': mediaUrl,
+        'audioDurationSec': audioDurationSec,
+        'waveformSamples': waveformSamples,
+        'replyToId': replyToId,
+        'timestamp': DateTime.now().toIso8601String(),
+      },
+    });
+  }
+
+  /// Sends typing indicator notification over WebSocket.
+  bool sendTypingIndicator({
+    required String roomId,
+    required String userId,
+    required String userName,
+    bool isTyping = true,
+  }) {
+    if (_remoteClient == null || !_remoteClient!.isConnected) {
+      return false;
+    }
+    return _remoteClient!.send({
+      'type': 'chat.typing',
+      'data': {
+        'roomId': roomId,
+        'userId': userId,
+        'userName': userName,
+        'isTyping': isTyping,
+        'timestamp': DateTime.now().toIso8601String(),
+      },
+    });
+  }
+
+  /// Sends message delivery or read receipt over WebSocket.
+  bool sendDeliveryReceipt({
+    required String messageId,
+    required String roomId,
+    required MessageDeliveryStatus status,
+  }) {
+    if (_remoteClient == null || !_remoteClient!.isConnected) {
+      return false;
+    }
+    return _remoteClient!.send({
+      'type': 'chat.receipt',
+      'data': {
+        'messageId': messageId,
+        'roomId': roomId,
+        'status': status.value,
+        'timestamp': DateTime.now().toIso8601String(),
+      },
+    });
   }
 
   /// Disconnects from real-time stream.
   Future<void> disconnect() async {
+    await _remoteClient?.disconnect();
     _updateState(ChatConnectionState.disconnected);
   }
 
@@ -304,6 +415,7 @@ class ChatRealtimeService {
   }
 
   void dispose() {
+    _remoteClient?.dispose();
     _messageController.close();
     _typingController.close();
     _receiptController.close();

@@ -6,6 +6,7 @@ class Env {
     'XOR_CIPHER_KEY': 'jahat_secure_storage_xor_key_32c',
     'API_BASE_URL': 'http://localhost:3001',
     'AI_BASE_URL': 'http://localhost:3002',
+    'WS_CHAT_URL': '',
     'API_PREFIX': 'api',
     'CURRENT_API_VERSION': 'v1',
     'MAIN_SITE_URL': 'http://localhost:3000',

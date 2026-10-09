@@ -8,6 +8,9 @@ import 'package:jahat/config/theme/app_colors.dart';
 import 'package:jahat/config/theme/jahat_mood.dart';
 import 'package:jahat/models/chat/chat_message_model.dart';
 import 'package:jahat/provider/chat_provider.dart';
+import 'package:jahat/services/api.dart';
+import 'package:jahat/services/audio/hardware_audio_recorder.dart';
+import 'package:jahat/services/audio/voice_message_uploader.dart';
 import 'package:jahat/utils/bidi.dart';
 import 'package:jahat/widgets/chat/telegram_waveform_widget.dart';
 import 'package:jahat/widgets/mood/mood_scope.dart';
@@ -28,6 +31,9 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
   final FocusNode _focusNode = FocusNode();
 
   // Voice recording state
+  final HardwareAudioRecorder _audioRecorder = HardwareAudioRecorder();
+  StreamSubscription<double>? _amplitudeSub;
+  List<double> _liveWaveform = List.filled(14, 0.15);
   bool _isRecordingVoice = false;
   int _recordSeconds = 0;
   Timer? _recordTimer;
@@ -48,6 +54,8 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
 
   @override
   void dispose() {
+    _amplitudeSub?.cancel();
+    _audioRecorder.dispose();
     _textController.dispose();
     _scrollController.dispose();
     _focusNode.dispose();
@@ -56,12 +64,36 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
     super.dispose();
   }
 
-  void _startVoiceRecording() {
+  Future<void> _startVoiceRecording() async {
     HapticFeedback.heavyImpact();
+    final hasPerm = await _audioRecorder.checkAndRequestPermission();
+    if (!hasPerm) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'دسترسی به میکروفون داده نشد. لطفاً در تنظیمات دستگاه اجازه دهید.',
+            ),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+      return;
+    }
+
+    try {
+      await _audioRecorder.startRecording();
+    } catch (e) {
+      debugPrint('[ChatRoomPage] Error starting audio recording: $e');
+      return;
+    }
+
     setState(() {
       _isRecordingVoice = true;
       _recordSeconds = 0;
+      _liveWaveform = List.filled(14, 0.15);
     });
+
     _recordTimer?.cancel();
     _recordTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (mounted) {
@@ -70,57 +102,82 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
         });
       }
     });
+
+    _amplitudeSub?.cancel();
+    _amplitudeSub = _audioRecorder.onLiveAmplitude.listen((amp) {
+      if (mounted) {
+        setState(() {
+          _liveWaveform.removeAt(0);
+          _liveWaveform.add(amp);
+        });
+      }
+    });
   }
 
-  void _cancelVoiceRecording() {
+  Future<void> _cancelVoiceRecording() async {
     HapticFeedback.lightImpact();
     _recordTimer?.cancel();
+    _amplitudeSub?.cancel();
+    await _audioRecorder.cancelRecording();
+
     setState(() {
       _isRecordingVoice = false;
       _recordSeconds = 0;
+      _liveWaveform = List.filled(14, 0.15);
     });
   }
 
-  void _sendVoiceRecording() {
+  Future<void> _sendVoiceRecording() async {
     HapticFeedback.mediumImpact();
     _recordTimer?.cancel();
-    final durationSec = _recordSeconds > 0 ? _recordSeconds : 3;
-    final samples = [
-      0.2,
-      0.4,
-      0.7,
-      0.5,
-      0.9,
-      0.6,
-      0.3,
-      0.8,
-      1.0,
-      0.7,
-      0.4,
-      0.6,
-      0.8,
-      0.5,
-      0.3,
-      0.7,
-      0.9,
-      0.6,
-      0.4,
-      0.8,
-    ];
+    _amplitudeSub?.cancel();
 
-    ref
-        .read(chatProvider.notifier)
-        .sendMessage(
-          content: '🎤 پیام صوتی ($_formatSeconds(durationSec))',
-          type: MessageType.voice,
-          audioDurationSec: durationSec,
-          waveformSamples: samples,
-        );
+    final recording = await _audioRecorder.stopRecording();
 
     setState(() {
       _isRecordingVoice = false;
       _recordSeconds = 0;
+      _liveWaveform = List.filled(14, 0.15);
     });
+
+    if (recording == null) return;
+
+    String? uploadedMediaUrl;
+    try {
+      final api = ref.read(apiServiceProvider);
+      final uploader = VoiceMessageUploader(api.media);
+      final message = await uploader.uploadVoiceMessage(
+        recording: recording,
+        roomId: widget.roomId,
+        currentUserId: 'me',
+        currentUserName: 'من',
+      );
+      uploadedMediaUrl = message.mediaUrl;
+    } catch (e) {
+      debugPrint('[ChatRoomPage] Voice upload error: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'خطا در بارگذاری پیام صوتی. لطفاً اتصال اینترنت را بررسی نمایید.',
+              style: TextStyle(fontFamily: 'IRANSans'),
+            ),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+      return;
+    }
+
+    ref.read(chatProvider.notifier).sendMessage(
+      content: '🎤 پیام صوتی (${_formatSeconds(recording.durationSeconds)})',
+      type: MessageType.voice,
+      mediaUrl: uploadedMediaUrl,
+      audioDurationSec: recording.durationSeconds,
+      waveformSamples: recording.normalizedWaveform,
+      fileSizeBytes: recording.fileSizeBytes,
+    );
+
     _scrollToBottom();
   }
 
@@ -774,14 +831,15 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
           Expanded(
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
-              children: List.generate(12, (index) {
-                final height = (10 + (index % 5) * 4).toDouble();
+              children: List.generate(_liveWaveform.length, (index) {
+                final amp = _liveWaveform[index];
+                final height = (6 + amp * 22).toDouble();
                 return Container(
                   margin: const EdgeInsets.symmetric(horizontal: 2),
                   width: 3,
                   height: height,
                   decoration: BoxDecoration(
-                    color: JahatColors.primary.withValues(alpha: 0.6),
+                    color: JahatColors.primary.withValues(alpha: 0.8),
                     borderRadius: BorderRadius.circular(2),
                   ),
                 );

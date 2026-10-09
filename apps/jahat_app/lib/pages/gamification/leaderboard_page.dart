@@ -5,7 +5,6 @@ import 'package:jahat/config/theme/jahat_mood.dart';
 import 'package:jahat/models/gamification/gamification_model.dart';
 import 'package:jahat/provider/gamification_provider.dart';
 import 'package:jahat/widgets/atoms/jahat_numeral.dart';
-import 'package:jahat/widgets/gamification/gamification_header.dart';
 import 'package:jahat/widgets/mood/mood_scope.dart';
 import 'package:jahat/widgets/states/empty_state.dart';
 import 'package:jahat/widgets/template.dart';

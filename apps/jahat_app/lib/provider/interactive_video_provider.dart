@@ -236,6 +236,14 @@ class InteractiveVideoNotifier extends AppNotifier<InteractiveVideoState> {
     }
   }
 
+  /// High precision position update directly from VideoPlayerController.
+  void onControllerPositionUpdate(Duration position, Duration totalDuration) {
+    onPositionChangedPrecise(
+      positionMs: position.inMilliseconds,
+      durationMs: totalDuration.inMilliseconds,
+    );
+  }
+
   /// Second precision video playback tick.
   void onPositionChanged(int seconds, int totalDuration) {
     onPositionChangedPrecise(

@@ -367,6 +367,10 @@ class ChatNotifier extends AppNotifier<ChatState> {
   Future<void> loadMessages(String roomId) async {
     state = state.copyWith(activeRoomId: roomId, isLoading: true, error: null);
     _realtimeService?.subscribeToRoom(roomId);
+    final rt = _realtimeService;
+    if (rt != null && !rt.isConnected) {
+      unawaited(rt.connect());
+    }
 
     final chatApi = _chatApi ?? _apiService?.chat;
     final db = _dbService;
@@ -519,6 +523,15 @@ class ChatNotifier extends AppNotifier<ChatState> {
         _realtimeService?.broadcastMessage(newMsg);
       }
     } else {
+      _realtimeService?.sendTextMessage(
+        roomId: roomId,
+        content: content.trim(),
+        type: effectiveType.value,
+        mediaUrl: effectiveMediaUrl,
+        audioDurationSec: effectiveDuration,
+        waveformSamples: effectiveWaveforms,
+        replyToId: effectiveReplyToId,
+      );
       _realtimeService?.broadcastMessage(newMsg);
     }
   }

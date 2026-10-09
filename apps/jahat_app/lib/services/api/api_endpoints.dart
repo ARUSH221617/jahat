@@ -14,6 +14,15 @@ class ApiEndpoints {
     return raw.endsWith('/') ? raw.substring(0, raw.length - 1) : raw;
   }
 
+  static String get wsChatUrl {
+    final configured = Env.get('WS_CHAT_URL');
+    if (configured.isNotEmpty) return configured;
+    final core = coreBaseUrl;
+    final wsPrefix = core.startsWith('https://') ? 'wss://' : 'ws://';
+    final host = core.replaceFirst(RegExp(r'^https?://'), '');
+    return '$wsPrefix$host/ws/chat';
+  }
+
   static const String corePrefix = '/api/v1';
   static const String aiPrefix = '/ai/v1';
 
