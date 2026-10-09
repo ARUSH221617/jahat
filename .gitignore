@@ -50,7 +50,8 @@ local-*
 .claude
 .z-ai-config
 dev.log
-test
+/test
+!apps/jahat_app/test/
 prompt
 
 server.log

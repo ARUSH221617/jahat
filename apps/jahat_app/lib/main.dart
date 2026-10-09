@@ -26,6 +26,7 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:jahat/services/notification_service.dart';
 import 'package:jahat/services/voice/app_lifecycle_tracker.dart';
 import 'package:jahat/services/voice/wake_word_background_task.dart';
+import 'package:jahat/services/screen_guard_service.dart';
 import 'package:jahat/services/logger/startup_audit_service.dart';
 import 'package:jahat/services/push_notification_router.dart';
 
@@ -264,6 +265,7 @@ class StartupDependencies {
   final Future<void> Function() initializeXorCipher;
   final Future<void> Function() initializeNotifications;
   final Future<void> Function() initializeDatabase;
+  final Future<void> Function() initializeScreenGuard;
   final Future<bool> Function() checkServerHealth;
   final Future<void> Function() initializeTerrainCache;
 
@@ -272,6 +274,7 @@ class StartupDependencies {
     required this.initializeNotifications,
     required this.initializeXorCipher,
     required this.initializeDatabase,
+    required this.initializeScreenGuard,
     required this.checkServerHealth,
     this.initializeTerrainCache = _defaultTerrainCache,
   });
@@ -297,6 +300,9 @@ class StartupDependencies {
       },
       initializeDatabase: () async {
         await DatabaseService().database;
+      },
+      initializeScreenGuard: () async {
+        await ScreenGuardService.instance.initialize();
       },
       initializeTerrainCache: () async {
         await TerrainCache.warm(Biome.valley);
@@ -329,6 +335,17 @@ Future<StartupResult> initializeApp(
     errors: errors,
     action: () async {
       await startupDependencies.loadEnv();
+    },
+  );
+
+  await _safeInit(
+    startupAudit: startupAudit,
+    label: 'ScreenGuard',
+    phase: 'screenguard_init',
+    userSafeError: 'سرویس محافظت از صفحه آماده نشد.',
+    errors: errors,
+    action: () async {
+      await startupDependencies.initializeScreenGuard();
     },
   );
 

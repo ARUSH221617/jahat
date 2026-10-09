@@ -1,8 +1,20 @@
 #include "flutter_window.h"
 
+#include <windows.h>
+
 #include <optional>
 
 #include "flutter/generated_plugin_registrant.h"
+
+#ifndef WDA_EXCLUDEFROMCAPTURE
+#define WDA_EXCLUDEFROMCAPTURE 0x00000011
+#endif
+#ifndef WDA_MONITOR
+#define WDA_MONITOR 0x00000001
+#endif
+#ifndef WDA_NONE
+#define WDA_NONE 0x00000000
+#endif
 
 FlutterWindow::FlutterWindow(const flutter::DartProject& project)
     : project_(project) {}
@@ -27,6 +39,40 @@ bool FlutterWindow::OnCreate() {
   RegisterPlugins(flutter_controller_->engine());
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
+  screen_guard_channel_ =
+      std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+          flutter_controller_->engine()->messenger(), "jahat/screen_guard",
+          &flutter::StandardMethodCodec::GetInstance());
+
+  HWND hwnd = GetHandle();
+  screen_guard_channel_->SetMethodCallHandler(
+      [hwnd](const flutter::MethodCall<flutter::EncodableValue>& call,
+             std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result) {
+        if (call.method_name() == "enable") {
+          if (hwnd != nullptr) {
+            if (!SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE)) {
+              if (!SetWindowDisplayAffinity(hwnd, WDA_MONITOR)) {
+                result->Error("SET_AFFINITY_FAILED",
+                              "Could not apply window display affinity.");
+                return;
+              }
+            }
+            result->Success();
+          } else {
+            result->Error("NO_WINDOW", "Root window handle is null.");
+          }
+        } else if (call.method_name() == "disable") {
+          if (hwnd != nullptr) {
+            SetWindowDisplayAffinity(hwnd, WDA_NONE);
+            result->Success();
+          } else {
+            result->Error("NO_WINDOW", "Root window handle is null.");
+          }
+        } else {
+          result->NotImplemented();
+        }
+      });
+
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
     this->Show();
   });
@@ -40,6 +86,11 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
+  if (screen_guard_channel_) {
+    screen_guard_channel_->SetMethodCallHandler(nullptr);
+    screen_guard_channel_ = nullptr;
+  }
+
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }

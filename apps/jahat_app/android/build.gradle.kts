@@ -18,6 +18,15 @@ rootProject.layout.buildDirectory.value(newBuildDir)
 subprojects {
     val newSubprojectBuildDir: Directory = newBuildDir.dir(project.name)
     project.layout.buildDirectory.value(newSubprojectBuildDir)
+
+    val libsDir = File(project.projectDir, "libs")
+    if (libsDir.exists()) {
+        rootProject.allprojects {
+            repositories {
+                maven { url = uri(libsDir) }
+            }
+        }
+    }
 }
 subprojects {
     project.evaluationDependsOn(":app")
