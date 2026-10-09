@@ -1,10 +1,17 @@
 import 'dart:async';
+import 'dart:typed_data';
 
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jahat/models/chat/chat_message_model.dart';
 import 'package:jahat/models/chat/chat_room_model.dart';
+import 'package:jahat/models/user.dart';
 import 'package:jahat/provider/chat_provider.dart';
+import 'package:jahat/provider/user_provider.dart';
+import 'package:jahat/services/api/chat_api.dart';
+import 'package:jahat/services/api/core_api_client.dart';
 import 'package:jahat/services/chat_realtime_service.dart';
 import 'package:jahat/services/database/chat_dao.dart';
 import 'package:jahat/widgets/chat/telegram_waveform_widget.dart';
@@ -612,4 +619,243 @@ void main() {
       },
     );
   });
+
+  group('Phase 5 - Chat Notifier API Integration Without Mock Fallback', () {
+    late Dio testDio;
+
+    setUp(() {
+      testDio = Dio(BaseOptions(baseUrl: 'http://localhost:3001'));
+    });
+
+    test('loadRooms fetches from ChatApi and does not inject fake mock rooms when empty', () async {
+      testDio.httpClientAdapter = _CustomMockAdapter(
+        onFetch: (options) {
+          return '{"rooms": []}';
+        },
+      );
+
+      final client = CoreApiClient(customCoreDio: testDio);
+      final chatApi = ChatApi(client);
+      final notifier = ChatNotifier(null, null, null, chatApi);
+
+      await notifier.loadRooms();
+      expect(notifier.state.rooms, isEmpty);
+      expect(notifier.state.isLoading, isFalse);
+    });
+
+    test('loadRooms populates actual rooms from ChatApi', () async {
+      testDio.httpClientAdapter = _CustomMockAdapter(
+        onFetch: (options) {
+          return '{"rooms": [{"id": "room_real_1", "title": "گفتگوی واقعی", "type": "DIRECT", "unreadCount": 0, "isOnline": true, "updatedAt": "2026-04-01T12:00:00.000Z"}]}';
+        },
+      );
+
+      final client = CoreApiClient(customCoreDio: testDio);
+      final chatApi = ChatApi(client);
+      final notifier = ChatNotifier(null, null, null, chatApi);
+
+      await notifier.loadRooms();
+      expect(notifier.state.rooms.length, equals(1));
+      expect(notifier.state.rooms.first.id, equals('room_real_1'));
+      expect(notifier.state.rooms.first.title, equals('گفتگوی واقعی'));
+    });
+
+    test('loadMessages fetches from ChatApi and returns empty when room has no messages', () async {
+      testDio.httpClientAdapter = _CustomMockAdapter(
+        onFetch: (options) {
+          return '{"messages": []}';
+        },
+      );
+
+      final client = CoreApiClient(customCoreDio: testDio);
+      final chatApi = ChatApi(client);
+      final notifier = ChatNotifier(null, null, null, chatApi);
+
+      await notifier.loadMessages('room_real_1');
+      expect(notifier.state.activeRoomMessages, isEmpty);
+      expect(notifier.state.isLoading, isFalse);
+    });
+
+    test('createRoom sends POST to API and adds to state', () async {
+      testDio.httpClientAdapter = _CustomMockAdapter(
+        onFetch: (options) {
+          return '{"room": {"id": "room_created_1", "title": "کلاس جدید", "type": "GROUP", "unreadCount": 0, "isOnline": true, "updatedAt": "2026-04-01T12:00:00.000Z"}}';
+        },
+      );
+
+      final client = CoreApiClient(customCoreDio: testDio);
+      final chatApi = ChatApi(client);
+      final notifier = ChatNotifier(null, null, null, chatApi);
+
+      final created = await notifier.createRoom(
+        title: 'کلاس جدید',
+        type: 'GROUP',
+      );
+      expect(created, isNotNull);
+      expect(created!.id, equals('room_created_1'));
+      expect(notifier.state.rooms.length, equals(1));
+      expect(notifier.state.rooms.first.title, equals('کلاس جدید'));
+    });
+  });
+
+  group('Chat Room Access Control - Admin vs Regular User', () {
+    test('User.isAdmin checks role correctly', () {
+      final adminUser = User(
+        id: '1',
+        name: 'مدیر',
+        role: 'admin',
+        mobile: '09120000000',
+        password: '',
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now(),
+      );
+      final studentUser = User(
+        id: '2',
+        name: 'دانش‌آموز',
+        role: 'student',
+        mobile: '09121111111',
+        password: '',
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now(),
+      );
+      expect(adminUser.isAdmin, isTrue);
+      expect(studentUser.isAdmin, isFalse);
+    });
+
+    test('UserState.isAdmin correctly reflects user role', () {
+      const adminState = UserState(userRole: 'ADMIN');
+      const studentState = UserState(userRole: 'USER');
+      const emptyState = UserState();
+
+      expect(adminState.isAdmin, isTrue);
+      expect(studentState.isAdmin, isFalse);
+      expect(emptyState.isAdmin, isFalse);
+    });
+
+    test(
+      'Regular user cannot create group or channel in chat notifier container',
+      () async {
+        final container = ProviderContainer(
+          overrides: [
+            userProviderNotifier.overrideWith(() => _MockRegularUserProvider()),
+          ],
+        );
+
+        final notifier = container.read(chatProvider.notifier);
+        final groupRoom = await notifier.createRoom(
+          title: 'گروه ممنوع',
+          type: 'GROUP',
+        );
+        final channelRoom = await notifier.createRoom(
+          title: 'کانال ممنوع',
+          type: 'CHANNEL',
+        );
+
+        expect(groupRoom, isNull);
+        expect(channelRoom, isNull);
+        expect(notifier.state.error, contains('مدیر'));
+      },
+    );
+
+    test('Admin user can create group and channel in chat notifier container', () async {
+      final dio = Dio();
+      dio.httpClientAdapter = _CustomMockAdapter(
+        onFetch: (options) {
+          return '{"room": {"id": "room_admin_grp", "title": "گروه مجاز", "type": "GROUP", "unreadCount": 0, "isOnline": true, "updatedAt": "2026-04-01T12:00:00.000Z"}}';
+        },
+      );
+
+      final client = CoreApiClient(customCoreDio: dio);
+      final chatApi = ChatApi(client);
+
+      final container = ProviderContainer(
+        overrides: [
+          userProviderNotifier.overrideWith(() => _MockAdminUserProvider()),
+          chatProvider.overrideWith(
+            () => ChatNotifier(null, null, null, chatApi),
+          ),
+        ],
+      );
+
+      final notifier = container.read(chatProvider.notifier);
+      final groupRoom = await notifier.createRoom(
+        title: 'گروه مجاز',
+        type: 'GROUP',
+      );
+
+      expect(groupRoom, isNotNull);
+      expect(groupRoom!.id, equals('room_admin_grp'));
+      expect(groupRoom.type, equals(ChatRoomType.group));
+    });
+
+    test('Regular user can create direct private chat in chat notifier container', () async {
+      final dio = Dio();
+      dio.httpClientAdapter = _CustomMockAdapter(
+        onFetch: (options) {
+          return '{"room": {"id": "room_direct_ok", "title": "چت خصوصی", "type": "DIRECT", "unreadCount": 0, "isOnline": true, "updatedAt": "2026-04-01T12:00:00.000Z"}}';
+        },
+      );
+
+      final client = CoreApiClient(customCoreDio: dio);
+      final chatApi = ChatApi(client);
+
+      final container = ProviderContainer(
+        overrides: [
+          userProviderNotifier.overrideWith(() => _MockRegularUserProvider()),
+          chatProvider.overrideWith(
+            () => ChatNotifier(null, null, null, chatApi),
+          ),
+        ],
+      );
+
+      final notifier = container.read(chatProvider.notifier);
+      final directRoom = await notifier.createRoom(
+        title: 'چت خصوصی',
+        type: 'DIRECT',
+      );
+
+      expect(directRoom, isNotNull);
+      expect(directRoom!.id, equals('room_direct_ok'));
+      expect(directRoom.type, equals(ChatRoomType.direct));
+    });
+  });
+}
+
+class _MockRegularUserProvider extends UserProvider {
+  @override
+  UserState build() {
+    return const UserState(userRole: 'student');
+  }
+}
+
+class _MockAdminUserProvider extends UserProvider {
+  @override
+  UserState build() {
+    return const UserState(userRole: 'admin');
+  }
+}
+
+class _CustomMockAdapter implements HttpClientAdapter {
+  final String Function(RequestOptions options) onFetch;
+
+  _CustomMockAdapter({required this.onFetch});
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    final responseStr = onFetch(options);
+    return ResponseBody.fromString(
+      responseStr,
+      200,
+      headers: {
+        Headers.contentTypeHeader: [Headers.jsonContentType],
+      },
+    );
+  }
+
+  @override
+  void close({bool force = false}) {}
 }

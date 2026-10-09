@@ -46,6 +46,9 @@ class User {
     required this.updatedAt,
   });
 
+  /// Whether the user has administrator privileges.
+  bool get isAdmin => role.toLowerCase() == 'admin';
+
   /// Converts the [User] to a map.
   Map<String, dynamic> toMap() {
     return {

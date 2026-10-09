@@ -22,6 +22,11 @@ class UserState {
     this.error,
   });
 
+  bool get isAdmin {
+    final role = (userRole ?? userData?.role ?? '').toLowerCase();
+    return role == 'admin';
+  }
+
   UserState copyWith({
     User? userData,
     String? userRole,

@@ -1,9 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:jahat/core/app_notifier.dart';
 import 'package:jahat/models/chat/chat_message_model.dart';
 import 'package:jahat/models/chat/chat_room_model.dart';
+import 'package:jahat/provider/user_provider.dart';
 import 'package:jahat/services/api.dart';
 import 'package:jahat/services/chat_realtime_service.dart';
 import 'package:jahat/services/database_service.dart';
@@ -194,7 +196,7 @@ class ChatState {
   }
 }
 
-class ChatNotifier extends StateNotifier<ChatState> {
+class ChatNotifier extends AppNotifier<ChatState> {
   final ApiService? _apiService;
   final ChatApi? _chatApi;
   final DatabaseService? _dbService;
@@ -210,9 +212,22 @@ class ChatNotifier extends StateNotifier<ChatState> {
     this._dbService,
     this._realtimeService,
     ChatApi? chatApi,
-  ]) : _chatApi = chatApi ?? _apiService?.chat,
-       super(const ChatState()) {
+  ]) : _chatApi = chatApi ?? _apiService?.chat;
+
+  @override
+  ChatState build() {
     _initRealtimeListeners();
+    try {
+      ref.onDispose(() {
+        _messageSub?.cancel();
+        _typingSub?.cancel();
+        _receiptSub?.cancel();
+        for (final timer in _typingTimers.values) {
+          timer.cancel();
+        }
+      });
+    } catch (_) {}
+    return const ChatState();
   }
 
   void _initRealtimeListeners() {
@@ -228,7 +243,6 @@ class ChatNotifier extends StateNotifier<ChatState> {
     }
   }
 
-  @override
   void dispose() {
     _messageSub?.cancel();
     _typingSub?.cancel();
@@ -237,7 +251,6 @@ class ChatNotifier extends StateNotifier<ChatState> {
       timer.cancel();
     }
     _typingTimers.clear();
-    super.dispose();
   }
 
   /// Sets category filter
@@ -313,21 +326,21 @@ class ChatNotifier extends StateNotifier<ChatState> {
 
   /// Loads chat rooms from API first, caching in DAO, falling back to local SQLite.
   Future<void> loadRooms() async {
-    state = state.copyWith(isLoading: true);
+    state = state.copyWith(isLoading: true, error: null);
     final chatApi = _chatApi ?? _apiService?.chat;
     final db = _dbService;
 
     if (chatApi != null) {
       try {
         final freshRooms = await chatApi.getRooms();
-        if (freshRooms.isNotEmpty) {
-          state = state.copyWith(rooms: freshRooms, isLoading: false);
-          if (db != null) {
-            await db.chatDao.saveRooms(freshRooms);
-          }
-          return;
+        state = state.copyWith(rooms: freshRooms, isLoading: false);
+        if (db != null) {
+          await db.chatDao.saveRooms(freshRooms);
         }
-      } catch (_) {}
+        return;
+      } catch (e) {
+        debugPrint('[ChatProvider] loadRooms API error: $e');
+      }
     }
 
     if (db != null) {
@@ -337,14 +350,12 @@ class ChatNotifier extends StateNotifier<ChatState> {
           state = state.copyWith(rooms: cachedRooms, isLoading: false);
           return;
         }
-      } catch (_) {}
+      } catch (e) {
+        debugPrint('[ChatProvider] loadRooms cache error: $e');
+      }
     }
 
-    if (state.rooms.isEmpty) {
-      state = state.copyWith(rooms: _getDefaultRooms(), isLoading: false);
-    } else {
-      state = state.copyWith(isLoading: false);
-    }
+    state = state.copyWith(rooms: const [], isLoading: false);
   }
 
   /// Selects active chat room and loads its messages.
@@ -354,7 +365,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
 
   /// Loads messages for room: tries API first, caches to DAO, falls back to DAO.
   Future<void> loadMessages(String roomId) async {
-    state = state.copyWith(activeRoomId: roomId, isLoading: true);
+    state = state.copyWith(activeRoomId: roomId, isLoading: true, error: null);
     _realtimeService?.subscribeToRoom(roomId);
 
     final chatApi = _chatApi ?? _apiService?.chat;
@@ -363,40 +374,37 @@ class ChatNotifier extends StateNotifier<ChatState> {
     if (chatApi != null) {
       try {
         final freshMessages = await chatApi.getMessages(roomId);
-        if (freshMessages.isNotEmpty) {
-          state = state.copyWith(
-            activeRoomMessages: freshMessages,
-            isLoading: false,
-          );
-          if (db != null) {
-            await db.chatDao.saveMessages(freshMessages);
-            await db.chatDao.markRoomMessagesAsRead(roomId);
-          }
-          _resetRoomUnread(roomId);
-          return;
+        state = state.copyWith(
+          activeRoomMessages: freshMessages,
+          isLoading: false,
+        );
+        if (db != null) {
+          await db.chatDao.saveMessages(freshMessages);
+          await db.chatDao.markRoomMessagesAsRead(roomId);
         }
-      } catch (_) {}
+        _resetRoomUnread(roomId);
+        return;
+      } catch (e) {
+        debugPrint('[ChatProvider] loadMessages API error: $e');
+      }
     }
 
     if (db != null) {
       try {
         final cachedMessages = await db.chatDao.getMessages(roomId);
-        if (cachedMessages.isNotEmpty) {
-          state = state.copyWith(
-            activeRoomMessages: cachedMessages,
-            isLoading: false,
-          );
-          await db.chatDao.markRoomMessagesAsRead(roomId);
-          _resetRoomUnread(roomId);
-          return;
-        }
-      } catch (_) {}
+        state = state.copyWith(
+          activeRoomMessages: cachedMessages,
+          isLoading: false,
+        );
+        await db.chatDao.markRoomMessagesAsRead(roomId);
+        _resetRoomUnread(roomId);
+        return;
+      } catch (e) {
+        debugPrint('[ChatProvider] loadMessages cache error: $e');
+      }
     }
 
-    state = state.copyWith(
-      activeRoomMessages: _getDefaultMessagesForRoom(roomId),
-      isLoading: false,
-    );
+    state = state.copyWith(activeRoomMessages: const [], isLoading: false);
     _resetRoomUnread(roomId);
   }
 
@@ -595,97 +603,58 @@ class ChatNotifier extends StateNotifier<ChatState> {
     state = state.copyWith(rooms: updatedRooms);
   }
 
-  List<ChatRoom> _getDefaultRooms() {
-    return [
-      ChatRoom(
-        id: 'room_group_math',
-        title: 'گروه کلاسی ریاضی پایه دهم',
-        subtitle: 'استاد حسینی: تکالیف فصل اول در رودمپ قرار گرفت.',
-        type: ChatRoomType.group,
-        unreadCount: 3,
-        isOnline: true,
-        updatedAt: DateTime.now().subtract(const Duration(minutes: 15)),
-      ),
-      ChatRoom(
-        id: 'room_tutor_direct',
-        title: 'استاد احمدی (مدرس فیزیک)',
-        subtitle: 'درود، راه حل تمرین شماره ۴ ارسال شد.',
-        type: ChatRoomType.direct,
-        unreadCount: 0,
-        isOnline: false,
-        updatedAt: DateTime.now().subtract(const Duration(hours: 4)),
-      ),
-      ChatRoom(
-        id: 'room_support',
-        title: 'پشتیبانی فنی و آموزشی جهت',
-        subtitle: 'کارشناس: سلام، سوال شما بررسی شد.',
-        type: ChatRoomType.support,
-        unreadCount: 1,
-        isOnline: true,
-        updatedAt: DateTime.now().subtract(const Duration(hours: 1)),
-      ),
-      ChatRoom(
-        id: 'room_channel_announcements',
-        title: 'کانال اطلاعیه‌های موسسه جهت',
-        subtitle: 'برنامه آزمون‌های جامع پایان ماه اعلام شد.',
-        type: ChatRoomType.channel,
-        unreadCount: 0,
-        isOnline: false,
-        updatedAt: DateTime.now().subtract(const Duration(days: 2)),
-      ),
-      ChatRoom(
-        id: 'room_ai_assistant',
-        title: 'دستیار هوشمند جهت‌یار AI',
-        subtitle: 'هر سوالی درباره دروس و کارنامه داری بپرس!',
-        type: ChatRoomType.direct,
-        unreadCount: 0,
-        isOnline: true,
-        updatedAt: DateTime.now().subtract(const Duration(days: 1)),
-      ),
-    ];
-  }
+  /// Creates a new chat room via API.
+  Future<ChatRoom?> createRoom({
+    required String title,
+    String type = 'DIRECT',
+    String? subtitle,
+  }) async {
+    final normalizedType = type.toUpperCase();
+    if (refOrNull != null) {
+      final userState = refOrNull!.read(userProviderNotifier);
+      final hasUserData =
+          userState.userData != null || userState.userRole != null;
+      if (hasUserData &&
+          !userState.isAdmin &&
+          (normalizedType == 'GROUP' ||
+              normalizedType == 'CHANNEL' ||
+              normalizedType != 'DIRECT')) {
+        debugPrint(
+          '[ChatProvider] Permission denied: regular users can only create direct chat',
+        );
+        state = state.copyWith(
+          error: 'تنها مدیران سیستم مجاز به ایجاد گروه و کانال هستند',
+        );
+        return null;
+      }
+    }
 
-  List<ChatMessage> _getDefaultMessagesForRoom(String roomId) {
-    return [
-      ChatMessage(
-        id: 'm1',
-        roomId: roomId,
-        senderId: 'tutor_1',
-        senderName: 'استاد حسینی',
-        isFromMe: false,
-        content: 'سلام به همه دانش‌آموزان عزیز. کوئیز مبحث معادلات فعال شد.',
-        createdAt: DateTime.now().subtract(const Duration(hours: 3)),
-      ),
-      ChatMessage(
-        id: 'm2',
-        roomId: roomId,
-        senderId: 'me',
-        senderName: 'من',
-        isFromMe: true,
-        content:
-            'سلام استاد، سوال سوم بخش دلتای منفی مربوط به کدام فصل کتاب است؟',
-        status: MessageDeliveryStatus.read,
-        createdAt: DateTime.now().subtract(const Duration(hours: 2)),
-      ),
-      ChatMessage(
-        id: 'm3',
-        roomId: roomId,
-        senderId: 'tutor_1',
-        senderName: 'استاد حسینی',
-        isFromMe: false,
-        content: 'مربوط به صفحه ۴۸ کتاب است. حتماً تمرین‌های تکمیلی آن را هم بررسی کن.',
-        createdAt: DateTime.now().subtract(const Duration(minutes: 45)),
-      ),
-    ];
+    final chatApi = _chatApi ?? _apiService?.chat;
+    if (chatApi != null) {
+      try {
+        final newRoom = await chatApi.createRoom(
+          title: title,
+          type: type,
+          subtitle: subtitle,
+        );
+        final updatedRooms = [newRoom, ...state.rooms];
+        state = state.copyWith(rooms: updatedRooms);
+        final db = _dbService;
+        if (db != null) {
+          await db.chatDao.saveRooms([newRoom]);
+        }
+        return newRoom;
+      } catch (e) {
+        debugPrint('[ChatProvider] createRoom error: $e');
+        state = state.copyWith(error: e.toString());
+      }
+    }
+    return null;
   }
 }
 
-final chatProvider = StateNotifierProvider<ChatNotifier, ChatState>((ref) {
-  final apiService = ref.watch(apiServiceProvider);
-  final chatApi = ref.watch(chatApiProvider);
-  final realtimeService = ref.watch(chatRealtimeServiceProvider);
-  final dbService = DatabaseService();
-  return ChatNotifier(apiService, dbService, realtimeService, chatApi);
+final chatProvider = NotifierProvider<ChatNotifier, ChatState>(() {
+  return ChatNotifier();
 });
 
 final chatListProvider = Provider<List<ChatRoom>>((ref) {

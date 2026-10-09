@@ -6,6 +6,7 @@ import 'package:jahat/config/theme/jahat_mood.dart';
 import 'package:jahat/models/chat/chat_message_model.dart';
 import 'package:jahat/models/chat/chat_room_model.dart';
 import 'package:jahat/provider/chat_provider.dart';
+import 'package:jahat/provider/user_provider.dart';
 import 'package:jahat/widgets/atoms/jahat_badge.dart';
 import 'package:jahat/widgets/mood/mood_scope.dart';
 import 'package:jahat/widgets/states/empty_state.dart';
@@ -89,6 +90,8 @@ class _ChatListPageState extends ConsumerState<ChatListPage>
   Widget build(BuildContext context) {
     final chatRooms = ref.watch(chatListProvider);
     final chatState = ref.watch(chatProvider);
+    final userState = ref.watch(userProviderNotifier);
+    final isAdmin = userState.isAdmin;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final allRooms = chatRooms;
@@ -163,8 +166,172 @@ class _ChatListPageState extends ConsumerState<ChatListPage>
                 ),
               ],
             ),
+            floatingActionButton: Padding(
+              padding: const EdgeInsets.only(bottom: 84),
+              child: FloatingActionButton(
+                backgroundColor: JahatColors.primary,
+                foregroundColor: Colors.white,
+                tooltip: isAdmin ? 'گفتگوی جدید' : 'گفتگوی خصوصی جدید',
+                onPressed: () => _showNewChatDialog(isAdmin: isAdmin),
+                child: Icon(
+                  isAdmin ? Icons.edit_rounded : Icons.person_add_rounded,
+                ),
+              ),
+            ),
           ),
         ),
+      ),
+    );
+  }
+
+  void _showNewChatDialog({required bool isAdmin}) {
+    final titleController = TextEditingController();
+    ChatRoomType selectedType = ChatRoomType.direct;
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) {
+          final isDark = Theme.of(ctx).brightness == Brightness.dark;
+          return AlertDialog(
+            title: Text(
+              isAdmin ? 'ایجاد گفتگوی جدید' : 'ایجاد گفتگوی خصوصی',
+              style: const TextStyle(
+                fontFamily: 'IRANYekan',
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (!isAdmin) ...[
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
+                      margin: const EdgeInsets.only(bottom: 16),
+                      decoration: BoxDecoration(
+                        color: isDark
+                            ? JahatColors.cardDark
+                            : JahatColors.primary.withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: isDark
+                              ? JahatColors.borderDark
+                              : JahatColors.primary.withValues(alpha: 0.2),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.lock_outline_rounded,
+                            size: 18,
+                            color: JahatColors.primary,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'تنها مدیران سیستم مجاز به ساخت کانال و گروه هستند. شما می‌توانید گفتگوی خصوصی جدید باز کنید.',
+                              style: TextStyle(
+                                fontFamily: 'IRANYekan',
+                                fontSize: 11,
+                                height: 1.4,
+                                color: isDark
+                                    ? Colors.white70
+                                    : JahatColors.foreground,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                  TextField(
+                    controller: titleController,
+                    decoration: InputDecoration(
+                      labelText: isAdmin
+                          ? 'عنوان گفتگو'
+                          : 'نام مخاطب یا عنوان گفتگو',
+                      hintText: isAdmin
+                          ? 'مثلاً: پشتیبانی درس ریاضی یا کانال اخبار'
+                          : 'مثلاً: گفتگو با علی رضایی یا استاد',
+                    ),
+                  ),
+                  if (isAdmin) ...[
+                    const SizedBox(height: 16),
+                    DropdownButtonFormField<ChatRoomType>(
+                      initialValue: selectedType,
+                      decoration: const InputDecoration(labelText: 'نوع گفتگو'),
+                      items: const [
+                        DropdownMenuItem(
+                          value: ChatRoomType.direct,
+                          child: Text('گفتگوی خصوصی'),
+                        ),
+                        DropdownMenuItem(
+                          value: ChatRoomType.group,
+                          child: Text('گروه کلاسی'),
+                        ),
+                        DropdownMenuItem(
+                          value: ChatRoomType.channel,
+                          child: Text('کانال اطلاعیه‌ها'),
+                        ),
+                        DropdownMenuItem(
+                          value: ChatRoomType.support,
+                          child: Text('پشتیبانی آموزشی'),
+                        ),
+                      ],
+                      onChanged: (val) {
+                        if (val != null) {
+                          setDialogState(() {
+                            selectedType = val;
+                          });
+                        }
+                      },
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('انصراف'),
+              ),
+              ElevatedButton(
+                onPressed: () async {
+                  final title = titleController.text.trim();
+                  if (title.isEmpty) return;
+                  Navigator.pop(ctx);
+                  final targetType = isAdmin
+                      ? selectedType
+                      : ChatRoomType.direct;
+                  final newRoom = await ref
+                      .read(chatProvider.notifier)
+                      .createRoom(
+                        title: title,
+                        type: targetType.name.toUpperCase(),
+                      );
+                  if (!mounted) return;
+                  if (newRoom != null) {
+                    context.push('/chat/${newRoom.id}');
+                  } else {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                          'خطا در ایجاد گفتگو. لطفاً دسترسی خود را بررسی کنید.',
+                        ),
+                      ),
+                    );
+                  }
+                },
+                child: Text(isAdmin ? 'ایجاد گفتگو' : 'شروع گفتگوی خصوصی'),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -209,27 +376,37 @@ class _ChatListPageState extends ConsumerState<ChatListPage>
     ChatState chatState,
     bool isDark,
   ) {
-    if (rooms.isEmpty) {
-      return const EmptyState(
-        title: 'گفتگویی در این بخش یافت نشد',
-        icon: Icons.chat_bubble_outline_rounded,
-      );
-    }
-
-    return ListView.separated(
-      physics: const BouncingScrollPhysics(),
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      itemCount: rooms.length,
-      separatorBuilder: (_, _) => Divider(
-        color: isDark ? JahatColors.borderDark : JahatColors.border,
-        height: 1,
-        indent: 74,
-      ),
-      itemBuilder: (context, index) {
-        final room = rooms[index];
-        final isTyping = chatState.typingUsers[room.id]?.isNotEmpty ?? false;
-        return _buildRoomTile(room, isTyping, isDark);
-      },
+    return RefreshIndicator(
+      onRefresh: () => ref.read(chatProvider.notifier).loadRooms(),
+      child: rooms.isEmpty
+          ? ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              children: [
+                SizedBox(height: MediaQuery.of(context).size.height * 0.2),
+                const EmptyState(
+                  title: 'گفتگویی در این بخش یافت نشد',
+                  icon: Icons.chat_bubble_outline_rounded,
+                ),
+              ],
+            )
+          : ListView.separated(
+              physics: const AlwaysScrollableScrollPhysics(
+                parent: BouncingScrollPhysics(),
+              ),
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              itemCount: rooms.length,
+              separatorBuilder: (_, _) => Divider(
+                color: isDark ? JahatColors.borderDark : JahatColors.border,
+                height: 1,
+                indent: 74,
+              ),
+              itemBuilder: (context, index) {
+                final room = rooms[index];
+                final isTyping =
+                    chatState.typingUsers[room.id]?.isNotEmpty ?? false;
+                return _buildRoomTile(room, isTyping, isDark);
+              },
+            ),
     );
   }
 

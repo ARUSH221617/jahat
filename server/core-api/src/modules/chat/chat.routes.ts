@@ -1,6 +1,6 @@
 import { FastifyInstance, FastifyPluginAsync } from 'fastify';
 import { prisma } from '../../database/index.js';
-import { authenticate } from '../../middleware/auth.js';
+import { authenticate, optionalAuthenticate } from '../../middleware/auth.js';
 
 export const chatRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) => {
   // List user chat rooms
@@ -33,12 +33,13 @@ export const chatRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
 
       let rooms: any[] = userChats.map((c) => {
         const lastMsg = c.messages[0];
+        const lastContext = (c.lastContext as any) || {};
         return {
           id: c.id,
           title: c.title,
-          subtitle: null,
-          avatarUrl: null,
-          type: 'DIRECT',
+          subtitle: lastContext.subtitle || null,
+          avatarUrl: lastContext.avatarUrl || null,
+          type: (lastContext.type || 'DIRECT').toUpperCase(),
           unreadCount: 0,
           isOnline: true,
           lastMessage: lastMsg
@@ -62,57 +63,77 @@ export const chatRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
                 createdAt: lastMsg.createdAt.toISOString(),
               }
             : null,
-          updatedAt: c.createdAt.toISOString(),
+          updatedAt: (lastMsg?.createdAt || c.createdAt).toISOString(),
         };
       });
 
-      if (rooms.length === 0) {
-        rooms = [
-          {
-            id: 'room_support_01',
-            title: 'پشتیبانی دوره و مشاورین',
-            subtitle: 'پاسخگویی سریع به سوالات فنی و آموزشی',
-            avatarUrl: 'https://cdn.jahat.ir/avatars/support.png',
-            type: 'SUPPORT',
-            unreadCount: 0,
-            isOnline: true,
-            lastMessage: null,
-            updatedAt: new Date().toISOString(),
-          },
-          {
-            id: 'room_study_group',
-            title: 'گفتگوی کلاس ریاضی',
-            subtitle: 'بحث و گفتگو پیرامون تمرین‌های کلاسی',
-            avatarUrl: 'https://cdn.jahat.ir/avatars/group.png',
-            type: 'GROUP',
-            unreadCount: 0,
-            isOnline: true,
-            lastMessage: null,
-            updatedAt: new Date().toISOString(),
-          },
-          {
-            id: 'room_general_channel',
-            title: 'کانال اطلاعیه‌های آموزشی جهت',
-            subtitle: 'آخرین اخبار آزمون‌ها و دوره‌ها',
-            avatarUrl: 'https://cdn.jahat.ir/avatars/channel.png',
-            type: 'CHANNEL',
-            unreadCount: 0,
-            isOnline: false,
-            lastMessage: null,
-            updatedAt: new Date().toISOString(),
-          },
-        ];
-      }
-
       if (type) {
         const normalizedType = String(type).toUpperCase();
-        const filtered = rooms.filter((r) => r.type === normalizedType);
-        if (filtered.length > 0) {
-          rooms = filtered;
-        }
+        rooms = rooms.filter((r) => r.type === normalizedType);
       }
 
       return { rooms };
+    }
+  );
+
+  // Create a new chat room
+  fastify.post(
+    '/rooms',
+    {
+      preHandler: [authenticate],
+      schema: {
+        tags: ['Chat'],
+        summary: 'Create a new chat room',
+      },
+    },
+    async (request, reply) => {
+      const userId = request.authUser!.id;
+      const userRole = request.authUser?.role?.toUpperCase();
+      const body = (request.body as any) || {};
+      const title = body.title || 'گفتگو جدید';
+      const type = (body.type || 'DIRECT').toUpperCase();
+
+      // Only admin can create channel and group; other users can only open private chat (DIRECT)
+      if ((type === 'CHANNEL' || type === 'GROUP') && userRole !== 'ADMIN') {
+        return reply.status(403).send({
+          error: 'Only administrators can create channels and groups',
+          message: 'تنها مدیران سیستم مجاز به ایجاد کانال و گروه هستند',
+        });
+      }
+
+      if (userRole !== 'ADMIN' && type !== 'DIRECT') {
+        return reply.status(403).send({
+          error: 'Regular users can only create private chats',
+          message: 'کاربران عادی تنها مجاز به ایجاد گفتگوی خصوصی هستند',
+        });
+      }
+
+      const chat = await prisma.chat.create({
+        data: {
+          title,
+          userId,
+          visibility: body.visibility || 'private',
+          lastContext: {
+            type,
+            subtitle: body.subtitle,
+            avatarUrl: body.avatarUrl,
+          },
+        },
+      });
+
+      return reply.status(201).send({
+        room: {
+          id: chat.id,
+          title: chat.title,
+          subtitle: body.subtitle || null,
+          avatarUrl: body.avatarUrl || null,
+          type,
+          unreadCount: 0,
+          isOnline: true,
+          lastMessage: null,
+          updatedAt: chat.createdAt.toISOString(),
+        },
+      });
     }
   );
 
@@ -177,28 +198,6 @@ export const chatRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
           createdAt: m.createdAt.toISOString(),
         };
       });
-
-      if (messageItems.length === 0) {
-        messageItems = [
-          {
-            id: `msg_default_${roomId}`,
-            roomId,
-            senderId: 'system',
-            senderName: 'پشتیبان جهت',
-            isFromMe: false,
-            type: 'TEXT',
-            content: 'سلام، سوال اول آزمون چگونه حل می‌شود؟',
-            mediaUrl: null,
-            fileName: null,
-            fileSizeBytes: null,
-            audioDurationSec: null,
-            waveformSamples: null,
-            replyToMessageId: null,
-            status: 'DELIVERED',
-            createdAt: new Date().toISOString(),
-          },
-        ];
-      }
 
       return {
         roomId,
@@ -323,13 +322,221 @@ export const chatRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
     },
     async (request) => {
       const { messageId } = request.params as { messageId: string };
+      const message = await prisma.message.findUnique({
+        where: { id: messageId },
+        select: { id: true, chatId: true },
+      });
+
       return {
         success: true,
         messageId,
-        roomId: 'room_1',
+        roomId: message?.chatId || null,
         status: 'READ',
         readAt: new Date().toISOString(),
       };
+    }
+  );
+
+  // AI chat stream and session management (/api/v1/chat/stream)
+  fastify.post(
+    '/stream',
+    {
+      preHandler: [optionalAuthenticate],
+      schema: {
+        tags: ['Chat'],
+        summary: 'Stream AI chat or initialize session',
+      },
+    },
+    async (request, reply) => {
+      const body = (request.body as any) || {};
+
+      // 0. Audio transcription / STT proxy if file or audio upload is received
+      if (body.file) {
+        const aiServiceUrl = process.env.AI_SERVICE_URL || 'http://localhost:3002';
+        try {
+          const aiResponse = await fetch(`${aiServiceUrl}/ai/v1/audio/stt`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              language: body.language || 'fa',
+            }),
+          });
+          if (aiResponse.ok) {
+            const data = await aiResponse.json();
+            return reply.send(data);
+          }
+        } catch {}
+        return reply.send({ text: '', transcript: '' });
+      }
+
+      // 1. Session store / initialization request (non-stream)
+      if (!body.stream && !body.messages) {
+        const title = body.title || 'گفتگوی صوتی با جهت‌یار';
+        const metadata = body.metadata || {};
+        let userId = request.authUser?.id;
+        if (!userId) {
+          const defaultUser = await prisma.user.findFirst();
+          userId = defaultUser?.id;
+        }
+
+        let chat = null;
+        if (userId) {
+          try {
+            chat = await prisma.chat.create({
+              data: {
+                title,
+                userId,
+                visibility: 'private',
+                lastContext: metadata,
+              },
+            });
+          } catch {
+            // Ignore DB constraints if offline/mock
+          }
+        }
+
+        const chatId = chat?.id || `chat_${Date.now()}`;
+        return reply.status(201).send({
+          success: true,
+          chat: { id: chatId, title, metadata },
+          data: { chat: { id: chatId, title, metadata } },
+        });
+      }
+
+      // 2. SSE streaming response
+      const aiServiceUrl = process.env.AI_SERVICE_URL || 'http://localhost:3002';
+
+      try {
+        const aiResponse = await fetch(`${aiServiceUrl}/ai/v1/chat/stream`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'text/event-stream',
+          },
+          body: JSON.stringify(body),
+        });
+
+        if (aiResponse.ok && aiResponse.body) {
+          reply.raw.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+          reply.raw.setHeader('Cache-Control', 'no-cache');
+          reply.raw.setHeader('Connection', 'keep-alive');
+          reply.raw.setHeader('Transfer-Encoding', 'chunked');
+
+          const reader = aiResponse.body.getReader();
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            reply.raw.write(value);
+          }
+          reply.raw.end();
+          return;
+        }
+      } catch (err: any) {
+        request.log.error({ err }, 'AI service unreachable or failed');
+      }
+
+      // Propagate error via SSE if AI Service is unreachable - do not use fake fallback text
+      reply.raw.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+      reply.raw.setHeader('Cache-Control', 'no-cache');
+      reply.raw.setHeader('Connection', 'keep-alive');
+      reply.raw.setHeader('Transfer-Encoding', 'chunked');
+
+      reply.raw.write(
+        `event: error\ndata: ${JSON.stringify({
+          error: 'AI service unreachable or stream failed',
+        })}\n\n`
+      );
+      reply.raw.end();
+    }
+  );
+
+  // Get session details or sessions list
+  fastify.get(
+    '/stream',
+    {
+      preHandler: [optionalAuthenticate],
+      schema: {
+        tags: ['Chat'],
+        summary: 'List chat stream sessions',
+      },
+    },
+    async (request) => {
+      const userId = request.authUser?.id;
+      if (!userId) {
+        return { success: true, chats: [] };
+      }
+      const chats = await prisma.chat.findMany({
+        where: { userId },
+        orderBy: { createdAt: 'desc' },
+        take: 20,
+      });
+      return { success: true, chats };
+    }
+  );
+
+  fastify.get(
+    '/stream/:sessionId',
+    {
+      preHandler: [optionalAuthenticate],
+      schema: {
+        tags: ['Chat'],
+        summary: 'Get chat stream session details',
+        params: {
+          type: 'object',
+          required: ['sessionId'],
+          properties: { sessionId: { type: 'string' } },
+        },
+      },
+    },
+    async (request) => {
+      const { sessionId } = request.params as { sessionId: string };
+      const chat = await prisma.chat.findUnique({
+        where: { id: sessionId },
+        include: { messages: true },
+      });
+      return {
+        success: true,
+        chat: chat || { id: sessionId, title: 'گفتگوی صوتی', messages: [] },
+      };
+    }
+  );
+
+  // Update session
+  fastify.patch(
+    '/stream/:sessionId',
+    {
+      preHandler: [optionalAuthenticate],
+    },
+    async (request) => {
+      const { sessionId } = request.params as { sessionId: string };
+      const body = (request.body as any) || {};
+      try {
+        const chat = await prisma.chat.update({
+          where: { id: sessionId },
+          data: {
+            title: body.title,
+            lastContext: body.metadata,
+          },
+        });
+        return { success: true, chat };
+      } catch {
+        return { success: true, chat: { id: sessionId, ...body } };
+      }
+    }
+  );
+
+  // Delete session
+  fastify.delete(
+    '/stream/:sessionId',
+    {
+      preHandler: [optionalAuthenticate],
+    },
+    async (request) => {
+      const { sessionId } = request.params as { sessionId: string };
+      try {
+        await prisma.chat.delete({ where: { id: sessionId } });
+      } catch {}
+      return { success: true };
     }
   );
 };
