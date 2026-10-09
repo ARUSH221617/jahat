@@ -4,6 +4,8 @@ import 'package:jahat/provider/theme_provider.dart';
 import 'package:jahat/utils/env.dart';
 import 'package:jahat/utils/xor_cipher.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:jahat/config/theme/app_colors.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:jahat/services/database_service.dart';
@@ -22,6 +24,8 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:jahat/services/notification_service.dart';
+import 'package:jahat/services/voice/app_lifecycle_tracker.dart';
+import 'package:jahat/services/voice/wake_word_background_task.dart';
 import 'package:jahat/services/logger/startup_audit_service.dart';
 import 'package:jahat/services/push_notification_router.dart';
 
@@ -34,6 +38,16 @@ Future<void> main(List<String> rawArgs) async {
 
   AppLogger.runZoned(() async {
     WidgetsFlutterBinding.ensureInitialized();
+    AppLifecycleTracker.instance.init();
+    SystemChrome.setSystemUIOverlayStyle(
+      const SystemUiOverlayStyle(
+        statusBarColor: JahatColors.background,
+        statusBarIconBrightness: Brightness.dark,
+        statusBarBrightness: Brightness.light,
+        systemNavigationBarColor: JahatColors.background,
+        systemNavigationBarIconBrightness: Brightness.dark,
+      ),
+    );
 
     runApp(
       ProviderScope(
@@ -76,7 +90,10 @@ final routerProvider = Provider((ref) {
       });
 
       // Public routes
-      if (!isLoggedIn && location != '/' && location != '/login') {
+      if (!isLoggedIn &&
+          location != '/' &&
+          location != '/login' &&
+          location != '/voice-overlay') {
         return '/';
       }
 
@@ -127,8 +144,49 @@ class ALC extends HookConsumerWidget {
 
     final themeMode = ref.watch(themeProvider);
 
+    useEffect(() {
+      final isDark = themeMode == ThemeMode.dark;
+      final statusBarColor = isDark
+          ? JahatColors.backgroundDark
+          : JahatColors.background;
+      SystemChrome.setSystemUIOverlayStyle(
+        SystemUiOverlayStyle(
+          statusBarColor: statusBarColor,
+          statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
+          statusBarBrightness: isDark ? Brightness.dark : Brightness.light,
+          systemNavigationBarColor: statusBarColor,
+          systemNavigationBarIconBrightness: isDark
+              ? Brightness.light
+              : Brightness.dark,
+        ),
+      );
+      return null;
+    }, [themeMode]);
+
     return MaterialApp.router(
       routerConfig: router,
+      builder: (context, child) {
+        final theme = Theme.of(context);
+        final isDark = theme.brightness == Brightness.dark;
+        final statusBarColor = theme.scaffoldBackgroundColor;
+        final overlayStyle = SystemUiOverlayStyle(
+          statusBarColor: statusBarColor,
+          statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
+          statusBarBrightness: isDark ? Brightness.dark : Brightness.light,
+          systemNavigationBarColor: statusBarColor,
+          systemNavigationBarIconBrightness: isDark
+              ? Brightness.light
+              : Brightness.dark,
+        );
+
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          value: overlayStyle,
+          child: ColoredBox(
+            color: statusBarColor,
+            child: SafeArea(child: child ?? const SizedBox.shrink()),
+          ),
+        );
+      },
       theme: theme_provider.lightTheme,
       darkTheme: theme_provider.darkTheme,
       themeMode: themeMode,
@@ -235,6 +293,7 @@ class StartupDependencies {
       },
       initializeNotifications: () async {
         await NotificationService().initialize();
+        await WakeWordBackgroundService.init();
       },
       initializeDatabase: () async {
         await DatabaseService().database;
@@ -389,6 +448,28 @@ class _StartupScreen extends StatelessWidget {
       theme: theme_provider.lightTheme,
       darkTheme: theme_provider.darkTheme,
       debugShowCheckedModeBanner: false,
+      builder: (context, child) {
+        final theme = Theme.of(context);
+        final isDark = theme.brightness == Brightness.dark;
+        final statusBarColor = theme.scaffoldBackgroundColor;
+        final overlayStyle = SystemUiOverlayStyle(
+          statusBarColor: statusBarColor,
+          statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
+          statusBarBrightness: isDark ? Brightness.dark : Brightness.light,
+          systemNavigationBarColor: statusBarColor,
+          systemNavigationBarIconBrightness: isDark
+              ? Brightness.light
+              : Brightness.dark,
+        );
+
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          value: overlayStyle,
+          child: ColoredBox(
+            color: statusBarColor,
+            child: SafeArea(child: child ?? const SizedBox.shrink()),
+          ),
+        );
+      },
       home: Scaffold(
         body: Center(
           child: Padding(

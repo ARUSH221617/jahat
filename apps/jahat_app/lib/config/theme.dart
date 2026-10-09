@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:jahat/config/theme/app_colors.dart';
 import 'package:jahat/config/theme/mood_presets.dart';
 
@@ -162,6 +163,13 @@ final ThemeData lightTheme = ThemeData(
     elevation: 0,
     centerTitle: true,
     scrolledUnderElevation: 1,
+    systemOverlayStyle: SystemUiOverlayStyle(
+      statusBarColor: JahatColors.background,
+      statusBarIconBrightness: Brightness.dark,
+      statusBarBrightness: Brightness.light,
+      systemNavigationBarColor: JahatColors.background,
+      systemNavigationBarIconBrightness: Brightness.dark,
+    ),
     titleTextStyle: TextStyle(
       fontFamily: 'IRANSans',
       fontSize: 17,
@@ -324,6 +332,13 @@ final ThemeData darkTheme = ThemeData(
     elevation: 0,
     centerTitle: true,
     scrolledUnderElevation: 1,
+    systemOverlayStyle: SystemUiOverlayStyle(
+      statusBarColor: JahatColors.backgroundDark,
+      statusBarIconBrightness: Brightness.light,
+      statusBarBrightness: Brightness.dark,
+      systemNavigationBarColor: JahatColors.backgroundDark,
+      systemNavigationBarIconBrightness: Brightness.light,
+    ),
     titleTextStyle: TextStyle(
       fontFamily: 'IRANSans',
       fontSize: 17,
