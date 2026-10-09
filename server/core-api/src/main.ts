@@ -1,9 +1,11 @@
 import 'dotenv/config';
 import fs from 'node:fs';
+import path from 'node:path';
 import Fastify from 'fastify';
 import cors from '@fastify/cors';
 import cookie from '@fastify/cookie';
 import jwt from '@fastify/jwt';
+import multipart from '@fastify/multipart';
 import swagger from '@fastify/swagger';
 import swaggerUi from '@fastify/swagger-ui';
 
@@ -44,6 +46,33 @@ export async function buildApp() {
 
   await fastify.register(jwt, {
     secret: jwtSecret,
+  });
+
+  // Multipart parser for file/audio uploads
+  await fastify.register(multipart, {
+    attachFieldsToBody: 'keyValues',
+    limits: {
+      fileSize: 100 * 1024 * 1024,
+    },
+  });
+
+  // Catch-all parser for missing or non-standard Content-Type headers
+  fastify.addContentTypeParser('*', (request, payload, done) => {
+    let data = '';
+    payload.on('data', (chunk) => {
+      data += chunk;
+    });
+    payload.on('end', () => {
+      if (!data || !data.trim()) {
+        done(null, {});
+        return;
+      }
+      try {
+        done(null, JSON.parse(data));
+      } catch {
+        done(null, data);
+      }
+    });
   });
 
   // Setup OpenAPI / Swagger specification
@@ -118,6 +147,40 @@ export async function buildApp() {
   await fastify.register(lessonRoutes, { prefix: '/api/v1/lessons' });
   await fastify.register(lessonRoutes, { prefix: '/api/v1/progress' });
   await fastify.register(orderRoutes, { prefix: '/api/v1/orders' });
+
+  // Serve uploaded images (e.g. avatars) under /api/v1/images/*
+  fastify.get('/api/v1/images/*', async (request, reply) => {
+    const rawPath = (request.params as any)['*'] || '';
+    const cleanFilename = path.basename(rawPath);
+    if (!cleanFilename) {
+      return reply.status(404).send({ error: 'Image not found' });
+    }
+
+    const candidatePaths = [
+      path.resolve(process.cwd(), 'uploads/avatars', cleanFilename),
+      path.resolve(process.cwd(), 'uploads', cleanFilename),
+      path.resolve(process.cwd(), 'public/images', cleanFilename),
+      path.resolve(process.cwd(), '../../apps/web/public/images', cleanFilename),
+    ];
+
+    for (const p of candidatePaths) {
+      if (fs.existsSync(p)) {
+        const ext = path.extname(cleanFilename).toLowerCase();
+        const mimeMap: Record<string, string> = {
+          '.jpg': 'image/jpeg',
+          '.jpeg': 'image/jpeg',
+          '.png': 'image/png',
+          '.webp': 'image/webp',
+          '.gif': 'image/gif',
+          '.svg': 'image/svg+xml',
+        };
+        reply.type(mimeMap[ext] || 'image/jpeg');
+        return fs.createReadStream(p);
+      }
+    }
+
+    return reply.status(404).send({ error: 'Image not found' });
+  });
 
   fastify.get('/openapi.json', async (request, reply) => {
     try {

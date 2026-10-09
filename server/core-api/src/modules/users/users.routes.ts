@@ -1,4 +1,6 @@
-import { FastifyInstance, FastifyPluginAsync } from 'fastify';
+import fs from 'fs';
+import path from 'path';
+import { FastifyInstance, FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import { prisma } from '../../database/index.js';
 import { authenticate, requireRoles } from '../../middleware/auth.js';
 
@@ -62,6 +64,122 @@ export const userRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
       });
       return { user: updated };
     }
+  );
+
+  const handleAvatarUpload = async (request: FastifyRequest, reply: FastifyReply) => {
+    const userId = request.authUser!.id;
+    const body = (request.body as any) || {};
+
+    let buffer: Buffer | null = null;
+    let filename = `avatar_${userId}_${Date.now()}.jpg`;
+
+    // 1. Check if multipart file buffer is provided
+    const rawFile = body.avatar || body.file;
+    if (Buffer.isBuffer(rawFile)) {
+      buffer = rawFile;
+    } else if (rawFile && typeof rawFile === 'object' && rawFile.data && Array.isArray(rawFile.data)) {
+      buffer = Buffer.from(rawFile.data);
+    } else if (typeof rawFile === 'string') {
+      if (rawFile.startsWith('data:image/')) {
+        const matches = rawFile.match(/^data:image\/([a-zA-Z0-9]+);base64,(.+)$/);
+        if (matches) {
+          const ext = matches[1] === 'jpeg' ? 'jpg' : matches[1];
+          filename = `avatar_${userId}_${Date.now()}.${ext}`;
+          buffer = Buffer.from(matches[2], 'base64');
+        }
+      } else if (rawFile.startsWith('http://') || rawFile.startsWith('https://')) {
+        const updated = await prisma.user.update({
+          where: { id: userId },
+          data: { avatar: rawFile },
+        });
+        return reply.send({
+          success: true,
+          avatar: rawFile,
+          avatarUrl: rawFile,
+          avatar_url: rawFile,
+          user: updated,
+        });
+      }
+    }
+
+    if (buffer) {
+      const uploadDir = path.resolve(process.cwd(), 'uploads/avatars');
+      await fs.promises.mkdir(uploadDir, { recursive: true });
+      const filePath = path.join(uploadDir, filename);
+      await fs.promises.writeFile(filePath, buffer);
+
+      const avatarPath = `/api/v1/images/${filename}`;
+      const updated = await prisma.user.update({
+        where: { id: userId },
+        data: { avatar: avatarPath },
+      });
+
+      return reply.send({
+        success: true,
+        avatar: avatarPath,
+        avatarUrl: avatarPath,
+        avatar_url: avatarPath,
+        url: avatarPath,
+        user: updated,
+      });
+    }
+
+    // If only name or other fields passed via POST
+    if (body.name || body.avatar) {
+      const updated = await prisma.user.update({
+        where: { id: userId },
+        data: {
+          ...(body.name && { name: body.name }),
+          ...(body.avatar && { avatar: body.avatar }),
+        },
+      });
+      return reply.send({
+        success: true,
+        avatar: updated.avatar,
+        avatarUrl: updated.avatar,
+        avatar_url: updated.avatar,
+        user: updated,
+      });
+    }
+
+    return reply.status(400).send({ error: 'No image file or avatar data provided' });
+  };
+
+  // Upload user avatar / Update profile via POST
+  fastify.post(
+    '/me',
+    {
+      preHandler: [authenticate],
+      schema: {
+        tags: ['Users'],
+        summary: 'Upload user avatar or update profile info',
+      },
+    },
+    handleAvatarUpload
+  );
+
+  fastify.post(
+    '/me/avatar',
+    {
+      preHandler: [authenticate],
+      schema: {
+        tags: ['Users'],
+        summary: 'Upload user avatar image',
+      },
+    },
+    handleAvatarUpload
+  );
+
+  fastify.post(
+    '/avatar',
+    {
+      preHandler: [authenticate],
+      schema: {
+        tags: ['Users'],
+        summary: 'Upload user avatar image',
+      },
+    },
+    handleAvatarUpload
   );
 
   // Admin List Users

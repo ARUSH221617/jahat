@@ -648,18 +648,7 @@ export const courseRoutes = async (fastify) => {
         return { userRoadmap: result, progress: result };
     });
     // POST /:courseId/roadmap (Batch save/update roadmap)
-    fastify.post('/:courseId/roadmap', {
-        preHandler: [requireRoles('ADMIN', 'SUPER_WRITER')],
-        schema: {
-            tags: ['Roadmap'],
-            summary: 'Batch save or update course roadmap & nodes',
-            params: {
-                type: 'object',
-                required: ['courseId'],
-                properties: { courseId: { type: 'string' } },
-            },
-        },
-    }, async (request, reply) => {
+    const handleSaveRoadmap = async (request, reply) => {
         const { courseId } = request.params;
         const body = request.body;
         const course = await prisma.course.findUnique({
@@ -667,6 +656,18 @@ export const courseRoutes = async (fastify) => {
         });
         if (!course) {
             return reply.status(404).send({ error: 'Course not found' });
+        }
+        if (Array.isArray(body.nodes)) {
+            const { detectGraphCycles } = await import('../roadmaps/roadmap_builder.service.js');
+            const cycleCheck = detectGraphCycles(body.nodes);
+            if (cycleCheck.hasCycle) {
+                return reply.status(400).send({
+                    success: false,
+                    error: 'CYCLIC_DEPENDENCY_DETECTED',
+                    message: 'وابستگی چرخشی در نقشه راه شناسایی شد',
+                    cycle: cycleCheck.cycleNodes,
+                });
+            }
         }
         const roadmap = await prisma.roadmap.upsert({
             where: { courseId },
@@ -704,6 +705,7 @@ export const courseRoutes = async (fastify) => {
                         isRequired: n.isRequired ?? true,
                         unlockType: n.unlockType ?? 'PREVIOUS_COMPLETED',
                         unlockScore: n.unlockScore,
+                        requiredNodeId: n.requiredNodeId || null,
                         chapterId: n.chapterId,
                         lessonId: n.lessonId,
                         examId: n.examId,
@@ -717,7 +719,31 @@ export const courseRoutes = async (fastify) => {
             include: { nodes: { orderBy: { order: 'asc' } } },
         });
         return { course, roadmap: updated };
-    });
+    };
+    fastify.post('/:courseId/roadmap', {
+        preHandler: [requireRoles('ADMIN', 'SUPER_WRITER')],
+        schema: {
+            tags: ['Roadmap'],
+            summary: 'Batch save or update course roadmap & nodes',
+            params: {
+                type: 'object',
+                required: ['courseId'],
+                properties: { courseId: { type: 'string' } },
+            },
+        },
+    }, handleSaveRoadmap);
+    fastify.put('/:courseId/roadmap', {
+        preHandler: [requireRoles('ADMIN', 'SUPER_WRITER')],
+        schema: {
+            tags: ['Roadmap'],
+            summary: 'Update course roadmap with cycle validation',
+            params: {
+                type: 'object',
+                required: ['courseId'],
+                properties: { courseId: { type: 'string' } },
+            },
+        },
+    }, handleSaveRoadmap);
     // POST /:courseId/roadmap/auto-generate
     fastify.post('/:courseId/roadmap/auto-generate', {
         preHandler: [requireRoles('ADMIN', 'SUPER_WRITER')],

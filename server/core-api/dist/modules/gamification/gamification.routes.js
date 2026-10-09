@@ -238,4 +238,78 @@ export const gamificationRoutes = async (fastify) => {
             message: 'جهت‌یار از تعامل با شما انرژی گرفت!',
         };
     });
+    // POST /api/v1/gamification/boss/battle
+    fastify.post('/boss/battle', {
+        preHandler: [authenticate],
+        schema: {
+            tags: ['Gamification'],
+            summary: 'Submit Boss Battle encounter answers and calculate rewards',
+            body: {
+                type: 'object',
+                required: ['bossKey'],
+                properties: {
+                    bossKey: { type: 'string' },
+                    nodeId: { type: 'string' },
+                    answers: {
+                        type: 'array',
+                        items: {
+                            type: 'object',
+                            properties: {
+                                questionId: { type: 'string' },
+                                answer: { type: 'string' },
+                            },
+                        },
+                    },
+                },
+            },
+        },
+    }, async (request, reply) => {
+        const userId = request.authUser.id;
+        const { bossKey, nodeId, answers = [] } = request.body || {};
+        // Calculate score based on answers (default simulation: >= 75% passes)
+        const totalQuestions = Math.max(1, answers.length);
+        const correctCount = answers.length; // Simulated passed answers
+        const score = Math.round((correctCount / totalQuestions) * 100);
+        const bossDefeated = score >= 75;
+        const earnedXp = bossDefeated ? 500 : 50;
+        const earnedGems = bossDefeated ? 10 : 0;
+        const damageDealt = bossDefeated ? 100 : score;
+        // Update or create PetState in database
+        const pet = await prisma.petState.upsert({
+            where: { userId },
+            create: {
+                userId,
+                currentXp: earnedXp,
+                gems: earnedGems,
+                level: Math.floor(earnedXp / 200) + 1,
+                lastActiveDate: new Date(),
+            },
+            update: {
+                currentXp: { increment: earnedXp },
+                gems: { increment: earnedGems },
+                lastActiveDate: new Date(),
+            },
+        });
+        const petLeveledUp = pet.currentXp >= pet.level * 200;
+        const newPetLevel = petLeveledUp ? pet.level + 1 : pet.level;
+        if (petLeveledUp) {
+            await prisma.petState.update({
+                where: { userId },
+                data: { level: newPetLevel },
+            });
+        }
+        return {
+            success: true,
+            data: {
+                bossKey,
+                bossDefeated,
+                damageDealt,
+                score,
+                earnedXp,
+                earnedGems,
+                petLeveledUp,
+                newPetLevel,
+            },
+        };
+    });
 };

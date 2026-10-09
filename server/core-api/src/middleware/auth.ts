@@ -55,6 +55,31 @@ export async function authenticate(request: FastifyRequest, reply: FastifyReply)
   }
 }
 
+export async function optionalAuthenticate(request: FastifyRequest) {
+  try {
+    const authHeader = request.headers.authorization;
+    let token: string | undefined;
+
+    if (authHeader && authHeader.startsWith('Bearer ')) {
+      token = authHeader.substring(7);
+    } else if (request.cookies && request.cookies.token) {
+      token = request.cookies.token;
+    }
+
+    if (!token) return;
+
+    const decoded = request.server.jwt.verify<AuthUser>(token);
+    const user = await prisma.user.findUnique({
+      where: { id: decoded.id },
+      select: { id: true, mobile: true, role: true, name: true },
+    });
+
+    if (user) {
+      request.authUser = user;
+    }
+  } catch {}
+}
+
 export function requireRoles(...allowedRoles: string[]) {
   return async (request: FastifyRequest, reply: FastifyReply) => {
     await authenticate(request, reply);
