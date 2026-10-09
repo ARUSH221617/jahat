@@ -10,11 +10,11 @@ export class ModelProviderManager {
         this.providers = [
             {
                 id: 'openai-primary',
-                name: 'OpenAI GPT-4o',
+                name: '9Router / Primary Model',
                 type: 'openai',
-                apiKey: process.env.OPENAI_API_KEY || '',
-                baseURL: process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1',
-                model: process.env.OPENAI_MODEL || 'gpt-4o',
+                apiKey: process.env.OPENAI_API_KEY || process.env.NINEROUTER_KEY || '',
+                baseURL: process.env.OPENAI_BASE_URL || process.env.NINEROUTER_URL || 'http://localhost:20128/v1',
+                model: process.env.OPENAI_MODEL || 'gemini/gemini-3.5-flash-lite',
                 priority: 1,
                 enabled: true,
             },
@@ -63,17 +63,18 @@ export class ModelProviderManager {
             this.circuitBreakers.set(provider.id, breaker);
         }
     }
-    getModelInstance(provider) {
+    getModelInstance(provider, requestedModel) {
         const client = createOpenAI({
             apiKey: provider.apiKey || 'ollama',
             baseURL: provider.baseURL,
         });
-        return client(provider.model);
+        const modelName = requestedModel || provider.model;
+        return client.chat(modelName);
     }
     /**
      * Execute an AI operation with automatic fallback across configured providers
      */
-    async executeWithFallback(operation) {
+    async executeWithFallback(operation, requestedModel) {
         const sortedProviders = [...this.providers]
             .filter((p) => p.enabled)
             .sort((a, b) => a.priority - b.priority);
@@ -85,7 +86,7 @@ export class ModelProviderManager {
                 continue;
             }
             try {
-                const model = this.getModelInstance(provider);
+                const model = this.getModelInstance(provider, requestedModel);
                 const retryPolicy = retry(handleAll, {
                     maxAttempts: 2,
                     backoff: new ExponentialBackoff({ initialDelay: 500, maxDelay: 2000 }),

@@ -37,23 +37,46 @@ export class RagEngine {
   /**
    * Generate vector embedding for text
    */
-  public async generateEmbedding(text: string): Promise<number[]> {
-    const cleanText = text.replace(/\n+/g, ' ').trim();
+  public async generateEmbedding(text: any): Promise<number[]> {
+    let rawText = '';
+    if (typeof text === 'string') {
+      rawText = text;
+    } else if (Array.isArray(text)) {
+      rawText = text
+        .map((part) => {
+          if (typeof part === 'string') return part;
+          if (part && typeof part.text === 'string') return part.text;
+          return '';
+        })
+        .filter(Boolean)
+        .join(' ');
+    } else if (text && typeof text === 'object') {
+      rawText = typeof text.text === 'string' ? text.text : '';
+    } else {
+      rawText = String(text || '');
+    }
+
+    const cleanText = rawText.replace(/\n+/g, ' ').trim();
     if (!cleanText) {
       return new Array(1536).fill(0);
     }
-    const response = await this.openai.embeddings.create({
-      model: this.embeddingModel,
-      input: cleanText,
-    });
-    return response.data[0].embedding;
+    try {
+      const response = await this.openai.embeddings.create({
+        model: this.embeddingModel,
+        input: cleanText,
+      });
+      return response.data[0].embedding;
+    } catch (err: any) {
+      // Upstream provider (e.g. 9Router) does not support OpenAI embeddings; skip RAG gracefully
+      return new Array(1536).fill(0);
+    }
   }
 
   /**
    * Semantic vector search across course transcripts and knowledge chunks
    */
   public async search(
-    query: string,
+    query: any,
     options: {
       limit?: number;
       minSimilarity?: number;
@@ -63,6 +86,10 @@ export class RagEngine {
   ): Promise<KnowledgeChunk[]> {
     const { limit = 5, minSimilarity = 0.5, lessonId } = options;
     const queryVector = await this.generateEmbedding(query);
+    const isZeroVector = queryVector.every((v) => v === 0);
+    if (isZeroVector) {
+      return [];
+    }
     const vectorString = `[${queryVector.join(',')}]`;
 
     try {
