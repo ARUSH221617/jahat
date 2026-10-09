@@ -1,6 +1,16 @@
+import { db } from "@/lib/db";
 import { ChatSDKError } from "@/lib/errors";
 
 export async function checkOpenRouterLimits() {
+  try {
+    const activeProvider = await db.aIProvider.findFirst({ where: { isActive: true } });
+    if (activeProvider && !activeProvider.name.toLowerCase().includes("openrouter")) {
+      return;
+    }
+  } catch {
+    // ignore DB read error, proceed with env check
+  }
+
   const apiKey = process.env.OPENROUTER_API_KEY;
   if (!apiKey) return;
 
