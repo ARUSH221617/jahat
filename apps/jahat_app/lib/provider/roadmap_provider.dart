@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
-import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:jahat/core/app_notifier.dart';
 import 'package:jahat/models/roadmap/roadmap_model.dart';
 import 'package:jahat/services/api.dart';
 import 'package:jahat/services/database_service.dart';
@@ -39,22 +40,42 @@ class RoadmapState {
   }
 }
 
-class RoadmapNotifier extends StateNotifier<RoadmapState> {
-  final ApiService _apiService;
-  final DatabaseService _dbService;
-  final RoadmapApi? _roadmapApi;
+class RoadmapNotifier extends AppNotifier<RoadmapState> {
+  ApiService? _apiService;
+  DatabaseService? _dbService;
+  RoadmapApi? _roadmapApi;
 
-  RoadmapNotifier(
-    this._apiService, [
+  RoadmapNotifier([
+    this._apiService,
     DatabaseService? dbService,
     this._roadmapApi,
-  ]) : _dbService = dbService ?? DatabaseService(),
-       super(const RoadmapState());
+  ]) : _dbService = dbService ?? DatabaseService();
+
+  @override
+  RoadmapState build() {
+    try {
+      _apiService ??= ref.watch(apiServiceProvider);
+      _roadmapApi ??= ref.watch(roadmapApiProvider);
+    } catch (_) {}
+    _dbService ??= DatabaseService();
+    return const RoadmapState();
+  }
+
+  ApiService get apiService =>
+      _apiService ??
+      (refOrNull != null
+          ? ref.read(apiServiceProvider)
+          : ApiService.forTesting());
+
+  RoadmapApi? get roadmapApi =>
+      _roadmapApi ?? (refOrNull != null ? ref.read(roadmapApiProvider) : null);
+
+  DatabaseService get dbService => _dbService ?? DatabaseService();
 
   Future<RoadmapDao?> _getDao() async {
     try {
-      await _dbService.database;
-      return _dbService.roadmapDao;
+      await dbService.database;
+      return dbService.roadmapDao;
     } catch (e) {
       AppLogger.log.w('[RoadmapNotifier] Failed to initialize database: $e');
       return null;
@@ -91,18 +112,16 @@ class RoadmapNotifier extends StateNotifier<RoadmapState> {
 
     // 2. Fetch fresh roadmap and progress from Core API / RoadmapApi
     try {
-      final freshRoadmap = _roadmapApi != null
-          ? await _roadmapApi.getCourseRoadmap(
-              courseId,
-              useCache: !forceRefresh,
-            )
-          : await _apiService.roadmap.getCourseRoadmap(
+      final rApi = roadmapApi;
+      final freshRoadmap = rApi != null
+          ? await rApi.getCourseRoadmap(courseId, useCache: !forceRefresh)
+          : await apiService.roadmap.getCourseRoadmap(
               courseId,
               useCache: !forceRefresh,
             );
-      final freshProgress = _roadmapApi != null
-          ? await _roadmapApi.getCourseRoadmapProgress(courseId)
-          : await _apiService.roadmap.getCourseRoadmapProgress(courseId);
+      final freshProgress = rApi != null
+          ? await rApi.getCourseRoadmapProgress(courseId)
+          : await apiService.roadmap.getCourseRoadmapProgress(courseId);
 
       final activeId = _computeActiveNodeId(freshRoadmap, freshProgress);
 
@@ -297,11 +316,6 @@ class RoadmapNotifier extends StateNotifier<RoadmapState> {
   }
 }
 
-final roadmapProvider = StateNotifierProvider<RoadmapNotifier, RoadmapState>((
-  ref,
-) {
-  final apiService = ref.watch(apiServiceProvider);
-  final roadmapApi = ref.watch(roadmapApiProvider);
-  final dbService = DatabaseService();
-  return RoadmapNotifier(apiService, dbService, roadmapApi);
-});
+final roadmapProvider = NotifierProvider<RoadmapNotifier, RoadmapState>(
+  RoadmapNotifier.new,
+);

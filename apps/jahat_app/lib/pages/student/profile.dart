@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:jahat/core/app_notifier.dart';
 import 'package:intl/intl.dart';
 import 'package:jahat/provider/user_provider.dart';
 import 'package:jahat/widgets/template.dart';
@@ -39,12 +40,14 @@ class CalendarState {
 }
 
 /// A notifier for the calendar state.
-class CalendarNotifier extends StateNotifier<CalendarState> {
-  /// Creates a [CalendarNotifier].
-  CalendarNotifier()
-    : super(
-        CalendarState(focusedDay: DateTime.now(), selectedDay: DateTime.now()),
-      );
+class CalendarNotifier extends AppNotifier<CalendarState> {
+  @override
+  CalendarState build() {
+    return CalendarState(
+      focusedDay: DateTime.now(),
+      selectedDay: DateTime.now(),
+    );
+  }
 
   /// Called when a day is selected.
   void onDaySelected(DateTime selectedDay, DateTime focusedDay) {
@@ -58,8 +61,8 @@ class CalendarNotifier extends StateNotifier<CalendarState> {
 }
 
 /// A provider for the calendar notifier.
-final calendarProvider = StateNotifierProvider<CalendarNotifier, CalendarState>(
-  (ref) => CalendarNotifier(),
+final calendarProvider = NotifierProvider<CalendarNotifier, CalendarState>(
+  CalendarNotifier.new,
 );
 
 /// The main profile page for a student.
@@ -294,6 +297,7 @@ class _ProfileHeaderState extends ConsumerState<_ProfileHeader> {
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     return Container(
+      width: 300,
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
         color: colorScheme.primaryContainer,

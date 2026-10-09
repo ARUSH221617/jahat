@@ -47,9 +47,6 @@ class _SkillTreePageState extends ConsumerState<SkillTreePage> {
               : JahatColors.background,
           body: Column(
             children: [
-              // Sticky Gamification Header Bar
-              const GamificationHeader(),
-
               // Interactive Zoom & Pan Canvas Area
               Expanded(
                 child: Stack(

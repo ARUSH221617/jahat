@@ -1,26 +1,32 @@
-import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:jahat/core/app_notifier.dart';
 import 'package:jahat/models/exam/boss_battle_state.dart';
 import 'package:jahat/services/api.dart';
 import 'package:jahat/services/database_service.dart';
 
 /// State notifier managing real-time RPG Boss Battle mechanics for assessments.
-class BossBattleNotifier extends StateNotifier<BossBattleState> {
+class BossBattleNotifier extends AppNotifier<BossBattleState> {
   final String examId;
-  final ExamsApi? _examsApi;
+  ExamsApi? _examsApi;
   final DatabaseService _dbService;
 
   BossBattleNotifier({
     required this.examId,
     this._examsApi,
     DatabaseService? dbService,
-  }) : _dbService = dbService ?? DatabaseService(),
-       super(
-         const BossBattleState(
-           bossType: PredefinedBossType.mathGolem,
-           bossMaxHp: 120,
-           bossCurrentHp: 120,
-         ),
-       );
+  }) : _dbService = dbService ?? DatabaseService();
+
+  @override
+  BossBattleState build() {
+    try {
+      _examsApi ??= ref.watch(examsApiProvider);
+    } catch (_) {}
+    return const BossBattleState(
+      bossType: PredefinedBossType.mathGolem,
+      bossMaxHp: 120,
+      bossCurrentHp: 120,
+    );
+  }
 
   /// Executes student attack against the boss.
   void attack(int damage, {String? spellName}) {
@@ -44,9 +50,10 @@ class BossBattleNotifier extends StateNotifier<BossBattleState> {
 
   /// Records or submits boss battle completion to backend or queues offline.
   Future<void> completeBattle() async {
-    if (_examsApi != null) {
+    final api = _examsApi;
+    if (api != null) {
       try {
-        await _examsApi.submitExam(examId, answers: [], timeSpentSeconds: 60);
+        await api.submitExam(examId, answers: [], timeSpentSeconds: 60);
         return;
       } catch (_) {}
     }
@@ -81,15 +88,6 @@ class BossBattleNotifier extends StateNotifier<BossBattleState> {
 }
 
 final bossBattleProvider =
-    StateNotifierProvider.family<BossBattleNotifier, BossBattleState, String>((
-      ref,
-      examId,
-    ) {
-      final examsApi = ref.watch(examsApiProvider);
-      final dbService = DatabaseService();
-      return BossBattleNotifier(
-        examId: examId,
-        examsApi: examsApi,
-        dbService: dbService,
-      );
-    });
+    NotifierProvider.family<BossBattleNotifier, BossBattleState, String>(
+      (examId) => BossBattleNotifier(examId: examId),
+    );

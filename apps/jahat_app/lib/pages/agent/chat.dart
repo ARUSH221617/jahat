@@ -8,6 +8,7 @@ import 'package:flutter_highlight/themes/atom-one-dark.dart';
 import 'package:flutter_highlight/themes/atom-one-light.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:jahat/core/app_notifier.dart';
 import 'package:intl/intl.dart';
 import 'package:jahat/widgets/chat_template.dart';
 import 'package:jahat/widgets/voice_recorder_widget.dart';
@@ -190,8 +191,22 @@ class ChatState {
 }
 
 /// A notifier for the chat state.
-class ChatNotifier extends StateNotifier<ChatState> {
-  final ApiService apiService;
+class ChatNotifier extends AppNotifier<ChatState> {
+  ApiService? _apiService;
+
+  ApiService get apiService =>
+      _apiService ??
+      (refOrNull != null
+          ? ref.read(apiServiceProvider)
+          : ApiService.forTesting());
+
+  @override
+  ChatState build() {
+    try {
+      _apiService ??= ref.watch(apiServiceProvider);
+    } catch (_) {}
+    return ChatState();
+  }
 
   // AI request defaults (optional)
   static final String? _aiProvider =
@@ -213,7 +228,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
   bool _isCreatingSession = false;
 
   /// Creates a [ChatNotifier].
-  ChatNotifier(this.apiService) : super(ChatState());
+  ChatNotifier([this._apiService]);
 
   Future<void> initializeSessions() async {
     if (_sessionsInitialized) {
@@ -1014,8 +1029,8 @@ class ChatNotifier extends StateNotifier<ChatState> {
 }
 
 /// A provider for the chat notifier.
-final chatProvider = StateNotifierProvider<ChatNotifier, ChatState>(
-  (ref) => ChatNotifier(ref.watch(apiServiceProvider)),
+final chatProvider = NotifierProvider<ChatNotifier, ChatState>(
+  ChatNotifier.new,
 );
 
 /// A page that allows the user to chat with an AI.

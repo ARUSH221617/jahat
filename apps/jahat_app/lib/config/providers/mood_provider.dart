@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 import 'package:jahat/config/theme/jahat_mood.dart';
 
 /// Tracks the current active route path for mood derivation.

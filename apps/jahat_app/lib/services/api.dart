@@ -18,6 +18,8 @@ import 'package:jahat/models/agent_event.dart';
 
 import 'dart:typed_data';
 
+import 'api/api_endpoints.dart';
+
 // Export all modern API clients and endpoints
 export 'api/api_endpoints.dart';
 export 'api/core_api_client.dart';
@@ -39,6 +41,8 @@ export 'api/remedial_api.dart';
 export 'api/chat_api.dart';
 export 'api/gamification_api.dart';
 export 'api/sync_api.dart';
+export 'ai/ai_speech_service.dart';
+export '../models/ai/ai_speech_model.dart';
 
 import 'api/core_api_client.dart';
 import 'api/auth_api.dart';
@@ -86,6 +90,10 @@ final roadmapApiProvider = Provider<RoadmapApi>((ref) {
 
 final examsApiProvider = Provider<ExamsApi>((ref) {
   return ref.watch(apiServiceProvider).exam;
+});
+
+final aiApiProvider = Provider<AiApi>((ref) {
+  return ref.watch(apiServiceProvider).aiApi;
 });
 
 /// Central service facade providing access to Core API, AI Service, and legacy compatibility.
@@ -322,7 +330,9 @@ class ApiService {
     try {
       final isHealthy = await health.checkHealth();
       if (isHealthy) return true;
-    } catch (_) {}
+    } catch (e) {
+      AppLogger.log.e('[ApiService.checkHealth] HealthApi error: $e');
+    }
 
     try {
       await _fetchJson(
@@ -331,11 +341,13 @@ class ApiService {
       );
       return true;
     } on ApiException catch (e) {
+      AppLogger.log.w('[ApiService.checkHealth] Config fallback ApiException: ${e.statusCode} - ${e.message}');
       if (e.statusCode == 401 || e.statusCode == 200) {
         return true;
       }
       return false;
     } catch (e) {
+      AppLogger.log.e('[ApiService.checkHealth] Fallback check failed: $e');
       return false;
     }
   }
@@ -688,14 +700,15 @@ class ApiService {
 
   /// Uploads the user's avatar.
   Future<Map<String, dynamic>> uploadAvatar(dynamic fileSource) async {
-    try {
+    Future<FormData> makeFormData() async {
       MultipartFile multipartFile;
-
       if (fileSource is String) {
-        // If it's a string, treat as file path (mobile approach)
-        multipartFile = await MultipartFile.fromFile(fileSource);
+        final fileName = fileSource.split(RegExp(r'[\\/]')).last;
+        multipartFile = await MultipartFile.fromFile(
+          fileSource,
+          filename: fileName.isNotEmpty ? fileName : 'avatar.jpg',
+        );
       } else if (fileSource is List<int>) {
-        // If it's bytes, create multipart from bytes
         multipartFile = MultipartFile.fromBytes(
           fileSource,
           filename: 'avatar.jpg',
@@ -703,13 +716,22 @@ class ApiService {
       } else {
         throw Exception('Invalid file source type');
       }
+      return FormData.fromMap({'avatar': multipartFile});
+    }
 
-      final formData = FormData.fromMap({'avatar': multipartFile});
-
-      final response = await _dio.post(
-        endpoints['userAvatar']!,
-        data: formData,
-      );
+    try {
+      dynamic response;
+      try {
+        response = await _dio.post(
+          endpoints['userAvatar']!,
+          data: await makeFormData(),
+        );
+      } catch (_) {
+        response = await coreClient.coreDio.post(
+          ApiEndpoints.usersMe,
+          data: await makeFormData(),
+        );
+      }
       final result = _handleResponse(response);
       await _invalidateCacheEndpoint(endpoints['userAvatar']!);
       await _invalidateCacheEndpoint(endpoints['userMe']!);
@@ -1439,19 +1461,27 @@ class ApiService {
     required String filePath,
     String? language,
   }) async {
-    try {
-      final multipartFile = await MultipartFile.fromFile(
+    Future<FormData> makeFormData() async => FormData.fromMap({
+      'file': await MultipartFile.fromFile(
         filePath,
         filename: 'recording.m4a',
-      );
-      final formData = FormData.fromMap({
-        'audio': multipartFile,
-        'language': ?language,
-      });
-      final response = await _dio.post(
-        endpoints['aiAudioTranscribe']!,
-        data: formData,
-      );
+      ),
+      'language': ?language,
+    });
+
+    try {
+      dynamic response;
+      try {
+        response = await _dio.post(
+          endpoints['aiAudioTranscribe']!,
+          data: await makeFormData(),
+        );
+      } catch (_) {
+        response = await coreClient.aiDio.post(
+          ApiEndpoints.aiStt,
+          data: await makeFormData(),
+        );
+      }
       return _handleResponse(response);
     } on DioException catch (e) {
       throw ApiException.fromDioError(e, 'Failed to transcribe audio');
@@ -1460,13 +1490,15 @@ class ApiService {
 
   /// Sends a message stream to the AI text endpoint (SSE).
   Stream<AgentEvent> sendAiTextStream(
-    List<Map<String, String>> messages, {
+    List<dynamic> messages, {
     String? presetId,
     String? provider,
     String? model,
     String? sessionId,
     int? historyPage,
     int? historyLimit,
+    String? systemPrompt,
+    List<Map<String, dynamic>>? tools,
   }) async* {
     final payload = <String, dynamic>{
       'stream': true,
@@ -1491,18 +1523,38 @@ class ApiService {
     if (historyLimit != null) {
       payload['historyLimit'] = historyLimit;
     }
+    if (systemPrompt != null) {
+      payload['systemPrompt'] = systemPrompt;
+    }
+    if (tools != null) {
+      payload['tools'] = tools;
+      payload['tool_use'] = true;
+    }
 
     try {
-      final response = await _dio.post(
-        endpoints['aiConversation']!,
-        data: payload,
-        options: Options(
-          responseType: ResponseType.stream,
-          headers: {'Accept': 'text/event-stream', 'Cache-Control': 'no-cache'},
-        ),
-      );
+      dynamic rawResponse;
+      try {
+        rawResponse = await _dio.post(
+          endpoints['aiConversation']!,
+          data: payload,
+          options: Options(
+            responseType: ResponseType.stream,
+            headers: {'Accept': 'text/event-stream', 'Cache-Control': 'no-cache'},
+          ),
+        );
+      } catch (_) {
+        // Fallback to direct AI service if core API returned error or 404
+        rawResponse = await coreClient.aiDio.post(
+          ApiEndpoints.aiChatStream,
+          data: payload,
+          options: Options(
+            responseType: ResponseType.stream,
+            headers: {'Accept': 'text/event-stream', 'Cache-Control': 'no-cache'},
+          ),
+        );
+      }
 
-      final ResponseBody responseBody = response.data;
+      final ResponseBody responseBody = rawResponse.data;
       final Stream<Uint8List> stream = responseBody.stream;
 
       // Buffer to handle split chunks
@@ -1537,7 +1589,7 @@ class ApiService {
 
   /// Backwards-compatible wrapper for legacy call sites.
   Stream<AgentEvent> sendAIConversationStream(
-    List<Map<String, String>> messages, {
+    List<dynamic> messages, {
     String? presetId,
     String? provider,
     String? model,

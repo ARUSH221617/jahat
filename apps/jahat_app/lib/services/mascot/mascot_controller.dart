@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:jahat/core/app_notifier.dart';
 import 'package:jahat/services/mascot/mascot_priority.dart';
 
 class MascotControllerState {
@@ -28,13 +28,21 @@ class MascotControllerState {
   }
 }
 
-class MascotController extends StateNotifier<MascotControllerState> {
+class MascotController extends AppNotifier<MascotControllerState> {
   final List<MascotState> _queue = [];
   Timer? _autoExitTimer;
   Timer? _bubbleTimer;
 
-  MascotController()
-    : super(const MascotControllerState(currentState: MascotState.idle));
+  @override
+  MascotControllerState build() {
+    try {
+      ref.onDispose(() {
+        _autoExitTimer?.cancel();
+        _bubbleTimer?.cancel();
+      });
+    } catch (_) {}
+    return const MascotControllerState(currentState: MascotState.idle);
+  }
 
   /// Reacts to an incoming state transition following §4.4 conflict rules.
   void react(
@@ -64,6 +72,15 @@ class MascotController extends StateNotifier<MascotControllerState> {
     if (state.dockPosition != position) {
       state = state.copyWith(dockPosition: position);
     }
+  }
+
+  /// Wakes the mascot from sleeping/idle state upon "جهت بیدار" trigger.
+  void wakeUpFromVoice({String text = 'بیدارم رفیق! بگو گوش می‌دم...'}) {
+    react(
+      MascotState.greeting,
+      speechText: text,
+      autoExitDuration: const Duration(seconds: 4),
+    );
   }
 
   void speak(String text, {Duration duration = const Duration(seconds: 4)}) {
@@ -124,10 +141,8 @@ class MascotController extends StateNotifier<MascotControllerState> {
     };
   }
 
-  @override
   void dispose() {
     _autoExitTimer?.cancel();
     _bubbleTimer?.cancel();
-    super.dispose();
   }
 }

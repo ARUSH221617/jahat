@@ -5,6 +5,7 @@ import 'package:jahat/provider/user_provider.dart';
 import 'package:jahat/services/api.dart';
 import 'package:jahat/services/avatar_service.dart';
 import 'package:jahat/services/cache_service.dart';
+import 'package:jahat/services/voice/wake_word_service.dart';
 import 'package:jahat/utils/toast.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -140,41 +141,90 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     );
   }
 
+  ImageProvider? _getAvatarImageProvider(String? avatar) {
+    if (avatar == null || avatar.trim().isEmpty) return null;
+    final trimmed = avatar.trim();
+    if (!kIsWeb &&
+        (trimmed.startsWith('/') || trimmed.contains('\\')) &&
+        !trimmed.startsWith('/api')) {
+      final file = File(trimmed);
+      if (file.existsSync()) {
+        return FileImage(file);
+      }
+    }
+    final resolved =
+        AvatarService().resolveCanonicalAvatarUrl(trimmed) ?? trimmed;
+    return NetworkImage(resolved);
+  }
+
   Future<void> uploadAvatar() async {
-    // For web, we'll show both options in a dialog
-    if (kIsWeb) {
-      await showDialog(
-        context: context,
-        builder: (BuildContext context) {
-          return AlertDialog(
-            title: const Text('انتخاب تصویر آواتار'),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                ListTile(
-                  leading: const Icon(Icons.image_outlined),
-                  title: const Text('انتخاب از گالری'),
-                  onTap: () {
-                    Navigator.of(context).pop();
-                    _selectImage(ImageSource.gallery);
-                  },
-                ),
-                ListTile(
-                  leading: const Icon(Icons.camera_alt_outlined),
-                  title: const Text('گرفتن عکس جدید'),
-                  onTap: () {
-                    Navigator.of(context).pop();
-                    _selectImage(ImageSource.camera);
-                  },
-                ),
-              ],
+    final ImageSource? source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (BuildContext ctx) {
+        final isDark = Theme.of(ctx).brightness == Brightness.dark;
+        return Material(
+          color: isDark ? const Color(0xFF1E293B) : Colors.white,
+          borderRadius: BorderRadius.circular(24),
+          clipBehavior: Clip.antiAlias,
+          child: Container(
+            margin: const EdgeInsets.all(16),
+            child: SafeArea(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const SizedBox(height: 8),
+                  Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: isDark ? Colors.white24 : Colors.black12,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'انتخاب تصویر پروفایل',
+                    style: TextStyle(
+                      fontFamily: 'IRANYekan',
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  ListTile(
+                    leading: Icon(
+                      Icons.photo_library_rounded,
+                      color: Theme.of(ctx).colorScheme.primary,
+                    ),
+                    title: const Text(
+                      'انتخاب تصویر از گالری',
+                      style: TextStyle(fontFamily: 'IRANYekan'),
+                    ),
+                    onTap: () => Navigator.of(ctx).pop(ImageSource.gallery),
+                  ),
+                  ListTile(
+                    leading: Icon(
+                      Icons.camera_alt_rounded,
+                      color: Theme.of(ctx).colorScheme.primary,
+                    ),
+                    title: const Text(
+                      'گرفتن عکس با دوربین',
+                      style: TextStyle(fontFamily: 'IRANYekan'),
+                    ),
+                    onTap: () => Navigator.of(ctx).pop(ImageSource.camera),
+                  ),
+                  const SizedBox(height: 8),
+                ],
+              ),
             ),
-          );
-        },
-      );
-    } else {
-      // For mobile, we'll use the image picker's built-in dialog
-      await _selectImage(ImageSource.gallery);
+          ),
+        );
+      },
+    );
+
+    if (source != null) {
+      await _selectImage(source);
     }
   }
 
@@ -182,10 +232,12 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   Widget build(BuildContext context) {
     final userState = ref.watch(userProviderNotifier);
     final themeMode = ref.watch(themeProvider);
+    final wakeWordState = ref.watch(wakeWordProvider);
 
     final user = userState.userData;
     final userName = user?.name ?? 'نام کاربر';
     final userAvatar = user?.avatar;
+    final imageProvider = _getAvatarImageProvider(userAvatar);
 
     return Template(
       pageTitle: 'تنظیمات',
@@ -196,46 +248,144 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             const SizedBox(height: 16),
             GestureDetector(
               onTap: _isUploadingAvatar ? null : uploadAvatar,
-              child: Container(
-                padding: const EdgeInsets.all(3),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: Theme.of(context).colorScheme.primary,
-                    width: 2,
-                  ),
-                ),
-                child: userAvatar != null && userAvatar.isNotEmpty
-                    ? CircleAvatar(
-                        radius: 50,
-                        backgroundImage: userAvatar.startsWith('/')
-                            ? FileImage(File(userAvatar))
-                            : NetworkImage(userAvatar),
-                      )
-                    : CircleAvatar(
-                        radius: 50,
-                        backgroundColor: Theme.of(context).colorScheme.primary
-                            .withAlpha(26),
-                        child: Text(
-                          userName.isNotEmpty ? userName[0].toUpperCase() : 'U',
-                          style: Theme.of(context).textTheme.displaySmall!
-                              .copyWith(
-                                color: Theme.of(context).colorScheme.primary,
-                                fontWeight: FontWeight.bold,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  Container(
+                    width: 106,
+                    height: 106,
+                    padding: const EdgeInsets.all(3),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: Theme.of(context).colorScheme.primary,
+                        width: 2.5,
+                      ),
+                    ),
+                    child: ClipOval(
+                      child: imageProvider != null
+                          ? Image(
+                              image: imageProvider,
+                              width: 100,
+                              height: 100,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, _, _) => CircleAvatar(
+                                radius: 50,
+                                backgroundColor: Theme.of(context)
+                                    .colorScheme
+                                    .primary
+                                    .withAlpha(26),
+                                child: Text(
+                                  userName.isNotEmpty
+                                      ? userName[0].toUpperCase()
+                                      : 'U',
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .displaySmall!
+                                      .copyWith(
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .primary,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                ),
                               ),
+                            )
+                          : CircleAvatar(
+                              radius: 50,
+                              backgroundColor: Theme.of(context)
+                                  .colorScheme
+                                  .primary
+                                  .withAlpha(26),
+                              child: Text(
+                                userName.isNotEmpty
+                                    ? userName[0].toUpperCase()
+                                    : 'U',
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .displaySmall!
+                                    .copyWith(
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .primary,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                              ),
+                            ),
+                    ),
+                  ),
+                  if (_isUploadingAvatar)
+                    Container(
+                      width: 106,
+                      height: 106,
+                      decoration: const BoxDecoration(
+                        color: Colors.black54,
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Center(
+                        child: SizedBox(
+                          width: 32,
+                          height: 32,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 3,
+                            color: Colors.white,
+                          ),
                         ),
                       ),
+                    ),
+                  if (!_isUploadingAvatar)
+                    Positioned(
+                      bottom: 2,
+                      right: 2,
+                      child: Container(
+                        padding: const EdgeInsets.all(6),
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).colorScheme.primary,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: Theme.of(context).scaffoldBackgroundColor,
+                            width: 2,
+                          ),
+                        ),
+                        child: const Icon(
+                          Icons.camera_alt_rounded,
+                          size: 16,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 8),
+            Text(
+              'تصویر پروفایل (فرمت‌های رایج تصویر)',
+              style: TextStyle(
+                fontFamily: 'IRANYekan',
+                fontSize: 12,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 12),
             FilledButton.icon(
               onPressed: _isUploadingAvatar ? null : uploadAvatar,
-              icon: const Icon(Icons.camera_alt_outlined),
+              icon: _isUploadingAvatar
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Icon(Icons.camera_alt_rounded, size: 18),
               label: Text(
-                _isUploadingAvatar ? 'در حال آپلود...' : 'تغییر آواتار',
+                _isUploadingAvatar ? 'در حال آپلود...' : 'تغییر تصویر',
+                style: const TextStyle(fontFamily: 'IRANYekan'),
               ),
               style: FilledButton.styleFrom(
                 backgroundColor: Theme.of(context).colorScheme.primary,
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
               ),
             ),
             const SizedBox(height: 16),
@@ -250,6 +400,29 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 },
               ),
             ),
+            if (!kIsWeb && !Platform.isWindows) ...[
+              const Divider(),
+              ListTile(
+                leading: Icon(
+                  Icons.mic_rounded,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+                title: const Text(
+                  'فرمان صوتی «جهت بیدار»',
+                  style: TextStyle(fontFamily: 'IRANYekan', fontWeight: FontWeight.bold),
+                ),
+                subtitle: const Text(
+                  'شنیدن فرمان و بیدار شدن پت همراه در پس‌زمینه',
+                  style: TextStyle(fontFamily: 'IRANYekan', fontSize: 12),
+                ),
+                trailing: Switch(
+                  value: wakeWordState.isEnabled,
+                  onChanged: (value) async {
+                    await ref.read(wakeWordProvider.notifier).setEnabled(value);
+                  },
+                ),
+              ),
+            ],
             const SizedBox(height: 16),
             FilledButton.icon(
               onPressed: () {

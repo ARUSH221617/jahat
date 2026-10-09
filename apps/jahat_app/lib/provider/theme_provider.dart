@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
-import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:jahat/core/app_notifier.dart';
 
-final themeProvider = StateNotifierProvider<ThemeNotifier, ThemeMode>((ref) {
-  return ThemeNotifier();
-});
+final themeProvider = NotifierProvider<ThemeNotifier, ThemeMode>(
+  ThemeNotifier.new,
+);
 
-class ThemeNotifier extends StateNotifier<ThemeMode> {
-  ThemeNotifier() : super(ThemeMode.light);
+class ThemeNotifier extends AppNotifier<ThemeMode> {
+  @override
+  ThemeMode build() => ThemeMode.light;
 
   void toggleTheme(bool isDarkMode) {
     state = isDarkMode ? ThemeMode.dark : ThemeMode.light;

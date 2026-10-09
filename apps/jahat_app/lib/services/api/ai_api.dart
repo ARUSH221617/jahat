@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:jahat/models/ai/ai_speech_model.dart';
 import 'package:jahat/models/ai/remedial_model.dart';
 
 import 'api_endpoints.dart';
@@ -117,6 +119,38 @@ class AiApi {
         ? data['data'] as Map<String, dynamic>
         : data;
     return ExamDiagnosticReport.fromJson(reportData);
+  }
+
+  /// Synthesizes text into speech audio bytes (TTS).
+  // ponytail: returns audio bytes, upgrade to stream chunks when streaming playback required
+  Future<Uint8List> synthesizeSpeech(TtsRequest request) async {
+    final response = await _client.aiDio.post<List<int>>(
+      ApiEndpoints.aiTts,
+      data: request.toJson(),
+      options: Options(responseType: ResponseType.bytes),
+    );
+    return Uint8List.fromList(response.data ?? const []);
+  }
+
+  /// Transcribes audio file into text using Speech-To-Text (STT).
+  // ponytail: file multipart upload, upgrade to live websocket stream when real-time dictation needed
+  Future<SttResult> transcribeAudio({
+    required String filePath,
+    SttOptions options = const SttOptions(),
+  }) async {
+    final formData = FormData.fromMap({
+      'file': await MultipartFile.fromFile(filePath),
+      ...options.toJson(),
+    });
+    final response = await _client.post(
+      ApiEndpoints.aiStt,
+      data: formData,
+      isAiService: true,
+    );
+    final data = response is Map<String, dynamic>
+        ? response
+        : <String, dynamic>{};
+    return SttResult.fromJson(data);
   }
 
   /// Checks AI service health and readiness.

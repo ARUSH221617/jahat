@@ -520,7 +520,7 @@ void main() {
           ProviderScope(
             overrides: [
               gamificationProvider.overrideWith(
-                (ref) => _MockGamificationNotifier(),
+                () => _MockGamificationNotifier(),
               ),
             ],
             child: const MaterialApp(
@@ -565,8 +565,9 @@ void main() {
 }
 
 class _MockGamificationNotifier extends GamificationNotifier {
-  _MockGamificationNotifier() : super() {
-    state = const GamificationSummary(
+  @override
+  GamificationSummary build() {
+    return const GamificationSummary(
       totalXp: 480,
       streakDays: 7,
       gems: 25,

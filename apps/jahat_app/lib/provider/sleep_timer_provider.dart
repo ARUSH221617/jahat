@@ -1,14 +1,15 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:jahat/core/app_notifier.dart';
 
 /// A notifier that manages a sleep timer.
-class SleepTimerNotifier extends StateNotifier<Duration?> {
-  /// Creates a [SleepTimerNotifier].
-  SleepTimerNotifier() : super(null);
-
+class SleepTimerNotifier extends AppNotifier<Duration?> {
   Timer? _timer;
+
+  @override
+  Duration? build() => null;
 
   /// Sets a sleep timer for the given [duration].
   void setSleepTimer(Duration duration) {
@@ -28,6 +29,6 @@ class SleepTimerNotifier extends StateNotifier<Duration?> {
 }
 
 /// A provider for the [SleepTimerNotifier].
-final sleepTimerProvider = StateNotifierProvider<SleepTimerNotifier, Duration?>(
-  (ref) => SleepTimerNotifier(),
+final sleepTimerProvider = NotifierProvider<SleepTimerNotifier, Duration?>(
+  SleepTimerNotifier.new,
 );

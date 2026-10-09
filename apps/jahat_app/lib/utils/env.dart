@@ -9,6 +9,16 @@ class Env {
     'API_PREFIX': 'api',
     'CURRENT_API_VERSION': 'v1',
     'MAIN_SITE_URL': 'http://localhost:3000',
+    'NINEROUTER_URL': 'http://localhost:20128',
+    'NINEROUTER_KEY': 'sk-1e5f899500787b96-r3f86l-563c4cd4',
+    'TTS_PROVIDER': '9router',
+    'TTS_API_URL': 'http://localhost:20128/v1/audio/speech',
+    'TTS_API_KEY': 'sk-1e5f899500787b96-r3f86l-563c4cd4',
+    'TTS_MODEL': 'edge-tts/fa-IR-DilaraNeural',
+    'STT_PROVIDER': '9router',
+    'STT_API_URL': 'http://localhost:20128/v1/audio/transcriptions',
+    'STT_API_KEY': 'sk-1e5f899500787b96-r3f86l-563c4cd4',
+    'STT_MODEL': 'gemini/gemini-2.5-flash-lite',
   };
 
   /// Returns the value of the environment variable with the given [key].

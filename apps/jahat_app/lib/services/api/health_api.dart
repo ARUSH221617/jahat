@@ -1,3 +1,4 @@
+import '../logger/logger.dart';
 import 'api_endpoints.dart';
 import 'core_api_client.dart';
 
@@ -10,7 +11,8 @@ class HealthApi {
     try {
       final res = await _client.get(ApiEndpoints.health);
       return res != null;
-    } catch (_) {
+    } catch (e) {
+      AppLogger.log.e('[HealthApi.checkHealth] Health check to ${ApiEndpoints.health} failed: $e');
       return false;
     }
   }

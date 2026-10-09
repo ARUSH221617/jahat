@@ -1,19 +1,23 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:audio_waveforms/audio_waveforms.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:record/record.dart';
 
 class VoiceRecorderWidget extends StatefulWidget {
   final Function(String path) onRecordingComplete;
   final VoidCallback onCancel;
   final VoidCallback? onAdd;
+  final String? attachedFileName;
+  final VoidCallback? onRemoveAttachment;
 
   const VoiceRecorderWidget({
     super.key,
     required this.onRecordingComplete,
     required this.onCancel,
     this.onAdd,
+    this.attachedFileName,
+    this.onRemoveAttachment,
   });
 
   @override
@@ -21,7 +25,10 @@ class VoiceRecorderWidget extends StatefulWidget {
 }
 
 class _VoiceRecorderWidgetState extends State<VoiceRecorderWidget> {
-  late final RecorderController recorderController;
+  final AudioRecorder _audioRecorder = AudioRecorder();
+  StreamSubscription<Amplitude>? _amplitudeSubscription;
+  final List<double> _amplitudes = List.filled(32, 0.1, growable: true);
+
   bool isRecording = false;
   Duration duration = Duration.zero;
   Timer? _timer;
@@ -29,13 +36,7 @@ class _VoiceRecorderWidgetState extends State<VoiceRecorderWidget> {
   @override
   void initState() {
     super.initState();
-    _initialiseControllers();
-    // Auto start recording when widget is shown
     _startRecording();
-  }
-
-  void _initialiseControllers() {
-    recorderController = RecorderController();
   }
 
   void _startTimer() {
@@ -49,9 +50,23 @@ class _VoiceRecorderWidgetState extends State<VoiceRecorderWidget> {
     });
   }
 
+  void _startAmplitudeTracking() {
+    _amplitudeSubscription?.cancel();
+    _amplitudeSubscription = _audioRecorder
+        .onAmplitudeChanged(const Duration(milliseconds: 80))
+        .listen((amp) {
+          if (!mounted) return;
+          final normalized = ((amp.current + 60) / 60).clamp(0.08, 1.0);
+          setState(() {
+            _amplitudes.removeAt(0);
+            _amplitudes.add(normalized);
+          });
+        });
+  }
+
   Future<void> _startRecording() async {
     try {
-      final hasPermission = await recorderController.checkPermission();
+      final hasPermission = await _audioRecorder.hasPermission();
       if (!mounted) return;
 
       if (hasPermission) {
@@ -60,17 +75,17 @@ class _VoiceRecorderWidgetState extends State<VoiceRecorderWidget> {
         final path =
             '${directory.path}/recording_${DateTime.now().millisecondsSinceEpoch}.m4a';
 
-        await recorderController.record(
-          path: path,
-          recorderSettings: const RecorderSettings(
-            androidEncoderSettings: AndroidEncoderSettings(
-              androidEncoder: AndroidEncoder.aacLc,
-            ),
-            iosEncoderSettings: IosEncoderSetting(
-              iosEncoder: IosEncoder.kAudioFormatMPEG4AAC,
-            ),
+        // Brief delay ensuring OS audio endpoint has cleanly detached from prior recognizer
+        await Future.delayed(const Duration(milliseconds: 120));
+        if (!mounted) return;
+
+        await _audioRecorder.start(
+          const RecordConfig(
+            encoder: AudioEncoder.aacLc,
+            bitRate: 128000,
             sampleRate: 44100,
           ),
+          path: path,
         );
 
         if (mounted) {
@@ -78,21 +93,23 @@ class _VoiceRecorderWidgetState extends State<VoiceRecorderWidget> {
             isRecording = true;
           });
           _startTimer();
+          _startAmplitudeTracking();
         }
       } else {
-        _showSnackBar('Microphone permission denied.');
+        _showSnackBar('دسترسی به میکروفون داده نشد.');
         widget.onCancel();
       }
     } catch (e) {
-      debugPrint("Error starting recording: $e");
-      _showSnackBar('Failed to start recording.');
+      debugPrint('Error starting recording: $e');
+      _showSnackBar('خطا در شروع ضبط صدا.');
       if (mounted) widget.onCancel();
     }
   }
 
   Future<void> _stopRecording() async {
     try {
-      final path = await recorderController.stop();
+      final path = await _audioRecorder.stop();
+      _amplitudeSubscription?.cancel();
       if (!mounted) return;
 
       _timer?.cancel();
@@ -102,33 +119,33 @@ class _VoiceRecorderWidgetState extends State<VoiceRecorderWidget> {
       if (path != null) {
         widget.onRecordingComplete(path);
       } else {
-        // Fallback or error
-        _showSnackBar('No audio captured.');
+        _showSnackBar('صدایی ضبط نشد.');
         widget.onCancel();
       }
     } catch (e) {
-      debugPrint("Error stopping recording: $e");
-      _showSnackBar('Failed to stop recording.');
+      debugPrint('Error stopping recording: $e');
+      _showSnackBar('خطا در توقف ضبط صدا.');
       if (mounted) widget.onCancel();
     }
   }
 
   Future<void> _cancelRecording() async {
+    _amplitudeSubscription?.cancel();
+    _timer?.cancel();
+    duration = Duration.zero;
+    if (mounted) widget.onCancel();
     try {
-      await recorderController.stop(); // Stop but don't use path
+      await _audioRecorder.stop();
     } catch (e) {
-      debugPrint("Error cancelling recording: $e");
-    } finally {
-      _timer?.cancel();
-      duration = Duration.zero;
-      if (mounted) widget.onCancel();
+      debugPrint('Error cancelling recording: $e');
     }
   }
 
   @override
   void dispose() {
     _timer?.cancel();
-    recorderController.dispose();
+    _amplitudeSubscription?.cancel();
+    _audioRecorder.dispose();
     super.dispose();
   }
 
@@ -149,6 +166,56 @@ class _VoiceRecorderWidgetState extends State<VoiceRecorderWidget> {
             ),
             onPressed: widget.onAdd,
           ),
+          if (widget.attachedFileName != null) ...[
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3),
+                  width: 1,
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.attach_file_rounded,
+                    size: 13,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                  const SizedBox(width: 4),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 55),
+                    child: Text(
+                      widget.attachedFileName!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontFamily: 'IRANYekan',
+                        color: Theme.of(context).colorScheme.primary,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                  if (widget.onRemoveAttachment != null) ...[
+                    const SizedBox(width: 4),
+                    GestureDetector(
+                      onTap: widget.onRemoveAttachment,
+                      child: Icon(
+                        Icons.close_rounded,
+                        size: 12,
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(width: 6),
+          ],
           const SizedBox(width: 8),
           Text(
             _formatDuration(duration),
@@ -159,14 +226,13 @@ class _VoiceRecorderWidgetState extends State<VoiceRecorderWidget> {
           ),
           const SizedBox(width: 12),
           Expanded(
-            child: AudioWaveforms(
-              enableGesture: false,
-              size: Size(double.infinity, 30),
-              recorderController: recorderController,
-              waveStyle: WaveStyle(
-                waveColor: Theme.of(context).colorScheme.primary,
-                extendWaveform: true,
-                showMiddleLine: false,
+            child: SizedBox(
+              height: 30,
+              child: CustomPaint(
+                painter: _LiveWaveformPainter(
+                  amplitudes: _amplitudes,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
               ),
             ),
           ),
@@ -191,10 +257,10 @@ class _VoiceRecorderWidgetState extends State<VoiceRecorderWidget> {
   }
 
   String _formatDuration(Duration duration) {
-    String twoDigits(int n) => n.toString().padLeft(2, "0");
+    String twoDigits(int n) => n.toString().padLeft(2, '0');
     String twoDigitMinutes = twoDigits(duration.inMinutes.remainder(60));
     String twoDigitSeconds = twoDigits(duration.inSeconds.remainder(60));
-    return "$twoDigitMinutes:$twoDigitSeconds";
+    return '$twoDigitMinutes:$twoDigitSeconds';
   }
 
   void _showSnackBar(String message) {
@@ -207,4 +273,40 @@ class _VoiceRecorderWidgetState extends State<VoiceRecorderWidget> {
       ),
     );
   }
+}
+
+class _LiveWaveformPainter extends CustomPainter {
+  final List<double> amplitudes;
+  final Color color;
+
+  _LiveWaveformPainter({required this.amplitudes, required this.color});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (amplitudes.isEmpty) return;
+
+    final barCount = amplitudes.length;
+    const spacing = 2.0;
+    final totalSpacing = (barCount - 1) * spacing;
+    final barWidth = ((size.width - totalSpacing) / barCount).clamp(2.0, 6.0);
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.fill;
+
+    for (int i = 0; i < barCount; i++) {
+      final amp = amplitudes[i].clamp(0.08, 1.0);
+      final barHeight = (size.height * amp).clamp(3.0, size.height);
+      final x = i * (barWidth + spacing);
+      final y = (size.height - barHeight) / 2;
+
+      final rect = RRect.fromRectAndRadius(
+        Rect.fromLTWH(x, y, barWidth, barHeight),
+        const Radius.circular(2.0),
+      );
+      canvas.drawRRect(rect, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _LiveWaveformPainter oldDelegate) => true;
 }

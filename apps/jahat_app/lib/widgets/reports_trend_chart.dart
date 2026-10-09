@@ -100,7 +100,7 @@ class ReportsTrendChart extends StatelessWidget {
                       }
 
                       return SideTitleWidget(
-                        axisSide: meta.axisSide,
+                        meta: meta,
                         space: 8,
                         child: Text(
                           formatJalaliBucketLabel(dates[idx]),

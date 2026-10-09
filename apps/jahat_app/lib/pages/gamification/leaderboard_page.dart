@@ -76,9 +76,6 @@ class _LeaderboardPageState extends ConsumerState<LeaderboardPage>
               : JahatColors.background,
           body: Column(
             children: [
-              // Sticky Gamification Header
-              const GamificationHeader(),
-
               // Tab Bar
               Container(
                 color: isDark ? JahatColors.cardDark : JahatColors.card,

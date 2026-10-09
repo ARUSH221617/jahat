@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
-import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:jahat/core/app_notifier.dart';
 import 'package:jahat/services/api.dart';
 import 'package:jahat/services/database_service.dart';
 import 'package:jahat/services/sync/offline_sync_service.dart';
@@ -56,17 +57,34 @@ class SyncState {
       'SyncState(isSyncing: $isSyncing, lastSyncTime: $lastSyncTime, pendingCount: $pendingCount, lastReport: $lastReport, error: $error)';
 }
 
-class SyncNotifier extends StateNotifier<SyncState> {
-  final OfflineSyncService _syncService;
+class SyncNotifier extends AppNotifier<SyncState> {
+  OfflineSyncService? _syncService;
 
-  SyncNotifier(this._syncService) : super(const SyncState()) {
+  SyncNotifier([this._syncService]);
+
+  @override
+  SyncState build() {
+    try {
+      _syncService ??= ref.watch(offlineSyncServiceProvider);
+    } catch (_) {}
     refreshPendingCount();
+    return const SyncState();
+  }
+
+  OfflineSyncService get syncService {
+    if (_syncService != null) return _syncService!;
+    final r = refOrNull;
+    if (r != null) return r.read(offlineSyncServiceProvider);
+    return OfflineSyncService(
+      apiService: ApiService.forTesting(),
+      dbService: DatabaseService(),
+    );
   }
 
   /// Updates current count of unsynced items across all local offline databases.
   Future<void> refreshPendingCount() async {
     try {
-      final count = await _syncService.getPendingCount();
+      final count = await syncService.getPendingCount();
       state = state.copyWith(pendingCount: count);
     } catch (_) {}
   }
@@ -77,8 +95,8 @@ class SyncNotifier extends StateNotifier<SyncState> {
 
     state = state.copyWith(isSyncing: true, error: null);
     try {
-      final report = await _syncService.syncAll();
-      final remainingPending = await _syncService.getPendingCount();
+      final report = await syncService.syncAll();
+      final remainingPending = await syncService.getPendingCount();
 
       state = state.copyWith(
         isSyncing: false,
@@ -108,7 +126,6 @@ final offlineSyncServiceProvider = Provider<OfflineSyncService>((ref) {
   );
 });
 
-final syncProvider = StateNotifierProvider<SyncNotifier, SyncState>((ref) {
-  final syncService = ref.watch(offlineSyncServiceProvider);
-  return SyncNotifier(syncService);
-});
+final syncProvider = NotifierProvider<SyncNotifier, SyncState>(
+  SyncNotifier.new,
+);

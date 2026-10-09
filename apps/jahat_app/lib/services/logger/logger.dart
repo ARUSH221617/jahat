@@ -145,15 +145,14 @@ class AppLogger {
   }
 }
 
-class AppLoggerProviderObserver extends ProviderObserver {
+base class AppLoggerProviderObserver extends ProviderObserver {
   const AppLoggerProviderObserver();
 
   @override
   void providerDidFail(
-    ProviderBase<Object?> provider,
+    ProviderObserverContext context,
     Object error,
     StackTrace stackTrace,
-    ProviderContainer container,
   ) {
     AppLogger.reportError(error, stackTrace);
   }

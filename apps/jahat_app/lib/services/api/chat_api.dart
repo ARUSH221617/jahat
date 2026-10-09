@@ -33,6 +33,30 @@ class ChatApi {
         .toList();
   }
 
+  /// Creates a new chat room.
+  Future<ChatRoom> createRoom({
+    required String title,
+    String type = 'DIRECT',
+    String? subtitle,
+    String? avatarUrl,
+  }) async {
+    final response = await _client.post(
+      ApiEndpoints.chatRooms,
+      data: {
+        'title': title,
+        'type': type,
+        'subtitle': ?subtitle,
+        'avatarUrl': ?avatarUrl,
+      },
+    );
+    final data = response is Map && response['room'] is Map
+        ? response['room']
+        : (response is Map && response['data'] is Map
+              ? response['data']
+              : response);
+    return ChatRoom.fromJson(Map<String, dynamic>.from(data as Map));
+  }
+
   /// Gets chronological message history for a specific chat room.
   Future<List<ChatMessage>> getMessages(
     String roomId, {

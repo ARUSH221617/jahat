@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
+import 'package:jahat/pages/agent/pet_voice_overlay_page.dart';
 import 'package:jahat/pages/agent/voice_chat.dart';
 import 'package:jahat/pages/ai/remedial_dashboard_page.dart';
 import 'package:jahat/pages/chat/chat_list_page.dart';
@@ -288,6 +289,20 @@ List<GoRoute> get routes => [
     path: '/voice-chat',
     name: 'voice-chat',
     pageBuilder: (context, state) => _buildPage(const VoiceChatPage()),
+  ),
+
+  // Pet Voice Overlay (Triggered when app is closed / in background)
+  GoRoute(
+    path: '/voice-overlay',
+    name: 'voice-overlay',
+    pageBuilder: (context, state) => CustomTransitionPage(
+      opaque: false,
+      barrierColor: Colors.transparent,
+      child: const PetVoiceOverlayPage(),
+      transitionsBuilder: (context, animation, secondaryAnimation, child) {
+        return FadeTransition(opacity: animation, child: child);
+      },
+    ),
   ),
 
   // Exams & Boss Battle Arena

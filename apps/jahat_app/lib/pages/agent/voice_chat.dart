@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:jahat/core/app_notifier.dart';
+import 'package:jahat/services/voice/wake_word_service.dart';
 
 import 'dart:async';
 import 'dart:math';
@@ -102,12 +104,21 @@ class VoiceChatState {
 }
 
 /// A notifier for the voice chat state.
-class VoiceChatNotifier extends StateNotifier<VoiceChatState> {
+class VoiceChatNotifier extends AppNotifier<VoiceChatState> {
   Timer? _audioLevelTimer;
 
   /// Creates a [VoiceChatNotifier].
-  VoiceChatNotifier() : super(VoiceChatState()) {
+  VoiceChatNotifier();
+
+  @override
+  VoiceChatState build() {
+    try {
+      ref.onDispose(() {
+        _audioLevelTimer?.cancel();
+      });
+    } catch (_) {}
     _simulateConnection();
+    return VoiceChatState();
   }
 
   void _simulateConnection() async {
@@ -162,18 +173,15 @@ class VoiceChatNotifier extends StateNotifier<VoiceChatState> {
     _simulateConnection();
   }
 
-  @override
   void dispose() {
     _audioLevelTimer?.cancel();
-    super.dispose();
   }
 }
 
 /// A provider for the voice chat notifier.
-final voiceChatProvider =
-    StateNotifierProvider<VoiceChatNotifier, VoiceChatState>(
-      (ref) => VoiceChatNotifier(),
-    );
+final voiceChatProvider = NotifierProvider<VoiceChatNotifier, VoiceChatState>(
+  VoiceChatNotifier.new,
+);
 
 /// The main page for the voice chat.
 class VoiceChatPage extends ConsumerWidget {
@@ -182,6 +190,12 @@ class VoiceChatPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.listen<WakeWordState>(wakeWordProvider, (previous, next) {
+      if (next.isTriggered && !(previous?.isTriggered ?? false)) {
+        ref.read(voiceChatProvider.notifier).startListening();
+      }
+    });
+
     return const Scaffold(
       backgroundColor: _UITheme.background,
       body: SafeArea(

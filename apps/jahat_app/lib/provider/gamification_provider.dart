@@ -1,13 +1,15 @@
-import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:jahat/core/app_notifier.dart';
 import 'package:jahat/models/gamification/gamification_model.dart';
 import 'package:jahat/services/api.dart';
 import 'package:jahat/services/auth_service.dart';
 import 'package:jahat/services/database_service.dart';
 
-class GamificationNotifier extends StateNotifier<GamificationSummary> {
-  final ApiService? _apiService;
-  final DatabaseService? _dbService;
-  final GamificationApi? _gamificationApi;
+class GamificationNotifier extends AppNotifier<GamificationSummary> {
+  ApiService? _apiService;
+  DatabaseService? _dbService;
+  DatabaseService get _db => _dbService ?? DatabaseService();
+  GamificationApi? _gamificationApi;
   List<SkillTreeTopic> _skillTreeTopics =
       SkillTreeNotifier.defaultSkillTreeTopics;
 
@@ -15,8 +17,17 @@ class GamificationNotifier extends StateNotifier<GamificationSummary> {
     this._apiService,
     this._dbService,
     GamificationApi? gamificationApi,
-  ]) : _gamificationApi = gamificationApi ?? _apiService?.gamification,
-       super(const GamificationSummary());
+  ]) : _gamificationApi = gamificationApi ?? _apiService?.gamification;
+
+  @override
+  GamificationSummary build() {
+    _dbService ??= DatabaseService();
+    try {
+      _apiService ??= ref.watch(apiServiceProvider);
+      _gamificationApi ??= ref.watch(gamificationApiProvider);
+    } catch (_) {}
+    return const GamificationSummary();
+  }
 
   List<SkillTreeTopic> get skillTreeTopics => _skillTreeTopics;
 
@@ -111,7 +122,7 @@ class GamificationNotifier extends StateNotifier<GamificationSummary> {
       try {
         final userId =
             (await AuthService.getCurrentUserId())?.toString() ?? 'default';
-        await _dbService.gamificationDao.saveGamification(userId, updated);
+        await _db.gamificationDao.saveGamification(userId, updated);
       } catch (_) {}
     }
   }
@@ -130,7 +141,7 @@ class GamificationNotifier extends StateNotifier<GamificationSummary> {
       try {
         final userId =
             (await AuthService.getCurrentUserId())?.toString() ?? 'default';
-        await _dbService.gamificationDao.saveGamification(userId, updated);
+        await _db.gamificationDao.saveGamification(userId, updated);
       } catch (_) {}
     }
   }
@@ -167,7 +178,7 @@ class GamificationNotifier extends StateNotifier<GamificationSummary> {
       try {
         final userId =
             (await AuthService.getCurrentUserId())?.toString() ?? 'default';
-        await _dbService.gamificationDao.saveGamification(userId, updated);
+        await _db.gamificationDao.saveGamification(userId, updated);
       } catch (_) {}
     }
     return true;
@@ -275,10 +286,10 @@ class GamificationNotifier extends StateNotifier<GamificationSummary> {
 }
 
 /// Manages skill tree curriculum topics and node progression.
-class SkillTreeNotifier extends StateNotifier<List<SkillTreeTopic>> {
-  final GamificationNotifier? _gamificationNotifier;
-  final GamificationApi? _gamificationApi;
-  final DatabaseService? _dbService;
+class SkillTreeNotifier extends AppNotifier<List<SkillTreeTopic>> {
+  GamificationNotifier? _gamificationNotifier;
+  GamificationApi? _gamificationApi;
+  DatabaseService? _dbService;
   final String courseId;
 
   SkillTreeNotifier([
@@ -286,8 +297,17 @@ class SkillTreeNotifier extends StateNotifier<List<SkillTreeTopic>> {
     this._gamificationApi,
     this._dbService,
     this.courseId = 'c_math_10',
-  ]) : super(defaultSkillTreeTopics) {
+  ]);
+
+  @override
+  List<SkillTreeTopic> build() {
+    _dbService ??= DatabaseService();
+    try {
+      _gamificationNotifier ??= ref.watch(gamificationProvider.notifier);
+      _gamificationApi ??= ref.watch(gamificationApiProvider);
+    } catch (_) {}
     fetchSkillTree(courseId);
+    return defaultSkillTreeTopics;
   }
 
   Future<void> fetchSkillTree([String? cId]) async {
@@ -465,32 +485,13 @@ class SkillTreeNotifier extends StateNotifier<List<SkillTreeTopic>> {
 }
 
 final skillTreeProvider =
-    StateNotifierProvider.family<
-      SkillTreeNotifier,
-      List<SkillTreeTopic>,
-      String
-    >((ref, courseId) {
-      final gamification = ref.watch(gamificationProvider.notifier);
-      final gamificationApi = ref.watch(gamificationApiProvider);
-      final dbService = DatabaseService();
-      return SkillTreeNotifier(
-        gamification,
-        gamificationApi,
-        dbService,
-        courseId,
-      );
-    });
+    NotifierProvider.family<SkillTreeNotifier, List<SkillTreeTopic>, String>(
+      (courseId) => SkillTreeNotifier(null, null, null, courseId),
+    );
 
 final gamificationProvider =
-    StateNotifierProvider<GamificationNotifier, GamificationSummary>((ref) {
-      final apiService = ref.watch(apiServiceProvider);
-      final gamificationApi = ref.watch(gamificationApiProvider);
-      final dbService = DatabaseService();
-      final notifier = GamificationNotifier(
-        apiService,
-        dbService,
-        gamificationApi,
-      );
+    NotifierProvider<GamificationNotifier, GamificationSummary>(() {
+      final notifier = GamificationNotifier();
       notifier.fetchProfile();
       return notifier;
     });

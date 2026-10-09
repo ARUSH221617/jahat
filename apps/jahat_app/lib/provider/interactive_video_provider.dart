@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
-import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:jahat/core/app_notifier.dart';
 import 'package:jahat/models/video/in_video_quiz.dart';
 import 'package:jahat/models/video/timestamp_comment.dart';
 import 'package:jahat/models/video/video_chapter.dart';
@@ -143,11 +144,24 @@ class InteractiveVideoState {
   }
 }
 
-class InteractiveVideoNotifier extends StateNotifier<InteractiveVideoState> {
-  final ApiService _apiService;
+class InteractiveVideoNotifier extends AppNotifier<InteractiveVideoState> {
+  ApiService? _apiService;
 
-  InteractiveVideoNotifier(this._apiService)
-    : super(const InteractiveVideoState());
+  InteractiveVideoNotifier([this._apiService]);
+
+  @override
+  InteractiveVideoState build() {
+    try {
+      _apiService ??= ref.watch(apiServiceProvider);
+    } catch (_) {}
+    return const InteractiveVideoState();
+  }
+
+  ApiService get apiService =>
+      _apiService ??
+      (refOrNull != null
+          ? ref.read(apiServiceProvider)
+          : ApiService.forTesting());
 
   /// Initializes the video lesson and loads quizzes, chapters, and comments.
   Future<void> initLesson({
@@ -170,7 +184,7 @@ class InteractiveVideoNotifier extends StateNotifier<InteractiveVideoState> {
     );
 
     try {
-      final quizzes = await _apiService.examsApi.getLessonQuizzes(lessonId);
+      final quizzes = await apiService.examsApi.getLessonQuizzes(lessonId);
       state = state.copyWith(
         quizzes: quizzes.isNotEmpty ? quizzes : state.quizzes,
         isLoading: false,
@@ -300,7 +314,7 @@ class InteractiveVideoNotifier extends StateNotifier<InteractiveVideoState> {
     final awardedXp = isCorrect ? quiz.xpReward : 0;
 
     try {
-      await _apiService.examsApi.submitQuiz(quiz.id, optionIndex);
+      await apiService.examsApi.submitQuiz(quiz.id, optionIndex);
     } catch (_) {}
 
     final updatedAnswered = Set<String>.from(state.answeredQuizIds)
@@ -346,7 +360,7 @@ class InteractiveVideoNotifier extends StateNotifier<InteractiveVideoState> {
     if (state.lessonId == null) return;
     state = state.copyWith(isLoadingComments: true);
     try {
-      final rawList = await _apiService.comments.getComments(
+      final rawList = await apiService.comments.getComments(
         targetType: 'LESSON',
         targetId: state.lessonId!,
       );
@@ -376,7 +390,7 @@ class InteractiveVideoNotifier extends StateNotifier<InteractiveVideoState> {
 
     TimestampComment? newComment;
     try {
-      final res = await _apiService.comments.createComment(
+      final res = await apiService.comments.createComment(
         targetType: 'LESSON',
         targetId: state.lessonId!,
         content: formattedContent,
@@ -431,7 +445,7 @@ class InteractiveVideoNotifier extends StateNotifier<InteractiveVideoState> {
 
     final percent = state.progressPercent;
     try {
-      await _apiService.analytics.trackLessonProgress(
+      await apiService.analytics.trackLessonProgress(
         lessonId: state.lessonId!,
         progressPercent: percent.clamp(0.0, 100.0),
         lastPositionSec: state.currentPositionSeconds,
@@ -442,9 +456,6 @@ class InteractiveVideoNotifier extends StateNotifier<InteractiveVideoState> {
 }
 
 final interactiveVideoProvider =
-    StateNotifierProvider<InteractiveVideoNotifier, InteractiveVideoState>((
-      ref,
-    ) {
-      final apiService = ref.watch(apiServiceProvider);
-      return InteractiveVideoNotifier(apiService);
-    });
+    NotifierProvider<InteractiveVideoNotifier, InteractiveVideoState>(
+      InteractiveVideoNotifier.new,
+    );

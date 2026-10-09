@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 import 'package:jahat/config/providers/mood_provider.dart';
 import 'package:jahat/config/theme/jahat_mood.dart';
 import 'package:jahat/config/theme/mood_presets.dart';

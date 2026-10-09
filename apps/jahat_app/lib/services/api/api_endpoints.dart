@@ -86,6 +86,8 @@ class ApiEndpoints {
   static const String aiChatStream = '$aiPrefix/chat/stream';
   static const String aiQuizGenerate = '$aiPrefix/quiz/generate';
   static const String aiExamAnalyze = '$aiPrefix/exam/analyze';
+  static const String aiTts = '$aiPrefix/audio/tts';
+  static const String aiStt = '$aiPrefix/audio/stt';
   static const String aiHealth = '$aiPrefix/health';
 
   // ----------------------------------------------------

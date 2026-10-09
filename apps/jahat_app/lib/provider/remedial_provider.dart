@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
-import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:jahat/core/app_notifier.dart';
 import 'package:jahat/models/ai/remedial_model.dart';
 import 'package:jahat/services/api.dart';
 import 'package:jahat/services/database_service.dart';
@@ -44,7 +45,7 @@ class RemedialState {
   double get predictedScore => report?.predictedScore ?? 0.0;
 }
 
-class RemedialNotifier extends StateNotifier<RemedialState> {
+class RemedialNotifier extends AppNotifier<RemedialState> {
   final ApiService? _apiService;
   final RemedialApi? _remedialApi;
   final DatabaseService? _dbService;
@@ -54,8 +55,12 @@ class RemedialNotifier extends StateNotifier<RemedialState> {
     RemedialApi? remedialApi,
     this._dbService,
   }) : _apiService = apiService,
-       _remedialApi = remedialApi ?? apiService?.remedial,
-       super(const RemedialState());
+       _remedialApi = remedialApi ?? apiService?.remedial;
+
+  @override
+  RemedialState build() {
+    return const RemedialState();
+  }
 
   /// Sets the report directly (useful for testing or initial routing).
   void setReport(ExamDiagnosticReport report) {
@@ -471,15 +476,6 @@ class RemedialNotifier extends StateNotifier<RemedialState> {
   }
 }
 
-final remedialProvider = StateNotifierProvider<RemedialNotifier, RemedialState>(
-  (ref) {
-    final apiService = ref.watch(apiServiceProvider);
-    final remedialApi = ref.watch(remedialApiProvider);
-    final dbService = DatabaseService();
-    return RemedialNotifier(
-      apiService: apiService,
-      remedialApi: remedialApi,
-      dbService: dbService,
-    );
-  },
+final remedialProvider = NotifierProvider<RemedialNotifier, RemedialState>(
+  RemedialNotifier.new,
 );

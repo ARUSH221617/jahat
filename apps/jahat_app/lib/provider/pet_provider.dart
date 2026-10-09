@@ -1,16 +1,24 @@
-import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:jahat/core/app_notifier.dart';
 import 'package:jahat/models/gamification/pet_model.dart';
 import 'package:jahat/services/api.dart';
 import 'package:jahat/services/auth_service.dart';
 import 'package:jahat/services/database_service.dart';
 
-class PetNotifier extends StateNotifier<PetModel> {
-  final DatabaseService _dbService;
-  final GamificationApi? _gamificationApi;
+class PetNotifier extends AppNotifier<PetModel> {
+  DatabaseService? _dbService;
+  GamificationApi? _gamificationApi;
 
-  PetNotifier([DatabaseService? dbService, this._gamificationApi])
-    : _dbService = dbService ?? DatabaseService(),
-      super(PetModel(lastInteractedAt: DateTime.now()));
+  PetNotifier([this._dbService, this._gamificationApi]);
+
+  @override
+  PetModel build() {
+    try {
+      _gamificationApi ??= ref.watch(gamificationApiProvider);
+    } catch (_) {}
+    _dbService ??= DatabaseService();
+    return PetModel(lastInteractedAt: DateTime.now());
+  }
 
   Future<void> fetchPet() async {
     final userId =
@@ -18,15 +26,19 @@ class PetNotifier extends StateNotifier<PetModel> {
 
     if (_gamificationApi != null) {
       try {
-        final remotePet = await _gamificationApi.getPet();
+        final remotePet = await _gamificationApi!.getPet();
         state = remotePet;
-        await _dbService.gamificationDao.savePet(userId, remotePet);
+        await (_dbService ?? DatabaseService()).gamificationDao.savePet(
+          userId,
+          remotePet,
+        );
         return;
       } catch (_) {}
     }
 
     try {
-      final cached = await _dbService.gamificationDao.getPet(userId);
+      final cached = await (_dbService ?? DatabaseService()).gamificationDao
+          .getPet(userId);
       if (cached != null) {
         state = cached;
       }
@@ -60,12 +72,15 @@ class PetNotifier extends StateNotifier<PetModel> {
     final userId =
         (await AuthService.getCurrentUserId())?.toString() ?? 'default';
     try {
-      await _dbService.gamificationDao.savePet(userId, updated);
+      await (_dbService ?? DatabaseService()).gamificationDao.savePet(
+        userId,
+        updated,
+      );
     } catch (_) {}
 
     if (_gamificationApi != null) {
       try {
-        await _gamificationApi.interactWithPet(
+        await _gamificationApi!.interactWithPet(
           action: action,
           intensity: bonusXp > 0 ? (bonusXp ~/ 10).clamp(1, 5) : 1,
         );
@@ -104,21 +119,22 @@ class PetNotifier extends StateNotifier<PetModel> {
     final userId =
         (await AuthService.getCurrentUserId())?.toString() ?? 'default';
     try {
-      await _dbService.gamificationDao.savePet(userId, updated);
+      await (_dbService ?? DatabaseService()).gamificationDao.savePet(
+        userId,
+        updated,
+      );
     } catch (_) {}
 
     if (_gamificationApi != null) {
       try {
-        await _gamificationApi.interactWithPet(action: 'customize');
+        await _gamificationApi!.interactWithPet(action: 'customize');
       } catch (_) {}
     }
   }
 }
 
-final petProvider = StateNotifierProvider<PetNotifier, PetModel>((ref) {
-  final gamificationApi = ref.watch(gamificationApiProvider);
-  final dbService = DatabaseService();
-  final notifier = PetNotifier(dbService, gamificationApi);
+final petProvider = NotifierProvider<PetNotifier, PetModel>(() {
+  final notifier = PetNotifier();
   notifier.fetchPet();
   return notifier;
 });

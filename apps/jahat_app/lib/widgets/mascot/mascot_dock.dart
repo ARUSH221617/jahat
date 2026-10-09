@@ -15,12 +15,14 @@ class MascotDock extends ConsumerWidget {
   final VoidCallback? onTap;
   final double? bottom;
   final bool startsVoiceChat;
+  final bool forceVisible;
 
   const MascotDock({
     super.key,
     this.onTap,
     this.bottom,
     this.startsVoiceChat = false,
+    this.forceVisible = false,
   });
 
   void _handleTap(BuildContext context, WidgetRef ref) {
@@ -51,7 +53,7 @@ class MascotDock extends ConsumerWidget {
     final dockPos = ref.watch(mascotDockProvider);
     final mascotState = ref.watch(mascotControllerProvider);
 
-    if (dockPos == MascotDockPosition.dockHidden) {
+    if (dockPos == MascotDockPosition.dockHidden && !forceVisible) {
       return const SizedBox.shrink();
     }
 
@@ -59,7 +61,7 @@ class MascotDock extends ConsumerWidget {
       MascotDockPosition.dockCorner => 64.0,
       MascotDockPosition.dockArena => 96.0,
       MascotDockPosition.dockFull => 180.0,
-      MascotDockPosition.dockHidden => 0.0,
+      MascotDockPosition.dockHidden => 64.0,
     };
 
     return AnimatedPositioned(

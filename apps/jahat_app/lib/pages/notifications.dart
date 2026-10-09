@@ -1,16 +1,17 @@
-import 'package:jahat/models/notification.dart' as model;
-import 'package:jahat/services/api.dart';
-import 'package:jahat/services/logger/logger.dart';
-import 'package:jahat/widgets/template.dart';
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:jahat/config/theme.dart' as theme_provider;
+import 'package:jahat/core/app_notifier.dart';
+import 'package:jahat/models/notification.dart' as model;
+import 'package:jahat/services/api.dart';
+import 'package:jahat/services/logger/logger.dart';
 import 'package:jahat/utils/notification_date_formatter.dart';
+import 'package:jahat/widgets/template.dart';
 
 /// A provider for the notification state.
 final notificationProvider =
-    StateNotifierProvider<NotificationNotifier, NotificationState>(
-      (ref) => NotificationNotifier(ref),
+    NotifierProvider<NotificationNotifier, NotificationState>(
+      NotificationNotifier.new,
     );
 
 /// The state of the notification page.
@@ -46,18 +47,18 @@ class NotificationState {
 }
 
 /// A notifier for the notification state.
-class NotificationNotifier extends StateNotifier<NotificationState> {
-  final Ref _ref;
-
+class NotificationNotifier extends AppNotifier<NotificationState> {
   /// Creates a [NotificationNotifier].
-  NotificationNotifier(this._ref) : super(const NotificationState());
+  NotificationNotifier();
+
+  @override
+  NotificationState build() => const NotificationState();
 
   /// Fetches the notifications for the authenticated user.
   Future<void> fetchNotifications() async {
     try {
       state = state.copyWith(isLoading: true, error: null);
-
-      final api = _ref.read(apiServiceProvider);
+      final api = ref.read(apiServiceProvider);
       final response = await api.getNotifications();
 
       final List<dynamic> responseList = response;
@@ -76,7 +77,7 @@ class NotificationNotifier extends StateNotifier<NotificationState> {
   /// Marks a notification as read.
   Future<void> markAsRead(dynamic notificationId) async {
     try {
-      final api = _ref.read(apiServiceProvider);
+      final api = ref.read(apiServiceProvider);
       await api.markNotificationAsRead(notificationId);
 
       // Update local state after successful API call
@@ -98,7 +99,7 @@ class NotificationNotifier extends StateNotifier<NotificationState> {
   /// Marks all notifications as read.
   Future<void> markAllAsRead() async {
     try {
-      final api = _ref.read(apiServiceProvider);
+      final api = ref.read(apiServiceProvider);
       await api.markAllNotificationsAsRead();
 
       // Update local state after successful API call
