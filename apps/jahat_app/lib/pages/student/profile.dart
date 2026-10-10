@@ -1,11 +1,13 @@
 import 'dart:io';
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:jahat/core/app_notifier.dart';
 import 'package:intl/intl.dart';
 import 'package:jahat/provider/user_provider.dart';
+import 'package:jahat/services/avatar_service.dart';
 import 'package:jahat/widgets/template.dart';
 import 'package:table_calendar/table_calendar.dart';
 import 'package:go_router/go_router.dart';
@@ -292,6 +294,25 @@ class _ProfileHeader extends ConsumerStatefulWidget {
 }
 
 class _ProfileHeaderState extends ConsumerState<_ProfileHeader> {
+  ImageProvider? _getAvatarImageProvider(String? avatar) {
+    if (avatar == null || avatar.trim().isEmpty) return null;
+    final trimmed = avatar.trim();
+    if (!kIsWeb &&
+        (trimmed.startsWith('/') || trimmed.startsWith('file://')) &&
+        !trimmed.startsWith('/api') &&
+        !trimmed.startsWith('/images')) {
+      final localPath =
+          trimmed.startsWith('file://') ? trimmed.substring(7) : trimmed;
+      final file = File(localPath);
+      if (file.existsSync()) {
+        return FileImage(file);
+      }
+    }
+    final resolved =
+        AvatarService().resolveCanonicalAvatarUrl(trimmed) ?? trimmed;
+    return NetworkImage(resolved);
+  }
+
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
@@ -319,9 +340,7 @@ class _ProfileHeaderState extends ConsumerState<_ProfileHeader> {
                     widget.userAvatar != null && widget.userAvatar!.isNotEmpty
                     ? CircleAvatar(
                         radius: 50,
-                        backgroundImage: widget.userAvatar!.startsWith('/')
-                            ? FileImage(File(widget.userAvatar!))
-                            : NetworkImage(widget.userAvatar!),
+                        backgroundImage: _getAvatarImageProvider(widget.userAvatar),
                       )
                     : CircleAvatar(
                         radius: 50,

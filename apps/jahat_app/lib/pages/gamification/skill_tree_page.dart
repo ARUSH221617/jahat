@@ -1,9 +1,13 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:jahat/config/theme/app_colors.dart';
+import 'package:jahat/config/theme/app_dimensions.dart';
 import 'package:jahat/config/theme/jahat_mood.dart';
 import 'package:jahat/models/gamification/gamification_model.dart';
 import 'package:jahat/provider/gamification_provider.dart';
+import 'package:jahat/services/api.dart';
 import 'package:jahat/widgets/mood/mood_scope.dart';
 import 'package:jahat/widgets/template.dart';
 
@@ -12,9 +16,9 @@ typedef SkillNode = SkillTreeTopic;
 
 /// Interactive Skill Tree Page (§5.8) with zoom and pan support, connected to Riverpod.
 class SkillTreePage extends ConsumerStatefulWidget {
-  final String courseId;
+  final String? courseId;
 
-  const SkillTreePage({super.key, this.courseId = 'c_math_10'});
+  const SkillTreePage({super.key, this.courseId});
 
   @override
   ConsumerState<SkillTreePage> createState() => _SkillTreePageState();
@@ -23,6 +27,51 @@ class SkillTreePage extends ConsumerStatefulWidget {
 class _SkillTreePageState extends ConsumerState<SkillTreePage> {
   final TransformationController _transformController =
       TransformationController();
+  late String _currentCourseId;
+  List<Map<String, String>> _availableCourses = [];
+  bool _isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _currentCourseId = widget.courseId ?? 'office-skills-course';
+    _fetchCourses();
+  }
+
+  Future<void> _fetchCourses() async {
+    try {
+      final apiService = ref.read(apiServiceProvider);
+      final enrolled = await apiService.getEnrolledCourses();
+      if (!mounted) return;
+      final parsed = enrolled
+          .whereType<Map>()
+          .map((c) => {
+                'id': c['id']?.toString() ?? '',
+                'title': c['product']?['title']?.toString() ??
+                    c['title']?.toString() ??
+                    'دوره آموزشی',
+              })
+          .where((c) => c['id']!.isNotEmpty)
+          .toList();
+
+      if (parsed.isNotEmpty) {
+        setState(() {
+          _availableCourses = parsed;
+          _isLoading = false;
+          if (widget.courseId == null) {
+            _currentCourseId = parsed.first['id']!;
+          }
+        });
+        ref
+            .read(skillTreeProvider(_currentCourseId).notifier)
+            .fetchSkillTree(_currentCourseId);
+      } else {
+        setState(() => _isLoading = false);
+      }
+    } catch (_) {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
 
   @override
   void dispose() {
@@ -33,7 +82,7 @@ class _SkillTreePageState extends ConsumerState<SkillTreePage> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final topics = ref.watch(skillTreeProvider(widget.courseId));
+    final topics = ref.watch(skillTreeProvider(_currentCourseId));
 
     return MoodScope(
       mood: JahatMood.world,
@@ -50,70 +99,82 @@ class _SkillTreePageState extends ConsumerState<SkillTreePage> {
               Expanded(
                 child: Stack(
                   children: [
-                    InteractiveViewer(
-                      transformationController: _transformController,
-                      boundaryMargin: const EdgeInsets.all(200),
-                      minScale: 0.6,
-                      maxScale: 2.2,
-                      child: SizedBox(
-                        width: 400,
-                        height: 680,
-                        child: CustomPaint(
-                          painter: _SkillTreeBranchesPainter(
-                            skills: topics,
-                            isDark: isDark,
-                          ),
-                          child: Stack(
-                            children: topics
-                                .map((node) => _buildSkillNode(node, isDark))
-                                .toList(),
-                          ),
-                        ),
-                      ),
-                    ),
-
-                    // Floating Controls / Legend
-                    Positioned(
-                      top: 16,
-                      right: 16,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 8,
-                        ),
-                        decoration: BoxDecoration(
-                          color: isDark
-                              ? JahatColors.cardDark
-                              : JahatColors.card,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: isDark
-                                ? JahatColors.borderDark
-                                : JahatColors.border,
-                          ),
-                          boxShadow: const [
-                            BoxShadow(color: Colors.black12, blurRadius: 4),
-                          ],
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
+                    if (_isLoading && topics.isEmpty)
+                      const Center(
+                        child: CircularProgressIndicator(),
+                      )
+                    else if (topics.isEmpty)
+                      Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            const Icon(
-                              Icons.touch_app_outlined,
-                              size: 16,
-                              color: JahatColors.primary,
+                            Icon(
+                              Icons.account_tree_outlined,
+                              size: 48,
+                              color: JahatColors.mutedForeground,
                             ),
-                            const SizedBox(width: 6),
+                            const SizedBox(height: 12),
                             Text(
-                              'امکان زوم و جابه‌جایی نقشه',
+                              'درختی برای این دوره ثبت نشده است',
                               style: TextStyle(
-                                fontFamily: 'IRANSans',
-                                fontSize: 11,
+                                fontFamily: 'IRANYekan',
+                                fontSize: 14,
                                 color: isDark ? Colors.white70 : Colors.black87,
                               ),
                             ),
                           ],
                         ),
+                      )
+                    else
+                      InteractiveViewer(
+                        transformationController: _transformController,
+                        boundaryMargin: const EdgeInsets.all(200),
+                        minScale: 0.6,
+                        maxScale: 2.2,
+                        child: SizedBox(
+                          width: math.max(
+                            400.0,
+                            topics.fold<double>(
+                              0.0,
+                              (maxVal, n) => math.max(maxVal, n.x + 100),
+                            ),
+                          ),
+                          height: math.max(
+                            680.0,
+                            topics.fold<double>(
+                              0.0,
+                              (maxVal, n) => math.max(maxVal, n.y + 120),
+                            ),
+                          ),
+                          child: CustomPaint(
+                            painter: _SkillTreeBranchesPainter(
+                              skills: topics,
+                              isDark: isDark,
+                            ),
+                            child: Stack(
+                              children: topics
+                                  .map((node) => _buildSkillNode(node, isDark))
+                                  .toList(),
+                            ),
+                          ),
+                        ),
+                      ),
+
+                    // Floating Controls / Legend & Course Selector
+                    Positioned(
+                      top: 10,
+                      right: 12,
+                      left: 12,
+                      child: Row(
+                        children: [
+                          if (_availableCourses.isNotEmpty) ...[
+                            Expanded(
+                              child: _buildCourseDropdown(isDark),
+                            ),
+                            const SizedBox(width: 8),
+                          ],
+                          _buildZoomHintPill(isDark),
+                        ],
                       ),
                     ),
                   ],
@@ -122,6 +183,157 @@ class _SkillTreePageState extends ConsumerState<SkillTreePage> {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildCourseDropdown(bool isDark) {
+    final currentCourse = _availableCourses
+        .where((c) => c['id'] == _currentCourseId)
+        .firstOrNull;
+    final currentTitle = currentCourse?['title'] ?? 'انتخاب دوره';
+
+    return Container(
+      decoration: BoxDecoration(
+        color: (isDark ? const Color(0xFF101D24) : Colors.white).withValues(
+          alpha: 0.92,
+        ),
+        borderRadius: BorderRadius.circular(AppDimensions.radiusPill),
+        border: Border.all(
+          color: isDark ? Colors.white12 : Colors.black12,
+          width: 1.0,
+        ),
+        boxShadow: const [
+          BoxShadow(color: Colors.black12, blurRadius: 8, offset: Offset(0, 2)),
+        ],
+      ),
+      child: PopupMenuButton<String>(
+        tooltip: 'تغییر دوره',
+        offset: const Offset(0, 42),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        color: isDark ? const Color(0xFF1E2D36) : Colors.white,
+        onSelected: (newId) {
+          if (newId != _currentCourseId) {
+            setState(() => _currentCourseId = newId);
+            ref
+                .read(skillTreeProvider(newId).notifier)
+                .fetchSkillTree(newId);
+          }
+        },
+        itemBuilder: (context) {
+          return _availableCourses.map((c) {
+            final courseId = c['id']!;
+            final courseTitle = c['title']!;
+            final isSelected = courseId == _currentCourseId;
+            return PopupMenuItem<String>(
+              value: courseId,
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.school_rounded,
+                    size: 18,
+                    color: isSelected
+                        ? JahatColors.primary
+                        : (isDark ? Colors.white60 : Colors.black54),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      courseTitle,
+                      style: TextStyle(
+                        fontFamily: 'IRANYekan',
+                        fontSize: 12,
+                        fontWeight: isSelected
+                            ? FontWeight.bold
+                            : FontWeight.normal,
+                        color: isSelected
+                            ? JahatColors.primary
+                            : (isDark ? Colors.white : Colors.black),
+                      ),
+                    ),
+                  ),
+                  if (isSelected)
+                    const Icon(
+                      Icons.check_rounded,
+                      size: 16,
+                      color: JahatColors.primary,
+                    ),
+                ],
+              ),
+            );
+          }).toList();
+        },
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+          child: Row(
+            children: [
+              const Icon(
+                Icons.swap_horiz_rounded,
+                size: 16,
+                color: JahatColors.primary,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  currentTitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: 'IRANYekan',
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.bold,
+                    color: isDark ? Colors.white : Colors.black87,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 4),
+              Icon(
+                Icons.keyboard_arrow_down_rounded,
+                size: 16,
+                color: isDark ? Colors.white54 : Colors.black54,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildZoomHintPill(bool isDark) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      decoration: BoxDecoration(
+        color: (isDark ? const Color(0xFF101D24) : Colors.white).withValues(
+          alpha: 0.92,
+        ),
+        borderRadius: BorderRadius.circular(AppDimensions.radiusPill),
+        border: Border.all(
+          color: isDark ? Colors.white12 : Colors.black12,
+          width: 1.0,
+        ),
+        boxShadow: const [
+          BoxShadow(color: Colors.black12, blurRadius: 8, offset: Offset(0, 2)),
+        ],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(
+            Icons.touch_app_outlined,
+            size: 16,
+            color: JahatColors.primary,
+          ),
+          const SizedBox(width: 4),
+          Text(
+            'زوم و جابه‌جایی',
+            style: TextStyle(
+              fontFamily: 'IRANSans',
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: isDark ? Colors.white70 : Colors.black87,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -198,7 +410,7 @@ class _SkillTreePageState extends ConsumerState<SkillTreePage> {
   }
 
   void _showSkillInfo(SkillTreeTopic node) {
-    final allTopics = ref.read(skillTreeProvider(widget.courseId));
+    final allTopics = ref.read(skillTreeProvider(_currentCourseId));
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     // Prerequisite topic titles
@@ -419,7 +631,7 @@ class _SkillTreePageState extends ConsumerState<SkillTreePage> {
                             Navigator.pop(sheetContext);
                             ref
                                 .read(
-                                  skillTreeProvider(widget.courseId).notifier,
+                                  skillTreeProvider(_currentCourseId).notifier,
                                 )
                                 .completeTopic(node.id);
                             ScaffoldMessenger.of(context).showSnackBar(

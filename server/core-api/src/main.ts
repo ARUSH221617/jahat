@@ -148,8 +148,8 @@ export async function buildApp() {
   await fastify.register(lessonRoutes, { prefix: '/api/v1/progress' });
   await fastify.register(orderRoutes, { prefix: '/api/v1/orders' });
 
-  // Serve uploaded images (e.g. avatars) under /api/v1/images/*
-  fastify.get('/api/v1/images/*', async (request, reply) => {
+  // Serve uploaded images (e.g. avatars) under /api/v1/images/* and /images/*
+  const serveImageHandler = async (request: any, reply: any) => {
     const rawPath = (request.params as any)['*'] || '';
     const cleanFilename = path.basename(rawPath);
     if (!cleanFilename) {
@@ -161,6 +161,7 @@ export async function buildApp() {
       path.resolve(process.cwd(), 'uploads', cleanFilename),
       path.resolve(process.cwd(), 'public/images', cleanFilename),
       path.resolve(process.cwd(), '../../apps/web/public/images', cleanFilename),
+      path.resolve(process.cwd(), '../../public/images', cleanFilename),
     ];
 
     for (const p of candidatePaths) {
@@ -180,7 +181,10 @@ export async function buildApp() {
     }
 
     return reply.status(404).send({ error: 'Image not found' });
-  });
+  };
+
+  fastify.get('/api/v1/images/*', serveImageHandler);
+  fastify.get('/images/*', serveImageHandler);
 
   fastify.get('/openapi.json', async (request, reply) => {
     try {

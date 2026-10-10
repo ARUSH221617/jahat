@@ -55,13 +55,10 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
   bool _hasAutoScrolled = false;
   int _activeBiomeIndex = 0;
   int? _previousBiomeIndex;
+  String? _selectedChapterId;
+  bool _isLoadingCourses = true;
 
-  List<Map<String, String>> _availableCourses = [
-    {'id': 'course_default', 'title': 'ریاضی پایه هفتم'},
-    {'id': 'c_math_8', 'title': 'ریاضی پایه هشتم'},
-    {'id': 'c_math_9', 'title': 'ریاضی پایه نهم'},
-    {'id': 'c_physics_10', 'title': 'فیزیک پایه دهم'},
-  ];
+  List<Map<String, dynamic>> _availableCourses = [];
 
   // Single shared animation controller for all pulsing nodes per screen budget (§10.1)
   late AnimationController _sharedAnimController;
@@ -84,6 +81,12 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
 
     _scrollController.addListener(_onScroll);
 
+    if (widget.courseId == null) {
+      _fetchEnrolledCourses();
+    } else {
+      _isLoadingCourses = false;
+    }
+
     Future.microtask(() {
       ref.read(roadmapProvider.notifier).loadRoadmap(_currentCourseId);
     });
@@ -92,26 +95,54 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
   Future<void> _fetchEnrolledCourses() async {
     try {
       final apiService = ref.read(apiServiceProvider);
-      final rawCourses = await apiService.getCourses();
-      if (rawCourses.isNotEmpty && mounted) {
-        final parsed = rawCourses
-            .whereType<Map>()
-            .map((c) {
-              final id = c['id']?.toString() ?? '';
-              final title = c['title']?.toString() ?? 'دوره آموزشی';
-              return {'id': id, 'title': title};
-            })
-            .where((c) => c['id']!.isNotEmpty)
-            .toList();
+      final rawCourses = await apiService.getEnrolledCourses();
+      if (!mounted) return;
 
-        if (parsed.isNotEmpty) {
-          setState(() {
-            _availableCourses = parsed;
-          });
+      final parsed = rawCourses
+          .whereType<Map>()
+          .map((c) {
+            final id = c['id']?.toString() ?? '';
+            final title = c['product']?['title']?.toString() ??
+                c['title']?.toString() ??
+                'دوره آموزشی';
+            final rawChapters = (c['chapters'] as List?)
+                    ?.whereType<Map>()
+                    .map((ch) {
+                      return {
+                        'id': ch['id']?.toString() ?? '',
+                        'title': ch['title']?.toString() ?? 'فصل',
+                        'order': (ch['order'] as num?)?.toInt() ?? 0,
+                      };
+                    })
+                    .toList() ??
+                <Map<String, dynamic>>[];
+            return {
+              'id': id,
+              'title': title,
+              'chapters': rawChapters,
+            };
+          })
+          .where((c) => (c['id'] as String).isNotEmpty)
+          .toList();
+
+      setState(() {
+        _availableCourses = parsed;
+        _isLoadingCourses = false;
+      });
+
+      if (parsed.isNotEmpty) {
+        final hasCurrent = parsed.any((c) => c['id'] == _currentCourseId);
+        if (!hasCurrent) {
+          final firstCourseId = parsed.first['id'] as String;
+          _onSwitchCourse(firstCourseId);
         }
       }
     } catch (_) {
-      // Keep predefined fallback list if API fails
+      if (mounted) {
+        setState(() {
+          _isLoadingCourses = false;
+        });
+      }
     }
   }
 
@@ -121,6 +152,7 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
       _currentCourseId = newCourseId;
       _hasAutoScrolled = false;
       _activeBiomeIndex = 0;
+      _selectedChapterId = null;
     });
     ref.read(roadmapProvider.notifier).loadRoadmap(newCourseId);
   }
@@ -161,6 +193,45 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
       _scrollController.animateTo(
         targetX.clamp(0.0, maxScroll),
         duration: const Duration(milliseconds: 500),
+        curve: Curves.easeInOutCubic,
+      );
+    }
+  }
+
+  void _scrollToChapter(
+    String chapterId,
+    int chapterIndex,
+    RoadmapDetail roadmap,
+    double nodeSpacing,
+  ) {
+    setState(() {
+      _selectedChapterId = chapterId;
+      _activeBiomeIndex = chapterIndex.clamp(0, Biome.values.length - 1);
+    });
+
+    final nodes = roadmap.nodes;
+    int targetNodeIndex = nodes.indexWhere((n) => n.chapterId == chapterId);
+    if (targetNodeIndex == -1) {
+      targetNodeIndex = (chapterIndex * 2).clamp(0, nodes.length - 1);
+    }
+
+    if (_scrollController.hasClients &&
+        targetNodeIndex >= 0 &&
+        targetNodeIndex < nodes.length) {
+      final isRtl = Directionality.of(context) == TextDirection.rtl;
+      final maxScroll = _scrollController.position.maxScrollExtent;
+      final viewport = _scrollController.position.viewportDimension;
+      final totalWidth =
+          math.max(viewport * 1.35, 180.0 + (nodes.length * nodeSpacing));
+      final x = isRtl
+          ? (totalWidth - 100.0 - (targetNodeIndex * nodeSpacing))
+          : (100.0 + (targetNodeIndex * nodeSpacing));
+      final targetOffset = isRtl
+          ? (totalWidth - x - (viewport / 2)).clamp(0.0, maxScroll)
+          : (x - (viewport / 2)).clamp(0.0, maxScroll);
+      _scrollController.animateTo(
+        targetOffset,
+        duration: const Duration(milliseconds: 550),
         curve: Curves.easeInOutCubic,
       );
     }
@@ -292,16 +363,28 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
   }
 
   Widget _buildBody(BuildContext context, RoadmapState state, bool isDark) {
-    if (state.isLoading && state.roadmap == null) {
-      return const LoadingState(itemCount: 3, itemHeight: 90);
-    }
-
     if (state.error != null && state.roadmap == null) {
       return ErrorState(
         error: state.error!,
         onRetry: () {
-          final targetCourseId = widget.courseId ?? _defaultCourseId;
+          final targetCourseId = _currentCourseId;
           ref.read(roadmapProvider.notifier).loadRoadmap(targetCourseId);
+        },
+      );
+    }
+
+    if ((_isLoadingCourses || state.isLoading) && state.roadmap == null) {
+      return const LoadingState(itemCount: 3, itemHeight: 90);
+    }
+
+    if (!_isLoadingCourses && _availableCourses.isEmpty && widget.courseId == null) {
+      return EmptyState(
+        title: 'شما هنوز در هیچ دوره‌ای ثبت‌نام نکرده‌اید',
+        subtitle: 'برای مشاهده نقشه راه و پیشرفت یادگیری، ابتدا در یکی از دوره‌های آموزشی مؤسسه جهت ثبت‌نام کنید.',
+        icon: Icons.school_outlined,
+        ctaLabel: 'مشاهده دوره‌های آموزشی',
+        onCtaPressed: () {
+          context.go('/courses');
         },
       );
     }
@@ -314,7 +397,7 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
         icon: Icons.alt_route_rounded,
         ctaLabel: 'بروزرسانی',
         onCtaPressed: () {
-          final targetCourseId = widget.courseId ?? _defaultCourseId;
+          final targetCourseId = _currentCourseId;
           ref.read(roadmapProvider.notifier).loadRoadmap(targetCourseId);
         },
       );
@@ -505,6 +588,27 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
     );
   }
 
+  String _formatChapterOrdinal(int index) {
+    const ordinals = [
+      'فصل اول',
+      'فصل دوم',
+      'فصل سوم',
+      'فصل چهارم',
+      'فصل پنجم',
+      'فصل ششم',
+      'فصل هفتم',
+      'فصل هشتم',
+      'فصل نهم',
+      'فصل دهم',
+      'فصل یازدهم',
+      'فصل دوازدهم',
+    ];
+    if (index >= 0 && index < ordinals.length) {
+      return ordinals[index];
+    }
+    return 'فصل ${index + 1}';
+  }
+
   Widget _buildTransparentHeader(
     BuildContext context,
     RoadmapDetail roadmap,
@@ -517,12 +621,18 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
       child: SafeArea(
         bottom: false,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
           child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              _buildCourseDropdown(context, roadmap, isDark),
-              _buildSessionDropdown(context, isDark),
+              Expanded(
+                flex: 3,
+                child: _buildCourseDropdown(context, roadmap, isDark),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                flex: 2,
+                child: _buildSessionDropdown(context, roadmap, isDark),
+              ),
             ],
           ),
         ),
@@ -536,9 +646,9 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
     bool isDark,
   ) {
     final courseMatch = _availableCourses
-        .cast<Map<String, String>?>()
-        .firstWhere((c) => c?['id'] == _currentCourseId, orElse: () => null);
-    final currentCourseTitle = courseMatch?['title'] ?? roadmap.title;
+        .where((c) => c['id'] == _currentCourseId)
+        .firstOrNull;
+    final currentCourseTitle = courseMatch?['title'] as String? ?? roadmap.title;
     final moodTheme = Theme.of(context).extension<JahatMoodTheme>();
 
     return Container(
@@ -564,9 +674,11 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
         onSelected: _onSwitchCourse,
         itemBuilder: (context) {
           return _availableCourses.map((c) {
-            final isSelected = c['id'] == _currentCourseId;
+            final courseId = c['id'] as String;
+            final courseTitle = c['title'] as String;
+            final isSelected = courseId == _currentCourseId;
             return PopupMenuItem<String>(
-              value: c['id'],
+              value: courseId,
               child: Row(
                 children: [
                   Icon(
@@ -579,7 +691,7 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      c['title']!,
+                      courseTitle,
                       style: TextStyle(
                         fontFamily: 'IRANYekan',
                         fontSize: 12,
@@ -604,24 +716,23 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
           }).toList();
         },
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
           child: Row(
-            mainAxisSize: MainAxisSize.min,
             children: [
               const Icon(
                 Icons.swap_horiz_rounded,
-                size: 18,
+                size: 16,
                 color: JahatColors.primary,
               ),
               const SizedBox(width: 6),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 130),
+              Expanded(
                 child: Text(
                   currentCourseTitle,
+                  maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontFamily: 'IRANYekan',
-                    fontSize: 12,
+                    fontSize: 11.5,
                     fontWeight: FontWeight.bold,
                     color:
                         moodTheme?.onSurface ??
@@ -632,7 +743,7 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
               const SizedBox(width: 4),
               Icon(
                 Icons.keyboard_arrow_down_rounded,
-                size: 18,
+                size: 16,
                 color: isDark ? Colors.white54 : Colors.black54,
               ),
             ],
@@ -642,9 +753,126 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
     );
   }
 
-  Widget _buildSessionDropdown(BuildContext context, bool isDark) {
-    final currentBiome = Biome.fromIndex(_activeBiomeIndex);
+  Widget _buildSessionDropdown(
+    BuildContext context,
+    RoadmapDetail roadmap,
+    bool isDark,
+  ) {
+    final currentCourse = _availableCourses
+        .where((c) => c['id'] == _currentCourseId)
+        .firstOrNull;
+    final List<Map<String, dynamic>> realChapters =
+        (currentCourse?['chapters'] as List?)
+            ?.whereType<Map<String, dynamic>>()
+            .toList() ??
+        [];
+
     final moodTheme = Theme.of(context).extension<JahatMoodTheme>();
+    final currentBiome = Biome.fromIndex(_activeBiomeIndex);
+
+    if (realChapters.isNotEmpty) {
+      final activeIndex = realChapters.indexWhere((ch) => ch['id'] == _selectedChapterId);
+      final currentChapterIndex = activeIndex != -1 ? activeIndex : 0;
+      final shortChapterName = _formatChapterOrdinal(currentChapterIndex);
+
+      return Container(
+        decoration: BoxDecoration(
+          color: (isDark ? const Color(0xFF101D24) : Colors.white).withValues(
+            alpha: 0.92,
+          ),
+          borderRadius: BorderRadius.circular(AppDimensions.radiusPill),
+          border: Border.all(
+            color: isDark ? Colors.white12 : Colors.black12,
+            width: 1.0,
+          ),
+          boxShadow: const [
+            BoxShadow(color: Colors.black12, blurRadius: 8, offset: Offset(0, 2)),
+          ],
+        ),
+        child: PopupMenuButton<String>(
+          tooltip: 'انتخاب فصل آموزشی',
+          offset: const Offset(0, 42),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          color: isDark ? const Color(0xFF1A262C) : Colors.white,
+          onSelected: (chId) {
+            final idx = realChapters.indexWhere((c) => c['id'] == chId);
+            _scrollToChapter(chId, idx != -1 ? idx : 0, roadmap, 160.0);
+          },
+          itemBuilder: (context) {
+            return realChapters.asMap().entries.map((entry) {
+              final idx = entry.key;
+              final ch = entry.value;
+              final isCur = idx == currentChapterIndex;
+              final ordinal = _formatChapterOrdinal(idx);
+              final rawTitle = ch['title']?.toString() ?? '';
+              final itemTitle = rawTitle.startsWith('فصل') ? rawTitle : '$ordinal: $rawTitle';
+              return PopupMenuItem<String>(
+                value: ch['id'] as String,
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.menu_book_rounded,
+                      size: 16,
+                      color: isCur ? JahatColors.primary : (isDark ? Colors.white70 : Colors.black87),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        itemTitle,
+                        style: TextStyle(
+                          fontFamily: 'IRANYekan',
+                          fontSize: 12,
+                          fontWeight: isCur ? FontWeight.bold : FontWeight.normal,
+                          color: isCur ? JahatColors.primary : (isDark ? Colors.white : Colors.black),
+                        ),
+                      ),
+                    ),
+                    if (isCur)
+                      const Icon(
+                        Icons.check_rounded,
+                        size: 16,
+                        color: JahatColors.primary,
+                      ),
+                  ],
+                ),
+              );
+            }).toList();
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+            child: Row(
+              children: [
+                const Icon(Icons.menu_book_rounded, size: 16, color: JahatColors.primary),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    shortChapterName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: 'IRANYekan',
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.bold,
+                      color:
+                          moodTheme?.onSurface ??
+                          (isDark ? Colors.white : Colors.black87),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Icon(
+                  Icons.keyboard_arrow_down_rounded,
+                  size: 16,
+                  color: isDark ? Colors.white54 : Colors.black54,
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    final fallbackChapterName = _formatChapterOrdinal(_activeBiomeIndex);
 
     return Container(
       decoration: BoxDecoration(
@@ -672,6 +900,7 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
             final b = Biome.fromIndex(idx);
             final isCur = idx == _activeBiomeIndex;
             final isLocked = idx > _activeBiomeIndex;
+            final ordinal = _formatChapterOrdinal(idx);
             return PopupMenuItem<int>(
               value: idx,
               enabled: !isLocked,
@@ -679,20 +908,20 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
                 children: [
                   Icon(
                     b.icon,
-                    size: 20,
+                    size: 18,
                     color: isCur
                         ? b.tint
                         : (isLocked
                               ? JahatColors.mutedForeground
                               : (isDark ? Colors.white70 : Colors.black87)),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      b.titleFa,
+                      '$ordinal (${b.titleFa})',
                       style: TextStyle(
                         fontFamily: 'IRANYekan',
-                        fontSize: 13,
+                        fontSize: 12,
                         fontWeight: isCur ? FontWeight.bold : FontWeight.w500,
                         color: isLocked
                             ? JahatColors.mutedForeground
@@ -733,27 +962,30 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
           });
         },
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
           child: Row(
-            mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(currentBiome.icon, size: 18, color: currentBiome.tint),
-              const SizedBox(width: 8),
-              Text(
-                currentBiome.titleFa,
-                style: TextStyle(
-                  fontFamily: 'IRANYekan',
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                  color:
-                      moodTheme?.onSurface ??
-                      (isDark ? Colors.white : Colors.black87),
+              Icon(currentBiome.icon, size: 16, color: currentBiome.tint),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  fallbackChapterName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: 'IRANYekan',
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.bold,
+                    color:
+                        moodTheme?.onSurface ??
+                        (isDark ? Colors.white : Colors.black87),
+                  ),
                 ),
               ),
               const SizedBox(width: 4),
               Icon(
                 Icons.keyboard_arrow_down_rounded,
-                size: 18,
+                size: 16,
                 color: isDark ? Colors.white54 : Colors.black54,
               ),
             ],

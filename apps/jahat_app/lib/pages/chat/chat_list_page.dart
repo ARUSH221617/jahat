@@ -352,7 +352,10 @@ class _ChatListPageState extends ConsumerState<ChatListPage>
                   r.type == ChatRoomType.direct &&
                   !r.id.contains('ai') &&
                   !r.title.contains('هوش') &&
-                  !r.title.contains('AI'),
+                  !r.title.contains('AI') &&
+                  !r.title.contains('جهت‌یار') &&
+                  !r.title.contains('هد‌هد') &&
+                  !(r.subtitle?.contains('هوش') ?? false),
             )
             .toList();
       case ChatCategory.channel:
@@ -365,7 +368,12 @@ class _ChatListPageState extends ConsumerState<ChatListPage>
               (r) =>
                   r.id.contains('ai') ||
                   r.title.contains('هوش') ||
-                  r.title.contains('AI'),
+                  r.title.contains('AI') ||
+                  r.title.contains('جهت‌یار') ||
+                  r.title.contains('هد‌هد') ||
+                  (r.subtitle?.contains('هوش') ?? false) ||
+                  (r.subtitle?.contains('AI') ?? false) ||
+                  (r.subtitle?.contains('مربی') ?? false),
             )
             .toList();
     }

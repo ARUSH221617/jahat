@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:jahat/services/avatar_service.dart';
 import 'package:jahat/services/logger/logger.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
@@ -470,42 +472,51 @@ class _TemplateState extends ConsumerState<Template>
       return fallbackAvatar;
     }
 
-    // Check if avatarUrl is a local file path (contains file:// or actual file path)
-    if (avatarUrl.startsWith('/') || avatarUrl.contains('file://')) {
-      // It's a local file path
-      final String localPath = avatarUrl.startsWith('file://')
-          ? avatarUrl.substring(7) // Remove 'file://' prefix
-          : avatarUrl;
+    final trimmed = avatarUrl.trim();
 
-      return CircleAvatar(
+    // Check if avatarUrl is an existing local file on the device
+    if (!kIsWeb &&
+        (trimmed.startsWith('/') || trimmed.startsWith('file://')) &&
+        !trimmed.startsWith('/api') &&
+        !trimmed.startsWith('/images')) {
+      final String localPath = trimmed.startsWith('file://')
+          ? trimmed.substring(7)
+          : trimmed;
+      final file = File(localPath);
+      if (file.existsSync()) {
+        return CircleAvatar(
+          radius: _TemplateConstants.avatarRadius,
+          backgroundImage: FileImage(file),
+        );
+      }
+    }
+
+    final resolved =
+        AvatarService().resolveCanonicalAvatarUrl(trimmed) ?? trimmed;
+
+    // It's a network URL, use CachedNetworkImage
+    return CachedNetworkImage(
+      imageUrl: resolved,
+      imageBuilder: (context, imageProvider) => CircleAvatar(
         radius: _TemplateConstants.avatarRadius,
-        backgroundImage: FileImage(File(localPath)),
-      );
-    } else {
-      // It's a network URL, use CachedNetworkImage
-      return CachedNetworkImage(
-        imageUrl: avatarUrl,
-        imageBuilder: (context, imageProvider) => CircleAvatar(
-          radius: _TemplateConstants.avatarRadius,
-          backgroundImage: imageProvider,
-        ),
-        placeholder: (context, url) => CircleAvatar(
-          radius: _TemplateConstants.avatarRadius,
-          backgroundColor: Theme.of(context).colorScheme.surface,
-          child: const SizedBox(
-            width: 16,
-            height: 16,
-            child: CircularProgressIndicator(
-              strokeWidth: 2,
-              valueColor: AlwaysStoppedAnimation<Color>(
-                _TemplateConstants.accentColor,
-              ),
+        backgroundImage: imageProvider,
+      ),
+      placeholder: (context, url) => CircleAvatar(
+        radius: _TemplateConstants.avatarRadius,
+        backgroundColor: Theme.of(context).colorScheme.surface,
+        child: const SizedBox(
+          width: 16,
+          height: 16,
+          child: CircularProgressIndicator(
+            strokeWidth: 2,
+            valueColor: AlwaysStoppedAnimation<Color>(
+              _TemplateConstants.accentColor,
             ),
           ),
         ),
-        errorWidget: (context, url, error) => fallbackAvatar,
-      );
-    }
+      ),
+      errorWidget: (context, url, error) => fallbackAvatar,
+    );
   }
 
   List<PopupMenuEntry<String>> _buildMenuItems(String fullName) {

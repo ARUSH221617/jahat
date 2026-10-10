@@ -69,8 +69,22 @@ export const gamificationRoutes = async (fastify) => {
     }, async (request) => {
         const { courseId } = request.params;
         const userId = request.authUser.id;
-        const roadmap = await prisma.roadmap.findUnique({
-            where: { courseId },
+        const course = await prisma.course.findFirst({
+            where: {
+                OR: [
+                    { id: courseId },
+                    { product: { slug: courseId } },
+                ],
+            },
+        });
+        const effectiveCourseId = course ? course.id : courseId;
+        let roadmap = await prisma.roadmap.findFirst({
+            where: {
+                OR: [
+                    { courseId: effectiveCourseId },
+                    { id: effectiveCourseId },
+                ],
+            },
             include: {
                 nodes: {
                     include: {
@@ -82,6 +96,59 @@ export const gamificationRoutes = async (fastify) => {
                 },
             },
         });
+        if (!roadmap) {
+            const userOrder = await prisma.order.findFirst({
+                where: { userId, status: 'COMPLETED' },
+                include: {
+                    items: {
+                        include: {
+                            product: {
+                                include: {
+                                    courses: {
+                                        include: {
+                                            roadmap: {
+                                                include: {
+                                                    nodes: {
+                                                        include: { userProgress: { where: { userId } } },
+                                                        orderBy: { order: 'asc' },
+                                                    },
+                                                },
+                                            },
+                                        },
+                                    },
+                                },
+                            },
+                        },
+                    },
+                },
+            });
+            for (const item of userOrder?.items || []) {
+                for (const c of item.product.courses) {
+                    if (c.roadmap && c.roadmap.nodes.length > 0) {
+                        roadmap = c.roadmap;
+                        break;
+                    }
+                }
+                if (roadmap)
+                    break;
+            }
+            if (!roadmap) {
+                roadmap = await prisma.roadmap.findFirst({
+                    where: { isPublished: true },
+                    include: {
+                        nodes: {
+                            include: {
+                                userProgress: {
+                                    where: { userId },
+                                },
+                            },
+                            orderBy: { order: 'asc' },
+                        },
+                    },
+                    orderBy: { createdAt: 'asc' },
+                });
+            }
+        }
         let nodes = [];
         if (roadmap && roadmap.nodes.length > 0) {
             nodes = roadmap.nodes.map((n, idx) => {
@@ -108,42 +175,6 @@ export const gamificationRoutes = async (fastify) => {
                     costCoins: 50,
                 };
             });
-        }
-        else {
-            nodes = [
-                {
-                    id: 'skill_node_01',
-                    title: 'مثلثات مقدماتی',
-                    category: 'MATH',
-                    description: 'مفاهیم پایه نسبت‌های مثلثاتی',
-                    isUnlocked: true,
-                    isCompleted: true,
-                    dependencies: [],
-                    x: 100.0,
-                    y: 50.0,
-                    xpReward: 150,
-                    completedLessons: 3,
-                    totalLessons: 3,
-                    icon: 'functions',
-                    costCoins: 0,
-                },
-                {
-                    id: 'skill_node_02',
-                    title: 'دایره مثلثاتی پیشرفته',
-                    category: 'MATH',
-                    description: 'روابط تکمیلی و اتحادهای مثلثاتی',
-                    isUnlocked: false,
-                    isCompleted: false,
-                    dependencies: ['skill_node_01'],
-                    x: 180.0,
-                    y: 120.0,
-                    xpReward: 250,
-                    completedLessons: 0,
-                    totalLessons: 5,
-                    icon: 'circle',
-                    costCoins: 50,
-                },
-            ];
         }
         const totalXpAvailable = nodes.reduce((sum, n) => sum + (n.xpReward || 0), 0);
         const unlockedNodesCount = nodes.filter((n) => n.isUnlocked).length;

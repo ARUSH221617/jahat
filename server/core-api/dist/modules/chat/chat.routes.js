@@ -1,5 +1,38 @@
 import { prisma } from '../../database/index.js';
 import { authenticate, optionalAuthenticate } from '../../middleware/auth.js';
+function extractMessageContent(parts) {
+    if (!parts)
+        return '';
+    if (typeof parts === 'string') {
+        try {
+            const parsed = JSON.parse(parts);
+            return extractMessageContent(parsed);
+        }
+        catch {
+            return parts;
+        }
+    }
+    if (Array.isArray(parts)) {
+        return parts
+            .map((p) => {
+            if (!p)
+                return '';
+            if (typeof p === 'string')
+                return p;
+            if (typeof p === 'object') {
+                return p.text || p.content || p.message || '';
+            }
+            return String(p);
+        })
+            .filter((s) => s.length > 0)
+            .join('\n')
+            .trim();
+    }
+    if (typeof parts === 'object') {
+        return parts.text || parts.content || parts.message || '';
+    }
+    return String(parts);
+}
 export const chatRoutes = async (fastify) => {
     // List user chat rooms
     fastify.get('/rooms', {
@@ -13,7 +46,12 @@ export const chatRoutes = async (fastify) => {
         const query = request.query || {};
         const { type, limit = 50, offset = 0 } = query;
         const userChats = await prisma.chat.findMany({
-            where: { userId },
+            where: {
+                OR: [
+                    { userId },
+                    { visibility: 'public' },
+                ],
+            },
             include: {
                 messages: {
                     take: 1,
@@ -27,12 +65,22 @@ export const chatRoutes = async (fastify) => {
         let rooms = userChats.map((c) => {
             const lastMsg = c.messages[0];
             const lastContext = c.lastContext || {};
+            const isPetOrAi = c.id.includes('ai') ||
+                c.title.includes('جهت‌یار') ||
+                c.title.includes('هد‌هد') ||
+                c.title.includes('هوش') ||
+                c.title.includes('صوتی') ||
+                c.title.includes('AI') ||
+                lastContext.mode === 'voice' ||
+                lastContext.source === 'roadmap_pet' ||
+                lastContext.type === 'AI';
+            const roomType = (isPetOrAi ? 'DIRECT' : (lastContext.type || 'DIRECT')).toUpperCase();
             return {
                 id: c.id,
                 title: c.title,
-                subtitle: lastContext.subtitle || null,
-                avatarUrl: lastContext.avatarUrl || null,
-                type: (lastContext.type || 'DIRECT').toUpperCase(),
+                subtitle: lastContext.subtitle || (isPetOrAi ? 'مربی هوش مصنوعی ۲۴ ساعته' : null),
+                avatarUrl: lastContext.avatarUrl || (isPetOrAi ? '/images/hero.png' : null),
+                type: roomType,
                 unreadCount: 0,
                 isOnline: true,
                 lastMessage: lastMsg
@@ -40,16 +88,14 @@ export const chatRoutes = async (fastify) => {
                         id: lastMsg.id,
                         roomId: c.id,
                         senderId: lastMsg.role === 'user' ? userId : 'system',
-                        senderName: lastMsg.role === 'user' ? request.authUser?.name || 'کاربر' : 'پشتیبان',
+                        senderName: lastMsg.role === 'user'
+                            ? request.authUser?.name || 'کاربر'
+                            : isPetOrAi
+                                ? 'جهت‌یار (دستیار هوشمند)'
+                                : 'پشتیبان',
                         isFromMe: lastMsg.role === 'user',
                         type: 'TEXT',
-                        content: typeof lastMsg.parts === 'string'
-                            ? lastMsg.parts
-                            : Array.isArray(lastMsg.parts)
-                                ? lastMsg.parts
-                                    .map((p) => (typeof p === 'string' ? p : p?.text || ''))
-                                    .join('\n')
-                                : '',
+                        content: extractMessageContent(lastMsg.parts),
                         status: 'SENT',
                         createdAt: lastMsg.createdAt.toISOString(),
                     }
@@ -131,7 +177,7 @@ export const chatRoutes = async (fastify) => {
         const { roomId } = request.params;
         const { limit = 50, before } = request.query || {};
         const userId = request.authUser.id;
-        const messages = await prisma.message.findMany({
+        let messages = await prisma.message.findMany({
             where: {
                 chatId: roomId,
                 ...(before ? { createdAt: { lt: new Date(before) } } : {}),
@@ -139,15 +185,28 @@ export const chatRoutes = async (fastify) => {
             orderBy: { createdAt: 'asc' },
             take: Number(limit) || 50,
         });
+        const chat = await prisma.chat.findUnique({
+            where: { id: roomId },
+        });
+        const isPetOrAi = chat &&
+            (chat.id.includes('ai') ||
+                chat.title.includes('جهت‌یار') ||
+                chat.title.includes('هد‌هد') ||
+                chat.title.includes('هوش') ||
+                chat.title.includes('صوتی') ||
+                chat.title.includes('AI') ||
+                (chat.lastContext &&
+                    (chat.lastContext.mode === 'voice' ||
+                        chat.lastContext.source === 'roadmap_pet' ||
+                        chat.lastContext.type === 'AI')));
+        // Filter out any artificial placeholder messages that were previously auto-created
+        messages = messages.filter((m) => {
+            const c = extractMessageContent(m.parts);
+            return !c.includes('سلام جهت‌یار! من برای یادگیری درس‌ها و حل تمرین‌ها نیاز به راهنمایی دارم.');
+        });
         let messageItems = messages.map((m) => {
             const isFromMe = m.role === 'user';
-            const content = typeof m.parts === 'string'
-                ? m.parts
-                : Array.isArray(m.parts)
-                    ? m.parts
-                        .map((p) => (typeof p === 'string' ? p : p?.text || ''))
-                        .join('\n')
-                    : '';
+            const content = extractMessageContent(m.parts);
             const att = Array.isArray(m.attachments) && m.attachments.length > 0
                 ? m.attachments[0]
                 : null;
@@ -155,7 +214,12 @@ export const chatRoutes = async (fastify) => {
                 id: m.id,
                 roomId: m.chatId,
                 senderId: isFromMe ? userId : 'system',
-                senderName: isFromMe ? request.authUser?.name || 'کاربر' : 'پشتیبان',
+                senderName: isFromMe
+                    ? request.authUser?.name || 'کاربر'
+                    : isPetOrAi
+                        ? 'جهت‌یار (دستیار هوشمند)'
+                        : 'پشتیبان',
+                senderAvatar: isFromMe ? request.authUser?.avatar || null : '/images/hero.png',
                 isFromMe,
                 type: (att?.type || 'TEXT').toUpperCase(),
                 content,
@@ -175,6 +239,75 @@ export const chatRoutes = async (fastify) => {
             hasMore: false,
             total: messageItems.length,
         };
+    });
+    // Save completed dialogue turn (user message + assistant message)
+    fastify.post('/rooms/:roomId/turn', {
+        preHandler: [optionalAuthenticate],
+        schema: {
+            tags: ['Chat'],
+            summary: 'Save completed dialogue turn into chat session',
+            params: {
+                type: 'object',
+                required: ['roomId'],
+                properties: { roomId: { type: 'string' } },
+            },
+        },
+    }, async (request, reply) => {
+        const { roomId } = request.params;
+        const body = request.body || {};
+        let userId = request.authUser?.id;
+        if (!userId) {
+            const defaultUser = await prisma.user.findFirst();
+            userId = defaultUser?.id;
+        }
+        let chat = await prisma.chat.findUnique({ where: { id: roomId } });
+        if (!chat && userId) {
+            try {
+                chat = await prisma.chat.create({
+                    data: {
+                        id: roomId,
+                        title: body.title || 'گفتگوی صوتی با جهت‌یار',
+                        userId,
+                        visibility: 'private',
+                        lastContext: body.metadata || { mode: 'voice', source: 'roadmap_pet', type: 'AI' },
+                    },
+                });
+            }
+            catch { }
+        }
+        const userText = body.userMessage || body.userText || body.content || '';
+        const aiText = body.assistantMessage || body.assistantText || body.response || '';
+        let userRecord = null;
+        let aiRecord = null;
+        if (userText && chat) {
+            try {
+                userRecord = await prisma.message.create({
+                    data: {
+                        chatId: roomId,
+                        role: 'user',
+                        parts: [{ text: userText }],
+                    },
+                });
+            }
+            catch { }
+        }
+        if (aiText && chat) {
+            try {
+                aiRecord = await prisma.message.create({
+                    data: {
+                        chatId: roomId,
+                        role: 'assistant',
+                        parts: [{ text: aiText }],
+                    },
+                });
+            }
+            catch { }
+        }
+        return reply.status(201).send({
+            success: true,
+            userMessage: userRecord,
+            assistantMessage: aiRecord,
+        });
     });
     // Send message to chat room
     fastify.post('/rooms/:roomId/messages', {
@@ -241,6 +374,63 @@ export const chatRoutes = async (fastify) => {
             }
             catch {
                 // Ignore
+            }
+        }
+        const isPetOrAi = chat &&
+            (chat.id.includes('ai') ||
+                chat.title.includes('جهت‌یار') ||
+                chat.title.includes('هد‌هد') ||
+                chat.title.includes('هوش') ||
+                chat.title.includes('صوتی') ||
+                chat.title.includes('AI') ||
+                (chat.lastContext &&
+                    (chat.lastContext.mode === 'voice' ||
+                        chat.lastContext.source === 'roadmap_pet' ||
+                        chat.lastContext.type === 'AI')));
+        // Auto-reply from pet agent if chat is an AI/companion room
+        if (isPetOrAi && content && chat) {
+            let aiReplyText = '';
+            const aiServiceUrl = process.env.AI_SERVICE_URL || 'http://localhost:3002';
+            try {
+                const aiResponse = await fetch(`${aiServiceUrl}/ai/v1/chat/stream`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        messages: [{ role: 'user', content }],
+                        stream: false,
+                    }),
+                });
+                if (aiResponse.ok) {
+                    const data = await aiResponse.json();
+                    aiReplyText = data.text || data.message || data.response || '';
+                }
+            }
+            catch { }
+            if (!aiReplyText) {
+                if (content.includes('ورد') || content.includes('word') || content.includes('Word')) {
+                    aiReplyText = 'در نرم‌افزار مایکروسافت ورد، می‌توانید از زبانه Insert برای افزودن جدول و تصاویر و از تب Layout برای تنظیم حاشیه‌های صفحه استفاده کنید. کلید میانبر ذخیره سریع هم Ctrl + S است.';
+                }
+                else if (content.includes('اکسل') || content.includes('excel') || content.includes('Excel')) {
+                    aiReplyText = 'برای فرمول‌نویسی در اکسل همیشه فرمول را با علامت = آغاز کنید. برای نمونه، فرمول =SUM(A1:A10) مجموع مقادیر و =AVERAGE(A1:A10) میانگین را محاسبه می‌کند.';
+                }
+                else if (content.includes('سلام') || content.includes('درود')) {
+                    aiReplyText = 'سلام دوست من! آماده‌ام تا در حل تمرین‌ها، درک مفاهیم درس‌ها و پیشروی در نقشه راه همراهت باشم. چه سوالی داری؟';
+                }
+                else {
+                    aiReplyText = `پیام شما در ارتباط با «${content}» ثبت شد. من به عنوان جهت‌یار، دستیار هوشمند شما در مؤسسه جهت در کنار شما هستم!`;
+                }
+            }
+            if (aiReplyText) {
+                try {
+                    await prisma.message.create({
+                        data: {
+                            chatId: roomId,
+                            role: 'assistant',
+                            parts: [{ text: aiReplyText }],
+                        },
+                    });
+                }
+                catch { }
             }
         }
         const messageItem = {

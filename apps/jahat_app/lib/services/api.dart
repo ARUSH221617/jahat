@@ -901,6 +901,15 @@ class ApiService {
     }
   }
 
+  /// Fetches courses enrolled / purchased by current user.
+  Future<List<dynamic>> getEnrolledCourses() async {
+    try {
+      return await coursesApi.getEnrolledCourses();
+    } catch (_) {
+      return [];
+    }
+  }
+
   /// Reads cached courses list if available.
   Future<List<dynamic>?> getCachedCourses() async {
     return _getCachedListForEndpoint(endpoints['courses']!);
@@ -1319,6 +1328,35 @@ class ApiService {
       );
     } on DioException catch (e) {
       throw ApiException.fromDioError(e, 'Failed to delete chat session');
+    }
+  }
+
+  /// Records a completed dialogue turn (user message + AI assistant response)
+  /// into the corresponding chat room session.
+  Future<Map<String, dynamic>> saveAiChatTurn({
+    required String sessionId,
+    required String userMessage,
+    required String assistantMessage,
+    String? mode,
+  }) async {
+    try {
+      final response = await _dio.post(
+        '${ApiEndpoints.chatRooms}/$sessionId/turn',
+        data: {
+          'userMessage': userMessage,
+          'assistantMessage': assistantMessage,
+          'metadata': {'mode': mode ?? 'voice', 'source': 'roadmap_pet'},
+        },
+      );
+      final result = _handleResponse(response);
+      return result is Map<String, dynamic> ? result : <String, dynamic>{};
+    } catch (_) {
+      try {
+        await chat.sendMessage(sessionId, text: userMessage);
+        return <String, dynamic>{};
+      } catch (_) {
+        return <String, dynamic>{};
+      }
     }
   }
 

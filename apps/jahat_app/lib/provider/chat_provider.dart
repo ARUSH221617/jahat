@@ -123,7 +123,10 @@ class ChatState {
                   r.type == ChatRoomType.direct &&
                   !r.id.contains('ai') &&
                   !r.title.contains('هوش') &&
-                  !r.title.contains('AI'),
+                  !r.title.contains('AI') &&
+                  !r.title.contains('جهت‌یار') &&
+                  !r.title.contains('هد‌هد') &&
+                  !(r.subtitle?.contains('هوش') ?? false),
             )
             .toList();
       case ChatCategory.support:
@@ -136,7 +139,12 @@ class ChatState {
               (r) =>
                   r.id.contains('ai') ||
                   r.title.contains('هوش') ||
-                  r.title.contains('AI'),
+                  r.title.contains('AI') ||
+                  r.title.contains('جهت‌یار') ||
+                  r.title.contains('هد‌هد') ||
+                  (r.subtitle?.contains('هوش') ?? false) ||
+                  (r.subtitle?.contains('AI') ?? false) ||
+                  (r.subtitle?.contains('مربی') ?? false),
             )
             .toList();
     }
@@ -197,9 +205,9 @@ class ChatState {
 }
 
 class ChatNotifier extends AppNotifier<ChatState> {
-  final ApiService? _apiService;
-  final ChatApi? _chatApi;
-  final DatabaseService? _dbService;
+  ApiService? _apiService;
+  ChatApi? _chatApi;
+  DatabaseService? _dbService;
   final ChatRealtimeService? _realtimeService;
 
   StreamSubscription<ChatMessage>? _messageSub;
@@ -216,6 +224,11 @@ class ChatNotifier extends AppNotifier<ChatState> {
 
   @override
   ChatState build() {
+    try {
+      _apiService ??= ref.watch(apiServiceProvider);
+      _chatApi ??= _apiService?.chat;
+    } catch (_) {}
+    _dbService ??= DatabaseService();
     _initRealtimeListeners();
     try {
       ref.onDispose(() {
@@ -518,6 +531,22 @@ class ChatNotifier extends AppNotifier<ChatState> {
           return m.id == newMsg.id ? sentMsg : m;
         }).toList();
         state = state.copyWith(activeRoomMessages: finalMessages);
+
+        final currentRoom = state.rooms.where((r) => r.id == roomId).firstOrNull;
+        final isAiRoom = currentRoom != null &&
+            (currentRoom.id.contains('ai') ||
+                currentRoom.title.contains('جهت‌یار') ||
+                currentRoom.title.contains('هد‌هد') ||
+                currentRoom.title.contains('هوش') ||
+                currentRoom.title.contains('صوتی') ||
+                currentRoom.title.contains('AI'));
+        if (isAiRoom) {
+          Future.delayed(const Duration(milliseconds: 400), () {
+            if (state.activeRoomId == roomId) {
+              loadMessages(roomId);
+            }
+          });
+        }
       } catch (_) {
         // Keeps status as pending for offline sync
         _realtimeService?.broadcastMessage(newMsg);

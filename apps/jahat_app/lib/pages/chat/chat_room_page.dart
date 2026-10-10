@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:jahat/config/theme/app_colors.dart';
 import 'package:jahat/config/theme/jahat_mood.dart';
 import 'package:jahat/models/chat/chat_message_model.dart';
+import 'package:jahat/models/chat/chat_room_model.dart';
 import 'package:jahat/provider/chat_provider.dart';
 import 'package:jahat/services/api.dart';
 import 'package:jahat/services/audio/hardware_audio_recorder.dart';
@@ -48,8 +49,19 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
     )..repeat(reverse: true);
 
     Future.microtask(() {
+      if (ref.read(chatProvider).rooms.isEmpty) {
+        ref.read(chatProvider.notifier).loadRooms();
+      }
       ref.read(chatProvider.notifier).selectRoom(widget.roomId);
     });
+  }
+
+  @override
+  void didUpdateWidget(covariant ChatRoomPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.roomId != widget.roomId) {
+      ref.read(chatProvider.notifier).selectRoom(widget.roomId);
+    }
   }
 
   @override
@@ -209,13 +221,25 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
 
     final messages = chatMessages.isNotEmpty
         ? chatMessages
-        : chatState.activeRoomMessages;
+        : (chatState.activeRoomId == widget.roomId
+            ? chatState.activeRoomMessages
+            : const <ChatMessage>[]);
 
     // Typing users for current room
     final typing = chatState.typingUsers[widget.roomId] ?? [];
     final typingText = typing.isNotEmpty
         ? '${typing.join('، ')} در حال نوشتن...'
         : (currentRoom?.subtitle ?? '');
+
+    final isAiOrPet = (currentRoom != null &&
+            (currentRoom.id.contains('ai') ||
+                currentRoom.title.contains('جهت‌یار') ||
+                currentRoom.title.contains('هد‌هد') ||
+                currentRoom.title.contains('هوش') ||
+                currentRoom.title.contains('صوتی') ||
+                currentRoom.title.contains('AI'))) ||
+        widget.roomId.contains('ai') ||
+        (currentRoom?.subtitle?.contains('هوش') ?? false);
 
     return MoodScope(
       mood: JahatMood.study,
@@ -237,8 +261,14 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
                 CircleAvatar(
                   radius: 18,
                   backgroundColor: JahatColors.primary.withValues(alpha: 0.15),
-                  child: const Icon(
-                    Icons.group_rounded,
+                  child: Icon(
+                    isAiOrPet
+                        ? Icons.auto_awesome_rounded
+                        : currentRoom?.type == ChatRoomType.channel
+                            ? Icons.campaign_rounded
+                            : currentRoom?.type == ChatRoomType.group
+                                ? Icons.group_rounded
+                                : Icons.person_rounded,
                     color: JahatColors.primary,
                     size: 20,
                   ),
@@ -295,32 +325,40 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
               children: [
                 // Messages List
                 Expanded(
-                  child: messages.isEmpty
-                      ? Center(
-                          child: Text(
-                            'هنوز پیامی در این گفتگو ارسال نشده است.',
-                            style: TextStyle(
-                              fontFamily: 'IRANSans',
-                              fontSize: 13,
-                              color: isDark
-                                  ? JahatColors.mutedForegroundDark
-                                  : JahatColors.mutedForeground,
-                            ),
-                          ),
+                  child: chatState.isLoading && messages.isEmpty
+                      ? const Center(
+                          child: CircularProgressIndicator(),
                         )
-                      : ListView.builder(
-                          controller: _scrollController,
-                          physics: const BouncingScrollPhysics(),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 12,
-                          ),
-                          itemCount: messages.length,
-                          itemBuilder: (context, index) {
-                            final msg = messages[index];
-                            return _buildMessageBubble(msg, chatState, isDark);
-                          },
-                        ),
+                      : messages.isEmpty
+                          ? Center(
+                              child: Text(
+                                'هنوز پیامی در این گفتگو ارسال نشده است.',
+                                style: TextStyle(
+                                  fontFamily: 'IRANSans',
+                                  fontSize: 13,
+                                  color: isDark
+                                      ? JahatColors.mutedForegroundDark
+                                      : JahatColors.mutedForeground,
+                                ),
+                              ),
+                            )
+                          : ListView.builder(
+                              controller: _scrollController,
+                              physics: const BouncingScrollPhysics(),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 12,
+                              ),
+                              itemCount: messages.length,
+                              itemBuilder: (context, index) {
+                                final msg = messages[index];
+                                return _buildMessageBubble(
+                                  msg,
+                                  chatState,
+                                  isDark,
+                                );
+                              },
+                            ),
                 ),
 
                 // Reply preview banner

@@ -10,6 +10,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:jahat/config/providers/mascot_provider.dart';
 import 'package:jahat/config/theme/app_colors.dart';
 import 'package:jahat/models/agent_event.dart';
+import 'package:jahat/services/ai/ai_speech_service.dart';
 import 'package:jahat/services/api.dart';
 import 'package:jahat/services/mascot/mascot_priority.dart';
 import 'package:jahat/services/voice/wake_word_service.dart';
@@ -246,9 +247,26 @@ class RoadmapPetAgentState extends ConsumerState<RoadmapPetAgent> {
     ''';
 
     String accumulatedText = '';
+    String userTranscribedText = '';
 
     try {
       final apiService = ref.read(apiServiceProvider);
+
+      // Transcribe user speech to preserve the exact words spoken
+      if (!kIsWeb) {
+        try {
+          final sttService = ref.read(sttServiceProvider);
+          final sttResult = await sttService.transcribeFile(
+            audioPath,
+            options: const SttOptions(language: 'fa'),
+          );
+          if (sttResult.text.trim().isNotEmpty) {
+            userTranscribedText = sttResult.text.trim();
+          }
+        } catch (e) {
+          debugPrint('[RoadmapPetAgent] STT transcription notice: $e');
+        }
+      }
 
       String? audioBase64;
       if (!kIsWeb) {
@@ -290,11 +308,16 @@ class RoadmapPetAgentState extends ConsumerState<RoadmapPetAgent> {
           },
         });
       }
+
+      final fallbackUserPrompt = widget.lessonTitle != null
+          ? 'سوال صوتی من در مورد درس «${widget.lessonTitle}»'
+          : 'پیام صوتی من به جهت‌یار';
+
       userParts.add({
         'type': 'text',
-        'text': widget.lessonTitle != null
-            ? 'به سوال صوتی من در مورد درس «${widget.lessonTitle}» خیلی کوتاه و معلم‌طور پاسخ بده.'
-            : 'به پیام صوتی من در نقشه راه پاسخ خیلی کوتاه بده.',
+        'text': userTranscribedText.isNotEmpty
+            ? userTranscribedText
+            : fallbackUserPrompt,
       });
 
       final messages = [
@@ -383,6 +406,44 @@ class RoadmapPetAgentState extends ConsumerState<RoadmapPetAgent> {
 
       if (!receivedDelta && accumulatedText.trim().isEmpty) {
         throw Exception('پاسخی از هوش مصنوعی دریافت نشد');
+      }
+
+      // Ensure session is initialized and record the exact user & assistant turn
+      if (_voiceSessionId == null) {
+        try {
+          final sessionTitle = widget.lessonTitle != null
+              ? 'گفتگوی صوتی درس: ${widget.lessonTitle}'
+              : 'گفتگوی صوتی با جهت‌یار';
+          final res = await apiService.createAiChat(
+            title: sessionTitle,
+            metadata: {
+              'mode': 'voice',
+              'source': 'roadmap_pet',
+              if (widget.courseId != null) 'courseId': widget.courseId,
+              if (widget.lessonId != null) 'lessonId': widget.lessonId,
+            },
+          );
+          final chat = res['chat'] ?? res['data']?['chat'];
+          if (chat is Map && chat['id'] != null) {
+            _voiceSessionId = chat['id'].toString();
+          }
+        } catch (_) {}
+      }
+
+      if (_voiceSessionId != null && accumulatedText.trim().isNotEmpty) {
+        final finalUserMessage = userTranscribedText.isNotEmpty
+            ? userTranscribedText
+            : fallbackUserPrompt;
+        try {
+          await apiService.saveAiChatTurn(
+            sessionId: _voiceSessionId!,
+            userMessage: finalUserMessage,
+            assistantMessage: accumulatedText.trim(),
+            mode: 'voice',
+          );
+        } catch (err) {
+          debugPrint('[RoadmapPetAgent] Failed to persist chat turn: $err');
+        }
       }
 
       if (mounted) {

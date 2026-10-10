@@ -74,6 +74,93 @@ export const courseRoutes: FastifyPluginAsync = async (fastify: FastifyInstance)
     }
   );
 
+  // Get Current User Enrolled / Purchased Courses
+  fastify.get(
+    '/enrolled',
+    {
+      preHandler: [authenticate],
+      schema: {
+        tags: ['Courses'],
+        summary: 'List courses enrolled or purchased by current user',
+      },
+    },
+    async (request) => {
+      const userId = request.authUser!.id;
+
+      // Find all completed orders for this user
+      const completedOrders = await prisma.order.findMany({
+        where: {
+          userId,
+          status: 'COMPLETED',
+        },
+        include: {
+          items: {
+            include: {
+              product: {
+                include: {
+                  courses: {
+                    include: {
+                      product: true,
+                      chapters: {
+                        orderBy: { order: 'asc' },
+                        include: {
+                          lessons: {
+                            orderBy: { order: 'asc' },
+                          },
+                        },
+                      },
+                      instructor: { select: { id: true, name: true, avatar: true } },
+                      grade: true,
+                      category: true,
+                      _count: { select: { chapters: true } },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      });
+
+      const courseMap = new Map<string, any>();
+      for (const order of completedOrders) {
+        for (const item of order.items) {
+          if (item.product?.courses) {
+            for (const course of item.product.courses) {
+              if (!courseMap.has(course.id)) {
+                courseMap.set(course.id, course);
+              }
+            }
+          }
+        }
+      }
+
+      // If user is ADMIN or SUPER_WRITER and has no orders, provide all courses for administrative testing
+      const isStaff = request.authUser?.role === 'ADMIN' || request.authUser?.role === 'SUPER_WRITER';
+      if (isStaff && courseMap.size === 0) {
+        const allCourses = await prisma.course.findMany({
+          include: {
+            product: true,
+            chapters: {
+              orderBy: { order: 'asc' },
+              include: { lessons: { orderBy: { order: 'asc' } } },
+            },
+            instructor: { select: { id: true, name: true, avatar: true } },
+            grade: true,
+            category: true,
+            _count: { select: { chapters: true } },
+          },
+        });
+        for (const c of allCourses) {
+          courseMap.set(c.id, c);
+        }
+      }
+
+      const courses = Array.from(courseMap.values());
+      return { courses };
+    }
+  );
+
   // Get Course Details by ID or Slug
   fastify.get(
     '/:idOrSlug',

@@ -26,13 +26,20 @@ class AvatarService {
       return normalized;
     }
 
-    final isImagePath =
-        normalized.startsWith('/api/v1/images/') ||
-        normalized.startsWith('api/v1/images/');
-    final path = isImagePath
-        ? normalized.replaceFirst(RegExp(r'^/+'), '')
-        : 'api/v1/images/$normalized';
-    return '${ApiService.apiBaseUrl}/$path';
+    if (normalized.startsWith('/api/v1/images/') ||
+        normalized.startsWith('api/v1/images/')) {
+      final path = normalized.replaceFirst(RegExp(r'^/+'), '');
+      return '${ApiService.apiBaseUrl}/$path';
+    }
+
+    if (normalized.startsWith('/images/') ||
+        normalized.startsWith('images/')) {
+      final path = normalized.replaceFirst(RegExp(r'^/+'), '');
+      return '${ApiService.apiBaseUrl}/$path';
+    }
+
+    final clean = normalized.replaceFirst(RegExp(r'^/+'), '');
+    return '${ApiService.apiBaseUrl}/api/v1/images/$clean';
   }
 
   /// Adds/updates a cache-busting query param on avatar URLs.

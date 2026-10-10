@@ -47,4 +47,16 @@ class CoursesApi {
     final response = await _client.post(ApiEndpoints.courseEnroll(courseId));
     return response as Map<String, dynamic>;
   }
+
+  /// Retrieves courses enrolled / purchased by the authenticated user.
+  Future<List<dynamic>> getEnrolledCourses({bool useCache = false}) async {
+    final response = await _client.get(
+      '${ApiEndpoints.courses}/enrolled',
+      useCache: useCache,
+    );
+    if (response is Map && response['courses'] is List) {
+      return response['courses'] as List<dynamic>;
+    }
+    return (response as List<dynamic>?) ?? [];
+  }
 }
