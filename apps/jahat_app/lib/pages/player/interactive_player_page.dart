@@ -8,11 +8,15 @@ import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:jahat/config/theme/app_colors.dart';
 import 'package:jahat/config/theme/jahat_mood.dart';
+import 'package:jahat/models/media/offline_media_model.dart';
 import 'package:jahat/models/video/in_video_quiz.dart';
 import 'package:jahat/models/video/timestamp_comment.dart';
 import 'package:jahat/models/video/video_chapter.dart';
 import 'package:jahat/provider/interactive_video_provider.dart';
+import 'package:jahat/provider/offline_media_provider.dart';
 import 'package:jahat/services/api.dart';
+import 'package:jahat/services/database_service.dart';
+import 'package:jahat/services/media/local_media_server.dart';
 import 'package:jahat/utils/bidi.dart';
 import 'package:jahat/widgets/mood/mood_scope.dart';
 import 'package:jahat/widgets/player/floating_video_watermark.dart';
@@ -26,6 +30,8 @@ class InteractivePlayerPage extends ConsumerStatefulWidget {
   final String? videoUrl;
   final int? startSeconds;
   final int? endSeconds;
+  final String? courseId;
+  final String? courseTitle;
 
   const InteractivePlayerPage({
     super.key,
@@ -33,6 +39,8 @@ class InteractivePlayerPage extends ConsumerStatefulWidget {
     this.videoUrl,
     this.startSeconds,
     this.endSeconds,
+    this.courseId,
+    this.courseTitle,
   });
 
   @override
@@ -53,6 +61,9 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
   double _playbackSpeed = 1.0;
   bool _isQuizModalShowing = false;
   late TabController _tabController;
+  bool _isOfflinePlayback = false;
+  int _remainingLicenseDays = 7;
+  bool _isLicenseExpired = false;
 
   static const List<double> _availableSpeeds = [0.75, 1.0, 1.25, 1.5, 2.0];
 
@@ -63,19 +74,141 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
     _currentSeconds = widget.startSeconds ?? 0;
 
     Future.microtask(() {
-      ref
-          .read(interactiveVideoProvider.notifier)
-          .initLesson(
-            lessonId: widget.lessonId,
-            videoUrl: widget.videoUrl ?? '',
-            chapters: const [],
-          );
-      if (widget.videoUrl != null && widget.videoUrl!.isNotEmpty) {
-        _initializePlayer(widget.videoUrl!);
-      } else {
-        _startPlaybackSimulation();
-      }
+      _checkAndInitializeSource();
     });
+  }
+
+  Future<void> _checkAndInitializeSource() async {
+    try {
+      final offlineDao = DatabaseService().offlineMediaDao;
+      final offlineMedia = await offlineDao.getByLessonId(widget.lessonId);
+
+      if (offlineMedia != null &&
+          offlineMedia.status == OfflineMediaStatus.completed) {
+        if (!offlineMedia.isExpired) {
+          _isOfflinePlayback = true;
+          _remainingLicenseDays = offlineMedia.remainingLicenseDays;
+
+          ref
+              .read(interactiveVideoProvider.notifier)
+              .initLesson(
+                lessonId: widget.lessonId,
+                videoUrl: offlineMedia.localPlaylistPath,
+                chapters: offlineMedia.parsedChapters,
+                initialQuizzes: offlineMedia.parsedQuizzes,
+              );
+
+          await LocalMediaServer().start();
+          final loopbackUrl = LocalMediaServer().getPlaybackUrl(
+            widget.lessonId,
+          );
+          await _initializePlayer(loopbackUrl);
+          if (mounted) setState(() {});
+          return;
+        } else {
+          _isLicenseExpired = true;
+          if (mounted) setState(() {});
+          _showLicenseExpiredDialog(offlineMedia);
+          return;
+        }
+      }
+    } catch (e) {
+      debugPrint('[InteractivePlayerPage] Error inspecting offline media: $e');
+    }
+
+    ref
+        .read(interactiveVideoProvider.notifier)
+        .initLesson(
+          lessonId: widget.lessonId,
+          videoUrl: widget.videoUrl ?? '',
+          chapters: const [],
+        );
+    if (widget.videoUrl != null && widget.videoUrl!.isNotEmpty) {
+      _initializePlayer(widget.videoUrl!);
+    } else {
+      _startPlaybackSimulation();
+    }
+  }
+
+  void _showLicenseExpiredDialog(OfflineMediaModel offlineMedia) {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: const Color(0xFF1E293B),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Row(
+          children: [
+            Icon(Icons.warning_amber_rounded, color: Colors.amber, size: 28),
+            SizedBox(width: 8),
+            Text(
+              'انقضای مجوز آفلاین',
+              style: TextStyle(
+                fontFamily: 'IRANSans',
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+                color: Colors.white,
+              ),
+            ),
+          ],
+        ),
+        content: const Text(
+          'اعتبار ۷ روزه کلید رمزگشایی این ویدیو به پایان رسیده است. لطفاً جهت تمدید اعتبار و بازپخش، به اینترنت متصل شوید و دکمه زیر را لمس نمایید.',
+          style: TextStyle(
+            fontFamily: 'IRANSans',
+            fontSize: 13,
+            color: Color(0xFF94A3B8),
+            height: 1.5,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.of(ctx).pop();
+              context.pop();
+            },
+            child: const Text(
+              'بازگشت',
+              style: TextStyle(color: Colors.white70),
+            ),
+          ),
+          ElevatedButton.icon(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: JahatColors.accent,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+            ),
+            icon: const Icon(Icons.refresh_rounded, size: 18),
+            label: const Text(
+              'تمدید مجوز',
+              style: TextStyle(fontFamily: 'IRANSans'),
+            ),
+            onPressed: () async {
+              Navigator.of(ctx).pop();
+              final success = await ref
+                  .read(offlineMediaProvider.notifier)
+                  .renewLicense(widget.lessonId);
+              if (success && mounted) {
+                _isLicenseExpired = false;
+                await _checkAndInitializeSource();
+              } else if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text(
+                      'خطا در تمدید آنلاین مجوز. لطفاً اتصال اینترنت خود را بررسی نمایید.',
+                      style: TextStyle(fontFamily: 'IRANSans'),
+                    ),
+                    backgroundColor: Colors.redAccent,
+                  ),
+                );
+              }
+            },
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _initializePlayer(String url) async {
@@ -103,7 +236,9 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
       _playbackTimer?.cancel();
       if (mounted) setState(() {});
     } catch (e) {
-      debugPrint('[InteractivePlayerPage] Failed to init real video player: $e');
+      debugPrint(
+        '[InteractivePlayerPage] Failed to init real video player: $e',
+      );
     }
   }
 
@@ -118,10 +253,12 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
     }
 
     _currentSeconds = position.inSeconds;
-    ref.read(interactiveVideoProvider.notifier).onPositionChangedPrecise(
-      positionMs: position.inMilliseconds,
-      durationMs: duration.inMilliseconds,
-    );
+    ref
+        .read(interactiveVideoProvider.notifier)
+        .onPositionChangedPrecise(
+          positionMs: position.inMilliseconds,
+          durationMs: duration.inMilliseconds,
+        );
 
     final activeQuiz = ref.read(interactiveVideoProvider).activePromptQuiz;
     if (activeQuiz != null && !_isQuizModalShowing) {
@@ -253,6 +390,9 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
 
   @override
   void dispose() {
+    if (_isOfflinePlayback) {
+      LocalMediaServer().stop();
+    }
     _videoController?.removeListener(_videoControllerListener);
     _videoController?.dispose();
     _playbackTimer?.cancel();
@@ -278,14 +418,44 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
             icon: const Icon(Icons.arrow_back_rounded),
             onPressed: () => context.pop(),
           ),
-          title: Text(
-            currentChapter?.title ?? 'جلسه آموزشی',
-            style: const TextStyle(
-              fontFamily: 'IRANSans',
-              fontSize: 16,
-              fontWeight: FontWeight.bold,
-              color: Colors.white,
-            ),
+          title: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                currentChapter?.title ?? 'جلسه آموزشی',
+                style: const TextStyle(
+                  fontFamily: 'IRANSans',
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
+                ),
+              ),
+              if (_isOfflinePlayback)
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.offline_pin_rounded,
+                        color: Color(0xFF10B981),
+                        size: 12,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        'پخش آفلاین از حافظه دستگاه ($_remainingLicenseDays روز مانده)',
+                        style: const TextStyle(
+                          fontFamily: 'IRANSans',
+                          fontSize: 10,
+                          color: Color(0xFF10B981),
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
           ),
           actions: [
             Container(
@@ -316,6 +486,7 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
                 ],
               ),
             ),
+            _buildDownloadActionButton(),
             IconButton(
               icon: const Icon(Icons.pets_rounded, color: JahatColors.accent),
               tooltip: 'گفتگو با جهت‌یار (معلم همراه)',
@@ -352,10 +523,39 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
                               child: AspectRatio(
                                 aspectRatio:
                                     _videoController!.value.aspectRatio > 0
-                                        ? _videoController!.value.aspectRatio
-                                        : 16 / 9,
+                                    ? _videoController!.value.aspectRatio
+                                    : 16 / 9,
                                 child: VideoPlayer(_videoController!),
                               ),
+                            )
+                          else if (_isLicenseExpired)
+                            Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                const Icon(
+                                  Icons.warning_amber_rounded,
+                                  size: 64,
+                                  color: Colors.amber,
+                                ),
+                                const SizedBox(height: 12),
+                                const Text(
+                                  'اعتبار مجوز پخش آفلاین به پایان رسیده است',
+                                  style: TextStyle(
+                                    fontFamily: 'IRANSans',
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                ElevatedButton.icon(
+                                  onPressed: _checkAndInitializeSource,
+                                  icon: const Icon(Icons.refresh_rounded),
+                                  label: const Text(
+                                    'تلاش مجدد / تمدید',
+                                    style: TextStyle(fontFamily: 'IRANSans'),
+                                  ),
+                                ),
+                              ],
                             )
                           else
                             // Canvas Placeholder with play indicator
@@ -445,7 +645,10 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
                   ),
 
                   // Horizontal Chapters Quick-Jump Bar
-                  _buildHorizontalChaptersBar(videoState.chapters, currentChapter),
+                  _buildHorizontalChaptersBar(
+                    videoState.chapters,
+                    currentChapter,
+                  ),
 
                   // Tabs Section (Chapters & Timestamped Q&A)
                   Expanded(
@@ -902,7 +1105,8 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
                 spacing: 8,
                 children: [
                   OutlinedButton.icon(
-                    onPressed: () => _petAgentKey.currentState?.startVoiceChat(),
+                    onPressed: () =>
+                        _petAgentKey.currentState?.startVoiceChat(),
                     icon: const Icon(Icons.pets_rounded, size: 16),
                     label: const Text('از جهت‌یار بپرس'),
                     style: OutlinedButton.styleFrom(
@@ -1499,5 +1703,183 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
     final minutes = (totalSec ~/ 60).toString().padLeft(2, '0');
     final seconds = (totalSec % 60).toString().padLeft(2, '0');
     return JahatBidi.formatTimecode('$minutes:$seconds');
+  }
+
+  Widget _buildDownloadActionButton() {
+    final offlineState = ref.watch(offlineMediaProvider);
+    final item = offlineState.getItem(widget.lessonId);
+    final isDownloaded =
+        item != null && item.status == OfflineMediaStatus.completed;
+    final isDownloading = offlineState.isDownloading(widget.lessonId);
+    final progress = offlineState.getProgress(widget.lessonId);
+
+    if (isDownloading) {
+      return Container(
+        margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        alignment: Alignment.center,
+        child: SizedBox(
+          width: 22,
+          height: 22,
+          child: CircularProgressIndicator(
+            value: progress > 0 ? progress : null,
+            strokeWidth: 2.5,
+            color: JahatColors.accent,
+          ),
+        ),
+      );
+    }
+
+    if (isDownloaded) {
+      return IconButton(
+        icon: const Icon(Icons.download_done_rounded, color: Color(0xFF10B981)),
+        tooltip: 'دانلود شده (مشاهده تنظیمات)',
+        onPressed: () => _showDownloadedOptionsModal(item),
+      );
+    }
+
+    return IconButton(
+      icon: const Icon(Icons.file_download_outlined, color: Colors.white),
+      tooltip: 'دانلود برای پخش آفلاین',
+      onPressed: _startLessonDownload,
+    );
+  }
+
+  void _startLessonDownload() {
+    final videoState = ref.read(interactiveVideoProvider);
+    final url = widget.videoUrl ?? videoState.videoUrl ?? '';
+    if (url.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'آدرس ویدیو جهت دانلود در دسترس نیست.',
+            style: TextStyle(fontFamily: 'IRANSans'),
+          ),
+          backgroundColor: Colors.orange,
+        ),
+      );
+      return;
+    }
+
+    final currentChapter = videoState.currentChapter;
+    ref
+        .read(offlineMediaProvider.notifier)
+        .startDownload(
+          lessonId: widget.lessonId,
+          courseId: widget.courseId ?? 'course_${widget.lessonId}',
+          lessonTitle: currentChapter?.title ?? 'جلسه آموزشی',
+          courseTitle: widget.courseTitle ?? 'دوره جامع آموزشی',
+          hlsMasterUrl: url,
+          assetId: widget.lessonId,
+          durationSec: videoState.totalDurationSeconds > 0
+              ? videoState.totalDurationSeconds
+              : _totalSeconds,
+          chapters: videoState.chapters,
+          quizzes: videoState.quizzes,
+        );
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'دانلود ویدیو آغاز شد. می‌توانید پیشرفت را از بخش دانلودها مشاهده نمایید.',
+          style: TextStyle(fontFamily: 'IRANSans'),
+        ),
+        backgroundColor: JahatColors.accent,
+      ),
+    );
+  }
+
+  void _showDownloadedOptionsModal(OfflineMediaModel item) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: const Color(0xFF1E293B),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  const Icon(
+                    Icons.offline_pin_rounded,
+                    color: Color(0xFF10B981),
+                    size: 24,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      item.lessonTitle,
+                      style: const TextStyle(
+                        fontFamily: 'IRANSans',
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'حجم فایل: ${(item.totalBytes / (1024 * 1024)).toStringAsFixed(1)} مگابایت\nاعتبار کلید آفلاین: ${item.remainingLicenseDays} روز دیگر',
+                style: const TextStyle(
+                  fontFamily: 'IRANSans',
+                  fontSize: 13,
+                  color: Color(0xFF94A3B8),
+                  height: 1.6,
+                ),
+              ),
+              const SizedBox(height: 20),
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.redAccent.withValues(alpha: 0.2),
+                  foregroundColor: Colors.redAccent,
+                  elevation: 0,
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    side: const BorderSide(color: Colors.redAccent, width: 0.8),
+                  ),
+                ),
+                icon: const Icon(Icons.delete_outline_rounded, size: 20),
+                label: const Text(
+                  'حذف دانلود از حافظه دستگاه',
+                  style: TextStyle(
+                    fontFamily: 'IRANSans',
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                onPressed: () async {
+                  Navigator.of(ctx).pop();
+                  await ref
+                      .read(offlineMediaProvider.notifier)
+                      .deleteDownload(widget.lessonId);
+                  setState(() {
+                    _isOfflinePlayback = false;
+                  });
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                          'فایل دانلود شده با موفقیت حذف شد.',
+                          style: TextStyle(fontFamily: 'IRANSans'),
+                        ),
+                      ),
+                    );
+                  }
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }

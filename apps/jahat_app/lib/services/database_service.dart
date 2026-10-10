@@ -3,6 +3,7 @@ import 'package:jahat/services/database/cache_dao.dart';
 import 'package:jahat/services/database/chat_dao.dart';
 import 'package:jahat/services/database/gamification_dao.dart';
 import 'package:jahat/services/database/migrations.dart';
+import 'package:jahat/services/database/offline_media_dao.dart';
 import 'package:jahat/services/database/order_dao.dart';
 import 'package:jahat/services/database/payment_dao.dart';
 import 'package:jahat/services/database/remedial_dao.dart';
@@ -53,6 +54,7 @@ class DatabaseService {
   late final ChatDao chatDao;
   late final GamificationDao gamificationDao;
   late final RemedialDao remedialDao;
+  late final OfflineMediaDao offlineMediaDao;
 
   /// Returns the database instance, initializing it if necessary.
   Future<Database> get database async {
@@ -74,7 +76,7 @@ class DatabaseService {
 
     final db = await openDatabase(
       path,
-      version: 11, // Incremented to version 11 for offline pending exam submissions queue & sync hardening
+      version: 12, // Incremented to version 12 for encrypted offline HLS media & licenses
       onConfigure: (db) async {
         if (!kIsWeb) {
           await db.execute('PRAGMA foreign_keys = ON');
@@ -87,6 +89,7 @@ class DatabaseService {
         await GamificationDao.createTables(db);
         await RemedialDao.createTables(db);
         await ExamDao.createTables(db);
+        await OfflineMediaDao.createTables(db);
       },
       onUpgrade: (db, oldVersion, newVersion) async {
         await Migrations.run(db, oldVersion, newVersion);
@@ -100,6 +103,9 @@ class DatabaseService {
         }
         if (oldVersion < 11) {
           await ExamDao.createTables(db);
+        }
+        if (oldVersion < 12) {
+          await OfflineMediaDao.createTables(db);
         }
       },
     );
@@ -122,6 +128,7 @@ class DatabaseService {
     chatDao = ChatDao(db);
     gamificationDao = GamificationDao(db);
     remedialDao = RemedialDao(db);
+    offlineMediaDao = OfflineMediaDao(db);
   }
 
   // Delegation helpers for pending exam submissions queue

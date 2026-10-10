@@ -83,4 +83,16 @@ class MediaApi {
         : data;
     return MediaAssetModel.fromJson(assetMap);
   }
+
+  /// Fetches raw 16-byte AES-128 key for an encrypted media asset.
+  Future<Uint8List> getMediaKey(String assetId) async {
+    final response = await _client.coreDio.get<List<int>>(
+      ApiEndpoints.mediaKey(assetId),
+      options: Options(responseType: ResponseType.bytes),
+    );
+    if (response.data != null) {
+      return Uint8List.fromList(response.data!);
+    }
+    throw Exception('Failed to retrieve media key: empty response');
+  }
 }

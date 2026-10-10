@@ -9,6 +9,7 @@ import 'package:jahat/services/voice/wake_word_service.dart';
 import 'package:jahat/utils/toast.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:jahat/widgets/template.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -301,9 +302,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                                 userName.isNotEmpty
                                     ? userName[0].toUpperCase()
                                     : 'U',
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .displaySmall!
+                                style: Theme.of(context).textTheme.displaySmall!
                                     .copyWith(
                                       color: Theme.of(context)
                                           .colorScheme
@@ -385,7 +384,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               ),
               style: FilledButton.styleFrom(
                 backgroundColor: Theme.of(context).colorScheme.primary,
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 10,
+                ),
               ),
             ),
             const SizedBox(height: 16),
@@ -409,7 +411,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 ),
                 title: const Text(
                   'فرمان صوتی «جهت بیدار»',
-                  style: TextStyle(fontFamily: 'IRANYekan', fontWeight: FontWeight.bold),
+                  style: TextStyle(
+                    fontFamily: 'IRANYekan',
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
                 subtitle: const Text(
                   'شنیدن فرمان و بیدار شدن پت همراه در پس‌زمینه',
@@ -423,6 +428,26 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 ),
               ),
             ],
+            const Divider(),
+            ListTile(
+              leading: Icon(
+                Icons.download_for_offline_rounded,
+                color: Theme.of(context).colorScheme.primary,
+              ),
+              title: const Text(
+                'مدیریت دانلودها و پخش آفلاین',
+                style: TextStyle(
+                  fontFamily: 'IRANYekan',
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              subtitle: const Text(
+                'مشاهده ویدیوهای ذخیره‌شده و فضای مصرفی دستگاه',
+                style: TextStyle(fontFamily: 'IRANYekan', fontSize: 12),
+              ),
+              trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 16),
+              onTap: () => context.push('/downloads'),
+            ),
             const SizedBox(height: 16),
             FilledButton.icon(
               onPressed: () {

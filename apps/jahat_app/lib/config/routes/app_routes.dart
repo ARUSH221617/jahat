@@ -19,6 +19,7 @@ import 'package:jahat/pages/notifications.dart';
 import 'package:jahat/pages/player/interactive_player_page.dart';
 import 'package:jahat/pages/reports.dart';
 import 'package:jahat/pages/roadmap/roadmap_page.dart';
+import 'package:jahat/pages/student/downloads_page.dart';
 import 'package:jahat/pages/student/profile.dart';
 import 'package:jahat/pages/student/settings.dart';
 import 'package:jahat/pages/welcome.dart';
@@ -263,6 +264,8 @@ List<GoRoute> get routes => [
           videoUrl: extra?['videoUrl'] as String?,
           startSeconds: extra?['startSeconds'] as int?,
           endSeconds: extra?['endSeconds'] as int?,
+          courseId: extra?['courseId'] as String?,
+          courseTitle: extra?['courseTitle'] as String?,
         ),
       );
     },
@@ -373,6 +376,11 @@ List<GoRoute> get routes => [
     path: '/settings',
     name: 'settings',
     pageBuilder: (context, state) => _buildPage(const SettingsPage()),
+  ),
+  GoRoute(
+    path: '/downloads',
+    name: 'downloads',
+    pageBuilder: (context, state) => _buildPage(const DownloadsPage()),
   ),
   GoRoute(
     path: '/notifications',

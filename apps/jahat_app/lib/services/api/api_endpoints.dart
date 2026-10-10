@@ -105,6 +105,8 @@ class ApiEndpoints {
   static const String mediaUploadUrl = '$corePrefix/media/upload-url';
   static const String mediaAssets = '$corePrefix/media/assets';
   static String mediaAsset(String id) => '$corePrefix/media/assets/$id';
+  static String mediaKey(String assetId) =>
+      '$corePrefix/media/key?assetId=$assetId';
 
   // ----------------------------------------------------
   // ORDERS & PAYMENTS

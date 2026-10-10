@@ -1,3 +1,4 @@
+import 'package:jahat/services/database/offline_media_dao.dart';
 import 'package:jahat/services/logger/logger.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:jahat/services/database/database_constants.dart';
@@ -12,13 +13,19 @@ class Migrations {
     _migrateFrom5To6, // Add the new migration
     _migrateFrom6To7,
     _migrateFrom7To8,
+    _migrateFrom8To9,
+    _migrateFrom9To10,
+    _migrateFrom10To11,
+    _migrateFrom11To12,
   ];
 
   static Future<void> run(Database db, int oldVersion, int newVersion) async {
     for (var i = oldVersion; i < newVersion; i++) {
+      final index = i - 1;
+      if (index < 0 || index >= _migrations.length) continue;
       try {
         await db.transaction((txn) async {
-          await _migrations[i - 1](
+          await _migrations[index](
             txn,
           ); // Pass the transaction directly without casting
         });
@@ -315,5 +322,15 @@ class Migrations {
     await db.execute(
       'CREATE INDEX IF NOT EXISTS idx_cache_endpoint ON ${DatabaseSchema.cachedResponses.tableName} (${DatabaseSchema.cachedResponses.endpoint})',
     );
+  }
+
+  static Future<void> _migrateFrom8To9(dynamic db) async {}
+
+  static Future<void> _migrateFrom9To10(dynamic db) async {}
+
+  static Future<void> _migrateFrom10To11(dynamic db) async {}
+
+  static Future<void> _migrateFrom11To12(dynamic db) async {
+    await OfflineMediaDao.createTables(db);
   }
 }
