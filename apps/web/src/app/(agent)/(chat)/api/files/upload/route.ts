@@ -4,6 +4,7 @@ import { put } from "@vercel/blob";
 
 import { auth } from "@/lib/auth";
 import { getSettings } from "@/lib/settings";
+import { getS3Config, s3Put } from "@/lib/s3-storage";
 
 // Support images, audio, video, pdf, zip, text, etc.
 const FileSchema = z.object({
@@ -36,7 +37,7 @@ const FileSchema = z.object({
 export async function POST(request: Request) {
   const session = await auth();
 
-  if (!session) {
+  if (!session?.user?.id) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -64,9 +65,34 @@ export async function POST(request: Request) {
 
     // Get filename from formData since Blob doesn't have name property
     const filename = (formData.get("file") as File).name;
+    const fileBuffer = await file.arrayBuffer();
 
+    // 1. Primary: Use Jahat S3/MinIO Storage with user isolation
+    const s3Config = await getS3Config();
+    if (
+      process.env.NODE_ENV !== "test" &&
+      s3Config.accessKeyId &&
+      s3Config.secretAccessKey &&
+      s3Config.bucketName
+    ) {
+      try {
+        const s3Result = await s3Put(filename, fileBuffer, {
+          contentType: file.type,
+          prefix: `${session.user.id}/chat`,
+        });
+
+        return NextResponse.json({
+          url: s3Result.url,
+          pathname: s3Result.pathname,
+          contentType: file.type,
+        });
+      } catch (s3Error) {
+        console.warn("S3 chat file upload failed, falling back to Blob:", s3Error);
+      }
+    }
+
+    // 2. Fallback: Use Vercel Blob
     try {
-      const fileBuffer = await file.arrayBuffer();
       const settings = await getSettings(["BLOB_STORE_ID", "BLOB_READ_WRITE_TOKEN"]);
       
       const putOptions: any = {
@@ -81,14 +107,13 @@ export async function POST(request: Request) {
 
       const data = await put(filename, fileBuffer, putOptions);
 
-      // Maintain structure expected by chat client: { url, pathname, contentType }
       return NextResponse.json({
         url: data.url,
         pathname: data.pathname,
         contentType: file.type,
       });
-    } catch (error) {
-      console.error("Vercel Blob upload failed in chat route:", error);
+    } catch (blobError) {
+      console.warn("Vercel Blob upload failed in chat route:", blobError);
       return NextResponse.json({ error: "Upload failed" }, { status: 500 });
     }
   } catch (_error) {

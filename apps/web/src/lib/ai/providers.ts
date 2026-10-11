@@ -151,7 +151,7 @@ async function getProviderSource() {
   throw new Error("No active AI provider configured in DB. Please configure one in /admin/settings/models.");
 }
 
-export const getMyProvider = async () => {
+export const getMyProvider = async (selectedChatModel?: string) => {
   if (isTestEnvironment) {
     const { artifactModel, chatModel, reasoningModel, titleModel } = await import("./models.mock");
     return customProvider({
@@ -160,6 +160,7 @@ export const getMyProvider = async () => {
         "reasoning": reasoningModel,
         "title-model": titleModel,
         "artifact-model": artifactModel,
+        ...(selectedChatModel ? { [selectedChatModel]: chatModel } : {}),
       },
     });
   }
@@ -187,15 +188,29 @@ export const getMyProvider = async () => {
 
   const providerSource = await getProviderSource();
 
+  const languageModels: Record<string, any> = {
+    "agent": providerSource.chat(agentModel),
+    "reasoning": wrapLanguageModel({
+      model: providerSource.chat(reasoningModel),
+      middleware: extractReasoningMiddleware({ tagName: "think" }),
+    }),
+    "title-model": providerSource.chat(titleModel),
+    "artifact-model": providerSource.chat(artifactModel),
+  };
+
+  if (selectedChatModel && !languageModels[selectedChatModel]) {
+    languageModels[selectedChatModel] = providerSource.chat(selectedChatModel);
+  }
+
+  if (chatRoutingConfig?.fallbackModels && Array.isArray(chatRoutingConfig.fallbackModels)) {
+    for (const fb of chatRoutingConfig.fallbackModels) {
+      if (fb && !languageModels[fb]) {
+        languageModels[fb] = providerSource.chat(fb);
+      }
+    }
+  }
+
   return customProvider({
-    languageModels: {
-      "agent": providerSource.chat(agentModel),
-      "reasoning": wrapLanguageModel({
-        model: providerSource.chat(reasoningModel),
-        middleware: extractReasoningMiddleware({ tagName: "think" }),
-      }),
-      "title-model": providerSource.chat(titleModel),
-      "artifact-model": providerSource.chat(artifactModel),
-    },
+    languageModels,
   });
 };

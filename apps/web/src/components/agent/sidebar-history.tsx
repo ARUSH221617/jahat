@@ -198,7 +198,7 @@ export function SidebarHistory({ user }: { user: User | undefined }) {
       <SidebarGroup>
         <SidebarGroupContent>
           <div className="flex w-full flex-row items-center justify-center gap-2 px-2 text-sm text-zinc-500">
-            Your conversations will appear here once you start chatting!
+            گفتگوهای شما پس از شروع چت در اینجا نمایش داده می‌شوند.
           </div>
         </SidebarGroupContent>
       </SidebarGroup>
@@ -222,8 +222,8 @@ export function SidebarHistory({ user }: { user: User | undefined }) {
                   <div className="flex flex-col gap-6">
                     {groupedChats.today.length > 0 && (
                       <div>
-                        <div className="px-2 py-1 text-sidebar-foreground/50 text-xs">
-                          Today
+                        <div className="px-2 py-1 text-sidebar-foreground/50 text-xs font-medium">
+                          امروز
                         </div>
                         {groupedChats.today.map((chat) => (
                           <ChatItem
@@ -242,8 +242,8 @@ export function SidebarHistory({ user }: { user: User | undefined }) {
 
                     {groupedChats.yesterday.length > 0 && (
                       <div>
-                        <div className="px-2 py-1 text-sidebar-foreground/50 text-xs">
-                          Yesterday
+                        <div className="px-2 py-1 text-sidebar-foreground/50 text-xs font-medium">
+                          دیروز
                         </div>
                         {groupedChats.yesterday.map((chat) => (
                           <ChatItem
@@ -262,8 +262,8 @@ export function SidebarHistory({ user }: { user: User | undefined }) {
 
                     {groupedChats.lastWeek.length > 0 && (
                       <div>
-                        <div className="px-2 py-1 text-sidebar-foreground/50 text-xs">
-                          Last 7 days
+                        <div className="px-2 py-1 text-sidebar-foreground/50 text-xs font-medium">
+                          هفته گذشته
                         </div>
                         {groupedChats.lastWeek.map((chat) => (
                           <ChatItem
@@ -282,8 +282,8 @@ export function SidebarHistory({ user }: { user: User | undefined }) {
 
                     {groupedChats.lastMonth.length > 0 && (
                       <div>
-                        <div className="px-2 py-1 text-sidebar-foreground/50 text-xs">
-                          Last 30 days
+                        <div className="px-2 py-1 text-sidebar-foreground/50 text-xs font-medium">
+                          ماه گذشته
                         </div>
                         {groupedChats.lastMonth.map((chat) => (
                           <ChatItem
@@ -302,8 +302,8 @@ export function SidebarHistory({ user }: { user: User | undefined }) {
 
                     {groupedChats.older.length > 0 && (
                       <div>
-                        <div className="px-2 py-1 text-sidebar-foreground/50 text-xs">
-                          Older than last month
+                        <div className="px-2 py-1 text-sidebar-foreground/50 text-xs font-medium">
+                          قدیمی‌تر
                         </div>
                         {groupedChats.older.map((chat) => (
                           <ChatItem
@@ -334,14 +334,14 @@ export function SidebarHistory({ user }: { user: User | undefined }) {
 
           {hasReachedEnd ? (
             <div className="mt-8 flex w-full flex-row items-center justify-center gap-2 px-2 text-sm text-zinc-500">
-              You have reached the end of your chat history.
+              به انتهای تاریخچه گفتگوها رسیدید.
             </div>
           ) : (
             <div className="mt-8 flex flex-row items-center gap-2 p-2 text-zinc-500 dark:text-zinc-400">
               <div className="animate-spin">
                 <LoaderIcon />
               </div>
-              <div>Loading Chats...</div>
+              <div>در حال بارگذاری گفتگوها...</div>
             </div>
           )}
         </SidebarGroupContent>
@@ -350,16 +350,15 @@ export function SidebarHistory({ user }: { user: User | undefined }) {
       <AlertDialog onOpenChange={setShowDeleteDialog} open={showDeleteDialog}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+            <AlertDialogTitle>آیا از حذف این گفتگو اطمینان دارید؟</AlertDialogTitle>
             <AlertDialogDescription>
-              This action cannot be undone. This will permanently delete your
-              chat and remove it from our servers.
+              این عملیات غیرقابل بازگشت است و گفتگوی انتخاب شده برای همیشه حذف خواهد شد.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>انصراف</AlertDialogCancel>
             <AlertDialogAction onClick={handleDelete}>
-              Continue
+              حذف
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

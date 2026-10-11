@@ -117,12 +117,11 @@ export async function POST(request: Request) {
     }: {
       id: string;
       message: ChatMessage;
-      selectedChatModel: "agent" | "reasoning";
+      selectedChatModel: string;
       selectedVisibilityType: VisibilityType;
     } = requestBody;
 
     const session = await auth();
-    console.log("DEBUG: /api/chat session.user:", session?.user);
 
     if (!session?.user?.id) {
       return new ChatSDKError("unauthorized:chat").toResponse();
@@ -186,8 +185,13 @@ export async function POST(request: Request) {
 
     const stream = createUIMessageStream({
       execute: async ({ writer: dataStream }) => {
-        const provider = await getMyProvider();
-        const model = provider.languageModel(selectedChatModel);
+        const provider = await getMyProvider(selectedChatModel);
+        let model: any;
+        try {
+          model = provider.languageModel(selectedChatModel);
+        } catch {
+          model = provider.languageModel("agent");
+        }
 
         const resolvedModelId = model.modelId;
 

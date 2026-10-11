@@ -19,6 +19,38 @@ import {
 import { cn } from "@/lib/utils";
 import { CodeBlock } from "./code-block";
 
+export const TOOL_NAMES_FA: Record<string, string> = {
+  getWeather: "دریافت وضعیت آب و هوا",
+  createDocument: "ایجاد سند جدید",
+  updateDocument: "ویرایش سند",
+  requestSuggestions: "پیشنهادات متنی",
+  readUsers: "مشاهده کاربران",
+  createUser: "ایجاد کاربر جدید",
+  updateUser: "ویرایش مشخصات کاربر",
+  readCourses: "مشاهده دوره‌های آموزشی",
+  createCourse: "ایجاد دوره آموزشی جدید",
+  updateCourse: "ویرایش دوره آموزشی",
+  readPosts: "مشاهده مقالات وبلاگ",
+  createPost: "ایجاد مقاله جدید",
+  updatePost: "ویرایش مقاله وبلاگ",
+  readTestimonials: "مشاهده نظرات کاربران",
+  createTestimonial: "ایجاد نظر جدید",
+  readContacts: "مشاهده پیام‌های تماس",
+  readSettings: "مشاهده تنظیمات سیستم",
+  updateSetting: "ویرایش تنظیمات سیستم",
+};
+
+export const MUTATING_ADMIN_TOOLS = new Set([
+  "createUser",
+  "updateUser",
+  "createCourse",
+  "updateCourse",
+  "createPost",
+  "updatePost",
+  "updateSetting",
+  "createTestimonial",
+]);
+
 export type ToolProps = ComponentProps<typeof Collapsible>;
 
 export const Tool = ({ className, ...props }: ToolProps) => (
@@ -36,10 +68,10 @@ export type ToolHeaderProps = {
 
 const getStatusBadge = (status: ToolUIPart["state"]) => {
   const labels = {
-    "input-streaming": "Pending",
-    "input-available": "Running",
-    "output-available": "Completed",
-    "output-error": "Error",
+    "input-streaming": "در انتظار",
+    "input-available": "در حال پردازش",
+    "output-available": "تکمیل شد",
+    "output-error": "خطا",
   } as const;
 
   const icons = {
@@ -65,24 +97,31 @@ export const ToolHeader = ({
   type,
   state,
   ...props
-}: ToolHeaderProps) => (
-  <CollapsibleTrigger
-    className={cn(
-      "flex w-full min-w-0 items-center justify-between gap-2 p-3",
-      className
-    )}
-    {...props}
-  >
-    <div className="flex min-w-0 flex-1 items-center gap-2">
-      <WrenchIcon className="size-4 shrink-0 text-muted-foreground" />
-      <span className="truncate font-medium text-sm">{type}</span>
-    </div>
-    <div className="flex shrink-0 items-center gap-2">
-      {getStatusBadge(state)}
-      <ChevronDownIcon className="size-4 text-muted-foreground transition-transform group-data-[state=open]:rotate-180" />
-    </div>
-  </CollapsibleTrigger>
-);
+}: ToolHeaderProps) => {
+  const rawName = type.replace(/^tool-/, "");
+  const faName = TOOL_NAMES_FA[rawName];
+
+  return (
+    <CollapsibleTrigger
+      className={cn(
+        "flex w-full min-w-0 items-center justify-between gap-2 p-3 text-start",
+        className
+      )}
+      {...props}
+    >
+      <div className="flex min-w-0 flex-1 items-center gap-2">
+        <WrenchIcon className="size-4 shrink-0 text-muted-foreground" />
+        <span className="truncate font-medium text-sm">
+          {faName ? `${faName} (${rawName})` : type}
+        </span>
+      </div>
+      <div className="flex shrink-0 items-center gap-2">
+        {getStatusBadge(state)}
+        <ChevronDownIcon className="size-4 text-muted-foreground transition-transform group-data-[state=open]:rotate-180" />
+      </div>
+    </CollapsibleTrigger>
+  );
+};
 
 export type ToolContentProps = ComponentProps<typeof CollapsibleContent>;
 
@@ -103,7 +142,7 @@ export type ToolInputProps = ComponentProps<"div"> & {
 export const ToolInput = ({ className, input, ...props }: ToolInputProps) => (
   <div className={cn("space-y-2 overflow-hidden p-4", className)} {...props}>
     <h4 className="font-medium text-muted-foreground text-xs uppercase tracking-wide">
-      Parameters
+      پارامترهای ورودی (Parameters)
     </h4>
     <div className="rounded-md bg-muted/50">
       <CodeBlock code={JSON.stringify(input, null, 2)} language="json" />
@@ -129,13 +168,13 @@ export const ToolOutput = ({
   return (
     <div className={cn("space-y-2 p-4", className)} {...props}>
       <h4 className="font-medium text-muted-foreground text-xs uppercase tracking-wide">
-        {errorText ? "Error" : "Result"}
+        {errorText ? "خطا (Error)" : "خروجی عملیات (Result)"}
       </h4>
       <div
         className={cn(
           "overflow-x-auto rounded-md text-xs [&_table]:w-full",
           errorText
-            ? "bg-destructive/10 text-destructive"
+            ? "bg-destructive/10 text-destructive p-3"
             : "bg-muted/50 text-foreground"
         )}
       >

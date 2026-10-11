@@ -8,21 +8,21 @@ export const Greeting = () => {
     >
       <motion.div
         animate={{ opacity: 1, y: 0 }}
-        className="font-semibold text-xl md:text-2xl"
+        className="font-bold text-xl md:text-2xl text-foreground"
         exit={{ opacity: 0, y: 10 }}
         initial={{ opacity: 0, y: 10 }}
         transition={{ delay: 0.5 }}
       >
-        Hello there!
+        سلام! چطور می‌توانم کمکتان کنم؟
       </motion.div>
       <motion.div
         animate={{ opacity: 1, y: 0 }}
-        className="text-xl text-zinc-500 md:text-2xl"
+        className="text-base text-muted-foreground md:text-lg mt-1"
         exit={{ opacity: 0, y: 10 }}
         initial={{ opacity: 0, y: 10 }}
         transition={{ delay: 0.6 }}
       >
-        How can I help you today?
+        دستیار تخصصی مؤسسه آموزشی جهت، آماده پاسخگویی به سؤالات آموزشی، دوره‌ها و حل مسائل درسی.
       </motion.div>
     </div>
   );
