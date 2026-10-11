@@ -12,7 +12,6 @@ import 'package:jahat/models/chat/chat_message_model.dart';
 import 'package:jahat/models/chat/chat_room_model.dart';
 import 'package:jahat/provider/chat_provider.dart';
 import 'package:jahat/services/api.dart';
-import 'package:jahat/services/api/api_endpoints.dart';
 import 'package:jahat/services/audio/hardware_audio_recorder.dart';
 import 'package:jahat/services/audio/voice_message_uploader.dart';
 import 'package:jahat/utils/bidi.dart';
@@ -251,6 +250,23 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
         );
       }
     });
+  }
+
+  void _jumpToMessage(String? targetId) {
+    if (targetId == null || !_scrollController.hasClients) return;
+    final chatState = ref.read(chatProvider);
+    final messages = chatState.activeRoomMessages;
+    final index = messages.indexWhere((m) => m.id == targetId);
+    if (index != -1 && messages.isNotEmpty) {
+      final ratio = index / messages.length;
+      final maxScroll = _scrollController.position.maxScrollExtent;
+      final targetOffset = ratio * maxScroll;
+      _scrollController.animateTo(
+        targetOffset.clamp(0.0, maxScroll),
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOut,
+      );
+    }
   }
 
   @override
@@ -710,37 +726,86 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
               ],
 
               // Reply Quote if present
-              if (message.replyToMessageSnippet != null &&
-                  message.replyToMessageSnippet!.isNotEmpty) ...[
-                Container(
-                  padding: const EdgeInsets.all(6),
-                  margin: const EdgeInsets.only(bottom: 6),
-                  decoration: BoxDecoration(
-                    color: isMe
-                        ? Colors.white.withValues(alpha: 0.15)
-                        : JahatColors.primary.withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border(
-                      right: BorderSide(
-                        color: isMe ? Colors.white : JahatColors.primary,
-                        width: 3,
+              () {
+                final replyTarget = (message.replyToMessageId != null &&
+                        message.replyToMessageId!.isNotEmpty)
+                    ? chatState.activeRoomMessages
+                        .where((m) => m.id == message.replyToMessageId)
+                        .firstOrNull
+                    : null;
+                final replySnippet = (message.replyToMessageSnippet != null &&
+                        message.replyToMessageSnippet!.isNotEmpty)
+                    ? message.replyToMessageSnippet
+                    : (replyTarget != null
+                        ? (replyTarget.content.isNotEmpty
+                            ? replyTarget.content
+                            : (replyTarget.isVoice
+                                ? 'پیام صوتی'
+                                : (replyTarget.isImage
+                                    ? 'تصویر'
+                                    : (replyTarget.isVideo
+                                        ? 'ویدیو'
+                                        : replyTarget.type.value))))
+                        : null);
+
+                if (replySnippet == null || replySnippet.isEmpty) {
+                  return const SizedBox.shrink();
+                }
+
+                return GestureDetector(
+                  onTap: () {
+                    if (message.replyToMessageId != null) {
+                      _jumpToMessage(message.replyToMessageId);
+                    }
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                    margin: const EdgeInsets.only(bottom: 6),
+                    decoration: BoxDecoration(
+                      color: isMe
+                          ? Colors.white.withValues(alpha: 0.15)
+                          : JahatColors.primary.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border(
+                        right: BorderSide(
+                          color: isMe ? Colors.white : JahatColors.primary,
+                          width: 3,
+                        ),
                       ),
                     ),
-                  ),
-                  child: Text(
-                    message.replyToMessageSnippet!,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontFamily: 'IRANSans',
-                      fontSize: 11,
-                      color: isMe
-                          ? Colors.white70
-                          : JahatColors.mutedForeground,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (replyTarget != null) ...[
+                          Text(
+                            replyTarget.senderName,
+                            style: TextStyle(
+                              fontFamily: 'IRANSans',
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.bold,
+                              color: isMe ? Colors.white : JahatColors.primary,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                        ],
+                        Text(
+                          replySnippet,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontFamily: 'IRANSans',
+                            fontSize: 11,
+                            color: isMe
+                                ? Colors.white.withValues(alpha: 0.85)
+                                : JahatColors.mutedForeground,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                ),
-              ],
+                );
+              }(),
 
               // Voice Message Layout
               if (message.isVoice) ...[
@@ -971,7 +1036,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
           fit: BoxFit.cover,
           width: double.infinity,
           height: double.infinity,
-          errorBuilder: (_, __, ___) => _buildImageFallback(isMe),
+          errorBuilder: (_, _, _) => _buildImageFallback(isMe),
         );
       }
     }
@@ -981,7 +1046,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
       fit: BoxFit.cover,
       width: double.infinity,
       height: double.infinity,
-      placeholder: (_, __) => Center(
+      placeholder: (_, _) => Center(
         child: SizedBox(
           width: 24,
           height: 24,
@@ -991,7 +1056,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
           ),
         ),
       ),
-      errorWidget: (_, __, ___) => _buildImageFallback(isMe),
+      errorWidget: (_, _, _) => _buildImageFallback(isMe),
     );
   }
 

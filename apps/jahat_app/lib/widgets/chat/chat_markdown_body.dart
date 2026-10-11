@@ -113,6 +113,13 @@ class _MarkdownCodeBlockBuilder extends MarkdownElementBuilder {
   });
 
   @override
+  bool isBlockElement() => true;
+
+  @override
+  Widget? visitText(md.Text text, TextStyle? preferredStyle) =>
+      const SizedBox.shrink();
+
+  @override
   Widget visitElementAfter(md.Element element, TextStyle? preferredStyle) {
     final language = _extractLanguage(element);
     final rawCode = element.textContent.trim();
@@ -195,16 +202,31 @@ class _MarkdownCodeBlockBuilder extends MarkdownElementBuilder {
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.all(12),
               physics: const BouncingScrollPhysics(),
-              child: HighlightView(
-                rawCode,
-                language: language.isEmpty ? 'plaintext' : language,
-                theme: theme,
-                padding: EdgeInsets.zero,
-                textStyle: const TextStyle(
-                  fontFamily: 'monospace',
-                  fontSize: 12.5,
-                  height: 1.45,
-                ),
+              child: Stack(
+                children: [
+                  Opacity(
+                    opacity: 0,
+                    child: Text(
+                      rawCode,
+                      style: const TextStyle(
+                        fontFamily: 'monospace',
+                        fontSize: 12.5,
+                        height: 1.45,
+                      ),
+                    ),
+                  ),
+                  HighlightView(
+                    rawCode,
+                    language: language.isEmpty ? 'plaintext' : language,
+                    theme: theme,
+                    padding: EdgeInsets.zero,
+                    textStyle: const TextStyle(
+                      fontFamily: 'monospace',
+                      fontSize: 12.5,
+                      height: 1.45,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),

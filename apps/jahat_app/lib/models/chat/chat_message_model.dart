@@ -179,10 +179,13 @@ class ChatMessage {
       waveformSamples: parsedWaveforms,
       replyToMessageId:
           json['replyToMessageId']?.toString() ??
-          json['reply_to_id']?.toString(),
+          json['reply_to_id']?.toString() ??
+          json['replyToId']?.toString(),
       replyToMessageSnippet:
           json['replyToMessageSnippet']?.toString() ??
-          json['reply_to_snippet']?.toString(),
+          json['reply_to_snippet']?.toString() ??
+          json['replyToSnippet']?.toString() ??
+          json['reply_snippet']?.toString(),
       status: MessageDeliveryStatus.fromString(json['status']?.toString()),
       createdAt: json['createdAt'] != null
           ? (DateTime.tryParse(json['createdAt']) ?? DateTime.now())

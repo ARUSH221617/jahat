@@ -247,6 +247,8 @@ export const chatRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
             ? (m.attachments[0] as any)
             : null;
         const msgType = (att?.type || (att?.url ? 'VOICE' : 'TEXT')).toUpperCase();
+        const replyToMessageId = att?.replyToMessageId || null;
+        const replyToMessageSnippet = att?.replyToMessageSnippet || null;
         return {
           id: m.id,
           roomId: m.chatId,
@@ -265,7 +267,8 @@ export const chatRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
           fileSizeBytes: att?.size || null,
           audioDurationSec: att?.duration || null,
           waveformSamples: att?.waveformSamples || null,
-          replyToMessageId: null,
+          replyToMessageId,
+          replyToMessageSnippet,
           status: 'DELIVERED',
           createdAt: m.createdAt.toISOString(),
         };
@@ -480,6 +483,7 @@ export const chatRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
       const audioDurationSec = body.audioDurationSec ?? null;
       const waveformSamples = body.waveformSamples ?? null;
       const replyToMessageId = body.replyToMessageId || body.replyToId || null;
+      const replyToMessageSnippet = body.replyToMessageSnippet || body.replyToSnippet || null;
 
       let chat = await prisma.chat.findUnique({ where: { id: roomId } });
       if (!chat) {
@@ -506,7 +510,7 @@ export const chatRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
               role: 'user',
               parts: [{ text: content }],
               attachments:
-                mediaUrl || fileName || audioDurationSec
+                mediaUrl || fileName || audioDurationSec || replyToMessageId || replyToMessageSnippet
                   ? [
                       {
                         url: mediaUrl,
@@ -515,6 +519,8 @@ export const chatRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
                         duration: audioDurationSec,
                         waveformSamples,
                         type,
+                        replyToMessageId,
+                        replyToMessageSnippet,
                       },
                     ]
                   : undefined,
@@ -596,6 +602,7 @@ export const chatRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
         audioDurationSec,
         waveformSamples,
         replyToMessageId,
+        replyToMessageSnippet,
         status: 'SENT',
         createdAt: messageRecord?.createdAt
           ? messageRecord.createdAt.toISOString()

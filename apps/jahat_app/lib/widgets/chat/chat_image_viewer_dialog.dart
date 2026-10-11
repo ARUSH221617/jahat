@@ -123,7 +123,7 @@ class ChatImageViewerDialog extends StatelessWidget {
         return Image.file(
           file,
           fit: BoxFit.contain,
-          errorBuilder: (_, __, ___) => _buildErrorPlaceholder(),
+          errorBuilder: (_, _, _) => _buildErrorPlaceholder(),
         );
       }
     }

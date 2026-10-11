@@ -462,12 +462,33 @@ class ChatNotifier extends AppNotifier<ChatState> {
     if (chatApi != null) {
       try {
         final freshMessages = await chatApi.getMessages(roomId);
+        final enrichedMessages = freshMessages.map((msg) {
+          if ((msg.replyToMessageSnippet == null ||
+                  msg.replyToMessageSnippet!.isEmpty) &&
+              msg.replyToMessageId != null) {
+            final target = freshMessages
+                .where((m) => m.id == msg.replyToMessageId)
+                .firstOrNull;
+            if (target != null) {
+              final snippet = target.content.isNotEmpty
+                  ? target.content
+                  : (target.isVoice
+                      ? 'پیام صوتی'
+                      : (target.isImage
+                          ? 'تصویر'
+                          : (target.isVideo ? 'ویدیو' : target.type.value)));
+              return msg.copyWith(replyToMessageSnippet: snippet);
+            }
+          }
+          return msg;
+        }).toList();
+
         state = state.copyWith(
-          activeRoomMessages: freshMessages,
+          activeRoomMessages: enrichedMessages,
           isLoading: false,
         );
         if (db != null) {
-          await db.chatDao.saveMessages(freshMessages);
+          await db.chatDao.saveMessages(enrichedMessages);
           await db.chatDao.markRoomMessagesAsRead(roomId);
         }
         _resetRoomUnread(roomId);
@@ -480,8 +501,29 @@ class ChatNotifier extends AppNotifier<ChatState> {
     if (db != null) {
       try {
         final cachedMessages = await db.chatDao.getMessages(roomId);
+        final enrichedCache = cachedMessages.map((msg) {
+          if ((msg.replyToMessageSnippet == null ||
+                  msg.replyToMessageSnippet!.isEmpty) &&
+              msg.replyToMessageId != null) {
+            final target = cachedMessages
+                .where((m) => m.id == msg.replyToMessageId)
+                .firstOrNull;
+            if (target != null) {
+              final snippet = target.content.isNotEmpty
+                  ? target.content
+                  : (target.isVoice
+                      ? 'پیام صوتی'
+                      : (target.isImage
+                          ? 'تصویر'
+                          : (target.isVideo ? 'ویدیو' : target.type.value)));
+              return msg.copyWith(replyToMessageSnippet: snippet);
+            }
+          }
+          return msg;
+        }).toList();
+
         state = state.copyWith(
-          activeRoomMessages: cachedMessages,
+          activeRoomMessages: enrichedCache,
           isLoading: false,
         );
         await db.chatDao.markRoomMessagesAsRead(roomId);
@@ -608,6 +650,7 @@ class ChatNotifier extends AppNotifier<ChatState> {
           audioDurationSec: effectiveDuration,
           waveformSamples: effectiveWaveforms,
           replyToId: effectiveReplyToId,
+          replyToSnippet: effectiveReplySnippet,
         );
 
         final sentMsg = serverMsg.copyWith(
@@ -619,8 +662,21 @@ class ChatNotifier extends AppNotifier<ChatState> {
           audioDurationSec: serverMsg.audioDurationSec ?? effectiveDuration,
           waveformSamples: serverMsg.waveformSamples ?? effectiveWaveforms,
           type: serverMsg.type != MessageType.text ? serverMsg.type : effectiveType,
+          replyToMessageId: (serverMsg.replyToMessageId != null &&
+                  serverMsg.replyToMessageId!.isNotEmpty)
+              ? serverMsg.replyToMessageId
+              : effectiveReplyToId,
+          replyToMessageSnippet: (serverMsg.replyToMessageSnippet != null &&
+                  serverMsg.replyToMessageSnippet!.isNotEmpty)
+              ? serverMsg.replyToMessageSnippet
+              : effectiveReplySnippet,
         );
         if (db != null) {
+          if (newMsg.id != sentMsg.id) {
+            try {
+              await db.chatDao.deleteMessage(newMsg.id);
+            } catch (_) {}
+          }
           await db.chatDao.saveMessage(sentMsg);
         }
         _realtimeService?.broadcastMessage(sentMsg);
@@ -671,6 +727,7 @@ class ChatNotifier extends AppNotifier<ChatState> {
         audioDurationSec: effectiveDuration,
         waveformSamples: effectiveWaveforms,
         replyToId: effectiveReplyToId,
+        replyToSnippet: effectiveReplySnippet,
       );
       _realtimeService?.broadcastMessage(newMsg);
     }
@@ -731,6 +788,7 @@ class ChatNotifier extends AppNotifier<ChatState> {
           audioDurationSec: msg.audioDurationSec,
           waveformSamples: msg.waveformSamples,
           replyToId: msg.replyToMessageId,
+          replyToSnippet: msg.replyToMessageSnippet,
         );
 
         final sentMsg = serverMsg.copyWith(
@@ -743,6 +801,14 @@ class ChatNotifier extends AppNotifier<ChatState> {
           audioDurationSec: serverMsg.audioDurationSec ?? msg.audioDurationSec,
           waveformSamples: serverMsg.waveformSamples ?? msg.waveformSamples,
           type: serverMsg.type != MessageType.text ? serverMsg.type : msg.type,
+          replyToMessageId: (serverMsg.replyToMessageId != null &&
+                  serverMsg.replyToMessageId!.isNotEmpty)
+              ? serverMsg.replyToMessageId
+              : msg.replyToMessageId,
+          replyToMessageSnippet: (serverMsg.replyToMessageSnippet != null &&
+                  serverMsg.replyToMessageSnippet!.isNotEmpty)
+              ? serverMsg.replyToMessageSnippet
+              : msg.replyToMessageSnippet,
         );
 
         if (db != null) {
@@ -916,21 +982,54 @@ class ChatNotifier extends AppNotifier<ChatState> {
     final roomId = message.roomId;
     final isActive = state.activeRoomId == roomId;
 
+    ChatMessage resolvedMessage = message;
+    if (resolvedMessage.replyToMessageId != null &&
+        (resolvedMessage.replyToMessageSnippet == null ||
+            resolvedMessage.replyToMessageSnippet!.isEmpty)) {
+      final target = state.activeRoomMessages
+          .where((m) => m.id == resolvedMessage.replyToMessageId)
+          .firstOrNull;
+      if (target != null) {
+        final snippet = target.content.isNotEmpty
+            ? target.content
+            : (target.isVoice
+                ? 'پیام صوتی'
+                : (target.isImage
+                    ? 'تصویر'
+                    : (target.isVideo ? 'ویدیو' : target.type.value)));
+        resolvedMessage =
+            resolvedMessage.copyWith(replyToMessageSnippet: snippet);
+      }
+    }
+
     if (isActive) {
-      final exists = state.activeRoomMessages.any((m) => m.id == message.id);
+      final exists = state.activeRoomMessages.any((m) => m.id == resolvedMessage.id);
       if (!exists) {
         state = state.copyWith(
-          activeRoomMessages: [...state.activeRoomMessages, message],
+          activeRoomMessages: [...state.activeRoomMessages, resolvedMessage],
         );
+      } else {
+        final updatedMessages = state.activeRoomMessages.map((m) {
+          return m.id == resolvedMessage.id
+              ? m.copyWith(
+                  status: resolvedMessage.status,
+                  replyToMessageSnippet: (resolvedMessage.replyToMessageSnippet != null &&
+                          resolvedMessage.replyToMessageSnippet!.isNotEmpty)
+                      ? resolvedMessage.replyToMessageSnippet
+                      : m.replyToMessageSnippet,
+                )
+              : m;
+        }).toList();
+        state = state.copyWith(activeRoomMessages: updatedMessages);
       }
     }
 
     final updatedRooms = state.rooms.map((r) {
       if (r.id == roomId) {
         return r.copyWith(
-          lastMessage: message,
+          lastMessage: resolvedMessage,
           unreadCount: isActive ? 0 : r.unreadCount + 1,
-          updatedAt: message.createdAt,
+          updatedAt: resolvedMessage.createdAt,
         );
       }
       return r;

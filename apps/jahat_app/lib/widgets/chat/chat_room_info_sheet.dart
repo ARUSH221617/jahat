@@ -66,7 +66,6 @@ class ChatRoomInfoSheet extends StatelessWidget {
         typeIcon = Icons.support_agent_rounded;
         break;
       case ChatRoomType.direct:
-      default:
         if (isAi) {
           typeLabel = 'دستیار هوشمند ۲۴ ساعته';
           typeIcon = Icons.auto_awesome_rounded;
@@ -76,13 +75,13 @@ class ChatRoomInfoSheet extends StatelessWidget {
 
     return Directionality(
       textDirection: TextDirection.rtl,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-        decoration: BoxDecoration(
-          color: isDark ? JahatColors.cardDark : Colors.white,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        ),
-        child: Column(
+      child: Material(
+        color: isDark ? JahatColors.cardDark : Colors.white,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        clipBehavior: Clip.antiAlias,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+          child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -154,8 +153,10 @@ class ChatRoomInfoSheet extends StatelessWidget {
               ),
               value: isMuted,
               onChanged: (_) {
+                if (Navigator.of(context).canPop()) {
+                  Navigator.of(context).pop();
+                }
                 onToggleMute();
-                Navigator.of(context).pop();
               },
             ),
 
@@ -170,7 +171,9 @@ class ChatRoomInfoSheet extends StatelessWidget {
                 style: TextStyle(fontFamily: 'IRANSans', fontSize: 13.5),
               ),
               onTap: () {
-                Navigator.of(context).pop();
+                if (Navigator.of(context).canPop()) {
+                  Navigator.of(context).pop();
+                }
                 onClearHistory();
               },
             ),
@@ -187,7 +190,9 @@ class ChatRoomInfoSheet extends StatelessWidget {
                 ),
               ),
               onTap: () {
-                Navigator.of(context).pop();
+                if (Navigator.of(context).canPop()) {
+                  Navigator.of(context).pop();
+                }
                 onDeleteRoom();
               },
             ),
@@ -195,6 +200,7 @@ class ChatRoomInfoSheet extends StatelessWidget {
           ],
         ),
       ),
-    );
+    ),
+  );
   }
 }

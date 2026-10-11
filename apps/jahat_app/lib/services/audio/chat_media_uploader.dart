@@ -3,8 +3,6 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:jahat/models/chat/chat_message_model.dart';
 import 'package:jahat/services/api.dart';
-import 'package:jahat/services/api/api_endpoints.dart';
-import 'package:jahat/services/api/media_api.dart';
 import 'package:path/path.dart' as p;
 
 /// Unified media uploader for voice notes, images, documents, and videos in Jahat chat.
@@ -39,7 +37,6 @@ class ChatMediaUploader {
 
       case MessageType.document:
       case MessageType.text:
-      default:
         if (ext == '.pdf') return 'application/pdf';
         if (ext == '.zip') return 'application/zip';
         if (ext == '.txt') return 'text/plain';
@@ -61,7 +58,6 @@ class ChatMediaUploader {
       throw FileNotFoundException('Media file does not exist: $localPath');
     }
 
-    final originalName = p.basename(localPath);
     final ext = p.extension(localPath);
     final fileName = customFileName ??
         '${type.value.toLowerCase()}_${DateTime.now().millisecondsSinceEpoch}$ext';

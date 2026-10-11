@@ -97,7 +97,7 @@ class _ChatListPageState extends ConsumerState<ChatListPage>
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final allRooms = chatRooms;
-    final connState = ref.watch(chatConnectionStateProvider).valueOrNull;
+    final connState = ref.watch(chatConnectionStateProvider).value;
     final isOffline = connState != null &&
         (connState == ChatConnectionState.disconnected ||
             connState == ChatConnectionState.reconnecting ||

@@ -181,6 +181,7 @@ class ChatRealtimeService {
     int? audioDurationSec,
     List<double>? waveformSamples,
     String? replyToId,
+    String? replyToSnippet,
   }) {
     if (_remoteClient == null || !_remoteClient!.isConnected) {
       return false;
@@ -195,6 +196,9 @@ class ChatRealtimeService {
         'audioDurationSec': audioDurationSec,
         'waveformSamples': waveformSamples,
         'replyToId': replyToId,
+        'replyToMessageId': replyToId,
+        'replyToSnippet': replyToSnippet,
+        'replyToMessageSnippet': replyToSnippet,
         'timestamp': DateTime.now().toIso8601String(),
       },
     });

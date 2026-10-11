@@ -1029,6 +1029,56 @@ void main() {
       expect(notifier.state.filteredActiveMessages.first.id, equals('m2'));
     });
 
+    test('sendMessage preserves replyToMessageId and replyToMessageSnippet after server confirms delivery', () async {
+      final dio = Dio();
+      dio.httpClientAdapter = _CustomMockAdapter(
+        onFetch: (options) {
+          // Server response returns the sent message (even if server doesn't echo snippet)
+          return '{"message": {"id": "srv_reply_1", "roomId": "r_rep", "content": "پاسخ من به سوال", "status": "SENT", "createdAt": "2026-04-01T12:00:00.000Z"}}';
+        },
+      );
+
+      final client = CoreApiClient(customCoreDio: dio);
+      final api = ChatApi(client);
+      final notifier = ChatNotifier(null, null, null, api);
+
+      final originalMsg = ChatMessage(
+        id: 'orig_1',
+        roomId: 'r_rep',
+        senderId: 'teacher',
+        senderName: 'استاد',
+        content: 'لطفاً مسئله صفحه ۴۰ را حل کنید.',
+        createdAt: DateTime.now(),
+      );
+
+      notifier.state = notifier.state.copyWith(
+        activeRoomId: 'r_rep',
+        activeRoomMessages: [originalMsg],
+      );
+
+      // User initiates reply
+      notifier.setReplyTo(originalMsg);
+      expect(notifier.state.replyToMessage, equals(originalMsg));
+
+      // Send the reply message
+      await notifier.sendMessage(content: 'پاسخ من به سوال');
+
+      // 1. Reply banner in input bar is cleared
+      expect(notifier.state.replyToMessage, isNull);
+
+      // 2. Active room has both messages
+      expect(notifier.state.activeRoomMessages.length, equals(2));
+
+      // 3. Sent message in active room retains replyToMessageId and replyToMessageSnippet
+      final sentReplyMsg = notifier.state.activeRoomMessages.last;
+      expect(sentReplyMsg.replyToMessageId, equals('orig_1'));
+      expect(
+        sentReplyMsg.replyToMessageSnippet,
+        equals('لطفاً مسئله صفحه ۴۰ را حل کنید.'),
+      );
+      expect(sentReplyMsg.status, equals(MessageDeliveryStatus.sent));
+    });
+
     test('ChatState.copyWith properly clears activeRoomId and error using clear flags', () {
       const stateWithValues = ChatState(
         activeRoomId: 'room_123',
@@ -1094,6 +1144,9 @@ void main() {
       expect(find.text('بی‌صدا کردن اعلان‌ها'), findsOneWidget);
       expect(find.text('پاک‌سازی تاریخچه پیام‌ها'), findsOneWidget);
       expect(find.text('حذف و ترک گفتگو'), findsOneWidget);
+
+      await tester.tap(find.text('بی‌صدا کردن اعلان‌ها'));
+      expect(muteToggled, isTrue);
 
       await tester.tap(find.text('پاک‌سازی تاریخچه پیام‌ها'));
       expect(cleared, isTrue);

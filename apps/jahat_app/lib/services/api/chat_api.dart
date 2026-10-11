@@ -95,6 +95,7 @@ class ChatApi {
     int? audioDurationSec,
     List<double>? waveformSamples,
     String? replyToId,
+    String? replyToSnippet,
   }) async {
     final response = await _client.post(
       ApiEndpoints.chatRoomMessages(roomId),
@@ -108,6 +109,10 @@ class ChatApi {
         if (replyToId != null) ...{
           'replyToMessageId': replyToId,
           'replyToId': replyToId,
+        },
+        if (replyToSnippet != null) ...{
+          'replyToMessageSnippet': replyToSnippet,
+          'replyToSnippet': replyToSnippet,
         },
       },
     );

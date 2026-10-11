@@ -184,9 +184,12 @@ export const chatRoutes = async (fastify) => {
                 chatId: roomId,
                 ...(before ? { createdAt: { lt: new Date(before) } } : {}),
             },
-            orderBy: { createdAt: 'asc' },
+            orderBy: { createdAt: before ? 'desc' : 'asc' },
             take: Number(limit) || 50,
         });
+        if (before) {
+            messages.reverse();
+        }
         const chat = await prisma.chat.findUnique({
             where: { id: roomId },
         });
@@ -213,6 +216,8 @@ export const chatRoutes = async (fastify) => {
                 ? m.attachments[0]
                 : null;
             const msgType = (att?.type || (att?.url ? 'VOICE' : 'TEXT')).toUpperCase();
+            const replyToMessageId = att?.replyToMessageId || null;
+            const replyToMessageSnippet = att?.replyToMessageSnippet || null;
             return {
                 id: m.id,
                 roomId: m.chatId,
@@ -231,7 +236,8 @@ export const chatRoutes = async (fastify) => {
                 fileSizeBytes: att?.size || null,
                 audioDurationSec: att?.duration || null,
                 waveformSamples: att?.waveformSamples || null,
-                replyToMessageId: null,
+                replyToMessageId,
+                replyToMessageSnippet,
                 status: 'DELIVERED',
                 createdAt: m.createdAt.toISOString(),
             };
@@ -423,6 +429,7 @@ export const chatRoutes = async (fastify) => {
         const audioDurationSec = body.audioDurationSec ?? null;
         const waveformSamples = body.waveformSamples ?? null;
         const replyToMessageId = body.replyToMessageId || body.replyToId || null;
+        const replyToMessageSnippet = body.replyToMessageSnippet || body.replyToSnippet || null;
         let chat = await prisma.chat.findUnique({ where: { id: roomId } });
         if (!chat) {
             try {
@@ -447,7 +454,7 @@ export const chatRoutes = async (fastify) => {
                         chatId: roomId,
                         role: 'user',
                         parts: [{ text: content }],
-                        attachments: mediaUrl || fileName || audioDurationSec
+                        attachments: mediaUrl || fileName || audioDurationSec || replyToMessageId || replyToMessageSnippet
                             ? [
                                 {
                                     url: mediaUrl,
@@ -456,6 +463,8 @@ export const chatRoutes = async (fastify) => {
                                     duration: audioDurationSec,
                                     waveformSamples,
                                     type,
+                                    replyToMessageId,
+                                    replyToMessageSnippet,
                                 },
                             ]
                             : undefined,
@@ -537,6 +546,7 @@ export const chatRoutes = async (fastify) => {
             audioDurationSec,
             waveformSamples,
             replyToMessageId,
+            replyToMessageSnippet,
             status: 'SENT',
             createdAt: messageRecord?.createdAt
                 ? messageRecord.createdAt.toISOString()
@@ -569,6 +579,100 @@ export const chatRoutes = async (fastify) => {
             status: 'READ',
             readAt: new Date().toISOString(),
         };
+    });
+    // Delete specific message
+    fastify.delete('/rooms/:roomId/messages/:messageId', {
+        preHandler: [authenticate],
+        schema: {
+            tags: ['Chat'],
+            summary: 'Delete specific message in a chat room',
+            params: {
+                type: 'object',
+                required: ['roomId', 'messageId'],
+                properties: {
+                    roomId: { type: 'string' },
+                    messageId: { type: 'string' },
+                },
+            },
+        },
+    }, async (request, reply) => {
+        const { roomId, messageId } = request.params;
+        const userId = request.authUser.id;
+        const userRole = request.authUser?.role?.toUpperCase();
+        const message = await prisma.message.findUnique({
+            where: { id: messageId },
+            include: { chat: true },
+        });
+        if (!message || message.chatId !== roomId) {
+            return reply.status(404).send({ error: 'Message not found' });
+        }
+        if (userRole !== 'ADMIN' && message.chat.userId !== userId) {
+            return reply.status(403).send({ error: 'Permission denied to delete this message' });
+        }
+        try {
+            await prisma.message.delete({ where: { id: messageId } });
+        }
+        catch { }
+        return { success: true, messageId };
+    });
+    // Clear all messages in a chat room
+    fastify.delete('/rooms/:roomId/messages', {
+        preHandler: [authenticate],
+        schema: {
+            tags: ['Chat'],
+            summary: 'Clear all messages in a chat room',
+            params: {
+                type: 'object',
+                required: ['roomId'],
+                properties: { roomId: { type: 'string' } },
+            },
+        },
+    }, async (request, reply) => {
+        const { roomId } = request.params;
+        const userId = request.authUser.id;
+        const userRole = request.authUser?.role?.toUpperCase();
+        const chat = await prisma.chat.findUnique({ where: { id: roomId } });
+        if (!chat) {
+            return reply.status(404).send({ error: 'Chat room not found' });
+        }
+        if (userRole !== 'ADMIN' && chat.userId !== userId) {
+            return reply.status(403).send({ error: 'Permission denied to clear this chat' });
+        }
+        try {
+            await prisma.message.deleteMany({ where: { chatId: roomId } });
+        }
+        catch { }
+        return { success: true, roomId };
+    });
+    // Delete chat room
+    fastify.delete('/rooms/:roomId', {
+        preHandler: [authenticate],
+        schema: {
+            tags: ['Chat'],
+            summary: 'Delete a chat room',
+            params: {
+                type: 'object',
+                required: ['roomId'],
+                properties: { roomId: { type: 'string' } },
+            },
+        },
+    }, async (request, reply) => {
+        const { roomId } = request.params;
+        const userId = request.authUser.id;
+        const userRole = request.authUser?.role?.toUpperCase();
+        const chat = await prisma.chat.findUnique({ where: { id: roomId } });
+        if (!chat) {
+            return reply.status(404).send({ error: 'Chat room not found' });
+        }
+        if (userRole !== 'ADMIN' && chat.userId !== userId) {
+            return reply.status(403).send({ error: 'Permission denied to delete this chat room' });
+        }
+        try {
+            await prisma.message.deleteMany({ where: { chatId: roomId } });
+            await prisma.chat.delete({ where: { id: roomId } });
+        }
+        catch { }
+        return { success: true, roomId };
     });
     // AI chat stream and session management (/api/v1/chat/stream)
     fastify.post('/stream', {
