@@ -34,7 +34,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
   // Voice recording state
   final HardwareAudioRecorder _audioRecorder = HardwareAudioRecorder();
   StreamSubscription<double>? _amplitudeSub;
-  List<double> _liveWaveform = List.filled(14, 0.15);
+  List<double> _liveWaveform = List.filled(14, 0.15, growable: true);
   bool _isRecordingVoice = false;
   int _recordSeconds = 0;
   Timer? _recordTimer;
@@ -73,6 +73,9 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
     _focusNode.dispose();
     _recordTimer?.cancel();
     _pulseController.dispose();
+    try {
+      ref.read(chatProvider.notifier).stopVoice();
+    } catch (_) {}
     super.dispose();
   }
 
@@ -103,7 +106,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
     setState(() {
       _isRecordingVoice = true;
       _recordSeconds = 0;
-      _liveWaveform = List.filled(14, 0.15);
+      _liveWaveform = List.filled(14, 0.15, growable: true);
     });
 
     _recordTimer?.cancel();
@@ -119,7 +122,9 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
     _amplitudeSub = _audioRecorder.onLiveAmplitude.listen((amp) {
       if (mounted) {
         setState(() {
-          _liveWaveform.removeAt(0);
+          if (_liveWaveform.isNotEmpty) {
+            _liveWaveform.removeAt(0);
+          }
           _liveWaveform.add(amp);
         });
       }
@@ -135,7 +140,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
     setState(() {
       _isRecordingVoice = false;
       _recordSeconds = 0;
-      _liveWaveform = List.filled(14, 0.15);
+      _liveWaveform = List.filled(14, 0.15, growable: true);
     });
   }
 
@@ -149,7 +154,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
     setState(() {
       _isRecordingVoice = false;
       _recordSeconds = 0;
-      _liveWaveform = List.filled(14, 0.15);
+      _liveWaveform = List.filled(14, 0.15, growable: true);
     });
 
     if (recording == null) return;
@@ -157,14 +162,21 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
     String? uploadedMediaUrl;
     try {
       final api = ref.read(apiServiceProvider);
-      final uploader = VoiceMessageUploader(api.media);
-      final message = await uploader.uploadVoiceMessage(
-        recording: recording,
-        roomId: widget.roomId,
-        currentUserId: 'me',
-        currentUserName: 'من',
-      );
-      uploadedMediaUrl = message.mediaUrl;
+      // Upload voice recording directly to chat upload API
+      final url = await api.uploadVoiceFile(recording.localPath);
+      if (url.isNotEmpty) {
+        uploadedMediaUrl = url;
+      } else {
+        // Fallback to media presigned PUT uploader
+        final uploader = VoiceMessageUploader(api.media);
+        final message = await uploader.uploadVoiceMessage(
+          recording: recording,
+          roomId: widget.roomId,
+          currentUserId: 'me',
+          currentUserName: 'من',
+        );
+        uploadedMediaUrl = message.mediaUrl;
+      }
     } catch (e) {
       debugPrint('[ChatRoomPage] Voice upload error: $e');
       if (mounted) {
@@ -624,6 +636,23 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
                         .updateVoicePositionFraction(pos);
                   },
                 ),
+                if (message.content.isNotEmpty &&
+                    !message.content.startsWith('🎤') &&
+                    message.content != 'پیام صوتی') ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    message.content,
+                    style: TextStyle(
+                      fontFamily: 'IRANSans',
+                      fontSize: 12.5,
+                      color: isMe
+                          ? Colors.white
+                          : (isDark
+                                ? JahatColors.foregroundDark
+                                : JahatColors.foreground),
+                    ),
+                  ),
+                ],
               ]
               // Image Message Layout
               else if (message.isImage) ...[

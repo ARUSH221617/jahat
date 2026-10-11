@@ -6,6 +6,8 @@ import 'package:record/record.dart';
 
 class VoiceRecorderWidget extends StatefulWidget {
   final Function(String path) onRecordingComplete;
+  final Function(String path, int durationSeconds, List<double> waveforms)?
+      onRecordingFinished;
   final VoidCallback onCancel;
   final VoidCallback? onAdd;
   final String? attachedFileName;
@@ -14,6 +16,7 @@ class VoiceRecorderWidget extends StatefulWidget {
   const VoiceRecorderWidget({
     super.key,
     required this.onRecordingComplete,
+    this.onRecordingFinished,
     required this.onCancel,
     this.onAdd,
     this.attachedFileName,
@@ -117,7 +120,15 @@ class _VoiceRecorderWidgetState extends State<VoiceRecorderWidget> {
         isRecording = false;
       });
       if (path != null) {
-        widget.onRecordingComplete(path);
+        if (widget.onRecordingFinished != null) {
+          widget.onRecordingFinished!(
+            path,
+            duration.inSeconds > 0 ? duration.inSeconds : 1,
+            List<double>.from(_amplitudes),
+          );
+        } else {
+          widget.onRecordingComplete(path);
+        }
       } else {
         _showSnackBar('صدایی ضبط نشد.');
         widget.onCancel();

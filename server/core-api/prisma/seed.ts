@@ -1623,6 +1623,16 @@ async function main() {
         chatId: chatPetUser.id,
         role: 'user',
         parts: [{ text: 'سلام جهت‌یار! امروز چه مبحثی رو باید در نقشه راه تمرین کنم؟' }],
+        attachments: [
+          {
+            url: '/api/v1/audio/sample_voice_01.m4a',
+            name: 'sample_voice_01.m4a',
+            type: 'VOICE',
+            duration: 4,
+            waveformSamples: [0.2, 0.4, 0.7, 0.5, 0.9, 0.6, 0.3, 0.8, 1.0, 0.7, 0.4, 0.6, 0.8, 0.3, 0.2],
+            size: 45000,
+          },
+        ],
         createdAt: new Date(Date.now() - 3 * 60 * 60 * 1000),
       },
       {
@@ -1639,6 +1649,16 @@ async function main() {
         chatId: chatPetUser.id,
         role: 'user',
         parts: [{ text: 'عالیه، برای آزمون گولم محاسباتی چه نکاتی رو مرور کنم؟' }],
+        attachments: [
+          {
+            url: '/api/v1/audio/sample_voice_02.m4a',
+            name: 'sample_voice_02.m4a',
+            type: 'VOICE',
+            duration: 3,
+            waveformSamples: [0.3, 0.5, 0.8, 0.6, 0.7, 0.9, 0.5, 0.4, 0.2],
+            size: 38000,
+          },
+        ],
         createdAt: new Date(Date.now() - 2 * 60 * 60 * 1000),
       },
       {
@@ -1855,6 +1875,16 @@ async function main() {
         chatId: chatPetAdmin.id,
         role: 'user',
         parts: [{ text: 'سلام جهت‌یار! آماده تست سیستم یادگیری صوتی هستم.' }],
+        attachments: [
+          {
+            url: '/api/v1/audio/sample_voice_admin.m4a',
+            name: 'sample_voice_admin.m4a',
+            type: 'VOICE',
+            duration: 3,
+            waveformSamples: [0.2, 0.6, 0.8, 0.5, 0.7, 0.9, 0.4, 0.3],
+            size: 35000,
+          },
+        ],
         createdAt: new Date(Date.now() - 2 * 60 * 60 * 1000),
       },
       {

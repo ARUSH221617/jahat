@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:jahat/models/chat/chat_message_model.dart';
+import 'package:jahat/services/api/api_endpoints.dart';
 import 'package:jahat/services/api/media_api.dart';
 import 'package:uuid/uuid.dart';
 
@@ -53,9 +54,13 @@ class VoiceMessageUploader {
       throw Exception('Presigned upload URL missing from media API response');
     }
 
-    // 2. Direct binary PUT upload to S3/Blob storage
+    final effectiveUploadUrl = uploadUrl.startsWith('http')
+        ? uploadUrl
+        : '${ApiEndpoints.coreBaseUrl}$uploadUrl';
+
+    // 2. Direct binary PUT upload to S3/Blob storage or local server
     final uploadSuccess = await _mediaApi.uploadBytesToPresignedUrl(
-      uploadUrl: uploadUrl,
+      uploadUrl: effectiveUploadUrl,
       fileBytes: fileBytes,
       contentType: 'audio/m4a',
     );

@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:jahat/config/providers/auth_state_provider.dart';
 import 'package:jahat/models/learning_course_progress.dart';
 import 'package:jahat/models/learning_overview.dart';
@@ -15,8 +17,6 @@ import 'package:jahat/widgets/cached_network_image_view.dart';
 import 'package:dio/dio.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:jahat/models/agent_event.dart';
-
-import 'dart:typed_data';
 
 import 'api/api_endpoints.dart';
 
@@ -1331,6 +1331,30 @@ class ApiService {
     }
   }
 
+  /// Uploads a recorded audio file to the Core API and returns its public URL.
+  Future<String> uploadVoiceFile(String localPath) async {
+    try {
+      final file = File(localPath);
+      if (!await file.exists()) return '';
+      final fileName = localPath.split(RegExp(r'[\\/]')).last;
+      final formData = FormData.fromMap({
+        'file': await MultipartFile.fromFile(
+          localPath,
+          filename: fileName.isNotEmpty ? fileName : 'voice_message.m4a',
+        ),
+      });
+      final response = await _dio.post('/api/v1/chat/upload', data: formData);
+      final result = _handleResponse(response);
+      final url = result['url']?.toString() ??
+          result['mediaUrl']?.toString() ??
+          '';
+      return url;
+    } catch (e) {
+      debugPrint('[ApiService] uploadVoiceFile error: $e');
+      return '';
+    }
+  }
+
   /// Records a completed dialogue turn (user message + AI assistant response)
   /// into the corresponding chat room session.
   Future<Map<String, dynamic>> saveAiChatTurn({
@@ -1338,6 +1362,10 @@ class ApiService {
     required String userMessage,
     required String assistantMessage,
     String? mode,
+    String? mediaUrl,
+    int? audioDurationSec,
+    List<double>? waveformSamples,
+    int? fileSizeBytes,
   }) async {
     try {
       final response = await _dio.post(
@@ -1345,14 +1373,25 @@ class ApiService {
         data: {
           'userMessage': userMessage,
           'assistantMessage': assistantMessage,
+          'type': mediaUrl != null ? 'VOICE' : 'TEXT',
+          'mediaUrl': ?mediaUrl,
+          'audioDurationSec': ?audioDurationSec,
+          'waveformSamples': ?waveformSamples,
+          'fileSizeBytes': ?fileSizeBytes,
           'metadata': {'mode': mode ?? 'voice', 'source': 'roadmap_pet'},
         },
       );
-      final result = _handleResponse(response);
-      return result is Map<String, dynamic> ? result : <String, dynamic>{};
+      return _handleResponse(response);
     } catch (_) {
       try {
-        await chat.sendMessage(sessionId, text: userMessage);
+        await chat.sendMessage(
+          sessionId,
+          text: userMessage,
+          type: mediaUrl != null ? 'voice' : 'text',
+          mediaUrl: mediaUrl,
+          audioDurationSec: audioDurationSec,
+          waveformSamples: waveformSamples,
+        );
         return <String, dynamic>{};
       } catch (_) {
         return <String, dynamic>{};

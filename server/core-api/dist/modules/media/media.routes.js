@@ -1,25 +1,29 @@
+import path from 'node:path';
+import fs from 'node:fs';
 import { prisma } from '../../database/index.js';
-import { requireRoles } from '../../middleware/auth.js';
+import { authenticate, requireRoles } from '../../middleware/auth.js';
 export const mediaRoutes = async (fastify) => {
     // Generate upload signature / metadata
     fastify.post('/upload-url', {
-        preHandler: [requireRoles('ADMIN', 'SUPER_WRITER', 'WRITER')],
+        preHandler: [authenticate],
         schema: {
             tags: ['Media'],
             summary: 'Get signed upload URL or initialize media upload session',
             body: {
                 type: 'object',
-                required: ['filename', 'fileSize'],
+                required: ['filename'],
                 properties: {
                     filename: { type: 'string' },
                     fileSize: { type: 'number' },
+                    contentType: { type: 'string' },
+                    folder: { type: 'string' },
                     title: { type: 'string' },
                     lessonId: { type: 'string' },
                 },
             },
         },
     }, async (request, reply) => {
-        const { filename, fileSize, title, lessonId } = request.body;
+        const { filename, fileSize = 0, title, lessonId } = request.body;
         const { resolveUserScopedMediaKey } = await import('./media.service.js');
         const s3Bucket = process.env.S3_BUCKET || 'jahat-media';
         const rawKey = resolveUserScopedMediaKey(request.authUser.id, request.authUser.role, filename);
@@ -28,18 +32,95 @@ export const mediaRoutes = async (fastify) => {
                 originalFilename: filename,
                 title: title || filename,
                 rawS3Key: rawKey,
-                fileSize: BigInt(fileSize),
+                fileSize: BigInt(fileSize || 0),
                 status: 'UPLOADING',
                 lessonId: lessonId || null,
             },
         });
+        const cleanName = path.basename(filename);
+        const ext = path.extname(cleanName).toLowerCase();
+        const isAudio = ['.m4a', '.mp3', '.wav', '.aac', '.ogg'].includes(ext);
+        const isImage = ['.jpg', '.jpeg', '.png', '.webp', '.gif', '.svg'].includes(ext);
+        const routePrefix = isAudio ? '/api/v1/audio' : isImage ? '/api/v1/images' : '/api/v1/media';
+        const fileUrl = `${routePrefix}/${mediaAsset.id}_${cleanName}`;
         return {
             assetId: mediaAsset.id,
             rawS3Key: rawKey,
             uploadUrl: `/api/v1/media/upload/${mediaAsset.id}`,
+            publicUrl: fileUrl,
+            mediaUrl: fileUrl,
+            url: fileUrl,
             bucket: s3Bucket,
         };
     });
+    // Direct binary stream PUT upload (conforms to S3 presigned PUT)
+    const handleBinaryUpload = async (request, reply) => {
+        const assetIdOrPath = request.params.id || request.params['*'] || '';
+        const cleanId = path.basename(assetIdOrPath);
+        const mediaAsset = await prisma.mediaAsset.findUnique({ where: { id: cleanId } });
+        if (!mediaAsset) {
+            return reply.status(404).send({ error: 'Media asset not found' });
+        }
+        const userId = request.authUser.id;
+        const userRole = request.authUser.role;
+        if (userRole !== 'ADMIN' &&
+            mediaAsset.rawS3Key &&
+            !mediaAsset.rawS3Key.startsWith(`${userId}/`)) {
+            return reply.status(403).send({ error: 'Access denied to this media asset' });
+        }
+        const MAX_UPLOAD_BYTES = 50 * 1024 * 1024; // 50MB
+        let buffer = null;
+        if (Buffer.isBuffer(request.body)) {
+            buffer = request.body;
+        }
+        else if (typeof request.body === 'string') {
+            buffer = Buffer.from(request.body);
+        }
+        else {
+            const chunks = [];
+            let totalBytes = 0;
+            for await (const chunk of request.raw) {
+                totalBytes += chunk.length;
+                if (totalBytes > MAX_UPLOAD_BYTES) {
+                    return reply.status(413).send({ error: 'Payload too large (max 50MB)' });
+                }
+                chunks.push(chunk);
+            }
+            buffer = Buffer.concat(chunks);
+        }
+        if (!buffer || buffer.length === 0) {
+            return reply.status(400).send({ error: 'Empty file payload' });
+        }
+        if (buffer.length > MAX_UPLOAD_BYTES) {
+            return reply.status(413).send({ error: 'Payload too large (max 50MB)' });
+        }
+        const safeBaseName = path.basename(mediaAsset.originalFilename) || `${cleanId}.bin`;
+        const ext = path.extname(safeBaseName).toLowerCase();
+        const isAudio = ['.m4a', '.mp3', '.wav', '.aac', '.ogg'].includes(ext);
+        const isImage = ['.jpg', '.jpeg', '.png', '.webp', '.gif', '.svg'].includes(ext);
+        const subfolder = isAudio ? 'audio' : isImage ? 'avatars' : 'uploads';
+        const routePrefix = isAudio ? '/api/v1/audio' : isImage ? '/api/v1/images' : '/api/v1/media';
+        const uploadDir = path.resolve(process.cwd(), `uploads/${subfolder}`);
+        await fs.promises.mkdir(uploadDir, { recursive: true });
+        const filename = `${mediaAsset.id}_${safeBaseName}`;
+        const targetFile = path.join(uploadDir, filename);
+        await fs.promises.writeFile(targetFile, buffer);
+        await prisma.mediaAsset.update({
+            where: { id: mediaAsset.id },
+            data: {
+                status: 'READY',
+                fileSize: BigInt(buffer.length),
+            },
+        });
+        const fileUrl = `${routePrefix}/${filename}`;
+        return reply.status(200).send({
+            success: true,
+            url: fileUrl,
+            mediaUrl: fileUrl,
+        });
+    };
+    fastify.put('/upload/:id', { preHandler: [authenticate] }, handleBinaryUpload);
+    fastify.put('/upload/*', { preHandler: [authenticate] }, handleBinaryUpload);
     // Update transcoding metadata & status callback
     fastify.patch('/assets/:id/transcode', {
         schema: {

@@ -50,6 +50,40 @@ export async function buildApp() {
     });
     // Catch-all parser for missing or non-standard Content-Type headers
     fastify.addContentTypeParser('*', (request, payload, done) => {
+        const contentType = (request.headers['content-type'] || '').toLowerCase();
+        const isBinary = contentType.startsWith('audio/') ||
+            contentType.startsWith('video/') ||
+            contentType.startsWith('image/') ||
+            contentType.startsWith('application/octet-stream');
+        if (isBinary) {
+            const chunks = [];
+            let totalBytes = 0;
+            const MAX_BINARY_BYTES = 50 * 1024 * 1024; // 50MB
+            let exceeded = false;
+            payload.on('data', (chunk) => {
+                if (exceeded)
+                    return;
+                totalBytes += chunk.length;
+                if (totalBytes > MAX_BINARY_BYTES) {
+                    exceeded = true;
+                    payload.destroy(new Error('Binary payload exceeds 50MB limit'));
+                    done(new Error('Binary payload exceeds 50MB limit'), null);
+                    return;
+                }
+                chunks.push(chunk);
+            });
+            payload.on('end', () => {
+                if (!exceeded) {
+                    done(null, Buffer.concat(chunks));
+                }
+            });
+            payload.on('error', (err) => {
+                if (!exceeded) {
+                    done(err, null);
+                }
+            });
+            return;
+        }
         let data = '';
         payload.on('data', (chunk) => {
             data += chunk;
@@ -137,23 +171,34 @@ export async function buildApp() {
     await fastify.register(lessonRoutes, { prefix: '/api/v1/lessons' });
     await fastify.register(lessonRoutes, { prefix: '/api/v1/progress' });
     await fastify.register(orderRoutes, { prefix: '/api/v1/orders' });
-    // Serve uploaded images (e.g. avatars) under /api/v1/images/* and /images/*
-    const serveImageHandler = async (request, reply) => {
+    // Serve uploaded images and audio under /api/v1/images/*, /images/*, /api/v1/audio/*, /audio/*
+    const serveFileHandler = async (request, reply) => {
         const rawPath = request.params['*'] || '';
         const cleanFilename = path.basename(rawPath);
         if (!cleanFilename) {
-            return reply.status(404).send({ error: 'Image not found' });
+            return reply.status(404).send({ error: 'File not found' });
         }
         const candidatePaths = [
+            path.resolve(process.cwd(), 'uploads/audio', cleanFilename),
             path.resolve(process.cwd(), 'uploads/avatars', cleanFilename),
             path.resolve(process.cwd(), 'uploads', cleanFilename),
+            path.resolve(process.cwd(), 'public/audio', cleanFilename),
             path.resolve(process.cwd(), 'public/images', cleanFilename),
             path.resolve(process.cwd(), '../../apps/web/public/images', cleanFilename),
             path.resolve(process.cwd(), '../../public/images', cleanFilename),
         ];
+        const baseName = path.parse(cleanFilename).name;
+        const fallbackAudioExts = ['.wav', '.mp3', '.m4a', '.aac', '.ogg'];
+        for (const altExt of fallbackAudioExts) {
+            candidatePaths.push(path.resolve(process.cwd(), 'uploads/audio', `${baseName}${altExt}`));
+            candidatePaths.push(path.resolve(process.cwd(), 'public/audio', `${baseName}${altExt}`));
+        }
         for (const p of candidatePaths) {
             if (fs.existsSync(p)) {
-                const ext = path.extname(cleanFilename).toLowerCase();
+                const stat = fs.statSync(p);
+                if (!stat.isFile())
+                    continue;
+                const ext = path.extname(p).toLowerCase();
                 const mimeMap = {
                     '.jpg': 'image/jpeg',
                     '.jpeg': 'image/jpeg',
@@ -161,15 +206,42 @@ export async function buildApp() {
                     '.webp': 'image/webp',
                     '.gif': 'image/gif',
                     '.svg': 'image/svg+xml',
+                    '.m4a': 'audio/mp4',
+                    '.mp3': 'audio/mpeg',
+                    '.wav': 'audio/wav',
+                    '.aac': 'audio/aac',
+                    '.ogg': 'audio/ogg',
                 };
-                reply.type(mimeMap[ext] || 'image/jpeg');
+                const fileSize = stat.size;
+                const contentType = mimeMap[ext] || 'application/octet-stream';
+                reply.header('Accept-Ranges', 'bytes');
+                const range = request.headers.range;
+                if (range && typeof range === 'string' && range.startsWith('bytes=')) {
+                    const parts = range.replace(/bytes=/, '').split('-');
+                    const start = parseInt(parts[0], 10);
+                    const end = parts[1] ? parseInt(parts[1], 10) : fileSize - 1;
+                    if (isNaN(start) || start >= fileSize || end >= fileSize || start > end) {
+                        reply.status(416).header('Content-Range', `bytes */${fileSize}`);
+                        return reply.send('');
+                    }
+                    const chunksize = end - start + 1;
+                    reply.status(206);
+                    reply.header('Content-Range', `bytes ${start}-${end}/${fileSize}`);
+                    reply.header('Content-Length', chunksize);
+                    reply.type(contentType);
+                    return fs.createReadStream(p, { start, end });
+                }
+                reply.header('Content-Length', fileSize);
+                reply.type(contentType);
                 return fs.createReadStream(p);
             }
         }
-        return reply.status(404).send({ error: 'Image not found' });
+        return reply.status(404).send({ error: 'File not found' });
     };
-    fastify.get('/api/v1/images/*', serveImageHandler);
-    fastify.get('/images/*', serveImageHandler);
+    fastify.get('/api/v1/images/*', serveFileHandler);
+    fastify.get('/images/*', serveFileHandler);
+    fastify.get('/api/v1/audio/*', serveFileHandler);
+    fastify.get('/audio/*', serveFileHandler);
     fastify.get('/openapi.json', async (request, reply) => {
         try {
             const openapiPath = new URL('../../../packages/api-contracts/openapi.json', import.meta.url);

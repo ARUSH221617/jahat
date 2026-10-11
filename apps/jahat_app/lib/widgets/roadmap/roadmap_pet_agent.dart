@@ -10,7 +10,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:jahat/config/providers/mascot_provider.dart';
 import 'package:jahat/config/theme/app_colors.dart';
 import 'package:jahat/models/agent_event.dart';
-import 'package:jahat/services/ai/ai_speech_service.dart';
+import 'package:jahat/provider/chat_provider.dart';
 import 'package:jahat/services/api.dart';
 import 'package:jahat/services/mascot/mascot_priority.dart';
 import 'package:jahat/services/voice/wake_word_service.dart';
@@ -215,7 +215,11 @@ class RoadmapPetAgentState extends ConsumerState<RoadmapPetAgent> {
     ref.read(wakeWordProvider.notifier).resumeListening();
   }
 
-  Future<void> _handleVoiceRecordingComplete(String audioPath) async {
+  Future<void> _handleVoiceRecordingComplete(
+    String audioPath, {
+    int durationSeconds = 3,
+    List<double>? waveforms,
+  }) async {
     setState(() {
       _voiceBarState = VoiceBarState.streaming;
       _agentResponseText = '';
@@ -269,14 +273,20 @@ class RoadmapPetAgentState extends ConsumerState<RoadmapPetAgent> {
       }
 
       String? audioBase64;
+      int? fileSizeBytes;
+      String uploadedAudioUrl = '';
       if (!kIsWeb) {
         try {
           final audioFile = File(audioPath);
           if (await audioFile.exists()) {
+            fileSizeBytes = await audioFile.length();
             final bytes = await audioFile.readAsBytes();
             audioBase64 = base64Encode(bytes);
           }
-        } catch (_) {}
+          uploadedAudioUrl = await apiService.uploadVoiceFile(audioPath);
+        } catch (err) {
+          debugPrint('[RoadmapPetAgent] uploadVoiceFile error: $err');
+        }
       }
 
       String? attachedImageBase64;
@@ -440,7 +450,20 @@ class RoadmapPetAgentState extends ConsumerState<RoadmapPetAgent> {
             userMessage: finalUserMessage,
             assistantMessage: accumulatedText.trim(),
             mode: 'voice',
+            mediaUrl: uploadedAudioUrl.isNotEmpty ? uploadedAudioUrl : null,
+            audioDurationSec: durationSeconds,
+            waveformSamples: waveforms ?? List.filled(16, 0.45),
+            fileSizeBytes: fileSizeBytes,
           );
+
+          // Update active room messages in Riverpod state so opening chat shows the voice message immediately
+          try {
+            final chatNotifier = ref.read(chatProvider.notifier);
+            chatNotifier.loadRooms();
+            if (ref.read(chatProvider).activeRoomId == _voiceSessionId) {
+              chatNotifier.loadMessages(_voiceSessionId!);
+            }
+          } catch (_) {}
         } catch (err) {
           debugPrint('[RoadmapPetAgent] Failed to persist chat turn: $err');
         }
@@ -565,7 +588,14 @@ class RoadmapPetAgentState extends ConsumerState<RoadmapPetAgent> {
                       ),
                       child: _voiceBarState == VoiceBarState.recording
                           ? VoiceRecorderWidget(
-                              onRecordingComplete: _handleVoiceRecordingComplete,
+                              onRecordingComplete: (path) =>
+                                  _handleVoiceRecordingComplete(path),
+                              onRecordingFinished: (path, sec, waves) =>
+                                  _handleVoiceRecordingComplete(
+                                path,
+                                durationSeconds: sec,
+                                waveforms: waves,
+                              ),
                               onCancel: _handleVoiceRecordingCancel,
                               onAdd: _handleAttachFile,
                               attachedFileName: _attachedFileName,

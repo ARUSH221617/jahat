@@ -7,6 +7,7 @@ import 'package:jahat/models/chat/chat_message_model.dart';
 import 'package:jahat/models/chat/chat_room_model.dart';
 import 'package:jahat/provider/user_provider.dart';
 import 'package:jahat/services/api.dart';
+import 'package:jahat/services/audio/chat_audio_player.dart';
 import 'package:jahat/services/chat_realtime_service.dart';
 import 'package:jahat/services/database_service.dart';
 import 'package:uuid/uuid.dart';
@@ -214,6 +215,7 @@ class ChatNotifier extends AppNotifier<ChatState> {
   StreamSubscription<ChatTypingEvent>? _typingSub;
   StreamSubscription<ChatDeliveryReceipt>? _receiptSub;
   final Map<String, Timer> _typingTimers = {};
+  ChatAudioPlayer? _audioPlayer;
 
   ChatNotifier([
     this._apiService,
@@ -229,12 +231,15 @@ class ChatNotifier extends AppNotifier<ChatState> {
       _chatApi ??= _apiService?.chat;
     } catch (_) {}
     _dbService ??= DatabaseService();
+    _audioPlayer ??= ChatAudioPlayer();
     _initRealtimeListeners();
     try {
       ref.onDispose(() {
         _messageSub?.cancel();
         _typingSub?.cancel();
         _receiptSub?.cancel();
+        _audioPlayer?.dispose();
+        _audioPlayer = null;
         for (final timer in _typingTimers.values) {
           timer.cancel();
         }
@@ -298,22 +303,46 @@ class ChatNotifier extends AppNotifier<ChatState> {
 
   /// Controls voice playback state
   void playVoice(String messageId) {
+    _audioPlayer ??= ChatAudioPlayer();
     if (state.playingVoiceMessageId == messageId && state.isPlayingVoice) {
       pauseVoice();
+    } else if (state.playingVoiceMessageId == messageId && !state.isPlayingVoice) {
+      state = state.copyWith(isPlayingVoice: true);
+      _audioPlayer?.resume();
     } else {
       state = state.copyWith(
         playingVoiceMessageId: messageId,
         isPlayingVoice: true,
         voicePlaybackPosition: Duration.zero,
       );
+
+      final msg = state.activeRoomMessages
+          .where((m) => m.id == messageId)
+          .firstOrNull;
+      final totalSec = (msg?.audioDurationSec ?? 3).clamp(1, 300);
+      final mediaUrl = msg?.mediaUrl ?? '';
+
+      _audioPlayer?.play(
+        mediaUrl: mediaUrl,
+        startPosition: state.voicePlaybackPosition,
+        fallbackDurationSec: totalSec,
+        onCompleted: () {
+          stopVoice();
+        },
+        onPositionChanged: (position, duration) {
+          updateVoicePosition(position);
+        },
+      );
     }
   }
 
   void pauseVoice() {
+    _audioPlayer?.pause();
     state = state.copyWith(isPlayingVoice: false);
   }
 
   void stopVoice() {
+    _audioPlayer?.stop();
     state = state.copyWith(
       clearPlayingVoice: true,
       isPlayingVoice: false,
@@ -332,7 +361,9 @@ class ChatNotifier extends AppNotifier<ChatState> {
         final msg = state.activeRoomMessages.firstWhere((m) => m.id == msgId);
         final totalMs = (msg.audioDurationSec ?? 0) * 1000;
         final targetMs = (totalMs * progress).toInt();
-        updateVoicePosition(Duration(milliseconds: targetMs));
+        final targetPos = Duration(milliseconds: targetMs);
+        _audioPlayer?.seekTo(targetPos);
+        updateVoicePosition(targetPos);
       } catch (_) {}
     }
   }
@@ -373,6 +404,7 @@ class ChatNotifier extends AppNotifier<ChatState> {
 
   /// Selects active chat room and loads its messages.
   Future<void> selectRoom(String roomId) async {
+    stopVoice();
     await loadMessages(roomId);
   }
 
@@ -521,6 +553,12 @@ class ChatNotifier extends AppNotifier<ChatState> {
         final sentMsg = serverMsg.copyWith(
           status: MessageDeliveryStatus.sent,
           isFromMe: true,
+          mediaUrl: (serverMsg.mediaUrl != null && serverMsg.mediaUrl!.isNotEmpty)
+              ? serverMsg.mediaUrl
+              : effectiveMediaUrl,
+          audioDurationSec: serverMsg.audioDurationSec ?? effectiveDuration,
+          waveformSamples: serverMsg.waveformSamples ?? effectiveWaveforms,
+          type: serverMsg.type != MessageType.text ? serverMsg.type : effectiveType,
         );
         if (db != null) {
           await db.chatDao.saveMessage(sentMsg);

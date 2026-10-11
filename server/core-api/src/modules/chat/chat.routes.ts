@@ -1,3 +1,5 @@
+import path from 'node:path';
+import fs from 'node:fs';
 import { FastifyInstance, FastifyPluginAsync } from 'fastify';
 import { prisma } from '../../database/index.js';
 import { authenticate, optionalAuthenticate } from '../../middleware/auth.js';
@@ -240,6 +242,7 @@ export const chatRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
           Array.isArray(m.attachments) && m.attachments.length > 0
             ? (m.attachments[0] as any)
             : null;
+        const msgType = (att?.type || (att?.url ? 'VOICE' : 'TEXT')).toUpperCase();
         return {
           id: m.id,
           roomId: m.chatId,
@@ -251,7 +254,7 @@ export const chatRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
             : 'پشتیبان',
           senderAvatar: isFromMe ? (request.authUser as any)?.avatar || null : '/images/hero.png',
           isFromMe,
-          type: (att?.type || 'TEXT').toUpperCase(),
+          type: msgType,
           content,
           mediaUrl: att?.url || null,
           fileName: att?.name || null,
@@ -270,6 +273,83 @@ export const chatRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
         hasMore: false,
         total: messageItems.length,
       };
+    }
+  );
+
+  // Upload voice note or chat media attachment
+  fastify.post(
+    '/upload',
+    {
+      preHandler: [authenticate],
+      schema: {
+        tags: ['Chat'],
+        summary: 'Upload voice audio or chat media attachment',
+      },
+    },
+    async (request, reply) => {
+      const userId = request.authUser!.id;
+      let buffer: Buffer | null = null;
+      let filename = `voice_${userId}_${Date.now()}.m4a`;
+      const ALLOWED_AUDIO_EXTS = new Set(['.m4a', '.mp3', '.wav', '.aac', '.ogg']);
+
+      // 1. Multipart stream
+      if ((request as any).isMultipart && (request as any).isMultipart()) {
+        try {
+          const data = await (request as any).file();
+          if (data) {
+            buffer = await data.toBuffer();
+            if (data.filename) {
+              const rawExt = path.extname(data.filename).toLowerCase();
+              const ext = ALLOWED_AUDIO_EXTS.has(rawExt) ? rawExt : '.m4a';
+              filename = `voice_${userId}_${Date.now()}${ext}`;
+            }
+          }
+        } catch {}
+      }
+
+      // 2. Base64 or buffer in JSON body
+      if (!buffer) {
+        const body = (request.body as any) || {};
+        const rawFile = body.file || body.audio || body.voice;
+        if (Buffer.isBuffer(rawFile)) {
+          buffer = rawFile;
+        } else if (typeof rawFile === 'string') {
+          if (rawFile.startsWith('data:audio/')) {
+            const matches = rawFile.match(/^data:audio\/([a-zA-Z0-9]+);base64,(.+)$/);
+            if (matches) {
+              const rawExt = `.${matches[1].toLowerCase()}`;
+              const ext = ALLOWED_AUDIO_EXTS.has(rawExt) ? rawExt : '.m4a';
+              filename = `voice_${userId}_${Date.now()}${ext}`;
+              buffer = Buffer.from(matches[2], 'base64');
+            }
+          } else {
+            buffer = Buffer.from(rawFile, 'base64');
+          }
+        }
+      }
+
+      if (buffer) {
+        const MAX_VOICE_SIZE = 25 * 1024 * 1024;
+        if (buffer.length > MAX_VOICE_SIZE) {
+          return reply.status(413).send({ error: 'Audio file too large (max 25MB)' });
+        }
+
+        const uploadDir = path.resolve(process.cwd(), 'uploads/audio');
+        await fs.promises.mkdir(uploadDir, { recursive: true });
+        const filePath = path.join(uploadDir, filename);
+        await fs.promises.writeFile(filePath, buffer);
+
+        const publicUrl = `/api/v1/audio/${filename}`;
+        return reply.status(201).send({
+          success: true,
+          url: publicUrl,
+          mediaUrl: publicUrl,
+          filename,
+          size: buffer.length,
+        });
+      }
+
+      return reply.status(400).send({ error: 'No audio file provided' });
     }
   );
 
@@ -314,17 +394,35 @@ export const chatRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
 
       const userText = body.userMessage || body.userText || body.content || '';
       const aiText = body.assistantMessage || body.assistantText || body.response || '';
+      const mediaUrl = body.mediaUrl || body.audioUrl || null;
+      const audioDurationSec = body.audioDurationSec || body.durationSec || null;
+      const waveformSamples = body.waveformSamples || null;
+      const fileSizeBytes = body.fileSizeBytes || body.fileSize || null;
+      const fileName = body.fileName || (mediaUrl ? path.basename(mediaUrl) : null);
+      const isVoice = body.type === 'VOICE' || !!mediaUrl || !!body.audioUrl;
 
       let userRecord = null;
       let aiRecord = null;
 
-      if (userText && chat) {
+      if ((userText || mediaUrl) && chat) {
         try {
           userRecord = await prisma.message.create({
             data: {
               chatId: roomId,
               role: 'user',
-              parts: [{ text: userText }],
+              parts: [{ text: userText || 'پیام صوتی' }],
+              attachments: isVoice
+                ? [
+                    {
+                      url: mediaUrl,
+                      name: fileName || 'voice_message.m4a',
+                      duration: Number(audioDurationSec) || 3,
+                      waveformSamples: Array.isArray(waveformSamples) ? waveformSamples : undefined,
+                      size: Number(fileSizeBytes) || undefined,
+                      type: 'VOICE',
+                    },
+                  ]
+                : undefined,
             },
           });
         } catch {}
