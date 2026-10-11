@@ -11,12 +11,14 @@ import { DocumentPreview } from "./document-preview";
 import { MessageContent } from "./elements/message";
 import { Response } from "./elements/response";
 import {
+  MUTATING_ADMIN_TOOLS,
   Tool,
   ToolContent,
   ToolHeader,
   ToolInput,
   ToolOutput,
 } from "./elements/tool";
+import { CodeBlock } from "./elements/code-block";
 import { SparklesIcon } from "./icons";
 import { MessageActions } from "./message-actions";
 import { MessageEditor } from "./message-editor";
@@ -254,6 +256,50 @@ const PurePreviewMessage = ({
                               result={part.output}
                               type="request-suggestions"
                             />
+                          )
+                        }
+                      />
+                    )}
+                  </ToolContent>
+                </Tool>
+              );
+            }
+
+            // Universal Tool Call Visualizer for Admin & MCP Tools
+            if (typeof type === "string" && (type.startsWith("tool-") || type.startsWith("dynamic-tool"))) {
+              const toolPart = part as any;
+              const { toolCallId, state, input, output, errorText } = toolPart;
+              const rawToolName = type.replace(/^tool-/, "");
+              const isMutating = MUTATING_ADMIN_TOOLS.has(rawToolName);
+
+              return (
+                <Tool defaultOpen={true} key={toolCallId || key}>
+                  <ToolHeader state={state} type={type as any} />
+                  <ToolContent>
+                    {isMutating && (
+                      <div className="mx-4 mt-3 mb-1 rounded-md border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-800 dark:text-amber-200">
+                        <div className="font-semibold flex items-center gap-1.5">
+                          <span>عملیات مدیریتی سیستم</span>
+                        </div>
+                        <p className="mt-1 text-muted-foreground">
+                          این ابزار تغییراتی بر روی پایگاه‌داده مؤسسه اعمال می‌کند.
+                        </p>
+                      </div>
+                    )}
+                    {(state === "input-available" || state === "output-available") && input && (
+                      <ToolInput input={input} />
+                    )}
+                    {state === "output-available" && (output || errorText) && (
+                      <ToolOutput
+                        errorText={errorText}
+                        output={
+                          typeof output === "object" ? (
+                            <CodeBlock
+                              code={JSON.stringify(output, null, 2)}
+                              language="json"
+                            />
+                          ) : (
+                            <div className="p-3 text-start">{String(output)}</div>
                           )
                         }
                       />

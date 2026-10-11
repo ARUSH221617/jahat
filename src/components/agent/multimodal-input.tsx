@@ -18,12 +18,13 @@ import {
 } from "react";
 import { toast } from "sonner";
 import { useLocalStorage, useWindowSize } from "usehooks-ts";
+import useSWR from "swr";
 import { saveChatModelAsCookie } from "@/app/(agent)/(chat)/chat/actions";
 import { SelectItem } from "@/components/ui/select";
 import { chatModels } from "@/lib/ai/models";
 import type { Attachment, ChatMessage } from "@/lib/types";
 import type { AppUsage } from "@/lib/usage";
-import { cn } from "@/lib/utils";
+import { cn, fetcher } from "@/lib/utils";
 import { Context } from "./elements/context";
 import {
   PromptInput,
@@ -374,6 +375,10 @@ function PureMultimodalInput({
               selectedModelId={selectedModelId}
               status={status}
             />
+            <ModelSelectorCompact
+              onModelChange={onModelChange}
+              selectedModelId={selectedModelId}
+            />
           </PromptInputTools>
 
           {status === "submitted" ? (
@@ -459,14 +464,40 @@ function PureModelSelectorCompact({
     setOptimisticModelId(selectedModelId);
   }, [selectedModelId]);
 
-  const selectedModel = chatModels.find(
+  const { data: modelsData } = useSWR<{
+    models?: Array<{ value: string; label: string; provider?: string }>;
+  }>("/api/chat/models", fetcher);
+
+  const availableModels = useMemo(() => {
+    const list: Array<{ id: string; name: string; description: string }> = [
+      ...chatModels,
+    ];
+    if (modelsData?.models) {
+      for (const m of modelsData.models) {
+        if (!list.some((existing) => existing.id === m.value)) {
+          list.push({
+            id: m.value,
+            name: m.label,
+            description: m.provider ? `ارائه‌دهنده: ${m.provider}` : "",
+          });
+        }
+      }
+    }
+    return list;
+  }, [modelsData]);
+
+  const selectedModel = availableModels.find(
     (model) => model.id === optimisticModelId
-  );
+  ) || {
+    id: optimisticModelId,
+    name: optimisticModelId,
+    description: "",
+  };
 
   return (
     <PromptInputModelSelect
-      onValueChange={(modelName) => {
-        const model = chatModels.find((m) => m.name === modelName);
+      onValueChange={(modelId) => {
+        const model = availableModels.find((m) => m.id === modelId);
         if (model) {
           setOptimisticModelId(model.id);
           onModelChange?.(model.id);
@@ -475,25 +506,35 @@ function PureModelSelectorCompact({
           });
         }
       }}
-      value={selectedModel?.name}
+      value={selectedModel.id}
     >
       <Trigger asChild>
-        <Button className="h-8 px-2" variant="ghost">
+        <Button
+          className="h-8 px-2"
+          data-testid="model-selector"
+          variant="ghost"
+        >
           <CpuIcon size={16} />
-          <span className="hidden font-medium text-xs sm:block">
-            {selectedModel?.name}
+          <span className="hidden font-medium text-xs sm:block max-w-[140px] truncate">
+            {selectedModel.name}
           </span>
           <ChevronDownIcon size={16} />
         </Button>
       </Trigger>
-      <PromptInputModelSelectContent className="min-w-[260px] p-0">
+      <PromptInputModelSelectContent className="min-w-[260px] max-h-[300px] overflow-y-auto p-0">
         <div className="flex flex-col gap-px">
-          {chatModels.map((model) => (
-            <SelectItem key={model.id} value={model.name}>
+          {availableModels.map((model) => (
+            <SelectItem
+              data-testid={`model-selector-item-${model.id}`}
+              key={model.id}
+              value={model.id}
+            >
               <div className="truncate font-medium text-xs">{model.name}</div>
-              <div className="mt-px truncate text-[10px] text-muted-foreground leading-tight">
-                {model.description}
-              </div>
+              {model.description && (
+                <div className="mt-px truncate text-[10px] text-muted-foreground leading-tight">
+                  {model.description}
+                </div>
+              )}
             </SelectItem>
           ))}
         </div>

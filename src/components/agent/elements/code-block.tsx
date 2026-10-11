@@ -37,9 +37,10 @@ export const CodeBlock = ({
   <CodeBlockContext.Provider value={{ code }}>
     <div
       className={cn(
-        "relative w-full overflow-hidden rounded-md border bg-background text-foreground",
+        "relative w-full overflow-hidden rounded-md border bg-background text-foreground text-left",
         className
       )}
+      dir="ltr"
       {...props}
     >
       <div className="relative">

@@ -114,9 +114,13 @@ export function getKeyFromUrl(url: string, forcePathStyle: boolean = true, s3Buc
 export async function s3Put(
   filename: string,
   body: Buffer | ArrayBuffer | Blob,
-  options?: { contentType?: string }
+  options?: { contentType?: string; key?: string; prefix?: string }
 ): Promise<{ url: string; pathname: string; size: number; uploadedAt: string }> {
-  const key = generateS3Key(filename);
+  const key =
+    options?.key ||
+    (options?.prefix
+      ? `${options.prefix.replace(/\/+$/, '')}/${generateS3Key(filename)}`
+      : generateS3Key(filename));
   const { client, bucketName } = await getS3Client();
 
   let buffer: Buffer;

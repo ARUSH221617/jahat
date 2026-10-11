@@ -7,9 +7,9 @@ const textPartSchema = z.object({
 
 const filePartSchema = z.object({
   type: z.enum(["file"]),
-  mediaType: z.enum(["image/jpeg", "image/png"]),
-  name: z.string().min(1).max(100),
-  url: z.string().url(),
+  mediaType: z.string().optional(),
+  name: z.string().min(1).max(255),
+  url: z.string(),
 });
 
 const partSchema = z.union([textPartSchema, filePartSchema]);
@@ -21,7 +21,7 @@ export const postRequestBodySchema = z.object({
     role: z.enum(["user"]),
     parts: z.array(partSchema),
   }),
-  selectedChatModel: z.enum(["agent", "reasoning"]),
+  selectedChatModel: z.string().min(1),
   selectedVisibilityType: z.enum(["public", "private"]),
 });
 

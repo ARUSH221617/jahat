@@ -125,7 +125,7 @@ export function Console({ consoleOutputs, setConsoleOutputs }: ConsoleProps) {
           </Button>
         </div>
 
-        <div>
+        <div dir="ltr" className="text-left">
           {consoleOutputs.map((consoleOutput, index) => (
             <div
               className="flex flex-row border-zinc-200 border-b bg-zinc-50 px-4 py-2 font-mono text-sm dark:border-zinc-700 dark:bg-zinc-900"

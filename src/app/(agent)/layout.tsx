@@ -8,8 +8,8 @@ import { SessionMonitor } from "@/components/auth/session-monitor";
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_BASE_URL || "https://jahatedu.ir"),
-  title: "Jahat Assistant",
-  description: "Jahat assistant powered by Gemini.",
+  title: "دستیار هوشمند جهت | مؤسسه آموزشی جهت",
+  description: "دستیار هوشمند مؤسسه آموزشی جهت، همراه یادگیری و مشاوره تحصیلی.",
 };
 
 export const viewport = {
@@ -47,8 +47,8 @@ export default function RootLayout({
       // visual flicker before hydration. Hence the `suppressHydrationWarning`
       // prop is necessary to avoid the React hydration mismatch warning.
       // https://github.com/pacocoursey/next-themes?tab=readme-ov-file#with-app
-      lang="en"
-      dir="ltr"
+      lang="fa"
+      dir="rtl"
       suppressHydrationWarning
     >
       <head>
