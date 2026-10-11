@@ -39,7 +39,10 @@ void main() {
       expect(WakeWordMatcher.isWakeWord('Jahat'), isTrue);
       expect(WakeWordMatcher.isWakeWord('hey jahat'), isTrue);
       expect(WakeWordMatcher.isWakeWord('hello jahat'), isTrue);
-      expect(WakeWordMatcher.isWakeWord('that a'), isTrue); // Windows SAPI phonetic output for "جهت"
+      expect(
+        WakeWordMatcher.isWakeWord('that a'),
+        isTrue,
+      ); // Windows SAPI phonetic output for "جهت"
       expect(WakeWordMatcher.isWakeWord('that a bidar'), isTrue);
       expect(WakeWordMatcher.isWakeWord('that a be dark'), isTrue);
       expect(WakeWordMatcher.isWakeWord('that a be there'), isTrue);
@@ -56,12 +59,15 @@ void main() {
       expect(WakeWordMatcher.isWakeWord('jacket wake up'), isTrue);
     });
 
-    test('matches legacy "رامی بیدار" variations as backward compatible alias', () {
-      expect(WakeWordMatcher.isWakeWord('رامی بیدار'), isTrue);
-      expect(WakeWordMatcher.isWakeWord('رامی بیدار شو'), isTrue);
-      expect(WakeWordMatcher.isWakeWord('سلام رامی بیدار'), isTrue);
-      expect(WakeWordMatcher.isWakeWord('rami'), isTrue);
-    });
+    test(
+      'matches legacy "رامی بیدار" variations as backward compatible alias',
+      () {
+        expect(WakeWordMatcher.isWakeWord('رامی بیدار'), isTrue);
+        expect(WakeWordMatcher.isWakeWord('رامی بیدار شو'), isTrue);
+        expect(WakeWordMatcher.isWakeWord('سلام رامی بیدار'), isTrue);
+        expect(WakeWordMatcher.isWakeWord('rami'), isTrue);
+      },
+    );
 
     test('extracts remainder text when prompt follows wake word in Persian and English', () {
       final resPersian = WakeWordMatcher.match('جهت بیدار سوال ریاضی دارم');
@@ -83,7 +89,10 @@ void main() {
     test('supports allowShortName toggle', () {
       expect(WakeWordMatcher.isWakeWord('جهت', allowShortName: false), isFalse);
       expect(WakeWordMatcher.isWakeWord('جهت', allowShortName: true), isTrue);
-      expect(WakeWordMatcher.isWakeWord('jahat', allowShortName: false), isFalse);
+      expect(
+        WakeWordMatcher.isWakeWord('jahat', allowShortName: false),
+        isFalse,
+      );
       expect(WakeWordMatcher.isWakeWord('jahat', allowShortName: true), isTrue);
     });
   });

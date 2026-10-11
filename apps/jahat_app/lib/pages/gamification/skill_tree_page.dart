@@ -45,12 +45,15 @@ class _SkillTreePageState extends ConsumerState<SkillTreePage> {
       if (!mounted) return;
       final parsed = enrolled
           .whereType<Map>()
-          .map((c) => {
-                'id': c['id']?.toString() ?? '',
-                'title': c['product']?['title']?.toString() ??
-                    c['title']?.toString() ??
-                    'دوره آموزشی',
-              })
+          .map(
+            (c) => {
+              'id': c['id']?.toString() ?? '',
+              'title':
+                  c['product']?['title']?.toString() ??
+                  c['title']?.toString() ??
+                  'دوره آموزشی',
+            },
+          )
           .where((c) => c['id']!.isNotEmpty)
           .toList();
 
@@ -100,9 +103,7 @@ class _SkillTreePageState extends ConsumerState<SkillTreePage> {
                 child: Stack(
                   children: [
                     if (_isLoading && topics.isEmpty)
-                      const Center(
-                        child: CircularProgressIndicator(),
-                      )
+                      const Center(child: CircularProgressIndicator())
                     else if (topics.isEmpty)
                       Center(
                         child: Column(
@@ -168,9 +169,7 @@ class _SkillTreePageState extends ConsumerState<SkillTreePage> {
                       child: Row(
                         children: [
                           if (_availableCourses.isNotEmpty) ...[
-                            Expanded(
-                              child: _buildCourseDropdown(isDark),
-                            ),
+                            Expanded(child: _buildCourseDropdown(isDark)),
                             const SizedBox(width: 8),
                           ],
                           _buildZoomHintPill(isDark),
@@ -215,9 +214,7 @@ class _SkillTreePageState extends ConsumerState<SkillTreePage> {
         onSelected: (newId) {
           if (newId != _currentCourseId) {
             setState(() => _currentCourseId = newId);
-            ref
-                .read(skillTreeProvider(newId).notifier)
-                .fetchSkillTree(newId);
+            ref.read(skillTreeProvider(newId).notifier).fetchSkillTree(newId);
           }
         },
         itemBuilder: (context) {

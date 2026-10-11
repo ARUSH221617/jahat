@@ -57,7 +57,8 @@ class ChatAudioPlayer {
     required Duration startPosition,
     required int fallbackDurationSec,
     required VoidCallback onCompleted,
-    required void Function(Duration position, Duration duration) onPositionChanged,
+    required void Function(Duration position, Duration duration)
+    onPositionChanged,
     void Function(dynamic error)? onError,
   }) async {
     this.onCompleted = onCompleted;
@@ -90,7 +91,9 @@ class ChatAudioPlayer {
         try {
           source = await SoLoud.instance.loadFile(localFilePath);
         } catch (e) {
-          debugPrint('[ChatAudioPlayer] SoLoud loadFile failed for $localFilePath: $e');
+          debugPrint(
+            '[ChatAudioPlayer] SoLoud loadFile failed for $localFilePath: $e',
+          );
         }
       }
 
@@ -122,7 +125,9 @@ class ChatAudioPlayer {
 
       _startPositionTracking();
     } catch (e) {
-      debugPrint('[ChatAudioPlayer] SoLoud playback error: $e, using visual fallback timer');
+      debugPrint(
+        '[ChatAudioPlayer] SoLoud playback error: $e, using visual fallback timer',
+      );
       onError?.call(e);
       _startFallbackTimer(startPosition, _totalDuration);
     }
@@ -163,7 +168,9 @@ class ChatAudioPlayer {
 
   void _startFallbackTimer(Duration startPosition, Duration duration) {
     _playbackTimer?.cancel();
-    final totalMs = duration.inMilliseconds > 0 ? duration.inMilliseconds : 3000;
+    final totalMs = duration.inMilliseconds > 0
+        ? duration.inMilliseconds
+        : 3000;
     var currentMs = startPosition.inMilliseconds;
 
     _playbackTimer = Timer.periodic(const Duration(milliseconds: 100), (timer) {
@@ -247,7 +254,9 @@ class ChatAudioPlayer {
             rawPath.contains(':\\')) &&
         !rawPath.startsWith('/api') &&
         !rawPath.startsWith('/audio')) {
-      final path = rawPath.startsWith('file://') ? rawPath.substring(7) : rawPath;
+      final path = rawPath.startsWith('file://')
+          ? rawPath.substring(7)
+          : rawPath;
       if (await File(path).exists()) {
         return path;
       }
@@ -279,11 +288,17 @@ class ChatAudioPlayer {
 
       final token = await AuthService.getToken();
       final headers = <String, String>{};
-      if (token != null && token.isNotEmpty && url.startsWith(ApiEndpoints.coreBaseUrl)) {
+      if (token != null &&
+          token.isNotEmpty &&
+          url.startsWith(ApiEndpoints.coreBaseUrl)) {
         headers['Authorization'] = 'Bearer $token';
       }
 
-      await dio.download(url, cachedFile.path, options: Options(headers: headers));
+      await dio.download(
+        url,
+        cachedFile.path,
+        options: Options(headers: headers),
+      );
       if (await cachedFile.exists() && await cachedFile.length() > 0) {
         return cachedFile.path;
       }
@@ -301,15 +316,14 @@ class ChatAudioPlayer {
       final dio = Dio();
       final token = await AuthService.getToken();
       final headers = <String, String>{};
-      if (token != null && token.isNotEmpty && url.startsWith(ApiEndpoints.coreBaseUrl)) {
+      if (token != null &&
+          token.isNotEmpty &&
+          url.startsWith(ApiEndpoints.coreBaseUrl)) {
         headers['Authorization'] = 'Bearer $token';
       }
       final response = await dio.get<List<int>>(
         url,
-        options: Options(
-          responseType: ResponseType.bytes,
-          headers: headers,
-        ),
+        options: Options(responseType: ResponseType.bytes, headers: headers),
       );
       if (response.data != null) {
         return Uint8List.fromList(response.data!);

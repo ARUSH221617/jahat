@@ -14,61 +14,58 @@ void main() {
   });
 
   group('RoadmapPetAgent Mutual Exclusion & Mic Loop Prevention', () {
-    testWidgets('Opening pet voice bar pauses WakeWordService to avoid mic clash loop', (
-      tester,
-    ) async {
-      late WidgetRef capturedRef;
+    testWidgets(
+      'Opening pet voice bar pauses WakeWordService to avoid mic clash loop',
+      (tester) async {
+        late WidgetRef capturedRef;
 
-      await tester.pumpWidget(
-        ProviderScope(
-          child: MaterialApp(
-            home: Scaffold(
-              body: Consumer(
-                builder: (context, ref, _) {
-                  capturedRef = ref;
-                  return const Stack(
-                    children: [
-                      RoadmapPetAgent(
-                        lessonTitle: 'هندسه',
-                      ),
-                    ],
-                  );
-                },
+        await tester.pumpWidget(
+          ProviderScope(
+            child: MaterialApp(
+              home: Scaffold(
+                body: Consumer(
+                  builder: (context, ref, _) {
+                    capturedRef = ref;
+                    return const Stack(
+                      children: [RoadmapPetAgent(lessonTitle: 'هندسه')],
+                    );
+                  },
+                ),
               ),
             ),
           ),
-        ),
-      );
+        );
 
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 100));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
 
-      final notifier = capturedRef.read(wakeWordProvider.notifier);
-      await notifier.setEnabled(true);
-      expect(capturedRef.read(wakeWordProvider).isPaused, isFalse);
+        final notifier = capturedRef.read(wakeWordProvider.notifier);
+        await notifier.setEnabled(true);
+        expect(capturedRef.read(wakeWordProvider).isPaused, isFalse);
 
-      // Trigger wake word hands-free
-      await notifier.triggerManualWake('جهت بیدار');
+        // Trigger wake word hands-free
+        await notifier.triggerManualWake('جهت بیدار');
 
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 200));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
 
-      // Voice recorder is active
-      expect(find.byType(VoiceRecorderWidget), findsOneWidget);
+        // Voice recorder is active
+        expect(find.byType(VoiceRecorderWidget), findsOneWidget);
 
-      // WakeWordService MUST be paused to prevent opening & closing mic loop
-      expect(capturedRef.read(wakeWordProvider).isPaused, isTrue);
+        // WakeWordService MUST be paused to prevent opening & closing mic loop
+        expect(capturedRef.read(wakeWordProvider).isPaused, isTrue);
 
-      // Cancel voice recording
-      await tester.tap(find.byIcon(Icons.close_rounded));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 200));
+        // Cancel voice recording
+        await tester.tap(find.byIcon(Icons.close_rounded));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
 
-      // Voice recorder closed
-      expect(find.byType(VoiceRecorderWidget), findsNothing);
+        // Voice recorder closed
+        expect(find.byType(VoiceRecorderWidget), findsNothing);
 
-      // WakeWordService MUST be resumed
-      expect(capturedRef.read(wakeWordProvider).isPaused, isFalse);
-    });
+        // WakeWordService MUST be resumed
+        expect(capturedRef.read(wakeWordProvider).isPaused, isFalse);
+      },
+    );
   });
 }

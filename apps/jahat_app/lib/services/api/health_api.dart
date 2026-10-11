@@ -12,7 +12,9 @@ class HealthApi {
       final res = await _client.get(ApiEndpoints.health);
       return res != null;
     } catch (e) {
-      AppLogger.log.e('[HealthApi.checkHealth] Health check to ${ApiEndpoints.health} failed: $e');
+      AppLogger.log.e(
+        '[HealthApi.checkHealth] Health check to ${ApiEndpoints.health} failed: $e',
+      );
       return false;
     }
   }

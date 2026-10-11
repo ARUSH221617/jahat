@@ -10,6 +10,7 @@ import 'package:jahat/services/api.dart';
 import 'package:jahat/services/audio/chat_audio_player.dart';
 import 'package:jahat/services/audio/chat_media_uploader.dart';
 import 'package:jahat/services/chat_realtime_service.dart';
+import 'package:jahat/services/database/chat_dao.dart';
 import 'package:jahat/services/database_service.dart';
 import 'package:uuid/uuid.dart';
 
@@ -345,7 +346,8 @@ class ChatNotifier extends AppNotifier<ChatState> {
     _audioPlayer ??= ChatAudioPlayer();
     if (state.playingVoiceMessageId == messageId && state.isPlayingVoice) {
       pauseVoice();
-    } else if (state.playingVoiceMessageId == messageId && !state.isPlayingVoice) {
+    } else if (state.playingVoiceMessageId == messageId &&
+        !state.isPlayingVoice) {
       state = state.copyWith(isPlayingVoice: true);
       _audioPlayer?.resume();
     } else {
@@ -407,18 +409,45 @@ class ChatNotifier extends AppNotifier<ChatState> {
     }
   }
 
+  Future<ChatDao?> _getChatDao() async {
+    final db = _dbService;
+    if (db == null) return null;
+    try {
+      await db.database;
+      return db.chatDao;
+    } catch (e) {
+      debugPrint('[ChatProvider] _getChatDao error: $e');
+      return null;
+    }
+  }
+
+  static List<ChatRoom> sortRoomsByRecent(List<ChatRoom> rooms) {
+    final sorted = List<ChatRoom>.from(rooms);
+    sorted.sort((a, b) {
+      final aTime = a.lastMessage?.createdAt ?? a.updatedAt;
+      final bTime = b.lastMessage?.createdAt ?? b.updatedAt;
+      return bTime.compareTo(aTime);
+    });
+    return sorted;
+  }
+
   /// Loads chat rooms from API first, caching in DAO, falling back to local SQLite.
   Future<void> loadRooms() async {
     state = state.copyWith(isLoading: true, clearError: true);
     final chatApi = _chatApi ?? _apiService?.chat;
-    final db = _dbService;
+    final dao = await _getChatDao();
+    final deletedIds = dao != null ? await dao.getDeletedRoomIds() : <String>{};
 
     if (chatApi != null) {
       try {
         final freshRooms = await chatApi.getRooms();
-        state = state.copyWith(rooms: freshRooms, isLoading: false);
-        if (db != null) {
-          await db.chatDao.saveRooms(freshRooms);
+        final nonDeleted = freshRooms
+            .where((r) => !deletedIds.contains(r.id))
+            .toList();
+        final sorted = sortRoomsByRecent(nonDeleted);
+        state = state.copyWith(rooms: sorted, isLoading: false);
+        if (dao != null) {
+          await dao.saveRooms(sorted);
         }
         return;
       } catch (e) {
@@ -426,11 +455,17 @@ class ChatNotifier extends AppNotifier<ChatState> {
       }
     }
 
-    if (db != null) {
+    if (dao != null) {
       try {
-        final cachedRooms = await db.chatDao.getRooms();
+        final cachedRooms = await dao.getRooms();
         if (cachedRooms.isNotEmpty) {
-          state = state.copyWith(rooms: cachedRooms, isLoading: false);
+          final nonDeleted = cachedRooms
+              .where((r) => !deletedIds.contains(r.id))
+              .toList();
+          state = state.copyWith(
+            rooms: sortRoomsByRecent(nonDeleted),
+            isLoading: false,
+          );
           return;
         }
       } catch (e) {
@@ -449,7 +484,11 @@ class ChatNotifier extends AppNotifier<ChatState> {
 
   /// Loads messages for room: tries API first, caches to DAO, falls back to DAO.
   Future<void> loadMessages(String roomId) async {
-    state = state.copyWith(activeRoomId: roomId, isLoading: true, clearError: true);
+    state = state.copyWith(
+      activeRoomId: roomId,
+      isLoading: true,
+      clearError: true,
+    );
     _realtimeService?.subscribeToRoom(roomId);
     final rt = _realtimeService;
     if (rt != null && !rt.isConnected) {
@@ -473,10 +512,12 @@ class ChatNotifier extends AppNotifier<ChatState> {
               final snippet = target.content.isNotEmpty
                   ? target.content
                   : (target.isVoice
-                      ? 'پیام صوتی'
-                      : (target.isImage
-                          ? 'تصویر'
-                          : (target.isVideo ? 'ویدیو' : target.type.value)));
+                        ? 'پیام صوتی'
+                        : (target.isImage
+                              ? 'تصویر'
+                              : (target.isVideo
+                                    ? 'ویدیو'
+                                    : target.type.value)));
               return msg.copyWith(replyToMessageSnippet: snippet);
             }
           }
@@ -512,10 +553,12 @@ class ChatNotifier extends AppNotifier<ChatState> {
               final snippet = target.content.isNotEmpty
                   ? target.content
                   : (target.isVoice
-                      ? 'پیام صوتی'
-                      : (target.isImage
-                          ? 'تصویر'
-                          : (target.isVideo ? 'ویدیو' : target.type.value)));
+                        ? 'پیام صوتی'
+                        : (target.isImage
+                              ? 'تصویر'
+                              : (target.isVideo
+                                    ? 'ویدیو'
+                                    : target.type.value)));
               return msg.copyWith(replyToMessageSnippet: snippet);
             }
           }
@@ -605,15 +648,16 @@ class ChatNotifier extends AppNotifier<ChatState> {
 
     state = state.copyWith(
       activeRoomMessages: updated,
-      rooms: updatedRooms,
+      rooms: sortRoomsByRecent(updatedRooms),
       clearReplyTo: true,
       clearAttachment: true,
     );
 
     final db = _dbService;
-    if (db != null) {
+    final dao = await _getChatDao();
+    if (dao != null) {
       try {
-        await db.chatDao.saveMessage(newMsg);
+        await dao.saveMessage(newMsg);
       } catch (_) {}
     }
 
@@ -639,7 +683,8 @@ class ChatNotifier extends AppNotifier<ChatState> {
           }
         }
 
-        final isRemoteUrl = remoteMediaUrl.startsWith('http://') ||
+        final isRemoteUrl =
+            remoteMediaUrl.startsWith('http://') ||
             remoteMediaUrl.startsWith('https://');
 
         final serverMsg = await chatApi.sendMessage(
@@ -656,17 +701,24 @@ class ChatNotifier extends AppNotifier<ChatState> {
         final sentMsg = serverMsg.copyWith(
           status: MessageDeliveryStatus.sent,
           isFromMe: true,
-          mediaUrl: (serverMsg.mediaUrl != null && serverMsg.mediaUrl!.isNotEmpty)
+          mediaUrl:
+              (serverMsg.mediaUrl != null && serverMsg.mediaUrl!.isNotEmpty)
               ? serverMsg.mediaUrl
-              : (remoteMediaUrl.isNotEmpty ? remoteMediaUrl : effectiveMediaUrl),
+              : (remoteMediaUrl.isNotEmpty
+                    ? remoteMediaUrl
+                    : effectiveMediaUrl),
           audioDurationSec: serverMsg.audioDurationSec ?? effectiveDuration,
           waveformSamples: serverMsg.waveformSamples ?? effectiveWaveforms,
-          type: serverMsg.type != MessageType.text ? serverMsg.type : effectiveType,
-          replyToMessageId: (serverMsg.replyToMessageId != null &&
+          type: serverMsg.type != MessageType.text
+              ? serverMsg.type
+              : effectiveType,
+          replyToMessageId:
+              (serverMsg.replyToMessageId != null &&
                   serverMsg.replyToMessageId!.isNotEmpty)
               ? serverMsg.replyToMessageId
               : effectiveReplyToId,
-          replyToMessageSnippet: (serverMsg.replyToMessageSnippet != null &&
+          replyToMessageSnippet:
+              (serverMsg.replyToMessageSnippet != null &&
                   serverMsg.replyToMessageSnippet!.isNotEmpty)
               ? serverMsg.replyToMessageSnippet
               : effectiveReplySnippet,
@@ -686,8 +738,11 @@ class ChatNotifier extends AppNotifier<ChatState> {
         }).toList();
         state = state.copyWith(activeRoomMessages: finalMessages);
 
-        final currentRoom = state.rooms.where((r) => r.id == roomId).firstOrNull;
-        final isAiRoom = currentRoom != null &&
+        final currentRoom = state.rooms
+            .where((r) => r.id == roomId)
+            .firstOrNull;
+        final isAiRoom =
+            currentRoom != null &&
             (currentRoom.id.contains('ai') ||
                 currentRoom.title.contains('جهت‌یار') ||
                 currentRoom.title.contains('هد‌هد') ||
@@ -795,17 +850,20 @@ class ChatNotifier extends AppNotifier<ChatState> {
           id: msg.id,
           status: MessageDeliveryStatus.sent,
           isFromMe: true,
-          mediaUrl: (serverMsg.mediaUrl != null && serverMsg.mediaUrl!.isNotEmpty)
+          mediaUrl:
+              (serverMsg.mediaUrl != null && serverMsg.mediaUrl!.isNotEmpty)
               ? serverMsg.mediaUrl
               : (remoteUrl.isNotEmpty ? remoteUrl : msg.mediaUrl),
           audioDurationSec: serverMsg.audioDurationSec ?? msg.audioDurationSec,
           waveformSamples: serverMsg.waveformSamples ?? msg.waveformSamples,
           type: serverMsg.type != MessageType.text ? serverMsg.type : msg.type,
-          replyToMessageId: (serverMsg.replyToMessageId != null &&
+          replyToMessageId:
+              (serverMsg.replyToMessageId != null &&
                   serverMsg.replyToMessageId!.isNotEmpty)
               ? serverMsg.replyToMessageId
               : msg.replyToMessageId,
-          replyToMessageSnippet: (serverMsg.replyToMessageSnippet != null &&
+          replyToMessageSnippet:
+              (serverMsg.replyToMessageSnippet != null &&
                   serverMsg.replyToMessageSnippet!.isNotEmpty)
               ? serverMsg.replyToMessageSnippet
               : msg.replyToMessageSnippet,
@@ -841,7 +899,9 @@ class ChatNotifier extends AppNotifier<ChatState> {
   /// Deletes a specific message locally and from backend.
   Future<void> deleteMessage(String messageId) async {
     final currentMessages = state.activeRoomMessages;
-    final updatedMessages = currentMessages.where((m) => m.id != messageId).toList();
+    final updatedMessages = currentMessages
+        .where((m) => m.id != messageId)
+        .toList();
     state = state.copyWith(activeRoomMessages: updatedMessages);
 
     final db = _dbService;
@@ -886,15 +946,17 @@ class ChatNotifier extends AppNotifier<ChatState> {
     final updatedRooms = state.rooms.where((r) => r.id != roomId).toList();
     final isDeletingActive = state.activeRoomId == roomId;
     state = state.copyWith(
-      rooms: updatedRooms,
+      rooms: sortRoomsByRecent(updatedRooms),
       clearActiveRoomId: isDeletingActive,
-      activeRoomMessages: isDeletingActive ? const [] : state.activeRoomMessages,
+      activeRoomMessages: isDeletingActive
+          ? const []
+          : state.activeRoomMessages,
     );
 
-    final db = _dbService;
-    if (db != null) {
+    final dao = await _getChatDao();
+    if (dao != null) {
       try {
-        await db.chatDao.deleteRoom(roomId);
+        await dao.deleteRoom(roomId);
       } catch (_) {}
     }
 
@@ -957,7 +1019,10 @@ class ChatNotifier extends AppNotifier<ChatState> {
     }
 
     if (older.isEmpty) {
-      state = state.copyWith(isLoadingOlder: false, hasMoreOlderMessages: false);
+      state = state.copyWith(
+        isLoadingOlder: false,
+        hasMoreOlderMessages: false,
+      );
       return;
     }
 
@@ -968,7 +1033,9 @@ class ChatNotifier extends AppNotifier<ChatState> {
     }
 
     final existingIds = current.map((m) => m.id).toSet();
-    final uniqueOlder = older.where((m) => !existingIds.contains(m.id)).toList();
+    final uniqueOlder = older
+        .where((m) => !existingIds.contains(m.id))
+        .toList();
 
     state = state.copyWith(
       activeRoomMessages: [...uniqueOlder, ...current],
@@ -993,17 +1060,20 @@ class ChatNotifier extends AppNotifier<ChatState> {
         final snippet = target.content.isNotEmpty
             ? target.content
             : (target.isVoice
-                ? 'پیام صوتی'
-                : (target.isImage
-                    ? 'تصویر'
-                    : (target.isVideo ? 'ویدیو' : target.type.value)));
-        resolvedMessage =
-            resolvedMessage.copyWith(replyToMessageSnippet: snippet);
+                  ? 'پیام صوتی'
+                  : (target.isImage
+                        ? 'تصویر'
+                        : (target.isVideo ? 'ویدیو' : target.type.value)));
+        resolvedMessage = resolvedMessage.copyWith(
+          replyToMessageSnippet: snippet,
+        );
       }
     }
 
     if (isActive) {
-      final exists = state.activeRoomMessages.any((m) => m.id == resolvedMessage.id);
+      final exists = state.activeRoomMessages.any(
+        (m) => m.id == resolvedMessage.id,
+      );
       if (!exists) {
         state = state.copyWith(
           activeRoomMessages: [...state.activeRoomMessages, resolvedMessage],
@@ -1013,7 +1083,8 @@ class ChatNotifier extends AppNotifier<ChatState> {
           return m.id == resolvedMessage.id
               ? m.copyWith(
                   status: resolvedMessage.status,
-                  replyToMessageSnippet: (resolvedMessage.replyToMessageSnippet != null &&
+                  replyToMessageSnippet:
+                      (resolvedMessage.replyToMessageSnippet != null &&
                           resolvedMessage.replyToMessageSnippet!.isNotEmpty)
                       ? resolvedMessage.replyToMessageSnippet
                       : m.replyToMessageSnippet,
@@ -1035,7 +1106,7 @@ class ChatNotifier extends AppNotifier<ChatState> {
       return r;
     }).toList();
 
-    state = state.copyWith(rooms: updatedRooms);
+    state = state.copyWith(rooms: sortRoomsByRecent(updatedRooms));
   }
 
   /// Handles real-time typing indicator
@@ -1076,10 +1147,10 @@ class ChatNotifier extends AppNotifier<ChatState> {
 
   /// Marks entire room as read locally and in database
   Future<void> markRoomAsRead(String roomId) async {
-    final db = _dbService;
-    if (db != null) {
+    final dao = await _getChatDao();
+    if (dao != null) {
       try {
-        await db.chatDao.markRoomMessagesAsRead(roomId);
+        await dao.markRoomMessagesAsRead(roomId);
       } catch (_) {}
     }
 
@@ -1090,11 +1161,23 @@ class ChatNotifier extends AppNotifier<ChatState> {
     state = state.copyWith(rooms: updatedRooms);
   }
 
+  /// Look up user by phone number for starting private chat
+  Future<Map<String, dynamic>?> lookupUserByPhone(String phone) async {
+    final chatApi = _chatApi ?? _apiService?.chat;
+    if (chatApi != null) {
+      return await chatApi.lookupUserByPhone(phone);
+    }
+    return null;
+  }
+
   /// Creates a new chat room via API.
   Future<ChatRoom?> createRoom({
     required String title,
     String type = 'DIRECT',
     String? subtitle,
+    String? avatarUrl,
+    String? targetMobile,
+    String? targetUserId,
   }) async {
     final normalizedType = type.toUpperCase();
     if (refOrNull != null) {
@@ -1123,12 +1206,20 @@ class ChatNotifier extends AppNotifier<ChatState> {
           title: title,
           type: type,
           subtitle: subtitle,
+          avatarUrl: avatarUrl,
+          targetMobile: targetMobile,
+          targetUserId: targetUserId,
         );
-        final updatedRooms = [newRoom, ...state.rooms];
-        state = state.copyWith(rooms: updatedRooms);
-        final db = _dbService;
-        if (db != null) {
-          await db.chatDao.saveRooms([newRoom]);
+        final exists = state.rooms.any((r) => r.id == newRoom.id);
+        final updatedRooms = exists
+            ? state.rooms.map((r) => r.id == newRoom.id ? newRoom : r).toList()
+            : [newRoom, ...state.rooms];
+        final sorted = sortRoomsByRecent(updatedRooms);
+        state = state.copyWith(rooms: sorted);
+        final dao = await _getChatDao();
+        if (dao != null) {
+          await dao.unmarkRoomDeleted(newRoom.id);
+          await dao.saveRooms([newRoom]);
         }
         return newRoom;
       } catch (e) {
@@ -1145,7 +1236,7 @@ final chatProvider = NotifierProvider<ChatNotifier, ChatState>(() {
 });
 
 final chatListProvider = Provider<List<ChatRoom>>((ref) {
-  return ref.watch(chatProvider).rooms;
+  return ref.watch(chatProvider.select((s) => s.rooms));
 });
 
 final chatMessagesProvider = Provider.family<List<ChatMessage>, String>((
@@ -1160,5 +1251,5 @@ final chatMessagesProvider = Provider.family<List<ChatMessage>, String>((
 });
 
 final chatFilteredRoomsProvider = Provider<List<ChatRoom>>((ref) {
-  return ref.watch(chatProvider).filteredRooms;
+  return ref.watch(chatProvider.select((s) => s.filteredRooms));
 });

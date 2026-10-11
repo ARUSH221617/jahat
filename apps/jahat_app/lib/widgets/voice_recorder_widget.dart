@@ -7,7 +7,7 @@ import 'package:record/record.dart';
 class VoiceRecorderWidget extends StatefulWidget {
   final Function(String path) onRecordingComplete;
   final Function(String path, int durationSeconds, List<double> waveforms)?
-      onRecordingFinished;
+  onRecordingFinished;
   final VoidCallback onCancel;
   final VoidCallback? onAdd;
   final String? attachedFileName;
@@ -181,10 +181,12 @@ class _VoiceRecorderWidgetState extends State<VoiceRecorderWidget> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
               decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
+                color: Theme.of(context).colorScheme.primary
+                    .withValues(alpha: 0.15),
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
-                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3),
+                  color: Theme.of(context).colorScheme.primary
+                      .withValues(alpha: 0.3),
                   width: 1,
                 ),
               ),

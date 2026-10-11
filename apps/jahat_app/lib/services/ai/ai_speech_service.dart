@@ -222,8 +222,8 @@ class SttService {
       final data = response.data is Map<String, dynamic>
           ? response.data as Map<String, dynamic>
           : (response.data is String
-              ? jsonDecode(response.data as String) as Map<String, dynamic>
-              : <String, dynamic>{});
+                ? jsonDecode(response.data as String) as Map<String, dynamic>
+                : <String, dynamic>{});
 
       final result = SttResult.fromJson(data);
       _state.value = SttRecognitionState.idle;

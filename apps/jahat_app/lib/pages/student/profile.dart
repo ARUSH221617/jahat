@@ -301,8 +301,9 @@ class _ProfileHeaderState extends ConsumerState<_ProfileHeader> {
         (trimmed.startsWith('/') || trimmed.startsWith('file://')) &&
         !trimmed.startsWith('/api') &&
         !trimmed.startsWith('/images')) {
-      final localPath =
-          trimmed.startsWith('file://') ? trimmed.substring(7) : trimmed;
+      final localPath = trimmed.startsWith('file://')
+          ? trimmed.substring(7)
+          : trimmed;
       final file = File(localPath);
       if (file.existsSync()) {
         return FileImage(file);
@@ -340,7 +341,9 @@ class _ProfileHeaderState extends ConsumerState<_ProfileHeader> {
                     widget.userAvatar != null && widget.userAvatar!.isNotEmpty
                     ? CircleAvatar(
                         radius: 50,
-                        backgroundImage: _getAvatarImageProvider(widget.userAvatar),
+                        backgroundImage: _getAvatarImageProvider(
+                          widget.userAvatar,
+                        ),
                       )
                     : CircleAvatar(
                         radius: 50,

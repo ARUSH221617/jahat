@@ -11,6 +11,7 @@ class ChatDao {
 
   static const String roomsTable = 'chat_rooms';
   static const String messagesTable = 'chat_messages';
+  static const String deletedRoomsTable = 'deleted_chat_rooms';
 
   static Future<void> createTables(Database db) async {
     await db.execute('''
@@ -48,6 +49,18 @@ class ChatDao {
       )
     ''');
 
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS $deletedRoomsTable (
+        id TEXT PRIMARY KEY,
+        deleted_at TEXT NOT NULL
+      )
+    ''');
+
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_chat_messages_room_created
+      ON $messagesTable (room_id, created_at DESC)
+    ''');
+
     // Migration compatibility for existing installs
     try {
       await db.execute('ALTER TABLE $messagesTable ADD COLUMN file_name TEXT');
@@ -59,10 +72,42 @@ class ChatDao {
     } catch (_) {}
   }
 
+  Future<void> _ensureDeletedRoomsTable() async {
+    try {
+      await _db.execute('''
+        CREATE TABLE IF NOT EXISTS $deletedRoomsTable (
+          id TEXT PRIMARY KEY,
+          deleted_at TEXT NOT NULL
+        )
+      ''');
+    } catch (_) {}
+  }
+
+  /// Clears tombstone for a room if it is created or active again.
+  Future<void> unmarkRoomDeleted(String roomId) async {
+    await _ensureDeletedRoomsTable();
+    try {
+      await _db.delete(deletedRoomsTable, where: 'id = ?', whereArgs: [roomId]);
+    } catch (_) {}
+  }
+
+  /// Retrieves IDs of rooms deleted locally by the user.
+  Future<Set<String>> getDeletedRoomIds() async {
+    await _ensureDeletedRoomsTable();
+    try {
+      final rows = await _db.query(deletedRoomsTable, columns: ['id']);
+      return rows.map((r) => r['id'] as String).toSet();
+    } catch (_) {
+      return {};
+    }
+  }
+
   /// Inserts or updates chat rooms.
   Future<void> saveRooms(List<ChatRoom> rooms) async {
+    final deletedIds = await getDeletedRoomIds();
     final batch = _db.batch();
     for (final r in rooms) {
+      if (deletedIds.contains(r.id)) continue;
       batch.insert(roomsTable, {
         'id': r.id,
         'title': r.title,
@@ -79,6 +124,8 @@ class ChatDao {
 
   /// Inserts or updates a single room.
   Future<void> saveRoom(ChatRoom r) async {
+    final deletedIds = await getDeletedRoomIds();
+    if (deletedIds.contains(r.id)) return;
     await _db.insert(roomsTable, {
       'id': r.id,
       'title': r.title,
@@ -91,22 +138,62 @@ class ChatDao {
     }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
-  /// Retrieves cached chat rooms.
+  /// Retrieves cached chat rooms, filtered by not-deleted and sorted by latest message / update.
   Future<List<ChatRoom>> getRooms() async {
+    final deletedIds = await getDeletedRoomIds();
     final rows = await _db.query(roomsTable, orderBy: 'updated_at DESC');
-    return rows.map((r) {
-      return ChatRoom(
-        id: r['id'] as String,
-        title: r['title'] as String,
-        subtitle: r['subtitle'] as String?,
-        avatarUrl: r['avatar_url'] as String?,
-        type: ChatRoomType.fromString(r['type'] as String?),
-        unreadCount: (r['unread_count'] as int?) ?? 0,
-        isOnline: (r['is_online'] as int? ?? 0) == 1,
-        updatedAt:
-            DateTime.tryParse(r['updated_at'] as String) ?? DateTime.now(),
+    final rooms = <ChatRoom>[];
+
+    final latestMessagesByRoom = <String, ChatMessage>{};
+    try {
+      final latestRows = await _db.rawQuery('''
+        SELECT m.* FROM $messagesTable m
+        INNER JOIN (
+          SELECT room_id, MAX(created_at) AS max_created_at
+          FROM $messagesTable
+          GROUP BY room_id
+        ) latest ON m.room_id = latest.room_id AND m.created_at = latest.max_created_at
+      ''');
+      for (final row in latestRows) {
+        final msg = _mapRowToMessage(row);
+        latestMessagesByRoom[msg.roomId] = msg;
+      }
+    } catch (_) {}
+
+    for (final r in rows) {
+      final id = r['id'] as String;
+      if (deletedIds.contains(id)) continue;
+
+      final lastMsg = latestMessagesByRoom[id];
+      final roomUpdatedAt =
+          DateTime.tryParse(r['updated_at'] as String) ?? DateTime.now();
+      final effectiveUpdatedAt =
+          (lastMsg != null && lastMsg.createdAt.isAfter(roomUpdatedAt))
+          ? lastMsg.createdAt
+          : roomUpdatedAt;
+
+      rooms.add(
+        ChatRoom(
+          id: id,
+          title: r['title'] as String,
+          subtitle: r['subtitle'] as String?,
+          avatarUrl: r['avatar_url'] as String?,
+          type: ChatRoomType.fromString(r['type'] as String?),
+          unreadCount: (r['unread_count'] as int?) ?? 0,
+          isOnline: (r['is_online'] as int? ?? 0) == 1,
+          lastMessage: lastMsg,
+          updatedAt: effectiveUpdatedAt,
+        ),
       );
-    }).toList();
+    }
+
+    rooms.sort((a, b) {
+      final aTime = a.lastMessage?.createdAt ?? a.updatedAt;
+      final bTime = b.lastMessage?.createdAt ?? b.updatedAt;
+      return bTime.compareTo(aTime);
+    });
+
+    return rooms;
   }
 
   /// Retrieves a specific room by its ID.
@@ -154,6 +241,15 @@ class ChatDao {
       'status': msg.status.value,
       'created_at': msg.createdAt.toIso8601String(),
     }, conflictAlgorithm: ConflictAlgorithm.replace);
+
+    try {
+      await _db.update(
+        roomsTable,
+        {'updated_at': msg.createdAt.toIso8601String()},
+        where: 'id = ?',
+        whereArgs: [msg.roomId],
+      );
+    } catch (_) {}
   }
 
   /// Inserts multiple messages.
@@ -217,20 +313,12 @@ class ChatDao {
 
   /// Deletes a specific message by its ID.
   Future<void> deleteMessage(String messageId) async {
-    await _db.delete(
-      messagesTable,
-      where: 'id = ?',
-      whereArgs: [messageId],
-    );
+    await _db.delete(messagesTable, where: 'id = ?', whereArgs: [messageId]);
   }
 
   /// Clears all messages inside a room.
   Future<void> clearRoomMessages(String roomId) async {
-    await _db.delete(
-      messagesTable,
-      where: 'room_id = ?',
-      whereArgs: [roomId],
-    );
+    await _db.delete(messagesTable, where: 'room_id = ?', whereArgs: [roomId]);
     await _db.update(
       roomsTable,
       {'unread_count': 0},
@@ -239,18 +327,18 @@ class ChatDao {
     );
   }
 
-  /// Deletes an entire room and its associated messages.
+  /// Deletes an entire room and its associated messages, persisting deletion record.
   Future<void> deleteRoom(String roomId) async {
-    await _db.delete(
-      messagesTable,
-      where: 'room_id = ?',
-      whereArgs: [roomId],
-    );
-    await _db.delete(
-      roomsTable,
-      where: 'id = ?',
-      whereArgs: [roomId],
-    );
+    await _ensureDeletedRoomsTable();
+    try {
+      await _db.insert(deletedRoomsTable, {
+        'id': roomId,
+        'deleted_at': DateTime.now().toIso8601String(),
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
+    } catch (_) {}
+
+    await _db.delete(messagesTable, where: 'room_id = ?', whereArgs: [roomId]);
+    await _db.delete(roomsTable, where: 'id = ?', whereArgs: [roomId]);
   }
 
   /// Finds the oldest cached message in a room.

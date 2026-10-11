@@ -32,8 +32,7 @@ class AvatarService {
       return '${ApiService.apiBaseUrl}/$path';
     }
 
-    if (normalized.startsWith('/images/') ||
-        normalized.startsWith('images/')) {
+    if (normalized.startsWith('/images/') || normalized.startsWith('images/')) {
       final path = normalized.replaceFirst(RegExp(r'^/+'), '');
       return '${ApiService.apiBaseUrl}/$path';
     }

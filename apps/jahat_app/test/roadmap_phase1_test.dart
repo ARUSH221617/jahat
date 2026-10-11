@@ -539,65 +539,66 @@ void main() {
       expect(find.text('تلاش مجدد'), findsOneWidget);
     });
 
-    testWidgets('Tapping MascotDock on RoadmapPage toggles voice recorder bar', (
-      tester,
-    ) async {
-      final dio = Dio(BaseOptions(baseUrl: 'http://localhost:3000'));
-      dio.httpClientAdapter = _MockApiAdapter();
-      final testApiService = ApiService.forTesting(dio: dio);
+    testWidgets(
+      'Tapping MascotDock on RoadmapPage toggles voice recorder bar',
+      (tester) async {
+        final dio = Dio(BaseOptions(baseUrl: 'http://localhost:3000'));
+        dio.httpClientAdapter = _MockApiAdapter();
+        final testApiService = ApiService.forTesting(dio: dio);
 
-      final router = GoRouter(
-        initialLocation: '/roadmap',
-        routes: [
-          GoRoute(
-            path: '/roadmap',
-            builder: (context, state) =>
-                const RoadmapPage(courseId: 'test_course'),
-          ),
-        ],
-      );
+        final router = GoRouter(
+          initialLocation: '/roadmap',
+          routes: [
+            GoRoute(
+              path: '/roadmap',
+              builder: (context, state) =>
+                  const RoadmapPage(courseId: 'test_course'),
+            ),
+          ],
+        );
 
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            apiServiceProvider.overrideWithValue(testApiService),
-            roadmapProvider.overrideWith(
-              () => MockRoadmapNotifier(
-                null,
-                const RoadmapState(
-                  roadmap: RoadmapDetail(
-                    id: 'rm',
-                    courseId: 'test_course',
-                    title: 'تست',
-                    isPublished: true,
-                    nodes: [],
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              apiServiceProvider.overrideWithValue(testApiService),
+              roadmapProvider.overrideWith(
+                () => MockRoadmapNotifier(
+                  null,
+                  const RoadmapState(
+                    roadmap: RoadmapDetail(
+                      id: 'rm',
+                      courseId: 'test_course',
+                      title: 'تست',
+                      isPublished: true,
+                      nodes: [],
+                    ),
                   ),
                 ),
               ),
-            ),
-          ],
-          child: MaterialApp.router(routerConfig: router),
-        ),
-      );
+            ],
+            child: MaterialApp.router(routerConfig: router),
+          ),
+        );
 
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 700));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 700));
 
-      expect(find.byType(VoiceRecorderWidget), findsNothing);
+        expect(find.byType(VoiceRecorderWidget), findsNothing);
 
-      // Tap companion pet to open voice chat bar
-      await tester.tap(find.byType(MascotDock));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 200));
+        // Tap companion pet to open voice chat bar
+        await tester.tap(find.byType(MascotDock));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
 
-      expect(find.byType(VoiceRecorderWidget), findsOneWidget);
+        expect(find.byType(VoiceRecorderWidget), findsOneWidget);
 
-      // Cancel to cleanly dispose timers
-      await tester.tap(find.byIcon(Icons.close_rounded));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 200));
-      expect(find.byType(VoiceRecorderWidget), findsNothing);
-    });
+        // Cancel to cleanly dispose timers
+        await tester.tap(find.byIcon(Icons.close_rounded));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
+        expect(find.byType(VoiceRecorderWidget), findsNothing);
+      },
+    );
 
     testWidgets(
       'VerticalRoadmapCanvas renders stepping stone nodes correctly',

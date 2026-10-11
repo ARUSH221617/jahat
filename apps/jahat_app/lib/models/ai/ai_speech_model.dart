@@ -21,7 +21,9 @@ class TtsRequest {
     this.format = 'mp3',
   });
 
-  Map<String, dynamic> toJson({String defaultModel = 'edge-tts/fa-IR-DilaraNeural'}) => {
+  Map<String, dynamic> toJson({
+    String defaultModel = 'edge-tts/fa-IR-DilaraNeural',
+  }) => {
     'input': text,
     'text': text,
     'model': model ?? defaultModel,
@@ -68,7 +70,9 @@ class SttOptions {
     this.temperature,
   });
 
-  Map<String, dynamic> toJson({String defaultModel = 'gemini/gemini-2.5-flash-lite'}) => {
+  Map<String, dynamic> toJson({
+    String defaultModel = 'gemini/gemini-2.5-flash-lite',
+  }) => {
     'model': model ?? defaultModel,
     'language': language,
     if (prompt != null) 'prompt': prompt,

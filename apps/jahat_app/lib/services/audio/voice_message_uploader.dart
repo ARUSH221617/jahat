@@ -26,12 +26,13 @@ class VoiceMessageUploader {
   }) async {
     final file = File(recording.localPath);
     if (!await file.exists()) {
-      throw FileNotFoundException('Recorded audio file not found: ${recording.localPath}');
+      throw FileNotFoundException(
+        'Recorded audio file not found: ${recording.localPath}',
+      );
     }
 
     final fileBytes = await file.readAsBytes();
-    final filename =
-        'voice_${DateTime.now().millisecondsSinceEpoch}.m4a';
+    final filename = 'voice_${DateTime.now().millisecondsSinceEpoch}.m4a';
 
     // 1. Request presigned upload URL from MediaApi
     final uploadMeta = await _mediaApi.getUploadUrl(

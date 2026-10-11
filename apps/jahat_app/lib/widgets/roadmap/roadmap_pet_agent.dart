@@ -92,7 +92,9 @@ class RoadmapPetAgentState extends ConsumerState<RoadmapPetAgent> {
     }
 
     // Immediately pause wake word listener so mic is exclusive to AudioRecorder!
-    ref.read(wakeWordProvider.notifier).pauseListening(reason: 'pet_recording_started');
+    ref
+        .read(wakeWordProvider.notifier)
+        .pauseListening(reason: 'pet_recording_started');
 
     setState(() {
       _voiceBarState = VoiceBarState.recording;
@@ -233,10 +235,11 @@ class RoadmapPetAgentState extends ConsumerState<RoadmapPetAgent> {
     final lessonContext = widget.lessonTitle != null
         ? "The student is currently on lesson '${widget.lessonTitle}' (ID: ${widget.lessonId ?? ''}). "
         : (widget.lessonId != null
-            ? "The student is currently studying lesson ID '${widget.lessonId}'. "
-            : '');
+              ? "The student is currently studying lesson ID '${widget.lessonId}'. "
+              : '');
 
-    final systemPrompt = '''
+    final systemPrompt =
+        '''
     You are "Jahatyar" — a virtual pet agent inside our learning app.
     You are the student's loyal, cute, smart, and energetic pet companion, and also a mini teacher and friend.
     Your mission is to help the student follow their learning path/roadmap: explain concepts simply, answer questions, give hints, suggest the next step, and keep them motivated.
@@ -304,18 +307,13 @@ class RoadmapPetAgentState extends ConsumerState<RoadmapPetAgent> {
       if (audioBase64 != null) {
         userParts.add({
           'type': 'input_audio',
-          'input_audio': {
-            'data': audioBase64,
-            'format': 'm4a',
-          },
+          'input_audio': {'data': audioBase64, 'format': 'm4a'},
         });
       }
       if (attachedImageBase64 != null) {
         userParts.add({
           'type': 'image_url',
-          'image_url': {
-            'url': 'data:image/jpeg;base64,$attachedImageBase64',
-          },
+          'image_url': {'url': 'data:image/jpeg;base64,$attachedImageBase64'},
         });
       }
 
@@ -364,7 +362,8 @@ class RoadmapPetAgentState extends ConsumerState<RoadmapPetAgent> {
 
         switch (event.type) {
           case AgentEventType.chunk:
-            final delta = event.data['delta'] ??
+            final delta =
+                event.data['delta'] ??
                 event.data['text'] ??
                 event.data['chunk'] ??
                 event.data['content'] ??
@@ -375,14 +374,14 @@ class RoadmapPetAgentState extends ConsumerState<RoadmapPetAgent> {
               setState(() {
                 _agentResponseText = accumulatedText;
               });
-              ref.read(mascotControllerProvider.notifier).react(
-                    MascotState.happy,
-                    speechText: accumulatedText,
-                  );
+              ref
+                  .read(mascotControllerProvider.notifier)
+                  .react(MascotState.happy, speechText: accumulatedText);
             }
             break;
           case AgentEventType.done:
-            final finalText = event.data['text'] ??
+            final finalText =
+                event.data['text'] ??
                 event.data['response'] ??
                 event.data['message'];
             if (finalText is String &&
@@ -399,9 +398,8 @@ class RoadmapPetAgentState extends ConsumerState<RoadmapPetAgent> {
             if (toolName == 'generate_and_play_tts' ||
                 toolName == 'speak' ||
                 toolName == 'tts') {
-              final ttsText = event.data['text'] ??
-                  event.data['input'] ??
-                  accumulatedText;
+              final ttsText =
+                  event.data['text'] ?? event.data['input'] ?? accumulatedText;
               if (ttsText is String && ttsText.isNotEmpty) {
                 _speakText(ttsText);
               }
@@ -473,10 +471,9 @@ class RoadmapPetAgentState extends ConsumerState<RoadmapPetAgent> {
         setState(() {
           _voiceBarState = VoiceBarState.response;
         });
-        ref.read(mascotControllerProvider.notifier).react(
-              MascotState.happy,
-              speechText: accumulatedText,
-            );
+        ref
+            .read(mascotControllerProvider.notifier)
+            .react(MascotState.happy, speechText: accumulatedText);
         await _speakText(accumulatedText);
       }
     } catch (e) {
@@ -486,10 +483,9 @@ class RoadmapPetAgentState extends ConsumerState<RoadmapPetAgent> {
           _voiceBarState = VoiceBarState.response;
           _agentResponseText = 'خطا: $errorMsg';
         });
-        ref.read(mascotControllerProvider.notifier).react(
-              MascotState.worried,
-              speechText: 'خطا: $errorMsg',
-            );
+        ref
+            .read(mascotControllerProvider.notifier)
+            .react(MascotState.worried, speechText: 'خطا: $errorMsg');
       }
       rethrow;
     }
@@ -592,10 +588,10 @@ class RoadmapPetAgentState extends ConsumerState<RoadmapPetAgent> {
                                   _handleVoiceRecordingComplete(path),
                               onRecordingFinished: (path, sec, waves) =>
                                   _handleVoiceRecordingComplete(
-                                path,
-                                durationSeconds: sec,
-                                waveforms: waves,
-                              ),
+                                    path,
+                                    durationSeconds: sec,
+                                    waveforms: waves,
+                                  ),
                               onCancel: _handleVoiceRecordingCancel,
                               onAdd: _handleAttachFile,
                               attachedFileName: _attachedFileName,

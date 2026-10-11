@@ -20,30 +20,39 @@ void main() {
       }
     });
 
-    test('normalizeSamples with exactly 30 samples clamps between 0.05 and 1.0', () {
-      final input = List.generate(30, (i) => i * 0.05); // 0.0 to 1.45
-      final normalized = HardwareAudioRecorder.normalizeSamples(input, 30);
-      expect(normalized.length, equals(30));
-      for (final s in normalized) {
-        expect(s, greaterThanOrEqualTo(0.05));
-        expect(s, lessThanOrEqualTo(1.0));
-      }
-    });
+    test(
+      'normalizeSamples with exactly 30 samples clamps between 0.05 and 1.0',
+      () {
+        final input = List.generate(30, (i) => i * 0.05); // 0.0 to 1.45
+        final normalized = HardwareAudioRecorder.normalizeSamples(input, 30);
+        expect(normalized.length, equals(30));
+        for (final s in normalized) {
+          expect(s, greaterThanOrEqualTo(0.05));
+          expect(s, lessThanOrEqualTo(1.0));
+        }
+      },
+    );
 
-    test('normalizeSamples downsamples longer array to exactly target count', () {
-      final input = List.generate(120, (i) => 0.5 + (i % 5) * 0.1);
-      final normalized = HardwareAudioRecorder.normalizeSamples(input, 30);
-      expect(normalized.length, equals(30));
-      expect(normalized.every((s) => s >= 0.05 && s <= 1.0), isTrue);
-    });
+    test(
+      'normalizeSamples downsamples longer array to exactly target count',
+      () {
+        final input = List.generate(120, (i) => 0.5 + (i % 5) * 0.1);
+        final normalized = HardwareAudioRecorder.normalizeSamples(input, 30);
+        expect(normalized.length, equals(30));
+        expect(normalized.every((s) => s >= 0.05 && s <= 1.0), isTrue);
+      },
+    );
 
-    test('normalizeSamples upsamples shorter array to exactly target count', () {
-      final input = [0.1, 0.4, 0.8, 0.3];
-      final normalized = HardwareAudioRecorder.normalizeSamples(input, 30);
-      expect(normalized.length, equals(30));
-      expect(normalized.first, equals(0.1));
-      expect(normalized.every((s) => s >= 0.05 && s <= 1.0), isTrue);
-    });
+    test(
+      'normalizeSamples upsamples shorter array to exactly target count',
+      () {
+        final input = [0.1, 0.4, 0.8, 0.3];
+        final normalized = HardwareAudioRecorder.normalizeSamples(input, 30);
+        expect(normalized.length, equals(30));
+        expect(normalized.first, equals(0.1));
+        expect(normalized.every((s) => s >= 0.05 && s <= 1.0), isTrue);
+      },
+    );
 
     test('AudioRecordResult constructor stores accurate values', () {
       const result = AudioRecordResult(
@@ -59,24 +68,27 @@ void main() {
       expect(result.fileSizeBytes, equals(2048));
     });
 
-    test('VoiceMessageUploader throws FileNotFoundException when file missing', () async {
-      final uploader = VoiceMessageUploader(FakeMediaApi());
-      const fakeResult = AudioRecordResult(
-        localPath: '/non/existent/path/voice_123.m4a',
-        durationSeconds: 5,
-        normalizedWaveform: [],
-        fileSizeBytes: 0,
-      );
+    test(
+      'VoiceMessageUploader throws FileNotFoundException when file missing',
+      () async {
+        final uploader = VoiceMessageUploader(FakeMediaApi());
+        const fakeResult = AudioRecordResult(
+          localPath: '/non/existent/path/voice_123.m4a',
+          durationSeconds: 5,
+          normalizedWaveform: [],
+          fileSizeBytes: 0,
+        );
 
-      expect(
-        () => uploader.uploadVoiceMessage(
-          recording: fakeResult,
-          roomId: 'room_abc',
-          currentUserId: 'user_1',
-          currentUserName: 'Tester',
-        ),
-        throwsA(isA<FileNotFoundException>()),
-      );
-    });
+        expect(
+          () => uploader.uploadVoiceMessage(
+            recording: fakeResult,
+            roomId: 'room_abc',
+            currentUserId: 'user_1',
+            currentUserName: 'Tester',
+          ),
+          throwsA(isA<FileNotFoundException>()),
+        );
+      },
+    );
   });
 }

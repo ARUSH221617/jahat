@@ -37,37 +37,46 @@ void main() {
       expect(container.read(wakeWordProvider).isEnabled, isFalse);
     });
 
-    test('triggerManualWake sets isTriggered and triggers mascot greeting', () async {
-      final container = ProviderContainer();
-      addTearDown(container.dispose);
+    test(
+      'triggerManualWake sets isTriggered and triggers mascot greeting',
+      () async {
+        final container = ProviderContainer();
+        addTearDown(container.dispose);
 
-      final notifier = container.read(wakeWordProvider.notifier);
-      container.read(mascotControllerProvider.notifier);
+        final notifier = container.read(wakeWordProvider.notifier);
+        container.read(mascotControllerProvider.notifier);
 
-      expect(container.read(mascotControllerProvider).currentState, equals(MascotState.idle));
+        expect(
+          container.read(mascotControllerProvider).currentState,
+          equals(MascotState.idle),
+        );
 
-      WakeWordMatchResult? capturedEvent;
-      final sub = notifier.wakeEvents.listen((event) {
-        capturedEvent = event;
-      });
-      addTearDown(sub.cancel);
+        WakeWordMatchResult? capturedEvent;
+        final sub = notifier.wakeEvents.listen((event) {
+          capturedEvent = event;
+        });
+        addTearDown(sub.cancel);
 
-      await notifier.triggerManualWake('سوالم در مورد هندسه است');
+        await notifier.triggerManualWake('سوالم در مورد هندسه است');
 
-      final state = container.read(wakeWordProvider);
-      expect(state.isTriggered, isTrue);
-      expect(state.lastDetectedPhrase, equals('جهت بیدار'));
-      expect(state.lastPrompt, equals('سوالم در مورد هندسه است'));
+        final state = container.read(wakeWordProvider);
+        expect(state.isTriggered, isTrue);
+        expect(state.lastDetectedPhrase, equals('جهت بیدار'));
+        expect(state.lastPrompt, equals('سوالم در مورد هندسه است'));
 
-      expect(container.read(mascotControllerProvider).currentState, equals(MascotState.greeting));
-      expect(
-        container.read(mascotControllerProvider).activeBubble,
-        contains('بیدارم رفیق'),
-      );
+        expect(
+          container.read(mascotControllerProvider).currentState,
+          equals(MascotState.greeting),
+        );
+        expect(
+          container.read(mascotControllerProvider).activeBubble,
+          contains('بیدارم رفیق'),
+        );
 
-      // Verify broadcast stream event
-      expect(capturedEvent, isNotNull);
-      expect(capturedEvent?.isMatched, isTrue);
-    });
+        // Verify broadcast stream event
+        expect(capturedEvent, isNotNull);
+        expect(capturedEvent?.isMatched, isTrue);
+      },
+    );
   });
 }

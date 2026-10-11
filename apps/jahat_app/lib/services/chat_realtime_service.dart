@@ -114,11 +114,7 @@ class ChatRealtimeService {
   ChatConnectionState _connectionState = ChatConnectionState.disconnected;
   RemoteWebSocketClient? _remoteClient;
 
-  ChatRealtimeService({
-    this.chatDao,
-    this.tokenProvider,
-    this.channelFactory,
-  });
+  ChatRealtimeService({this.chatDao, this.tokenProvider, this.channelFactory});
 
   ChatConnectionState get connectionState => _connectionState;
   bool get isConnected => _connectionState == ChatConnectionState.connected;

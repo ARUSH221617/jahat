@@ -44,7 +44,8 @@ class ChatRoomInfoSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final isAi = room.id.contains('ai') ||
+    final isAi =
+        room.id.contains('ai') ||
         room.title.contains('جهت‌یار') ||
         room.title.contains('هد‌هد') ||
         room.title.contains('هوش') ||
@@ -82,125 +83,130 @@ class ChatRoomInfoSheet extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
           child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: Colors.grey.shade400,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            const SizedBox(height: 20),
-
-            // Avatar & Title Header
-            Row(
-              children: [
-                CircleAvatar(
-                  radius: 28,
-                  backgroundColor: JahatColors.primary.withValues(alpha: 0.15),
-                  child: Icon(typeIcon, color: JahatColors.primary, size: 28),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        room.title,
-                        style: const TextStyle(
-                          fontFamily: 'IRANYekan',
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        typeLabel,
-                        style: const TextStyle(
-                          fontFamily: 'IRANSans',
-                          fontSize: 12,
-                          color: JahatColors.primary,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ],
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade400,
+                    borderRadius: BorderRadius.circular(2),
                   ),
                 ),
-              ],
-            ),
-            const SizedBox(height: 20),
-            const Divider(height: 1),
-            const SizedBox(height: 10),
+              ),
+              const SizedBox(height: 20),
 
-            // Mute Notifications Tile
-            SwitchListTile(
-              secondary: Icon(
-                isMuted
-                    ? Icons.notifications_off_rounded
-                    : Icons.notifications_active_rounded,
-                color: isMuted ? Colors.grey : JahatColors.primary,
+              // Avatar & Title Header
+              Row(
+                children: [
+                  CircleAvatar(
+                    radius: 28,
+                    backgroundColor: JahatColors.primary.withValues(
+                      alpha: 0.15,
+                    ),
+                    child: Icon(typeIcon, color: JahatColors.primary, size: 28),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          room.title,
+                          style: const TextStyle(
+                            fontFamily: 'IRANYekan',
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          typeLabel,
+                          style: const TextStyle(
+                            fontFamily: 'IRANSans',
+                            fontSize: 12,
+                            color: JahatColors.primary,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
-              title: const Text(
-                'بی‌صدا کردن اعلان‌ها',
-                style: TextStyle(fontFamily: 'IRANSans', fontSize: 13.5),
-              ),
-              value: isMuted,
-              onChanged: (_) {
-                if (Navigator.of(context).canPop()) {
-                  Navigator.of(context).pop();
-                }
-                onToggleMute();
-              },
-            ),
+              const SizedBox(height: 20),
+              const Divider(height: 1),
+              const SizedBox(height: 10),
 
-            // Clear Conversation History Tile
-            ListTile(
-              leading: const Icon(
-                Icons.cleaning_services_rounded,
-                color: Colors.orange,
+              // Mute Notifications Tile
+              SwitchListTile(
+                secondary: Icon(
+                  isMuted
+                      ? Icons.notifications_off_rounded
+                      : Icons.notifications_active_rounded,
+                  color: isMuted ? Colors.grey : JahatColors.primary,
+                ),
+                title: const Text(
+                  'بی‌صدا کردن اعلان‌ها',
+                  style: TextStyle(fontFamily: 'IRANSans', fontSize: 13.5),
+                ),
+                value: isMuted,
+                onChanged: (_) {
+                  if (Navigator.of(context).canPop()) {
+                    Navigator.of(context).pop();
+                  }
+                  onToggleMute();
+                },
               ),
-              title: const Text(
-                'پاک‌سازی تاریخچه پیام‌ها',
-                style: TextStyle(fontFamily: 'IRANSans', fontSize: 13.5),
-              ),
-              onTap: () {
-                if (Navigator.of(context).canPop()) {
-                  Navigator.of(context).pop();
-                }
-                onClearHistory();
-              },
-            ),
 
-            // Delete Conversation / Room Tile
-            ListTile(
-              leading: const Icon(Icons.delete_forever_rounded, color: Colors.red),
-              title: const Text(
-                'حذف و ترک گفتگو',
-                style: TextStyle(
-                  fontFamily: 'IRANSans',
-                  fontSize: 13.5,
+              // Clear Conversation History Tile
+              ListTile(
+                leading: const Icon(
+                  Icons.cleaning_services_rounded,
+                  color: Colors.orange,
+                ),
+                title: const Text(
+                  'پاک‌سازی تاریخچه پیام‌ها',
+                  style: TextStyle(fontFamily: 'IRANSans', fontSize: 13.5),
+                ),
+                onTap: () {
+                  if (Navigator.of(context).canPop()) {
+                    Navigator.of(context).pop();
+                  }
+                  onClearHistory();
+                },
+              ),
+
+              // Delete Conversation / Room Tile
+              ListTile(
+                leading: const Icon(
+                  Icons.delete_forever_rounded,
                   color: Colors.red,
                 ),
+                title: const Text(
+                  'حذف و ترک گفتگو',
+                  style: TextStyle(
+                    fontFamily: 'IRANSans',
+                    fontSize: 13.5,
+                    color: Colors.red,
+                  ),
+                ),
+                onTap: () {
+                  if (Navigator.of(context).canPop()) {
+                    Navigator.of(context).pop();
+                  }
+                  onDeleteRoom();
+                },
               ),
-              onTap: () {
-                if (Navigator.of(context).canPop()) {
-                  Navigator.of(context).pop();
-                }
-                onDeleteRoom();
-              },
-            ),
-            const SizedBox(height: 12),
-          ],
+              const SizedBox(height: 12),
+            ],
+          ),
         ),
       ),
-    ),
-  );
+    );
   }
 }

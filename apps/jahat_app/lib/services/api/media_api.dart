@@ -48,7 +48,8 @@ class MediaApi {
       if (token != null && token.isNotEmpty) {
         final uri = Uri.tryParse(uploadUrl);
         final host = uri?.host.toLowerCase() ?? '';
-        final isExternalS3 = host.contains('amazonaws.com') ||
+        final isExternalS3 =
+            host.contains('amazonaws.com') ||
             host.contains('storage.googleapis.com') ||
             host.contains('arvanstorage.ir');
         if (!isExternalS3) {
@@ -60,9 +61,7 @@ class MediaApi {
     final response = await standaloneDio.put(
       uploadUrl,
       data: Stream.fromIterable([fileBytes]),
-      options: Options(
-        headers: headers,
-      ),
+      options: Options(headers: headers),
       onSendProgress: onProgress,
     );
     return response.statusCode == 200 || response.statusCode == 201;

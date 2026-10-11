@@ -222,14 +222,17 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
       return;
     }
 
-    ref.read(chatProvider.notifier).sendMessage(
-      content: '🎤 پیام صوتی (${_formatSeconds(recording.durationSeconds)})',
-      type: MessageType.voice,
-      mediaUrl: uploadedMediaUrl,
-      audioDurationSec: recording.durationSeconds,
-      waveformSamples: recording.normalizedWaveform,
-      fileSizeBytes: recording.fileSizeBytes,
-    );
+    ref
+        .read(chatProvider.notifier)
+        .sendMessage(
+          content:
+              '🎤 پیام صوتی (${_formatSeconds(recording.durationSeconds)})',
+          type: MessageType.voice,
+          mediaUrl: uploadedMediaUrl,
+          audioDurationSec: recording.durationSeconds,
+          waveformSamples: recording.normalizedWaveform,
+          fileSizeBytes: recording.fileSizeBytes,
+        );
 
     _scrollToBottom();
   }
@@ -280,8 +283,8 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
     final messages = chatMessages.isNotEmpty
         ? chatMessages
         : (chatState.activeRoomId == widget.roomId
-            ? chatState.activeRoomMessages
-            : const <ChatMessage>[]);
+              ? chatState.activeRoomMessages
+              : const <ChatMessage>[]);
 
     // Typing users for current room
     final typing = chatState.typingUsers[widget.roomId] ?? [];
@@ -289,7 +292,8 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
         ? '${typing.join('، ')} در حال نوشتن...'
         : (currentRoom?.subtitle ?? '');
 
-    final isAiOrPet = (currentRoom != null &&
+    final isAiOrPet =
+        (currentRoom != null &&
             (currentRoom.id.contains('ai') ||
                 currentRoom.title.contains('جهت‌یار') ||
                 currentRoom.title.contains('هد‌هد') ||
@@ -348,15 +352,17 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
                     children: [
                       CircleAvatar(
                         radius: 18,
-                        backgroundColor: JahatColors.primary.withValues(alpha: 0.15),
+                        backgroundColor: JahatColors.primary.withValues(
+                          alpha: 0.15,
+                        ),
                         child: Icon(
                           isAiOrPet
                               ? Icons.auto_awesome_rounded
                               : currentRoom?.type == ChatRoomType.channel
-                                  ? Icons.campaign_rounded
-                                  : currentRoom?.type == ChatRoomType.group
-                                      ? Icons.group_rounded
-                                      : Icons.person_rounded,
+                              ? Icons.campaign_rounded
+                              : currentRoom?.type == ChatRoomType.group
+                              ? Icons.group_rounded
+                              : Icons.person_rounded,
                           color: JahatColors.primary,
                           size: 20,
                         ),
@@ -442,47 +448,48 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
                     // Messages List
                     Expanded(
                       child: chatState.isLoading && displayMessages.isEmpty
-                          ? const Center(
-                              child: CircularProgressIndicator(),
-                            )
+                          ? const Center(child: CircularProgressIndicator())
                           : displayMessages.isEmpty
-                              ? Center(
-                                  child: Text(
-                                    chatState.isSearchingInRoom
-                                        ? 'پیامی مطابق جستجو یافت نشد.'
-                                        : 'هنوز پیامی در این گفتگو ارسال نشده است.',
-                                    style: TextStyle(
-                                      fontFamily: 'IRANSans',
-                                      fontSize: 13,
-                                      color: isDark
-                                          ? JahatColors.mutedForegroundDark
-                                          : JahatColors.mutedForeground,
-                                    ),
-                                  ),
-                                )
-                              : ListView.builder(
-                                  controller: _scrollController,
-                                  physics: const BouncingScrollPhysics(),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                    vertical: 12,
-                                  ),
-                                  itemCount: displayMessages.length,
-                                  itemBuilder: (context, index) {
-                                    final msg = displayMessages[index];
-                                    return _buildMessageBubble(
-                                      msg,
-                                      chatState,
-                                      isDark,
-                                      isAiOrPet: isAiOrPet,
-                                    );
-                                  },
+                          ? Center(
+                              child: Text(
+                                chatState.isSearchingInRoom
+                                    ? 'پیامی مطابق جستجو یافت نشد.'
+                                    : 'هنوز پیامی در این گفتگو ارسال نشده است.',
+                                style: TextStyle(
+                                  fontFamily: 'IRANSans',
+                                  fontSize: 13,
+                                  color: isDark
+                                      ? JahatColors.mutedForegroundDark
+                                      : JahatColors.mutedForeground,
                                 ),
+                              ),
+                            )
+                          : ListView.builder(
+                              controller: _scrollController,
+                              physics: const BouncingScrollPhysics(),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 12,
+                              ),
+                              itemCount: displayMessages.length,
+                              itemBuilder: (context, index) {
+                                final msg = displayMessages[index];
+                                return _buildMessageBubble(
+                                  msg,
+                                  chatState,
+                                  isDark,
+                                  isAiOrPet: isAiOrPet,
+                                );
+                              },
+                            ),
                     ),
 
                     // Reply preview banner
                     if (chatState.replyToMessage != null)
-                      _buildReplyPreviewBanner(chatState.replyToMessage!, isDark),
+                      _buildReplyPreviewBanner(
+                        chatState.replyToMessage!,
+                        isDark,
+                      ),
 
                     // Pending attachment banner
                     if (chatState.pendingAttachment != null)
@@ -654,7 +661,12 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
   }) {
     final isMe = message.isFromMe;
     final isVoicePlaying = chatState.playingVoiceId == message.id;
-    final isAiMessage = (!isMe && (isAiOrPet || message.senderId == 'system' || message.senderName.contains('جهت‌یار') || message.senderName.contains('هوش')));
+    final isAiMessage =
+        (!isMe &&
+        (isAiOrPet ||
+            message.senderId == 'system' ||
+            message.senderName.contains('جهت‌یار') ||
+            message.senderName.contains('هوش')));
 
     return Align(
       alignment: isMe
@@ -727,26 +739,28 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
 
               // Reply Quote if present
               () {
-                final replyTarget = (message.replyToMessageId != null &&
+                final replyTarget =
+                    (message.replyToMessageId != null &&
                         message.replyToMessageId!.isNotEmpty)
                     ? chatState.activeRoomMessages
-                        .where((m) => m.id == message.replyToMessageId)
-                        .firstOrNull
+                          .where((m) => m.id == message.replyToMessageId)
+                          .firstOrNull
                     : null;
-                final replySnippet = (message.replyToMessageSnippet != null &&
+                final replySnippet =
+                    (message.replyToMessageSnippet != null &&
                         message.replyToMessageSnippet!.isNotEmpty)
                     ? message.replyToMessageSnippet
                     : (replyTarget != null
-                        ? (replyTarget.content.isNotEmpty
-                            ? replyTarget.content
-                            : (replyTarget.isVoice
-                                ? 'پیام صوتی'
-                                : (replyTarget.isImage
-                                    ? 'تصویر'
-                                    : (replyTarget.isVideo
-                                        ? 'ویدیو'
-                                        : replyTarget.type.value))))
-                        : null);
+                          ? (replyTarget.content.isNotEmpty
+                                ? replyTarget.content
+                                : (replyTarget.isVoice
+                                      ? 'پیام صوتی'
+                                      : (replyTarget.isImage
+                                            ? 'تصویر'
+                                            : (replyTarget.isVideo
+                                                  ? 'ویدیو'
+                                                  : replyTarget.type.value))))
+                          : null);
 
                 if (replySnippet == null || replySnippet.isEmpty) {
                   return const SizedBox.shrink();
@@ -759,7 +773,10 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
                     }
                   },
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 5,
+                    ),
                     margin: const EdgeInsets.only(bottom: 6),
                     decoration: BoxDecoration(
                       color: isMe
@@ -964,10 +981,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
               ]
               // AI Assistant Message Layout with Full Markdown & Syntax Highlighting
               else if (isAiMessage) ...[
-                ChatMarkdownBody(
-                  data: message.content,
-                  isDark: isDark,
-                ),
+                ChatMarkdownBody(data: message.content, isDark: isDark),
               ]
               // Standard User Text Message Layout
               else ...[
@@ -1027,7 +1041,8 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
       );
     }
 
-    final isLocal = !mediaUrl.startsWith('http://') && !mediaUrl.startsWith('https://');
+    final isLocal =
+        !mediaUrl.startsWith('http://') && !mediaUrl.startsWith('https://');
     if (isLocal) {
       final file = File(mediaUrl);
       if (file.existsSync()) {
@@ -1098,7 +1113,8 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
       return;
     }
 
-    final isLocal = !mediaUrl.startsWith('http://') && !mediaUrl.startsWith('https://');
+    final isLocal =
+        !mediaUrl.startsWith('http://') && !mediaUrl.startsWith('https://');
     if (isLocal) {
       final file = File(mediaUrl);
       if (file.existsSync()) {
@@ -1547,7 +1563,10 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('انصراف', style: TextStyle(fontFamily: 'IRANSans')),
+              child: const Text(
+                'انصراف',
+                style: TextStyle(fontFamily: 'IRANSans'),
+              ),
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(backgroundColor: Colors.orange),
@@ -1595,7 +1614,10 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('انصراف', style: TextStyle(fontFamily: 'IRANSans')),
+              child: const Text(
+                'انصراف',
+                style: TextStyle(fontFamily: 'IRANSans'),
+              ),
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
@@ -1635,7 +1657,10 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('انصراف', style: TextStyle(fontFamily: 'IRANSans')),
+              child: const Text(
+                'انصراف',
+                style: TextStyle(fontFamily: 'IRANSans'),
+              ),
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
@@ -1709,7 +1734,10 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
                 ),
                 if (hasFailed)
                   ListTile(
-                    leading: const Icon(Icons.refresh_rounded, color: Colors.blue),
+                    leading: const Icon(
+                      Icons.refresh_rounded,
+                      color: Colors.blue,
+                    ),
                     title: const Text(
                       'تلاش مجدد برای ارسال',
                       style: TextStyle(

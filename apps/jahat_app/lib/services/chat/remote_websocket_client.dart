@@ -7,8 +7,10 @@ import 'package:web_socket_channel/status.dart' as ws_status;
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 typedef RawEventHandler = void Function(Map<String, dynamic> event);
-typedef ConnectionStateChangeHandler =
-    void Function(bool isConnected, String? error);
+typedef ConnectionStateChangeHandler = void Function(
+  bool isConnected,
+  String? error,
+);
 typedef ChannelFactory = WebSocketChannel Function(Uri uri);
 
 /// Production WebSocket client connecting to the real-time chat gateway

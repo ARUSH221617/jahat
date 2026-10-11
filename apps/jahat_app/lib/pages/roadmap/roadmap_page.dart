@@ -102,25 +102,20 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
           .whereType<Map>()
           .map((c) {
             final id = c['id']?.toString() ?? '';
-            final title = c['product']?['title']?.toString() ??
+            final title =
+                c['product']?['title']?.toString() ??
                 c['title']?.toString() ??
                 'دوره آموزشی';
-            final rawChapters = (c['chapters'] as List?)
-                    ?.whereType<Map>()
-                    .map((ch) {
-                      return {
-                        'id': ch['id']?.toString() ?? '',
-                        'title': ch['title']?.toString() ?? 'فصل',
-                        'order': (ch['order'] as num?)?.toInt() ?? 0,
-                      };
-                    })
-                    .toList() ??
+            final rawChapters =
+                (c['chapters'] as List?)?.whereType<Map>().map((ch) {
+                  return {
+                    'id': ch['id']?.toString() ?? '',
+                    'title': ch['title']?.toString() ?? 'فصل',
+                    'order': (ch['order'] as num?)?.toInt() ?? 0,
+                  };
+                }).toList() ??
                 <Map<String, dynamic>>[];
-            return {
-              'id': id,
-              'title': title,
-              'chapters': rawChapters,
-            };
+            return {'id': id, 'title': title, 'chapters': rawChapters};
           })
           .where((c) => (c['id'] as String).isNotEmpty)
           .toList();
@@ -221,8 +216,10 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
       final isRtl = Directionality.of(context) == TextDirection.rtl;
       final maxScroll = _scrollController.position.maxScrollExtent;
       final viewport = _scrollController.position.viewportDimension;
-      final totalWidth =
-          math.max(viewport * 1.35, 180.0 + (nodes.length * nodeSpacing));
+      final totalWidth = math.max(
+        viewport * 1.35,
+        180.0 + (nodes.length * nodeSpacing),
+      );
       final x = isRtl
           ? (totalWidth - 100.0 - (targetNodeIndex * nodeSpacing))
           : (100.0 + (targetNodeIndex * nodeSpacing));
@@ -311,10 +308,7 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
           _buildBody(context, roadmapState, isDark),
 
           // Cat companion pet (mini teacher & friend)
-          RoadmapPetAgent(
-            courseId: _currentCourseId,
-            bottom: 84,
-          ),
+          RoadmapPetAgent(courseId: _currentCourseId, bottom: 84),
         ],
       ),
     );
@@ -377,7 +371,9 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
       return const LoadingState(itemCount: 3, itemHeight: 90);
     }
 
-    if (!_isLoadingCourses && _availableCourses.isEmpty && widget.courseId == null) {
+    if (!_isLoadingCourses &&
+        _availableCourses.isEmpty &&
+        widget.courseId == null) {
       return EmptyState(
         title: 'شما هنوز در هیچ دوره‌ای ثبت‌نام نکرده‌اید',
         subtitle: 'برای مشاهده نقشه راه و پیشرفت یادگیری، ابتدا در یکی از دوره‌های آموزشی مؤسسه جهت ثبت‌نام کنید.',
@@ -648,7 +644,8 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
     final courseMatch = _availableCourses
         .where((c) => c['id'] == _currentCourseId)
         .firstOrNull;
-    final currentCourseTitle = courseMatch?['title'] as String? ?? roadmap.title;
+    final currentCourseTitle =
+        courseMatch?['title'] as String? ?? roadmap.title;
     final moodTheme = Theme.of(context).extension<JahatMoodTheme>();
 
     return Container(
@@ -771,7 +768,9 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
     final currentBiome = Biome.fromIndex(_activeBiomeIndex);
 
     if (realChapters.isNotEmpty) {
-      final activeIndex = realChapters.indexWhere((ch) => ch['id'] == _selectedChapterId);
+      final activeIndex = realChapters.indexWhere(
+        (ch) => ch['id'] == _selectedChapterId,
+      );
       final currentChapterIndex = activeIndex != -1 ? activeIndex : 0;
       final shortChapterName = _formatChapterOrdinal(currentChapterIndex);
 
@@ -786,13 +785,19 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
             width: 1.0,
           ),
           boxShadow: const [
-            BoxShadow(color: Colors.black12, blurRadius: 8, offset: Offset(0, 2)),
+            BoxShadow(
+              color: Colors.black12,
+              blurRadius: 8,
+              offset: Offset(0, 2),
+            ),
           ],
         ),
         child: PopupMenuButton<String>(
           tooltip: 'انتخاب فصل آموزشی',
           offset: const Offset(0, 42),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
           color: isDark ? const Color(0xFF1A262C) : Colors.white,
           onSelected: (chId) {
             final idx = realChapters.indexWhere((c) => c['id'] == chId);
@@ -805,7 +810,9 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
               final isCur = idx == currentChapterIndex;
               final ordinal = _formatChapterOrdinal(idx);
               final rawTitle = ch['title']?.toString() ?? '';
-              final itemTitle = rawTitle.startsWith('فصل') ? rawTitle : '$ordinal: $rawTitle';
+              final itemTitle = rawTitle.startsWith('فصل')
+                  ? rawTitle
+                  : '$ordinal: $rawTitle';
               return PopupMenuItem<String>(
                 value: ch['id'] as String,
                 child: Row(
@@ -813,7 +820,9 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
                     Icon(
                       Icons.menu_book_rounded,
                       size: 16,
-                      color: isCur ? JahatColors.primary : (isDark ? Colors.white70 : Colors.black87),
+                      color: isCur
+                          ? JahatColors.primary
+                          : (isDark ? Colors.white70 : Colors.black87),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
@@ -822,8 +831,12 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
                         style: TextStyle(
                           fontFamily: 'IRANYekan',
                           fontSize: 12,
-                          fontWeight: isCur ? FontWeight.bold : FontWeight.normal,
-                          color: isCur ? JahatColors.primary : (isDark ? Colors.white : Colors.black),
+                          fontWeight: isCur
+                              ? FontWeight.bold
+                              : FontWeight.normal,
+                          color: isCur
+                              ? JahatColors.primary
+                              : (isDark ? Colors.white : Colors.black),
                         ),
                       ),
                     ),
@@ -842,7 +855,11 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
             child: Row(
               children: [
-                const Icon(Icons.menu_book_rounded, size: 16, color: JahatColors.primary),
+                const Icon(
+                  Icons.menu_book_rounded,
+                  size: 16,
+                  color: JahatColors.primary,
+                ),
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(

@@ -1,4 +1,5 @@
 import "dart:async";
+
 import "package:flutter/services.dart";
 import "package:hooks_riverpod/hooks_riverpod.dart";
 import "package:jahat/services/logger/logger.dart";
@@ -64,7 +65,9 @@ class ScreenGuardService {
           break;
         case "onScreenRecording":
           final isActive = call.arguments == true;
-          AppLogger.log.w("ScreenGuard: Screen recording event: active=$isActive");
+          AppLogger.log.w(
+            "ScreenGuard: Screen recording event: active=$isActive",
+          );
           if (onScreenRecording != null) {
             onScreenRecording?.call(isActive);
           } else if (isActive) {

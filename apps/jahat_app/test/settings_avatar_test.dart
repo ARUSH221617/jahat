@@ -41,9 +41,7 @@ void main() {
         overrides: [
           userProviderNotifier.overrideWith(() => _MockUserNotifier(testUser)),
         ],
-        child: MaterialApp.router(
-          routerConfig: router,
-        ),
+        child: MaterialApp.router(routerConfig: router),
       ),
     );
 
@@ -60,34 +58,35 @@ void main() {
     expect(find.byIcon(Icons.camera_alt_rounded), findsWidgets);
   });
 
-  testWidgets('Tapping upload button opens modal bottom sheet with gallery & camera options', (
-    tester,
-  ) async {
-    final router = createTestRouter();
+  testWidgets(
+    'Tapping upload button opens modal bottom sheet with gallery & camera options',
+    (tester) async {
+      final router = createTestRouter();
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          userProviderNotifier.overrideWith(() => _MockUserNotifier(testUser)),
-        ],
-        child: MaterialApp.router(
-          routerConfig: router,
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            userProviderNotifier.overrideWith(
+              () => _MockUserNotifier(testUser),
+            ),
+          ],
+          child: MaterialApp.router(routerConfig: router),
         ),
-      ),
-    );
+      );
 
-    await tester.pumpAndSettle();
+      await tester.pumpAndSettle();
 
-    // Tap change avatar button
-    await tester.tap(find.text('تغییر تصویر'));
-    await tester.pumpAndSettle();
+      // Tap change avatar button
+      await tester.tap(find.text('تغییر تصویر'));
+      await tester.pumpAndSettle();
 
-    // Verify Persian bottom sheet options matching dashboard
-    expect(find.text('انتخاب تصویر پروفایل'), findsOneWidget);
-    expect(find.text('انتخاب تصویر از گالری'), findsOneWidget);
-    expect(find.text('گرفتن عکس با دوربین'), findsOneWidget);
-    expect(find.byIcon(Icons.photo_library_rounded), findsOneWidget);
-  });
+      // Verify Persian bottom sheet options matching dashboard
+      expect(find.text('انتخاب تصویر پروفایل'), findsOneWidget);
+      expect(find.text('انتخاب تصویر از گالری'), findsOneWidget);
+      expect(find.text('گرفتن عکس با دوربین'), findsOneWidget);
+      expect(find.byIcon(Icons.photo_library_rounded), findsOneWidget);
+    },
+  );
 }
 
 class _MockUserNotifier extends UserProvider {
@@ -100,4 +99,3 @@ class _MockUserNotifier extends UserProvider {
     return UserState(userData: initialUser, isLoading: false);
   }
 }
-

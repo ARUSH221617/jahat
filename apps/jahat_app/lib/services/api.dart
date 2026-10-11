@@ -341,7 +341,9 @@ class ApiService {
       );
       return true;
     } on ApiException catch (e) {
-      AppLogger.log.w('[ApiService.checkHealth] Config fallback ApiException: ${e.statusCode} - ${e.message}');
+      AppLogger.log.w(
+        '[ApiService.checkHealth] Config fallback ApiException: ${e.statusCode} - ${e.message}',
+      );
       if (e.statusCode == 401 || e.statusCode == 200) {
         return true;
       }
@@ -1345,9 +1347,8 @@ class ApiService {
       });
       final response = await _dio.post('/api/v1/chat/upload', data: formData);
       final result = _handleResponse(response);
-      final url = result['url']?.toString() ??
-          result['mediaUrl']?.toString() ??
-          '';
+      final url =
+          result['url']?.toString() ?? result['mediaUrl']?.toString() ?? '';
       return url;
     } catch (e) {
       debugPrint('[ApiService] uploadVoiceFile error: $e');
@@ -1539,10 +1540,7 @@ class ApiService {
     String? language,
   }) async {
     Future<FormData> makeFormData() async => FormData.fromMap({
-      'file': await MultipartFile.fromFile(
-        filePath,
-        filename: 'recording.m4a',
-      ),
+      'file': await MultipartFile.fromFile(filePath, filename: 'recording.m4a'),
       'language': ?language,
     });
 
@@ -1616,7 +1614,10 @@ class ApiService {
           data: payload,
           options: Options(
             responseType: ResponseType.stream,
-            headers: {'Accept': 'text/event-stream', 'Cache-Control': 'no-cache'},
+            headers: {
+              'Accept': 'text/event-stream',
+              'Cache-Control': 'no-cache',
+            },
           ),
         );
       } catch (_) {
@@ -1626,7 +1627,10 @@ class ApiService {
           data: payload,
           options: Options(
             responseType: ResponseType.stream,
-            headers: {'Accept': 'text/event-stream', 'Cache-Control': 'no-cache'},
+            headers: {
+              'Accept': 'text/event-stream',
+              'Cache-Control': 'no-cache',
+            },
           ),
         );
       }

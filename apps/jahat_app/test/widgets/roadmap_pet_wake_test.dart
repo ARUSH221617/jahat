@@ -16,54 +16,53 @@ void main() {
   });
 
   group('RoadmapPetAgent Wake Word Activation Widget Tests', () {
-    testWidgets('Voice wake trigger automatically opens voice recorder bar on RoadmapPetAgent', (
-      tester,
-    ) async {
-      late WidgetRef capturedRef;
+    testWidgets(
+      'Voice wake trigger automatically opens voice recorder bar on RoadmapPetAgent',
+      (tester) async {
+        late WidgetRef capturedRef;
 
-      await tester.pumpWidget(
-        ProviderScope(
-          child: MaterialApp(
-            home: Scaffold(
-              body: Consumer(
-                builder: (context, ref, _) {
-                  capturedRef = ref;
-                  return const Stack(
-                    children: [
-                      RoadmapPetAgent(
-                        lessonTitle: 'هندسه تحلیلی',
-                      ),
-                    ],
-                  );
-                },
+        await tester.pumpWidget(
+          ProviderScope(
+            child: MaterialApp(
+              home: Scaffold(
+                body: Consumer(
+                  builder: (context, ref, _) {
+                    capturedRef = ref;
+                    return const Stack(
+                      children: [RoadmapPetAgent(lessonTitle: 'هندسه تحلیلی')],
+                    );
+                  },
+                ),
               ),
             ),
           ),
-        ),
-      );
+        );
 
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 100));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
 
-      expect(find.byType(RoadmapPetAgent), findsOneWidget);
-      expect(find.byType(MascotDock), findsOneWidget);
-      // Initially voice recorder is NOT open
-      expect(find.byType(VoiceRecorderWidget), findsNothing);
+        expect(find.byType(RoadmapPetAgent), findsOneWidget);
+        expect(find.byType(MascotDock), findsOneWidget);
+        // Initially voice recorder is NOT open
+        expect(find.byType(VoiceRecorderWidget), findsNothing);
 
-      // Trigger wake word hands-free
-      await capturedRef.read(wakeWordProvider.notifier).triggerManualWake('جهت بیدار');
+        // Trigger wake word hands-free
+        await capturedRef
+            .read(wakeWordProvider.notifier)
+            .triggerManualWake('جهت بیدار');
 
-      // Pump frames for listener reaction
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 200));
+        // Pump frames for listener reaction
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
 
-      // VoiceRecorderWidget should now be mounted automatically!
-      expect(find.byType(VoiceRecorderWidget), findsOneWidget);
+        // VoiceRecorderWidget should now be mounted automatically!
+        expect(find.byType(VoiceRecorderWidget), findsOneWidget);
 
-      // Mascot bubble should show wake greeting
-      final mascotState = capturedRef.read(mascotControllerProvider);
-      expect(mascotState.activeBubble, isNotNull);
-      expect(mascotState.activeBubble, contains('بیدارم رفیق'));
-    });
+        // Mascot bubble should show wake greeting
+        final mascotState = capturedRef.read(mascotControllerProvider);
+        expect(mascotState.activeBubble, isNotNull);
+        expect(mascotState.activeBubble, contains('بیدارم رفیق'));
+      },
+    );
   });
 }

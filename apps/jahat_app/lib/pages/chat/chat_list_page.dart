@@ -1,3 +1,5 @@
+import 'dart:ui' show PointerDeviceKind;
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -13,6 +15,16 @@ import 'package:jahat/widgets/atoms/jahat_badge.dart';
 import 'package:jahat/widgets/mood/mood_scope.dart';
 import 'package:jahat/widgets/states/empty_state.dart';
 import 'package:jahat/widgets/template.dart';
+
+class ChatScrollBehavior extends MaterialScrollBehavior {
+  @override
+  Set<PointerDeviceKind> get dragDevices => {
+    PointerDeviceKind.touch,
+    PointerDeviceKind.mouse,
+    PointerDeviceKind.stylus,
+    PointerDeviceKind.trackpad,
+  };
+}
 
 /// Telegram-style multi-channel chat list page with category tabs,
 /// unread badges, typing indicators, and delivery receipt ticks.
@@ -72,18 +84,12 @@ class _ChatListPageState extends ConsumerState<ChatListPage>
 
   List<ChatRoom> _filterByQuery(List<ChatRoom> rooms) {
     if (_searchQuery.isEmpty) return rooms;
+    final q = _searchQuery.toLowerCase();
     return rooms.where((r) {
-      final titleMatch = r.title.toLowerCase().contains(
-        _searchQuery.toLowerCase(),
-      );
-      final subMatch =
-          r.subtitle?.toLowerCase().contains(_searchQuery.toLowerCase()) ??
-          false;
+      final titleMatch = r.title.toLowerCase().contains(q);
+      final subMatch = r.subtitle?.toLowerCase().contains(q) ?? false;
       final msgMatch =
-          r.lastMessage?.content.toLowerCase().contains(
-            _searchQuery.toLowerCase(),
-          ) ??
-          false;
+          r.lastMessage?.content.toLowerCase().contains(q) ?? false;
       return titleMatch || subMatch || msgMatch;
     }).toList();
   }
@@ -98,7 +104,8 @@ class _ChatListPageState extends ConsumerState<ChatListPage>
 
     final allRooms = chatRooms;
     final connState = ref.watch(chatConnectionStateProvider).value;
-    final isOffline = connState != null &&
+    final isOffline =
+        connState != null &&
         (connState == ChatConnectionState.disconnected ||
             connState == ChatConnectionState.reconnecting ||
             connState == ChatConnectionState.error);
@@ -121,7 +128,10 @@ class _ChatListPageState extends ConsumerState<ChatListPage>
                   Container(
                     width: double.infinity,
                     color: Colors.amber.shade800,
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 4,
+                    ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: const [
@@ -146,24 +156,41 @@ class _ChatListPageState extends ConsumerState<ChatListPage>
                     ),
                   ),
 
-                // Search Input
+                // Search Input with Refresh Button
                 Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 16,
                     vertical: 8,
                   ),
-                  child: TextField(
-                    controller: _searchController,
-                    decoration: InputDecoration(
-                      hintText: 'جستجو در پیام‌ها و دوره‌ها...',
-                      prefixIcon: const Icon(Icons.search_rounded),
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 8,
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _searchController,
+                          decoration: InputDecoration(
+                            hintText: 'جستجو در پیام‌ها و دوره‌ها...',
+                            prefixIcon: const Icon(Icons.search_rounded),
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 8,
+                            ),
+                            filled: true,
+                            fillColor: isDark
+                                ? JahatColors.cardDark
+                                : Colors.white,
+                          ),
+                        ),
                       ),
-                      filled: true,
-                      fillColor: isDark ? JahatColors.cardDark : Colors.white,
-                    ),
+                      const SizedBox(width: 8),
+                      IconButton(
+                        icon: const Icon(Icons.refresh_rounded),
+                        tooltip: 'به‌روزرسانی گفتگوها',
+                        color: JahatColors.primary,
+                        onPressed: () {
+                          ref.read(chatProvider.notifier).loadRooms();
+                        },
+                      ),
+                    ],
                   ),
                 ),
 
@@ -223,13 +250,57 @@ class _ChatListPageState extends ConsumerState<ChatListPage>
 
   void _showNewChatDialog({required bool isAdmin}) {
     final titleController = TextEditingController();
+    final subtitleController = TextEditingController();
+    final phoneController = TextEditingController();
     ChatRoomType selectedType = ChatRoomType.direct;
+    bool isSearchingUser = false;
+    String? searchError;
+    Map<String, dynamic>? foundUser;
 
     showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) {
           final isDark = Theme.of(ctx).brightness == Brightness.dark;
+          final isDirect = selectedType == ChatRoomType.direct;
+
+          Future<void> doSearchUser(String phone) async {
+            final trimmed = phone.trim();
+            if (trimmed.isEmpty) return;
+            setDialogState(() {
+              isSearchingUser = true;
+              searchError = null;
+            });
+            try {
+              final user = await ref
+                  .read(chatProvider.notifier)
+                  .lookupUserByPhone(trimmed);
+              setDialogState(() {
+                isSearchingUser = false;
+                if (user != null) {
+                  foundUser = user;
+                  searchError = null;
+                  if (titleController.text.trim().isEmpty) {
+                    titleController.text =
+                        user['name'] ?? 'گفتگو با ${user['mobile']}';
+                  }
+                  if (subtitleController.text.trim().isEmpty &&
+                      user['mobile'] != null) {
+                    subtitleController.text = user['mobile'].toString();
+                  }
+                } else {
+                  foundUser = null;
+                  searchError = 'کاربری با این شماره در سامانه یافت نشد';
+                }
+              });
+            } catch (e) {
+              setDialogState(() {
+                isSearchingUser = false;
+                searchError = 'خطا در جستجوی شماره تلفن';
+              });
+            }
+          }
+
           return AlertDialog(
             title: Text(
               isAdmin ? 'ایجاد گفتگوی جدید' : 'ایجاد گفتگوی خصوصی',
@@ -286,19 +357,7 @@ class _ChatListPageState extends ConsumerState<ChatListPage>
                       ),
                     ),
                   ],
-                  TextField(
-                    controller: titleController,
-                    decoration: InputDecoration(
-                      labelText: isAdmin
-                          ? 'عنوان گفتگو'
-                          : 'نام مخاطب یا عنوان گفتگو',
-                      hintText: isAdmin
-                          ? 'مثلاً: پشتیبانی درس ریاضی یا کانال اخبار'
-                          : 'مثلاً: گفتگو با علی رضایی یا استاد',
-                    ),
-                  ),
                   if (isAdmin) ...[
-                    const SizedBox(height: 16),
                     DropdownButtonFormField<ChatRoomType>(
                       initialValue: selectedType,
                       decoration: const InputDecoration(labelText: 'نوع گفتگو'),
@@ -328,7 +387,135 @@ class _ChatListPageState extends ConsumerState<ChatListPage>
                         }
                       },
                     ),
+                    const SizedBox(height: 16),
                   ],
+                  if (isDirect) ...[
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: phoneController,
+                            keyboardType: TextInputType.phone,
+                            textDirection: TextDirection.ltr,
+                            textAlign: TextAlign.left,
+                            decoration: InputDecoration(
+                              labelText: 'شماره تلفن مخاطب',
+                              hintText: '09123456789',
+                              prefixIcon: const Icon(Icons.phone_rounded),
+                              suffixIcon: isSearchingUser
+                                  ? const Padding(
+                                      padding: EdgeInsets.all(12),
+                                      child: SizedBox(
+                                        width: 16,
+                                        height: 16,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                        ),
+                                      ),
+                                    )
+                                  : IconButton(
+                                      icon: const Icon(Icons.search_rounded),
+                                      tooltip: 'یافتن کاربر',
+                                      onPressed: () =>
+                                          doSearchUser(phoneController.text),
+                                    ),
+                            ),
+                            onSubmitted: doSearchUser,
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (searchError != null) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        searchError!,
+                        style: const TextStyle(
+                          fontFamily: 'IRANSans',
+                          fontSize: 11.5,
+                          color: Colors.redAccent,
+                        ),
+                      ),
+                    ],
+                    if (foundUser != null) ...[
+                      const SizedBox(height: 10),
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: Colors.green.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: Colors.green.withValues(alpha: 0.3),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            CircleAvatar(
+                              radius: 18,
+                              backgroundColor: JahatColors.primary.withValues(
+                                alpha: 0.2,
+                              ),
+                              child: const Icon(
+                                Icons.person,
+                                size: 20,
+                                color: JahatColors.primary,
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    foundUser!['name'] ?? 'کاربر جهت',
+                                    style: const TextStyle(
+                                      fontFamily: 'IRANSans',
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  Text(
+                                    foundUser!['mobile'] ?? '',
+                                    style: const TextStyle(
+                                      fontFamily: 'IRANSans',
+                                      fontSize: 11,
+                                      color: JahatColors.mutedForeground,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const Icon(
+                              Icons.check_circle_rounded,
+                              color: Colors.green,
+                              size: 20,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 16),
+                  ],
+                  TextField(
+                    controller: titleController,
+                    decoration: InputDecoration(
+                      labelText: isDirect
+                          ? 'نام مخاطب یا عنوان گفتگو'
+                          : 'عنوان گفتگو',
+                      hintText: isDirect
+                          ? 'مثلاً: گفتگو با علی رضایی'
+                          : 'مثلاً: گروه درسی اکسل یا کانال اطلاعیه',
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: subtitleController,
+                    decoration: InputDecoration(
+                      labelText: 'توضیحات یا یادداشت (اختیاری)',
+                      hintText: isDirect
+                          ? 'مثلاً: مشاوره درسی یا همکلاسی'
+                          : 'مثلاً: اطلاعیه‌های کلاسی',
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -339,17 +526,39 @@ class _ChatListPageState extends ConsumerState<ChatListPage>
               ),
               ElevatedButton(
                 onPressed: () async {
-                  final title = titleController.text.trim();
-                  if (title.isEmpty) return;
-                  Navigator.pop(ctx);
                   final targetType = isAdmin
                       ? selectedType
                       : ChatRoomType.direct;
+                  final rawTitle = titleController.text.trim();
+                  final title = rawTitle.isNotEmpty
+                      ? rawTitle
+                      : (foundUser != null
+                            ? (foundUser!['name'] ?? 'گفتگوی خصوصی')
+                            : (phoneController.text.trim().isNotEmpty
+                                  ? 'گفتگو با ${phoneController.text.trim()}'
+                                  : 'گفتگوی جدید'));
+
+                  final subtitle = subtitleController.text.trim().isNotEmpty
+                      ? subtitleController.text.trim()
+                      : (foundUser != null ? foundUser!['mobile'] : null);
+
+                  final targetMobile = phoneController.text.trim().isNotEmpty
+                      ? phoneController.text.trim()
+                      : (foundUser != null ? foundUser!['mobile'] : null);
+
+                  final targetUserId = foundUser?['id']?.toString();
+                  final avatarUrl = foundUser?['avatarUrl']?.toString();
+
+                  Navigator.pop(ctx);
                   final newRoom = await ref
                       .read(chatProvider.notifier)
                       .createRoom(
                         title: title,
                         type: targetType.name.toUpperCase(),
+                        subtitle: subtitle,
+                        avatarUrl: avatarUrl,
+                        targetMobile: targetMobile,
+                        targetUserId: targetUserId,
                       );
                   if (!mounted) return;
                   if (newRoom != null) {
@@ -364,13 +573,17 @@ class _ChatListPageState extends ConsumerState<ChatListPage>
                     );
                   }
                 },
-                child: Text(isAdmin ? 'ایجاد گفتگو' : 'شروع گفتگوی خصوصی'),
+                child: Text(isDirect ? 'شروع گفتگو' : 'ایجاد گفتگو'),
               ),
             ],
           );
         },
       ),
-    );
+    ).then((_) {
+      titleController.dispose();
+      subtitleController.dispose();
+      phoneController.dispose();
+    });
   }
 
   List<ChatRoom> _getRoomsForCategory(
@@ -392,7 +605,8 @@ class _ChatListPageState extends ConsumerState<ChatListPage>
                   !r.title.contains('AI') &&
                   !r.title.contains('جهت‌یار') &&
                   !r.title.contains('هد‌هد') &&
-                  !(r.subtitle?.contains('هوش') ?? false),
+                  !(r.subtitle?.contains('هوش') ?? false) &&
+                  !(r.subtitle?.contains('مربی') ?? false),
             )
             .toList();
       case ChatCategory.channel:
@@ -421,37 +635,44 @@ class _ChatListPageState extends ConsumerState<ChatListPage>
     ChatState chatState,
     bool isDark,
   ) {
-    return RefreshIndicator(
-      onRefresh: () => ref.read(chatProvider.notifier).loadRooms(),
-      child: rooms.isEmpty
-          ? ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              children: [
-                SizedBox(height: MediaQuery.of(context).size.height * 0.2),
-                const EmptyState(
-                  title: 'گفتگویی در این بخش یافت نشد',
-                  icon: Icons.chat_bubble_outline_rounded,
+    return ScrollConfiguration(
+      behavior: ChatScrollBehavior(),
+      child: RefreshIndicator(
+        triggerMode: RefreshIndicatorTriggerMode.anywhere,
+        onRefresh: () => ref.read(chatProvider.notifier).loadRooms(),
+        child: rooms.isEmpty
+            ? ListView(
+                physics: const AlwaysScrollableScrollPhysics(
+                  parent: BouncingScrollPhysics(),
                 ),
-              ],
-            )
-          : ListView.separated(
-              physics: const AlwaysScrollableScrollPhysics(
-                parent: BouncingScrollPhysics(),
+                padding: const EdgeInsets.only(top: 8, bottom: 100),
+                children: [
+                  SizedBox(height: MediaQuery.of(context).size.height * 0.2),
+                  const EmptyState(
+                    title: 'گفتگویی در این بخش یافت نشد',
+                    icon: Icons.chat_bubble_outline_rounded,
+                  ),
+                ],
+              )
+            : ListView.separated(
+                physics: const AlwaysScrollableScrollPhysics(
+                  parent: BouncingScrollPhysics(),
+                ),
+                padding: const EdgeInsets.only(top: 8, bottom: 100),
+                itemCount: rooms.length,
+                separatorBuilder: (_, _) => Divider(
+                  color: isDark ? JahatColors.borderDark : JahatColors.border,
+                  height: 1,
+                  indent: 74,
+                ),
+                itemBuilder: (context, index) {
+                  final room = rooms[index];
+                  final isTyping =
+                      chatState.typingUsers[room.id]?.isNotEmpty ?? false;
+                  return _buildRoomTile(room, isTyping, isDark, chatState);
+                },
               ),
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              itemCount: rooms.length,
-              separatorBuilder: (_, _) => Divider(
-                color: isDark ? JahatColors.borderDark : JahatColors.border,
-                height: 1,
-                indent: 74,
-              ),
-              itemBuilder: (context, index) {
-                final room = rooms[index];
-                final isTyping =
-                    chatState.typingUsers[room.id]?.isNotEmpty ?? false;
-                return _buildRoomTile(room, isTyping, isDark, chatState);
-              },
-            ),
+      ),
     );
   }
 
@@ -465,158 +686,225 @@ class _ChatListPageState extends ConsumerState<ChatListPage>
     final isFromMe = lastMsg?.isFromMe ?? false;
     final isMuted = chatState.isRoomMuted(room.id);
 
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: () => context.push('/chat/${room.id}'),
-        onLongPress: () => _showRoomContextActions(room, isMuted),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          child: Row(
-            children: [
-              // Avatar with Online Indicator
-              Stack(
-                children: [
-                  CircleAvatar(
-                    radius: 26,
-                    backgroundColor: _getAvatarColor(room.type)
-                        .withValues(alpha: 0.15),
-                    child: Icon(
-                      _getRoomIcon(room.type),
-                      color: _getAvatarColor(room.type),
-                      size: 26,
+    final isPrivateChat =
+        room.type == ChatRoomType.direct &&
+        !room.id.contains('ai') &&
+        !room.title.contains('هوش') &&
+        !room.title.contains('AI') &&
+        !room.title.contains('جهت‌یار') &&
+        !room.title.contains('هد‌هد') &&
+        !(room.subtitle?.contains('هوش') ?? false);
+
+    final showOnlineDot = isPrivateChat && room.isOnline;
+
+    return Dismissible(
+      key: ValueKey('room_tile_${room.id}'),
+      direction: DismissDirection.horizontal,
+      dismissThresholds: const {
+        DismissDirection.startToEnd: 0.25,
+        DismissDirection.endToStart: 0.25,
+      },
+      confirmDismiss: (direction) async {
+        context.push('/chat/${room.id}');
+        return false;
+      },
+      background: Container(
+        color: JahatColors.primary.withValues(alpha: 0.12),
+        alignment: Alignment.centerRight,
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.chat_bubble_outline_rounded, color: JahatColors.primary),
+            const SizedBox(width: 8),
+            Text(
+              'مشاهده پیام‌ها',
+              style: TextStyle(
+                fontFamily: 'IRANSans',
+                fontSize: 13,
+                fontWeight: FontWeight.bold,
+                color: JahatColors.primary,
+              ),
+            ),
+          ],
+        ),
+      ),
+      secondaryBackground: Container(
+        color: JahatColors.primary.withValues(alpha: 0.12),
+        alignment: Alignment.centerLeft,
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'مشاهده پیام‌ها',
+              style: TextStyle(
+                fontFamily: 'IRANSans',
+                fontSize: 13,
+                fontWeight: FontWeight.bold,
+                color: JahatColors.primary,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Icon(Icons.chat_bubble_outline_rounded, color: JahatColors.primary),
+          ],
+        ),
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () => context.push('/chat/${room.id}'),
+          onLongPress: () => _showRoomContextActions(room, isMuted),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: Row(
+              children: [
+                // Avatar with Online Indicator (only for private chat where recipient is online)
+                Stack(
+                  children: [
+                    CircleAvatar(
+                      radius: 26,
+                      backgroundColor: _getAvatarColor(room.type)
+                          .withValues(alpha: 0.15),
+                      child: Icon(
+                        _getRoomIcon(room.type),
+                        color: _getAvatarColor(room.type),
+                        size: 26,
+                      ),
                     ),
-                  ),
-                  if (room.isOnline)
-                    Positioned(
-                      bottom: 0,
-                      left: 0,
-                      child: Container(
-                        width: 12,
-                        height: 12,
-                        decoration: BoxDecoration(
-                          color: JahatColors.nodeCompleted,
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: isDark
-                                ? JahatColors.cardDark
-                                : JahatColors.card,
-                            width: 2,
+                    if (showOnlineDot)
+                      Positioned(
+                        bottom: 0,
+                        left: 0,
+                        child: Container(
+                          width: 12,
+                          height: 12,
+                          decoration: BoxDecoration(
+                            color: JahatColors.nodeCompleted,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: isDark
+                                  ? JahatColors.cardDark
+                                  : JahatColors.card,
+                              width: 2,
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                ],
-              ),
-              const SizedBox(width: 14),
-
-              // Title and Last Message
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Expanded(
-                          child: Row(
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  room.title,
-                                  style: const TextStyle(
-                                    fontFamily: 'IRANSans',
-                                    fontSize: 14.5,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                              if (isMuted) ...[
-                                const SizedBox(width: 4),
-                                const Icon(
-                                  Icons.notifications_off_rounded,
-                                  size: 13,
-                                  color: JahatColors.mutedForeground,
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                        Text(
-                          _formatTime(room.updatedAt),
-                          style: const TextStyle(
-                            fontFamily: 'IRANSans',
-                            fontSize: 11,
-                            color: JahatColors.mutedForeground,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    Row(
-                      children: [
-                        // Status tick if outgoing message
-                        if (isFromMe && !isTyping && lastMsg != null) ...[
-                          _buildStatusTick(lastMsg.status),
-                          const SizedBox(width: 4),
-                        ],
-
-                        // Media icon if voice, image, or doc
-                        if (!isTyping &&
-                            lastMsg != null &&
-                            lastMsg.isMedia) ...[
-                          Icon(
-                            _getMediaIcon(lastMsg.type),
-                            size: 14,
-                            color: JahatColors.primary,
-                          ),
-                          const SizedBox(width: 4),
-                        ],
-
-                        // Message text or typing indicator
-                        Expanded(
-                          child: isTyping
-                              ? const Text(
-                                  'در حال نوشتن...',
-                                  style: TextStyle(
-                                    fontFamily: 'IRANSans',
-                                    fontSize: 12.5,
-                                    fontStyle: FontStyle.italic,
-                                    color: JahatColors.primary,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                )
-                              : Text(
-                                  lastMsg?.content ??
-                                      room.subtitle ??
-                                      'پیامی ارسال نشده است',
-                                  style: TextStyle(
-                                    fontFamily: 'IRANSans',
-                                    fontSize: 12.5,
-                                    color: isDark
-                                        ? JahatColors.mutedForegroundDark
-                                        : JahatColors.mutedForeground,
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                        ),
-
-                        // Unread Count Badge (§6.1)
-                        if (room.unreadCount > 0) ...[
-                          const SizedBox(width: 8),
-                          JahatBadge(count: room.unreadCount),
-                        ],
-                      ],
-                    ),
                   ],
                 ),
-              ),
-            ],
+                const SizedBox(width: 14),
+
+                // Title and Last Message
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Expanded(
+                            child: Row(
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    room.title,
+                                    style: const TextStyle(
+                                      fontFamily: 'IRANSans',
+                                      fontSize: 14.5,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                if (isMuted) ...[
+                                  const SizedBox(width: 4),
+                                  const Icon(
+                                    Icons.notifications_off_rounded,
+                                    size: 13,
+                                    color: JahatColors.mutedForeground,
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                          Text(
+                            _formatTime(
+                              room.lastMessage?.createdAt ?? room.updatedAt,
+                            ),
+                            style: const TextStyle(
+                              fontFamily: 'IRANSans',
+                              fontSize: 11,
+                              color: JahatColors.mutedForeground,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          // Status tick if outgoing message
+                          if (isFromMe && !isTyping && lastMsg != null) ...[
+                            _buildStatusTick(lastMsg.status),
+                            const SizedBox(width: 4),
+                          ],
+
+                          // Media icon if voice, image, or doc
+                          if (!isTyping &&
+                              lastMsg != null &&
+                              lastMsg.isMedia) ...[
+                            Icon(
+                              _getMediaIcon(lastMsg.type),
+                              size: 14,
+                              color: JahatColors.primary,
+                            ),
+                            const SizedBox(width: 4),
+                          ],
+
+                          // Message text or typing indicator
+                          Expanded(
+                            child: isTyping
+                                ? const Text(
+                                    'در حال نوشتن...',
+                                    style: TextStyle(
+                                      fontFamily: 'IRANSans',
+                                      fontSize: 12.5,
+                                      fontStyle: FontStyle.italic,
+                                      color: JahatColors.primary,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  )
+                                : Text(
+                                    lastMsg?.content ??
+                                        room.subtitle ??
+                                        'پیامی ارسال نشده است',
+                                    style: TextStyle(
+                                      fontFamily: 'IRANSans',
+                                      fontSize: 12.5,
+                                      color: isDark
+                                          ? JahatColors.mutedForegroundDark
+                                          : JahatColors.mutedForeground,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                          ),
+
+                          // Unread Count Badge (§6.1)
+                          if (room.unreadCount > 0) ...[
+                            const SizedBox(width: 8),
+                            JahatBadge(count: room.unreadCount),
+                          ],
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -680,10 +968,7 @@ class _ChatListPageState extends ConsumerState<ChatListPage>
                 ),
                 title: const Text(
                   'حذف گفتگو',
-                  style: TextStyle(
-                    fontFamily: 'IRANSans',
-                    color: Colors.red,
-                  ),
+                  style: TextStyle(fontFamily: 'IRANSans', color: Colors.red),
                 ),
                 onTap: () {
                   Navigator.pop(ctx);

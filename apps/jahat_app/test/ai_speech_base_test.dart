@@ -121,20 +121,29 @@ void main() {
       expect(bytes, equals([0, 1, 2, 3]));
     });
 
-    test('Riverpod ttsServiceProvider and sttServiceProvider resolve properly', () {
-      final container = ProviderContainer();
-      addTearDown(container.dispose);
+    test(
+      'Riverpod ttsServiceProvider and sttServiceProvider resolve properly',
+      () {
+        final container = ProviderContainer();
+        addTearDown(container.dispose);
 
-      final ttsService = container.read(ttsServiceProvider);
-      final sttService = container.read(sttServiceProvider);
-      final speechConfig = container.read(aiSpeechConfigProvider);
+        final ttsService = container.read(ttsServiceProvider);
+        final sttService = container.read(sttServiceProvider);
+        final speechConfig = container.read(aiSpeechConfigProvider);
 
-      expect(ttsService, isA<TtsService>());
-      expect(sttService, isA<SttService>());
-      expect(speechConfig.defaultTtsModel, equals('edge-tts/fa-IR-DilaraNeural'));
-      expect(speechConfig.defaultSttModel, equals('gemini/gemini-2.5-flash-lite'));
-      expect(ttsService.state.value, equals(TtsPlaybackState.idle));
-      expect(sttService.state.value, equals(SttRecognitionState.idle));
-    });
+        expect(ttsService, isA<TtsService>());
+        expect(sttService, isA<SttService>());
+        expect(
+          speechConfig.defaultTtsModel,
+          equals('edge-tts/fa-IR-DilaraNeural'),
+        );
+        expect(
+          speechConfig.defaultSttModel,
+          equals('gemini/gemini-2.5-flash-lite'),
+        );
+        expect(ttsService.state.value, equals(TtsPlaybackState.idle));
+        expect(sttService.state.value, equals(SttRecognitionState.idle));
+      },
+    );
   });
 }

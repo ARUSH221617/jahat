@@ -14,11 +14,7 @@ class ChatMarkdownBody extends StatelessWidget {
   final String data;
   final bool isDark;
 
-  const ChatMarkdownBody({
-    super.key,
-    required this.data,
-    required this.isDark,
-  });
+  const ChatMarkdownBody({super.key, required this.data, required this.isDark});
 
   @override
   Widget build(BuildContext context) {
@@ -139,8 +135,12 @@ class _MarkdownCodeBlockBuilder extends MarkdownElementBuilder {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
             decoration: BoxDecoration(
-              color: isDark ? Colors.black26 : Colors.black.withValues(alpha: 0.04),
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(10)),
+              color: isDark
+                  ? Colors.black26
+                  : Colors.black.withValues(alpha: 0.04),
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(10),
+              ),
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -161,7 +161,10 @@ class _MarkdownCodeBlockBuilder extends MarkdownElementBuilder {
                       const SnackBar(
                         content: Text(
                           'کد با موفقیت کپی شد',
-                          style: TextStyle(fontFamily: 'IRANSans', fontSize: 12),
+                          style: TextStyle(
+                            fontFamily: 'IRANSans',
+                            fontSize: 12,
+                          ),
                         ),
                         duration: Duration(seconds: 1),
                         behavior: SnackBarBehavior.floating,
@@ -170,7 +173,10 @@ class _MarkdownCodeBlockBuilder extends MarkdownElementBuilder {
                   },
                   borderRadius: BorderRadius.circular(6),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 2,
+                    ),
                     child: Row(
                       children: [
                         Icon(

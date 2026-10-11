@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
@@ -838,7 +839,10 @@ void main() {
         equals('audio/m4a'),
       );
       expect(
-        ChatMediaUploader.resolveContentType('lesson.pdf', MessageType.document),
+        ChatMediaUploader.resolveContentType(
+          'lesson.pdf',
+          MessageType.document,
+        ),
         equals('application/pdf'),
       );
       expect(
@@ -909,76 +913,88 @@ void main() {
       expect(fetchedRoom, isNull);
     });
 
-    test('getOldestMessage and cursor-based pagination with before parameter', () async {
-      final t0 = DateTime(2026, 4, 1, 10, 0);
-      final t1 = DateTime(2026, 4, 1, 10, 5);
-      final t2 = DateTime(2026, 4, 1, 10, 10);
+    test(
+      'getOldestMessage and cursor-based pagination with before parameter',
+      () async {
+        final t0 = DateTime(2026, 4, 1, 10, 0);
+        final t1 = DateTime(2026, 4, 1, 10, 5);
+        final t2 = DateTime(2026, 4, 1, 10, 10);
 
-      await dao.saveMessages([
-        ChatMessage(
-          id: 'p_1',
-          roomId: 'r_p',
-          senderId: 'u1',
-          senderName: 'الف',
-          content: 'اول',
-          createdAt: t0,
-        ),
-        ChatMessage(
-          id: 'p_2',
-          roomId: 'r_p',
-          senderId: 'u1',
-          senderName: 'ب',
-          content: 'دوم',
-          createdAt: t1,
-        ),
-        ChatMessage(
-          id: 'p_3',
-          roomId: 'r_p',
-          senderId: 'u1',
-          senderName: 'ج',
-          content: 'سوم',
-          createdAt: t2,
-        ),
-      ]);
+        await dao.saveMessages([
+          ChatMessage(
+            id: 'p_1',
+            roomId: 'r_p',
+            senderId: 'u1',
+            senderName: 'الف',
+            content: 'اول',
+            createdAt: t0,
+          ),
+          ChatMessage(
+            id: 'p_2',
+            roomId: 'r_p',
+            senderId: 'u1',
+            senderName: 'ب',
+            content: 'دوم',
+            createdAt: t1,
+          ),
+          ChatMessage(
+            id: 'p_3',
+            roomId: 'r_p',
+            senderId: 'u1',
+            senderName: 'ج',
+            content: 'سوم',
+            createdAt: t2,
+          ),
+        ]);
 
-      final oldest = await dao.getOldestMessage('r_p');
-      expect(oldest?.id, equals('p_1'));
+        final oldest = await dao.getOldestMessage('r_p');
+        expect(oldest?.id, equals('p_1'));
 
-      final olderThanT2 = await dao.getMessages(
-        'r_p',
-        before: t2.toIso8601String(),
-      );
-      expect(olderThanT2.length, equals(2));
-      expect(olderThanT2.map((m) => m.id), containsAllInOrder(['p_1', 'p_2']));
-    });
+        final olderThanT2 = await dao.getMessages(
+          'r_p',
+          before: t2.toIso8601String(),
+        );
+        expect(olderThanT2.length, equals(2));
+        expect(
+          olderThanT2.map((m) => m.id),
+          containsAllInOrder(['p_1', 'p_2']),
+        );
+      },
+    );
   });
 
   group('Production Chat - ChatApi Endpoints', () {
-    test('deleteMessage, deleteRoom, and clearRoom dispatch correct requests', () async {
-      final requests = <String>[];
-      final dio = Dio();
-      dio.httpClientAdapter = _CustomMockAdapter(
-        onFetch: (options) {
-          requests.add('${options.method} ${options.path}');
-          return '{"success": true}';
-        },
-      );
+    test(
+      'deleteMessage, deleteRoom, and clearRoom dispatch correct requests',
+      () async {
+        final requests = <String>[];
+        final dio = Dio();
+        dio.httpClientAdapter = _CustomMockAdapter(
+          onFetch: (options) {
+            requests.add('${options.method} ${options.path}');
+            return '{"success": true}';
+          },
+        );
 
-      final client = CoreApiClient(customCoreDio: dio);
-      final api = ChatApi(client);
+        final client = CoreApiClient(customCoreDio: dio);
+        final api = ChatApi(client);
 
-      final delMsgOk = await api.deleteMessage('room_1', 'msg_1');
-      expect(delMsgOk, isTrue);
-      expect(requests, contains('DELETE /api/v1/chat/rooms/room_1/messages/msg_1'));
+        final delMsgOk = await api.deleteMessage('room_1', 'msg_1');
+        expect(delMsgOk, isTrue);
+        expect(
+          requests,
+          contains('DELETE /api/v1/chat/rooms/room_1/messages/msg_1'),
+        );
 
-      final delRoomOk = await api.deleteRoom('room_1');
-      expect(delRoomOk, isTrue);
-      expect(requests, contains('DELETE /api/v1/chat/rooms/room_1'));
+        final delRoomOk = await api.deleteRoom('room_1');
+        expect(delRoomOk, isTrue);
+        expect(requests, contains('DELETE /api/v1/chat/rooms/room_1'));
 
-      final clearRoomOk = await api.clearRoom('room_1');
-      expect(clearRoomOk, isTrue);
-      expect(requests, contains('DELETE /api/v1/chat/rooms/room_1/messages'));
-    });
+        final clearRoomOk = await api.clearRoom('room_1');
+        expect(clearRoomOk, isTrue);
+        expect(requests, contains('DELETE /api/v1/chat/rooms/room_1/messages'));
+      },
+    );
   });
 
   group('Production Chat - ChatProvider State & Actions', () {
@@ -1096,7 +1112,9 @@ void main() {
   });
 
   group('Production Chat - Widgets UI', () {
-    testWidgets('ChatMarkdownBody renders markdown and code highlights', (tester) async {
+    testWidgets('ChatMarkdownBody renders markdown and code highlights', (
+      tester,
+    ) async {
       await tester.pumpWidget(
         const MaterialApp(
           home: Scaffold(
@@ -1113,7 +1131,9 @@ void main() {
       expect(find.text('کپی'), findsOneWidget);
     });
 
-    testWidgets('ChatRoomInfoSheet renders room details and actions', (tester) async {
+    testWidgets('ChatRoomInfoSheet renders room details and actions', (
+      tester,
+    ) async {
       bool muteToggled = false;
       bool cleared = false;
       bool deleted = false;
@@ -1154,6 +1174,145 @@ void main() {
       await tester.tap(find.text('حذف و ترک گفتگو'));
       expect(deleted, isTrue);
     });
+
+    test(
+      'ChatDao persists deleted rooms and prevents resurrection on reload',
+      () async {
+        final db = await openDatabase(
+          inMemoryDatabasePath,
+          version: 1,
+          onCreate: (db, _) => ChatDao.createTables(db),
+        );
+        final dao = ChatDao(db);
+
+        final r1 = ChatRoom(
+          id: 'room_del_1',
+          title: 'اتاق تست حذف',
+          type: ChatRoomType.direct,
+          updatedAt: DateTime.now(),
+        );
+        final r2 = ChatRoom(
+          id: 'room_keep_2',
+          title: 'اتاق باقی مانده',
+          type: ChatRoomType.direct,
+          updatedAt: DateTime.now(),
+        );
+
+        await dao.saveRooms([r1, r2]);
+        var loaded = await dao.getRooms();
+        expect(loaded.length, equals(2));
+
+        await dao.deleteRoom('room_del_1');
+        loaded = await dao.getRooms();
+        expect(loaded.length, equals(1));
+        expect(loaded.first.id, equals('room_keep_2'));
+
+        // If server or api sends room_del_1 again on loadRooms, saveRooms must not restore it
+        await dao.saveRooms([r1, r2]);
+        loaded = await dao.getRooms();
+        expect(loaded.length, equals(1));
+        expect(loaded.first.id, equals('room_keep_2'));
+
+        await db.close();
+      },
+    );
+
+    test(
+      'ChatNotifier.sortRoomsByRecent sorts rooms by newest message createdAt',
+      () {
+        final now = DateTime.now();
+        final rOld = ChatRoom(
+          id: 'r_old',
+          title: 'قدیمی',
+          type: ChatRoomType.direct,
+          updatedAt: now.subtract(const Duration(hours: 1)),
+        );
+        final rNewMsg = ChatRoom(
+          id: 'r_new_msg',
+          title: 'دارای پیام جدید',
+          type: ChatRoomType.direct,
+          lastMessage: ChatMessage(
+            id: 'm1',
+            roomId: 'r_new_msg',
+            senderId: 'u1',
+            senderName: 'علی',
+            isFromMe: false,
+            type: MessageType.text,
+            content: 'سلام تازه',
+            status: MessageDeliveryStatus.sent,
+            createdAt: now,
+          ),
+          updatedAt: now.subtract(const Duration(hours: 2)),
+        );
+
+        final sorted = ChatNotifier.sortRoomsByRecent([rOld, rNewMsg]);
+        expect(sorted.first.id, equals('r_new_msg'));
+        expect(sorted.last.id, equals('r_old'));
+      },
+    );
+
+    test(
+      'ChatApi lookupUserByPhone and createRoom with targetMobile',
+      () async {
+        String? sentPath;
+        Map<String, dynamic>? sentParams;
+        dynamic sentBody;
+
+        final dio = Dio();
+        dio.httpClientAdapter = _CustomMockAdapter(
+          onFetch: (options) {
+            sentPath = options.path;
+            sentParams = options.queryParameters;
+            sentBody = options.data;
+
+            if (options.path.contains('/chat/users/lookup')) {
+              return jsonEncode({
+                'user': {
+                  'id': 'user_target_99',
+                  'name': 'سارا احمدی',
+                  'mobile': '09121112233',
+                  'avatar': '/images/avatar.jpg',
+                },
+              });
+            }
+            if (options.path.contains('/chat/rooms')) {
+              return jsonEncode({
+                'room': {
+                  'id': 'room_new_direct',
+                  'title': 'گفتگو با سارا احمدی',
+                  'subtitle': '09121112233',
+                  'type': 'DIRECT',
+                  'unreadCount': 0,
+                  'isOnline': false,
+                  'updatedAt': DateTime.now().toIso8601String(),
+                },
+              });
+            }
+            return '{}';
+          },
+        );
+
+        final client = CoreApiClient(customCoreDio: dio);
+        final api = ChatApi(client);
+
+        final user = await api.lookupUserByPhone('09121112233');
+        expect(user, isNotNull);
+        expect(user!['name'], equals('سارا احمدی'));
+        expect(sentParams?['phone'], equals('09121112233'));
+
+        final room = await api.createRoom(
+          title: 'گفتگو با سارا احمدی',
+          type: 'DIRECT',
+          targetMobile: '09121112233',
+          targetUserId: 'user_target_99',
+        );
+        expect(room.id, equals('room_new_direct'));
+        expect(room.title, equals('گفتگو با سارا احمدی'));
+        expect(sentPath, contains('/chat/rooms'));
+        expect(sentBody['targetMobile'], equals('09121112233'));
+        expect(sentBody['targetUserId'], equals('user_target_99'));
+      },
+    );
   });
 }
 

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io' show Platform;
+
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter_wake_word/flutter_wake_word.dart';
@@ -74,7 +75,9 @@ class WakeWordNotifier extends AppNotifier<WakeWordState> {
   static const String legacyPrefKey = 'rami_wake_word_enabled';
 
   static bool get isWindows =>
-      !kIsWeb && Platform.isWindows && !Platform.environment.containsKey('FLUTTER_TEST');
+      !kIsWeb &&
+      Platform.isWindows &&
+      !Platform.environment.containsKey('FLUTTER_TEST');
 
   final SpeechToText _speech;
   final void Function(String prompt)? _onWakeCallback;
@@ -92,8 +95,8 @@ class WakeWordNotifier extends AppNotifier<WakeWordState> {
     SpeechToText? speech,
     KeyWordFlutterPC? flutterWakeWordDetector,
     void Function(String prompt)? onWake,
-  })  : _speech = speech ?? SpeechToText(),
-        _onWakeCallback = onWake {
+  }) : _speech = speech ?? SpeechToText(),
+       _onWakeCallback = onWake {
     if (flutterWakeWordDetector != null) {
       _flutterWakeWordDetector = flutterWakeWordDetector;
     }
@@ -125,7 +128,8 @@ class WakeWordNotifier extends AppNotifier<WakeWordState> {
   Future<void> _loadInitialPreference() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final enabled = prefs.getBool(prefKey) ?? prefs.getBool(legacyPrefKey) ?? false;
+      final enabled =
+          prefs.getBool(prefKey) ?? prefs.getBool(legacyPrefKey) ?? false;
       if (enabled) {
         await setEnabled(true);
       }
@@ -143,7 +147,9 @@ class WakeWordNotifier extends AppNotifier<WakeWordState> {
     _rearmTimer?.cancel();
     _triggerResetTimer?.cancel();
     unawaited(_stopListening());
-    _flutterWakeWordDetector?.pauseDetection(stopMic: true).catchError((_) => false);
+    _flutterWakeWordDetector
+        ?.pauseDetection(stopMic: true)
+        .catchError((_) => false);
     _flutterWakeWordDetector?.setTTSActive(true).catchError((_) => false);
     state = state.copyWith(isPaused: true, isListening: false);
   }
@@ -208,23 +214,26 @@ class WakeWordNotifier extends AppNotifier<WakeWordState> {
         _flutterWakeWordSub ??= _flutterWakeWordDetector!
             .onKeywordDetectionEvent()
             .listen((event) {
-          if (_isPaused || state.isTriggered) return;
-          final phrase =
-              (event['phrase'] ?? event['model'] ?? 'جهت بیدار').toString();
-          final match = WakeWordMatcher.match(phrase, allowShortName: true);
-          if (match.isMatched) {
-            _onWakeWordDetected(match);
-          } else {
-            _onWakeWordDetected(
-              WakeWordMatchResult(
-                isMatched: true,
-                matchedPhrase: phrase,
-                remainderText: '',
-              ),
-            );
-          }
-        });
-        await _flutterWakeWordDetector?.startKeywordDetection('jahat_bidar', 0.7);
+              if (_isPaused || state.isTriggered) return;
+              final phrase = (event['phrase'] ?? event['model'] ?? 'جهت بیدار')
+                  .toString();
+              final match = WakeWordMatcher.match(phrase, allowShortName: true);
+              if (match.isMatched) {
+                _onWakeWordDetected(match);
+              } else {
+                _onWakeWordDetected(
+                  WakeWordMatchResult(
+                    isMatched: true,
+                    matchedPhrase: phrase,
+                    remainderText: '',
+                  ),
+                );
+              }
+            });
+        await _flutterWakeWordDetector?.startKeywordDetection(
+          'jahat_bidar',
+          0.7,
+        );
       } catch (_) {}
     }
 
@@ -271,8 +280,9 @@ class WakeWordNotifier extends AppNotifier<WakeWordState> {
       if (!kIsWeb && Platform.isWindows) {
         try {
           final locales = await _speech.locales();
-          final hasFa =
-              locales.any((l) => l.localeId.toLowerCase().startsWith('fa'));
+          final hasFa = locales.any(
+            (l) => l.localeId.toLowerCase().startsWith('fa'),
+          );
           if (!hasFa && locales.isNotEmpty) {
             final sys = await _speech.systemLocale();
             localeId = sys?.localeId ?? locales.first.localeId;
@@ -446,5 +456,6 @@ class WakeWordNotifier extends AppNotifier<WakeWordState> {
 }
 
 /// Riverpod provider for [WakeWordNotifier].
-final wakeWordProvider =
-    NotifierProvider<WakeWordNotifier, WakeWordState>(WakeWordNotifier.new);
+final wakeWordProvider = NotifierProvider<WakeWordNotifier, WakeWordState>(
+  WakeWordNotifier.new,
+);

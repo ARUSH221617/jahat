@@ -39,6 +39,8 @@ class ChatApi {
     String type = 'DIRECT',
     String? subtitle,
     String? avatarUrl,
+    String? targetMobile,
+    String? targetUserId,
   }) async {
     final response = await _client.post(
       ApiEndpoints.chatRooms,
@@ -47,6 +49,8 @@ class ChatApi {
         'type': type,
         'subtitle': ?subtitle,
         'avatarUrl': ?avatarUrl,
+        'targetMobile': ?targetMobile,
+        'targetUserId': ?targetUserId,
       },
     );
     final data = response is Map && response['room'] is Map
@@ -55,6 +59,22 @@ class ChatApi {
               ? response['data']
               : response);
     return ChatRoom.fromJson(Map<String, dynamic>.from(data as Map));
+  }
+
+  /// Look up user by phone / mobile for private chat.
+  Future<Map<String, dynamic>?> lookupUserByPhone(String phone) async {
+    try {
+      final response = await _client.get(
+        ApiEndpoints.chatUserLookup,
+        queryParameters: {'phone': phone},
+      );
+      if (response is Map && response['user'] != null) {
+        return Map<String, dynamic>.from(response['user'] as Map);
+      }
+      return null;
+    } catch (_) {
+      return null;
+    }
   }
 
   /// Gets chronological message history for a specific chat room.
@@ -146,7 +166,9 @@ class ChatApi {
   /// Deletes a specific message in a chat room.
   Future<bool> deleteMessage(String roomId, String messageId) async {
     try {
-      await _client.delete('${ApiEndpoints.chatRoomMessages(roomId)}/$messageId');
+      await _client.delete(
+        '${ApiEndpoints.chatRoomMessages(roomId)}/$messageId',
+      );
       return true;
     } catch (_) {
       return false;

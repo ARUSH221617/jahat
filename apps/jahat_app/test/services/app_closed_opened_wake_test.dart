@@ -23,27 +23,33 @@ void main() {
       final notifier = container.read(wakeWordProvider.notifier);
 
       await notifier.triggerManualWake('جهت بیدار');
- 
-       final state = container.read(wakeWordProvider);
-       expect(state.isTriggered, isTrue);
-       expect(state.lastNavigationTarget, equals('/roadmap'));
-       expect(container.read(mascotControllerProvider).currentState, equals(MascotState.greeting));
-     });
- 
-     test('When app is CLOSED / in background, wake word targets /voice-overlay and does NOT open main app', () async {
-       AppLifecycleTracker.instance.setForegroundForTesting(false);
- 
-       final container = ProviderContainer();
-       addTearDown(container.dispose);
- 
-       final notifier = container.read(wakeWordProvider.notifier);
- 
-       await notifier.triggerManualWake('جهت بیدار');
+
+      final state = container.read(wakeWordProvider);
+      expect(state.isTriggered, isTrue);
+      expect(state.lastNavigationTarget, equals('/roadmap'));
+      expect(
+        container.read(mascotControllerProvider).currentState,
+        equals(MascotState.greeting),
+      );
+    });
+
+    test('When app is CLOSED / in background, wake word targets /voice-overlay and does NOT open main app', () async {
+      AppLifecycleTracker.instance.setForegroundForTesting(false);
+
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+
+      final notifier = container.read(wakeWordProvider.notifier);
+
+      await notifier.triggerManualWake('جهت بیدار');
 
       final state = container.read(wakeWordProvider);
       expect(state.isTriggered, isTrue);
       expect(state.lastNavigationTarget, equals('/voice-overlay'));
-      expect(container.read(mascotControllerProvider).currentState, equals(MascotState.greeting));
+      expect(
+        container.read(mascotControllerProvider).currentState,
+        equals(MascotState.greeting),
+      );
     });
   });
 }

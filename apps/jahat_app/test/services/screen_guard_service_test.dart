@@ -12,15 +12,15 @@ void main() {
     log.clear();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (MethodCall methodCall) async {
-      log.add(methodCall);
-      switch (methodCall.method) {
-        case "enable":
-        case "disable":
-          return null;
-        default:
-          return null;
-      }
-    });
+          log.add(methodCall);
+          switch (methodCall.method) {
+            case "enable":
+            case "disable":
+              return null;
+            default:
+              return null;
+          }
+        });
   });
 
   tearDown(() {
@@ -44,15 +44,18 @@ void main() {
       expect(log.any((call) => call.method == "enable"), isTrue);
     });
 
-    test("disable invokes channel method and sets isEnabled to false", () async {
-      final service = ScreenGuardService.instance;
-      await service.enable();
-      expect(service.isEnabled, isTrue);
+    test(
+      "disable invokes channel method and sets isEnabled to false",
+      () async {
+        final service = ScreenGuardService.instance;
+        await service.enable();
+        expect(service.isEnabled, isTrue);
 
-      await service.disable();
-      expect(service.isEnabled, isFalse);
-      expect(log.any((call) => call.method == "disable"), isTrue);
-    });
+        await service.disable();
+        expect(service.isEnabled, isFalse);
+        expect(log.any((call) => call.method == "disable"), isTrue);
+      },
+    );
 
     test("set({enabled}) delegates to enable/disable correctly", () async {
       final service = ScreenGuardService.instance;
@@ -64,46 +67,60 @@ void main() {
       expect(service.isEnabled, isFalse);
     });
 
-    test("handles MissingPluginException gracefully without throwing", () async {
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(channel, (MethodCall methodCall) async {
-        throw MissingPluginException();
-      });
+    test(
+      "handles MissingPluginException gracefully without throwing",
+      () async {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, (MethodCall methodCall) async {
+              throw MissingPluginException();
+            });
 
-      final service = ScreenGuardService.instance;
-      expect(() async => await service.enable(), returnsNormally);
-      expect(() async => await service.disable(), returnsNormally);
-    });
+        final service = ScreenGuardService.instance;
+        expect(() async => await service.enable(), returnsNormally);
+        expect(() async => await service.disable(), returnsNormally);
+      },
+    );
 
     test("rethrows unexpected platform exceptions", () async {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(channel, (MethodCall methodCall) async {
-        throw PlatformException(code: "SET_AFFINITY_FAILED");
-      });
+            throw PlatformException(code: "SET_AFFINITY_FAILED");
+          });
 
       final service = ScreenGuardService.instance;
-      expect(() async => await service.enable(), throwsA(isA<PlatformException>()));
+      expect(
+        () async => await service.enable(),
+        throwsA(isA<PlatformException>()),
+      );
     });
 
-    test("triggers onScreenshot callback when receiving onScreenshot method call", () async {
-      final service = ScreenGuardService.instance;
-      await service.initialize(autoEnable: false);
+    test(
+      "triggers onScreenshot callback when receiving onScreenshot method call",
+      () async {
+        final service = ScreenGuardService.instance;
+        await service.initialize(autoEnable: false);
 
-      var screenshotDetected = false;
-      service.onScreenshot = () {
-        screenshotDetected = true;
-      };
+        var screenshotDetected = false;
+        service.onScreenshot = () {
+          screenshotDetected = true;
+        };
 
-      // Simulate native platform sending onScreenshot
-      final messenger =
-          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-      final message =
-          const StandardMethodCodec().encodeMethodCall(const MethodCall("onScreenshot"));
-      await messenger.handlePlatformMessage("jahat/screen_guard", message, (_) {});
+        // Simulate native platform sending onScreenshot
+        final messenger =
+            TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+        final message = const StandardMethodCodec().encodeMethodCall(
+          const MethodCall("onScreenshot"),
+        );
+        await messenger.handlePlatformMessage(
+          "jahat/screen_guard",
+          message,
+          (_) {},
+        );
 
-      expect(screenshotDetected, isTrue);
-      service.onScreenshot = null;
-    });
+        expect(screenshotDetected, isTrue);
+        service.onScreenshot = null;
+      },
+    );
 
     test("triggers onScreenRecording callback when receiving onScreenRecording method call", () async {
       final service = ScreenGuardService.instance;
@@ -120,7 +137,11 @@ void main() {
       final message = const StandardMethodCodec().encodeMethodCall(
         const MethodCall("onScreenRecording", true),
       );
-      await messenger.handlePlatformMessage("jahat/screen_guard", message, (_) {});
+      await messenger.handlePlatformMessage(
+        "jahat/screen_guard",
+        message,
+        (_) {},
+      );
 
       expect(recordingActive, isTrue);
       service.onScreenRecording = null;

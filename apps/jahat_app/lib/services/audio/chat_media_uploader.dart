@@ -59,7 +59,8 @@ class ChatMediaUploader {
     }
 
     final ext = p.extension(localPath);
-    final fileName = customFileName ??
+    final fileName =
+        customFileName ??
         '${type.value.toLowerCase()}_${DateTime.now().millisecondsSinceEpoch}$ext';
     final contentType = resolveContentType(localPath, type);
     final fileBytes = await file.readAsBytes();
@@ -73,10 +74,12 @@ class ChatMediaUploader {
         isPublic: true,
       );
 
-      final uploadUrl = uploadMeta['uploadUrl']?.toString() ??
+      final uploadUrl =
+          uploadMeta['uploadUrl']?.toString() ??
           uploadMeta['url']?.toString() ??
           '';
-      final publicUrl = uploadMeta['publicUrl']?.toString() ??
+      final publicUrl =
+          uploadMeta['publicUrl']?.toString() ??
           uploadMeta['mediaUrl']?.toString() ??
           (uploadUrl.contains('?') ? uploadUrl.split('?').first : uploadUrl);
 
@@ -103,7 +106,8 @@ class ChatMediaUploader {
 
     // 2. Fallback to direct Core API upload if available
     final api = _apiService;
-    if (api != null && (type == MessageType.voice || type == MessageType.audio)) {
+    if (api != null &&
+        (type == MessageType.voice || type == MessageType.audio)) {
       try {
         final directUrl = await api.uploadVoiceFile(localPath);
         if (directUrl.isNotEmpty) {

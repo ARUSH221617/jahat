@@ -46,10 +46,7 @@ class _FloatingVideoWatermarkState extends State<FloatingVideoWatermark>
     final watermarkBadge = Opacity(
       opacity: widget.opacity,
       child: Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: 10,
-          vertical: 5,
-        ),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         decoration: BoxDecoration(
           color: Colors.black.withValues(alpha: 0.35),
           borderRadius: BorderRadius.circular(6),
@@ -94,10 +91,7 @@ class _FloatingVideoWatermarkState extends State<FloatingVideoWatermark>
           final alignX = 0.65 * math.sin(t);
           final alignY = 0.65 * math.sin(t * 0.7 + 0.5);
 
-          return Align(
-            alignment: Alignment(alignX, alignY),
-            child: child,
-          );
+          return Align(alignment: Alignment(alignX, alignY), child: child);
         },
       ),
     );

@@ -1,4 +1,5 @@
 import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -23,14 +24,20 @@ void main() {
       final notifier = container.read(wakeWordProvider.notifier);
       container.read(mascotControllerProvider.notifier);
 
-      expect(container.read(mascotControllerProvider).currentState, equals(MascotState.idle));
+      expect(
+        container.read(mascotControllerProvider).currentState,
+        equals(MascotState.idle),
+      );
 
       // Manual triggers still work safely without crashing or running SAPI
       await notifier.triggerManualWake('جهت بیدار شو');
 
       final state = container.read(wakeWordProvider);
       expect(state.isTriggered, isTrue);
-      expect(container.read(mascotControllerProvider).currentState, equals(MascotState.greeting));
+      expect(
+        container.read(mascotControllerProvider).currentState,
+        equals(MascotState.greeting),
+      );
     });
   });
 }

@@ -35,7 +35,66 @@ function extractMessageContent(parts) {
     }
     return String(parts);
 }
+function normalizePhoneNumber(raw) {
+    if (!raw)
+        return null;
+    let phone = raw.replace(/\s+/g, '').replace(/[-+]/g, '');
+    if (phone.startsWith('0098')) {
+        phone = '0' + phone.substring(4);
+    }
+    else if (phone.startsWith('98')) {
+        phone = '0' + phone.substring(2);
+    }
+    else if (!phone.startsWith('0') && phone.length === 10 && phone.startsWith('9')) {
+        phone = '0' + phone;
+    }
+    if (!/^09\d{9}$/.test(phone)) {
+        return null;
+    }
+    return phone;
+}
 export const chatRoutes = async (fastify) => {
+    // Lookup user by phone number for direct chat
+    fastify.get('/users/lookup', {
+        preHandler: [authenticate],
+        schema: {
+            tags: ['Chat'],
+            summary: 'Lookup user by phone number for direct chat',
+        },
+    }, async (request, reply) => {
+        const query = request.query || {};
+        const rawPhone = (query.phone || query.mobile || '').trim();
+        const phone = normalizePhoneNumber(rawPhone);
+        if (!phone) {
+            return reply.status(400).send({
+                error: 'Invalid phone number format',
+                message: 'شماره تلفن وارد شده نامعتبر است (الگوی صحیح: ۰۹۱۲۳۴۵۶۷۸۹)',
+            });
+        }
+        const user = await prisma.user.findFirst({
+            where: { mobile: phone },
+            select: {
+                id: true,
+                name: true,
+                mobile: true,
+                avatar: true,
+            },
+        });
+        if (!user) {
+            return reply.status(404).send({
+                error: 'User not found',
+                message: 'کاربری با این شماره تلفن در سامانه یافت نشد',
+            });
+        }
+        return {
+            user: {
+                id: user.id,
+                name: user.name || 'کاربر جهت',
+                mobile: user.mobile,
+                avatarUrl: user.avatar || null,
+            },
+        };
+    });
     // List user chat rooms
     fastify.get('/rooms', {
         preHandler: [authenticate],
@@ -49,9 +108,18 @@ export const chatRoutes = async (fastify) => {
         const { type, limit = 50, offset = 0 } = query;
         const userChats = await prisma.chat.findMany({
             where: {
+                NOT: {
+                    visibility: 'deleted',
+                },
                 OR: [
                     { userId },
                     { visibility: 'public' },
+                    {
+                        lastContext: {
+                            path: ['targetUserId'],
+                            equals: userId,
+                        },
+                    },
                 ],
             },
             include: {
@@ -64,7 +132,17 @@ export const chatRoutes = async (fastify) => {
             skip: Number(offset) || 0,
             take: Number(limit) || 50,
         });
-        let rooms = userChats.map((c) => {
+        let rooms = userChats
+            .filter((c) => {
+            const lastContext = c.lastContext || {};
+            if (lastContext.isDeleted)
+                return false;
+            if (Array.isArray(lastContext.hiddenFor) && lastContext.hiddenFor.includes(userId)) {
+                return false;
+            }
+            return true;
+        })
+            .map((c) => {
             const lastMsg = c.messages[0];
             const lastContext = c.lastContext || {};
             const isPetOrAi = c.id.includes('ai') ||
@@ -77,25 +155,55 @@ export const chatRoutes = async (fastify) => {
                 lastContext.source === 'roadmap_pet' ||
                 lastContext.type === 'AI';
             const roomType = (isPetOrAi ? 'DIRECT' : (lastContext.type || 'DIRECT')).toUpperCase();
+            const isPrivateChat = roomType === 'DIRECT' && !isPetOrAi;
+            const isOnline = isPrivateChat ? Boolean(lastContext.isTargetOnline ?? false) : false;
+            let roomTitle = c.title;
+            let roomAvatar = lastContext.avatarUrl || (isPetOrAi ? '/images/hero.png' : null);
+            let roomSubtitle = lastContext.subtitle || (isPetOrAi ? 'مربی هوش مصنوعی ۲۴ ساعته' : null);
+            // If current user is the target of a direct chat, adjust title to creator's info
+            if (isPrivateChat && lastContext.targetUserId === userId && c.userId !== userId) {
+                if (lastContext.creatorName) {
+                    roomTitle = `گفتگو با ${lastContext.creatorName}`;
+                }
+            }
+            const lastMsgAtt = Array.isArray(lastMsg?.attachments) && lastMsg.attachments.length > 0
+                ? lastMsg.attachments[0]
+                : null;
+            const lastMsgSenderId = lastMsgAtt?.senderId || (lastMsg?.role === 'user' ? c.userId : 'system');
+            const isFromMe = lastMsg ? lastMsgSenderId === userId : false;
+            let senderDisplayName = 'کاربر';
+            if (isFromMe) {
+                senderDisplayName = request.authUser?.name || 'کاربر';
+            }
+            else if (lastMsgAtt?.senderName) {
+                senderDisplayName = lastMsgAtt.senderName;
+            }
+            else if (isPetOrAi) {
+                senderDisplayName = 'جهت‌یار (دستیار هوشمند)';
+            }
+            else if (isPrivateChat) {
+                if (c.userId === userId && lastContext.targetName) {
+                    senderDisplayName = lastContext.targetName;
+                }
+                else if (lastContext.creatorName) {
+                    senderDisplayName = lastContext.creatorName;
+                }
+            }
             return {
                 id: c.id,
-                title: c.title,
-                subtitle: lastContext.subtitle || (isPetOrAi ? 'مربی هوش مصنوعی ۲۴ ساعته' : null),
-                avatarUrl: lastContext.avatarUrl || (isPetOrAi ? '/images/hero.png' : null),
+                title: roomTitle,
+                subtitle: roomSubtitle,
+                avatarUrl: roomAvatar,
                 type: roomType,
                 unreadCount: 0,
-                isOnline: true,
+                isOnline,
                 lastMessage: lastMsg
                     ? {
                         id: lastMsg.id,
                         roomId: c.id,
-                        senderId: lastMsg.role === 'user' ? userId : 'system',
-                        senderName: lastMsg.role === 'user'
-                            ? request.authUser?.name || 'کاربر'
-                            : isPetOrAi
-                                ? 'جهت‌یار (دستیار هوشمند)'
-                                : 'پشتیبان',
-                        isFromMe: lastMsg.role === 'user',
+                        senderId: lastMsgSenderId,
+                        senderName: senderDisplayName,
+                        isFromMe,
                         type: 'TEXT',
                         content: extractMessageContent(lastMsg.parts),
                         status: 'SENT',
@@ -109,6 +217,12 @@ export const chatRoutes = async (fastify) => {
             const normalizedType = String(type).toUpperCase();
             rooms = rooms.filter((r) => r.type === normalizedType);
         }
+        // Sort with recent message descending
+        rooms.sort((a, b) => {
+            const timeA = new Date(a.lastMessage?.createdAt || a.updatedAt).getTime();
+            const timeB = new Date(b.lastMessage?.createdAt || b.updatedAt).getTime();
+            return timeB - timeA;
+        });
         return { rooms };
     });
     // Create a new chat room
@@ -122,8 +236,8 @@ export const chatRoutes = async (fastify) => {
         const userId = request.authUser.id;
         const userRole = request.authUser?.role?.toUpperCase();
         const body = request.body || {};
-        const title = body.title || 'گفتگو جدید';
         const type = (body.type || 'DIRECT').toUpperCase();
+        const rawTitle = (body.title || '').trim();
         // Only admin can create channel and group; other users can only open private chat (DIRECT)
         if ((type === 'CHANNEL' || type === 'GROUP') && userRole !== 'ADMIN') {
             return reply.status(403).send({
@@ -137,15 +251,129 @@ export const chatRoutes = async (fastify) => {
                 message: 'کاربران عادی تنها مجاز به ایجاد گفتگوی خصوصی هستند',
             });
         }
+        let targetUser = null;
+        if (type === 'DIRECT') {
+            if (body.targetUserId) {
+                targetUser = await prisma.user.findUnique({
+                    where: { id: body.targetUserId },
+                    select: { id: true, name: true, mobile: true, avatar: true },
+                });
+            }
+            else if (body.targetMobile) {
+                const phone = normalizePhoneNumber(String(body.targetMobile));
+                if (phone) {
+                    targetUser = await prisma.user.findFirst({
+                        where: { mobile: phone },
+                        select: { id: true, name: true, mobile: true, avatar: true },
+                    });
+                }
+            }
+            if ((body.targetUserId || body.targetMobile) && !targetUser) {
+                return reply.status(404).send({
+                    error: 'Target user not found',
+                    message: 'کاربر مورد نظر در سامانه یافت نشد',
+                });
+            }
+            if (targetUser && targetUser.id === userId) {
+                return reply.status(400).send({
+                    error: 'Cannot start chat with yourself',
+                    message: 'امکان شروع گفتگوی خصوصی با خودتان وجود ندارد',
+                });
+            }
+            // Return existing direct chat if already created
+            if (targetUser) {
+                const existingChat = await prisma.chat.findFirst({
+                    where: {
+                        visibility: { not: 'deleted' },
+                        OR: [
+                            {
+                                userId,
+                                lastContext: { path: ['targetUserId'], equals: targetUser.id },
+                            },
+                            {
+                                userId: targetUser.id,
+                                lastContext: { path: ['targetUserId'], equals: userId },
+                            },
+                        ],
+                    },
+                    include: {
+                        messages: { take: 1, orderBy: { createdAt: 'desc' } },
+                    },
+                });
+                if (existingChat) {
+                    const lastCtx = existingChat.lastContext || {};
+                    // If chat was previously hidden by this user, unhide it
+                    if (Array.isArray(lastCtx.hiddenFor) && lastCtx.hiddenFor.includes(userId)) {
+                        const updatedHidden = lastCtx.hiddenFor.filter((id) => id !== userId);
+                        await prisma.chat.update({
+                            where: { id: existingChat.id },
+                            data: {
+                                lastContext: {
+                                    ...lastCtx,
+                                    hiddenFor: updatedHidden,
+                                },
+                            },
+                        });
+                    }
+                    const isCreator = existingChat.userId === userId;
+                    const displayTitle = !isCreator && lastCtx.creatorName
+                        ? `گفتگو با ${lastCtx.creatorName}`
+                        : existingChat.title;
+                    const lastMsg = existingChat.messages[0];
+                    const lastMsgAtt = Array.isArray(lastMsg?.attachments) && lastMsg.attachments.length > 0
+                        ? lastMsg.attachments[0]
+                        : null;
+                    const lastMsgSenderId = lastMsgAtt?.senderId || (lastMsg?.role === 'user' ? existingChat.userId : 'system');
+                    const isFromMe = lastMsg ? (lastMsgSenderId === userId) : false;
+                    return reply.status(200).send({
+                        room: {
+                            id: existingChat.id,
+                            title: displayTitle,
+                            subtitle: lastCtx.subtitle || targetUser.mobile,
+                            avatarUrl: lastCtx.avatarUrl || targetUser.avatar,
+                            type: 'DIRECT',
+                            unreadCount: 0,
+                            isOnline: Boolean(lastCtx.isTargetOnline ?? false),
+                            lastMessage: lastMsg
+                                ? {
+                                    id: lastMsg.id,
+                                    roomId: existingChat.id,
+                                    senderId: lastMsgSenderId,
+                                    senderName: isFromMe ? (request.authUser?.name || 'کاربر') : (lastMsgAtt?.senderName || 'مخاطب'),
+                                    isFromMe,
+                                    type: 'TEXT',
+                                    content: extractMessageContent(lastMsg.parts),
+                                    status: 'SENT',
+                                    createdAt: lastMsg.createdAt.toISOString(),
+                                }
+                                : null,
+                            updatedAt: (lastMsg?.createdAt || existingChat.createdAt).toISOString(),
+                        },
+                    });
+                }
+            }
+        }
+        const effectiveTitle = rawTitle.length > 0
+            ? rawTitle
+            : (targetUser?.name
+                ? `گفتگو با ${targetUser.name}`
+                : (targetUser?.mobile ? `گفتگو با ${targetUser.mobile}` : 'گفتگوی خصوصی'));
+        const effectiveSubtitle = body.subtitle || targetUser?.mobile || null;
+        const effectiveAvatar = body.avatarUrl || targetUser?.avatar || null;
         const chat = await prisma.chat.create({
             data: {
-                title,
+                title: effectiveTitle,
                 userId,
                 visibility: body.visibility || 'private',
                 lastContext: {
                     type,
-                    subtitle: body.subtitle,
-                    avatarUrl: body.avatarUrl,
+                    subtitle: effectiveSubtitle,
+                    avatarUrl: effectiveAvatar,
+                    targetUserId: targetUser?.id,
+                    targetMobile: targetUser?.mobile,
+                    targetName: targetUser?.name,
+                    creatorName: request.authUser?.name || 'کاربر',
+                    isTargetOnline: false,
                 },
             },
         });
@@ -153,11 +381,11 @@ export const chatRoutes = async (fastify) => {
             room: {
                 id: chat.id,
                 title: chat.title,
-                subtitle: body.subtitle || null,
-                avatarUrl: body.avatarUrl || null,
+                subtitle: effectiveSubtitle,
+                avatarUrl: effectiveAvatar,
                 type,
                 unreadCount: 0,
-                isOnline: true,
+                isOnline: false,
                 lastMessage: null,
                 updatedAt: chat.createdAt.toISOString(),
             },
@@ -210,24 +438,29 @@ export const chatRoutes = async (fastify) => {
             return !c.includes('سلام جهت‌یار! من برای یادگیری درس‌ها و حل تمرین‌ها نیاز به راهنمایی دارم.');
         });
         let messageItems = messages.map((m) => {
-            const isFromMe = m.role === 'user';
             const content = extractMessageContent(m.parts);
             const att = Array.isArray(m.attachments) && m.attachments.length > 0
                 ? m.attachments[0]
                 : null;
+            const msgSenderId = att?.senderId || (m.role === 'user' ? chat?.userId : 'system');
+            const isFromMe = m.role === 'user' && msgSenderId === userId;
             const msgType = (att?.type || (att?.url ? 'VOICE' : 'TEXT')).toUpperCase();
             const replyToMessageId = att?.replyToMessageId || null;
             const replyToMessageSnippet = att?.replyToMessageSnippet || null;
+            const senderName = isFromMe
+                ? request.authUser?.name || 'کاربر'
+                : (att?.senderName ||
+                    (isPetOrAi
+                        ? 'جهت‌یار (دستیار هوشمند)'
+                        : (chat?.lastContext?.creatorName && chat?.userId !== userId
+                            ? (chat?.lastContext).creatorName
+                            : 'مخاطب')));
             return {
                 id: m.id,
                 roomId: m.chatId,
-                senderId: isFromMe ? userId : 'system',
-                senderName: isFromMe
-                    ? request.authUser?.name || 'کاربر'
-                    : isPetOrAi
-                        ? 'جهت‌یار (دستیار هوشمند)'
-                        : 'پشتیبان',
-                senderAvatar: isFromMe ? request.authUser?.avatar || null : '/images/hero.png',
+                senderId: msgSenderId,
+                senderName,
+                senderAvatar: isFromMe ? request.authUser?.avatar || null : (isPetOrAi ? '/images/hero.png' : null),
                 isFromMe,
                 type: msgType,
                 content,
@@ -454,20 +687,20 @@ export const chatRoutes = async (fastify) => {
                         chatId: roomId,
                         role: 'user',
                         parts: [{ text: content }],
-                        attachments: mediaUrl || fileName || audioDurationSec || replyToMessageId || replyToMessageSnippet
-                            ? [
-                                {
-                                    url: mediaUrl,
-                                    name: fileName,
-                                    size: fileSizeBytes,
-                                    duration: audioDurationSec,
-                                    waveformSamples,
-                                    type,
-                                    replyToMessageId,
-                                    replyToMessageSnippet,
-                                },
-                            ]
-                            : undefined,
+                        attachments: [
+                            {
+                                senderId: userId,
+                                senderName: request.authUser?.name || 'کاربر',
+                                url: mediaUrl,
+                                name: fileName,
+                                size: fileSizeBytes,
+                                duration: audioDurationSec,
+                                waveformSamples,
+                                type,
+                                replyToMessageId,
+                                replyToMessageSnippet,
+                            },
+                        ],
                     },
                 });
             }
@@ -610,9 +843,12 @@ export const chatRoutes = async (fastify) => {
             return reply.status(403).send({ error: 'Permission denied to delete this message' });
         }
         try {
+            await prisma.vote.deleteMany({ where: { messageId } });
             await prisma.message.delete({ where: { id: messageId } });
         }
-        catch { }
+        catch (err) {
+            request.log.error({ err }, 'Error deleting message');
+        }
         return { success: true, messageId };
     });
     // Clear all messages in a chat room
@@ -635,13 +871,18 @@ export const chatRoutes = async (fastify) => {
         if (!chat) {
             return reply.status(404).send({ error: 'Chat room not found' });
         }
-        if (userRole !== 'ADMIN' && chat.userId !== userId) {
+        const lastContext = chat.lastContext || {};
+        const isParticipant = chat.userId === userId || lastContext.targetUserId === userId;
+        if (userRole !== 'ADMIN' && !isParticipant) {
             return reply.status(403).send({ error: 'Permission denied to clear this chat' });
         }
         try {
+            await prisma.vote.deleteMany({ where: { chatId: roomId } });
             await prisma.message.deleteMany({ where: { chatId: roomId } });
         }
-        catch { }
+        catch (err) {
+            request.log.error({ err }, 'Error clearing room messages');
+        }
         return { success: true, roomId };
     });
     // Delete chat room
@@ -664,14 +905,76 @@ export const chatRoutes = async (fastify) => {
         if (!chat) {
             return reply.status(404).send({ error: 'Chat room not found' });
         }
-        if (userRole !== 'ADMIN' && chat.userId !== userId) {
+        const lastContext = chat.lastContext || {};
+        const isParticipant = chat.userId === userId || lastContext.targetUserId === userId;
+        // 1. Strict Authorization check: Non-admins and non-participants cannot delete or mutate this room
+        if (userRole !== 'ADMIN' && !isParticipant) {
             return reply.status(403).send({ error: 'Permission denied to delete this chat room' });
         }
-        try {
-            await prisma.message.deleteMany({ where: { chatId: roomId } });
-            await prisma.chat.delete({ where: { id: roomId } });
+        // 2. If room is public (channel/group) and caller is not admin: hide it for this user only
+        if (chat.visibility === 'public' && userRole !== 'ADMIN') {
+            const hiddenFor = Array.isArray(lastContext.hiddenFor) ? [...lastContext.hiddenFor] : [];
+            if (!hiddenFor.includes(userId)) {
+                hiddenFor.push(userId);
+            }
+            await prisma.chat.update({
+                where: { id: roomId },
+                data: {
+                    lastContext: {
+                        ...lastContext,
+                        hiddenFor,
+                    },
+                },
+            });
+            return { success: true, roomId };
         }
-        catch { }
+        // 3. If direct private chat with two participants and caller is not admin: hide it for the requesting participant
+        const hasOtherParticipant = Boolean(lastContext.targetUserId && lastContext.targetUserId !== chat.userId);
+        if (userRole !== 'ADMIN' && hasOtherParticipant) {
+            const hiddenFor = Array.isArray(lastContext.hiddenFor) ? [...lastContext.hiddenFor] : [];
+            if (!hiddenFor.includes(userId)) {
+                hiddenFor.push(userId);
+            }
+            const bothParticipantsHidden = hiddenFor.includes(chat.userId) && hiddenFor.includes(lastContext.targetUserId);
+            if (!bothParticipantsHidden) {
+                await prisma.chat.update({
+                    where: { id: roomId },
+                    data: {
+                        lastContext: {
+                            ...lastContext,
+                            hiddenFor,
+                        },
+                    },
+                });
+                return { success: true, roomId };
+            }
+        }
+        // 4. Admin or all participants have hidden/deleted the room: delete room and relations atomically
+        try {
+            await prisma.$transaction([
+                prisma.vote.deleteMany({ where: { chatId: roomId } }),
+                prisma.stream.deleteMany({ where: { chatId: roomId } }),
+                prisma.message.deleteMany({ where: { chatId: roomId } }),
+                prisma.chat.delete({ where: { id: roomId } }),
+            ]);
+        }
+        catch (err) {
+            request.log.error({ err }, 'Hard delete room failed, marking as deleted');
+            try {
+                await prisma.chat.update({
+                    where: { id: roomId },
+                    data: {
+                        visibility: 'deleted',
+                        lastContext: {
+                            ...lastContext,
+                            isDeleted: true,
+                            deletedAt: new Date().toISOString(),
+                        },
+                    },
+                });
+            }
+            catch (_) { }
+        }
         return { success: true, roomId };
     });
     // AI chat stream and session management (/api/v1/chat/stream)

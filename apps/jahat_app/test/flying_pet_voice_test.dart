@@ -164,60 +164,62 @@ void main() {
       expect(find.byIcon(Icons.attach_file_rounded), findsOneWidget);
 
       final closeIcons = find.byIcon(Icons.close_rounded);
-      expect(closeIcons, findsNWidgets(2)); // cancel recording + remove attachment
+      expect(
+        closeIcons,
+        findsNWidgets(2),
+      ); // cancel recording + remove attachment
 
       await tester.tap(closeIcons.first);
       await tester.pump();
       expect(attachmentRemoved, isTrue);
     });
 
-    testWidgets('InteractivePlayerPage renders RoadmapPetAgent and opens voice recorder', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        const ProviderScope(
-          child: MaterialApp(
-            home: InteractivePlayerPage(
-              lessonId: 'lesson_42',
+    testWidgets(
+      'InteractivePlayerPage renders RoadmapPetAgent and opens voice recorder',
+      (tester) async {
+        await tester.pumpWidget(
+          const ProviderScope(
+            child: MaterialApp(
+              home: InteractivePlayerPage(lessonId: 'lesson_42'),
             ),
           ),
-        ),
-      );
+        );
 
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 200));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
 
-      expect(find.byType(RoadmapPetAgent), findsOneWidget);
-      expect(find.byType(MascotDock), findsOneWidget);
-      expect(find.byType(VoiceRecorderWidget), findsNothing);
+        expect(find.byType(RoadmapPetAgent), findsOneWidget);
+        expect(find.byType(MascotDock), findsOneWidget);
+        expect(find.byType(VoiceRecorderWidget), findsNothing);
 
-      // Tap mascot dock to open voice recorder bar inside lesson
-      await tester.tap(find.byType(MascotDock));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 200));
+        // Tap mascot dock to open voice recorder bar inside lesson
+        await tester.tap(find.byType(MascotDock));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
 
-      expect(find.byType(VoiceRecorderWidget), findsOneWidget);
+        expect(find.byType(VoiceRecorderWidget), findsOneWidget);
 
-      // Cancel voice recording
-      await tester.tap(find.byIcon(Icons.close_rounded));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 200));
+        // Cancel voice recording
+        await tester.tap(find.byIcon(Icons.close_rounded));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
 
-      expect(find.byType(VoiceRecorderWidget), findsNothing);
+        expect(find.byType(VoiceRecorderWidget), findsNothing);
 
-      // Tap AppBar pet action icon to open voice recorder bar
-      await tester.tap(find.byTooltip('گفتگو با جهت‌یار (معلم همراه)'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 200));
+        // Tap AppBar pet action icon to open voice recorder bar
+        await tester.tap(find.byTooltip('گفتگو با جهت‌یار (معلم همراه)'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
 
-      expect(find.byType(VoiceRecorderWidget), findsOneWidget);
+        expect(find.byType(VoiceRecorderWidget), findsOneWidget);
 
-      // Cancel again
-      await tester.tap(find.byIcon(Icons.close_rounded));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 200));
+        // Cancel again
+        await tester.tap(find.byIcon(Icons.close_rounded));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
 
-      expect(find.byType(VoiceRecorderWidget), findsNothing);
-    });
+        expect(find.byType(VoiceRecorderWidget), findsNothing);
+      },
+    );
   });
 }

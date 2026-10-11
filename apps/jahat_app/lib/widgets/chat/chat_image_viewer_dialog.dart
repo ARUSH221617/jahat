@@ -10,11 +10,7 @@ class ChatImageViewerDialog extends StatelessWidget {
   final String imageUrl;
   final String? title;
 
-  const ChatImageViewerDialog({
-    super.key,
-    required this.imageUrl,
-    this.title,
-  });
+  const ChatImageViewerDialog({super.key, required this.imageUrl, this.title});
 
   static Future<void> show(
     BuildContext context, {
@@ -24,10 +20,7 @@ class ChatImageViewerDialog extends StatelessWidget {
     return showDialog<void>(
       context: context,
       barrierColor: Colors.black.withValues(alpha: 0.9),
-      builder: (ctx) => ChatImageViewerDialog(
-        imageUrl: imageUrl,
-        title: title,
-      ),
+      builder: (ctx) => ChatImageViewerDialog(imageUrl: imageUrl, title: title),
     );
   }
 
@@ -70,7 +63,10 @@ class ChatImageViewerDialog extends StatelessWidget {
                   child: Row(
                     children: [
                       IconButton(
-                        icon: const Icon(Icons.close_rounded, color: Colors.white),
+                        icon: const Icon(
+                          Icons.close_rounded,
+                          color: Colors.white,
+                        ),
                         tooltip: 'بستن',
                         onPressed: () => Navigator.of(context).pop(),
                       ),
@@ -149,11 +145,7 @@ class ChatImageViewerDialog extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: const [
-        Icon(
-          Icons.broken_image_rounded,
-          color: Colors.white54,
-          size: 54,
-        ),
+        Icon(Icons.broken_image_rounded, color: Colors.white54, size: 54),
         SizedBox(height: 10),
         Text(
           'خطا در بارگذاری تصویر',

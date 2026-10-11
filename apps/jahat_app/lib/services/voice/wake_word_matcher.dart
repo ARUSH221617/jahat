@@ -45,7 +45,14 @@ class WakeWordMatcher {
     text = text.replaceAll(RegExp(r'[\u064B-\u065F\u0670]'), '');
 
     // Strip Persian and standard punctuation
-    text = text.replaceAll(RegExp(r'[،؛؟!.,?:;!\-—_()\[\]{}"' "'" r']'), ' ');
+    text = text.replaceAll(
+      RegExp(
+        r'[،؛؟!.,?:;!\-—_()\[\]{}"'
+        "'"
+        r']',
+      ),
+      ' ',
+    );
 
     // Normalize Persian/Arabic Yeh and Kaf
     text = text
@@ -60,10 +67,7 @@ class WakeWordMatcher {
         .replaceAll('\u00a0', ' '); // Non-breaking space
 
     // Remove any remaining unwanted characters (keep Persian, English letters, digits, spaces)
-    text = text.replaceAll(
-      RegExp(r'[^\u0600-\u06FF\sa-z0-9]'),
-      ' ',
-    );
+    text = text.replaceAll(RegExp(r'[^\u0600-\u06FF\sa-z0-9]'), ' ');
 
     // Collapse multiple whitespace
     text = text.replaceAll(RegExp(r'\s+'), ' ').trim();
@@ -79,15 +83,14 @@ class WakeWordMatcher {
     final mainMatch = _fullWakeRegex.firstMatch(normalized);
     if (mainMatch != null) {
       final raw = mainMatch.group(1) ?? 'جهت بیدار';
-      final phrase = (raw.startsWith('that') ||
+      final phrase =
+          (raw.startsWith('that') ||
               raw.startsWith('data') ||
               raw.startsWith('jacket') ||
               raw.startsWith('get'))
           ? 'جهت بیدار'
           : raw;
-      final remainder = normalized
-          .replaceFirst(mainMatch.group(0)!, '')
-          .trim();
+      final remainder = normalized.replaceFirst(mainMatch.group(0)!, '').trim();
       return WakeWordMatchResult(
         isMatched: true,
         matchedPhrase: phrase,
@@ -99,7 +102,8 @@ class WakeWordMatcher {
       final shortMatch = _shortWakeRegex.firstMatch(normalized);
       if (shortMatch != null) {
         final raw = shortMatch.group(1) ?? 'جهت';
-        final phrase = (raw == 'that a' ||
+        final phrase =
+            (raw == 'that a' ||
                 raw == 'that' ||
                 raw == 'that are' ||
                 raw == 'data' ||
