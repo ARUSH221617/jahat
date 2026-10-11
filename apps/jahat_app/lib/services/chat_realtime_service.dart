@@ -445,3 +445,9 @@ final chatRoomTypingProvider = StreamProvider.family<ChatTypingEvent, String>((
   final service = ref.watch(chatRealtimeServiceProvider);
   return service.onTyping.where((event) => event.roomId == roomId);
 });
+
+/// Riverpod stream provider for real-time WebSocket connection state
+final chatConnectionStateProvider = StreamProvider<ChatConnectionState>((ref) {
+  final service = ref.watch(chatRealtimeServiceProvider);
+  return service.onConnectionChange;
+});

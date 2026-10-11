@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:io';
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -10,11 +12,16 @@ import 'package:jahat/models/chat/chat_message_model.dart';
 import 'package:jahat/models/chat/chat_room_model.dart';
 import 'package:jahat/provider/chat_provider.dart';
 import 'package:jahat/services/api.dart';
+import 'package:jahat/services/api/api_endpoints.dart';
 import 'package:jahat/services/audio/hardware_audio_recorder.dart';
 import 'package:jahat/services/audio/voice_message_uploader.dart';
 import 'package:jahat/utils/bidi.dart';
+import 'package:jahat/widgets/chat/chat_image_viewer_dialog.dart';
+import 'package:jahat/widgets/chat/chat_markdown_body.dart';
+import 'package:jahat/widgets/chat/chat_room_info_sheet.dart';
 import 'package:jahat/widgets/chat/telegram_waveform_widget.dart';
 import 'package:jahat/widgets/mood/mood_scope.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class ChatRoomPage extends ConsumerStatefulWidget {
   final String roomId;
@@ -28,6 +35,7 @@ class ChatRoomPage extends ConsumerStatefulWidget {
 class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
     with SingleTickerProviderStateMixin {
   final TextEditingController _textController = TextEditingController();
+  final TextEditingController _inRoomSearchController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
   final FocusNode _focusNode = FocusNode();
 
@@ -39,6 +47,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
   int _recordSeconds = 0;
   Timer? _recordTimer;
   late AnimationController _pulseController;
+  bool _showScrollToBottom = false;
 
   @override
   void initState() {
@@ -48,12 +57,31 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
       duration: const Duration(milliseconds: 900),
     )..repeat(reverse: true);
 
+    _scrollController.addListener(_onScroll);
+
     Future.microtask(() {
       if (ref.read(chatProvider).rooms.isEmpty) {
         ref.read(chatProvider.notifier).loadRooms();
       }
       ref.read(chatProvider.notifier).selectRoom(widget.roomId);
     });
+  }
+
+  void _onScroll() {
+    if (!_scrollController.hasClients) return;
+    final pos = _scrollController.position;
+    // Trigger loading older messages when near top
+    if (pos.pixels <= 100 && !ref.read(chatProvider).isLoadingOlder) {
+      ref.read(chatProvider.notifier).loadOlderMessages(widget.roomId);
+    }
+    // Show scroll-to-bottom button when scrolled up (> 220px from bottom)
+    final distanceFromBottom = pos.maxScrollExtent - pos.pixels;
+    final showBtn = distanceFromBottom > 220;
+    if (showBtn != _showScrollToBottom) {
+      setState(() {
+        _showScrollToBottom = showBtn;
+      });
+    }
   }
 
   @override
@@ -66,9 +94,11 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
 
   @override
   void dispose() {
+    _scrollController.removeListener(_onScroll);
     _amplitudeSub?.cancel();
     _audioRecorder.dispose();
     _textController.dispose();
+    _inRoomSearchController.dispose();
     _scrollController.dispose();
     _focusNode.dispose();
     _recordTimer?.cancel();
@@ -253,6 +283,10 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
         widget.roomId.contains('ai') ||
         (currentRoom?.subtitle?.contains('هوش') ?? false);
 
+    final displayMessages = chatState.isSearchingInRoom
+        ? chatState.filteredActiveMessages
+        : messages;
+
     return MoodScope(
       mood: JahatMood.study,
       child: Directionality(
@@ -268,126 +302,205 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
                 ? JahatColors.foregroundDark
                 : JahatColors.foreground,
             elevation: 0.5,
-            title: Row(
-              children: [
-                CircleAvatar(
-                  radius: 18,
-                  backgroundColor: JahatColors.primary.withValues(alpha: 0.15),
-                  child: Icon(
-                    isAiOrPet
-                        ? Icons.auto_awesome_rounded
-                        : currentRoom?.type == ChatRoomType.channel
-                            ? Icons.campaign_rounded
-                            : currentRoom?.type == ChatRoomType.group
-                                ? Icons.group_rounded
-                                : Icons.person_rounded,
-                    color: JahatColors.primary,
-                    size: 20,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        currentRoom?.title ?? 'گفتگو',
-                        style: const TextStyle(
-                          fontFamily: 'IRANSans',
-                          fontSize: 14.5,
-                          fontWeight: FontWeight.bold,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+            title: chatState.isSearchingInRoom
+                ? TextField(
+                    controller: _inRoomSearchController,
+                    autofocus: true,
+                    style: TextStyle(
+                      fontFamily: 'IRANSans',
+                      fontSize: 14,
+                      color: isDark
+                          ? JahatColors.foregroundDark
+                          : JahatColors.foreground,
+                    ),
+                    decoration: InputDecoration(
+                      hintText: 'جستجو در پیام‌های این گفتگو...',
+                      border: InputBorder.none,
+                      hintStyle: TextStyle(
+                        fontFamily: 'IRANSans',
+                        fontSize: 13,
+                        color: isDark
+                            ? JahatColors.mutedForegroundDark
+                            : JahatColors.mutedForeground,
                       ),
-                      if (typingText.isNotEmpty)
-                        AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 200),
-                          child: Text(
-                            typingText,
-                            key: ValueKey(typingText),
-                            style: TextStyle(
-                              fontFamily: 'IRANSans',
-                              fontSize: 11,
-                              color: typing.isNotEmpty
-                                  ? JahatColors.primary
-                                  : JahatColors.mutedForeground,
-                              fontWeight: typing.isNotEmpty
-                                  ? FontWeight.bold
-                                  : FontWeight.normal,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
+                    ),
+                    onChanged: (val) {
+                      ref.read(chatProvider.notifier).setRoomSearchQuery(val);
+                    },
+                  )
+                : Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 18,
+                        backgroundColor: JahatColors.primary.withValues(alpha: 0.15),
+                        child: Icon(
+                          isAiOrPet
+                              ? Icons.auto_awesome_rounded
+                              : currentRoom?.type == ChatRoomType.channel
+                                  ? Icons.campaign_rounded
+                                  : currentRoom?.type == ChatRoomType.group
+                                      ? Icons.group_rounded
+                                      : Icons.person_rounded,
+                          color: JahatColors.primary,
+                          size: 20,
                         ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              currentRoom?.title ?? 'گفتگو',
+                              style: const TextStyle(
+                                fontFamily: 'IRANSans',
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.bold,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            if (typingText.isNotEmpty)
+                              AnimatedSwitcher(
+                                duration: const Duration(milliseconds: 200),
+                                child: Text(
+                                  typingText,
+                                  key: ValueKey(typingText),
+                                  style: TextStyle(
+                                    fontFamily: 'IRANSans',
+                                    fontSize: 11,
+                                    color: typing.isNotEmpty
+                                        ? JahatColors.primary
+                                        : JahatColors.mutedForeground,
+                                    fontWeight: typing.isNotEmpty
+                                        ? FontWeight.bold
+                                        : FontWeight.normal,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
                     ],
                   ),
-                ),
-              ],
-            ),
             actions: [
-              IconButton(
-                icon: const Icon(Icons.more_vert_rounded),
-                onPressed: () {},
-              ),
+              if (chatState.isSearchingInRoom)
+                IconButton(
+                  icon: const Icon(Icons.close_rounded),
+                  tooltip: 'بستن جستجو',
+                  onPressed: () {
+                    _inRoomSearchController.clear();
+                    ref.read(chatProvider.notifier).toggleRoomSearch(false);
+                  },
+                )
+              else
+                IconButton(
+                  icon: const Icon(Icons.more_vert_rounded),
+                  tooltip: 'گزینه‌های گفتگو',
+                  onPressed: () => _showRoomOptions(context, currentRoom),
+                ),
             ],
           ),
           body: SafeArea(
-            child: Column(
+            child: Stack(
               children: [
-                // Messages List
-                Expanded(
-                  child: chatState.isLoading && messages.isEmpty
-                      ? const Center(
-                          child: CircularProgressIndicator(),
-                        )
-                      : messages.isEmpty
-                          ? Center(
-                              child: Text(
-                                'هنوز پیامی در این گفتگو ارسال نشده است.',
-                                style: TextStyle(
-                                  fontFamily: 'IRANSans',
-                                  fontSize: 13,
-                                  color: isDark
-                                      ? JahatColors.mutedForegroundDark
-                                      : JahatColors.mutedForeground,
-                                ),
-                              ),
+                Column(
+                  children: [
+                    // Top older messages spinner
+                    if (chatState.isLoadingOlder)
+                      Container(
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        alignment: Alignment.center,
+                        child: const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: JahatColors.primary,
+                          ),
+                        ),
+                      ),
+
+                    // Messages List
+                    Expanded(
+                      child: chatState.isLoading && displayMessages.isEmpty
+                          ? const Center(
+                              child: CircularProgressIndicator(),
                             )
-                          : ListView.builder(
-                              controller: _scrollController,
-                              physics: const BouncingScrollPhysics(),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 12,
-                              ),
-                              itemCount: messages.length,
-                              itemBuilder: (context, index) {
-                                final msg = messages[index];
-                                return _buildMessageBubble(
-                                  msg,
-                                  chatState,
-                                  isDark,
-                                );
-                              },
-                            ),
+                          : displayMessages.isEmpty
+                              ? Center(
+                                  child: Text(
+                                    chatState.isSearchingInRoom
+                                        ? 'پیامی مطابق جستجو یافت نشد.'
+                                        : 'هنوز پیامی در این گفتگو ارسال نشده است.',
+                                    style: TextStyle(
+                                      fontFamily: 'IRANSans',
+                                      fontSize: 13,
+                                      color: isDark
+                                          ? JahatColors.mutedForegroundDark
+                                          : JahatColors.mutedForeground,
+                                    ),
+                                  ),
+                                )
+                              : ListView.builder(
+                                  controller: _scrollController,
+                                  physics: const BouncingScrollPhysics(),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 12,
+                                  ),
+                                  itemCount: displayMessages.length,
+                                  itemBuilder: (context, index) {
+                                    final msg = displayMessages[index];
+                                    return _buildMessageBubble(
+                                      msg,
+                                      chatState,
+                                      isDark,
+                                      isAiOrPet: isAiOrPet,
+                                    );
+                                  },
+                                ),
+                    ),
+
+                    // Reply preview banner
+                    if (chatState.replyToMessage != null)
+                      _buildReplyPreviewBanner(chatState.replyToMessage!, isDark),
+
+                    // Pending attachment banner
+                    if (chatState.pendingAttachment != null)
+                      _buildAttachmentPreviewBanner(
+                        chatState.pendingAttachment!,
+                        isDark,
+                      ),
+
+                    // Bottom Input or Voice Recording Bar
+                    _isRecordingVoice
+                        ? _buildVoiceRecordingBar(isDark)
+                        : _buildInputBar(chatState, isDark),
+                  ],
                 ),
 
-                // Reply preview banner
-                if (chatState.replyToMessage != null)
-                  _buildReplyPreviewBanner(chatState.replyToMessage!, isDark),
-
-                // Pending attachment banner
-                if (chatState.pendingAttachment != null)
-                  _buildAttachmentPreviewBanner(
-                    chatState.pendingAttachment!,
-                    isDark,
+                // Floating scroll to bottom button
+                if (_showScrollToBottom)
+                  Positioned(
+                    bottom: 68,
+                    left: 16,
+                    child: FloatingActionButton.small(
+                      backgroundColor: isDark
+                          ? JahatColors.cardDark
+                          : Colors.white,
+                      foregroundColor: JahatColors.primary,
+                      elevation: 3,
+                      tooltip: 'رفتن به آخرین پیام',
+                      onPressed: _scrollToBottom,
+                      child: const Icon(
+                        Icons.keyboard_arrow_down_rounded,
+                        size: 26,
+                      ),
+                    ),
                   ),
-
-                // Bottom Input or Voice Recording Bar
-                _isRecordingVoice
-                    ? _buildVoiceRecordingBar(isDark)
-                    : _buildInputBar(chatState, isDark),
               ],
             ),
           ),
@@ -520,10 +633,12 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
   Widget _buildMessageBubble(
     ChatMessage message,
     ChatState chatState,
-    bool isDark,
-  ) {
+    bool isDark, {
+    bool isAiOrPet = false,
+  }) {
     final isMe = message.isFromMe;
     final isVoicePlaying = chatState.playingVoiceId == message.id;
+    final isAiMessage = (!isMe && (isAiOrPet || message.senderId == 'system' || message.senderName.contains('جهت‌یار') || message.senderName.contains('هوش')));
 
     return Align(
       alignment: isMe
@@ -537,7 +652,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
         child: Container(
           margin: const EdgeInsets.symmetric(vertical: 4),
           constraints: BoxConstraints(
-            maxWidth: MediaQuery.of(context).size.width * 0.78,
+            maxWidth: MediaQuery.of(context).size.width * 0.82,
           ),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           decoration: BoxDecoration(
@@ -569,14 +684,27 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
             children: [
               // Sender Name in group chat
               if (!isMe) ...[
-                Text(
-                  message.senderName,
-                  style: const TextStyle(
-                    fontFamily: 'IRANSans',
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.bold,
-                    color: JahatColors.primary,
-                  ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (isAiMessage) ...[
+                      const Icon(
+                        Icons.auto_awesome_rounded,
+                        size: 13,
+                        color: JahatColors.primary,
+                      ),
+                      const SizedBox(width: 4),
+                    ],
+                    Text(
+                      message.senderName,
+                      style: const TextStyle(
+                        fontFamily: 'IRANSans',
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.bold,
+                        color: JahatColors.primary,
+                      ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 4),
               ],
@@ -654,41 +782,34 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
                   ),
                 ],
               ]
-              // Image Message Layout
+              // Image Message Layout with Real Preview & Tap to Zoom
               else if (message.isImage) ...[
                 ClipRRect(
                   borderRadius: BorderRadius.circular(10),
-                  child: Container(
-                    height: 150,
-                    width: double.infinity,
-                    color: isMe
-                        ? Colors.white.withValues(alpha: 0.15)
-                        : Colors.grey.shade200,
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.image_rounded,
-                          size: 48,
-                          color: isMe ? Colors.white70 : JahatColors.primary,
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          message.fileName ?? 'تصویر ارسال شده',
-                          style: TextStyle(
-                            fontFamily: 'IRANSans',
-                            fontSize: 11,
-                            color: isMe
-                                ? Colors.white
-                                : JahatColors.mutedForeground,
-                          ),
-                        ),
-                      ],
+                  child: GestureDetector(
+                    onTap: () {
+                      final url = message.mediaUrl;
+                      if (url != null && url.isNotEmpty) {
+                        ChatImageViewerDialog.show(
+                          context,
+                          imageUrl: url,
+                          title: message.fileName ?? message.content,
+                        );
+                      }
+                    },
+                    child: Container(
+                      height: 180,
+                      width: double.infinity,
+                      color: isMe
+                          ? Colors.white.withValues(alpha: 0.15)
+                          : Colors.grey.shade200,
+                      child: _buildImageThumbnail(message.mediaUrl, isMe),
                     ),
                   ),
                 ),
                 if (message.content.isNotEmpty &&
-                    !message.content.startsWith('📷')) ...[
+                    !message.content.startsWith('📷') &&
+                    message.content != message.fileName) ...[
                   const SizedBox(height: 6),
                   Text(
                     message.content,
@@ -704,71 +825,86 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
                   ),
                 ],
               ]
-              // Document Message Layout
+              // Document Message Layout with Launch/Open Action
               else if (message.isDocument) ...[
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: isMe
-                            ? Colors.white.withValues(alpha: 0.2)
-                            : JahatColors.primary.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Icon(
-                        Icons.description_rounded,
-                        color: isMe ? Colors.white : JahatColors.primary,
-                        size: 28,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            message.fileName ?? message.content,
-                            style: TextStyle(
-                              fontFamily: 'IRANSans',
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.bold,
-                              color: isMe
-                                  ? Colors.white
-                                  : (isDark
-                                        ? JahatColors.foregroundDark
-                                        : JahatColors.foreground),
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                InkWell(
+                  onTap: () => _openMediaFile(message.mediaUrl),
+                  borderRadius: BorderRadius.circular(8),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: isMe
+                                ? Colors.white.withValues(alpha: 0.2)
+                                : JahatColors.primary.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(8),
                           ),
-                          Text(
-                            message.formattedFileSize.isNotEmpty
-                                ? message.formattedFileSize
-                                : 'سند ضمیمه',
-                            style: TextStyle(
-                              fontFamily: 'IRANSans',
-                              fontSize: 10.5,
-                              color: isMe
-                                  ? Colors.white70
-                                  : JahatColors.mutedForeground,
-                            ),
+                          child: Icon(
+                            Icons.description_rounded,
+                            color: isMe ? Colors.white : JahatColors.primary,
+                            size: 28,
                           ),
-                        ],
-                      ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                message.fileName ?? message.content,
+                                style: TextStyle(
+                                  fontFamily: 'IRANSans',
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.bold,
+                                  color: isMe
+                                      ? Colors.white
+                                      : (isDark
+                                            ? JahatColors.foregroundDark
+                                            : JahatColors.foreground),
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              Text(
+                                message.formattedFileSize.isNotEmpty
+                                    ? message.formattedFileSize
+                                    : 'سند ضمیمه',
+                                style: TextStyle(
+                                  fontFamily: 'IRANSans',
+                                  fontSize: 10.5,
+                                  color: isMe
+                                      ? Colors.white70
+                                      : JahatColors.mutedForeground,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          icon: Icon(
+                            Icons.open_in_new_rounded,
+                            color: isMe ? Colors.white : JahatColors.primary,
+                            size: 20,
+                          ),
+                          tooltip: 'باز کردن فایل',
+                          onPressed: () => _openMediaFile(message.mediaUrl),
+                        ),
+                      ],
                     ),
-                    IconButton(
-                      icon: Icon(
-                        Icons.download_rounded,
-                        color: isMe ? Colors.white : JahatColors.primary,
-                        size: 20,
-                      ),
-                      onPressed: () {},
-                    ),
-                  ],
+                  ),
                 ),
               ]
-              // Standard Text Message Layout
+              // AI Assistant Message Layout with Full Markdown & Syntax Highlighting
+              else if (isAiMessage) ...[
+                ChatMarkdownBody(
+                  data: message.content,
+                  isDark: isDark,
+                ),
+              ]
+              // Standard User Text Message Layout
               else ...[
                 Text(
                   message.content,
@@ -804,7 +940,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
                   ),
                   if (isMe) ...[
                     const SizedBox(width: 4),
-                    _buildDeliveryIcon(message.status),
+                    _buildDeliveryIcon(message),
                   ],
                 ],
               ),
@@ -815,7 +951,123 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
     );
   }
 
-  Widget _buildDeliveryIcon(MessageDeliveryStatus status) {
+  Widget _buildImageThumbnail(String? mediaUrl, bool isMe) {
+    if (mediaUrl == null || mediaUrl.isEmpty) {
+      return Center(
+        child: Icon(
+          Icons.image_rounded,
+          size: 48,
+          color: isMe ? Colors.white70 : JahatColors.primary,
+        ),
+      );
+    }
+
+    final isLocal = !mediaUrl.startsWith('http://') && !mediaUrl.startsWith('https://');
+    if (isLocal) {
+      final file = File(mediaUrl);
+      if (file.existsSync()) {
+        return Image.file(
+          file,
+          fit: BoxFit.cover,
+          width: double.infinity,
+          height: double.infinity,
+          errorBuilder: (_, __, ___) => _buildImageFallback(isMe),
+        );
+      }
+    }
+
+    return CachedNetworkImage(
+      imageUrl: mediaUrl,
+      fit: BoxFit.cover,
+      width: double.infinity,
+      height: double.infinity,
+      placeholder: (_, __) => Center(
+        child: SizedBox(
+          width: 24,
+          height: 24,
+          child: CircularProgressIndicator(
+            strokeWidth: 2,
+            color: isMe ? Colors.white70 : JahatColors.primary,
+          ),
+        ),
+      ),
+      errorWidget: (_, __, ___) => _buildImageFallback(isMe),
+    );
+  }
+
+  Widget _buildImageFallback(bool isMe) {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(
+            Icons.broken_image_rounded,
+            size: 40,
+            color: isMe ? Colors.white60 : Colors.grey,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'تصویر در دسترس نیست',
+            style: TextStyle(
+              fontFamily: 'IRANSans',
+              fontSize: 10,
+              color: isMe ? Colors.white60 : Colors.grey,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _openMediaFile(String? mediaUrl) async {
+    if (mediaUrl == null || mediaUrl.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'آدرس فایل مشخص نیست',
+            style: TextStyle(fontFamily: 'IRANSans'),
+          ),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
+    final isLocal = !mediaUrl.startsWith('http://') && !mediaUrl.startsWith('https://');
+    if (isLocal) {
+      final file = File(mediaUrl);
+      if (file.existsSync()) {
+        final uri = Uri.file(file.path);
+        try {
+          await launchUrl(uri);
+          return;
+        } catch (_) {}
+      }
+    }
+
+    final uri = Uri.tryParse(mediaUrl);
+    if (uri != null) {
+      try {
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+      } catch (e) {
+        debugPrint('[ChatRoomPage] Cannot launch media URL: $e');
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'امکان باز کردن فایل وجود ندارد',
+                style: TextStyle(fontFamily: 'IRANSans'),
+              ),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        }
+      }
+    }
+  }
+
+  Widget _buildDeliveryIcon(ChatMessage message) {
+    final status = message.status;
     switch (status) {
       case MessageDeliveryStatus.pending:
         return const Icon(
@@ -838,10 +1090,18 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
           color: Colors.lightGreenAccent,
         );
       case MessageDeliveryStatus.failed:
-        return const Icon(
-          Icons.error_outline_rounded,
-          size: 13,
-          color: Colors.redAccent,
+        return GestureDetector(
+          onTap: () {
+            ref.read(chatProvider.notifier).retrySendMessage(message.id);
+          },
+          child: const Tooltip(
+            message: 'خطا در ارسال. برای تلاش مجدد لمس کنید.',
+            child: Icon(
+              Icons.error_outline_rounded,
+              size: 14,
+              color: Colors.redAccent,
+            ),
+          ),
         );
     }
   }
@@ -1175,7 +1435,173 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
     );
   }
 
+  void _showRoomOptions(BuildContext context, ChatRoom? room) {
+    if (room == null) return;
+    ChatRoomInfoSheet.show(
+      context,
+      room: room,
+      isMuted: ref.read(chatProvider).isRoomMuted(widget.roomId),
+      onToggleMute: () {
+        ref.read(chatProvider.notifier).toggleMuteRoom(widget.roomId);
+        final isNowMuted = ref.read(chatProvider).isRoomMuted(widget.roomId);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              isNowMuted
+                  ? 'اعلان‌های گفتگو بی‌صدا شد'
+                  : 'اعلان‌های گفتگو فعال شد',
+              style: const TextStyle(fontFamily: 'IRANSans'),
+            ),
+            duration: const Duration(seconds: 2),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      },
+      onClearHistory: () => _confirmClearHistory(),
+      onDeleteRoom: () => _confirmDeleteRoom(),
+    );
+  }
+
+  void _confirmClearHistory() {
+    showDialog(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: const Text(
+            'پاک‌سازی تاریخچه پیام‌ها',
+            style: TextStyle(
+              fontFamily: 'IRANYekan',
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          content: const Text(
+            'آیا از پاک کردن تمامی پیام‌های این گفتگو اطمینان دارید؟ این عمل قابل بازگشت نیست.',
+            style: TextStyle(fontFamily: 'IRANSans'),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('انصراف', style: TextStyle(fontFamily: 'IRANSans')),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.orange),
+              onPressed: () {
+                Navigator.pop(ctx);
+                ref.read(chatProvider.notifier).clearRoomHistory(widget.roomId);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text(
+                      'تاریخچه گفتگو پاک شد',
+                      style: TextStyle(fontFamily: 'IRANSans'),
+                    ),
+                    behavior: SnackBarBehavior.floating,
+                  ),
+                );
+              },
+              child: const Text(
+                'پاک‌سازی',
+                style: TextStyle(fontFamily: 'IRANSans', color: Colors.white),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _confirmDeleteRoom() {
+    showDialog(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: const Text(
+            'حذف گفتگو',
+            style: TextStyle(
+              fontFamily: 'IRANYekan',
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          content: const Text(
+            'آیا از حذف کامل این گفتگو اطمینان دارید؟',
+            style: TextStyle(fontFamily: 'IRANSans'),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('انصراف', style: TextStyle(fontFamily: 'IRANSans')),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+              onPressed: () {
+                Navigator.pop(ctx);
+                ref.read(chatProvider.notifier).deleteRoom(widget.roomId);
+                Navigator.of(context).pop(); // Exit room page
+              },
+              child: const Text(
+                'حذف گفتگو',
+                style: TextStyle(fontFamily: 'IRANSans', color: Colors.white),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showDeleteMessageDialog(ChatMessage message) {
+    showDialog(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: const Text(
+            'حذف پیام',
+            style: TextStyle(
+              fontFamily: 'IRANYekan',
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          content: const Text(
+            'آیا می‌خواهید این پیام حذف شود؟',
+            style: TextStyle(fontFamily: 'IRANSans'),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('انصراف', style: TextStyle(fontFamily: 'IRANSans')),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+              onPressed: () {
+                Navigator.pop(ctx);
+                ref.read(chatProvider.notifier).deleteMessage(message.id);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text(
+                      'پیام حذف شد',
+                      style: TextStyle(fontFamily: 'IRANSans'),
+                    ),
+                    behavior: SnackBarBehavior.floating,
+                  ),
+                );
+              },
+              child: const Text(
+                'حذف',
+                style: TextStyle(fontFamily: 'IRANSans', color: Colors.white),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   void _showMessageActions(ChatMessage message) {
+    final hasFailed = message.status == MessageDeliveryStatus.failed;
+    final hasMedia = message.mediaUrl != null && message.mediaUrl!.isNotEmpty;
+
     showModalBottomSheet(
       context: context,
       builder: (ctx) {
@@ -1214,6 +1640,58 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
                         ),
                       ),
                     );
+                  },
+                ),
+                if (hasFailed)
+                  ListTile(
+                    leading: const Icon(Icons.refresh_rounded, color: Colors.blue),
+                    title: const Text(
+                      'تلاش مجدد برای ارسال',
+                      style: TextStyle(
+                        fontFamily: 'IRANSans',
+                        color: Colors.blue,
+                      ),
+                    ),
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      ref
+                          .read(chatProvider.notifier)
+                          .retrySendMessage(message.id);
+                    },
+                  ),
+                if (hasMedia)
+                  ListTile(
+                    leading: const Icon(
+                      Icons.open_in_new_rounded,
+                      color: Colors.teal,
+                    ),
+                    title: const Text(
+                      'باز کردن فایل',
+                      style: TextStyle(
+                        fontFamily: 'IRANSans',
+                        color: Colors.teal,
+                      ),
+                    ),
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      _openMediaFile(message.mediaUrl);
+                    },
+                  ),
+                ListTile(
+                  leading: const Icon(
+                    Icons.delete_outline_rounded,
+                    color: Colors.redAccent,
+                  ),
+                  title: const Text(
+                    'حذف پیام',
+                    style: TextStyle(
+                      fontFamily: 'IRANSans',
+                      color: Colors.redAccent,
+                    ),
+                  ),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _showDeleteMessageDialog(message);
                   },
                 ),
               ],

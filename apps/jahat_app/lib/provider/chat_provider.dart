@@ -8,6 +8,7 @@ import 'package:jahat/models/chat/chat_room_model.dart';
 import 'package:jahat/provider/user_provider.dart';
 import 'package:jahat/services/api.dart';
 import 'package:jahat/services/audio/chat_audio_player.dart';
+import 'package:jahat/services/audio/chat_media_uploader.dart';
 import 'package:jahat/services/chat_realtime_service.dart';
 import 'package:jahat/services/database_service.dart';
 import 'package:uuid/uuid.dart';
@@ -70,6 +71,8 @@ class ChatState {
   final List<ChatMessage> activeRoomMessages;
   final ChatCategory selectedCategory;
   final bool isLoading;
+  final bool isLoadingOlder;
+  final bool hasMoreOlderMessages;
   final String? error;
   final ChatMessage? replyToMessage;
   final ChatAttachment? pendingAttachment;
@@ -77,6 +80,9 @@ class ChatState {
   final bool isPlayingVoice;
   final Duration voicePlaybackPosition;
   final Map<String, List<String>> typingUsers;
+  final String searchQuery;
+  final bool isSearchingInRoom;
+  final Set<String> mutedRoomIds;
 
   const ChatState({
     this.rooms = const [],
@@ -84,6 +90,8 @@ class ChatState {
     this.activeRoomMessages = const [],
     this.selectedCategory = ChatCategory.all,
     this.isLoading = false,
+    this.isLoadingOlder = false,
+    this.hasMoreOlderMessages = true,
     this.error,
     this.replyToMessage,
     this.pendingAttachment,
@@ -91,6 +99,9 @@ class ChatState {
     this.isPlayingVoice = false,
     this.voicePlaybackPosition = Duration.zero,
     this.typingUsers = const {},
+    this.searchQuery = '',
+    this.isSearchingInRoom = false,
+    this.mutedRoomIds = const {},
   });
 
   String? get playingVoiceId => playingVoiceMessageId;
@@ -109,6 +120,18 @@ class ChatState {
     } catch (_) {
       return 0.0;
     }
+  }
+
+  List<ChatMessage> get filteredActiveMessages {
+    if (searchQuery.trim().isEmpty) return activeRoomMessages;
+    final q = searchQuery.trim().toLowerCase();
+    return activeRoomMessages
+        .where(
+          (m) =>
+              m.content.toLowerCase().contains(q) ||
+              (m.fileName?.toLowerCase().contains(q) ?? false),
+        )
+        .toList();
   }
 
   List<ChatRoom> get filteredRooms {
@@ -164,13 +187,19 @@ class ChatState {
       ? (typingUsers[activeRoomId!] ?? const [])
       : const [];
 
+  bool isRoomMuted(String roomId) => mutedRoomIds.contains(roomId);
+
   ChatState copyWith({
     List<ChatRoom>? rooms,
     String? activeRoomId,
+    bool clearActiveRoomId = false,
     List<ChatMessage>? activeRoomMessages,
     ChatCategory? selectedCategory,
     bool? isLoading,
+    bool? isLoadingOlder,
+    bool? hasMoreOlderMessages,
     String? error,
+    bool clearError = false,
     ChatMessage? replyToMessage,
     bool clearReplyTo = false,
     ChatAttachment? pendingAttachment,
@@ -180,14 +209,21 @@ class ChatState {
     bool? isPlayingVoice,
     Duration? voicePlaybackPosition,
     Map<String, List<String>>? typingUsers,
+    String? searchQuery,
+    bool? isSearchingInRoom,
+    Set<String>? mutedRoomIds,
   }) {
     return ChatState(
       rooms: rooms ?? this.rooms,
-      activeRoomId: activeRoomId ?? this.activeRoomId,
+      activeRoomId: clearActiveRoomId
+          ? null
+          : (activeRoomId ?? this.activeRoomId),
       activeRoomMessages: activeRoomMessages ?? this.activeRoomMessages,
       selectedCategory: selectedCategory ?? this.selectedCategory,
       isLoading: isLoading ?? this.isLoading,
-      error: error ?? this.error,
+      isLoadingOlder: isLoadingOlder ?? this.isLoadingOlder,
+      hasMoreOlderMessages: hasMoreOlderMessages ?? this.hasMoreOlderMessages,
+      error: clearError ? null : (error ?? this.error),
       replyToMessage: clearReplyTo
           ? null
           : (replyToMessage ?? this.replyToMessage),
@@ -201,6 +237,9 @@ class ChatState {
       voicePlaybackPosition:
           voicePlaybackPosition ?? this.voicePlaybackPosition,
       typingUsers: typingUsers ?? this.typingUsers,
+      searchQuery: searchQuery ?? this.searchQuery,
+      isSearchingInRoom: isSearchingInRoom ?? this.isSearchingInRoom,
+      mutedRoomIds: mutedRoomIds ?? this.mutedRoomIds,
     );
   }
 }
@@ -370,7 +409,7 @@ class ChatNotifier extends AppNotifier<ChatState> {
 
   /// Loads chat rooms from API first, caching in DAO, falling back to local SQLite.
   Future<void> loadRooms() async {
-    state = state.copyWith(isLoading: true, error: null);
+    state = state.copyWith(isLoading: true, clearError: true);
     final chatApi = _chatApi ?? _apiService?.chat;
     final db = _dbService;
 
@@ -410,7 +449,7 @@ class ChatNotifier extends AppNotifier<ChatState> {
 
   /// Loads messages for room: tries API first, caches to DAO, falls back to DAO.
   Future<void> loadMessages(String roomId) async {
-    state = state.copyWith(activeRoomId: roomId, isLoading: true, error: null);
+    state = state.copyWith(activeRoomId: roomId, isLoading: true, clearError: true);
     _realtimeService?.subscribeToRoom(roomId);
     final rt = _realtimeService;
     if (rt != null && !rt.isConnected) {
@@ -540,11 +579,32 @@ class ChatNotifier extends AppNotifier<ChatState> {
     final chatApi = _chatApi ?? _apiService?.chat;
     if (chatApi != null) {
       try {
+        // Upload local media file in background before remote send if needed
+        String remoteMediaUrl = effectiveMediaUrl ?? '';
+        if (remoteMediaUrl.isNotEmpty &&
+            !remoteMediaUrl.startsWith('http') &&
+            _apiService != null) {
+          try {
+            final uploader = ChatMediaUploader(_apiService!.media, _apiService);
+            remoteMediaUrl = await uploader.uploadMedia(
+              localPath: remoteMediaUrl,
+              roomId: roomId,
+              type: effectiveType,
+              customFileName: effectiveFileName,
+            );
+          } catch (e) {
+            debugPrint('[ChatProvider] Background media upload error: $e');
+          }
+        }
+
+        final isRemoteUrl = remoteMediaUrl.startsWith('http://') ||
+            remoteMediaUrl.startsWith('https://');
+
         final serverMsg = await chatApi.sendMessage(
           roomId,
           text: content.trim(),
           type: effectiveType.value,
-          mediaUrl: effectiveMediaUrl,
+          mediaUrl: isRemoteUrl ? remoteMediaUrl : null,
           audioDurationSec: effectiveDuration,
           waveformSamples: effectiveWaveforms,
           replyToId: effectiveReplyToId,
@@ -555,7 +615,7 @@ class ChatNotifier extends AppNotifier<ChatState> {
           isFromMe: true,
           mediaUrl: (serverMsg.mediaUrl != null && serverMsg.mediaUrl!.isNotEmpty)
               ? serverMsg.mediaUrl
-              : effectiveMediaUrl,
+              : (remoteMediaUrl.isNotEmpty ? remoteMediaUrl : effectiveMediaUrl),
           audioDurationSec: serverMsg.audioDurationSec ?? effectiveDuration,
           waveformSamples: serverMsg.waveformSamples ?? effectiveWaveforms,
           type: serverMsg.type != MessageType.text ? serverMsg.type : effectiveType,
@@ -585,9 +645,22 @@ class ChatNotifier extends AppNotifier<ChatState> {
             }
           });
         }
-      } catch (_) {
-        // Keeps status as pending for offline sync
-        _realtimeService?.broadcastMessage(newMsg);
+      } catch (e) {
+        debugPrint('[ChatProvider] sendMessage failed: $e');
+        final failedMsg = newMsg.copyWith(status: MessageDeliveryStatus.failed);
+        if (db != null) {
+          try {
+            await db.chatDao.updateMessageStatus(
+              newMsg.id,
+              MessageDeliveryStatus.failed,
+            );
+          } catch (_) {}
+        }
+        final finalMessages = state.activeRoomMessages.map((m) {
+          return m.id == newMsg.id ? failedMsg : m;
+        }).toList();
+        state = state.copyWith(activeRoomMessages: finalMessages);
+        _realtimeService?.broadcastMessage(failedMsg);
       }
     } else {
       _realtimeService?.sendTextMessage(
@@ -601,6 +674,241 @@ class ChatNotifier extends AppNotifier<ChatState> {
       );
       _realtimeService?.broadcastMessage(newMsg);
     }
+  }
+
+  /// Retries sending a message that previously failed or stayed pending.
+  Future<void> retrySendMessage(String messageId) async {
+    final msg = state.activeRoomMessages
+        .where((m) => m.id == messageId)
+        .firstOrNull;
+    if (msg == null) return;
+
+    final pendingMsg = msg.copyWith(status: MessageDeliveryStatus.pending);
+    final updatedList = state.activeRoomMessages
+        .map((m) => m.id == messageId ? pendingMsg : m)
+        .toList();
+    state = state.copyWith(activeRoomMessages: updatedList);
+
+    final db = _dbService;
+    if (db != null) {
+      try {
+        await db.chatDao.updateMessageStatus(
+          messageId,
+          MessageDeliveryStatus.pending,
+        );
+      } catch (_) {}
+    }
+
+    final roomId = msg.roomId;
+    String remoteUrl = msg.mediaUrl ?? '';
+    if (remoteUrl.isNotEmpty &&
+        !remoteUrl.startsWith('http') &&
+        _apiService != null) {
+      try {
+        final uploader = ChatMediaUploader(_apiService!.media, _apiService);
+        remoteUrl = await uploader.uploadMedia(
+          localPath: remoteUrl,
+          roomId: roomId,
+          type: msg.type,
+          customFileName: msg.fileName,
+        );
+      } catch (e) {
+        debugPrint('[ChatProvider] Retry upload error: $e');
+      }
+    }
+
+    final isRemoteUrl =
+        remoteUrl.startsWith('http://') || remoteUrl.startsWith('https://');
+
+    final chatApi = _chatApi ?? _apiService?.chat;
+    if (chatApi != null) {
+      try {
+        final serverMsg = await chatApi.sendMessage(
+          roomId,
+          text: msg.content,
+          type: msg.type.value,
+          mediaUrl: isRemoteUrl ? remoteUrl : null,
+          audioDurationSec: msg.audioDurationSec,
+          waveformSamples: msg.waveformSamples,
+          replyToId: msg.replyToMessageId,
+        );
+
+        final sentMsg = serverMsg.copyWith(
+          id: msg.id,
+          status: MessageDeliveryStatus.sent,
+          isFromMe: true,
+          mediaUrl: (serverMsg.mediaUrl != null && serverMsg.mediaUrl!.isNotEmpty)
+              ? serverMsg.mediaUrl
+              : (remoteUrl.isNotEmpty ? remoteUrl : msg.mediaUrl),
+          audioDurationSec: serverMsg.audioDurationSec ?? msg.audioDurationSec,
+          waveformSamples: serverMsg.waveformSamples ?? msg.waveformSamples,
+          type: serverMsg.type != MessageType.text ? serverMsg.type : msg.type,
+        );
+
+        if (db != null) {
+          await db.chatDao.saveMessage(sentMsg);
+        }
+        _realtimeService?.broadcastMessage(sentMsg);
+
+        final finalMessages = state.activeRoomMessages.map((m) {
+          return m.id == messageId ? sentMsg : m;
+        }).toList();
+        state = state.copyWith(activeRoomMessages: finalMessages);
+      } catch (e) {
+        final failedMsg = msg.copyWith(status: MessageDeliveryStatus.failed);
+        if (db != null) {
+          try {
+            await db.chatDao.updateMessageStatus(
+              messageId,
+              MessageDeliveryStatus.failed,
+            );
+          } catch (_) {}
+        }
+        final finalMessages = state.activeRoomMessages.map((m) {
+          return m.id == messageId ? failedMsg : m;
+        }).toList();
+        state = state.copyWith(activeRoomMessages: finalMessages);
+      }
+    }
+  }
+
+  /// Deletes a specific message locally and from backend.
+  Future<void> deleteMessage(String messageId) async {
+    final currentMessages = state.activeRoomMessages;
+    final updatedMessages = currentMessages.where((m) => m.id != messageId).toList();
+    state = state.copyWith(activeRoomMessages: updatedMessages);
+
+    final db = _dbService;
+    if (db != null) {
+      try {
+        await db.chatDao.deleteMessage(messageId);
+      } catch (_) {}
+    }
+
+    final roomId = state.activeRoomId;
+    final chatApi = _chatApi ?? _apiService?.chat;
+    if (chatApi != null && roomId != null) {
+      try {
+        await chatApi.deleteMessage(roomId, messageId);
+      } catch (_) {}
+    }
+  }
+
+  /// Clears message history for the given room.
+  Future<void> clearRoomHistory(String roomId) async {
+    if (state.activeRoomId == roomId) {
+      state = state.copyWith(activeRoomMessages: const []);
+    }
+
+    final db = _dbService;
+    if (db != null) {
+      try {
+        await db.chatDao.clearRoomMessages(roomId);
+      } catch (_) {}
+    }
+
+    final chatApi = _chatApi ?? _apiService?.chat;
+    if (chatApi != null) {
+      try {
+        await chatApi.clearRoom(roomId);
+      } catch (_) {}
+    }
+  }
+
+  /// Deletes an entire room.
+  Future<void> deleteRoom(String roomId) async {
+    final updatedRooms = state.rooms.where((r) => r.id != roomId).toList();
+    final isDeletingActive = state.activeRoomId == roomId;
+    state = state.copyWith(
+      rooms: updatedRooms,
+      clearActiveRoomId: isDeletingActive,
+      activeRoomMessages: isDeletingActive ? const [] : state.activeRoomMessages,
+    );
+
+    final db = _dbService;
+    if (db != null) {
+      try {
+        await db.chatDao.deleteRoom(roomId);
+      } catch (_) {}
+    }
+
+    final chatApi = _chatApi ?? _apiService?.chat;
+    if (chatApi != null) {
+      try {
+        await chatApi.deleteRoom(roomId);
+      } catch (_) {}
+    }
+  }
+
+  /// Toggles notification mute status for a room.
+  void toggleMuteRoom(String roomId) {
+    final newMuted = Set<String>.from(state.mutedRoomIds);
+    if (newMuted.contains(roomId)) {
+      newMuted.remove(roomId);
+    } else {
+      newMuted.add(roomId);
+    }
+    state = state.copyWith(mutedRoomIds: newMuted);
+  }
+
+  /// Sets in-room search query.
+  void setRoomSearchQuery(String query) {
+    state = state.copyWith(searchQuery: query);
+  }
+
+  /// Toggles in-room search bar.
+  void toggleRoomSearch([bool? enabled]) {
+    final target = enabled ?? !state.isSearchingInRoom;
+    state = state.copyWith(
+      isSearchingInRoom: target,
+      searchQuery: target ? state.searchQuery : '',
+    );
+  }
+
+  /// Loads older messages for pagination when scrolling to top.
+  Future<void> loadOlderMessages(String roomId) async {
+    if (state.isLoadingOlder || !state.hasMoreOlderMessages) return;
+    state = state.copyWith(isLoadingOlder: true);
+
+    final current = state.activeRoomMessages;
+    final oldestMsg = current.isNotEmpty ? current.first : null;
+    final before = oldestMsg?.createdAt.toIso8601String();
+
+    final chatApi = _chatApi ?? _apiService?.chat;
+    final db = _dbService;
+    List<ChatMessage> older = [];
+
+    if (chatApi != null && before != null) {
+      try {
+        older = await chatApi.getMessages(roomId, limit: 30, before: before);
+      } catch (_) {}
+    }
+
+    if (older.isEmpty && db != null && before != null) {
+      try {
+        older = await db.chatDao.getMessages(roomId, limit: 30, before: before);
+      } catch (_) {}
+    }
+
+    if (older.isEmpty) {
+      state = state.copyWith(isLoadingOlder: false, hasMoreOlderMessages: false);
+      return;
+    }
+
+    if (db != null) {
+      try {
+        await db.chatDao.saveMessages(older);
+      } catch (_) {}
+    }
+
+    final existingIds = current.map((m) => m.id).toSet();
+    final uniqueOlder = older.where((m) => !existingIds.contains(m.id)).toList();
+
+    state = state.copyWith(
+      activeRoomMessages: [...uniqueOlder, ...current],
+      isLoadingOlder: false,
+      hasMoreOlderMessages: older.length >= 20,
+    );
   }
 
   /// Handles incoming real-time message

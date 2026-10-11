@@ -7,6 +7,8 @@ import 'package:jahat/models/chat/chat_message_model.dart';
 import 'package:jahat/models/chat/chat_room_model.dart';
 import 'package:jahat/provider/chat_provider.dart';
 import 'package:jahat/provider/user_provider.dart';
+import 'package:jahat/services/chat_realtime_service.dart';
+import 'package:jahat/utils/bidi.dart';
 import 'package:jahat/widgets/atoms/jahat_badge.dart';
 import 'package:jahat/widgets/mood/mood_scope.dart';
 import 'package:jahat/widgets/states/empty_state.dart';
@@ -95,6 +97,11 @@ class _ChatListPageState extends ConsumerState<ChatListPage>
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final allRooms = chatRooms;
+    final connState = ref.watch(chatConnectionStateProvider).valueOrNull;
+    final isOffline = connState != null &&
+        (connState == ChatConnectionState.disconnected ||
+            connState == ChatConnectionState.reconnecting ||
+            connState == ChatConnectionState.error);
 
     return MoodScope(
       mood: JahatMood.study,
@@ -109,6 +116,36 @@ class _ChatListPageState extends ConsumerState<ChatListPage>
                 : JahatColors.background,
             body: Column(
               children: [
+                // Realtime Connection Offline Banner
+                if (isOffline)
+                  Container(
+                    width: double.infinity,
+                    color: Colors.amber.shade800,
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: const [
+                        SizedBox(
+                          width: 12,
+                          height: 12,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        ),
+                        SizedBox(width: 8),
+                        Text(
+                          'در حال برقراری ارتباط با سرور پیام‌رسان...',
+                          style: TextStyle(
+                            fontFamily: 'IRANSans',
+                            fontSize: 11,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+
                 // Search Input
                 Padding(
                   padding: const EdgeInsets.symmetric(
@@ -412,20 +449,27 @@ class _ChatListPageState extends ConsumerState<ChatListPage>
                 final room = rooms[index];
                 final isTyping =
                     chatState.typingUsers[room.id]?.isNotEmpty ?? false;
-                return _buildRoomTile(room, isTyping, isDark);
+                return _buildRoomTile(room, isTyping, isDark, chatState);
               },
             ),
     );
   }
 
-  Widget _buildRoomTile(ChatRoom room, bool isTyping, bool isDark) {
+  Widget _buildRoomTile(
+    ChatRoom room,
+    bool isTyping,
+    bool isDark,
+    ChatState chatState,
+  ) {
     final lastMsg = room.lastMessage;
     final isFromMe = lastMsg?.isFromMe ?? false;
+    final isMuted = chatState.isRoomMuted(room.id);
 
     return Material(
       color: Colors.transparent,
       child: InkWell(
         onTap: () => context.push('/chat/${room.id}'),
+        onLongPress: () => _showRoomContextActions(room, isMuted),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           child: Row(
@@ -475,15 +519,29 @@ class _ChatListPageState extends ConsumerState<ChatListPage>
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Expanded(
-                          child: Text(
-                            room.title,
-                            style: const TextStyle(
-                              fontFamily: 'IRANSans',
-                              fontSize: 14.5,
-                              fontWeight: FontWeight.bold,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                          child: Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  room.title,
+                                  style: const TextStyle(
+                                    fontFamily: 'IRANSans',
+                                    fontSize: 14.5,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              if (isMuted) ...[
+                                const SizedBox(width: 4),
+                                const Icon(
+                                  Icons.notifications_off_rounded,
+                                  size: 13,
+                                  color: JahatColors.mutedForeground,
+                                ),
+                              ],
+                            ],
                           ),
                         ),
                         Text(
@@ -557,6 +615,80 @@ class _ChatListPageState extends ConsumerState<ChatListPage>
                     ),
                   ],
                 ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showRoomContextActions(ChatRoom room, bool isMuted) {
+    showModalBottomSheet(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.mark_chat_read_rounded),
+                title: const Text(
+                  'علامت‌گذاری به عنوان خوانده شده',
+                  style: TextStyle(fontFamily: 'IRANSans'),
+                ),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  ref.read(chatProvider.notifier).markRoomAsRead(room.id);
+                },
+              ),
+              ListTile(
+                leading: Icon(
+                  isMuted
+                      ? Icons.notifications_active_rounded
+                      : Icons.notifications_off_rounded,
+                  color: isMuted ? JahatColors.primary : Colors.grey,
+                ),
+                title: Text(
+                  isMuted ? 'فعال کردن اعلان‌ها' : 'بی‌صدا کردن اعلان‌ها',
+                  style: const TextStyle(fontFamily: 'IRANSans'),
+                ),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  ref.read(chatProvider.notifier).toggleMuteRoom(room.id);
+                },
+              ),
+              ListTile(
+                leading: const Icon(
+                  Icons.cleaning_services_rounded,
+                  color: Colors.orange,
+                ),
+                title: const Text(
+                  'پاک‌سازی تاریخچه پیام‌ها',
+                  style: TextStyle(fontFamily: 'IRANSans'),
+                ),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  ref.read(chatProvider.notifier).clearRoomHistory(room.id);
+                },
+              ),
+              ListTile(
+                leading: const Icon(
+                  Icons.delete_forever_rounded,
+                  color: Colors.red,
+                ),
+                title: const Text(
+                  'حذف گفتگو',
+                  style: TextStyle(
+                    fontFamily: 'IRANSans',
+                    color: Colors.red,
+                  ),
+                ),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  ref.read(chatProvider.notifier).deleteRoom(room.id);
+                },
               ),
             ],
           ),
@@ -645,6 +777,6 @@ class _ChatListPageState extends ConsumerState<ChatListPage>
   String _formatTime(DateTime dt) {
     final h = dt.hour.toString().padLeft(2, '0');
     final m = dt.minute.toString().padLeft(2, '0');
-    return '$h:$m';
+    return JahatBidi.wrapLatin('$h:$m');
   }
 }

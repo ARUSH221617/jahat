@@ -137,4 +137,34 @@ class ChatApi {
               ? Map<String, dynamic>.from(response)
               : <String, dynamic>{});
   }
+
+  /// Deletes a specific message in a chat room.
+  Future<bool> deleteMessage(String roomId, String messageId) async {
+    try {
+      await _client.delete('${ApiEndpoints.chatRoomMessages(roomId)}/$messageId');
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Deletes an entire chat room.
+  Future<bool> deleteRoom(String roomId) async {
+    try {
+      await _client.delete('${ApiEndpoints.chatRooms}/$roomId');
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Clears message history for a specific room.
+  Future<bool> clearRoom(String roomId) async {
+    try {
+      await _client.delete(ApiEndpoints.chatRoomMessages(roomId));
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
 }

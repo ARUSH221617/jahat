@@ -185,12 +185,25 @@ class ChatDao {
     await batch.commit(noResult: true);
   }
 
-  /// Retrieves messages for a specific room.
+  /// Retrieves messages for a specific room with optional cursor pagination.
   Future<List<ChatMessage>> getMessages(
     String roomId, {
     int limit = 50,
     int offset = 0,
+    String? before,
   }) async {
+    if (before != null && before.isNotEmpty) {
+      final rows = await _db.query(
+        messagesTable,
+        where: 'room_id = ? AND created_at < ?',
+        whereArgs: [roomId, before],
+        orderBy: 'created_at DESC',
+        limit: limit,
+      );
+      final list = rows.map((r) => _mapRowToMessage(r)).toList();
+      return list.reversed.toList();
+    }
+
     final rows = await _db.query(
       messagesTable,
       where: 'room_id = ?',
@@ -200,6 +213,57 @@ class ChatDao {
       offset: offset,
     );
     return rows.map((r) => _mapRowToMessage(r)).toList();
+  }
+
+  /// Deletes a specific message by its ID.
+  Future<void> deleteMessage(String messageId) async {
+    await _db.delete(
+      messagesTable,
+      where: 'id = ?',
+      whereArgs: [messageId],
+    );
+  }
+
+  /// Clears all messages inside a room.
+  Future<void> clearRoomMessages(String roomId) async {
+    await _db.delete(
+      messagesTable,
+      where: 'room_id = ?',
+      whereArgs: [roomId],
+    );
+    await _db.update(
+      roomsTable,
+      {'unread_count': 0},
+      where: 'id = ?',
+      whereArgs: [roomId],
+    );
+  }
+
+  /// Deletes an entire room and its associated messages.
+  Future<void> deleteRoom(String roomId) async {
+    await _db.delete(
+      messagesTable,
+      where: 'room_id = ?',
+      whereArgs: [roomId],
+    );
+    await _db.delete(
+      roomsTable,
+      where: 'id = ?',
+      whereArgs: [roomId],
+    );
+  }
+
+  /// Finds the oldest cached message in a room.
+  Future<ChatMessage?> getOldestMessage(String roomId) async {
+    final rows = await _db.query(
+      messagesTable,
+      where: 'room_id = ?',
+      whereArgs: [roomId],
+      orderBy: 'created_at ASC',
+      limit: 1,
+    );
+    if (rows.isEmpty) return null;
+    return _mapRowToMessage(rows.first);
   }
 
   /// Retrieves a single message by ID.

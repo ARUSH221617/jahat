@@ -12,8 +12,11 @@ import 'package:jahat/provider/chat_provider.dart';
 import 'package:jahat/provider/user_provider.dart';
 import 'package:jahat/services/api/chat_api.dart';
 import 'package:jahat/services/api/core_api_client.dart';
+import 'package:jahat/services/audio/chat_media_uploader.dart';
 import 'package:jahat/services/chat_realtime_service.dart';
 import 'package:jahat/services/database/chat_dao.dart';
+import 'package:jahat/widgets/chat/chat_markdown_body.dart';
+import 'package:jahat/widgets/chat/chat_room_info_sheet.dart';
 import 'package:jahat/widgets/chat/telegram_waveform_widget.dart';
 // ignore: depend_on_referenced_packages
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -817,6 +820,286 @@ void main() {
       expect(directRoom, isNotNull);
       expect(directRoom!.id, equals('room_direct_ok'));
       expect(directRoom.type, equals(ChatRoomType.direct));
+    });
+  });
+
+  group('Production Chat - ChatMediaUploader MIME Resolution', () {
+    test('resolves proper MIME types for images, voice, docs, and video', () {
+      expect(
+        ChatMediaUploader.resolveContentType('photo.png', MessageType.image),
+        equals('image/png'),
+      );
+      expect(
+        ChatMediaUploader.resolveContentType('pic.jpg', MessageType.image),
+        equals('image/jpeg'),
+      );
+      expect(
+        ChatMediaUploader.resolveContentType('voice.m4a', MessageType.voice),
+        equals('audio/m4a'),
+      );
+      expect(
+        ChatMediaUploader.resolveContentType('lesson.pdf', MessageType.document),
+        equals('application/pdf'),
+      );
+      expect(
+        ChatMediaUploader.resolveContentType('video.mp4', MessageType.video),
+        equals('video/mp4'),
+      );
+    });
+  });
+
+  group('Production Chat - ChatDao Deletion & Pagination', () {
+    late Database inMemoryDb;
+    late ChatDao dao;
+
+    setUp(() async {
+      inMemoryDb = await databaseFactoryFfi.openDatabase(inMemoryDatabasePath);
+      await ChatDao.createTables(inMemoryDb);
+      dao = ChatDao(inMemoryDb);
+    });
+
+    tearDown(() async {
+      await inMemoryDb.close();
+    });
+
+    test('deleteMessage, clearRoomMessages, and deleteRoom', () async {
+      final room = ChatRoom(
+        id: 'r_del_test',
+        title: 'اتاق آزمایشی',
+        type: ChatRoomType.direct,
+        updatedAt: DateTime.now(),
+      );
+      await dao.saveRoom(room);
+
+      final msg1 = ChatMessage(
+        id: 'm_1',
+        roomId: 'r_del_test',
+        senderId: 'u1',
+        senderName: 'کاربر ۱',
+        content: 'سلام',
+        createdAt: DateTime.now().subtract(const Duration(minutes: 5)),
+      );
+      final msg2 = ChatMessage(
+        id: 'm_2',
+        roomId: 'r_del_test',
+        senderId: 'u2',
+        senderName: 'کاربر ۲',
+        content: 'درود',
+        createdAt: DateTime.now(),
+      );
+      await dao.saveMessages([msg1, msg2]);
+
+      var msgs = await dao.getMessages('r_del_test');
+      expect(msgs.length, equals(2));
+
+      // Test delete single message
+      await dao.deleteMessage('m_1');
+      msgs = await dao.getMessages('r_del_test');
+      expect(msgs.length, equals(1));
+      expect(msgs.first.id, equals('m_2'));
+
+      // Test clear room messages
+      await dao.clearRoomMessages('r_del_test');
+      msgs = await dao.getMessages('r_del_test');
+      expect(msgs, isEmpty);
+
+      // Test delete room
+      await dao.deleteRoom('r_del_test');
+      final fetchedRoom = await dao.getRoom('r_del_test');
+      expect(fetchedRoom, isNull);
+    });
+
+    test('getOldestMessage and cursor-based pagination with before parameter', () async {
+      final t0 = DateTime(2026, 4, 1, 10, 0);
+      final t1 = DateTime(2026, 4, 1, 10, 5);
+      final t2 = DateTime(2026, 4, 1, 10, 10);
+
+      await dao.saveMessages([
+        ChatMessage(
+          id: 'p_1',
+          roomId: 'r_p',
+          senderId: 'u1',
+          senderName: 'الف',
+          content: 'اول',
+          createdAt: t0,
+        ),
+        ChatMessage(
+          id: 'p_2',
+          roomId: 'r_p',
+          senderId: 'u1',
+          senderName: 'ب',
+          content: 'دوم',
+          createdAt: t1,
+        ),
+        ChatMessage(
+          id: 'p_3',
+          roomId: 'r_p',
+          senderId: 'u1',
+          senderName: 'ج',
+          content: 'سوم',
+          createdAt: t2,
+        ),
+      ]);
+
+      final oldest = await dao.getOldestMessage('r_p');
+      expect(oldest?.id, equals('p_1'));
+
+      final olderThanT2 = await dao.getMessages(
+        'r_p',
+        before: t2.toIso8601String(),
+      );
+      expect(olderThanT2.length, equals(2));
+      expect(olderThanT2.map((m) => m.id), containsAllInOrder(['p_1', 'p_2']));
+    });
+  });
+
+  group('Production Chat - ChatApi Endpoints', () {
+    test('deleteMessage, deleteRoom, and clearRoom dispatch correct requests', () async {
+      final requests = <String>[];
+      final dio = Dio();
+      dio.httpClientAdapter = _CustomMockAdapter(
+        onFetch: (options) {
+          requests.add('${options.method} ${options.path}');
+          return '{"success": true}';
+        },
+      );
+
+      final client = CoreApiClient(customCoreDio: dio);
+      final api = ChatApi(client);
+
+      final delMsgOk = await api.deleteMessage('room_1', 'msg_1');
+      expect(delMsgOk, isTrue);
+      expect(requests, contains('DELETE /api/v1/chat/rooms/room_1/messages/msg_1'));
+
+      final delRoomOk = await api.deleteRoom('room_1');
+      expect(delRoomOk, isTrue);
+      expect(requests, contains('DELETE /api/v1/chat/rooms/room_1'));
+
+      final clearRoomOk = await api.clearRoom('room_1');
+      expect(clearRoomOk, isTrue);
+      expect(requests, contains('DELETE /api/v1/chat/rooms/room_1/messages'));
+    });
+  });
+
+  group('Production Chat - ChatProvider State & Actions', () {
+    test('muting room toggles muted state properly', () {
+      final container = ProviderContainer();
+      final notifier = container.read(chatProvider.notifier);
+
+      expect(notifier.state.isRoomMuted('room_abc'), isFalse);
+      notifier.toggleMuteRoom('room_abc');
+      expect(notifier.state.isRoomMuted('room_abc'), isTrue);
+      notifier.toggleMuteRoom('room_abc');
+      expect(notifier.state.isRoomMuted('room_abc'), isFalse);
+    });
+
+    test('in-room search query filters messages', () {
+      final container = ProviderContainer();
+      final notifier = container.read(chatProvider.notifier);
+
+      notifier.state = notifier.state.copyWith(
+        activeRoomId: 'room_s',
+        activeRoomMessages: [
+          ChatMessage(
+            id: 'm1',
+            roomId: 'room_s',
+            senderId: 'me',
+            senderName: 'من',
+            content: 'نرم‌افزار فتوشاپ',
+            createdAt: DateTime.now(),
+          ),
+          ChatMessage(
+            id: 'm2',
+            roomId: 'room_s',
+            senderId: 'teacher',
+            senderName: 'استاد',
+            content: 'تمرین فیزیک فصل ۳',
+            createdAt: DateTime.now(),
+          ),
+        ],
+      );
+
+      notifier.toggleRoomSearch(true);
+      notifier.setRoomSearchQuery('فتوشاپ');
+      expect(notifier.state.filteredActiveMessages.length, equals(1));
+      expect(notifier.state.filteredActiveMessages.first.id, equals('m1'));
+
+      notifier.setRoomSearchQuery('فیزیک');
+      expect(notifier.state.filteredActiveMessages.length, equals(1));
+      expect(notifier.state.filteredActiveMessages.first.id, equals('m2'));
+    });
+
+    test('ChatState.copyWith properly clears activeRoomId and error using clear flags', () {
+      const stateWithValues = ChatState(
+        activeRoomId: 'room_123',
+        error: 'یک خطا رخ داده است',
+      );
+
+      final clearedState = stateWithValues.copyWith(
+        clearActiveRoomId: true,
+        clearError: true,
+      );
+
+      expect(clearedState.activeRoomId, isNull);
+      expect(clearedState.error, isNull);
+    });
+  });
+
+  group('Production Chat - Widgets UI', () {
+    testWidgets('ChatMarkdownBody renders markdown and code highlights', (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: ChatMarkdownBody(
+              data: '### عنوان هوش مصنوعی\n```dart\nvoid main() {}\n```',
+              isDark: false,
+            ),
+          ),
+        ),
+      );
+
+      expect(find.textContaining('عنوان هوش مصنوعی'), findsOneWidget);
+      expect(find.textContaining('void main()'), findsOneWidget);
+      expect(find.text('کپی'), findsOneWidget);
+    });
+
+    testWidgets('ChatRoomInfoSheet renders room details and actions', (tester) async {
+      bool muteToggled = false;
+      bool cleared = false;
+      bool deleted = false;
+
+      final testRoom = ChatRoom(
+        id: 'r_sheet_test',
+        title: 'گروه برنامه‌نویسی پایتون',
+        type: ChatRoomType.group,
+        updatedAt: DateTime.now(),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ChatRoomInfoSheet(
+              room: testRoom,
+              isMuted: false,
+              onToggleMute: () => muteToggled = true,
+              onClearHistory: () => cleared = true,
+              onDeleteRoom: () => deleted = true,
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('گروه برنامه‌نویسی پایتون'), findsOneWidget);
+      expect(find.text('گروه کلاسی'), findsOneWidget);
+      expect(find.text('بی‌صدا کردن اعلان‌ها'), findsOneWidget);
+      expect(find.text('پاک‌سازی تاریخچه پیام‌ها'), findsOneWidget);
+      expect(find.text('حذف و ترک گفتگو'), findsOneWidget);
+
+      await tester.tap(find.text('پاک‌سازی تاریخچه پیام‌ها'));
+      expect(cleared, isTrue);
+
+      await tester.tap(find.text('حذف و ترک گفتگو'));
+      expect(deleted, isTrue);
     });
   });
 }
