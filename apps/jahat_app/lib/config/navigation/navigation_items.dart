@@ -50,6 +50,6 @@ const List<NavigationItem> bottomNavigationItems = [
     icon: Icons.person_rounded,
     routePath: '/profile',
     label: 'پروفایل',
-    childRoutes: ['/profile', '/settings'],
+    childRoutes: ['/profile', '/settings', '/setting/chat', '/settings/chat'],
   ),
 ];

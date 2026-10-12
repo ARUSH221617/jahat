@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:jahat/models/chat/chat_contact_model.dart';
 import 'package:jahat/models/chat/chat_message_model.dart';
 import 'package:jahat/models/chat/chat_room_model.dart';
 import 'package:sqflite/sqflite.dart';
@@ -12,6 +13,7 @@ class ChatDao {
   static const String roomsTable = 'chat_rooms';
   static const String messagesTable = 'chat_messages';
   static const String deletedRoomsTable = 'deleted_chat_rooms';
+  static const String contactsTable = 'user_contacts';
 
   static Future<void> createTables(Database db) async {
     await db.execute('''
@@ -57,6 +59,17 @@ class ChatDao {
     ''');
 
     await db.execute('''
+      CREATE TABLE IF NOT EXISTS $contactsTable (
+        mobile TEXT PRIMARY KEY,
+        user_id TEXT,
+        name TEXT NOT NULL,
+        device_name TEXT,
+        avatar_url TEXT,
+        updated_at TEXT NOT NULL
+      )
+    ''');
+
+    await db.execute('''
       CREATE INDEX IF NOT EXISTS idx_chat_messages_room_created
       ON $messagesTable (room_id, created_at DESC)
     ''');
@@ -69,6 +82,21 @@ class ChatDao {
       await db.execute(
         'ALTER TABLE $messagesTable ADD COLUMN file_size_bytes INTEGER',
       );
+    } catch (_) {}
+  }
+
+  Future<void> _ensureContactsTable() async {
+    try {
+      await _db.execute('''
+        CREATE TABLE IF NOT EXISTS $contactsTable (
+          mobile TEXT PRIMARY KEY,
+          user_id TEXT,
+          name TEXT NOT NULL,
+          device_name TEXT,
+          avatar_url TEXT,
+          updated_at TEXT NOT NULL
+        )
+      ''');
     } catch (_) {}
   }
 
@@ -442,6 +470,88 @@ class ChatDao {
       } catch (_) {}
     }
     return syncedCount;
+  }
+
+  /// Saves registered contacts for the user using mobile number as primary key.
+  Future<void> saveContacts(List<ChatContact> contacts) async {
+    await _ensureContactsTable();
+    final batch = _db.batch();
+    for (final c in contacts) {
+      if (!c.isRegistered) continue;
+      final normalized = ChatContact.normalizeMobile(c.mobile) ?? c.mobile.trim();
+      if (normalized.isEmpty) continue;
+      batch.insert(
+        contactsTable,
+        c.copyWith(mobile: normalized).toDbMap(),
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+    }
+    await batch.commit(noResult: true);
+  }
+
+  /// Saves a single registered contact using mobile number as primary key.
+  Future<void> saveContact(ChatContact contact) async {
+    if (!contact.isRegistered) return;
+    await _ensureContactsTable();
+    final normalized =
+        ChatContact.normalizeMobile(contact.mobile) ?? contact.mobile.trim();
+    if (normalized.isEmpty) return;
+    await _db.insert(
+      contactsTable,
+      contact.copyWith(mobile: normalized).toDbMap(),
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  /// Retrieves all saved registered contacts of the user ordered by name.
+  Future<List<ChatContact>> getContacts() async {
+    await _ensureContactsTable();
+    try {
+      final rows = await _db.query(contactsTable, orderBy: 'name ASC');
+      return rows.map((r) => ChatContact.fromDbMap(r)).toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  /// Retrieves a saved contact by mobile number (main identifier).
+  Future<ChatContact?> getContactByMobile(String mobile) async {
+    await _ensureContactsTable();
+    final normalized = ChatContact.normalizeMobile(mobile) ?? mobile.trim();
+    if (normalized.isEmpty) return null;
+    try {
+      final rows = await _db.query(
+        contactsTable,
+        where: 'mobile = ?',
+        whereArgs: [normalized],
+        limit: 1,
+      );
+      if (rows.isEmpty) return null;
+      return ChatContact.fromDbMap(rows.first);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Deletes a saved contact by mobile number.
+  Future<void> deleteContact(String mobile) async {
+    await _ensureContactsTable();
+    final normalized = ChatContact.normalizeMobile(mobile) ?? mobile.trim();
+    try {
+      await _db.delete(
+        contactsTable,
+        where: 'mobile = ?',
+        whereArgs: [normalized],
+      );
+    } catch (_) {}
+  }
+
+  /// Clears all saved contacts of the user.
+  Future<void> clearContacts() async {
+    await _ensureContactsTable();
+    try {
+      await _db.delete(contactsTable);
+    } catch (_) {}
   }
 
   ChatMessage _mapRowToMessage(Map<String, dynamic> r) {

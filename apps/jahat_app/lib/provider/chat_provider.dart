@@ -3,12 +3,15 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:jahat/core/app_notifier.dart';
+import 'package:jahat/models/chat/chat_contact_model.dart';
 import 'package:jahat/models/chat/chat_message_model.dart';
 import 'package:jahat/models/chat/chat_room_model.dart';
+import 'package:jahat/provider/chat_settings_provider.dart';
 import 'package:jahat/provider/user_provider.dart';
 import 'package:jahat/services/api.dart';
 import 'package:jahat/services/audio/chat_audio_player.dart';
 import 'package:jahat/services/audio/chat_media_uploader.dart';
+import 'package:jahat/services/chat/contacts_service.dart';
 import 'package:jahat/services/chat_realtime_service.dart';
 import 'package:jahat/services/database/chat_dao.dart';
 import 'package:jahat/services/database_service.dart';
@@ -84,6 +87,10 @@ class ChatState {
   final String searchQuery;
   final bool isSearchingInRoom;
   final Set<String> mutedRoomIds;
+  final List<ChatContact> contacts;
+  final bool isSyncingContacts;
+  final bool contactsPermissionGranted;
+  final bool contactsFirstOpenChecked;
 
   const ChatState({
     this.rooms = const [],
@@ -103,6 +110,10 @@ class ChatState {
     this.searchQuery = '',
     this.isSearchingInRoom = false,
     this.mutedRoomIds = const {},
+    this.contacts = const [],
+    this.isSyncingContacts = false,
+    this.contactsPermissionGranted = false,
+    this.contactsFirstOpenChecked = false,
   });
 
   String? get playingVoiceId => playingVoiceMessageId;
@@ -213,6 +224,10 @@ class ChatState {
     String? searchQuery,
     bool? isSearchingInRoom,
     Set<String>? mutedRoomIds,
+    List<ChatContact>? contacts,
+    bool? isSyncingContacts,
+    bool? contactsPermissionGranted,
+    bool? contactsFirstOpenChecked,
   }) {
     return ChatState(
       rooms: rooms ?? this.rooms,
@@ -241,6 +256,12 @@ class ChatState {
       searchQuery: searchQuery ?? this.searchQuery,
       isSearchingInRoom: isSearchingInRoom ?? this.isSearchingInRoom,
       mutedRoomIds: mutedRoomIds ?? this.mutedRoomIds,
+      contacts: contacts ?? this.contacts,
+      isSyncingContacts: isSyncingContacts ?? this.isSyncingContacts,
+      contactsPermissionGranted:
+          contactsPermissionGranted ?? this.contactsPermissionGranted,
+      contactsFirstOpenChecked:
+          contactsFirstOpenChecked ?? this.contactsFirstOpenChecked,
     );
   }
 }
@@ -250,6 +271,7 @@ class ChatNotifier extends AppNotifier<ChatState> {
   ChatApi? _chatApi;
   DatabaseService? _dbService;
   final ChatRealtimeService? _realtimeService;
+  ContactsService? _contactsService;
 
   StreamSubscription<ChatMessage>? _messageSub;
   StreamSubscription<ChatTypingEvent>? _typingSub;
@@ -262,6 +284,7 @@ class ChatNotifier extends AppNotifier<ChatState> {
     this._dbService,
     this._realtimeService,
     ChatApi? chatApi,
+    this._contactsService,
   ]) : _chatApi = chatApi ?? _apiService?.chat;
 
   @override
@@ -272,6 +295,7 @@ class ChatNotifier extends AppNotifier<ChatState> {
     } catch (_) {}
     _dbService ??= DatabaseService();
     _audioPlayer ??= ChatAudioPlayer();
+    _contactsService ??= ContactsService();
     _initRealtimeListeners();
     try {
       ref.onDispose(() {
@@ -1229,6 +1253,240 @@ class ChatNotifier extends AppNotifier<ChatState> {
     }
     return null;
   }
+
+  /// Loads saved registered contacts from local SQLite and merges with server if available.
+  Future<List<ChatContact>> loadContacts() async {
+    final dao = await _getChatDao();
+    List<ChatContact> localContacts = [];
+    if (dao != null) {
+      try {
+        localContacts = await dao.getContacts();
+        if (localContacts.isNotEmpty) {
+          state = state.copyWith(contacts: localContacts);
+        }
+      } catch (_) {}
+    }
+
+    final chatApi = _chatApi ?? _apiService?.chat;
+    if (chatApi != null) {
+      try {
+        final remoteContacts = await chatApi.getContacts();
+        if (remoteContacts.isNotEmpty) {
+          final mergedByMobile = <String, ChatContact>{};
+          for (final c in localContacts) {
+            mergedByMobile[c.mobile] = c;
+          }
+          for (final c in remoteContacts) {
+            if (c.isRegistered) {
+              mergedByMobile[c.mobile] = c;
+            }
+          }
+          final merged = mergedByMobile.values.toList()
+            ..sort((a, b) => a.name.compareTo(b.name));
+          state = state.copyWith(contacts: merged);
+          if (dao != null) {
+            await dao.saveContacts(merged);
+          }
+          return merged;
+        }
+      } catch (_) {}
+    }
+
+    return localContacts;
+  }
+
+  /// On first open of the chat page, asks the user for contacts permission.
+  /// If approved, reads device contacts, checks which ones are registered in the app,
+  /// and saves only the registered contacts using mobile number as main identifier.
+  Future<void> initContactsOnFirstOpen() async {
+    await loadContacts();
+
+    final settings = ref.read(chatSettingsProvider);
+    if (!settings.syncContactsEnabled) return;
+
+    final service = _contactsService ?? ContactsService();
+    _contactsService = service;
+
+    final alreadyAsked = await service.hasAskedFirstOpenPermission();
+    if (!alreadyAsked) {
+      await service.markFirstOpenPermissionAsked();
+      final granted = await service.requestPermission();
+      state = state.copyWith(
+        contactsPermissionGranted: granted,
+        contactsFirstOpenChecked: true,
+      );
+      if (granted) {
+        await syncContactsFromDevice(requestPermission: false);
+      }
+    } else {
+      final hasPerm = await service.hasPermission();
+      state = state.copyWith(
+        contactsPermissionGranted: hasPerm,
+        contactsFirstOpenChecked: true,
+      );
+      if (hasPerm && state.contacts.isEmpty) {
+        await syncContactsFromDevice(requestPermission: false);
+      }
+    }
+  }
+
+  /// Requests contacts permission (if needed), reads device contacts,
+  /// checks which ones are registered in the app, and saves only registered ones
+  /// using mobile number as main identifier.
+  Future<List<ChatContact>> syncContactsFromDevice({
+    bool requestPermission = true,
+  }) async {
+    final settings = ref.read(chatSettingsProvider);
+    if (!settings.syncContactsEnabled && !requestPermission) {
+      return state.contacts;
+    }
+
+    final service = _contactsService ?? ContactsService();
+    _contactsService = service;
+
+    state = state.copyWith(isSyncingContacts: true);
+
+    if (requestPermission) {
+      final granted = await service.requestPermission();
+      if (!granted) {
+        state = state.copyWith(
+          isSyncingContacts: false,
+          contactsPermissionGranted: false,
+        );
+        return state.contacts;
+      }
+      state = state.copyWith(contactsPermissionGranted: true);
+    }
+
+    try {
+      final deviceEntries = await service.getDeviceContacts();
+      return await checkAndSaveRegisteredContacts(deviceEntries);
+    } catch (e) {
+      debugPrint('[ChatProvider] syncContactsFromDevice error: $e');
+      state = state.copyWith(isSyncingContacts: false);
+      return state.contacts;
+    }
+  }
+
+  /// Checks which of the provided device contacts are registered in the app,
+  /// and saves only registered contacts for the user using mobile number as main identifier.
+  Future<List<ChatContact>> checkAndSaveRegisteredContacts(
+    List<DeviceContactEntry> deviceEntries,
+  ) async {
+    state = state.copyWith(isSyncingContacts: true);
+
+    // Deduplicate and normalize by mobile number (main identifier)
+    final Map<String, DeviceContactEntry> normalizedMap = {};
+    for (final entry in deviceEntries) {
+      final norm = ChatContact.normalizeMobile(entry.mobile);
+      if (norm != null) {
+        normalizedMap[norm] = DeviceContactEntry(
+          name: entry.name.trim(),
+          mobile: norm,
+        );
+      }
+    }
+
+    final uniqueEntries = normalizedMap.values.toList();
+    final chatApi = _chatApi ?? _apiService?.chat;
+    final dao = await _getChatDao();
+    final Map<String, ChatContact> registeredByMobile = {};
+
+    // Keep already saved contacts
+    if (dao != null) {
+      try {
+        final existing = await dao.getContacts();
+        for (final c in existing) {
+          registeredByMobile[c.mobile] = c;
+        }
+      } catch (_) {}
+    }
+    for (final c in state.contacts) {
+      registeredByMobile[c.mobile] = c;
+    }
+
+    if (chatApi != null && uniqueEntries.isNotEmpty) {
+      bool syncedViaBatch = false;
+      try {
+        final batchResult = await chatApi.syncContacts(
+          uniqueEntries.map((e) => e.toMap()).toList(),
+        );
+        syncedViaBatch = true;
+        for (final c in batchResult) {
+          final norm = ChatContact.normalizeMobile(c.mobile);
+          if (norm != null && c.isRegistered) {
+            final devEntry = normalizedMap[norm];
+            registeredByMobile[norm] = c.copyWith(
+              mobile: norm,
+              deviceName: c.deviceName ?? devEntry?.name,
+            );
+          }
+        }
+      } catch (_) {}
+
+      // Fallback to individual phone lookup ONLY if batch request completely failed (network/endpoint error)
+      if (!syncedViaBatch) {
+        for (final entry in uniqueEntries) {
+          try {
+            final userMap = await chatApi.lookupUserByPhone(entry.mobile);
+            if (userMap != null) {
+              final mobile =
+                  ChatContact.normalizeMobile(
+                    (userMap['mobile'] ?? entry.mobile).toString(),
+                  ) ??
+                  entry.mobile;
+              final appName = (userMap['name'] ?? '').toString().trim();
+              final displayName = appName.isNotEmpty
+                  ? appName
+                  : (entry.name.isNotEmpty ? entry.name : 'کاربر جهت');
+              registeredByMobile[mobile] = ChatContact(
+                mobile: mobile,
+                userId: userMap['id']?.toString(),
+                name: displayName,
+                deviceName: entry.name.isNotEmpty ? entry.name : null,
+                avatarUrl:
+                    (userMap['avatarUrl'] ?? userMap['avatar'])?.toString(),
+                isRegistered: true,
+                updatedAt: DateTime.now(),
+              );
+            }
+          } catch (_) {}
+        }
+      }
+    }
+
+    final savedList = registeredByMobile.values.toList()
+      ..sort((a, b) => a.name.compareTo(b.name));
+
+    if (dao != null && savedList.isNotEmpty) {
+      try {
+        await dao.saveContacts(savedList);
+      } catch (_) {}
+    }
+
+    state = state.copyWith(
+      contacts: savedList,
+      isSyncingContacts: false,
+    );
+    return savedList;
+  }
+
+  /// Clears all saved contacts locally and resets on server.
+  Future<void> clearSyncedContacts() async {
+    final dao = await _getChatDao();
+    if (dao != null) {
+      try {
+        await dao.clearContacts();
+      } catch (_) {}
+    }
+    final chatApi = _chatApi ?? _apiService?.chat;
+    if (chatApi != null) {
+      try {
+        await chatApi.clearContacts();
+      } catch (_) {}
+    }
+    state = state.copyWith(contacts: const []);
+  }
 }
 
 final chatProvider = NotifierProvider<ChatNotifier, ChatState>(() {
@@ -1237,6 +1495,10 @@ final chatProvider = NotifierProvider<ChatNotifier, ChatState>(() {
 
 final chatListProvider = Provider<List<ChatRoom>>((ref) {
   return ref.watch(chatProvider.select((s) => s.rooms));
+});
+
+final chatContactsProvider = Provider<List<ChatContact>>((ref) {
+  return ref.watch(chatProvider.select((s) => s.contacts));
 });
 
 final chatMessagesProvider = Provider.family<List<ChatMessage>, String>((

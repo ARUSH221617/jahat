@@ -243,34 +243,57 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     return Template(
       pageTitle: 'تنظیمات',
       showBackButton: true,
-      child: Center(
-        child: Column(
-          children: [
-            const SizedBox(height: 16),
-            GestureDetector(
-              onTap: _isUploadingAvatar ? null : uploadAvatar,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  Container(
-                    width: 106,
-                    height: 106,
-                    padding: const EdgeInsets.all(3),
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: Theme.of(context).colorScheme.primary,
-                        width: 2.5,
+      child: SingleChildScrollView(
+        child: Center(
+          child: Column(
+            children: [
+              const SizedBox(height: 16),
+              GestureDetector(
+                onTap: _isUploadingAvatar ? null : uploadAvatar,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    Container(
+                      width: 106,
+                      height: 106,
+                      padding: const EdgeInsets.all(3),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: Theme.of(context).colorScheme.primary,
+                          width: 2.5,
+                        ),
                       ),
-                    ),
-                    child: ClipOval(
-                      child: imageProvider != null
-                          ? Image(
-                              image: imageProvider,
-                              width: 100,
-                              height: 100,
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, _, _) => CircleAvatar(
+                      child: ClipOval(
+                        child: imageProvider != null
+                            ? Image(
+                                image: imageProvider,
+                                width: 100,
+                                height: 100,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, _, _) => CircleAvatar(
+                                  radius: 50,
+                                  backgroundColor: Theme.of(context)
+                                      .colorScheme
+                                      .primary
+                                      .withAlpha(26),
+                                  child: Text(
+                                    userName.isNotEmpty
+                                        ? userName[0].toUpperCase()
+                                        : 'U',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .displaySmall!
+                                        .copyWith(
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .primary,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                  ),
+                                ),
+                              )
+                            : CircleAvatar(
                                 radius: 50,
                                 backgroundColor: Theme.of(context)
                                     .colorScheme
@@ -291,181 +314,183 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                                       ),
                                 ),
                               ),
-                            )
-                          : CircleAvatar(
-                              radius: 50,
-                              backgroundColor: Theme.of(context)
-                                  .colorScheme
-                                  .primary
-                                  .withAlpha(26),
-                              child: Text(
-                                userName.isNotEmpty
-                                    ? userName[0].toUpperCase()
-                                    : 'U',
-                                style: Theme.of(context).textTheme.displaySmall!
-                                    .copyWith(
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .primary,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                              ),
-                            ),
-                    ),
-                  ),
-                  if (_isUploadingAvatar)
-                    Container(
-                      width: 106,
-                      height: 106,
-                      decoration: const BoxDecoration(
-                        color: Colors.black54,
-                        shape: BoxShape.circle,
                       ),
-                      child: const Center(
-                        child: SizedBox(
-                          width: 32,
-                          height: 32,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 3,
+                    ),
+                    if (_isUploadingAvatar)
+                      Container(
+                        width: 106,
+                        height: 106,
+                        decoration: const BoxDecoration(
+                          color: Colors.black54,
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Center(
+                          child: SizedBox(
+                            width: 32,
+                            height: 32,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 3,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ),
+                    if (!_isUploadingAvatar)
+                      Positioned(
+                        bottom: 2,
+                        right: 2,
+                        child: Container(
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(
+                            color: Theme.of(context).colorScheme.primary,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: Theme.of(context).scaffoldBackgroundColor,
+                              width: 2,
+                            ),
+                          ),
+                          child: const Icon(
+                            Icons.camera_alt_rounded,
+                            size: 16,
                             color: Colors.white,
                           ),
                         ),
                       ),
-                    ),
-                  if (!_isUploadingAvatar)
-                    Positioned(
-                      bottom: 2,
-                      right: 2,
-                      child: Container(
-                        padding: const EdgeInsets.all(6),
-                        decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.primary,
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: Theme.of(context).scaffoldBackgroundColor,
-                            width: 2,
-                          ),
-                        ),
-                        child: const Icon(
-                          Icons.camera_alt_rounded,
-                          size: 16,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'تصویر پروفایل (فرمت‌های رایج تصویر)',
-              style: TextStyle(
-                fontFamily: 'IRANYekan',
-                fontSize: 12,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: 12),
-            FilledButton.icon(
-              onPressed: _isUploadingAvatar ? null : uploadAvatar,
-              icon: _isUploadingAvatar
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
-                      ),
-                    )
-                  : const Icon(Icons.camera_alt_rounded, size: 18),
-              label: Text(
-                _isUploadingAvatar ? 'در حال آپلود...' : 'تغییر تصویر',
-                style: const TextStyle(fontFamily: 'IRANYekan'),
-              ),
-              style: FilledButton.styleFrom(
-                backgroundColor: Theme.of(context).colorScheme.primary,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 20,
-                  vertical: 10,
+                  ],
                 ),
               ),
-            ),
-            const SizedBox(height: 16),
-            const Divider(),
-            const SizedBox(height: 16),
-            ListTile(
-              title: const Text('حالت تاریک'),
-              trailing: Switch(
-                value: themeMode == ThemeMode.dark,
-                onChanged: (value) {
-                  ref.read(themeProvider.notifier).toggleTheme(value);
-                },
+              const SizedBox(height: 8),
+              Text(
+                'تصویر پروفایل (فرمت‌های رایج تصویر)',
+                style: TextStyle(
+                  fontFamily: 'IRANYekan',
+                  fontSize: 12,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
               ),
-            ),
-            if (!kIsWeb && !Platform.isWindows) ...[
+              const SizedBox(height: 12),
+              FilledButton.icon(
+                onPressed: _isUploadingAvatar ? null : uploadAvatar,
+                icon: _isUploadingAvatar
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Icon(Icons.camera_alt_rounded, size: 18),
+                label: Text(
+                  _isUploadingAvatar ? 'در حال آپلود...' : 'تغییر تصویر',
+                  style: const TextStyle(fontFamily: 'IRANYekan'),
+                ),
+                style: FilledButton.styleFrom(
+                  backgroundColor: Theme.of(context).colorScheme.primary,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 10,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              const Divider(),
+              const SizedBox(height: 16),
+              ListTile(
+                title: const Text('حالت تاریک'),
+                trailing: Switch(
+                  value: themeMode == ThemeMode.dark,
+                  onChanged: (value) {
+                    ref.read(themeProvider.notifier).toggleTheme(value);
+                  },
+                ),
+              ),
+              if (!kIsWeb && !Platform.isWindows) ...[
+                const Divider(),
+                ListTile(
+                  leading: Icon(
+                    Icons.mic_rounded,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                  title: const Text(
+                    'فرمان صوتی «جهت بیدار»',
+                    style: TextStyle(
+                      fontFamily: 'IRANYekan',
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  subtitle: const Text(
+                    'شنیدن فرمان و بیدار شدن پت همراه در پس‌زمینه',
+                    style: TextStyle(fontFamily: 'IRANYekan', fontSize: 12),
+                  ),
+                  trailing: Switch(
+                    value: wakeWordState.isEnabled,
+                    onChanged: (value) async {
+                      await ref.read(wakeWordProvider.notifier).setEnabled(value);
+                    },
+                  ),
+                ),
+              ],
               const Divider(),
               ListTile(
                 leading: Icon(
-                  Icons.mic_rounded,
+                  Icons.chat_bubble_outline_rounded,
                   color: Theme.of(context).colorScheme.primary,
                 ),
                 title: const Text(
-                  'فرمان صوتی «جهت بیدار»',
+                  'تنظیمات گفتگو',
                   style: TextStyle(
                     fontFamily: 'IRANYekan',
                     fontWeight: FontWeight.bold,
                   ),
                 ),
                 subtitle: const Text(
-                  'شنیدن فرمان و بیدار شدن پت همراه در پس‌زمینه',
+                  'مدیریت حریم خصوصی، وضعیت آنلاین، مخاطبین و اعلان‌های چت',
                   style: TextStyle(fontFamily: 'IRANYekan', fontSize: 12),
                 ),
-                trailing: Switch(
-                  value: wakeWordState.isEnabled,
-                  onChanged: (value) async {
-                    await ref.read(wakeWordProvider.notifier).setEnabled(value);
-                  },
+                trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 16),
+                onTap: () => context.push('/setting/chat'),
+              ),
+              const Divider(),
+              ListTile(
+                leading: Icon(
+                  Icons.download_for_offline_rounded,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+                title: const Text(
+                  'مدیریت دانلودها و پخش آفلاین',
+                  style: TextStyle(
+                    fontFamily: 'IRANYekan',
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                subtitle: const Text(
+                  'مشاهده ویدیوهای ذخیره‌شده و فضای مصرفی دستگاه',
+                  style: TextStyle(fontFamily: 'IRANYekan', fontSize: 12),
+                ),
+                trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 16),
+                onTap: () => context.push('/downloads'),
+              ),
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                onPressed: () {
+                  DefaultCacheManager().emptyCache();
+                  CacheService().clearForUser(user?.id);
+                  AppNotifier.showToastFancy(
+                    context,
+                    message: 'حافظه پنهان پاک شد',
+                    type: NoticeType.success,
+                  );
+                },
+                icon: const Icon(Icons.delete_outline),
+                label: const Text('پاک کردن حافظه پنهان'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: Theme.of(context).colorScheme.error,
                 ),
               ),
+              const SizedBox(height: 24),
             ],
-            const Divider(),
-            ListTile(
-              leading: Icon(
-                Icons.download_for_offline_rounded,
-                color: Theme.of(context).colorScheme.primary,
-              ),
-              title: const Text(
-                'مدیریت دانلودها و پخش آفلاین',
-                style: TextStyle(
-                  fontFamily: 'IRANYekan',
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              subtitle: const Text(
-                'مشاهده ویدیوهای ذخیره‌شده و فضای مصرفی دستگاه',
-                style: TextStyle(fontFamily: 'IRANYekan', fontSize: 12),
-              ),
-              trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 16),
-              onTap: () => context.push('/downloads'),
-            ),
-            const SizedBox(height: 16),
-            FilledButton.icon(
-              onPressed: () {
-                DefaultCacheManager().emptyCache();
-                CacheService().clearForUser(user?.id);
-                AppNotifier.showToastFancy(
-                  context,
-                  message: 'حافظه پنهان پاک شد',
-                  type: NoticeType.success,
-                );
-              },
-              icon: const Icon(Icons.delete_outline),
-              label: const Text('پاک کردن حافظه پنهان'),
-              style: FilledButton.styleFrom(
-                backgroundColor: Theme.of(context).colorScheme.error,
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );

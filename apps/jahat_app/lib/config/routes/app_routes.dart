@@ -6,6 +6,7 @@ import 'package:jahat/pages/agent/voice_chat.dart';
 import 'package:jahat/pages/ai/remedial_dashboard_page.dart';
 import 'package:jahat/pages/chat/chat_list_page.dart';
 import 'package:jahat/pages/chat/chat_room_page.dart';
+import 'package:jahat/pages/chat/chat_settings_page.dart';
 import 'package:jahat/pages/dashboard.dart';
 import 'package:jahat/pages/exam/boss_battle_screen.dart';
 import 'package:jahat/pages/exam/exam_page.dart';
@@ -376,6 +377,16 @@ List<GoRoute> get routes => [
     path: '/settings',
     name: 'settings',
     pageBuilder: (context, state) => _buildPage(const SettingsPage()),
+  ),
+  GoRoute(
+    path: '/setting/chat',
+    name: 'setting-chat',
+    pageBuilder: (context, state) => _buildPage(const ChatSettingsPage()),
+  ),
+  GoRoute(
+    path: '/settings/chat',
+    name: 'settings-chat',
+    pageBuilder: (context, state) => _buildPage(const ChatSettingsPage()),
   ),
   GoRoute(
     path: '/downloads',

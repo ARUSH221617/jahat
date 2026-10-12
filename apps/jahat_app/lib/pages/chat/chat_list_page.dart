@@ -5,9 +5,11 @@ import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:jahat/config/theme/app_colors.dart';
 import 'package:jahat/config/theme/jahat_mood.dart';
+import 'package:jahat/models/chat/chat_contact_model.dart';
 import 'package:jahat/models/chat/chat_message_model.dart';
 import 'package:jahat/models/chat/chat_room_model.dart';
 import 'package:jahat/provider/chat_provider.dart';
+import 'package:jahat/provider/theme_provider.dart';
 import 'package:jahat/provider/user_provider.dart';
 import 'package:jahat/services/chat_realtime_service.dart';
 import 'package:jahat/utils/bidi.dart';
@@ -64,6 +66,7 @@ class _ChatListPageState extends ConsumerState<ChatListPage>
 
     Future.microtask(() {
       ref.read(chatProvider.notifier).loadRooms();
+      ref.read(chatProvider.notifier).initContactsOnFirstOpen();
     });
   }
 
@@ -156,7 +159,7 @@ class _ChatListPageState extends ConsumerState<ChatListPage>
                     ),
                   ),
 
-                // Search Input with Refresh Button
+                // Search Input with Three-Dot Menu
                 Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 16,
@@ -182,14 +185,7 @@ class _ChatListPageState extends ConsumerState<ChatListPage>
                         ),
                       ),
                       const SizedBox(width: 8),
-                      IconButton(
-                        icon: const Icon(Icons.refresh_rounded),
-                        tooltip: 'به‌روزرسانی گفتگوها',
-                        color: JahatColors.primary,
-                        onPressed: () {
-                          ref.read(chatProvider.notifier).loadRooms();
-                        },
-                      ),
+                      _buildThreeDotMenu(context, isAdmin, isDark),
                     ],
                   ),
                 ),
@@ -248,11 +244,439 @@ class _ChatListPageState extends ConsumerState<ChatListPage>
     );
   }
 
-  void _showNewChatDialog({required bool isAdmin}) {
+  Widget _buildThreeDotMenu(BuildContext context, bool isAdmin, bool isDark) {
+    return PopupMenuButton<String>(
+      key: const Key('chat_three_dot_menu'),
+      icon: const Icon(Icons.more_vert_rounded),
+      tooltip: 'منوی گفتگو',
+      color: isDark ? JahatColors.cardDark : Colors.white,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      onSelected: (value) {
+        switch (value) {
+          case 'new_group':
+            if (isAdmin) {
+              _showNewChatDialog(
+                isAdmin: isAdmin,
+                initialType: ChatRoomType.group,
+              );
+            }
+            break;
+          case 'new_channel':
+            if (isAdmin) {
+              _showNewChatDialog(
+                isAdmin: isAdmin,
+                initialType: ChatRoomType.channel,
+              );
+            }
+            break;
+          case 'contacts':
+            _showContactsSheet();
+            break;
+          case 'chat_settings':
+            context.push('/setting/chat');
+            break;
+          case 'night_mode':
+            final isCurrentlyDark = ref.read(themeProvider) == ThemeMode.dark;
+            ref.read(themeProvider.notifier).toggleTheme(!isCurrentlyDark);
+            break;
+        }
+      },
+      itemBuilder: (ctx) => [
+        PopupMenuItem<String>(
+          key: const Key('chat_menu_new_group'),
+          value: 'new_group',
+          enabled: isAdmin,
+          child: Row(
+            children: [
+              Icon(
+                Icons.group_add_rounded,
+                size: 20,
+                color: isAdmin
+                    ? JahatColors.primary
+                    : JahatColors.mutedForeground,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text(
+                      'گروه جدید',
+                      style: TextStyle(fontFamily: 'IRANYekan', fontSize: 13.5),
+                    ),
+                    if (!isAdmin)
+                      const Text(
+                        'محدود برای کاربران عادی',
+                        style: TextStyle(
+                          fontFamily: 'IRANYekan',
+                          fontSize: 10.5,
+                          color: JahatColors.mutedForeground,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (isAdmin)
+          const PopupMenuItem<String>(
+            key: Key('chat_menu_new_channel'),
+            value: 'new_channel',
+            child: Row(
+              children: [
+                Icon(
+                  Icons.campaign_rounded,
+                  size: 20,
+                  color: JahatColors.primary,
+                ),
+                SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'کانال جدید',
+                    style: TextStyle(fontFamily: 'IRANYekan', fontSize: 13.5),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        const PopupMenuItem<String>(
+          key: Key('chat_menu_contacts'),
+          value: 'contacts',
+          child: Row(
+            children: [
+              Icon(
+                Icons.contacts_rounded,
+                size: 20,
+                color: JahatColors.primary,
+              ),
+              SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  'مخاطبین',
+                  style: TextStyle(fontFamily: 'IRANYekan', fontSize: 13.5),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const PopupMenuItem<String>(
+          key: Key('chat_menu_settings'),
+          value: 'chat_settings',
+          child: Row(
+            children: [
+              Icon(
+                Icons.settings_rounded,
+                size: 20,
+                color: JahatColors.primary,
+              ),
+              SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  'تنظیمات گفتگو',
+                  style: TextStyle(fontFamily: 'IRANYekan', fontSize: 13.5),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const PopupMenuDivider(),
+        PopupMenuItem<String>(
+          key: const Key('chat_menu_night_mode'),
+          value: 'night_mode',
+          child: Consumer(
+            builder: (context, menuRef, _) {
+              final themeMode = menuRef.watch(themeProvider);
+              final isDarkMode = themeMode == ThemeMode.dark;
+              return Row(
+                children: [
+                  Icon(
+                    isDarkMode
+                        ? Icons.dark_mode_rounded
+                        : Icons.light_mode_rounded,
+                    size: 20,
+                    color: JahatColors.primary,
+                  ),
+                  const SizedBox(width: 12),
+                  const Expanded(
+                    child: Text(
+                      'حالت تاریک',
+                      style: TextStyle(fontFamily: 'IRANYekan', fontSize: 13.5),
+                    ),
+                  ),
+                  Switch(
+                    value: isDarkMode,
+                    onChanged: (value) {
+                      menuRef.read(themeProvider.notifier).toggleTheme(value);
+                    },
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  void _showContactsSheet() {
+    final searchCtrl = TextEditingController();
+    String contactQuery = '';
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetCtx) {
+        return StatefulBuilder(
+          builder: (sheetCtx, setSheetState) {
+            return Consumer(
+              builder: (ctx, sheetRef, _) {
+                final chatState = sheetRef.watch(chatProvider);
+                final isDark = Theme.of(ctx).brightness == Brightness.dark;
+                final List<ChatContact> allContacts = chatState.contacts;
+                final filteredContacts = contactQuery.isEmpty
+                    ? allContacts
+                    : allContacts.where((c) {
+                        final q = contactQuery.toLowerCase();
+                        return c.displayName.toLowerCase().contains(q) ||
+                            c.mobile.contains(q) ||
+                            (c.deviceName?.toLowerCase().contains(q) ?? false);
+                      }).toList();
+
+                return Directionality(
+                  textDirection: TextDirection.rtl,
+                  child: Material(
+                    color: isDark ? JahatColors.cardDark : Colors.white,
+                    borderRadius: const BorderRadius.vertical(
+                      top: Radius.circular(20),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: Container(
+                      constraints: BoxConstraints(
+                        maxHeight: MediaQuery.of(ctx).size.height * 0.78,
+                      ),
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Center(
+                            child: Container(
+                              width: 40,
+                              height: 4,
+                              decoration: BoxDecoration(
+                                color: JahatColors.mutedForeground.withValues(
+                                  alpha: 0.4,
+                                ),
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          Row(
+                            children: [
+                              const Icon(
+                                Icons.contacts_rounded,
+                                color: JahatColors.primary,
+                              ),
+                              const SizedBox(width: 8),
+                              const Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'مخاطبین',
+                                      style: TextStyle(
+                                        fontFamily: 'IRANYekan',
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                    Text(
+                                      'مخاطبین عضو در جهت (بر اساس شماره موبایل)',
+                                      style: TextStyle(
+                                        fontFamily: 'IRANYekan',
+                                        fontSize: 11,
+                                        color: JahatColors.mutedForeground,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              TextButton.icon(
+                                onPressed: chatState.isSyncingContacts
+                                    ? null
+                                    : () async {
+                                        await sheetRef
+                                            .read(chatProvider.notifier)
+                                            .syncContactsFromDevice(
+                                              requestPermission: true,
+                                            );
+                                      },
+                                icon: chatState.isSyncingContacts
+                                    ? const SizedBox(
+                                        width: 14,
+                                        height: 14,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                        ),
+                                      )
+                                    : const Icon(Icons.sync_rounded, size: 18),
+                                label: Text(
+                                  chatState.isSyncingContacts
+                                      ? 'در حال بررسی...'
+                                      : 'همگام‌سازی',
+                                  style: const TextStyle(
+                                    fontFamily: 'IRANYekan',
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          TextField(
+                            controller: searchCtrl,
+                            onChanged: (val) {
+                              setSheetState(() {
+                                contactQuery = val.trim();
+                              });
+                            },
+                            decoration: InputDecoration(
+                              hintText: 'جستجوی نام یا شماره موبایل...',
+                              prefixIcon: const Icon(Icons.search_rounded),
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 8,
+                              ),
+                              filled: true,
+                              fillColor: isDark
+                                  ? JahatColors.backgroundDark
+                                  : JahatColors.background,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          Flexible(
+                            child: filteredContacts.isEmpty
+                                ? Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 32,
+                                    ),
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          Icons.person_search_rounded,
+                                          size: 48,
+                                          color: JahatColors.mutedForeground
+                                              .withValues(alpha: 0.6),
+                                        ),
+                                        const SizedBox(height: 12),
+                                        Text(
+                                          allContacts.isEmpty
+                                              ? 'هنوز مخاطب عضو در جهت یافت نشده است'
+                                              : 'مخاطبی با این مشخصات یافت نشد',
+                                          style: const TextStyle(
+                                            fontFamily: 'IRANYekan',
+                                            fontSize: 13,
+                                            color: JahatColors.mutedForeground,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  )
+                                : ListView.separated(
+                                    shrinkWrap: true,
+                                    itemCount: filteredContacts.length,
+                                    separatorBuilder: (_, _) =>
+                                        const Divider(height: 1),
+                                    itemBuilder: (ctx, idx) {
+                                      final contact = filteredContacts[idx];
+                                      return ListTile(
+                                        leading: CircleAvatar(
+                                          backgroundColor: JahatColors.primary
+                                              .withValues(alpha: 0.15),
+                                          child: Text(
+                                            contact.displayName.isNotEmpty
+                                                ? contact.displayName[0]
+                                                : 'م',
+                                            style: const TextStyle(
+                                              fontFamily: 'IRANYekan',
+                                              fontWeight: FontWeight.bold,
+                                              color: JahatColors.primary,
+                                            ),
+                                          ),
+                                        ),
+                                        title: Text(
+                                          contact.displayName,
+                                          style: const TextStyle(
+                                            fontFamily: 'IRANYekan',
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 13.5,
+                                          ),
+                                        ),
+                                        subtitle: Text(
+                                          contact.mobile,
+                                          textDirection: TextDirection.ltr,
+                                          textAlign: TextAlign.right,
+                                          style: const TextStyle(
+                                            fontFamily: 'IRANSans',
+                                            fontSize: 12,
+                                            color: JahatColors.mutedForeground,
+                                          ),
+                                        ),
+                                        trailing: const Icon(
+                                          Icons.chat_bubble_outline_rounded,
+                                          size: 18,
+                                          color: JahatColors.primary,
+                                        ),
+                                        onTap: () async {
+                                          Navigator.pop(sheetCtx);
+                                          final room = await ref
+                                              .read(chatProvider.notifier)
+                                              .createRoom(
+                                                title: contact.displayName,
+                                                type: ChatRoomType.direct.name
+                                                    .toUpperCase(),
+                                                subtitle: contact.mobile,
+                                                avatarUrl: contact.avatarUrl,
+                                                targetMobile: contact.mobile,
+                                                targetUserId: contact.userId,
+                                              );
+                                          if (room != null && mounted) {
+                                            ref
+                                                .read(chatProvider.notifier)
+                                                .selectRoom(room.id);
+                                            context.push('/chat/${room.id}');
+                                          }
+                                        },
+                                      );
+                                    },
+                                  ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              },
+            );
+          },
+        );
+      },
+    );
+  }
+
+  void _showNewChatDialog({
+    required bool isAdmin,
+    ChatRoomType initialType = ChatRoomType.direct,
+  }) {
     final titleController = TextEditingController();
     final subtitleController = TextEditingController();
     final phoneController = TextEditingController();
-    ChatRoomType selectedType = ChatRoomType.direct;
+    ChatRoomType selectedType = isAdmin ? initialType : ChatRoomType.direct;
     bool isSearchingUser = false;
     String? searchError;
     Map<String, dynamic>? foundUser;

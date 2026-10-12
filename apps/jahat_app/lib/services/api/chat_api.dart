@@ -1,3 +1,4 @@
+import 'package:jahat/models/chat/chat_contact_model.dart';
 import 'package:jahat/models/chat/chat_message_model.dart';
 import 'package:jahat/models/chat/chat_room_model.dart';
 
@@ -75,6 +76,59 @@ class ChatApi {
     } catch (_) {
       return null;
     }
+  }
+
+  /// Syncs a list of device contacts with the backend and returns only those
+  /// registered in the app, keyed by mobile number.
+  Future<List<ChatContact>> syncContacts(
+    List<Map<String, String>> contacts,
+  ) async {
+    final response = await _client.post(
+      ApiEndpoints.chatContactsSync,
+      data: {'contacts': contacts},
+    );
+    List items = [];
+    if (response is Map && response['contacts'] is List) {
+      items = response['contacts'];
+    } else if (response is Map && response['data'] is List) {
+      items = response['data'];
+    } else if (response is List) {
+      items = response;
+    }
+    return items
+        .map(
+          (e) => e is ChatContact
+              ? e
+              : ChatContact.fromJson(Map<String, dynamic>.from(e as Map)),
+        )
+        .toList();
+  }
+
+  /// Retrieves the user's saved registered contacts from the server.
+  Future<List<ChatContact>> getContacts() async {
+    final response = await _client.get(ApiEndpoints.chatContacts);
+    List items = [];
+    if (response is Map && response['contacts'] is List) {
+      items = response['contacts'];
+    } else if (response is Map && response['data'] is List) {
+      items = response['data'];
+    } else if (response is List) {
+      items = response;
+    }
+    return items
+        .map(
+          (e) => e is ChatContact
+              ? e
+              : ChatContact.fromJson(Map<String, dynamic>.from(e as Map)),
+        )
+        .toList();
+  }
+
+  /// Deletes the user's saved registered contacts from the server.
+  Future<void> clearContacts() async {
+    try {
+      await _client.delete(ApiEndpoints.chatContacts);
+    } catch (_) {}
   }
 
   /// Gets chronological message history for a specific chat room.

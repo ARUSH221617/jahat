@@ -166,6 +166,8 @@ class ApiEndpoints {
   static String chatMessageRead(String messageId) =>
       '$corePrefix/chat/messages/$messageId/read';
   static const String chatUserLookup = '$corePrefix/chat/users/lookup';
+  static const String chatContacts = '$corePrefix/chat/contacts';
+  static const String chatContactsSync = '$corePrefix/chat/contacts/sync';
 
   // ----------------------------------------------------
   // GAMIFICATION & PET COMPANION
