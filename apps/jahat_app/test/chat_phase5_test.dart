@@ -6,9 +6,12 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:jahat/models/chat/chat_message_model.dart';
 import 'package:jahat/models/chat/chat_room_model.dart';
 import 'package:jahat/models/user.dart';
+import 'package:jahat/pages/chat/chat_list_page.dart';
+import 'package:jahat/pages/chat/chat_room_page.dart';
 import 'package:jahat/provider/chat_provider.dart';
 import 'package:jahat/provider/user_provider.dart';
 import 'package:jahat/services/api/chat_api.dart';
@@ -16,6 +19,7 @@ import 'package:jahat/services/api/core_api_client.dart';
 import 'package:jahat/services/audio/chat_media_uploader.dart';
 import 'package:jahat/services/chat_realtime_service.dart';
 import 'package:jahat/services/database/chat_dao.dart';
+import 'package:jahat/widgets/atoms/jahat_skeleton.dart';
 import 'package:jahat/widgets/chat/chat_markdown_body.dart';
 import 'package:jahat/widgets/chat/chat_room_info_sheet.dart';
 import 'package:jahat/widgets/chat/telegram_waveform_widget.dart';
@@ -1313,7 +1317,176 @@ void main() {
         expect(sentBody['targetUserId'], equals('user_target_99'));
       },
     );
+
+    testWidgets(
+      'ChatListPage renders distinct loading state with skeletons while loading and empty state after load completes',
+      (tester) async {
+        final loadRoomsCompleter = Completer<void>();
+        final notifier = _ControlledChatNotifier(
+          loadRoomsCompleter: loadRoomsCompleter,
+        );
+
+        final router = GoRouter(
+          routes: [
+            GoRoute(
+              path: '/',
+              builder: (_, _) => const ChatListPage(),
+            ),
+          ],
+        );
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              chatProvider.overrideWith(() => notifier),
+              userProviderNotifier.overrideWith(_MockRegularUserProvider.new),
+              chatConnectionStateProvider.overrideWith(
+                (_) => Stream.value(ChatConnectionState.connected),
+              ),
+            ],
+            child: MaterialApp.router(routerConfig: router),
+          ),
+        );
+
+        // Allow initState microtask (loadRooms) to start
+        await tester.pump();
+
+        // While loading and rooms are empty: loading state is visible, empty state is NOT visible
+        expect(
+          find.byKey(const Key('chat_rooms_loading_state')),
+          findsWidgets,
+        );
+        expect(find.text('در حال بارگذاری گفتگوها...'), findsWidgets);
+        expect(find.byType(JahatSkeleton), findsWidgets);
+        expect(find.text('گفتگویی در این بخش یافت نشد'), findsNothing);
+
+        // Complete loading with empty rooms
+        loadRoomsCompleter.complete();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+
+        // After loading finishes with 0 rooms: empty state is visible, loading state is gone
+        expect(find.byKey(const Key('chat_rooms_loading_state')), findsNothing);
+        expect(find.text('در حال بارگذاری گفتگوها...'), findsNothing);
+        expect(find.text('گفتگویی در این بخش یافت نشد'), findsWidgets);
+      },
+    );
+
+    testWidgets(
+      'ChatRoomPage renders loading state while messages load even if loadRooms finishes first, then renders empty state',
+      (tester) async {
+        final loadRoomsCompleter = Completer<void>();
+        final loadMessagesCompleter = Completer<void>();
+        final notifier = _ControlledChatNotifier(
+          loadRoomsCompleter: loadRoomsCompleter,
+          loadMessagesCompleter: loadMessagesCompleter,
+        );
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              chatProvider.overrideWith(() => notifier),
+              userProviderNotifier.overrideWith(_MockRegularUserProvider.new),
+              chatConnectionStateProvider.overrideWith(
+                (_) => Stream.value(ChatConnectionState.connected),
+              ),
+            ],
+            child: const MaterialApp(
+              home: ChatRoomPage(roomId: 'room_test_loading'),
+            ),
+          ),
+        );
+
+        // Allow initState microtask (loadRooms + selectRoom) to start
+        await tester.pump();
+
+        // loadRooms finishes first while loadMessages is still in flight
+        loadRoomsCompleter.complete();
+        await tester.pump();
+
+        // Message list must STILL show loading state, NOT empty state
+        expect(
+          find.byKey(const Key('chat_messages_loading_state')),
+          findsOneWidget,
+        );
+        expect(find.text('در حال بارگذاری پیام‌ها...'), findsOneWidget);
+        expect(
+          find.text('هنوز پیامی در این گفتگو ارسال نشده است.'),
+          findsNothing,
+        );
+
+        // Now complete message loading with empty messages
+        loadMessagesCompleter.complete();
+        await tester.pump();
+
+        expect(
+          find.byKey(const Key('chat_messages_loading_state')),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const Key('chat_messages_empty_state')),
+          findsOneWidget,
+        );
+        expect(
+          find.text('هنوز پیامی در این گفتگو ارسال نشده است.'),
+          findsOneWidget,
+        );
+      },
+    );
   });
+}
+
+class _ControlledChatNotifier extends ChatNotifier {
+  final Completer<void>? loadRoomsCompleter;
+  final Completer<void>? loadMessagesCompleter;
+
+  _ControlledChatNotifier({
+    this.loadRoomsCompleter,
+    this.loadMessagesCompleter,
+  }) : super(null, null, null, null);
+
+  @override
+  ChatState build() => const ChatState();
+
+  @override
+  Future<void> initContactsOnFirstOpen() async {}
+
+  @override
+  Future<void> loadRooms() async {
+    state = state.copyWith(
+      isLoading: true,
+      isRoomsLoading: true,
+      clearError: true,
+    );
+    if (loadRoomsCompleter != null) {
+      await loadRoomsCompleter!.future;
+    }
+    state = state.copyWith(
+      rooms: const [],
+      isRoomsLoading: false,
+      isLoading: state.isMessagesLoading,
+    );
+  }
+
+  @override
+  Future<void> loadMessages(String roomId) async {
+    final isSwitchingRoom = state.activeRoomId != roomId;
+    state = state.copyWith(
+      isLoading: true,
+      isMessagesLoading: true,
+      activeRoomId: roomId,
+      activeRoomMessages: isSwitchingRoom ? const [] : null,
+      clearError: true,
+    );
+    if (loadMessagesCompleter != null) {
+      await loadMessagesCompleter!.future;
+    }
+    state = state.copyWith(
+      activeRoomMessages: const [],
+      isMessagesLoading: false,
+      isLoading: state.isRoomsLoading,
+    );
+  }
 }
 
 class _MockRegularUserProvider extends UserProvider {

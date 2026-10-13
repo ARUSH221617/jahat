@@ -14,6 +14,7 @@ import 'package:jahat/provider/user_provider.dart';
 import 'package:jahat/services/chat_realtime_service.dart';
 import 'package:jahat/utils/bidi.dart';
 import 'package:jahat/widgets/atoms/jahat_badge.dart';
+import 'package:jahat/widgets/atoms/jahat_skeleton.dart';
 import 'package:jahat/widgets/mood/mood_scope.dart';
 import 'package:jahat/widgets/states/empty_state.dart';
 import 'package:jahat/widgets/template.dart';
@@ -559,7 +560,36 @@ class _ChatListPageState extends ConsumerState<ChatListPage>
                           ),
                           const SizedBox(height: 12),
                           Flexible(
-                            child: filteredContacts.isEmpty
+                            child: chatState.isSyncingContacts &&
+                                    filteredContacts.isEmpty
+                                ? const Padding(
+                                    padding: EdgeInsets.symmetric(
+                                      vertical: 32,
+                                    ),
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        SizedBox(
+                                          width: 28,
+                                          height: 28,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2.5,
+                                            color: JahatColors.primary,
+                                          ),
+                                        ),
+                                        SizedBox(height: 12),
+                                        Text(
+                                          'در حال بارگذاری مخاطبین...',
+                                          style: TextStyle(
+                                            fontFamily: 'IRANYekan',
+                                            fontSize: 13,
+                                            color: JahatColors.mutedForeground,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  )
+                                : filteredContacts.isEmpty
                                 ? Padding(
                                     padding: const EdgeInsets.symmetric(
                                       vertical: 32,
@@ -1059,13 +1089,20 @@ class _ChatListPageState extends ConsumerState<ChatListPage>
     ChatState chatState,
     bool isDark,
   ) {
+    final isLoading =
+        chatState.isRoomsLoading ||
+        (chatState.isLoading && !chatState.isMessagesLoading);
+
     return ScrollConfiguration(
       behavior: ChatScrollBehavior(),
       child: RefreshIndicator(
         triggerMode: RefreshIndicatorTriggerMode.anywhere,
         onRefresh: () => ref.read(chatProvider.notifier).loadRooms(),
-        child: rooms.isEmpty
+        child: isLoading && rooms.isEmpty
+            ? _buildRoomsLoadingState(isDark)
+            : rooms.isEmpty
             ? ListView(
+                key: const Key('chat_rooms_empty_state'),
                 physics: const AlwaysScrollableScrollPhysics(
                   parent: BouncingScrollPhysics(),
                 ),
@@ -1097,6 +1134,90 @@ class _ChatListPageState extends ConsumerState<ChatListPage>
                 },
               ),
       ),
+    );
+  }
+
+  Widget _buildRoomsLoadingState(bool isDark) {
+    return ListView(
+      key: const Key('chat_rooms_loading_state'),
+      physics: const AlwaysScrollableScrollPhysics(
+        parent: BouncingScrollPhysics(),
+      ),
+      padding: const EdgeInsets.only(top: 8, bottom: 100),
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: JahatColors.primary,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Text(
+                'در حال بارگذاری گفتگوها...',
+                style: TextStyle(
+                  fontFamily: 'IRANSans',
+                  fontSize: 12,
+                  color: isDark
+                      ? JahatColors.mutedForegroundDark
+                      : JahatColors.mutedForeground,
+                ),
+              ),
+            ],
+          ),
+        ),
+        for (int i = 0; i < 6; i++) ...[
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: Row(
+              children: [
+                const JahatSkeleton.circle(size: 52),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          JahatSkeleton(
+                            width: i.isEven ? 130 : 100,
+                            height: 14,
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          JahatSkeleton(
+                            width: 36,
+                            height: 11,
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      JahatSkeleton(
+                        width: i.isEven ? 200 : 160,
+                        height: 12,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (i < 5)
+            Divider(
+              color: isDark ? JahatColors.borderDark : JahatColors.border,
+              height: 1,
+              indent: 74,
+            ),
+        ],
+      ],
     );
   }
 

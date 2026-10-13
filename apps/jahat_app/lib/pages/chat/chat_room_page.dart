@@ -447,10 +447,40 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
 
                     // Messages List
                     Expanded(
-                      child: chatState.isLoading && displayMessages.isEmpty
-                          ? const Center(child: CircularProgressIndicator())
+                      child: (chatState.isMessagesLoading ||
+                                  (chatState.isLoading &&
+                                      !chatState.isRoomsLoading)) &&
+                              displayMessages.isEmpty
+                          ? Center(
+                              key: const Key('chat_messages_loading_state'),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const SizedBox(
+                                    width: 28,
+                                    height: 28,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2.5,
+                                      color: JahatColors.primary,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 12),
+                                  Text(
+                                    'در حال بارگذاری پیام‌ها...',
+                                    style: TextStyle(
+                                      fontFamily: 'IRANSans',
+                                      fontSize: 13,
+                                      color: isDark
+                                          ? JahatColors.mutedForegroundDark
+                                          : JahatColors.mutedForeground,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            )
                           : displayMessages.isEmpty
                           ? Center(
+                              key: const Key('chat_messages_empty_state'),
                               child: Text(
                                 chatState.isSearchingInRoom
                                     ? 'پیامی مطابق جستجو یافت نشد.'

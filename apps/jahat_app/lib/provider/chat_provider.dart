@@ -75,6 +75,8 @@ class ChatState {
   final List<ChatMessage> activeRoomMessages;
   final ChatCategory selectedCategory;
   final bool isLoading;
+  final bool isRoomsLoading;
+  final bool isMessagesLoading;
   final bool isLoadingOlder;
   final bool hasMoreOlderMessages;
   final String? error;
@@ -98,6 +100,8 @@ class ChatState {
     this.activeRoomMessages = const [],
     this.selectedCategory = ChatCategory.all,
     this.isLoading = false,
+    this.isRoomsLoading = false,
+    this.isMessagesLoading = false,
     this.isLoadingOlder = false,
     this.hasMoreOlderMessages = true,
     this.error,
@@ -208,6 +212,8 @@ class ChatState {
     List<ChatMessage>? activeRoomMessages,
     ChatCategory? selectedCategory,
     bool? isLoading,
+    bool? isRoomsLoading,
+    bool? isMessagesLoading,
     bool? isLoadingOlder,
     bool? hasMoreOlderMessages,
     String? error,
@@ -237,6 +243,8 @@ class ChatState {
       activeRoomMessages: activeRoomMessages ?? this.activeRoomMessages,
       selectedCategory: selectedCategory ?? this.selectedCategory,
       isLoading: isLoading ?? this.isLoading,
+      isRoomsLoading: isRoomsLoading ?? this.isRoomsLoading,
+      isMessagesLoading: isMessagesLoading ?? this.isMessagesLoading,
       isLoadingOlder: isLoadingOlder ?? this.isLoadingOlder,
       hasMoreOlderMessages: hasMoreOlderMessages ?? this.hasMoreOlderMessages,
       error: clearError ? null : (error ?? this.error),
@@ -457,7 +465,11 @@ class ChatNotifier extends AppNotifier<ChatState> {
 
   /// Loads chat rooms from API first, caching in DAO, falling back to local SQLite.
   Future<void> loadRooms() async {
-    state = state.copyWith(isLoading: true, clearError: true);
+    state = state.copyWith(
+      isLoading: true,
+      isRoomsLoading: true,
+      clearError: true,
+    );
     final chatApi = _chatApi ?? _apiService?.chat;
     final dao = await _getChatDao();
     final deletedIds = dao != null ? await dao.getDeletedRoomIds() : <String>{};
@@ -469,7 +481,11 @@ class ChatNotifier extends AppNotifier<ChatState> {
             .where((r) => !deletedIds.contains(r.id))
             .toList();
         final sorted = sortRoomsByRecent(nonDeleted);
-        state = state.copyWith(rooms: sorted, isLoading: false);
+        state = state.copyWith(
+          rooms: sorted,
+          isRoomsLoading: false,
+          isLoading: state.isMessagesLoading,
+        );
         if (dao != null) {
           await dao.saveRooms(sorted);
         }
@@ -488,7 +504,8 @@ class ChatNotifier extends AppNotifier<ChatState> {
               .toList();
           state = state.copyWith(
             rooms: sortRoomsByRecent(nonDeleted),
-            isLoading: false,
+            isRoomsLoading: false,
+            isLoading: state.isMessagesLoading,
           );
           return;
         }
@@ -497,7 +514,11 @@ class ChatNotifier extends AppNotifier<ChatState> {
       }
     }
 
-    state = state.copyWith(rooms: const [], isLoading: false);
+    state = state.copyWith(
+      rooms: const [],
+      isRoomsLoading: false,
+      isLoading: state.isMessagesLoading,
+    );
   }
 
   /// Selects active chat room and loads its messages.
@@ -508,9 +529,12 @@ class ChatNotifier extends AppNotifier<ChatState> {
 
   /// Loads messages for room: tries API first, caches to DAO, falls back to DAO.
   Future<void> loadMessages(String roomId) async {
+    final isDifferentRoom = state.activeRoomId != roomId;
     state = state.copyWith(
       activeRoomId: roomId,
+      activeRoomMessages: isDifferentRoom ? const [] : state.activeRoomMessages,
       isLoading: true,
+      isMessagesLoading: true,
       clearError: true,
     );
     _realtimeService?.subscribeToRoom(roomId);
@@ -550,7 +574,8 @@ class ChatNotifier extends AppNotifier<ChatState> {
 
         state = state.copyWith(
           activeRoomMessages: enrichedMessages,
-          isLoading: false,
+          isMessagesLoading: false,
+          isLoading: state.isRoomsLoading,
         );
         if (db != null) {
           await db.chatDao.saveMessages(enrichedMessages);
@@ -591,7 +616,8 @@ class ChatNotifier extends AppNotifier<ChatState> {
 
         state = state.copyWith(
           activeRoomMessages: enrichedCache,
-          isLoading: false,
+          isMessagesLoading: false,
+          isLoading: state.isRoomsLoading,
         );
         await db.chatDao.markRoomMessagesAsRead(roomId);
         _resetRoomUnread(roomId);
@@ -601,7 +627,11 @@ class ChatNotifier extends AppNotifier<ChatState> {
       }
     }
 
-    state = state.copyWith(activeRoomMessages: const [], isLoading: false);
+    state = state.copyWith(
+      activeRoomMessages: const [],
+      isMessagesLoading: false,
+      isLoading: state.isRoomsLoading,
+    );
     _resetRoomUnread(roomId);
   }
 
