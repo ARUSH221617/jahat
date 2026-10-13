@@ -4,6 +4,8 @@ import {
   DeleteObjectCommand,
   ListObjectsV2Command,
   GetObjectCommand,
+  HeadBucketCommand,
+  CreateBucketCommand,
   CreateMultipartUploadCommand,
   UploadPartCommand,
   CompleteMultipartUploadCommand,
@@ -14,6 +16,60 @@ import {
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { randomUUID } from 'crypto';
 import { getSettings } from '@/lib/settings';
+
+const verifiedBuckets = new Set<string>();
+
+export async function ensureBucketExists(client: S3Client, bucketName: string): Promise<void> {
+  if (!bucketName || verifiedBuckets.has(bucketName)) return;
+  if (typeof HeadBucketCommand !== 'function' || typeof CreateBucketCommand !== 'function') {
+    return;
+  }
+
+  try {
+    await client.send(new HeadBucketCommand({ Bucket: bucketName }));
+    verifiedBuckets.add(bucketName);
+  } catch (err: any) {
+    const status = err?.$metadata?.httpStatusCode;
+    const code = err?.name || err?.Code;
+    if (status === 404 || code === 'NotFound' || code === 'NoSuchBucket') {
+      try {
+        await client.send(new CreateBucketCommand({ Bucket: bucketName }));
+        verifiedBuckets.add(bucketName);
+      } catch (createErr: any) {
+        const createCode = createErr?.name || createErr?.Code;
+        if (createCode === 'BucketAlreadyOwnedByYou' || createCode === 'BucketAlreadyExists') {
+          verifiedBuckets.add(bucketName);
+        } else {
+          console.warn(`Failed to auto-create S3 bucket "${bucketName}":`, createErr);
+        }
+      }
+    }
+  }
+}
+
+export function resolveClientS3Endpoint(
+  endpoint?: string,
+  clientHost?: string | null
+): string | undefined {
+  if (!endpoint || !clientHost) return endpoint;
+  try {
+    const parsedEndpoint = new URL(endpoint);
+    const localHosts = new Set(['localhost', '127.0.0.1', '0.0.0.0', 'minio']);
+    if (!localHosts.has(parsedEndpoint.hostname.toLowerCase())) {
+      return endpoint;
+    }
+
+    const hostHeader = clientHost.split(',')[0].trim();
+    const requestHostname = hostHeader.replace(/:\d+$/, '');
+    if (requestHostname) {
+      parsedEndpoint.hostname = requestHostname;
+      return parsedEndpoint.toString().replace(/\/$/, '');
+    }
+  } catch {
+    // Fallback to original endpoint if URL parsing fails
+  }
+  return endpoint;
+}
 
 export interface S3Config {
   endpoint?: string;
@@ -267,14 +323,23 @@ export async function s3GetPresignedUploadUrl(
   filename: string,
   contentType: string,
   userPrefix?: string,
-  expiresIn: number = 900
+  expiresIn: number = 900,
+  clientHost?: string | null
 ): Promise<{ uploadUrl: string; fileUrl: string; pathname: string }> {
   let key = generateS3Key(filename);
   if (userPrefix) {
     key = `${userPrefix}/${key}`;
   }
 
-  const { client, bucketName } = await getS3Client();
+  const cfg = await getS3Config();
+  const { client, bucketName } = await getS3Client(cfg);
+  await ensureBucketExists(client, bucketName);
+
+  const clientEndpoint = resolveClientS3Endpoint(cfg.endpoint, clientHost);
+  const signingClient =
+    clientEndpoint !== cfg.endpoint
+      ? (await getS3Client({ ...cfg, endpoint: clientEndpoint })).client
+      : client;
 
   const command = new PutObjectCommand({
     Bucket: bucketName,
@@ -282,7 +347,7 @@ export async function s3GetPresignedUploadUrl(
     ContentType: contentType,
   });
 
-  const uploadUrl = await getSignedUrl(client, command, { expiresIn });
+  const uploadUrl = await getSignedUrl(signingClient, command, { expiresIn });
   const fileUrl = getPublicUrl(key);
 
   return {
@@ -302,6 +367,7 @@ export async function s3CreateMultipartUpload(
 ): Promise<{ uploadId: string; key: string }> {
   const key = `${prefix}/${generateS3Key(filename)}`;
   const { client, bucketName } = await getS3Client();
+  await ensureBucketExists(client, bucketName);
 
   const command = new CreateMultipartUploadCommand({
     Bucket: bucketName,
@@ -323,9 +389,15 @@ export async function s3GetPresignedPartUrl(
   key: string,
   uploadId: string,
   partNumber: number,
-  expiresIn: number = 3600
+  expiresIn: number = 3600,
+  clientHost?: string | null
 ): Promise<string> {
-  const { client, bucketName } = await getS3Client();
+  const cfg = await getS3Config();
+  const clientEndpoint = resolveClientS3Endpoint(cfg.endpoint, clientHost);
+  const { client, bucketName } = await getS3Client({
+    ...cfg,
+    endpoint: clientEndpoint,
+  });
 
   const command = new UploadPartCommand({
     Bucket: bucketName,

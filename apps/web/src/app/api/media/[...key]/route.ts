@@ -81,7 +81,14 @@ export async function GET(
           "https";
         const currentOrigin = `${proto}://${host}`;
 
-        const rewrittenText = rewriteHlsManifestKeyUris(text, currentOrigin);
+        let rewrittenText = rewriteHlsManifestKeyUris(text, currentOrigin);
+        if (s3Response.LastModified instanceof Date) {
+          const ver = s3Response.LastModified.getTime();
+          rewrittenText = rewrittenText.replace(
+            /^([^#\s][^\r\n]*?\.(?:ts|m3u8))(\r?)$/gm,
+            `$1?v=${ver}$2`
+          );
+        }
         const rewrittenBuffer = Buffer.from(rewrittenText, "utf-8");
         responseHeaders.set("Content-Type", "application/vnd.apple.mpegurl");
         responseHeaders.set("Content-Length", rewrittenBuffer.length.toString());

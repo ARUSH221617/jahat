@@ -459,7 +459,7 @@ export async function executeTranscodePipeline(
   const cleanS3Key = getKeyFromUrl(rawS3Key);
   const baseDir = getTranscodeBaseDir();
   fs.mkdirSync(baseDir, { recursive: true });
-  const tempDir = path.join(baseDir, `jahat-transcode-${assetId}`);
+  const tempDir = path.join(baseDir, `jahat-transcode-${assetId}-${process.pid}`);
   fs.mkdirSync(tempDir, { recursive: true });
 
   const updateProgress = async (pct: number) => {
@@ -540,7 +540,13 @@ export async function executeTranscodePipeline(
       }
     }
 
-    const aesKey = generateAes128Key();
+    const existingMediaKey = await prisma.mediaKey.findUnique({
+      where: { assetId },
+    });
+    const aesKey =
+      existingMediaKey?.rawKeyHex && existingMediaKey.rawKeyHex.length === 32
+        ? Buffer.from(existingMediaKey.rawKeyHex, "hex")
+        : generateAes128Key();
     const keyHex = aesKey.toString("hex");
     const keyFilePath = path.join(tempDir, "enc.key");
     fs.writeFileSync(keyFilePath, aesKey);
@@ -716,6 +722,17 @@ export async function executeTranscodePipeline(
     }
 
     await uploadDirectoryToS3Concurrent(s3Client, bucketName, hlsOutDir, destinationPrefix, 10);
+
+    await prisma.mediaKey.upsert({
+      where: { assetId },
+      update: { rawKeyHex: keyHex },
+      create: { assetId, rawKeyHex: keyHex },
+    });
+    try {
+      await redisClient.set(`media:aes-key:${assetId}`, keyHex, "EX", 86400);
+    } catch (e) {
+      // Ignore Redis cache error
+    }
 
     const masterS3Key = `${destinationPrefix}/master.m3u8`;
     const masterHlsUrl = getPublicUrl(masterS3Key);

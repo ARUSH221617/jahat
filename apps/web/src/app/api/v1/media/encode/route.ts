@@ -3,6 +3,7 @@ import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import {
   enqueueVideoTranscoding,
+  getVideoTranscodeQueue,
   processVideoTranscodingDirectly,
 } from "@/lib/services/video-transcoder";
 
@@ -73,24 +74,37 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    // Start background processing immediately
-    processVideoTranscodingDirectly({
-      assetId: asset.id,
-      rawS3Key: asset.rawS3Key,
-      resolutions: resolutions || ["360p", "480p", "720p", "1080p"],
-    }).catch((directErr) => {
-      console.error(`Background transcoding failed for asset ${asset.id}:`, directErr);
-    });
-
-    // Also attempt enqueue in BullMQ for resiliency
+    // Prefer dedicated BullMQ transcoder-worker (or GitHub Actions) when available;
+    // fall back to direct in-process transcoding only when no worker is connected.
+    // Running both simultaneously causes a race condition where two FFmpeg processes
+    // generate different AES-128 keys and overwrite each other's HLS segments in S3.
+    let handledByQueue = false;
     try {
-      await enqueueVideoTranscoding({
+      const queue = getVideoTranscodeQueue();
+      const workers = await queue.getWorkers();
+      if (
+        workers.length > 0 ||
+        process.env.TRANSCODER_BACKEND === "github-actions"
+      ) {
+        await enqueueVideoTranscoding({
+          assetId: asset.id,
+          rawS3Key: asset.rawS3Key,
+          resolutions: resolutions || ["360p", "480p", "720p", "1080p"],
+        });
+        handledByQueue = true;
+      }
+    } catch (e) {
+      // Ignore BullMQ error and fall back to direct processing
+    }
+
+    if (!handledByQueue) {
+      processVideoTranscodingDirectly({
         assetId: asset.id,
         rawS3Key: asset.rawS3Key,
         resolutions: resolutions || ["360p", "480p", "720p", "1080p"],
+      }).catch((directErr) => {
+        console.error(`Background transcoding failed for asset ${asset.id}:`, directErr);
       });
-    } catch (e) {
-      // Ignore BullMQ error
     }
 
     return NextResponse.json({

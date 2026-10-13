@@ -344,7 +344,7 @@ export async function executeTranscodePipeline(
   const cleanS3Key = getKeyFromUrl(rawS3Key);
   const baseDir = getTranscodeBaseDir();
   fs.mkdirSync(baseDir, { recursive: true });
-  const tempDir = path.join(baseDir, `jahat-transcode-${assetId}`);
+  const tempDir = path.join(baseDir, `jahat-transcode-${assetId}-${process.pid}`);
   fs.mkdirSync(tempDir, { recursive: true });
 
   const updateProgress = async (pct: number) => {
@@ -394,8 +394,14 @@ export async function executeTranscodePipeline(
     // 3. Probe video metadata
     const probe = await probeVideo(rawLocalPath);
 
-    // 4. Generate 16-byte AES-128 Encryption Key & Key Info file
-    const aesKey = generateAes128Key();
+    // 4. Obtain or Generate 16-byte AES-128 Encryption Key & Key Info file
+    const existingMediaKey = await db.mediaKey.findUnique({
+      where: { assetId },
+    });
+    const aesKey =
+      existingMediaKey?.rawKeyHex && existingMediaKey.rawKeyHex.length === 32
+        ? Buffer.from(existingMediaKey.rawKeyHex, "hex")
+        : generateAes128Key();
     const keyHex = aesKey.toString("hex");
     const keyFilePath = path.join(tempDir, "enc.key");
     fs.writeFileSync(keyFilePath, aesKey);
@@ -570,6 +576,19 @@ export async function executeTranscodePipeline(
 
     // Recursively upload HLS Directory concurrently
     await uploadDirectoryToS3Concurrent(s3Client, bucketName, hlsOutDir, destinationPrefix, 10);
+
+    // Ensure DB and Redis key match the uploaded segments
+    await db.mediaKey.upsert({
+      where: { assetId },
+      update: { rawKeyHex: keyHex },
+      create: { assetId, rawKeyHex: keyHex },
+    });
+    try {
+      const { redis } = await import("@/lib/redis");
+      await redis.set(`media:aes-key:${assetId}`, keyHex, { EX: 86400 });
+    } catch (e) {
+      // Ignore Redis cache error
+    }
 
     const masterS3Key = `${destinationPrefix}/master.m3u8`;
     const masterHlsUrl = getPublicUrl(masterS3Key);

@@ -289,6 +289,7 @@ export function VideoAssetUploader({
         await new Promise<void>((resolve, reject) => {
           const xhr = new XMLHttpRequest();
           xhr.open("PUT", uploadUrl);
+          xhr.setRequestHeader("Content-Type", file.type || "video/mp4");
 
           xhr.upload.onprogress = (evt) => {
             if (evt.lengthComputable) {

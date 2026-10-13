@@ -88,6 +88,9 @@ export async function POST(request: NextRequest) {
       });
     }
 
+    const clientHost =
+      request.headers.get("x-forwarded-host") || request.headers.get("host");
+
     // 2. Direct Single File Upload
     if (action === "single") {
       if (!filename) {
@@ -98,7 +101,8 @@ export async function POST(request: NextRequest) {
         filename,
         contentType,
         "raw-videos",
-        1800 // 30 minutes
+        1800, // 30 minutes
+        clientHost
       );
 
       // Create a DRAFT MediaAsset record
@@ -158,7 +162,13 @@ export async function POST(request: NextRequest) {
         );
       }
 
-      const partUrl = await s3GetPresignedPartUrl(key, uploadId, Number(partNumber));
+      const partUrl = await s3GetPresignedPartUrl(
+        key,
+        uploadId,
+        Number(partNumber),
+        3600,
+        clientHost
+      );
       return NextResponse.json({ partUrl, partNumber });
     }
 
