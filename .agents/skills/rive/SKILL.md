@@ -67,6 +67,29 @@ const scrollInput = rive?.stateMachineInputs('State Machine 1')
 scrollInput?.value = scrollProgress * 100;
 ```
 
+### Flutter Integration (Rive 0.14+)
+
+```dart
+import 'package:flutter/material.dart';
+import 'package:rive/rive.dart';
+
+RiveWidgetBuilder(
+  fileLoader: FileLoader.fromAsset(
+    'assets/images/animation.riv',
+    riveFactory: Factory.flutter,
+  ),
+  stateMachineSelector: const StateMachineNamed('State Machine 1'),
+  builder: (context, state) => switch (state) {
+    RiveLoaded(:final controller) => GestureDetector(
+        onTap: () => controller.stateMachine.trigger('triggerName')?.fire(),
+        child: RiveWidget(controller: controller, fit: Fit.contain),
+      ),
+    RiveLoading() => const CircularProgressIndicator(),
+    RiveFailed() => const Icon(Icons.error),
+  },
+)
+```
+
 ## Rive Scripting (Luau)
 
 Rive scripts use Luau (a Lua variant) and follow specific protocols. For detailed API reference, see `@references/rive-scripting-api.md`.
@@ -661,6 +684,58 @@ artboard:pointerMove(event)
 2. **Debounce scroll handlers**: Prevent performance issues
 3. **Use `sticky` positioning**: For scroll-triggered scenes
 4. **Consider Intersection Observer**: For triggering animations on visibility
+
+### Programmatic Vector (.riv) Clipping & Joint Rigging
+
+When generating `.riv` binary files from vector SVGs with clip paths:
+1. **Clipping Masks**: Naive SVG path import drops `<clipPath>`. Import the clip path as a shape and set `shape.clipBy = 'clipShapeId'` (or `group.clipBy = 'clipShapeId'`) so fills stay inside the boundary.
+2. **Joint Pivots**: To rotate limbs/wings around an anatomical pivot `(px, py)`:
+   - Create a parent group with `x: px, y: py`.
+   - Reparent the child shapes and subtract the pivot from each child's position: `child.x -= px; child.y -= py;`.
+   - Keyframe `rotation` in degrees on the parent group.
+
+## Declarative Binary Generation (`rivWriter.js`) & Flutter Game UI
+
+When generating production `.riv` files programmatically (e.g. for roadmap buttons, gamified UI) via `rive-mcp-server` / `rivWriter.js`:
+
+### 1. High-Fidelity Artwork (Raster + Vector Hybrid)
+- **Do not approximate complex 3D / painterly art with crude 2D polygons.**
+- Pre-process source PNGs to an optimal power-of-two resolution (e.g., 512×512 with bicubic filtering for mobile roadmap buttons). This delivers over 2× retina clarity without VRAM bloat.
+- Center embedded `ImageAsset` within parent groups:
+  ```javascript
+  groups: [{ id: "button_group", x: 128, y: 128 }],
+  images: [{
+    id: "button_img",
+    parent: "button_group",
+    bytes: optimizedPngBuffer,
+    x: 0,
+    y: 0,
+    scale: artboardSize / imagePixelSize // e.g. 256 / 512 = 0.5
+  }]
+  ```
+- Overlay vector effects (radial auras, procedural star glimmers, reactive ground shadows) to maintain real-time dynamic animation.
+
+### 2. State Machine & Animation Standards
+- **Naming Contract**: Ensure Artboard and StateMachine names match the Flutter client code (e.g., `PlayButtonStateMachine`, `LockedButtonStateMachine`).
+- **Inputs**: Always provide `isPressed` (bool) and `isHovered` (bool).
+- **Easing Placement**: In `rivWriter.js`, specify `easing` on the target keyframe (arrival frame):
+  ```javascript
+  keyframes: [
+    { frame: 0, value: 0 },
+    { frame: 6, value: 8, easing: "ease-in" } // controls 0 -> 6 interpolation
+  ]
+  ```
+- **Tactile Game Physics**:
+  - `press` (6 frames @ 60fps): Squash & stretch (`scaleX: 1.06`, `scaleY: 0.93`, `y: +6 to +8px`).
+  - `release` (20 frames @ 60fps): Spring overshoot with `ease-out-back`.
+  - `idle`: Gentle breathing loop (`ease-in-out`).
+
+### 3. Verification Protocol
+Before shipping any generated `.riv` file:
+1. Run `lintRiv` via `rivLint.js`: Ensure 0 `motion-robotic`, `motion-lopsided-scale`, or `unused-input` warnings.
+2. Run `playStateMachine` via `riveHost.js`: Verify state sequence (`idle` → `press` → `release` → `idle`).
+3. Run `host.renderFrames`: Visually inspect the rendered frame.
+4. Run target platform tests (e.g., `flutter test test/roadmap_button_rive_test.dart`).
 
 ## Troubleshooting
 

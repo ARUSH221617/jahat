@@ -6,13 +6,83 @@
 
 The Rive Flutter runtime provides native, high-performance Rive animation playback for Flutter applications on iOS, Android, macOS, Windows, Linux, and web.
 
-## Installation
+> [!IMPORTANT]
+> **Rive 0.14+ Migration Notice**: In `rive: ^0.14.0`, the runtime was rewritten on top of `rive_native`. The legacy `RiveAnimation.asset` and `StateMachineController` APIs are replaced by `RiveWidgetBuilder`, `FileLoader`, `RiveWidget`, and `Factory`. See the "Rive 0.14+ Usage" section below.
+
+---
+
+## Rive 0.14+ Usage (rive_native)
 
 ### pubspec.yaml
 
 ```yaml
 dependencies:
-  rive: ^0.13.0  # Check for latest version
+  rive: ^0.14.11
+```
+
+### Basic Rive 0.14+ Widget with State Machine & Trigger
+
+```dart
+import 'package:flutter/material.dart';
+import 'package:rive/rive.dart';
+
+class MyRiveAnimation extends StatelessWidget {
+  const MyRiveAnimation({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 300,
+      height: 300,
+      child: RiveWidgetBuilder(
+        fileLoader: FileLoader.fromAsset(
+          'assets/images/animation.riv',
+          riveFactory: Factory.flutter, // or Factory.rive for C++ native
+        ),
+        stateMachineSelector: const StateMachineNamed('State Machine 1'),
+        builder: (context, state) => switch (state) {
+          RiveLoaded(:final controller) => GestureDetector(
+              onTap: () {
+                // Fire trigger input
+                // ignore: deprecated_member_use
+                controller.stateMachine.trigger('wave')?.fire();
+              },
+              child: RiveWidget(
+                controller: controller,
+                fit: Fit.contain,
+              ),
+            ),
+          RiveLoading() => const Center(child: CircularProgressIndicator()),
+          RiveFailed() => const Icon(Icons.error_outline),
+        },
+      ),
+    );
+  }
+}
+```
+
+### Controlling State Machine Inputs in 0.14+
+
+```dart
+// Trigger
+controller.stateMachine.trigger('myTrigger')?.fire();
+
+// Boolean
+controller.stateMachine.boolean('isActive')?.value = true;
+
+// Number
+controller.stateMachine.number('progress')?.value = 50.0;
+```
+
+---
+
+## Legacy Usage (Rive <0.14.0)
+
+### Installation
+
+```yaml
+dependencies:
+  rive: ^0.13.0  # Legacy version
 ```
 
 ```bash
