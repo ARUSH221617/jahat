@@ -1012,7 +1012,10 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
     );
   }
 
-  void _handleNodeTap(RoadmapNode node, NodeProgressStatus status) {
+  Future<void> _handleNodeTap(
+    RoadmapNode node,
+    NodeProgressStatus status,
+  ) async {
     if (status == NodeProgressStatus.locked) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -1025,14 +1028,32 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
 
     switch (node.type) {
       case RoadmapNodeType.videoLesson:
-        context.push('/player/${node.lessonId ?? node.id}');
+        await context.push('/player/${node.lessonId ?? node.id}');
+        if (mounted) {
+          _hasAutoScrolled = false;
+          await ref
+              .read(roadmapProvider.notifier)
+              .refreshRoadmap(_currentCourseId);
+        }
         break;
       case RoadmapNodeType.bossBattle:
-        context.push('/exam/boss/${node.examId ?? node.id}');
+        await context.push('/exam/boss/${node.examId ?? node.id}');
+        if (mounted) {
+          _hasAutoScrolled = false;
+          await ref
+              .read(roadmapProvider.notifier)
+              .refreshRoadmap(_currentCourseId);
+        }
         break;
       case RoadmapNodeType.miniExam:
       case RoadmapNodeType.finalExam:
-        context.push('/exam/${node.examId ?? node.id}');
+        await context.push('/exam/${node.examId ?? node.id}');
+        if (mounted) {
+          _hasAutoScrolled = false;
+          await ref
+              .read(roadmapProvider.notifier)
+              .refreshRoadmap(_currentCourseId);
+        }
         break;
       case RoadmapNodeType.readingLesson:
       case RoadmapNodeType.consultation:

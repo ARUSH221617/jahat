@@ -18,8 +18,8 @@ class AnalyticsApi {
       ApiEndpoints.progressLesson,
       data: {
         'lessonId': lessonId,
-        'progressPercent': progressPercent,
-        'lastPositionSec': lastPositionSec,
+        'progress': progressPercent,
+        'currentTime': lastPositionSec,
         'completed': completed,
       },
     );

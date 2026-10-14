@@ -1051,7 +1051,15 @@ class ApiService {
         '{lessonId}',
         lessonId.toString(),
       );
-      final response = await _dio.post(endpoint);
+      final response = await _dio.post(
+        endpoint,
+        data: {
+          'lessonId': lessonId.toString(),
+          'progress': 0,
+          'currentTime': 0,
+          'completed': false,
+        },
+      );
       final result = LessonActionResponse.fromJson(
         _handleResponse(response),
         fallbackLessonId: lessonId,
@@ -1075,7 +1083,12 @@ class ApiService {
         '{lessonId}',
         lessonId.toString(),
       );
-      final payload = <String, dynamic>{};
+      final payload = <String, dynamic>{
+        'lessonId': lessonId.toString(),
+        'progress': 100,
+        'currentTime': timeSpentSeconds ?? 0,
+        'completed': true,
+      };
       if (timeSpentSeconds != null) {
         payload['timeSpentSeconds'] = timeSpentSeconds;
       }
@@ -1084,7 +1097,7 @@ class ApiService {
       }
       final response = await _dio.post(
         endpoint,
-        data: payload.isEmpty ? null : payload,
+        data: payload,
       );
       final result = LessonActionResponse.fromJson(
         _handleResponse(response),

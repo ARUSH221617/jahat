@@ -6,6 +6,7 @@ import 'package:jahat/core/app_notifier.dart';
 import 'package:jahat/models/media/offline_media_model.dart';
 import 'package:jahat/models/video/in_video_quiz.dart';
 import 'package:jahat/models/video/video_chapter.dart';
+import 'package:jahat/services/api.dart';
 import 'package:jahat/services/media/offline_video_manager.dart';
 
 @immutable
@@ -211,7 +212,11 @@ class OfflineMediaNotifier extends AppNotifier<OfflineMediaState> {
 }
 
 final offlineVideoManagerProvider = Provider<OfflineVideoManager>((ref) {
-  return OfflineVideoManager();
+  final apiService = ref.watch(apiServiceProvider);
+  return OfflineVideoManager(
+    dio: apiService.coreClient.coreDio,
+    mediaApi: apiService.media,
+  );
 });
 
 final offlineMediaProvider =

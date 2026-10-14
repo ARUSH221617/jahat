@@ -97,6 +97,7 @@ class LocalMediaServer {
       'Access-Control-Allow-Headers',
       'Range, Content-Type, Accept',
     );
+    request.response.headers.set('Accept-Ranges', 'bytes');
 
     if (request.method == 'OPTIONS') {
       request.response.statusCode = HttpStatus.noContent;
@@ -114,6 +115,12 @@ class LocalMediaServer {
 
         if (segments.length == 3 && segments[2] == 'playlist.m3u8') {
           await _handlePlaylistRequest(request, lessonId);
+          return;
+        } else if (segments.length == 3 &&
+            (segments[2] == 'video' ||
+                segments[2] == 'video.mp4' ||
+                segments[2] == 'video.webm')) {
+          await _handleDirectVideoRequest(request, lessonId);
           return;
         } else if (segments.length == 3 && segments[2] == 'key') {
           await _handleKeyRequest(request, lessonId);
@@ -143,6 +150,26 @@ class LocalMediaServer {
     }
   }
 
+  /// Generates a sanitized, collision-free local filename for an HLS media segment.
+  /// Converts folder separators to underscores (e.g. `url_462/chunk.ts` -> `url_462_chunk.ts`)
+  /// to preserve uniqueness across subdirectories while keeping standard names (`chunk-000.ts`) intact.
+  static String getSegmentFilename(String rawUriOrPath, int index) {
+    final clean = rawUriOrPath.split('?').first.trim();
+    Uri? uri = Uri.tryParse(clean);
+    String rawPath = clean;
+    if (uri != null && uri.hasScheme) {
+      rawPath = uri.path;
+    }
+    while (rawPath.startsWith('/') || rawPath.startsWith('\\')) {
+      rawPath = rawPath.substring(1);
+    }
+    final sanitized = rawPath.replaceAll('/', '_').replaceAll('\\', '_');
+    if (sanitized.isEmpty) {
+      return 'seg_${index.toString().padLeft(4, '0')}.ts';
+    }
+    return sanitized;
+  }
+
   /// Handles GET `/offline/<lessonId>/playlist.m3u8`
   Future<void> _handlePlaylistRequest(
     HttpRequest request,
@@ -157,20 +184,29 @@ class LocalMediaServer {
     }
 
     final playlistFile = File(media.localPlaylistPath);
-    if (!await playlistFile.exists()) {
-      request.response.statusCode = HttpStatus.notFound;
-      request.response.write('Local playlist file missing');
-      await request.response.close();
-      return;
+    String originalContent = '';
+    if (await playlistFile.exists()) {
+      originalContent = await playlistFile.readAsString();
     }
 
-    final originalContent = await playlistFile.readAsString();
+    // Direct video fallback (e.g. MP4 downloaded instead of HLS segments)
+    if (originalContent.trim().isEmpty || !originalContent.contains('#EXTM3U')) {
+      final dur = media.durationSec > 0 ? media.durationSec : 3600;
+      originalContent = '''#EXTM3U
+#EXT-X-VERSION:3
+#EXT-X-TARGETDURATION:$dur
+#EXTINF:$dur.0,
+video.mp4
+#EXT-X-ENDLIST''';
+    }
+
     final rewritten = _rewritePlaylist(
       originalContent,
       lessonId,
       _server!.port,
     );
 
+    final bodyBytes = utf8.encode(rewritten);
     request.response.statusCode = HttpStatus.ok;
     request.response.headers.contentType = ContentType(
       'application',
@@ -181,8 +217,15 @@ class LocalMediaServer {
       HttpHeaders.cacheControlHeader,
       'no-cache, no-store',
     );
-    request.response.write(rewritten);
-    await request.response.close();
+    request.response.headers.set(HttpHeaders.acceptRangesHeader, 'bytes');
+    request.response.headers.contentLength = bodyBytes.length;
+
+    try {
+      if (request.method != 'HEAD') {
+        request.response.add(bodyBytes);
+      }
+      await request.response.close();
+    } catch (_) {}
   }
 
   /// Rewrites the M3U8 manifest so keys and segments point to the local loopback server.
@@ -190,6 +233,8 @@ class LocalMediaServer {
     final baseUrl = 'http://127.0.0.1:$port/offline/$lessonId';
     final lines = LineSplitter.split(content).toList();
     final outputLines = <String>[];
+    int segmentIndex = 0;
+    final seen = <String, int>{};
 
     for (var line in lines) {
       final trimmed = line.trim();
@@ -207,10 +252,12 @@ class LocalMediaServer {
         outputLines.add(rewrittenLine);
       } else if (!trimmed.startsWith('#')) {
         // Line represents a media segment file (.ts)
-        final uri = Uri.tryParse(trimmed);
-        final segmentFilename = uri != null
-            ? p.basename(uri.path)
-            : p.basename(trimmed);
+        final count = seen[trimmed] ?? 0;
+        seen[trimmed] = count + 1;
+        final baseFilename = getSegmentFilename(trimmed, segmentIndex);
+        final segmentFilename =
+            count == 0 ? baseFilename : '${segmentIndex}_$baseFilename';
+        segmentIndex++;
         outputLines.add('$baseUrl/segments/$segmentFilename');
       } else {
         // Retain standard HLS tags intact
@@ -270,8 +317,14 @@ class LocalMediaServer {
         HttpHeaders.cacheControlHeader,
         'no-store, no-cache, must-revalidate',
       );
-      request.response.add(rawKeyBytes);
-      await request.response.close();
+      request.response.headers.set(HttpHeaders.acceptRangesHeader, 'bytes');
+
+      try {
+        if (request.method != 'HEAD') {
+          request.response.add(rawKeyBytes);
+        }
+        await request.response.close();
+      } catch (_) {}
     } catch (e, stack) {
       AppLogger.log.e(
         '[LocalMediaServer] Key decryption error: $e',
@@ -309,39 +362,120 @@ class LocalMediaServer {
       return;
     }
 
-    final segmentFile = File(targetPath);
+    var segmentFile = File(targetPath);
     if (!await segmentFile.exists()) {
+      // Fallback: check if file was saved with legacy basename
+      final fallbackPath = p.normalize(
+        p.join(normalizedFolder, p.basename(filename)),
+      );
+      final fallbackFile = File(fallbackPath);
+      if (await fallbackFile.exists()) {
+        segmentFile = fallbackFile;
+      } else {
+        request.response.statusCode = HttpStatus.notFound;
+        request.response.write('Segment file not found: $filename');
+        await request.response.close();
+        return;
+      }
+    }
+
+    await _streamFileWithRange(request, segmentFile, 'video/mp2t');
+  }
+
+  /// Handles direct single-file video playback requests (e.g. offline MP4).
+  Future<void> _handleDirectVideoRequest(
+    HttpRequest request,
+    String lessonId,
+  ) async {
+    final media = await _getDao().getByLessonId(lessonId);
+    if (media == null) {
       request.response.statusCode = HttpStatus.notFound;
-      request.response.write('Segment file not found: $filename');
+      request.response.write('Offline lesson not found');
       await request.response.close();
       return;
     }
 
-    final fileLength = await segmentFile.length();
+    final folder = Directory(media.localFolderPath);
+    if (!await folder.exists()) {
+      request.response.statusCode = HttpStatus.notFound;
+      request.response.write('Local folder not found');
+      await request.response.close();
+      return;
+    }
+
+    File? videoFile;
+    if (await File(media.localPlaylistPath).exists() &&
+        !media.localPlaylistPath.endsWith('.m3u8')) {
+      videoFile = File(media.localPlaylistPath);
+    } else {
+      final entries = await folder.list().toList();
+      for (var entry in entries) {
+        if (entry is File) {
+          final ext = p.extension(entry.path).toLowerCase();
+          if (ext == '.mp4' || ext == '.webm' || ext == '.mkv') {
+            videoFile = entry;
+            break;
+          }
+        }
+      }
+    }
+
+    if (videoFile == null || !await videoFile.exists()) {
+      request.response.statusCode = HttpStatus.notFound;
+      request.response.write('Video file not found');
+      await request.response.close();
+      return;
+    }
+
+    await _streamFileWithRange(request, videoFile, 'video/mp4');
+  }
+
+  /// Streams a local media file with full HTTP Range request support.
+  Future<void> _streamFileWithRange(
+    HttpRequest request,
+    File file,
+    String mimeType,
+  ) async {
+    final fileLength = await file.length();
     final rangeHeader = request.headers.value(HttpHeaders.rangeHeader);
+    final parts = mimeType.split('/');
+    final contentType = ContentType(parts[0], parts[1]);
 
     if (rangeHeader != null) {
-      // Range: bytes=start-end
+      // Range: bytes=start-end, bytes=start-, or bytes=-suffix
       final match = RegExp(r'^bytes=(\d*)-(\d*)$')
           .firstMatch(rangeHeader.trim());
       if (match != null) {
         final startStr = match.group(1);
         final endStr = match.group(2);
 
-        int start = (startStr != null && startStr.isNotEmpty)
-            ? int.parse(startStr)
-            : 0;
-        int end = (endStr != null && endStr.isNotEmpty)
-            ? int.parse(endStr)
-            : fileLength - 1;
+        int start;
+        int end;
 
-        if (start >= fileLength) {
+        if (startStr != null && startStr.isNotEmpty && endStr != null && endStr.isNotEmpty) {
+          start = int.parse(startStr);
+          end = int.parse(endStr);
+        } else if (startStr != null && startStr.isNotEmpty) {
+          start = int.parse(startStr);
+          end = fileLength - 1;
+        } else if (endStr != null && endStr.isNotEmpty) {
+          final suffixLength = int.parse(endStr);
+          start = (fileLength - suffixLength).clamp(0, fileLength - 1);
+          end = fileLength - 1;
+        } else {
+          start = 0;
+          end = fileLength - 1;
+        }
+
+        if (start >= fileLength || start > end) {
           request.response.statusCode = HttpStatus.requestedRangeNotSatisfiable;
           request.response.headers.set(
             HttpHeaders.contentRangeHeader,
             'bytes */$fileLength',
           );
-          await request.response.close();
+          try {
+            await request.response.close();
+          } catch (_) {}
           return;
         }
 
@@ -358,10 +492,14 @@ class LocalMediaServer {
           'bytes $start-$end/$fileLength',
         );
         request.response.headers.contentLength = chunkSize;
-        request.response.headers.contentType = ContentType('video', 'mp2t');
+        request.response.headers.contentType = contentType;
 
-        await request.response.addStream(segmentFile.openRead(start, end + 1));
-        await request.response.close();
+        try {
+          if (request.method != 'HEAD') {
+            await request.response.addStream(file.openRead(start, end + 1));
+          }
+          await request.response.close();
+        } catch (_) {}
         return;
       }
     }
@@ -370,10 +508,14 @@ class LocalMediaServer {
     request.response.statusCode = HttpStatus.ok;
     request.response.headers.set(HttpHeaders.acceptRangesHeader, 'bytes');
     request.response.headers.contentLength = fileLength;
-    request.response.headers.contentType = ContentType('video', 'mp2t');
+    request.response.headers.contentType = contentType;
 
-    await request.response.addStream(segmentFile.openRead());
-    await request.response.close();
+    try {
+      if (request.method != 'HEAD') {
+        await request.response.addStream(file.openRead());
+      }
+      await request.response.close();
+    } catch (_) {}
   }
 
   static Uint8List _hexToBytes(String hex) {

@@ -38,4 +38,24 @@ class RoadmapApi {
         : data;
     return UserRoadmapProgress.fromJson(progressMap);
   }
+
+  /// Marks a roadmap node completed on the server and returns updated progress.
+  Future<UserRoadmapProgress> completeRoadmapNode(
+    String courseId,
+    String nodeId, {
+    double score = 100.0,
+    int stars = 3,
+  }) async {
+    final response = await _client.post(
+      ApiEndpoints.roadmapNodeComplete(courseId, nodeId),
+      data: {'score': score, 'stars': stars},
+    );
+    final data = response is Map<String, dynamic>
+        ? response
+        : <String, dynamic>{};
+    final progressMap = data['progress'] is Map<String, dynamic>
+        ? data['progress'] as Map<String, dynamic>
+        : data;
+    return UserRoadmapProgress.fromJson(progressMap);
+  }
 }

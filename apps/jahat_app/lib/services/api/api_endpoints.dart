@@ -1,3 +1,5 @@
+import 'dart:io' show File;
+
 import 'package:jahat/utils/env.dart';
 
 /// Centralized API configuration and endpoints for Core API and AI Service
@@ -12,6 +14,36 @@ class ApiEndpoints {
   static String get aiBaseUrl {
     final raw = Env.get('AI_BASE_URL', defaultValue: 'http://localhost:3002');
     return raw.endsWith('/') ? raw.substring(0, raw.length - 1) : raw;
+  }
+
+  static String get mediaBaseUrl {
+    final raw = Env.get(
+      'MEDIA_BASE_URL',
+      defaultValue: Env.get('MAIN_SITE_URL', defaultValue: 'http://localhost:3000'),
+    );
+    return raw.endsWith('/') ? raw.substring(0, raw.length - 1) : raw;
+  }
+
+  /// Resolves relative API and media URLs to fully-qualified endpoints.
+  static String resolveUrl(String url) {
+    if (url.isEmpty) return url;
+    if (url.startsWith('http://') ||
+        url.startsWith('https://') ||
+        url.startsWith('file://')) {
+      return url;
+    }
+    if (url.startsWith('//')) {
+      return 'https:$url';
+    }
+    try {
+      if (File(url).existsSync()) {
+        return url;
+      }
+    } catch (_) {}
+    if (url.startsWith('/api/media/') || url.startsWith('/media/')) {
+      return '$mediaBaseUrl${url.startsWith('/') ? '' : '/'}$url';
+    }
+    return '$coreBaseUrl${url.startsWith('/') ? '' : '/'}$url';
   }
 
   static String get wsChatUrl {
@@ -51,6 +83,8 @@ class ApiEndpoints {
   static String courseCurriculum(String id) =>
       '$corePrefix/courses/$id/curriculum';
   static String courseEnroll(String id) => '$corePrefix/courses/$id/enroll';
+  static String lessonStream(String lessonId) =>
+      '$corePrefix/lessons/$lessonId/stream';
 
   // ----------------------------------------------------
   // VISUAL ROADMAP & CANVAS NODES
@@ -65,6 +99,8 @@ class ApiEndpoints {
       '$corePrefix/courses/$courseId/roadmap/publish';
   static String roadmapNode(String courseId, String nodeId) =>
       '$corePrefix/courses/$courseId/roadmap/nodes/$nodeId';
+  static String roadmapNodeComplete(String courseId, String nodeId) =>
+      '$corePrefix/courses/$courseId/roadmap/nodes/$nodeId/complete';
 
   // ----------------------------------------------------
   // EXAMS & BOSS BATTLES

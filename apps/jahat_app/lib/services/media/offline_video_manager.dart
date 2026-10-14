@@ -12,6 +12,7 @@ import 'package:jahat/services/api/media_api.dart';
 import 'package:jahat/services/database/offline_media_dao.dart';
 import 'package:jahat/services/database_service.dart';
 import 'package:jahat/services/logger/logger.dart';
+import 'package:jahat/services/media/local_media_server.dart';
 import 'package:jahat/utils/env.dart';
 import 'package:jahat/utils/xor_cipher.dart';
 import 'package:path/path.dart' as p;
@@ -147,6 +148,7 @@ class OfflineVideoManager {
       await playlistFile.writeAsString(playlistResolution.content);
 
       final segmentUrls = playlistResolution.segmentUrls;
+      final segmentRelativePaths = playlistResolution.segmentRelativePaths;
       final totalSegments = segmentUrls.length;
 
       // 3. Save initial database entry
@@ -176,6 +178,7 @@ class OfflineVideoManager {
 
       // 4. Download media segments (.ts)
       int totalBytesAccumulated = 0;
+      final seen = <String, int>{};
 
       for (int i = 0; i < totalSegments; i++) {
         if (cancelToken.isCancelled) {
@@ -186,21 +189,25 @@ class OfflineVideoManager {
           );
         }
 
-        final segUrl = segmentUrls[i];
-        final filename = p.basename(Uri.parse(segUrl).path);
+        final relPath = segmentRelativePaths[i];
+        final count = seen[relPath] ?? 0;
+        seen[relPath] = count + 1;
+        final baseFilename = LocalMediaServer.getSegmentFilename(relPath, i);
+        final filename =
+            count == 0 ? baseFilename : '${i}_$baseFilename';
         final segmentFile = File(p.join(lessonFolder.path, filename));
 
+        final segUrl = segmentUrls[i];
         if (await segmentFile.exists() && await segmentFile.length() > 0) {
           totalBytesAccumulated += await segmentFile.length();
         } else {
-          final res = await _httpClient.get<List<int>>(
+          await _httpClient.download(
             segUrl,
-            options: Options(responseType: ResponseType.bytes),
+            segmentFile.path,
             cancelToken: cancelToken,
           );
-          if (res.data != null) {
-            await segmentFile.writeAsBytes(res.data!);
-            totalBytesAccumulated += res.data!.length;
+          if (await segmentFile.exists()) {
+            totalBytesAccumulated += await segmentFile.length();
           }
         }
 
@@ -325,11 +332,20 @@ class OfflineVideoManager {
       final content = await playlistFile.readAsString();
       final lines = LineSplitter.split(content).toList();
       final segmentFilenames = <String>[];
+      final seen = <String, int>{};
+      int segIndex = 0;
 
       for (var line in lines) {
         final trimmed = line.trim();
         if (trimmed.isNotEmpty && !trimmed.startsWith('#')) {
-          segmentFilenames.add(p.basename(Uri.parse(trimmed).path));
+          final count = seen[trimmed] ?? 0;
+          seen[trimmed] = count + 1;
+          final baseFilename =
+              LocalMediaServer.getSegmentFilename(trimmed, segIndex);
+          final filename =
+              count == 0 ? baseFilename : '${segIndex}_$baseFilename';
+          segmentFilenames.add(filename);
+          segIndex++;
         }
       }
 
@@ -466,19 +482,41 @@ class OfflineVideoManager {
     throw Exception('Failed to retrieve 16-byte AES key for asset: $assetId');
   }
 
-  /// Resolves master playlist into a variant playlist and extracts segment URLs.
-  Future<({String content, List<String> segmentUrls})> _resolveAndFetchPlaylist(
+  /// Resolves master playlist into a variant playlist and extracts segment URLs and relative paths.
+  Future<
+      ({
+        String content,
+        List<String> segmentUrls,
+        List<String> segmentRelativePaths,
+      })> _resolveAndFetchPlaylist(
     String masterUrl,
     CancelToken cancelToken,
   ) async {
+    final effectiveMasterUrl = ApiEndpoints.resolveUrl(masterUrl);
+
     final res = await _httpClient.get<String>(
-      masterUrl,
+      effectiveMasterUrl,
       options: Options(responseType: ResponseType.plain),
       cancelToken: cancelToken,
     );
     final text = res.data ?? '';
 
-    String targetVariantUrl = masterUrl;
+    // Direct video file fallback (e.g. MP4 or single video stream)
+    if (!text.contains('#EXTM3U')) {
+      final synthetic = '''#EXTM3U
+#EXT-X-VERSION:3
+#EXT-X-TARGETDURATION:3600
+#EXTINF:3600.0,
+video.mp4
+#EXT-X-ENDLIST''';
+      return (
+        content: synthetic,
+        segmentUrls: [effectiveMasterUrl],
+        segmentRelativePaths: ['video.mp4'],
+      );
+    }
+
+    String targetVariantUrl = effectiveMasterUrl;
     String targetVariantContent = text;
 
     // Check if master playlist
@@ -502,7 +540,8 @@ class OfflineVideoManager {
       }
 
       if (bestVariantPath != null) {
-        final resolvedUri = Uri.parse(masterUrl).resolve(bestVariantPath);
+        final resolvedUri =
+            Uri.parse(effectiveMasterUrl).resolve(bestVariantPath);
         targetVariantUrl = resolvedUri.toString();
 
         final variantRes = await _httpClient.get<String>(
@@ -514,8 +553,9 @@ class OfflineVideoManager {
       }
     }
 
-    // Extract segment URLs
+    // Extract segment URLs and relative paths
     final segmentUrls = <String>[];
+    final segmentRelativePaths = <String>[];
     final variantUri = Uri.parse(targetVariantUrl);
     final contentLines = LineSplitter.split(targetVariantContent).toList();
 
@@ -524,10 +564,15 @@ class OfflineVideoManager {
       if (trimmed.isNotEmpty && !trimmed.startsWith('#')) {
         final segUri = variantUri.resolve(trimmed);
         segmentUrls.add(segUri.toString());
+        segmentRelativePaths.add(trimmed);
       }
     }
 
-    return (content: targetVariantContent, segmentUrls: segmentUrls);
+    return (
+      content: targetVariantContent,
+      segmentUrls: segmentUrls,
+      segmentRelativePaths: segmentRelativePaths,
+    );
   }
 
   static String _bytesToHex(Uint8List bytes) {

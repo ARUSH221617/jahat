@@ -25,6 +25,34 @@ void main() {
       expect(ApiEndpoints.aiChatStream, equals('/ai/v1/chat/stream'));
       expect(ApiEndpoints.aiExamAnalyze, equals('/ai/v1/exam/analyze'));
     });
+
+    test('resolveUrl properly handles various schemes and relative paths', () {
+      expect(ApiEndpoints.resolveUrl(''), equals(''));
+      expect(
+        ApiEndpoints.resolveUrl('http://cdn.example.com/stream.m3u8'),
+        equals('http://cdn.example.com/stream.m3u8'),
+      );
+      expect(
+        ApiEndpoints.resolveUrl('https://example.com/video.mp4'),
+        equals('https://example.com/video.mp4'),
+      );
+      expect(
+        ApiEndpoints.resolveUrl('file:///sdcard/Download/video.mp4'),
+        equals('file:///sdcard/Download/video.mp4'),
+      );
+      expect(
+        ApiEndpoints.resolveUrl('//cdn.example.com/hls.m3u8'),
+        equals('https://cdn.example.com/hls.m3u8'),
+      );
+      expect(
+        ApiEndpoints.resolveUrl('/api/media/hls/123/master.m3u8'),
+        equals('${ApiEndpoints.mediaBaseUrl}/api/media/hls/123/master.m3u8'),
+      );
+      expect(
+        ApiEndpoints.resolveUrl('/api/v1/lessons/456/stream'),
+        equals('${ApiEndpoints.coreBaseUrl}/api/v1/lessons/456/stream'),
+      );
+    });
   });
 
   group('Roadmap Models Test Suite', () {

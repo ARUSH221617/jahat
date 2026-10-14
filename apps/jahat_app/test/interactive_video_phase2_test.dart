@@ -3,6 +3,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:jahat/models/video/in_video_quiz.dart';
 import 'package:jahat/models/video/timestamp_comment.dart';
 import 'package:jahat/models/video/video_chapter.dart';
+import 'package:jahat/models/video/video_quality.dart';
 import 'package:jahat/provider/interactive_video_provider.dart';
 
 void main() {
@@ -468,6 +469,94 @@ void main() {
       notifier.onPositionChanged(600, 600); // 100%
       expect(notifier.state.progressRatio, equals(1.0));
       expect(notifier.state.progressPercent, equals(100.0));
+    });
+  });
+
+  group('Phase 2 - VideoQuality Model & Parser Tests', () {
+    const sampleMasterM3u8 = '''#EXTM3U
+#EXT-X-VERSION:3
+#EXT-X-STREAM-INF:BANDWIDTH=4692000,RESOLUTION=1920x1080,CODECS="avc1.640028,mp4a.40.2"
+1080p/index.m3u8
+#EXT-X-STREAM-INF:BANDWIDTH=2628000,RESOLUTION=1280x720,CODECS="avc1.64001f,mp4a.40.2"
+720p/index.m3u8
+#EXT-X-STREAM-INF:BANDWIDTH=1296000,RESOLUTION=854x480,CODECS="avc1.64001f,mp4a.40.2"
+480p/index.m3u8
+#EXT-X-STREAM-INF:BANDWIDTH=664000,RESOLUTION=640x360,CODECS="avc1.64001e,mp4a.40.2"
+360p/index.m3u8
+''';
+
+    const masterUrl = 'https://cdn.jahat.ir/hls/asset123/master.m3u8';
+
+    test('VideoQuality.auto factory creates adaptive option', () {
+      final auto = VideoQuality.auto(masterUrl);
+      expect(auto.isAuto, isTrue);
+      expect(auto.url, equals(masterUrl));
+      expect(auto.label, contains('خودکار'));
+      expect(auto.badgeText, equals('خودکار'));
+      expect(auto.description, contains('تنظیم هوشمند'));
+    });
+
+    test('parseHlsMasterPlaylist extracts all variants in descending order with resolved URLs', () {
+      final list = VideoQuality.parseHlsMasterPlaylist(sampleMasterM3u8, masterUrl);
+
+      // Auto + 4 variants
+      expect(list.length, equals(5));
+
+      // 1st item is Auto
+      expect(list[0].isAuto, isTrue);
+      expect(list[0].url, equals(masterUrl));
+
+      // 2nd item is 1080p
+      expect(list[1].label, equals('1080p'));
+      expect(list[1].height, equals(1080));
+      expect(list[1].width, equals(1920));
+      expect(list[1].badgeText, equals('FHD'));
+      expect(list[1].url, equals('https://cdn.jahat.ir/hls/asset123/1080p/index.m3u8'));
+      expect(list[1].description, contains('Full HD'));
+      expect(list[1].description, contains('4.7 مگابیت'));
+
+      // 3rd item is 720p
+      expect(list[2].label, equals('720p'));
+      expect(list[2].height, equals(720));
+      expect(list[2].width, equals(1280));
+      expect(list[2].badgeText, equals('HD'));
+      expect(list[2].url, equals('https://cdn.jahat.ir/hls/asset123/720p/index.m3u8'));
+
+      // 4th item is 480p
+      expect(list[3].label, equals('480p'));
+      expect(list[3].height, equals(480));
+      expect(list[3].badgeText, equals('SD'));
+
+      // 5th item is 360p
+      expect(list[4].label, equals('360p'));
+      expect(list[4].height, equals(360));
+    });
+
+    test('parseHlsMasterPlaylist on non-variant content returns single default quality', () {
+      const nonVariantM3u8 = '''#EXTM3U
+#EXT-X-VERSION:3
+#EXTINF:10.0,
+segment_000.ts
+#EXT-X-ENDLIST''';
+
+      final list = VideoQuality.parseHlsMasterPlaylist(nonVariantM3u8, masterUrl);
+      expect(list.length, equals(1));
+      expect(list.first.isAuto, isTrue);
+      expect(list.first.label, contains('کیفیت اصلی'));
+    });
+
+    test('generateFallbackQualities produces standard multi-bitrate profiles', () {
+      final list = VideoQuality.generateFallbackQualities(
+        masterUrl,
+        knownResolutions: ['720p', '480p'],
+      );
+
+      expect(list.length, equals(3)); // Auto + 720p + 480p
+      expect(list[0].isAuto, isTrue);
+      expect(list[1].label, equals('720P'));
+      expect(list[1].url, equals('https://cdn.jahat.ir/hls/asset123/720p/index.m3u8'));
+      expect(list[2].label, equals('480P'));
+      expect(list[2].url, equals('https://cdn.jahat.ir/hls/asset123/480p/index.m3u8'));
     });
   });
 }

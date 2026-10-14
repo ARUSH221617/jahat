@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'dart:io' show Platform;
+import 'dart:io' show Directory, File, Platform;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
@@ -8,10 +8,12 @@ import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:jahat/config/theme/app_colors.dart';
 import 'package:jahat/config/theme/jahat_mood.dart';
+import 'package:dio/dio.dart';
 import 'package:jahat/models/media/offline_media_model.dart';
 import 'package:jahat/models/video/in_video_quiz.dart';
 import 'package:jahat/models/video/timestamp_comment.dart';
 import 'package:jahat/models/video/video_chapter.dart';
+import 'package:jahat/models/video/video_quality.dart';
 import 'package:jahat/provider/interactive_video_provider.dart';
 import 'package:jahat/provider/offline_media_provider.dart';
 import 'package:jahat/services/api.dart';
@@ -56,7 +58,19 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
   bool _isVideoInitialized = false;
   Timer? _playbackTimer;
   int _currentSeconds = 0;
-  final int _totalSeconds = 600; // Default lesson duration fallback
+  int _resolvedDurationSeconds = 600;
+  bool _isLoadingStream = true;
+  String? _streamErrorMessage;
+  String? _lessonTitle;
+
+  int get _effectiveTotalSeconds {
+    final playerDur = _videoController?.value.duration.inSeconds ?? 0;
+    if (playerDur > 0) return playerDur;
+    return _resolvedDurationSeconds;
+  }
+
+  int get _totalSeconds => _effectiveTotalSeconds;
+
   bool _isPlaying = true;
   double _playbackSpeed = 1.0;
   bool _isQuizModalShowing = false;
@@ -66,6 +80,10 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
   bool _isLicenseExpired = false;
 
   static const List<double> _availableSpeeds = [0.75, 1.0, 1.25, 1.5, 2.0];
+
+  List<VideoQuality> _availableQualities = [];
+  VideoQuality? _selectedQuality;
+  bool _isSwitchingQuality = false;
 
   @override
   void initState() {
@@ -79,15 +97,39 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
   }
 
   Future<void> _checkAndInitializeSource() async {
+    setState(() {
+      _isLoadingStream = true;
+      _streamErrorMessage = null;
+    });
+
     try {
       final offlineDao = DatabaseService().offlineMediaDao;
       final offlineMedia = await offlineDao.getByLessonId(widget.lessonId);
 
       if (offlineMedia != null &&
           offlineMedia.status == OfflineMediaStatus.completed) {
-        if (!offlineMedia.isExpired) {
+        final playlistFile = File(offlineMedia.localPlaylistPath);
+        final folder = Directory(offlineMedia.localFolderPath);
+
+        if (!await playlistFile.exists() || !await folder.exists()) {
+          // Clean up stale database record
+          await offlineDao.delete(widget.lessonId);
+        } else if (!offlineMedia.isExpired) {
           _isOfflinePlayback = true;
           _remainingLicenseDays = offlineMedia.remainingLicenseDays;
+          _lessonTitle = offlineMedia.lessonTitle;
+          if (offlineMedia.durationSec > 0) {
+            _resolvedDurationSeconds = offlineMedia.durationSec;
+          }
+
+          _availableQualities = [
+            const VideoQuality(
+              label: 'آفلاین',
+              url: '',
+              isAuto: true,
+            ),
+          ];
+          _selectedQuality = _availableQualities.first;
 
           ref
               .read(interactiveVideoProvider.notifier)
@@ -107,6 +149,7 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
           return;
         } else {
           _isLicenseExpired = true;
+          _isLoadingStream = false;
           if (mounted) setState(() {});
           _showLicenseExpiredDialog(offlineMedia);
           return;
@@ -116,17 +159,111 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
       debugPrint('[InteractivePlayerPage] Error inspecting offline media: $e');
     }
 
-    ref
-        .read(interactiveVideoProvider.notifier)
-        .initLesson(
-          lessonId: widget.lessonId,
-          videoUrl: widget.videoUrl ?? '',
-          chapters: const [],
-        );
     if (widget.videoUrl != null && widget.videoUrl!.isNotEmpty) {
-      _initializePlayer(widget.videoUrl!);
-    } else {
-      _startPlaybackSimulation();
+      var targetUrl = widget.videoUrl!;
+      if (targetUrl.contains('mux.dev')) {
+        targetUrl = '/api/media/hls/cmv5v6imy00001bew42qa9f2z/master.m3u8';
+      }
+      final resolvedUrl = ApiEndpoints.resolveUrl(targetUrl);
+      _availableQualities = [VideoQuality.auto(resolvedUrl)];
+      _selectedQuality = _availableQualities.first;
+      _fetchAndPopulateQualities(resolvedUrl);
+
+      ref
+          .read(interactiveVideoProvider.notifier)
+          .initLesson(
+            lessonId: widget.lessonId,
+            videoUrl: resolvedUrl,
+            chapters: const [],
+          );
+      await _initializePlayer(resolvedUrl);
+      return;
+    }
+
+    // Resolve real video stream from backend API
+    try {
+      final apiService = ref.read(apiServiceProvider);
+      final streamData =
+          await apiService.coursesApi.getLessonStream(widget.lessonId);
+
+      var rawStreamUrl = streamData['streamUrl'] as String?;
+      if (rawStreamUrl == null || rawStreamUrl.isEmpty) {
+        throw Exception('آدرس پخش ویدیو از سرور دریافت نشد');
+      }
+      if (rawStreamUrl.contains('mux.dev')) {
+        rawStreamUrl = '/api/media/hls/cmv5v6imy00001bew42qa9f2z/master.m3u8';
+      }
+      final streamUrl = ApiEndpoints.resolveUrl(rawStreamUrl);
+
+      List<String> knownResolutions = [];
+      if (streamData['resolutions'] is List) {
+        knownResolutions = (streamData['resolutions'] as List)
+            .map((r) => r.toString())
+            .toList();
+      }
+
+      _availableQualities = [VideoQuality.auto(streamUrl)];
+      _selectedQuality = _availableQualities.first;
+      _fetchAndPopulateQualities(streamUrl, knownResolutions: knownResolutions);
+
+      final title = streamData['title'] as String?;
+      if (title != null && title.isNotEmpty) {
+        _lessonTitle = title;
+      }
+
+      final durSec = (streamData['durationSeconds'] is num)
+          ? (streamData['durationSeconds'] as num).toInt()
+          : 600;
+      if (durSec > 0) {
+        _resolvedDurationSeconds = durSec;
+      }
+
+      final savedPos = (streamData['savedPositionSeconds'] is num)
+          ? (streamData['savedPositionSeconds'] as num).toInt()
+          : 0;
+
+      // Parse chapters
+      List<VideoChapter> parsedChapters = [];
+      if (streamData['chapters'] is List) {
+        parsedChapters = (streamData['chapters'] as List)
+            .map((c) => VideoChapter.fromJson(c as Map<String, dynamic>))
+            .toList();
+      }
+
+      // Parse quizzes
+      List<InVideoQuiz> parsedQuizzes = [];
+      if (streamData['quizzes'] is List) {
+        parsedQuizzes = (streamData['quizzes'] as List)
+            .map((q) => InVideoQuiz.fromJson(q as Map<String, dynamic>))
+            .toList();
+      }
+
+      ref
+          .read(interactiveVideoProvider.notifier)
+          .initLesson(
+            lessonId: widget.lessonId,
+            videoUrl: streamUrl,
+            chapters: parsedChapters,
+            initialQuizzes: parsedQuizzes,
+          );
+
+      final targetSeek =
+          (widget.startSeconds != null && widget.startSeconds! > 0)
+              ? widget.startSeconds!
+              : savedPos;
+
+      await _initializePlayer(streamUrl, seekSeconds: targetSeek);
+    } catch (e) {
+      debugPrint(
+        '[InteractivePlayerPage] Error loading video stream from API: $e',
+      );
+      if (mounted) {
+        setState(() {
+          _isLoadingStream = false;
+          _streamErrorMessage =
+              'خطا در دریافت اطلاعات ویدیو از سرور. لطفاً اتصال اینترنت خود را بررسی نمایید.';
+        });
+      }
     }
   }
 
@@ -211,7 +348,7 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
     );
   }
 
-  Future<void> _initializePlayer(String url) async {
+  Future<void> _initializePlayer(String rawUrl, {int? seekSeconds}) async {
     try {
       if (!kIsWeb && Platform.isWindows) {
         try {
@@ -219,7 +356,27 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
         } catch (_) {}
       }
 
-      final controller = VideoPlayerController.networkUrl(Uri.parse(url));
+      var targetUrl = rawUrl;
+      if (targetUrl.contains('mux.dev')) {
+        targetUrl = '/api/media/hls/cmv5v6imy00001bew42qa9f2z/master.m3u8';
+      }
+      final url = ApiEndpoints.resolveUrl(targetUrl);
+      final uri = Uri.tryParse(url);
+      final isExplicitFile = uri != null && uri.scheme == 'file';
+      final isLocalPath = !kIsWeb &&
+          (isExplicitFile ||
+              (!url.startsWith('http://') &&
+                  !url.startsWith('https://') &&
+                  File(url).existsSync()));
+
+      final VideoPlayerController controller;
+      if (isLocalPath) {
+        final file = isExplicitFile ? File.fromUri(uri) : File(url);
+        controller = VideoPlayerController.file(file);
+      } else {
+        controller = VideoPlayerController.networkUrl(uri ?? Uri.parse(url));
+      }
+
       await controller.initialize();
       if (!mounted) {
         controller.dispose();
@@ -228,22 +385,41 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
       _videoController = controller;
       _isVideoInitialized = true;
       _videoController!.addListener(_videoControllerListener);
-      if (widget.startSeconds != null && widget.startSeconds! > 0) {
-        await _videoController!.seekTo(Duration(seconds: widget.startSeconds!));
+      final targetSeek = seekSeconds ?? widget.startSeconds;
+      if (targetSeek != null && targetSeek > 0) {
+        await _videoController!.seekTo(Duration(seconds: targetSeek));
       }
       _videoController!.setPlaybackSpeed(_playbackSpeed);
       _videoController!.play();
       _playbackTimer?.cancel();
-      if (mounted) setState(() {});
+      if (mounted) {
+        setState(() {
+          _isLoadingStream = false;
+          _streamErrorMessage = null;
+        });
+      }
     } catch (e) {
       debugPrint(
         '[InteractivePlayerPage] Failed to init real video player: $e',
       );
+      if (mounted) {
+        setState(() {
+          _isLoadingStream = false;
+          _streamErrorMessage = 'خطا در بارگذاری پخش‌کننده ویدیو: $e';
+        });
+      }
     }
   }
 
+  bool _hasSyncedCompletion = false;
+
   void _videoControllerListener() {
     if (!mounted || _videoController == null) return;
+    if (_videoController!.value.hasError) {
+      final err = _videoController!.value.errorDescription ?? 'Unknown playback error';
+      debugPrint('[InteractivePlayerPage] Video player encountered error: $err');
+      return;
+    }
     final position = _videoController!.value.position;
     final duration = _videoController!.value.duration;
     final isPlaying = _videoController!.value.isPlaying;
@@ -257,8 +433,17 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
         .read(interactiveVideoProvider.notifier)
         .onPositionChangedPrecise(
           positionMs: position.inMilliseconds,
-          durationMs: duration.inMilliseconds,
+          durationMs: duration.inMilliseconds > 0
+              ? duration.inMilliseconds
+              : (_resolvedDurationSeconds * 1000),
         );
+
+    if (!_hasSyncedCompletion &&
+        duration.inMilliseconds > 0 &&
+        position.inMilliseconds >= (duration.inMilliseconds * 0.95).round()) {
+      _hasSyncedCompletion = true;
+      ref.read(interactiveVideoProvider.notifier).syncProgress(completed: true);
+    }
 
     final activeQuiz = ref.read(interactiveVideoProvider).activePromptQuiz;
     if (activeQuiz != null && !_isQuizModalShowing) {
@@ -390,13 +575,14 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
 
   @override
   void dispose() {
+    _videoController?.removeListener(_videoControllerListener);
+    _videoController?.dispose();
+    _videoController = null;
+    _playbackTimer?.cancel();
+    _tabController.dispose();
     if (_isOfflinePlayback) {
       LocalMediaServer().stop();
     }
-    _videoController?.removeListener(_videoControllerListener);
-    _videoController?.dispose();
-    _playbackTimer?.cancel();
-    _tabController.dispose();
     super.dispose();
   }
 
@@ -423,13 +609,15 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                currentChapter?.title ?? 'جلسه آموزشی',
+                currentChapter?.title ?? _lessonTitle ?? 'جلسه آموزشی',
                 style: const TextStyle(
                   fontFamily: 'IRANSans',
-                  fontSize: 16,
+                  fontSize: 14,
                   fontWeight: FontWeight.bold,
                   color: Colors.white,
                 ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
               if (_isOfflinePlayback)
                 Padding(
@@ -444,13 +632,15 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
                       ),
                       const SizedBox(width: 4),
                       Text(
-                        'پخش آفلاین از حافظه دستگاه ($_remainingLicenseDays روز مانده)',
+                        'پخش آفلاین ($_remainingLicenseDays روز)',
                         style: const TextStyle(
                           fontFamily: 'IRANSans',
                           fontSize: 10,
                           color: Color(0xFF10B981),
                           fontWeight: FontWeight.w600,
                         ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ],
                   ),
@@ -458,49 +648,92 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
             ],
           ),
           actions: [
-            Container(
-              margin: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
-              decoration: BoxDecoration(
-                color: JahatColors.accent.withValues(alpha: 0.2),
-                borderRadius: BorderRadius.circular(JahatColors.radiusSm),
-              ),
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(
-                    Icons.bolt_rounded,
-                    color: JahatColors.accent,
-                    size: 16,
-                  ),
-                  const SizedBox(width: 4),
-                  Text(
-                    '${videoState.totalQuizXpAwarded} XP',
-                    style: const TextStyle(
-                      fontFamily: 'IRANSans',
+            if (videoState.totalQuizXpAwarded > 0)
+              Container(
+                margin: const EdgeInsets.symmetric(vertical: 10, horizontal: 2),
+                decoration: BoxDecoration(
+                  color: JahatColors.accent.withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(JahatColors.radiusSm),
+                ),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.bolt_rounded,
                       color: JahatColors.accent,
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
+                      size: 14,
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 2),
+                    Text(
+                      '${videoState.totalQuizXpAwarded} XP',
+                      style: const TextStyle(
+                        fontFamily: 'IRANSans',
+                        color: JahatColors.accent,
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
             _buildDownloadActionButton(),
             IconButton(
-              icon: const Icon(Icons.pets_rounded, color: JahatColors.accent),
-              tooltip: 'گفتگو با جهت‌یار (معلم همراه)',
-              onPressed: () => _petAgentKey.currentState?.startVoiceChat(),
+              icon: const Icon(Icons.tune_rounded, color: Colors.white, size: 20),
+              tooltip: 'کیفیت ویدیو',
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+              onPressed: _showQualitySelector,
             ),
             IconButton(
-              icon: const Icon(Icons.speed_rounded, color: Colors.white),
+              icon: const Icon(Icons.speed_rounded, color: Colors.white, size: 20),
               tooltip: 'سرعت پخش',
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
               onPressed: _showSpeedSelector,
             ),
-            IconButton(
-              icon: const Icon(Icons.help_outline_rounded, color: Colors.white),
-              tooltip: 'پرسش جدید',
-              onPressed: _showQuestionModal,
+            PopupMenuButton<String>(
+              icon: const Icon(Icons.more_vert_rounded, color: Colors.white, size: 20),
+              tooltip: 'گزینه‌های بیشتر',
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+              color: const Color(0xFF1E293B),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              onSelected: (val) {
+                if (val == 'pet') {
+                  _petAgentKey.currentState?.startVoiceChat();
+                } else if (val == 'question') {
+                  _showQuestionModal();
+                }
+              },
+              itemBuilder: (context) => [
+                const PopupMenuItem(
+                  value: 'pet',
+                  child: Row(
+                    children: [
+                      Icon(Icons.pets_rounded, color: JahatColors.accent, size: 18),
+                      SizedBox(width: 8),
+                      Text(
+                        'گفتگو با جهت‌یار',
+                        style: TextStyle(fontFamily: 'IRANSans', color: Colors.white, fontSize: 13),
+                      ),
+                    ],
+                  ),
+                ),
+                const PopupMenuItem(
+                  value: 'question',
+                  child: Row(
+                    children: [
+                      Icon(Icons.help_outline_rounded, color: Colors.white70, size: 18),
+                      SizedBox(width: 8),
+                      Text(
+                        'طرح پرسش جدید',
+                        style: TextStyle(fontFamily: 'IRANSans', color: Colors.white, fontSize: 13),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ],
         ),
@@ -518,13 +751,77 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
                       child: Stack(
                         alignment: Alignment.center,
                         children: [
-                          if (_isVideoInitialized && _videoController != null)
+                          if (_isLoadingStream)
+                            const Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                CircularProgressIndicator(
+                                  color: JahatColors.primary,
+                                ),
+                                SizedBox(height: 16),
+                                Text(
+                                  'در حال بارگذاری ویدیو آموزشی...',
+                                  style: TextStyle(
+                                    fontFamily: 'IRANSans',
+                                    color: Colors.white70,
+                                    fontSize: 14,
+                                  ),
+                                ),
+                              ],
+                            )
+                          else if (_streamErrorMessage != null)
+                            Padding(
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 24),
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  const Icon(
+                                    Icons.error_outline_rounded,
+                                    size: 56,
+                                    color: Colors.redAccent,
+                                  ),
+                                  const SizedBox(height: 12),
+                                  Text(
+                                    _streamErrorMessage!,
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(
+                                      fontFamily: 'IRANSans',
+                                      color: Colors.white,
+                                      fontSize: 13,
+                                      height: 1.5,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 16),
+                                  ElevatedButton.icon(
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: JahatColors.primary,
+                                      foregroundColor: Colors.white,
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                    ),
+                                    onPressed: _checkAndInitializeSource,
+                                    icon: const Icon(
+                                      Icons.refresh_rounded,
+                                      size: 18,
+                                    ),
+                                    label: const Text(
+                                      'تلاش مجدد',
+                                      style: TextStyle(fontFamily: 'IRANSans'),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            )
+                          else if (_isVideoInitialized &&
+                              _videoController != null)
                             Center(
                               child: AspectRatio(
                                 aspectRatio:
                                     _videoController!.value.aspectRatio > 0
-                                    ? _videoController!.value.aspectRatio
-                                    : 16 / 9,
+                                        ? _videoController!.value.aspectRatio
+                                        : 16 / 9,
                                 child: VideoPlayer(_videoController!),
                               ),
                             )
@@ -573,7 +870,9 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
                                 Text(
                                   currentChapter != null
                                       ? 'سرفصل: ${currentChapter.title}'
-                                      : 'در حال پخش ویدیو آموزشی...',
+                                      : (_lessonTitle != null
+                                          ? _lessonTitle!
+                                          : 'در حال پخش ویدیو آموزشی...'),
                                   style: const TextStyle(
                                     fontFamily: 'IRANSans',
                                     color: Colors.white70,
@@ -604,6 +903,34 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
                               },
                             ),
                           ),
+
+                          // Quality switching overlay indicator
+                          if (_isSwitchingQuality)
+                            Positioned.fill(
+                              child: Container(
+                                color: Colors.black54,
+                                child: const Center(
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      CircularProgressIndicator(
+                                        color: JahatColors.primary,
+                                        strokeWidth: 3,
+                                      ),
+                                      SizedBox(height: 12),
+                                      Text(
+                                        'در حال تغییر کیفیت ویدیو...',
+                                        style: TextStyle(
+                                          fontFamily: 'IRANSans',
+                                          color: Colors.white,
+                                          fontSize: 13,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
 
                           // Speed Badge overlay
                           if (_playbackSpeed != 1.0)
@@ -1012,15 +1339,19 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
                       children: [
                         Row(
                           children: [
-                            Text(
-                              chapter.title,
-                              style: TextStyle(
-                                fontFamily: 'IRANSans',
-                                fontSize: 14,
-                                fontWeight: isActive
-                                    ? FontWeight.bold
-                                    : FontWeight.w500,
-                                color: isActive ? JahatColors.primary : null,
+                            Expanded(
+                              child: Text(
+                                chapter.title,
+                                style: TextStyle(
+                                  fontFamily: 'IRANSans',
+                                  fontSize: 14,
+                                  fontWeight: isActive
+                                      ? FontWeight.bold
+                                      : FontWeight.w500,
+                                  color: isActive ? JahatColors.primary : null,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
                             ),
                             if (!chapter.allowSkip) ...[
@@ -1699,6 +2030,342 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
     );
   }
 
+  void _showQualitySelector() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: const Color(0xFF1E293B),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: JahatColors.primary.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: const Icon(
+                        Icons.tune_rounded,
+                        color: JahatColors.primary,
+                        size: 22,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'کیفیت پخش ویدیو',
+                            style: TextStyle(
+                              fontFamily: 'IRANYekan',
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.white,
+                            ),
+                          ),
+                          SizedBox(height: 2),
+                          Text(
+                            'انتخاب کیفیت برای پخش روان‌تر یا کاهش مصرف اینترنت',
+                            style: TextStyle(
+                              fontFamily: 'IRANSans',
+                              fontSize: 11,
+                              color: Color(0xFF94A3B8),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                const Divider(color: Colors.white12, height: 1),
+                const SizedBox(height: 12),
+                if (_isOfflinePlayback)
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF10B981).withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: const Color(0xFF10B981).withValues(alpha: 0.3),
+                      ),
+                    ),
+                    child: const Row(
+                      children: [
+                        Icon(
+                          Icons.offline_pin_rounded,
+                          color: Color(0xFF10B981),
+                          size: 20,
+                        ),
+                        SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'این ویدیو از حافظه محلی دستگاه پخش می‌شود و کیفیت آن بر اساس نسخه دانلود شده ثابت است.',
+                            style: TextStyle(
+                              fontFamily: 'IRANSans',
+                              fontSize: 12,
+                              color: Colors.white70,
+                              height: 1.4,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                else ...[
+                  for (final q in _availableQualities)
+                    _buildQualityOptionTile(ctx, q),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildQualityOptionTile(BuildContext ctx, VideoQuality q) {
+    final isSelected = _selectedQuality == q;
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      decoration: BoxDecoration(
+        color: isSelected
+            ? JahatColors.primary.withValues(alpha: 0.12)
+            : Colors.white.withValues(alpha: 0.03),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: isSelected
+              ? JahatColors.primary
+              : Colors.white.withValues(alpha: 0.08),
+          width: isSelected ? 1.5 : 1.0,
+        ),
+      ),
+      child: ListTile(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+        ),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+        leading: Icon(
+          isSelected
+              ? Icons.check_circle_rounded
+              : Icons.radio_button_unchecked_rounded,
+          color: isSelected ? JahatColors.primary : Colors.white38,
+          size: 22,
+        ),
+        title: Row(
+          children: [
+            Text(
+              q.label,
+              style: TextStyle(
+                fontFamily: 'IRANSans',
+                fontSize: 14,
+                fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                color: isSelected ? JahatColors.primary : Colors.white,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              decoration: BoxDecoration(
+                color: isSelected
+                    ? JahatColors.primary.withValues(alpha: 0.2)
+                    : Colors.white10,
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: Text(
+                q.badgeText,
+                style: TextStyle(
+                  fontFamily: 'IRANSans',
+                  fontSize: 10,
+                  fontWeight: FontWeight.bold,
+                  color: isSelected ? JahatColors.primary : Colors.white70,
+                ),
+              ),
+            ),
+          ],
+        ),
+        subtitle: Text(
+          q.description,
+          style: TextStyle(
+            fontFamily: 'IRANSans',
+            fontSize: 11,
+            color: isSelected
+                ? JahatColors.primary.withValues(alpha: 0.8)
+                : const Color(0xFF94A3B8),
+          ),
+        ),
+        onTap: () {
+          Navigator.of(ctx).pop();
+          _switchQuality(q);
+        },
+      ),
+    );
+  }
+
+  Future<void> _switchQuality(VideoQuality quality) async {
+    if (_selectedQuality == quality) return;
+    if (_isOfflinePlayback) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('در حالت آفلاین، امکان تغییر کیفیت ویدیو وجود ندارد.'),
+          duration: Duration(seconds: 2),
+        ),
+      );
+      return;
+    }
+
+    final prevQuality = _selectedQuality;
+    final currentPos = _videoController?.value.position ??
+        Duration(seconds: _currentSeconds);
+    final wasPlaying = _isPlaying;
+
+    setState(() {
+      _selectedQuality = quality;
+      _isSwitchingQuality = true;
+    });
+
+    try {
+      final oldController = _videoController;
+      oldController?.removeListener(_videoControllerListener);
+      _videoController = null;
+      await oldController?.dispose();
+
+      final targetUrl = ApiEndpoints.resolveUrl(quality.url);
+      final newController = VideoPlayerController.networkUrl(
+        Uri.parse(targetUrl),
+      );
+
+      await newController.initialize();
+      if (!mounted) {
+        newController.dispose();
+        return;
+      }
+
+      _videoController = newController;
+      _isVideoInitialized = true;
+      _videoController!.addListener(_videoControllerListener);
+      await _videoController!.seekTo(currentPos);
+      await _videoController!.setPlaybackSpeed(_playbackSpeed);
+
+      if (wasPlaying) {
+        await _videoController!.play();
+      }
+
+      setState(() {
+        _isSwitchingQuality = false;
+      });
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'کیفیت پخش ویدیو به «${quality.label}» تغییر یافت.',
+              style: const TextStyle(fontFamily: 'IRANSans'),
+            ),
+            duration: const Duration(seconds: 2),
+            backgroundColor: JahatColors.primary,
+          ),
+        );
+      }
+    } catch (e) {
+      debugPrint('[InteractivePlayerPage] Failed to switch video quality: $e');
+      setState(() {
+        _selectedQuality = prevQuality;
+        _isSwitchingQuality = false;
+      });
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'خطا در تغییر کیفیت ویدیو: $e',
+              style: const TextStyle(fontFamily: 'IRANSans'),
+            ),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
+      }
+
+      if (prevQuality != null) {
+        await _initializePlayer(
+          prevQuality.url,
+          seekSeconds: currentPos.inSeconds,
+        );
+      }
+    }
+  }
+
+  Future<void> _fetchAndPopulateQualities(
+    String masterUrl, {
+    List<String>? knownResolutions,
+  }) async {
+    if (_isOfflinePlayback) return;
+
+    if (!masterUrl.contains('.m3u8')) {
+      if (mounted) {
+        setState(() {
+          _availableQualities = [
+            VideoQuality.auto(masterUrl, label: 'کیفیت اصلی (پیش‌فرض)'),
+          ];
+          _selectedQuality = _availableQualities.first;
+        });
+      }
+      return;
+    }
+
+    try {
+      final dio = Dio();
+      final response = await dio.get<String>(
+        masterUrl,
+        options: Options(
+          responseType: ResponseType.plain,
+          receiveTimeout: const Duration(seconds: 4),
+          sendTimeout: const Duration(seconds: 4),
+        ),
+      );
+      final content = response.data ?? '';
+      final parsed = VideoQuality.parseHlsMasterPlaylist(content, masterUrl);
+      if (parsed.length > 1 && mounted) {
+        setState(() {
+          _availableQualities = parsed;
+          if (_selectedQuality == null || _selectedQuality!.isAuto) {
+            _selectedQuality = parsed.first;
+          }
+        });
+        return;
+      }
+    } catch (e) {
+      debugPrint(
+        '[InteractivePlayerPage] Failed to fetch HLS master manifest for qualities: $e',
+      );
+    }
+
+    // Fallback when manifest fetch is restricted or non-standard
+    if (mounted) {
+      final fallbacks = VideoQuality.generateFallbackQualities(
+        masterUrl,
+        knownResolutions: knownResolutions,
+      );
+      setState(() {
+        _availableQualities = fallbacks;
+        if (_selectedQuality == null || _selectedQuality!.isAuto) {
+          _selectedQuality = fallbacks.first;
+        }
+      });
+    }
+  }
+
   String _formatTime(int totalSec) {
     final minutes = (totalSec ~/ 60).toString().padLeft(2, '0');
     final seconds = (totalSec % 60).toString().padLeft(2, '0');
@@ -1747,7 +2414,12 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
 
   void _startLessonDownload() {
     final videoState = ref.read(interactiveVideoProvider);
-    final url = widget.videoUrl ?? videoState.videoUrl ?? '';
+    final rawUrl = widget.videoUrl ?? videoState.videoUrl ?? '';
+    var targetUrl = rawUrl;
+    if (targetUrl.contains('mux.dev')) {
+      targetUrl = '/api/media/hls/cmv5v6imy00001bew42qa9f2z/master.m3u8';
+    }
+    final url = ApiEndpoints.resolveUrl(targetUrl);
     if (url.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -1767,7 +2439,7 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
         .startDownload(
           lessonId: widget.lessonId,
           courseId: widget.courseId ?? 'course_${widget.lessonId}',
-          lessonTitle: currentChapter?.title ?? 'جلسه آموزشی',
+          lessonTitle: currentChapter?.title ?? _lessonTitle ?? 'جلسه آموزشی',
           courseTitle: widget.courseTitle ?? 'دوره جامع آموزشی',
           hlsMasterUrl: url,
           assetId: widget.lessonId,

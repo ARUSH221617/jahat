@@ -59,4 +59,19 @@ class CoursesApi {
     }
     return (response as List<dynamic>?) ?? [];
   }
+
+  /// Resolves authenticated video stream URL, chapters, and in-video quizzes for a lesson.
+  Future<Map<String, dynamic>> getLessonStream(String lessonId) async {
+    final response = await _client.get(
+      ApiEndpoints.lessonStream(lessonId),
+      useCache: false,
+    );
+    if (response is Map<String, dynamic>) {
+      if (response['data'] is Map<String, dynamic>) {
+        return response['data'] as Map<String, dynamic>;
+      }
+      return response;
+    }
+    return {};
+  }
 }

@@ -313,6 +313,33 @@ class RoadmapNotifier extends AppNotifier<RoadmapState> {
 
     await dao?.saveNodeProgress(updatedProg);
     await dao?.saveRoadmapProgress(newProgress);
+
+    // Persist completion on the backend
+    try {
+      final rApi = roadmapApi;
+      final remoteProgress = rApi != null
+          ? await rApi.completeRoadmapNode(
+              roadmap.courseId,
+              nodeId,
+              score: score,
+              stars: stars,
+            )
+          : await apiService.roadmap.completeRoadmapNode(
+              roadmap.courseId,
+              nodeId,
+              score: score,
+              stars: stars,
+            );
+      final remoteActiveId = _computeActiveNodeId(roadmap, remoteProgress);
+      state = state.copyWith(
+        progress: remoteProgress,
+        activeNodeId: remoteActiveId,
+      );
+      await dao?.saveRoadmapProgress(remoteProgress);
+      await dao?.saveAllNodeProgress(remoteProgress.nodesProgress);
+    } catch (e) {
+      AppLogger.log.w('[RoadmapNotifier] Failed to sync node completion: $e');
+    }
   }
 }
 
