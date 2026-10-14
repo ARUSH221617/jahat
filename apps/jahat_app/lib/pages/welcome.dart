@@ -2,8 +2,9 @@ import 'package:jahat/utils/env.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:go_router/go_router.dart';
+import 'package:rive/rive.dart';
 
-/// A page that welcomes the user to the application.
+/// A page that welcomes the user to the application with the Hodhod mascot animation.
 class WelcomePage extends StatelessWidget {
   /// Creates a [WelcomePage].
   const WelcomePage({super.key});
@@ -18,7 +19,42 @@ class WelcomePage extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Image.asset('assets/images/welcome.png', width: 300, height: 300),
+              SizedBox(
+                width: 300,
+                height: 300,
+                child: RiveWidgetBuilder(
+                  fileLoader: FileLoader.fromAsset(
+                    'assets/images/hodhod_welcome.riv',
+                    riveFactory: Factory.flutter,
+                  ),
+                  stateMachineSelector: const StateMachineNamed('State Machine 1'),
+                  builder: (context, state) => switch (state) {
+                    RiveLoaded(:final controller) => GestureDetector(
+                        onTap: () {
+                          // ignore: deprecated_member_use
+                          controller.stateMachine.trigger('wave')?.fire();
+                        },
+                        child: Tooltip(
+                          message: 'هدهد را لمس کنید',
+                          child: RiveWidget(
+                            controller: controller,
+                            fit: Fit.contain,
+                          ),
+                        ),
+                      ),
+                    RiveLoading() => Image.asset(
+                        'assets/images/welcome.png',
+                        width: 300,
+                        height: 300,
+                      ),
+                    RiveFailed() => Image.asset(
+                        'assets/images/welcome.png',
+                        width: 300,
+                        height: 300,
+                      ),
+                  },
+                ),
+              ),
               const Padding(
                 padding: EdgeInsets.symmetric(horizontal: 16.0),
                 child: Text(
