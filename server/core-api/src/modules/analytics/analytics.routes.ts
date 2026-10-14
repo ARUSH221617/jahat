@@ -1,6 +1,7 @@
 import { FastifyInstance, FastifyPluginAsync } from 'fastify';
 import { prisma } from '../../database/index.js';
 import { authenticate, requireRoles } from '../../middleware/auth.js';
+import { syncLessonToRoadmaps } from '../roadmaps/roadmap_builder.service.js';
 
 export const analyticsRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) => {
   // Track Lesson Progress
@@ -13,44 +14,84 @@ export const analyticsRoutes: FastifyPluginAsync = async (fastify: FastifyInstan
         summary: 'Record or update user lesson progress and watch time',
         body: {
           type: 'object',
-          required: ['lessonId', 'progress', 'currentTime'],
+          required: ['lessonId'],
           properties: {
             lessonId: { type: 'string' },
             progress: { type: 'number', minimum: 0, maximum: 100 },
+            progressPercent: { type: 'number', minimum: 0, maximum: 100 },
             currentTime: { type: 'number', minimum: 0 },
+            lastPositionSec: { type: 'number', minimum: 0 },
+            timeSpentSeconds: { type: 'number', minimum: 0 },
             completed: { type: 'boolean' },
           },
         },
       },
     },
     async (request) => {
-      const { lessonId, progress, currentTime, completed } = request.body as {
+      const body = request.body as {
         lessonId: string;
-        progress: number;
-        currentTime: number;
+        progress?: number;
+        progressPercent?: number;
+        currentTime?: number;
+        lastPositionSec?: number;
+        timeSpentSeconds?: number;
         completed?: boolean;
       };
+      const { lessonId, completed } = body;
+      const progress = body.progress ?? body.progressPercent ?? (completed ? 100 : 0);
+      const currentTime = body.currentTime ?? body.lastPositionSec ?? body.timeSpentSeconds ?? 0;
       const userId = request.authUser!.id;
-      const isCompleted = completed || progress >= 90;
+      const isCompleted = Boolean(completed || progress >= 90);
 
-      const record = await prisma.lessonProgress.upsert({
-        where: { userId_lessonId: { userId, lessonId } },
-        update: {
-          progress,
-          currentTime,
-          completed: isCompleted,
-          lastWatchedAt: new Date(),
-        },
-        create: {
+      let targetLessonId: string | null = lessonId;
+      const existingLesson = await prisma.courseLesson.findUnique({
+        where: { id: lessonId },
+        select: { id: true },
+      });
+
+      if (!existingLesson) {
+        const node = await prisma.roadmapNode.findUnique({
+          where: { id: lessonId },
+          select: { lessonId: true },
+        });
+        targetLessonId = node?.lessonId ?? null;
+      }
+
+      let record: any = null;
+      if (targetLessonId) {
+        record = await prisma.lessonProgress.upsert({
+          where: { userId_lessonId: { userId, lessonId: targetLessonId } },
+          update: {
+            progress,
+            currentTime,
+            completed: isCompleted,
+            lastWatchedAt: new Date(),
+          },
+          create: {
+            userId,
+            lessonId: targetLessonId,
+            progress,
+            currentTime,
+            completed: isCompleted,
+          },
+        });
+      }
+
+      if (isCompleted) {
+        await syncLessonToRoadmaps(userId, lessonId, progress, isCompleted);
+      }
+
+      return {
+        success: true,
+        progress: record ?? {
           userId,
           lessonId,
           progress,
           currentTime,
           completed: isCompleted,
+          lastWatchedAt: new Date(),
         },
-      });
-
-      return { success: true, progress: record };
+      };
     }
   );
 

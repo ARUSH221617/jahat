@@ -266,6 +266,71 @@ export async function buildApp() {
   fastify.get('/api/v1/audio/*', serveFileHandler);
   fastify.get('/audio/*', serveFileHandler);
 
+  // Transparent reverse-proxy for media files (/api/media/*) to web media host (port 3000 / MAIN_SITE_URL)
+  const proxyMediaHandler = async (request: any, reply: any) => {
+    const rawParam = (request.params as any)['*'] || '';
+    let decoded = rawParam;
+    try {
+      decoded = decodeURIComponent(rawParam);
+    } catch {
+      return reply.status(400).send({ error: 'Malformed path' });
+    }
+
+    if (decoded.includes('..') || decoded.includes('\\') || rawParam.includes('..') || rawParam.includes('\\')) {
+      return reply.status(400).send({ error: 'Invalid path' });
+    }
+
+    const cleanPath = decoded.replace(/^\/+/, '');
+    const isHls = request.routerPath?.includes('/hls/') || request.url?.includes('/media/hls/');
+    const subPath = isHls && !cleanPath.startsWith('hls/') ? `hls/${cleanPath}` : cleanPath;
+
+    const webOrigin = process.env.INTERNAL_WEB_URL || process.env.NEXT_PUBLIC_BASE_URL || process.env.NEXTAUTH_URL || 'http://127.0.0.1:3000';
+    const targetUrl = new URL(`/api/media/${subPath}`, webOrigin);
+
+    if (!targetUrl.pathname.startsWith('/api/media/')) {
+      return reply.status(400).send({ error: 'Invalid destination path' });
+    }
+
+    try {
+      const headers: Record<string, string> = {
+        'host': request.headers.host || '',
+        'x-forwarded-host': (request.headers['x-forwarded-host'] as string) || request.headers.host || '',
+        'x-forwarded-proto': (request.headers['x-forwarded-proto'] as string) || 'https',
+        'x-forwarded-for': (request.headers['x-forwarded-for'] as string) || request.ip || '',
+      };
+      if (request.headers.range) {
+        headers['range'] = request.headers.range;
+      }
+      if (request.headers.accept) {
+        headers['accept'] = request.headers.accept;
+      }
+      const res = await fetch(targetUrl.toString(), { headers });
+      reply.status(res.status);
+      const hasEncoding = Boolean(res.headers.get('content-encoding'));
+      res.headers.forEach((val: string, key: string) => {
+        const lower = key.toLowerCase();
+        if (['content-encoding', 'transfer-encoding', 'connection'].includes(lower)) {
+          return;
+        }
+        if (lower === 'content-length' && hasEncoding) {
+          return;
+        }
+        reply.header(key, val);
+      });
+      if (!res.body) {
+        return reply.send();
+      }
+      const { Readable } = await import('node:stream');
+      return reply.send(Readable.fromWeb(res.body as any));
+    } catch (err: any) {
+      request.log.error(`[MediaProxy] Error fetching ${targetUrl}: ${err.message}`);
+      return reply.status(502).send({ error: 'Media proxy unreachable' });
+    }
+  };
+
+  fastify.get('/api/media/*', proxyMediaHandler);
+  fastify.get('/api/v1/media/hls/*', proxyMediaHandler);
+
   fastify.get('/openapi.json', async (request, reply) => {
     try {
       const openapiPath = new URL('../../../packages/api-contracts/openapi.json', import.meta.url);

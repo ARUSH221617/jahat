@@ -38,14 +38,25 @@ function extractMessageContent(parts) {
 function normalizePhoneNumber(raw) {
     if (!raw)
         return null;
-    let phone = raw.replace(/\s+/g, '').replace(/[-+]/g, '');
+    let phone = String(raw);
+    const persianDigits = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹'];
+    const arabicDigits = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
+    for (let i = 0; i < 10; i++) {
+        phone = phone
+            .replace(new RegExp(persianDigits[i], 'g'), String(i))
+            .replace(new RegExp(arabicDigits[i], 'g'), String(i));
+    }
+    phone = phone.replace(/[^\d]/g, '');
     if (phone.startsWith('0098')) {
-        phone = '0' + phone.substring(4);
+        phone = phone.substring(4);
     }
     else if (phone.startsWith('98')) {
-        phone = '0' + phone.substring(2);
+        phone = phone.substring(2);
     }
-    else if (!phone.startsWith('0') && phone.length === 10 && phone.startsWith('9')) {
+    while (phone.startsWith('0')) {
+        phone = phone.substring(1);
+    }
+    if (phone.length === 10 && phone.startsWith('9')) {
         phone = '0' + phone;
     }
     if (!/^09\d{9}$/.test(phone)) {
@@ -86,6 +97,12 @@ export const chatRoutes = async (fastify) => {
                 message: 'کاربری با این شماره تلفن در سامانه یافت نشد',
             });
         }
+        if (user.id === request.authUser.id) {
+            return reply.status(400).send({
+                error: 'Self lookup not allowed',
+                message: 'نمی‌توانید با شماره خود گفتگو آغاز کنید',
+            });
+        }
         return {
             user: {
                 id: user.id,
@@ -94,6 +111,186 @@ export const chatRoutes = async (fastify) => {
                 avatarUrl: user.avatar || null,
             },
         };
+    });
+    // Sync device contacts: check which mobile numbers are registered in the app
+    // and save only registered contacts for the user using mobile as main identifier
+    fastify.post('/contacts/sync', {
+        preHandler: [authenticate],
+        schema: {
+            tags: ['Chat'],
+            summary: 'Check device contacts against registered users and save registered contacts',
+            body: {
+                type: 'object',
+                properties: {
+                    contacts: {
+                        type: 'array',
+                        maxItems: 100,
+                        items: {
+                            oneOf: [
+                                { type: 'string', maxLength: 32 },
+                                {
+                                    type: 'object',
+                                    properties: {
+                                        mobile: { type: 'string', maxLength: 32 },
+                                        phone: { type: 'string', maxLength: 32 },
+                                        name: { type: 'string', maxLength: 100 },
+                                        deviceName: { type: 'string', maxLength: 100 },
+                                    },
+                                },
+                            ],
+                        },
+                    },
+                },
+            },
+        },
+    }, async (request) => {
+        const userId = request.authUser.id;
+        const body = request.body || {};
+        const rawList = Array.isArray(body.contacts) ? body.contacts.slice(0, 100) : [];
+        const deviceNameByMobile = new Map();
+        for (const item of rawList) {
+            if (typeof item === 'string') {
+                const norm = normalizePhoneNumber(item);
+                if (norm && !deviceNameByMobile.has(norm)) {
+                    deviceNameByMobile.set(norm, '');
+                }
+            }
+            else if (item && typeof item === 'object') {
+                const norm = normalizePhoneNumber(item.mobile || item.phone || '');
+                if (norm) {
+                    const devName = String(item.name || item.deviceName || '').trim();
+                    if (!deviceNameByMobile.has(norm) || devName.length > 0) {
+                        deviceNameByMobile.set(norm, devName);
+                    }
+                }
+            }
+        }
+        const mobiles = Array.from(deviceNameByMobile.keys());
+        const registeredUsers = mobiles.length > 0
+            ? await prisma.user.findMany({
+                where: {
+                    mobile: { in: mobiles },
+                    NOT: { id: userId },
+                },
+                select: {
+                    id: true,
+                    name: true,
+                    mobile: true,
+                    avatar: true,
+                },
+            })
+            : [];
+        const settingKey = `user_contacts:${userId}`;
+        let savedMap = {};
+        try {
+            const existingSetting = await prisma.setting.findUnique({
+                where: { key: settingKey },
+            });
+            if (existingSetting?.value) {
+                const parsed = JSON.parse(existingSetting.value);
+                if (parsed && typeof parsed === 'object') {
+                    savedMap = parsed;
+                }
+            }
+        }
+        catch { }
+        const nowIso = new Date().toISOString();
+        for (const u of registeredUsers) {
+            const devName = deviceNameByMobile.get(u.mobile) || '';
+            savedMap[u.mobile] = {
+                mobile: u.mobile,
+                userId: u.id,
+                name: u.name || devName || 'کاربر جهت',
+                deviceName: devName || null,
+                avatarUrl: u.avatar || null,
+                isRegistered: true,
+                updatedAt: nowIso,
+            };
+        }
+        try {
+            await prisma.setting.upsert({
+                where: { key: settingKey },
+                update: { value: JSON.stringify(savedMap) },
+                create: { key: settingKey, value: JSON.stringify(savedMap) },
+            });
+        }
+        catch { }
+        const contacts = Object.values(savedMap);
+        return { contacts };
+    });
+    // Get saved registered contacts for the authenticated user
+    fastify.get('/contacts', {
+        preHandler: [authenticate],
+        schema: {
+            tags: ['Chat'],
+            summary: 'Get saved registered contacts of user',
+        },
+    }, async (request) => {
+        const userId = request.authUser.id;
+        const settingKey = `user_contacts:${userId}`;
+        let savedMap = {};
+        try {
+            const existingSetting = await prisma.setting.findUnique({
+                where: { key: settingKey },
+            });
+            if (existingSetting?.value) {
+                const parsed = JSON.parse(existingSetting.value);
+                if (parsed && typeof parsed === 'object') {
+                    savedMap = parsed;
+                }
+            }
+        }
+        catch { }
+        const mobiles = Object.keys(savedMap);
+        if (mobiles.length === 0) {
+            return { contacts: [] };
+        }
+        try {
+            const freshUsers = await prisma.user.findMany({
+                where: { mobile: { in: mobiles } },
+                select: { id: true, name: true, mobile: true, avatar: true },
+            });
+            const freshUserByMobile = new Map(freshUsers.map((u) => [u.mobile, u]));
+            for (const mobile of mobiles) {
+                const fresh = freshUserByMobile.get(mobile);
+                if (fresh) {
+                    savedMap[mobile] = {
+                        ...savedMap[mobile],
+                        mobile: fresh.mobile,
+                        userId: fresh.id,
+                        name: fresh.name || savedMap[mobile].name || 'کاربر جهت',
+                        avatarUrl: fresh.avatar || savedMap[mobile].avatarUrl || null,
+                        isRegistered: true,
+                    };
+                }
+                else {
+                    savedMap[mobile] = {
+                        ...savedMap[mobile],
+                        isRegistered: false,
+                    };
+                }
+            }
+        }
+        catch { }
+        return { contacts: Object.values(savedMap) };
+    });
+    // Delete saved registered contacts for the authenticated user
+    fastify.delete('/contacts', {
+        preHandler: [authenticate],
+        schema: {
+            tags: ['Chat'],
+            summary: 'Clear saved registered contacts of user',
+        },
+    }, async (request) => {
+        const userId = request.authUser.id;
+        const settingKey = `user_contacts:${userId}`;
+        try {
+            await prisma.setting.delete({
+                where: { key: settingKey },
+            });
+        }
+        catch { }
+        return { success: true };
     });
     // List user chat rooms
     fastify.get('/rooms', {

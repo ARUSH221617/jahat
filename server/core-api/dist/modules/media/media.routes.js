@@ -1,5 +1,6 @@
 import path from 'node:path';
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 import { prisma } from '../../database/index.js';
 import { authenticate, requireRoles } from '../../middleware/auth.js';
 export const mediaRoutes = async (fastify) => {
@@ -207,4 +208,211 @@ export const mediaRoutes = async (fastify) => {
             },
         };
     });
+    // GET /api/v1/media/key and /api/v1/media/key/:id (AES-128 binary key endpoint for offline playback)
+    const handleMediaKeyRequest = async (request, reply) => {
+        const query = (request.query || {});
+        const params = (request.params || {});
+        const targetId = params.id || query.assetId || query.lessonId;
+        if (!targetId) {
+            return reply.status(400).send({
+                error: 'INVALID_REQUEST',
+                message: 'شناسه رسانه یا درس الزامی است',
+            });
+        }
+        const userId = request.authUser?.id;
+        const userRole = request.authUser?.role;
+        const isStaff = userRole === 'ADMIN' || userRole === 'SUPER_WRITER';
+        try {
+            let lesson = null;
+            // 1. Direct MediaKey lookup by assetId or id
+            let mediaKey = await prisma.mediaKey.findFirst({
+                where: {
+                    OR: [
+                        { assetId: targetId },
+                        { id: targetId },
+                    ],
+                },
+                include: {
+                    asset: {
+                        include: {
+                            lesson: {
+                                include: {
+                                    chapter: {
+                                        include: {
+                                            course: {
+                                                include: { product: true },
+                                            },
+                                        },
+                                    },
+                                },
+                            },
+                        },
+                    },
+                },
+            });
+            if (mediaKey?.asset?.lesson) {
+                lesson = mediaKey.asset.lesson;
+            }
+            // 2. Lookup through MediaAsset by id or lessonId
+            if (!lesson) {
+                const mediaAsset = await prisma.mediaAsset.findFirst({
+                    where: {
+                        OR: [
+                            { id: targetId },
+                            { lessonId: targetId },
+                        ],
+                    },
+                    include: {
+                        encryptionKey: true,
+                        lesson: {
+                            include: {
+                                chapter: {
+                                    include: {
+                                        course: {
+                                            include: { product: true },
+                                        },
+                                    },
+                                },
+                            },
+                        },
+                    },
+                });
+                if (mediaAsset?.lesson) {
+                    lesson = mediaAsset.lesson;
+                }
+                if (mediaAsset?.encryptionKey && !mediaKey) {
+                    mediaKey = mediaAsset.encryptionKey;
+                }
+            }
+            // 3. Lookup through CourseLesson if targetId is directly lessonId
+            if (!lesson) {
+                lesson = await prisma.courseLesson.findUnique({
+                    where: { id: targetId },
+                    include: {
+                        mediaAsset: {
+                            include: { encryptionKey: true },
+                        },
+                        chapter: {
+                            include: {
+                                course: {
+                                    include: { product: true },
+                                },
+                            },
+                        },
+                    },
+                });
+                if (lesson?.mediaAsset?.encryptionKey && !mediaKey) {
+                    mediaKey = lesson.mediaAsset.encryptionKey;
+                }
+            }
+            // 4. Access authorization check before generating or releasing key
+            if (!isStaff && lesson && !lesson.isFreePreview && lesson.chapter?.course?.product?.price !== 0) {
+                const hasAccess = await prisma.order.findFirst({
+                    where: {
+                        userId,
+                        status: { in: ['COMPLETED', 'SUCCESS'] },
+                        items: {
+                            some: {
+                                OR: [
+                                    { productId: lesson.chapter?.course?.productId || '' },
+                                    { product: { courses: { some: { id: lesson.chapter?.course?.id } } } },
+                                    {
+                                        product: {
+                                            bundleItems: {
+                                                some: {
+                                                    OR: [
+                                                        { id: lesson.chapter?.course?.productId || '' },
+                                                        { courses: { some: { id: lesson.chapter?.course?.id } } },
+                                                    ],
+                                                },
+                                            },
+                                        },
+                                    },
+                                ],
+                            },
+                        },
+                    },
+                });
+                if (!hasAccess) {
+                    return reply.status(403).send({
+                        error: 'ENROLLMENT_REQUIRED',
+                        message: 'برای دسترسی به کلید پخش این ویدیو، ثبت‌نام در دوره الزامی است',
+                    });
+                }
+            }
+            // 5. Generate and persist new key if authorized lesson exists without encryptionKey
+            if (!mediaKey && lesson) {
+                let assetId = lesson.mediaAsset?.id;
+                if (!assetId) {
+                    const newAsset = await prisma.mediaAsset.create({
+                        data: {
+                            originalFilename: `${lesson.id}.mp4`,
+                            title: lesson.title,
+                            lessonId: lesson.id,
+                            status: 'READY',
+                            hlsMasterUrl: lesson.videoUrl || '/api/media/hls/cmv5v6imy00001bew42qa9f2z/master.m3u8',
+                            fileSize: 0n,
+                        },
+                    });
+                    assetId = newAsset.id;
+                }
+                const rawKeyBytes = crypto.randomBytes(16);
+                mediaKey = await prisma.mediaKey.create({
+                    data: {
+                        assetId,
+                        rawKeyHex: rawKeyBytes.toString('hex'),
+                    },
+                });
+            }
+            if (!mediaKey) {
+                return reply.status(404).send({
+                    error: 'KEY_NOT_FOUND',
+                    message: 'کلید رمزگشایی رسانه یافت نشد',
+                });
+            }
+            let keyBuffer = Buffer.from(mediaKey.rawKeyHex, 'hex');
+            if (keyBuffer.length !== 16) {
+                keyBuffer = Buffer.concat([keyBuffer, crypto.randomBytes(16)]).subarray(0, 16);
+            }
+            return reply
+                .header('Content-Type', 'application/octet-stream')
+                .header('Content-Length', keyBuffer.length.toString())
+                .send(keyBuffer);
+        }
+        catch (err) {
+            const message = err instanceof Error ? err.message : String(err);
+            return reply.status(500).send({
+                error: 'MEDIA_KEY_ERROR',
+                message,
+            });
+        }
+    };
+    fastify.get('/key', {
+        preHandler: [authenticate],
+        schema: {
+            tags: ['Media'],
+            summary: 'Get 16-byte AES-128 decryption key for media asset or lesson',
+            querystring: {
+                type: 'object',
+                properties: {
+                    assetId: { type: 'string' },
+                    lessonId: { type: 'string' },
+                },
+            },
+        },
+    }, handleMediaKeyRequest);
+    fastify.get('/key/:id', {
+        preHandler: [authenticate],
+        schema: {
+            tags: ['Media'],
+            summary: 'Get 16-byte AES-128 decryption key by asset or lesson ID',
+            params: {
+                type: 'object',
+                required: ['id'],
+                properties: {
+                    id: { type: 'string' },
+                },
+            },
+        },
+    }, handleMediaKeyRequest);
 };

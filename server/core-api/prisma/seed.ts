@@ -220,7 +220,7 @@ async function main() {
     data: { name: 'Grade 9', slug: 'grade-9', description: 'پایه نهم دوره اول متوسطه' },
   });
 
-  const sampleVideoUrl = 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8';
+  const sampleVideoUrl = '/api/media/hls/cmv5v6imy00001bew42qa9f2z/master.m3u8';
 
   // 5. Seed Course 1: Office Skills (with Chapters, Lessons, MediaAssets, Quizzes, Exams, Roadmap)
   console.log('💻 Seeding Course 1: Office Skills & Roadmap...');

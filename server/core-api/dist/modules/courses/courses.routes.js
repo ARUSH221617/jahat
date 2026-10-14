@@ -677,53 +677,66 @@ export const courseRoutes = async (fastify) => {
             })
             : null;
         const roadmapId = roadmap?.id || 'roadmap_default';
-        let userRoadmap = (userId && roadmap)
-            ? await prisma.userRoadmap.findUnique({
-                where: {
-                    userId_roadmapId: {
-                        userId,
-                        roadmapId: roadmap.id,
-                    },
-                },
-                include: {
-                    nodeProgress: true,
-                },
-            })
-            : null;
-        if (!userRoadmap) {
-            const nodes = roadmap?.nodes || [];
-            const nodesProgress = nodes.map((n, idx) => ({
-                nodeId: n.id,
-                userId: userId || 'guest',
-                status: idx === 0 ? 'AVAILABLE' : 'LOCKED',
-                score: null,
-                stars: 0,
-                attempts: 0,
-                completedAt: null,
-            }));
-            const result = {
-                roadmapId,
-                status: 'IN_PROGRESS',
-                currentOrder: 1,
-                nodesProgress,
-            };
-            return { userRoadmap: result, progress: result };
+        if (userId && roadmap) {
+            const { syncUserRoadmapProgress } = await import('../roadmaps/roadmap_builder.service.js');
+            const synced = await syncUserRoadmapProgress(userId, roadmap.id);
+            if (synced) {
+                return { userRoadmap: synced, progress: synced };
+            }
         }
+        const nodes = roadmap?.nodes || [];
+        const nodesProgress = nodes.map((n, idx) => ({
+            nodeId: n.id,
+            userId: userId || 'guest',
+            status: idx === 0 ? 'AVAILABLE' : 'LOCKED',
+            score: null,
+            stars: 0,
+            attempts: 0,
+            completedAt: null,
+        }));
         const result = {
-            roadmapId: userRoadmap.roadmapId,
-            status: userRoadmap.status,
-            currentOrder: userRoadmap.currentOrder,
-            nodesProgress: userRoadmap.nodeProgress.map((np) => ({
-                nodeId: np.nodeId,
-                userId: np.userId,
-                status: np.status,
-                score: np.score,
-                stars: np.stars,
-                attempts: np.attempts,
-                completedAt: np.completedAt,
-            })),
+            roadmapId,
+            status: 'IN_PROGRESS',
+            currentOrder: 1,
+            nodesProgress,
         };
         return { userRoadmap: result, progress: result };
+    });
+    // POST /:courseId/roadmap/nodes/:nodeId/complete
+    fastify.post('/:courseId/roadmap/nodes/:nodeId/complete', {
+        preHandler: [authenticate],
+        schema: {
+            tags: ['Roadmap'],
+            summary: 'Mark a roadmap node completed for the current user and unlock next node',
+            params: {
+                type: 'object',
+                required: ['courseId', 'nodeId'],
+                properties: {
+                    courseId: { type: 'string' },
+                    nodeId: { type: 'string' },
+                },
+            },
+            body: {
+                type: 'object',
+                properties: {
+                    score: { type: 'number', minimum: 0, maximum: 100 },
+                    stars: { type: 'number', minimum: 0, maximum: 3 },
+                },
+            },
+        },
+    }, async (request, reply) => {
+        const { nodeId } = request.params;
+        const body = request.body || {};
+        const userId = request.authUser.id;
+        const { completeRoadmapNodeForUser } = await import('../roadmaps/roadmap_builder.service.js');
+        const synced = await completeRoadmapNodeForUser(userId, nodeId, {
+            score: body.score,
+            stars: body.stars,
+        });
+        if (!synced) {
+            return reply.status(404).send({ error: 'Roadmap node not found' });
+        }
+        return { success: true, userRoadmap: synced, progress: synced };
     });
     // POST /:courseId/roadmap (Batch save/update roadmap)
     const handleSaveRoadmap = async (request, reply) => {
