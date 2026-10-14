@@ -335,16 +335,20 @@ export function LearnDashboardClient({
   useEffect(() => {
     let cancelled = false;
     async function fetchComments() {
-      if (!activeCourseId) return;
+      const targetId = currentLesson?.id || activeCourseId;
+      if (!targetId) return;
       setLoadingComments(true);
       try {
+        const commentType = currentLesson?.id ? "lesson" : "learning";
         const res = await fetch(
-          `/api/comments?type=learning&connectId=${encodeURIComponent(activeCourseId)}`,
+          `/api/comments?type=${commentType}&connectId=${encodeURIComponent(targetId)}`,
         );
         if (res.ok && !cancelled) {
           const data = await res.json();
           if (Array.isArray(data)) {
             setComments(data);
+          } else if (data && Array.isArray(data.comments)) {
+            setComments(data.comments);
           }
         }
       } catch (err) {
@@ -357,20 +361,33 @@ export function LearnDashboardClient({
     return () => {
       cancelled = true;
     };
-  }, [activeCourseId]);
+  }, [activeCourseId, currentLesson?.id]);
 
   const handlePostComment = async (
     content: string,
     parentId?: string,
   ): Promise<boolean> => {
     try {
+      const targetId = currentLesson?.id || activeCourseId;
+      const commentType = currentLesson?.id ? "lesson" : "learning";
+
+      // If student is watching video, automatically prefix with timestamp for interactive synchronization
+      let finalContent = content.trim();
+      const playheadSec = Math.floor(currentPlaybackTime);
+      if (currentLesson?.id && playheadSec > 0 && !parentId && !finalContent.startsWith("زمان [")) {
+        const m = Math.floor(playheadSec / 60).toString().padStart(2, "0");
+        const s = Math.floor(playheadSec % 60).toString().padStart(2, "0");
+        finalContent = `زمان [${m}:${s}]: ${finalContent}`;
+      }
+
       const res = await fetch("/api/comments", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          content,
-          type: "learning",
-          connectId: activeCourseId,
+          content: finalContent,
+          type: commentType,
+          connectId: targetId,
+          timestampSec: playheadSec,
           ...(parentId ? { parentId } : {}),
         }),
       });

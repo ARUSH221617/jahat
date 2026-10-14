@@ -8,6 +8,9 @@ export const LEARNING_COMMENT_TYPES = [
   "student",
   "course_learning",
   "course_student",
+  "lesson",
+  "interactive_video",
+  "lesson_interactive",
 ];
 
 export function isLearningCommentType(type: string | null | undefined): boolean {
@@ -343,7 +346,7 @@ export async function POST(request: NextRequest) {
     const comment = await db.comment.create({
       data: {
         content: content.trim(),
-        type: isLearning ? "learning" : type,
+        type: isLearning ? (type.toLowerCase() === "lesson" ? "lesson" : "learning") : type,
         connectId,
         parentId: parentId || null,
         rating: rating ? parseInt(rating) : null,

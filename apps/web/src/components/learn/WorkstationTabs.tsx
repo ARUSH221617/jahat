@@ -675,9 +675,30 @@ export function WorkstationTabs({
                       </div>
                     </div>
 
-                    <p className="text-xs sm:text-sm text-foreground/90 leading-relaxed pr-10">
-                      {comment.content}
-                    </p>
+                    {(() => {
+                      const tsMatch = /زمان\s*\[(\d{1,2}):(\d{2})\]/.exec(comment.content);
+                      const tsSec = tsMatch ? parseInt(tsMatch[1], 10) * 60 + parseInt(tsMatch[2], 10) : null;
+                      const cleanContent = tsMatch ? comment.content.replace(/زمان\s*\[\d{1,2}:\d{2}\]:?\s*/, "") : comment.content;
+
+                      return (
+                        <div className="pr-10 text-xs sm:text-sm text-foreground/90 leading-relaxed flex items-start gap-2 flex-wrap">
+                          {tsSec !== null && onSeekToTime && (
+                            <button
+                              type="button"
+                              onClick={() => onSeekToTime(tsSec)}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-primary/15 text-primary text-[11px] font-mono font-bold hover:bg-primary/25 transition-colors cursor-pointer shrink-0"
+                              title="پرش به این بخش در ویدیو"
+                            >
+                              <Play className="w-2.5 h-2.5 fill-current" />
+                              <span>
+                                {tsMatch?.[1]}:{tsMatch?.[2]}
+                              </span>
+                            </button>
+                          )}
+                          <p className="flex-1">{cleanContent}</p>
+                        </div>
+                      );
+                    })()}
 
                     <div className="flex items-center gap-4 pr-10 text-xs">
                       {/* Like button */}

@@ -24,6 +24,7 @@ import { gamificationRoutes } from './modules/gamification/gamification.routes.j
 import { syncRoutes } from './modules/sync/sync.routes.js';
 import { lessonRoutes } from './modules/lessons/lessons.routes.js';
 import { orderRoutes } from './modules/orders/orders.routes.js';
+import { commentRoutes } from './modules/comments/comments.routes.js';
 import { startTelegramBot } from './modules/auth/telegram.bot.js';
 export async function buildApp() {
     const fastify = Fastify({
@@ -143,6 +144,7 @@ export async function buildApp() {
                 { name: 'Chat', description: 'Chat rooms and messaging' },
                 { name: 'Gamification', description: 'Gamification, skill tree, and pet companion' },
                 { name: 'Sync', description: 'Offline mobile synchronization' },
+                { name: 'Comments', description: 'Discussion, lesson Q&A, and review comments' },
             ],
         },
     });
@@ -171,6 +173,7 @@ export async function buildApp() {
     await fastify.register(lessonRoutes, { prefix: '/api/v1/lessons' });
     await fastify.register(lessonRoutes, { prefix: '/api/v1/progress' });
     await fastify.register(orderRoutes, { prefix: '/api/v1/orders' });
+    await fastify.register(commentRoutes, { prefix: '/api/v1/comments' });
     // Serve uploaded images and audio under /api/v1/images/*, /images/*, /api/v1/audio/*, /audio/*
     const serveFileHandler = async (request, reply) => {
         const rawPath = request.params['*'] || '';
