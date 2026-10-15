@@ -32,6 +32,21 @@ class Env {
       if (val != null && val.trim().isNotEmpty) {
         return val.trim();
       }
+
+      if (key == 'API_BASE_URL' && dotenv.env.containsKey('CORE_API_URL')) {
+        final alias = dotenv.env['CORE_API_URL'];
+        if (alias != null && alias.trim().isNotEmpty) return alias.trim();
+      }
+      if (key == 'AI_BASE_URL' && dotenv.env.containsKey('AI_API_URL')) {
+        final alias = dotenv.env['AI_API_URL'];
+        if (alias != null && alias.trim().isNotEmpty) return alias.trim();
+      }
+      if (key == 'MAIN_SITE_URL') {
+        final alias =
+            dotenv.env['NEXT_PUBLIC_BASE_URL'] ?? dotenv.env['NEXTAUTH_URL'];
+        if (alias != null && alias.trim().isNotEmpty) return alias.trim();
+      }
+
       return fallback;
     } catch (_) {
       return fallback;

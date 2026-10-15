@@ -72,8 +72,10 @@ flutter_launcher_icons:
   ios: false
   web:
     generate: true
-    image_path: assets/images/logo-icon-jahat.png
-  image_path: assets/images/logo-icon-jahat.png
+    image_path: assets/images/logo-icon-jahat-white.png
+  image_path: assets/images/logo-icon-jahat-white.png
+  adaptive_icon_background: "#ffffff"
+  adaptive_icon_foreground: assets/images/logo-icon-jahat.png
   min_sdk_android: 21
 
 dev_dependencies:
@@ -94,6 +96,7 @@ flutter:
   uses-material-design: true
   assets:
     - .env
+    - .env.production
     - assets/images/
     - assets/world/terrain/
     - assets/world/buttons/

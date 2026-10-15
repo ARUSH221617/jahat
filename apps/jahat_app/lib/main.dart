@@ -4,6 +4,7 @@ import 'package:jahat/provider/theme_provider.dart';
 import 'package:jahat/utils/env.dart';
 import 'package:jahat/utils/xor_cipher.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:jahat/config/theme/app_colors.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -165,6 +166,7 @@ class ALC extends HookConsumerWidget {
     }, [themeMode]);
 
     return MaterialApp.router(
+      title: 'جهت',
       routerConfig: router,
       builder: (context, child) {
         final theme = Theme.of(context);
@@ -284,10 +286,18 @@ class StartupDependencies {
   factory StartupDependencies.production() {
     return StartupDependencies(
       loadEnv: () async {
+        const preferredFile = String.fromEnvironment(
+          'ENV_FILE',
+          defaultValue: kReleaseMode ? '.env.production' : '.env',
+        );
         try {
-          await dotenv.load(fileName: '.env');
+          await dotenv.load(fileName: preferredFile);
         } catch (_) {
-          // Fallback to built-in environment defaults
+          try {
+            await dotenv.load(fileName: '.env');
+          } catch (_) {
+            // Fallback to built-in environment defaults
+          }
         }
       },
       initializeXorCipher: () async {
