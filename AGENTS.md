@@ -67,7 +67,11 @@
 4. **استثناهای اکید LTR در طراحی راست‌به‌چپ (RTL):**
    - کنترل‌ها و نوار Seekbar پخش ویدیو تحت هیچ شرایطی نباید آینه‌ای شوند.
    - فرمول‌های ریاضی KaTeX و قطعه‌کدهای انگلیسی باید با `<bdi>` یا ویجت `Directionality(textDirection: TextDirection.ltr)` ایزوله گردند.
-5. **سیاست ۴ وضعیتی (Zero-Mock Policy):** هر صفحه و ویجت باید هر ۴ وضعیت (Loading با Shimmer، Empty، Error با دکمه تلاش مجدد، و Offline با پشتیبانی محلی) را پیاده‌سازی کند.
+5. **سیاست ۴ وضعیتی (Zero-Mock Policy):** هر صفحه و ویجت باید هر ۴ وضعیت (Loading با Shimmer، Empty، Error با دکمه تلاش مجدد، و Offline با پشتیبانی محلی) را پیاده‌سازی کند:
+   - **ممنوعیت اسپینر خام (Never a Bare Spinner):** در بستر صفحات، کارت‌ها و کانتینرهای محتوا استفاده از `CircularProgressIndicator()` به صورت خام یا تمام‌صفحه اکیداً ممنوع است و باید از اسکلت شیمر منطبق با چیدمان (`LoadingState` و متغیرهای `.dashboard()`, `.list()`, `.grid()`, `.roadmap()`, `.leaderboard()`, `.profile()`, `.reports()`, `.exam()`, `.remedial()`, `.skillTree()`) استفاده شود.
+   - **لودینگ تصاویر:** در تمام لودرهای تصویر شبکه (`CachedNetworkImageView`)، پلیس‌هولدر پیش‌فرض باید `JahatSkeleton` با ابعاد و شعاع گوشه یکسان باشد.
+   - **اسپینر دکمه‌ها:** اسپینر درون دکمه‌های عملیاتی باید مقید به ابعاد مشخص (مانند `SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))`) باشد.
+   - **جلوگیری از خطای Unbounded Height:** لیست‌های اسکلت درون صفحات باید از `shrinkWrap: true` و `NeverScrollableScrollPhysics` استفاده کنند.
 6. **لینک‌های کلیک‌پذیر فایل‌ها:** تمامی ارجاعات به فایل‌ها و سمبل‌ها در پاسخ‌های ایجنت باید به صورت لینک مارک‌داون گیت‌هاب با شمای `file:///` و اسلش رو به جلو فرمت شوند.
 7. **پیام‌های کامیت استاندارد:** رعایت فرمت Conventional Commits (`feat:`, `fix:`, `refactor:`, `docs:`) الزامی است؛ ایجاد کامیت خودکار بدون اجازه کاربر ممنوع است.
 
