@@ -87,3 +87,6 @@ uploads/
 **/uploads/
 
 .kilo
+
+# Graphify knowledge graph outputs & cache
+graphify-out/
