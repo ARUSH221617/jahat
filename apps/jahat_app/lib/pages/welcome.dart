@@ -27,31 +27,33 @@ class WelcomePage extends StatelessWidget {
                     'assets/images/hodhod_welcome.riv',
                     riveFactory: Factory.flutter,
                   ),
-                  stateMachineSelector: const StateMachineNamed('State Machine 1'),
+                  stateMachineSelector: const StateMachineNamed(
+                    'State Machine 1',
+                  ),
                   builder: (context, state) => switch (state) {
                     RiveLoaded(:final controller) => GestureDetector(
-                        onTap: () {
-                          // ignore: deprecated_member_use
-                          controller.stateMachine.trigger('wave')?.fire();
-                        },
-                        child: Tooltip(
-                          message: 'هدهد را لمس کنید',
-                          child: RiveWidget(
-                            controller: controller,
-                            fit: Fit.contain,
-                          ),
+                      onTap: () {
+                        // ignore: deprecated_member_use
+                        controller.stateMachine.trigger('wave')?.fire();
+                      },
+                      child: Tooltip(
+                        message: 'هدهد را لمس کنید',
+                        child: RiveWidget(
+                          controller: controller,
+                          fit: Fit.contain,
                         ),
                       ),
+                    ),
                     RiveLoading() => Image.asset(
-                        'assets/images/welcome.png',
-                        width: 300,
-                        height: 300,
-                      ),
+                      'assets/images/welcome.png',
+                      width: 300,
+                      height: 300,
+                    ),
                     RiveFailed() => Image.asset(
-                        'assets/images/welcome.png',
-                        width: 300,
-                        height: 300,
-                      ),
+                      'assets/images/welcome.png',
+                      width: 300,
+                      height: 300,
+                    ),
                   },
                 ),
               ),

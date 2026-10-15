@@ -1,5 +1,6 @@
 import 'package:jahat/models/exam_result.dart';
 import 'package:jahat/provider/exam_provider.dart';
+import 'package:jahat/widgets/states/loading_state.dart';
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
@@ -37,7 +38,7 @@ class _ExamResultPageState extends ConsumerState<ExamResultPage> {
     return Scaffold(
       appBar: AppBar(title: const Text('Exam Result')),
       body: state.isLoadingResult
-          ? const Center(child: CircularProgressIndicator())
+          ? const LoadingState.remedial()
           : state.error != null && result == null
           ? Center(child: Text(state.error!))
           : result == null

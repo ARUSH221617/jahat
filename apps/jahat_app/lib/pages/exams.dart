@@ -1,6 +1,7 @@
 import 'package:jahat/models/exam_overview.dart';
 import 'package:jahat/pages/exam/exam_page.dart';
 import 'package:jahat/provider/learn_provider.dart';
+import 'package:jahat/widgets/states/loading_state.dart';
 import 'package:jahat/widgets/template.dart';
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -90,7 +91,7 @@ class _ExamsPageState extends ConsumerState<ExamsPage> {
             children: [
               Expanded(
                 child: learnState.isLoading && allExams.isEmpty
-                    ? const Center(child: CircularProgressIndicator())
+                    ? const LoadingState.list(itemCount: 5, itemHeight: 88)
                     : _buildExamsList(filteredExams),
               ),
             ],

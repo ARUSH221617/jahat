@@ -368,7 +368,7 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
     }
 
     if ((_isLoadingCourses || state.isLoading) && state.roadmap == null) {
-      return const LoadingState(itemCount: 3, itemHeight: 90);
+      return const LoadingState.roadmap();
     }
 
     if (!_isLoadingCourses &&

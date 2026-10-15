@@ -193,8 +193,7 @@ class OfflineVideoManager {
         final count = seen[relPath] ?? 0;
         seen[relPath] = count + 1;
         final baseFilename = LocalMediaServer.getSegmentFilename(relPath, i);
-        final filename =
-            count == 0 ? baseFilename : '${i}_$baseFilename';
+        final filename = count == 0 ? baseFilename : '${i}_$baseFilename';
         final segmentFile = File(p.join(lessonFolder.path, filename));
 
         final segUrl = segmentUrls[i];
@@ -340,10 +339,13 @@ class OfflineVideoManager {
         if (trimmed.isNotEmpty && !trimmed.startsWith('#')) {
           final count = seen[trimmed] ?? 0;
           seen[trimmed] = count + 1;
-          final baseFilename =
-              LocalMediaServer.getSegmentFilename(trimmed, segIndex);
-          final filename =
-              count == 0 ? baseFilename : '${segIndex}_$baseFilename';
+          final baseFilename = LocalMediaServer.getSegmentFilename(
+            trimmed,
+            segIndex,
+          );
+          final filename = count == 0
+              ? baseFilename
+              : '${segIndex}_$baseFilename';
           segmentFilenames.add(filename);
           segIndex++;
         }
@@ -484,14 +486,13 @@ class OfflineVideoManager {
 
   /// Resolves master playlist into a variant playlist and extracts segment URLs and relative paths.
   Future<
-      ({
-        String content,
-        List<String> segmentUrls,
-        List<String> segmentRelativePaths,
-      })> _resolveAndFetchPlaylist(
-    String masterUrl,
-    CancelToken cancelToken,
-  ) async {
+    ({
+      String content,
+      List<String> segmentUrls,
+      List<String> segmentRelativePaths,
+    })
+  >
+  _resolveAndFetchPlaylist(String masterUrl, CancelToken cancelToken) async {
     final effectiveMasterUrl = ApiEndpoints.resolveUrl(masterUrl);
 
     final res = await _httpClient.get<String>(
@@ -540,8 +541,8 @@ video.mp4
       }
 
       if (bestVariantPath != null) {
-        final resolvedUri =
-            Uri.parse(effectiveMasterUrl).resolve(bestVariantPath);
+        final resolvedUri = Uri.parse(effectiveMasterUrl)
+            .resolve(bestVariantPath);
         targetVariantUrl = resolvedUri.toString();
 
         final variantRes = await _httpClient.get<String>(

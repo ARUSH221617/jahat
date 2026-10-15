@@ -4,6 +4,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:jahat/config/theme/app_colors.dart';
 import 'package:jahat/models/ai/remedial_model.dart';
 import 'package:jahat/provider/remedial_provider.dart';
+import 'package:jahat/widgets/states/loading_state.dart';
 import 'package:jahat/widgets/template.dart';
 
 /// Comprehensive Exam Result Report Page with AI Remedial Intervention Cards.
@@ -37,7 +38,7 @@ class _ExamResultReportPageState extends ConsumerState<ExamResultReportPage> {
       return const Template(
         pageTitle: 'کارنامه و کارت‌های جبرانی',
         showBackButton: true,
-        child: Center(child: CircularProgressIndicator()),
+        child: LoadingState.remedial(),
       );
     }
 

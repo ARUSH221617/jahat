@@ -10,6 +10,7 @@ import 'package:jahat/pages/learn/course_page.dart';
 import 'package:jahat/pages/learn/quiz_detail_page.dart';
 import 'package:jahat/provider/learn_provider.dart';
 import 'package:jahat/services/api.dart';
+import 'package:jahat/widgets/atoms/jahat_skeleton.dart';
 import 'package:jahat/widgets/cached_network_image_view.dart';
 import 'package:jahat/widgets/template.dart';
 import 'package:jahat/config/theme.dart';
@@ -153,7 +154,34 @@ class _LearnOverviewPageState extends ConsumerState<LearnOverviewPage> {
     final overview = learnState.overview;
 
     if (learnState.isOverviewLoading && overview == null) {
-      return const Center(child: CircularProgressIndicator());
+      return Row(
+        children: List.generate(
+          3,
+          (index) => Expanded(
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: index == 1 ? 8.0 : 0.0),
+              child: Card(
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(14.0),
+                  child: Column(
+                    children: const [
+                      JahatSkeleton.circle(size: 28),
+                      SizedBox(height: 8),
+                      JahatSkeleton(width: 40, height: 16),
+                      SizedBox(height: 6),
+                      JahatSkeleton(width: 60, height: 10),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
     }
 
     if (learnState.overviewError != null) {
@@ -342,7 +370,42 @@ class _LearnOverviewPageState extends ConsumerState<LearnOverviewPage> {
         SizedBox(
           height: isDesktop ? 220 : 200,
           child: _isLoadingCourses
-              ? const Center(child: CircularProgressIndicator())
+              ? ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: 3,
+                  separatorBuilder: (_, _) => const SizedBox(width: 16),
+                  itemBuilder: (_, _) => Container(
+                    width: 240,
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.surface,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: const [
+                        JahatSkeleton(
+                          width: 240,
+                          height: 100,
+                          borderRadius: BorderRadius.vertical(
+                            top: Radius.circular(12),
+                          ),
+                        ),
+                        Padding(
+                          padding: EdgeInsets.all(10),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              JahatSkeleton(width: 140, height: 14),
+                              SizedBox(height: 8),
+                              JahatSkeleton(width: 90, height: 10),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
               : _coursesErrorMessage != null
               ? Center(
                   child: Column(
@@ -454,7 +517,29 @@ class _LearnOverviewPageState extends ConsumerState<LearnOverviewPage> {
         SizedBox(
           height: isDesktop ? 160 : 140,
           child: learnState.isLoading && learnState.exams.isEmpty
-              ? const Center(child: CircularProgressIndicator())
+              ? ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: 3,
+                  separatorBuilder: (_, _) => const SizedBox(width: 16),
+                  itemBuilder: (_, _) => Container(
+                    width: 220,
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.surface,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      children: const [
+                        JahatSkeleton(width: 120, height: 14),
+                        JahatSkeleton(width: 80, height: 10),
+                        JahatSkeleton.pill(width: 60, height: 22),
+                      ],
+                    ),
+                  ),
+                )
               : exams.isEmpty
               ? Center(child: Text('هیچ امتحانی موجود نیست'))
               : _AutoScrollingSlider(
@@ -517,7 +602,29 @@ class _LearnOverviewPageState extends ConsumerState<LearnOverviewPage> {
         SizedBox(
           height: isDesktop ? 160 : 140,
           child: learnState.isLoading && learnState.quizzes.isEmpty
-              ? const Center(child: CircularProgressIndicator())
+              ? ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: 3,
+                  separatorBuilder: (_, _) => const SizedBox(width: 16),
+                  itemBuilder: (_, _) => Container(
+                    width: 220,
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.surface,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      children: const [
+                        JahatSkeleton(width: 130, height: 14),
+                        JahatSkeleton(width: 90, height: 10),
+                        JahatSkeleton.pill(width: 60, height: 22),
+                      ],
+                    ),
+                  ),
+                )
               : quizzes.isEmpty
               ? Center(child: Text('هیچ کوییزی موجود نیست'))
               : _AutoScrollingSlider(
@@ -684,11 +791,12 @@ class CourseCard extends StatelessWidget {
                     width: double.infinity,
                     height: 100,
                     fit: BoxFit.cover,
-                    placeholder: Container(
+                    placeholder: const JahatSkeleton(
                       width: double.infinity,
                       height: 100,
-                      color: Colors.grey[300],
-                      child: Center(child: CircularProgressIndicator()),
+                      borderRadius: BorderRadius.vertical(
+                        top: Radius.circular(12),
+                      ),
                     ),
                     errorWidget: Container(
                       width: double.infinity,

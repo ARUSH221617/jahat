@@ -497,7 +497,10 @@ void main() {
     });
 
     test('parseHlsMasterPlaylist extracts all variants in descending order with resolved URLs', () {
-      final list = VideoQuality.parseHlsMasterPlaylist(sampleMasterM3u8, masterUrl);
+      final list = VideoQuality.parseHlsMasterPlaylist(
+        sampleMasterM3u8,
+        masterUrl,
+      );
 
       // Auto + 4 variants
       expect(list.length, equals(5));
@@ -511,7 +514,10 @@ void main() {
       expect(list[1].height, equals(1080));
       expect(list[1].width, equals(1920));
       expect(list[1].badgeText, equals('FHD'));
-      expect(list[1].url, equals('https://cdn.jahat.ir/hls/asset123/1080p/index.m3u8'));
+      expect(
+        list[1].url,
+        equals('https://cdn.jahat.ir/hls/asset123/1080p/index.m3u8'),
+      );
       expect(list[1].description, contains('Full HD'));
       expect(list[1].description, contains('4.7 مگابیت'));
 
@@ -520,7 +526,10 @@ void main() {
       expect(list[2].height, equals(720));
       expect(list[2].width, equals(1280));
       expect(list[2].badgeText, equals('HD'));
-      expect(list[2].url, equals('https://cdn.jahat.ir/hls/asset123/720p/index.m3u8'));
+      expect(
+        list[2].url,
+        equals('https://cdn.jahat.ir/hls/asset123/720p/index.m3u8'),
+      );
 
       // 4th item is 480p
       expect(list[3].label, equals('480p'));
@@ -539,24 +548,36 @@ void main() {
 segment_000.ts
 #EXT-X-ENDLIST''';
 
-      final list = VideoQuality.parseHlsMasterPlaylist(nonVariantM3u8, masterUrl);
+      final list = VideoQuality.parseHlsMasterPlaylist(
+        nonVariantM3u8,
+        masterUrl,
+      );
       expect(list.length, equals(1));
       expect(list.first.isAuto, isTrue);
       expect(list.first.label, contains('کیفیت اصلی'));
     });
 
-    test('generateFallbackQualities produces standard multi-bitrate profiles', () {
-      final list = VideoQuality.generateFallbackQualities(
-        masterUrl,
-        knownResolutions: ['720p', '480p'],
-      );
+    test(
+      'generateFallbackQualities produces standard multi-bitrate profiles',
+      () {
+        final list = VideoQuality.generateFallbackQualities(
+          masterUrl,
+          knownResolutions: ['720p', '480p'],
+        );
 
-      expect(list.length, equals(3)); // Auto + 720p + 480p
-      expect(list[0].isAuto, isTrue);
-      expect(list[1].label, equals('720P'));
-      expect(list[1].url, equals('https://cdn.jahat.ir/hls/asset123/720p/index.m3u8'));
-      expect(list[2].label, equals('480P'));
-      expect(list[2].url, equals('https://cdn.jahat.ir/hls/asset123/480p/index.m3u8'));
-    });
+        expect(list.length, equals(3)); // Auto + 720p + 480p
+        expect(list[0].isAuto, isTrue);
+        expect(list[1].label, equals('720P'));
+        expect(
+          list[1].url,
+          equals('https://cdn.jahat.ir/hls/asset123/720p/index.m3u8'),
+        );
+        expect(list[2].label, equals('480P'));
+        expect(
+          list[2].url,
+          equals('https://cdn.jahat.ir/hls/asset123/480p/index.m3u8'),
+        );
+      },
+    );
   });
 }

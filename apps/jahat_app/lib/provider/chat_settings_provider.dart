@@ -12,7 +12,10 @@ enum ChatPrivacyLevel {
   final String labelFa;
   const ChatPrivacyLevel(this.value, this.labelFa);
 
-  static ChatPrivacyLevel fromString(String? raw, {ChatPrivacyLevel fallback = ChatPrivacyLevel.everyone}) {
+  static ChatPrivacyLevel fromString(
+    String? raw, {
+    ChatPrivacyLevel fallback = ChatPrivacyLevel.everyone,
+  }) {
     if (raw == null) return fallback;
     return ChatPrivacyLevel.values.firstWhere(
       (e) => e.value == raw,

@@ -288,7 +288,7 @@ class StartupDependencies {
       loadEnv: () async {
         const preferredFile = String.fromEnvironment(
           'ENV_FILE',
-          defaultValue: kReleaseMode ? '.env.production' : '.env',
+          defaultValue: kReleaseMode ? '.env.production' : '.env.development',
         );
         try {
           await dotenv.load(fileName: preferredFile);

@@ -10,15 +10,9 @@ class DeviceContactEntry {
   final String name;
   final String mobile;
 
-  const DeviceContactEntry({
-    required this.name,
-    required this.mobile,
-  });
+  const DeviceContactEntry({required this.name, required this.mobile});
 
-  Map<String, String> toMap() => {
-    'name': name,
-    'mobile': mobile,
-  };
+  Map<String, String> toMap() => {'name': name, 'mobile': mobile};
 }
 
 /// Service responsible for requesting contacts permission on first chat open
@@ -134,8 +128,9 @@ class ContactsService {
         if (response is List) {
           for (final item in response) {
             if (item is Map) {
-              final name =
-                  (item['name'] ?? item['displayName'] ?? '').toString().trim();
+              final name = (item['name'] ?? item['displayName'] ?? '')
+                  .toString()
+                  .trim();
               final mobile =
                   (item['mobile'] ?? item['phone'] ?? item['number'] ?? '')
                       .toString()

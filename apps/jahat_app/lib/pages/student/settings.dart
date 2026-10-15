@@ -10,6 +10,7 @@ import 'package:jahat/utils/toast.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:jahat/widgets/states/loading_state.dart';
 import 'package:jahat/widgets/template.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -236,6 +237,14 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     final wakeWordState = ref.watch(wakeWordProvider);
 
     final user = userState.userData;
+    if (userState.isLoading && user == null) {
+      return const Template(
+        pageTitle: 'تنظیمات',
+        showBackButton: true,
+        child: LoadingState.profile(),
+      );
+    }
+
     final userName = user?.name ?? 'نام کاربر';
     final userAvatar = user?.avatar;
     final imageProvider = _getAvatarImageProvider(userAvatar);
@@ -426,7 +435,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   trailing: Switch(
                     value: wakeWordState.isEnabled,
                     onChanged: (value) async {
-                      await ref.read(wakeWordProvider.notifier).setEnabled(value);
+                      await ref
+                          .read(wakeWordProvider.notifier)
+                          .setEnabled(value);
                     },
                   ),
                 ),

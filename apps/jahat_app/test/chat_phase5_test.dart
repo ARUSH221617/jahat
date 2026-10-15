@@ -1327,12 +1327,7 @@ void main() {
         );
 
         final router = GoRouter(
-          routes: [
-            GoRoute(
-              path: '/',
-              builder: (_, _) => const ChatListPage(),
-            ),
-          ],
+          routes: [GoRoute(path: '/', builder: (_, _) => const ChatListPage())],
         );
 
         await tester.pumpWidget(
@@ -1352,10 +1347,7 @@ void main() {
         await tester.pump();
 
         // While loading and rooms are empty: loading state is visible, empty state is NOT visible
-        expect(
-          find.byKey(const Key('chat_rooms_loading_state')),
-          findsWidgets,
-        );
+        expect(find.byKey(const Key('chat_rooms_loading_state')), findsWidgets);
         expect(find.text('در حال بارگذاری گفتگوها...'), findsWidgets);
         expect(find.byType(JahatSkeleton), findsWidgets);
         expect(find.text('گفتگویی در این بخش یافت نشد'), findsNothing);
@@ -1440,10 +1432,8 @@ class _ControlledChatNotifier extends ChatNotifier {
   final Completer<void>? loadRoomsCompleter;
   final Completer<void>? loadMessagesCompleter;
 
-  _ControlledChatNotifier({
-    this.loadRoomsCompleter,
-    this.loadMessagesCompleter,
-  }) : super(null, null, null, null);
+  _ControlledChatNotifier({this.loadRoomsCompleter, this.loadMessagesCompleter})
+    : super(null, null, null, null);
 
   @override
   ChatState build() => const ChatState();

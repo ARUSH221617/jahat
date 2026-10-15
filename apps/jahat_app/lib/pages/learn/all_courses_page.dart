@@ -1,6 +1,7 @@
 import 'package:jahat/models/course.dart';
 import 'package:jahat/services/api.dart';
 import 'package:jahat/widgets/cached_network_image_view.dart';
+import 'package:jahat/widgets/states/loading_state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:jahat/pages/learn/course_page.dart';
@@ -254,7 +255,7 @@ class _AllCoursesPageState extends ConsumerState<AllCoursesPage> {
 
   Widget _buildCoursesGrid() {
     if (_isLoading) {
-      return const Center(child: CircularProgressIndicator());
+      return const LoadingState.grid(itemCount: 6);
     }
 
     if (_errorMessage != null) {

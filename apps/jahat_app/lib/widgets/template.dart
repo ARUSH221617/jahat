@@ -14,6 +14,7 @@ import 'package:jahat/services/auth_service.dart';
 import 'package:jahat/provider/user_provider.dart';
 import 'package:curved_navigation_bar/curved_navigation_bar.dart';
 import 'package:jahat/config/navigation/navigation_items.dart';
+import 'package:jahat/widgets/atoms/jahat_skeleton.dart';
 
 // Constants for consistent styling
 class _TemplateConstants {
@@ -501,20 +502,8 @@ class _TemplateState extends ConsumerState<Template>
         radius: _TemplateConstants.avatarRadius,
         backgroundImage: imageProvider,
       ),
-      placeholder: (context, url) => CircleAvatar(
-        radius: _TemplateConstants.avatarRadius,
-        backgroundColor: Theme.of(context).colorScheme.surface,
-        child: const SizedBox(
-          width: 16,
-          height: 16,
-          child: CircularProgressIndicator(
-            strokeWidth: 2,
-            valueColor: AlwaysStoppedAnimation<Color>(
-              _TemplateConstants.accentColor,
-            ),
-          ),
-        ),
-      ),
+      placeholder: (context, url) =>
+          const JahatSkeleton.circle(size: _TemplateConstants.avatarRadius * 2),
       errorWidget: (context, url, error) => fallbackAvatar,
     );
   }

@@ -190,9 +190,11 @@ class LocalMediaServer {
     }
 
     // Direct video fallback (e.g. MP4 downloaded instead of HLS segments)
-    if (originalContent.trim().isEmpty || !originalContent.contains('#EXTM3U')) {
+    if (originalContent.trim().isEmpty ||
+        !originalContent.contains('#EXTM3U')) {
       final dur = media.durationSec > 0 ? media.durationSec : 3600;
-      originalContent = '''#EXTM3U
+      originalContent =
+          '''#EXTM3U
 #EXT-X-VERSION:3
 #EXT-X-TARGETDURATION:$dur
 #EXTINF:$dur.0,
@@ -255,8 +257,9 @@ video.mp4
         final count = seen[trimmed] ?? 0;
         seen[trimmed] = count + 1;
         final baseFilename = getSegmentFilename(trimmed, segmentIndex);
-        final segmentFilename =
-            count == 0 ? baseFilename : '${segmentIndex}_$baseFilename';
+        final segmentFilename = count == 0
+            ? baseFilename
+            : '${segmentIndex}_$baseFilename';
         segmentIndex++;
         outputLines.add('$baseUrl/segments/$segmentFilename');
       } else {
@@ -452,7 +455,10 @@ video.mp4
         int start;
         int end;
 
-        if (startStr != null && startStr.isNotEmpty && endStr != null && endStr.isNotEmpty) {
+        if (startStr != null &&
+            startStr.isNotEmpty &&
+            endStr != null &&
+            endStr.isNotEmpty) {
           start = int.parse(startStr);
           end = int.parse(endStr);
         } else if (startStr != null && startStr.isNotEmpty) {

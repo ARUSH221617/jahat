@@ -4,6 +4,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:jahat/config/theme/app_colors.dart';
 import 'package:jahat/models/media/offline_media_model.dart';
 import 'package:jahat/provider/offline_media_provider.dart';
+import 'package:jahat/widgets/states/loading_state.dart';
 import 'package:jahat/widgets/template.dart';
 
 /// Downloads management screen for managing offline encrypted HLS lessons.
@@ -75,12 +76,7 @@ class DownloadsPage extends ConsumerWidget {
 
             // Downloads List / Empty State
             if (offlineState.isLoading)
-              const Center(
-                child: Padding(
-                  padding: EdgeInsets.symmetric(vertical: 40),
-                  child: CircularProgressIndicator(),
-                ),
-              )
+              const LoadingState.list(itemCount: 4, itemHeight: 88)
             else if (offlineState.items.isEmpty)
               _buildEmptyState(context, isDark)
             else

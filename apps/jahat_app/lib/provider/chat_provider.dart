@@ -1474,8 +1474,8 @@ class ChatNotifier extends AppNotifier<ChatState> {
                 userId: userMap['id']?.toString(),
                 name: displayName,
                 deviceName: entry.name.isNotEmpty ? entry.name : null,
-                avatarUrl:
-                    (userMap['avatarUrl'] ?? userMap['avatar'])?.toString(),
+                avatarUrl: (userMap['avatarUrl'] ?? userMap['avatar'])
+                    ?.toString(),
                 isRegistered: true,
                 updatedAt: DateTime.now(),
               );
@@ -1494,10 +1494,7 @@ class ChatNotifier extends AppNotifier<ChatState> {
       } catch (_) {}
     }
 
-    state = state.copyWith(
-      contacts: savedList,
-      isSyncingContacts: false,
-    );
+    state = state.copyWith(contacts: savedList, isSyncingContacts: false);
     return savedList;
   }
 

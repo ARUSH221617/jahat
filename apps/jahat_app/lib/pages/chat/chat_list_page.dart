@@ -560,12 +560,11 @@ class _ChatListPageState extends ConsumerState<ChatListPage>
                           ),
                           const SizedBox(height: 12),
                           Flexible(
-                            child: chatState.isSyncingContacts &&
+                            child:
+                                chatState.isSyncingContacts &&
                                     filteredContacts.isEmpty
                                 ? const Padding(
-                                    padding: EdgeInsets.symmetric(
-                                      vertical: 32,
-                                    ),
+                                    padding: EdgeInsets.symmetric(vertical: 32),
                                     child: Column(
                                       mainAxisSize: MainAxisSize.min,
                                       children: [

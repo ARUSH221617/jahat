@@ -1,6 +1,7 @@
 import 'package:jahat/models/report_analytics.dart';
 import 'package:jahat/provider/reports_provider.dart';
 import 'package:jahat/widgets/reports_trend_chart.dart';
+import 'package:jahat/widgets/states/loading_state.dart';
 import 'package:jahat/widgets/template.dart';
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -32,8 +33,8 @@ class ReportsPage extends ConsumerWidget {
                 },
               ),
               if (state.isLoading) ...[
-                const SizedBox(height: 32),
-                const Center(child: CircularProgressIndicator()),
+                const SizedBox(height: 16),
+                const LoadingState.reports(padding: EdgeInsets.zero),
               ] else ...[
                 if (state.error != null)
                   Padding(

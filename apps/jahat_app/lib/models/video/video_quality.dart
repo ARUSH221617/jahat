@@ -1,4 +1,5 @@
 import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 
 /// Represents a video stream quality/resolution option (e.g. 1080p, 720p, Auto).
@@ -27,11 +28,7 @@ class VideoQuality {
     String masterUrl, {
     String label = 'خودکار (پیشنهادی)',
   }) {
-    return VideoQuality(
-      label: label,
-      url: masterUrl,
-      isAuto: true,
-    );
+    return VideoQuality(label: label, url: masterUrl, isAuto: true);
   }
 
   /// Persian descriptive details (used in bottom sheet subtitle / badge).
@@ -167,10 +164,7 @@ class VideoQuality {
     });
 
     // Auto option comes first for adaptive streaming
-    return [
-      VideoQuality.auto(masterUrl),
-      ...qualities,
-    ];
+    return [VideoQuality.auto(masterUrl), ...qualities];
   }
 
   /// Generates fallback qualities for standard multi-profile HLS streams
@@ -187,13 +181,12 @@ class VideoQuality {
       return [VideoQuality.auto(masterUrl)];
     }
 
-    final resolutions = (knownResolutions != null && knownResolutions.isNotEmpty)
+    final resolutions =
+        (knownResolutions != null && knownResolutions.isNotEmpty)
         ? knownResolutions
         : ['1080p', '720p', '480p', '360p'];
 
-    final list = <VideoQuality>[
-      VideoQuality.auto(masterUrl),
-    ];
+    final list = <VideoQuality>[VideoQuality.auto(masterUrl)];
 
     for (final res in resolutions) {
       final cleanRes = res.toLowerCase().trim();

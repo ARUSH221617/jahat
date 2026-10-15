@@ -4,6 +4,7 @@ import 'package:jahat/models/lesson.dart';
 import 'package:jahat/models/section.dart';
 import 'package:jahat/provider/learn_provider.dart';
 import 'package:jahat/utils/toast.dart';
+import 'package:jahat/widgets/atoms/jahat_skeleton.dart';
 import 'package:jahat/widgets/cached_network_image_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -366,7 +367,27 @@ class _CoursePageState extends ConsumerState<CoursePage> {
     bool isLoading,
   ) {
     if (isLoading) {
-      return const Center(child: CircularProgressIndicator());
+      return Card(
+        elevation: 0,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        child: Padding(
+          padding: const EdgeInsets.all(16.0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: const [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  JahatSkeleton(width: 120, height: 16),
+                  JahatSkeleton.pill(width: 48, height: 20),
+                ],
+              ),
+              SizedBox(height: 12),
+              JahatSkeleton(width: double.infinity, height: 8),
+            ],
+          ),
+        ),
+      );
     }
 
     if (progress == null) {
@@ -1023,10 +1044,39 @@ class _SectionsLoadingCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
+      elevation: 0,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      child: const SizedBox(
-        height: 220,
-        child: Center(child: CircularProgressIndicator()),
+      child: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          children: List.generate(
+            3,
+            (i) => Padding(
+              padding: EdgeInsets.only(bottom: i < 2 ? 14.0 : 0.0),
+              child: Row(
+                children: const [
+                  JahatSkeleton(
+                    width: 38,
+                    height: 38,
+                    borderRadius: BorderRadius.all(Radius.circular(10)),
+                  ),
+                  SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        JahatSkeleton(width: 140, height: 14),
+                        SizedBox(height: 6),
+                        JahatSkeleton(width: 90, height: 10),
+                      ],
+                    ),
+                  ),
+                  JahatSkeleton.circle(size: 20),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

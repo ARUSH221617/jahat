@@ -1,6 +1,7 @@
 import 'package:jahat/models/question.dart';
 import 'package:jahat/pages/exam/exam_result_page.dart';
 import 'package:jahat/provider/exam_provider.dart';
+import 'package:jahat/widgets/states/loading_state.dart';
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
@@ -58,7 +59,7 @@ class _ExamPageState extends ConsumerState<ExamPage> {
 
     final details = state.examDetails;
     if (details == null) {
-      return const Center(child: CircularProgressIndicator());
+      return const LoadingState.exam();
     }
 
     return ListView(

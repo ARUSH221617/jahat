@@ -23,6 +23,7 @@ import 'package:jahat/widgets/atoms/jahat_button.dart';
 import 'package:jahat/widgets/atoms/jahat_numeral.dart';
 import 'package:jahat/widgets/exam/boss_hp_bar.dart';
 import 'package:jahat/widgets/exam/combo_counter.dart';
+import 'package:jahat/widgets/states/loading_state.dart';
 import 'package:jahat/widgets/exam/damage_number.dart';
 import 'package:jahat/widgets/exam/shield_hex.dart';
 import 'package:jahat/widgets/mascot/mascot_dock.dart';
@@ -171,11 +172,19 @@ class _BossBattleScreenState extends ConsumerState<BossBattleScreen>
 
   Widget _buildScaffold() {
     if (_isLoading) {
-      return const Scaffold(
+      return Scaffold(
         backgroundColor: JahatWorldColors.arenaFloor,
-        body: Center(
-          child: CircularProgressIndicator(color: JahatWorldColors.xp),
+        appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          foregroundColor: Colors.white,
+          elevation: 0,
+          leading: IconButton(
+            icon: const Icon(Icons.close_rounded),
+            onPressed: () => context.pop(),
+          ),
+          title: const Text('نبرد با غول'),
         ),
+        body: const LoadingState.exam(),
       );
     }
 

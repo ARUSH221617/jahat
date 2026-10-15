@@ -1095,10 +1095,7 @@ class ApiService {
       if (confidence != null) {
         payload['confidence'] = confidence;
       }
-      final response = await _dio.post(
-        endpoint,
-        data: payload,
-      );
+      final response = await _dio.post(endpoint, data: payload);
       final result = LessonActionResponse.fromJson(
         _handleResponse(response),
         fallbackLessonId: lessonId,

@@ -6,6 +6,7 @@ import 'package:jahat/models/notification.dart' as model;
 import 'package:jahat/services/api.dart';
 import 'package:jahat/services/logger/logger.dart';
 import 'package:jahat/utils/notification_date_formatter.dart';
+import 'package:jahat/widgets/states/loading_state.dart';
 import 'package:jahat/widgets/template.dart';
 
 /// A provider for the notification state.
@@ -164,7 +165,7 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage>
         body:
             notificationState.isLoading &&
                 notificationState.notifications.isEmpty
-            ? const Center(child: CircularProgressIndicator())
+            ? const LoadingState.list(itemCount: 6, itemHeight: 90)
             : Padding(
                 padding: EdgeInsets.symmetric(
                   horizontal: isDesktop ? 24 : 16,

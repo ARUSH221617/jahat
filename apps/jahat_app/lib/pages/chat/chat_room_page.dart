@@ -447,7 +447,8 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
 
                     // Messages List
                     Expanded(
-                      child: (chatState.isMessagesLoading ||
+                      child:
+                          (chatState.isMessagesLoading ||
                                   (chatState.isLoading &&
                                       !chatState.isRoomsLoading)) &&
                               displayMessages.isEmpty

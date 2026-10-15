@@ -38,8 +38,8 @@ class ChatContact {
   /// Effective display name for the contact (prefers device name if set, else profile name).
   String get displayName =>
       (deviceName != null && deviceName!.trim().isNotEmpty)
-          ? deviceName!.trim()
-          : (name.trim().isNotEmpty ? name.trim() : 'کاربر جهت');
+      ? deviceName!.trim()
+      : (name.trim().isNotEmpty ? name.trim() : 'کاربر جهت');
 
   /// Normalizes raw phone numbers (including Persian/Arabic numerals, +98, 0098)
   /// into canonical Iranian mobile format `09XXXXXXXXX` as the main identifier.
@@ -94,11 +94,12 @@ class ChatContact {
   }
 
   factory ChatContact.fromJson(Map<String, dynamic> json) {
-    final rawMobile =
-        (json['mobile'] ?? json['phone'] ?? '').toString().trim();
+    final rawMobile = (json['mobile'] ?? json['phone'] ?? '').toString().trim();
     final normalized = normalizeMobile(rawMobile) ?? rawMobile;
     final rawName =
-        (json['name'] ?? json['appName'] ?? json['deviceName'] ?? '').toString().trim();
+        (json['name'] ?? json['appName'] ?? json['deviceName'] ?? '')
+            .toString()
+            .trim();
 
     return ChatContact(
       mobile: normalized,

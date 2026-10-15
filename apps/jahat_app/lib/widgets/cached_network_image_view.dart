@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:jahat/services/api.dart';
 import 'package:jahat/utils/env.dart';
 import 'package:jahat/utils/xor_cipher.dart';
+import 'package:jahat/widgets/atoms/jahat_skeleton.dart';
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
@@ -63,7 +64,11 @@ class _CachedNetworkImageViewState
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return widget.placeholder ??
-              Center(child: const CircularProgressIndicator());
+              JahatSkeleton(
+                width: widget.width,
+                height: widget.height,
+                borderRadius: widget.borderRadius,
+              );
         }
         if (snapshot.hasError) {
           return Center(

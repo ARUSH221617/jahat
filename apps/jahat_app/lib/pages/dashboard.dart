@@ -5,6 +5,7 @@ import 'package:jahat/config/theme/app_colors.dart';
 import 'package:jahat/provider/dashboard_provider.dart';
 import 'package:jahat/provider/gamification_provider.dart';
 import 'package:jahat/provider/pet_provider.dart';
+import 'package:jahat/widgets/states/loading_state.dart';
 import 'package:jahat/widgets/template.dart';
 
 /// Modern Dashboard Page with Gamification Header, Virtual Pet Companion & Quick Resume.
@@ -36,6 +37,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
 
   @override
   Widget build(BuildContext context) {
+    final dashboardState = ref.watch(dashboardProviderNotifier);
     final gamification = ref.watch(gamificationProvider);
     final pet = ref.watch(petProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -49,38 +51,40 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
         backgroundColor: isDark
             ? JahatColors.backgroundDark
             : JahatColors.background,
-        body: SingleChildScrollView(
-          controller: _scrollController,
-          physics: const BouncingScrollPhysics(),
-          padding: EdgeInsets.symmetric(
-            horizontal: isDesktop ? 32 : 16,
-            vertical: 16,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Sticky-style Gamification Top Bar
-              _buildGamificationBar(gamification, isDark),
-              const SizedBox(height: 18),
+        body: dashboardState.isLoading && dashboardState.stats == null
+            ? const LoadingState.dashboard()
+            : SingleChildScrollView(
+                controller: _scrollController,
+                physics: const BouncingScrollPhysics(),
+                padding: EdgeInsets.symmetric(
+                  horizontal: isDesktop ? 32 : 16,
+                  vertical: 16,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Sticky-style Gamification Top Bar
+                    _buildGamificationBar(gamification, isDark),
+                    const SizedBox(height: 18),
 
-              // Hero Quick Resume Card
-              _buildQuickResumeCard(context, isDark),
-              const SizedBox(height: 20),
+                    // Hero Quick Resume Card
+                    _buildQuickResumeCard(context, isDark),
+                    const SizedBox(height: 20),
 
-              // Pet Companion Banner
-              _buildPetCompanionCard(context, pet, isDark),
-              const SizedBox(height: 24),
+                    // Pet Companion Banner
+                    _buildPetCompanionCard(context, pet, isDark),
+                    const SizedBox(height: 24),
 
-              // Quick Action Grid (Roadmap, Chat, Skill Tree, Leaderboard)
-              _buildQuickActions(context, isDark),
-              const SizedBox(height: 24),
+                    // Quick Action Grid (Roadmap, Chat, Skill Tree, Leaderboard)
+                    _buildQuickActions(context, isDark),
+                    const SizedBox(height: 24),
 
-              // Daily Study Summary Stats
-              _buildOverviewStats(isDark),
-              const SizedBox(height: 80),
-            ],
-          ),
-        ),
+                    // Daily Study Summary Stats
+                    _buildOverviewStats(isDark),
+                    const SizedBox(height: 80),
+                  ],
+                ),
+              ),
       ),
     );
   }

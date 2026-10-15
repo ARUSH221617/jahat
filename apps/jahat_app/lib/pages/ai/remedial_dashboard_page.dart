@@ -11,6 +11,7 @@ import 'package:jahat/provider/remedial_provider.dart';
 import 'package:jahat/widgets/mascot/mascot_dock.dart';
 import 'package:jahat/widgets/mood/mood_scope.dart';
 import 'package:jahat/widgets/remedial/heatmap_bar.dart';
+import 'package:jahat/widgets/states/loading_state.dart';
 import 'package:jahat/widgets/template.dart';
 
 /// Phase 4: AI Remedial Dashboard & Intervention Cards Page (§5.6).
@@ -49,7 +50,7 @@ class _RemedialDashboardPageState extends ConsumerState<RemedialDashboardPage> {
 
     Widget bodyContent;
     if (remedialState.isLoading && report == null) {
-      bodyContent = const Center(child: CircularProgressIndicator());
+      bodyContent = const LoadingState.remedial();
     } else if (report == null) {
       bodyContent = Center(
         child: Padding(

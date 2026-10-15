@@ -9,6 +9,7 @@ import 'package:jahat/models/gamification/gamification_model.dart';
 import 'package:jahat/provider/gamification_provider.dart';
 import 'package:jahat/services/api.dart';
 import 'package:jahat/widgets/mood/mood_scope.dart';
+import 'package:jahat/widgets/states/loading_state.dart';
 import 'package:jahat/widgets/template.dart';
 
 /// Legacy alias for backward compatibility.
@@ -103,7 +104,7 @@ class _SkillTreePageState extends ConsumerState<SkillTreePage> {
                 child: Stack(
                   children: [
                     if (_isLoading && topics.isEmpty)
-                      const Center(child: CircularProgressIndicator())
+                      const LoadingState.skillTree()
                     else if (topics.isEmpty)
                       Center(
                         child: Column(

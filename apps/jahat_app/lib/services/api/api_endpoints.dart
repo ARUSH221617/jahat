@@ -19,7 +19,10 @@ class ApiEndpoints {
   static String get mediaBaseUrl {
     final raw = Env.get(
       'MEDIA_BASE_URL',
-      defaultValue: Env.get('MAIN_SITE_URL', defaultValue: 'http://localhost:3000'),
+      defaultValue: Env.get(
+        'MAIN_SITE_URL',
+        defaultValue: 'http://localhost:3000',
+      ),
     );
     return raw.endsWith('/') ? raw.substring(0, raw.length - 1) : raw;
   }

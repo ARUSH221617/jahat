@@ -252,8 +252,13 @@ class LoginPageState extends ConsumerState<LoginPage> {
                             elevation: 0,
                           ),
                           child: (_isRequestingOtp || _isVerifyingOtp)
-                              ? const CircularProgressIndicator(
-                                  color: Colors.white,
+                              ? const SizedBox(
+                                  width: 22,
+                                  height: 22,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2.5,
+                                    color: Colors.white,
+                                  ),
                                 )
                               : Text(
                                   _otpSent ? 'تایید کد' : 'ارسال کد',

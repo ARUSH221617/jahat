@@ -478,7 +478,8 @@ class ChatDao {
     final batch = _db.batch();
     for (final c in contacts) {
       if (!c.isRegistered) continue;
-      final normalized = ChatContact.normalizeMobile(c.mobile) ?? c.mobile.trim();
+      final normalized =
+          ChatContact.normalizeMobile(c.mobile) ?? c.mobile.trim();
       if (normalized.isEmpty) continue;
       batch.insert(
         contactsTable,

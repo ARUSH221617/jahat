@@ -8,6 +8,7 @@ import 'package:jahat/core/app_notifier.dart';
 import 'package:intl/intl.dart';
 import 'package:jahat/provider/user_provider.dart';
 import 'package:jahat/services/avatar_service.dart';
+import 'package:jahat/widgets/states/loading_state.dart';
 import 'package:jahat/widgets/template.dart';
 import 'package:table_calendar/table_calendar.dart';
 import 'package:go_router/go_router.dart';
@@ -105,17 +106,13 @@ class _StudentProfilePageState extends ConsumerState<StudentProfilePage>
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
 
-    if (userState.isLoading) {
+    if (userState.isLoading && userState.userData == null) {
       return Template(
         pageTitle: "صفحه شخصی",
         showBackButton: true,
         child: Scaffold(
           backgroundColor: colorScheme.surface,
-          body: Center(
-            child: CircularProgressIndicator(
-              valueColor: AlwaysStoppedAnimation<Color>(colorScheme.primary),
-            ),
-          ),
+          body: const LoadingState.profile(),
         ),
       );
     }
