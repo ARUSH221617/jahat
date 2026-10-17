@@ -2,12 +2,14 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:jahat/config/providers/auth_state_provider.dart';
 import 'package:jahat/main.dart';
-import 'package:jahat/config/providers/auth_state_provider.dart'; // Import authStateProvider
 import 'package:jahat/services/api.dart';
 import 'package:jahat/services/auth_service.dart';
+import 'package:jahat/widgets/duo_3d_action_button.dart';
+import 'package:jahat/widgets/hodhod/hodhod.dart';
 
-/// A page that allows users to log in.
+/// A page that allows users to log in with interactive rigged Hodhod mascot animations.
 class LoginPage extends ConsumerStatefulWidget {
   /// Creates a [LoginPage].
   const LoginPage({super.key});
@@ -22,6 +24,8 @@ class LoginPageState extends ConsumerState<LoginPage> {
   final _mobileController = TextEditingController();
   final _otpController = TextEditingController();
 
+  late final HodhodController _hodhodController;
+
   // UI state
   bool _isRequestingOtp = false; // true while waiting for OTP request
   bool _isVerifyingOtp = false; // true while verifying OTP
@@ -31,6 +35,15 @@ class LoginPageState extends ConsumerState<LoginPage> {
   Timer? _timer;
   int _secondsRemaining = 120;
   bool _canResendOtp = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _hodhodController = HodhodController(
+      initialPose: HodhodPose.wave,
+      initialSpeech: 'سلام رفیق! شماره موبایلت رو وارد کن تا وارد بشیم 👋',
+    );
+  }
 
   void _startOtpTimer() {
     _timer?.cancel();
@@ -55,6 +68,10 @@ class LoginPageState extends ConsumerState<LoginPage> {
           _canResendOtp = true;
           _errorMessage = 'کد تأیید منقضی شد. لطفاً کد جدید دریافت کنید.';
         });
+        _hodhodController.setPose(
+          HodhodPose.curious,
+          speech: 'کد تأیید منقضی شد! دکمه ارسال مجدد رو بزن 🤔',
+        );
       }
     });
   }
@@ -76,6 +93,10 @@ class LoginPageState extends ConsumerState<LoginPage> {
       setState(() {
         _errorMessage = 'لطفاً شماره موبایل را وارد کنید.';
       });
+      _hodhodController.setPose(
+        HodhodPose.curious,
+        speech: 'لطفاً شماره موبایلت رو وارد کن! 🤔',
+      );
       return;
     }
 
@@ -83,20 +104,30 @@ class LoginPageState extends ConsumerState<LoginPage> {
       _isRequestingOtp = true;
       _errorMessage = null;
     });
+    _hodhodController.setPose(
+      HodhodPose.talk,
+      speech: 'در حال ارسال کد تأیید برای شماره شما... 💬',
+    );
 
     try {
       await ref.read(apiServiceProvider).requestOtp(_mobileController.text);
-      // API may return {"message": "otp sent"} or similar. We only need to know it's ok.
       if (!mounted) return;
       setState(() {
         _otpSent = true;
       });
       _startOtpTimer();
+      _hodhodController.setPose(
+        HodhodPose.point,
+        speech: 'کد ۶ رقمی پیامک شد! اینجا واردش کن 👉',
+      );
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _errorMessage = 'خطا در ارسال کد. دوباره تلاش کنید.';
       });
+      _hodhodController.tickle(
+        speech: 'ارسال کد با خطا مواجه شد. لطفاً دوباره تلاش کنید! ❓',
+      );
     } finally {
       if (mounted) {
         setState(() {
@@ -112,6 +143,10 @@ class LoginPageState extends ConsumerState<LoginPage> {
       setState(() {
         _errorMessage = 'کد تأیید منقضی شده است. لطفاً کد جدید دریافت کنید.';
       });
+      _hodhodController.setPose(
+        HodhodPose.curious,
+        speech: 'کد تأیید منقضی شده، لطفاً کد جدید دریافت کن! 🤔',
+      );
       return;
     }
 
@@ -119,6 +154,10 @@ class LoginPageState extends ConsumerState<LoginPage> {
       setState(() {
         _errorMessage = 'لطفاً کد ارسالی را وارد کنید.';
       });
+      _hodhodController.setPose(
+        HodhodPose.point,
+        speech: 'لطفاً کد ارسالی را وارد کن 👉',
+      );
       return;
     }
 
@@ -126,6 +165,10 @@ class LoginPageState extends ConsumerState<LoginPage> {
       _isVerifyingOtp = true;
       _errorMessage = null;
     });
+    _hodhodController.setPose(
+      HodhodPose.reading,
+      speech: 'دارم کد ارسالی رو با سیستم بررسی می‌کنم... 🤓',
+    );
 
     try {
       final otpInt = int.tryParse(_otpController.text);
@@ -135,35 +178,46 @@ class LoginPageState extends ConsumerState<LoginPage> {
           .read(apiServiceProvider)
           .verifyOtp(_mobileController.text, otpInt);
 
-      // Response may contain either 'token' (JWT) or 'exchange_token'.
       final token =
           response['token'] ??
           response['access_token'] ??
           response['exchange_token'];
 
       if (token != null && token is String && token.isNotEmpty) {
-        // If it's an exchange token, other parts of the app expect exchange flow
-        // but AuthService.storeToken expects final token. To be safe, store whatever
-        // token we receive — deep links and other code will call exchangeToken when needed.
-        await AuthService.storeToken(token);
+        _hodhodController.celebrate(
+          speech: 'ایول! ورود با موفقیت انجام شد! خوش آمدی 🎉',
+        );
 
+        await AuthService.storeToken(token);
         final authNotifier = ref.read(authStateProvider.notifier);
         authNotifier.checkLoginStatus();
+
+        await Future.delayed(const Duration(milliseconds: 650));
+        if (!mounted) return;
+
         final router = ref.read(routerProvider);
         router.go('/dashboard');
       } else {
         setState(() {
           _errorMessage = 'کد نامعتبر است یا خطایی رخ داده.';
         });
+        _hodhodController.tickle(
+          speech: 'کد نامعتبره! دوباره با دقت واردش کن! ❓',
+        );
       }
     } catch (e) {
       setState(() {
         _errorMessage = 'تایید کد با خطا مواجه شد. دوباره تلاش کنید.';
       });
+      _hodhodController.tickle(
+        speech: 'تایید کد با خطا مواجه شد، دوباره امتحان کن! ❓',
+      );
     } finally {
-      setState(() {
-        _isVerifyingOtp = false;
-      });
+      if (mounted) {
+        setState(() {
+          _isVerifyingOtp = false;
+        });
+      }
     }
   }
 
@@ -172,146 +226,190 @@ class LoginPageState extends ConsumerState<LoginPage> {
     _timer?.cancel();
     _mobileController.dispose();
     _otpController.dispose();
+    _hodhodController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color.fromARGB(255, 244, 245, 249),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          child: Padding(
-            padding: const EdgeInsets.all(16.0),
-            // child: SingleChildScrollView(
-            child: Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Image.asset(
-                    'assets/images/login.png',
-                    width: 480,
-                    height: 270,
-                  ),
-                  const Text(
-                    'ورود به پنل کاربری',
-                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
-                  ),
-                  const SizedBox(height: 12),
-                  if (_errorMessage != null)
-                    Text(
-                      _errorMessage!,
-                      style: const TextStyle(color: Colors.red, fontSize: 14),
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        backgroundColor: const Color.fromARGB(255, 244, 245, 249),
+        body: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 20.0,
+                vertical: 16.0,
+              ),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 420),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    // Interactive Rigged Hodhod Mascot Animation
+                    HodhodAnimationWidget(
+                      controller: _hodhodController,
+                      size: 210,
+                      showSpeechBubble: true,
+                      enableEyeTracking: true,
+                      enableTapToTickle: true,
+                      tooltip: 'هدهد را لمس کنید',
+                      onTap: () {
+                        _hodhodController.tickle(speech: 'هههه قلقلکم اومد! ✨');
+                      },
                     ),
-                  const SizedBox(height: 12),
-                  Form(
-                    key: _formKey,
-                    child: Column(
-                      children: [
-                        // Mobile input
-                        TextFormField(
-                          controller: _mobileController,
-                          decoration: const InputDecoration(
-                            labelText: 'شماره موبایل',
-                            border: OutlineInputBorder(),
-                          ),
-                          keyboardType: TextInputType.phone,
-                        ),
-                        const SizedBox(height: 12),
+                    const SizedBox(height: 16),
 
-                        // If OTP was sent, show OTP input
-                        if (_otpSent) ...[
+                    const Text(
+                      'ورود به پنل کاربری',
+                      style: TextStyle(
+                        fontFamily: 'IRANYekan',
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF0F172A),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    if (_errorMessage != null)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 12.0),
+                        child: Text(
+                          _errorMessage!,
+                          style: const TextStyle(
+                            fontFamily: 'IRANSans',
+                            color: Colors.red,
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    Form(
+                      key: _formKey,
+                      child: Column(
+                        children: [
+                          // Mobile input
                           TextFormField(
-                            controller: _otpController,
+                            controller: _mobileController,
                             decoration: const InputDecoration(
-                              labelText: 'کد تأیید',
-                              border: OutlineInputBorder(),
-                            ),
-                            keyboardType: TextInputType.number,
-                          ),
-                          const SizedBox(height: 12),
-                        ],
-
-                        const SizedBox(height: 4),
-
-                        ElevatedButton(
-                          onPressed: _otpSent
-                              ? (_isVerifyingOtp ? null : _verifyOtp)
-                              : (_isRequestingOtp ? null : _requestOtp),
-                          style: ElevatedButton.styleFrom(
-                            minimumSize: const Size(double.infinity, 50),
-                            backgroundColor: const Color(0xFF4788F2),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 80,
-                              vertical: 14,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            elevation: 0,
-                          ),
-                          child: (_isRequestingOtp || _isVerifyingOtp)
-                              ? const SizedBox(
-                                  width: 22,
-                                  height: 22,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2.5,
-                                    color: Colors.white,
-                                  ),
-                                )
-                              : Text(
-                                  _otpSent ? 'تایید کد' : 'ارسال کد',
-                                  style: const TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w700,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                        ),
-
-                        if (_otpSent) ...[
-                          const SizedBox(height: 16),
-                          // ponytail: static 120s countdown; upgrade to server-sent ttl when api returns expiry duration.
-                          if (!_canResendOtp)
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                const Icon(
-                                  Icons.timer_outlined,
-                                  size: 16,
-                                  color: Colors.grey,
-                                ),
-                                const SizedBox(width: 6),
-                                Text(
-                                  'ارسال مجدد کد تا $_timerString',
-                                  style: const TextStyle(
-                                    fontSize: 13,
-                                    color: Colors.grey,
-                                  ),
-                                ),
-                              ],
-                            )
-                          else
-                            TextButton(
-                              onPressed: _isRequestingOtp ? null : _resendOtp,
-                              child: const Text(
-                                'ارسال مجدد کد',
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w600,
-                                  color: Color(0xFF4788F2),
+                              labelText: 'شماره موبایل',
+                              hintText: '09xxxxxxxxx',
+                              prefixIcon: Icon(Icons.phone_android_rounded),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.all(
+                                  Radius.circular(14),
                                 ),
                               ),
                             ),
+                            keyboardType: TextInputType.phone,
+                          ),
+                          const SizedBox(height: 14),
+
+                          // If OTP was sent, show OTP input
+                          if (_otpSent) ...[
+                            TextFormField(
+                              controller: _otpController,
+                              decoration: const InputDecoration(
+                                labelText: 'کد تأیید',
+                                hintText: 'کد ۶ رقمی پیامک شده',
+                                prefixIcon: Icon(Icons.lock_clock_rounded),
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.all(
+                                    Radius.circular(14),
+                                  ),
+                                ),
+                              ),
+                              keyboardType: TextInputType.number,
+                            ),
+                            const SizedBox(height: 14),
+                          ],
+
+                          // Primary Duolingo 3D Tactile Action Button
+                          Duo3DActionButton.primary(
+                            label: _otpSent ? 'تایید کد' : 'ارسال کد',
+                            icon: _otpSent
+                                ? Icons.check_circle_outline_rounded
+                                : Icons.login_rounded,
+                            isLoading: _isRequestingOtp || _isVerifyingOtp,
+                            onTap: (_isRequestingOtp || _isVerifyingOtp)
+                                ? null
+                                : (_otpSent ? _verifyOtp : _requestOtp),
+                          ),
+                          const SizedBox(height: 12),
+
+                          // Secondary Duolingo 3D Tactile Outline Button
+                          Duo3DActionButton.outline(
+                            label: _otpSent ? 'تغییر شماره موبایل' : 'بازگشت',
+                            icon: _otpSent
+                                ? Icons.edit_rounded
+                                : Icons.arrow_back_rounded,
+                            onTap: () {
+                              if (_otpSent) {
+                                _timer?.cancel();
+                                setState(() {
+                                  _otpSent = false;
+                                  _otpController.clear();
+                                  _canResendOtp = false;
+                                  _errorMessage = null;
+                                  _secondsRemaining = 120;
+                                });
+                                _hodhodController.setPose(
+                                  HodhodPose.wave,
+                                  speech: 'شماره موبایلت رو ویرایش کن 👋',
+                                );
+                              } else {
+                                final router = ref.read(routerProvider);
+                                router.go('/welcome');
+                              }
+                            },
+                          ),
+
+                          if (_otpSent) ...[
+                            const SizedBox(height: 16),
+                            if (!_canResendOtp)
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  const Icon(
+                                    Icons.timer_outlined,
+                                    size: 16,
+                                    color: Colors.grey,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    'ارسال مجدد کد تا $_timerString',
+                                    style: const TextStyle(
+                                      fontFamily: 'IRANSans',
+                                      fontSize: 13,
+                                      color: Colors.grey,
+                                    ),
+                                  ),
+                                ],
+                              )
+                            else
+                              TextButton(
+                                onPressed: _isRequestingOtp ? null : _resendOtp,
+                                child: const Text(
+                                  'ارسال مجدد کد',
+                                  style: TextStyle(
+                                    fontFamily: 'IRANYekan',
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                    color: Color(0xFF4788F2),
+                                  ),
+                                ),
+                              ),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
-            // ),
           ),
         ),
       ),

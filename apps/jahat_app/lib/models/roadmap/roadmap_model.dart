@@ -119,7 +119,10 @@ class UserRoadmapProgress {
   double completionPercent(int totalNodes) =>
       totalNodes > 0 ? (completedNodesCount / totalNodes) : 0.0;
 
-  bool get isCompleted => status.toUpperCase() == 'COMPLETED';
+  bool get isCompleted =>
+      status.toUpperCase() == 'COMPLETED' ||
+      (nodesProgress.isNotEmpty &&
+          nodesProgress.every((p) => p.status == NodeProgressStatus.completed));
 
   factory UserRoadmapProgress.fromJson(Map<String, dynamic> json) {
     final rawProgress = json['nodesProgress'] as List<dynamic>? ?? [];

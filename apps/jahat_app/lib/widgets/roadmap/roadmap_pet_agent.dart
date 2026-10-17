@@ -112,33 +112,10 @@ class RoadmapPetAgentState extends ConsumerState<RoadmapPetAgent> {
         .read(mascotControllerProvider.notifier)
         .react(MascotState.thinking, speechText: promptGreeting);
 
-    // Step 1: Initialize chat session with roadmap/lesson context
-    try {
-      final apiService = ref.read(apiServiceProvider);
-      final sessionTitle = widget.lessonTitle != null
-          ? 'گفتگوی صوتی درس: ${widget.lessonTitle}'
-          : 'گفتگوی صوتی با جهت‌یار';
-
-      final res = await apiService.createAiChat(
-        title: sessionTitle,
-        metadata: {
-          'mode': 'voice',
-          'source': widget.lessonId != null ? 'lesson_player' : 'roadmap_pet',
-          if (widget.courseId != null) 'courseId': widget.courseId,
-          if (widget.lessonId != null) 'lessonId': widget.lessonId,
-          if (widget.lessonTitle != null) 'lessonTitle': widget.lessonTitle,
-        },
-      );
-      final chat = res['chat'] ?? res['data']?['chat'];
-      if (chat is Map && chat['id'] != null) {
-        _voiceSessionId = chat['id'].toString();
-      } else if (res['id'] != null) {
-        _voiceSessionId = res['id'].toString();
-      }
-    } catch (_) {
-      _voiceSessionId =
-          'voice_session_${DateTime.now().millisecondsSinceEpoch}';
-    }
+    // Chat session is now created lazily only when the user actually sends
+    // voice / attachment via _handleVoiceRecordingComplete — toggling the
+    // pet must not create an empty chat room.
+    _voiceSessionId = null;
   }
 
   Future<void> _handleAttachFile() async {
@@ -209,8 +186,10 @@ class RoadmapPetAgentState extends ConsumerState<RoadmapPetAgent> {
       _agentResponseText = '';
       _isTtsPlaying = false;
     });
-    ref.read(mascotControllerProvider.notifier).react(MascotState.idle);
-    ref.read(mascotControllerProvider.notifier).dismissBubble();
+    // Explicitly reset any unpersisted voice session on cancel so toggle/cancel never creates a chat
+    _voiceSessionId = null;
+    // Reset Hodhod animation to default idle pose
+    ref.read(mascotControllerProvider.notifier).resetToIdle();
     widget.onDismiss?.call();
 
     // Resume wake word listener now that pet voice interaction is idle

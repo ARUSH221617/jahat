@@ -96,6 +96,19 @@ class MascotController extends AppNotifier<MascotControllerState> {
     state = state.copyWith(clearBubble: true);
   }
 
+  /// Force-resets mascot to idle, clearing bubble, queue and auto-exit timers.
+  /// Used when pet voice assist is cancelled so Hodhod returns to default pose.
+  void resetToIdle() {
+    _autoExitTimer?.cancel();
+    _bubbleTimer?.cancel();
+    _queue.clear();
+    state = MascotControllerState(
+      currentState: MascotState.idle,
+      activeBubble: null,
+      dockPosition: state.dockPosition,
+    );
+  }
+
   void onAnimationComplete() {
     _autoExitTimer?.cancel();
     if (_queue.isNotEmpty) {

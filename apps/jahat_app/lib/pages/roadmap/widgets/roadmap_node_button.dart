@@ -189,8 +189,9 @@ class _RoadmapNodeButtonState extends State<RoadmapNodeButton>
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        // Active Guide Indicator (Pet companion bubble)
-        if (widget.isCurrentTarget) ...[
+        // Active Guide Indicator (Pet companion bubble) — hidden for completed nodes
+        if (widget.isCurrentTarget &&
+            widget.status != NodeProgressStatus.completed) ...[
           _buildCompanionSpeechBubble(),
           const SizedBox(height: 6),
         ],

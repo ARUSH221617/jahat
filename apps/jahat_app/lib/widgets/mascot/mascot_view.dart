@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:jahat/config/theme/app_colors.dart';
 import 'package:jahat/config/theme/app_motion.dart';
 import 'package:jahat/services/mascot/mascot_priority.dart';
-import 'package:jahat/widgets/mascot/mascot_sprite.dart';
+import 'package:jahat/widgets/hodhod/hodhod.dart';
 
 /// Animated Mascot view reacting to [MascotState].
-/// Built with robust state-based animation and fallback vector/PNG rendering (§4.1).
+/// Built with authentic Hodhod anatomical vector rig animations (§4.1 & §4.3).
 class MascotView extends StatefulWidget {
   final MascotState state;
   final double size;
@@ -36,7 +36,7 @@ class _MascotViewState extends State<MascotView>
       duration: const Duration(milliseconds: 2400),
     )..repeat(reverse: true);
 
-    _bounceAnimation = Tween<double>(begin: -4.0, end: 4.0).animate(
+    _bounceAnimation = Tween<double>(begin: -3.0, end: 3.0).animate(
       CurvedAnimation(parent: _animController, curve: JahatMotion.ambient),
     );
 
@@ -124,6 +124,8 @@ class _MascotViewState extends State<MascotView>
       _ => JahatColors.accent.withValues(alpha: 0.3),
     };
 
+    final hodhodPose = HodhodPose.fromMascotState(widget.state);
+
     return SizedBox(
       width: widget.size,
       height: widget.size,
@@ -146,35 +148,19 @@ class _MascotViewState extends State<MascotView>
             ),
           ),
 
-          // Sliced Companion Sprite from multi-pose sheet (§4.1 & §4.3)
-          // ponytail: sliced 3x2 raster grid; upgrade to Rive controller when .riv ready
-          MascotSprite(
-            state: widget.state,
+          // Authentic Hodhod Anatomical Vector Rig
+          HodhodAnimationWidget(
+            pose: hodhodPose,
             size: widget.size,
-            fallback: _buildVectorFallback(),
+            showShadow: false,
+            showGlow: false,
+            enableEyeTracking: false,
+            enableTapToTickle: false,
           ),
 
           // State Reaction Glyph
           _buildReactionGlyph(),
         ],
-      ),
-    );
-  }
-
-  Widget _buildVectorFallback() {
-    return Container(
-      width: widget.size,
-      height: widget.size,
-      decoration: const BoxDecoration(
-        color: JahatColors.primary,
-        shape: BoxShape.circle,
-      ),
-      child: Center(
-        child: Icon(
-          Icons.pets_rounded,
-          size: widget.size * 0.5,
-          color: Colors.white,
-        ),
       ),
     );
   }

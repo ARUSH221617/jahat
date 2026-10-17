@@ -191,6 +191,20 @@ class RoadmapNotifier extends AppNotifier<RoadmapState> {
   ) {
     if (roadmap.nodes.isEmpty) return null;
 
+    final isRoadmapCompleted =
+        progress?.isCompleted == true ||
+        (roadmap.nodes.isNotEmpty &&
+            roadmap.nodes.every(
+              (n) =>
+                  progress?.progressForNode(n.id)?.status ==
+                  NodeProgressStatus.completed,
+            ));
+
+    // When the user has completed the entire roadmap, no node should be targeted
+    if (isRoadmapCompleted) {
+      return null;
+    }
+
     // First node that is inProgress
     for (final node in roadmap.nodes) {
       final nodeProg = progress?.progressForNode(node.id);
@@ -215,7 +229,7 @@ class RoadmapNotifier extends AppNotifier<RoadmapState> {
       }
     }
 
-    return roadmap.nodes.first.id;
+    return null;
   }
 
   /// Updates node completion state locally and on the server.

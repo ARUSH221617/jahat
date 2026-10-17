@@ -1,0 +1,270 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:jahat/pages/login.dart';
+import 'package:jahat/pages/welcome.dart';
+import 'package:jahat/services/mascot/mascot_priority.dart';
+import 'package:jahat/widgets/duo_3d_action_button.dart';
+import 'package:jahat/widgets/hodhod/hodhod.dart';
+import 'package:jahat/widgets/mascot/mascot_view.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  group('HodhodPose Tests', () {
+    test('contains all 9 canonical poses with metadata', () {
+      expect(HodhodPose.values.length, 9);
+      final ids = HodhodPose.values.map((p) => p.id).toSet();
+      expect(
+        ids,
+        containsAll([
+          'wave',
+          'jump',
+          'talk',
+          'curious',
+          'reading',
+          'point',
+          'thumbsup',
+          'crest',
+          'neutral',
+        ]),
+      );
+    });
+
+    test('correctly maps MascotState to HodhodPose', () {
+      expect(HodhodPose.fromMascotState(MascotState.greeting), HodhodPose.wave);
+      expect(
+        HodhodPose.fromMascotState(MascotState.celebrating),
+        HodhodPose.jump,
+      );
+      expect(HodhodPose.fromMascotState(MascotState.excited), HodhodPose.jump);
+      expect(HodhodPose.fromMascotState(MascotState.evolving), HodhodPose.jump);
+      expect(
+        HodhodPose.fromMascotState(MascotState.happy),
+        HodhodPose.thumbsup,
+      );
+      expect(
+        HodhodPose.fromMascotState(MascotState.thinking),
+        HodhodPose.curious,
+      );
+      expect(HodhodPose.fromMascotState(MascotState.worried), HodhodPose.crest);
+      expect(HodhodPose.fromMascotState(MascotState.hurt), HodhodPose.crest);
+      expect(
+        HodhodPose.fromMascotState(MascotState.defeated),
+        HodhodPose.crest,
+      );
+      expect(
+        HodhodPose.fromMascotState(MascotState.sleeping),
+        HodhodPose.reading,
+      );
+      expect(
+        HodhodPose.fromMascotState(MascotState.idleTired),
+        HodhodPose.reading,
+      );
+      expect(HodhodPose.fromMascotState(MascotState.idle), HodhodPose.neutral);
+    });
+  });
+
+  group('HodhodController Tests', () {
+    test('updates pose and triggers notifications', () {
+      final controller = HodhodController(initialPose: HodhodPose.wave);
+      expect(controller.pose, HodhodPose.wave);
+
+      int notifyCount = 0;
+      controller.addListener(() => notifyCount++);
+
+      controller.setPose(HodhodPose.jump, speech: 'هورا!');
+      expect(controller.pose, HodhodPose.jump);
+      expect(controller.speechText, 'هورا!');
+      expect(notifyCount, 1);
+
+      controller.tickle();
+      expect(controller.pose, HodhodPose.crest);
+      expect(controller.tickleTrigger, 1);
+
+      controller.celebrate();
+      expect(controller.pose, HodhodPose.jump);
+      expect(controller.burstTrigger, 2);
+    });
+  });
+
+  group('HodhodAnimationWidget Widget Tests', () {
+    for (final pose in HodhodPose.values) {
+      testWidgets('renders pose: ${pose.id} without error', (tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: Center(
+                child: HodhodAnimationWidget(
+                  pose: pose,
+                  size: 200,
+                  showSpeechBubble: true,
+                  speechText: 'تست ${pose.label}',
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(find.byType(HodhodAnimationWidget), findsOneWidget);
+        expect(find.text('تست ${pose.label}'), findsOneWidget);
+      });
+    }
+
+    testWidgets('tap triggers tickle reaction and particles when enabled', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: HodhodAnimationWidget(
+                pose: HodhodPose.wave,
+                size: 240,
+                enableTapToTickle: true,
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tap(find.byType(HodhodAnimationWidget));
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(find.byType(HodhodAnimationWidget), findsOneWidget);
+    });
+
+    testWidgets('imperative controller changes pose and speaks', (
+      tester,
+    ) async {
+      final controller = HodhodController(initialPose: HodhodPose.wave);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: HodhodAnimationWidget(
+                controller: controller,
+                size: 240,
+                showSpeechBubble: true,
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.pump(const Duration(milliseconds: 50));
+      controller.setPose(HodhodPose.point, speech: 'اینجا را ببین!');
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(find.text('اینجا را ببین!'), findsOneWidget);
+    });
+  });
+
+  group('WelcomePage Integration Tests', () {
+    testWidgets('renders WelcomePage with HodhodAnimationWidget', (
+      tester,
+    ) async {
+      await tester.pumpWidget(const MaterialApp(home: WelcomePage()));
+
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.byType(WelcomePage), findsOneWidget);
+      expect(find.byType(HodhodAnimationWidget), findsOneWidget);
+      expect(find.text('ورود'), findsOneWidget);
+      expect(find.text('ثبت نام'), findsOneWidget);
+
+      // Tap mascot to trigger tickle
+      await tester.tap(find.byType(HodhodAnimationWidget));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.byType(HodhodAnimationWidget), findsOneWidget);
+    });
+  });
+
+  group('LoginPage Integration Tests', () {
+    testWidgets(
+      'renders LoginPage with interactive Hodhod mascot and Duo3DActionButtons',
+      (tester) async {
+        await tester.pumpWidget(
+          const ProviderScope(child: MaterialApp(home: LoginPage())),
+        );
+
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(find.byType(LoginPage), findsOneWidget);
+        expect(find.byType(HodhodAnimationWidget), findsOneWidget);
+        expect(find.byType(Duo3DActionButton), findsNWidgets(2));
+        expect(find.text('ورود به پنل کاربری'), findsOneWidget);
+        expect(find.text('ارسال کد'), findsOneWidget);
+        expect(find.text('بازگشت'), findsOneWidget);
+
+        // Tap mascot to tickle
+        await tester.tap(find.byType(HodhodAnimationWidget));
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(find.text('هههه قلقلکم اومد! ✨'), findsOneWidget);
+      },
+    );
+  });
+
+  group('Duo3DActionButton Unit & Widget Tests', () {
+    testWidgets('renders primary and outline 3D buttons and triggers onTap', (
+      tester,
+    ) async {
+      bool tapped = false;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: Column(
+                children: [
+                  Duo3DActionButton.primary(
+                    label: 'ورود',
+                    onTap: () => tapped = true,
+                  ),
+                  Duo3DActionButton.outline(label: 'ثبت نام', onTap: () {}),
+                  Duo3DActionButton.primary(
+                    label: 'در حال بارگذاری',
+                    isLoading: true,
+                    onTap: () {},
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.text('ورود'), findsOneWidget);
+      expect(find.text('ثبت نام'), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+      await tester.tap(find.text('ورود'));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(tapped, isTrue);
+    });
+  });
+
+  group('MascotView / Roadmap Integration Tests', () {
+    testWidgets(
+      'MascotView embeds HodhodAnimationWidget mapped to MascotState',
+      (tester) async {
+        await tester.pumpWidget(
+          const MaterialApp(
+            home: Scaffold(
+              body: Center(
+                child: MascotView(state: MascotState.thinking, size: 96),
+              ),
+            ),
+          ),
+        );
+
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(find.byType(MascotView), findsOneWidget);
+        expect(find.byType(HodhodAnimationWidget), findsOneWidget);
+        expect(find.text('💭'), findsOneWidget);
+      },
+    );
+  });
+}

@@ -451,6 +451,15 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
                 statuses.add(status);
               }
 
+              final isRoadmapCompleted =
+                  progress?.isCompleted == true ||
+                  (nodes.isNotEmpty &&
+                      nodes.every(
+                        (n) =>
+                            progress?.progressForNode(n.id)?.status ==
+                            NodeProgressStatus.completed,
+                      ));
+
               _triggerAutoScroll(
                 state,
                 positions,
@@ -558,10 +567,12 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
                                             .clamp(0.0, 1.0)
                                       : null,
                                   isCurrentTarget:
-                                      nodes[i].id == state.activeNodeId ||
-                                      (state.activeNodeId == null &&
-                                          statuses[i] ==
-                                              NodeProgressStatus.available),
+                                      !isRoadmapCompleted &&
+                                      (nodes[i].id == state.activeNodeId ||
+                                          (state.activeNodeId == null &&
+                                              statuses[i] ==
+                                                  NodeProgressStatus
+                                                      .available)),
                                   onTap: () =>
                                       _handleNodeTap(nodes[i], statuses[i]),
                                 ),
