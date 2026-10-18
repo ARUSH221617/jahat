@@ -513,15 +513,7 @@ class RoadmapPetAgentState extends ConsumerState<RoadmapPetAgent> {
 
     return Stack(
       children: [
-        // Mascot character dock in bottom-left
-        MascotDock(
-          bottom: _isVoiceActive ? (widget.bottom + 76) : widget.bottom,
-          startsVoiceChat: true,
-          forceVisible: true,
-          onTap: _onPetVoiceTap,
-        ),
-
-        // Voice record & response UI bar
+        // Voice record & response UI bar (rendered first so MascotDock has higher z-order and stays in front)
         if (_isVoiceActive)
           Positioned(
             left: widget.left,
@@ -529,6 +521,7 @@ class RoadmapPetAgentState extends ConsumerState<RoadmapPetAgent> {
             bottom: widget.bottom,
             child: SafeArea(
               top: false,
+              bottom: false,
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
                 child: ClipRRect(
@@ -588,6 +581,15 @@ class RoadmapPetAgentState extends ConsumerState<RoadmapPetAgent> {
               ),
             ),
           ),
+
+        // Mascot character dock in bottom-left (placed after voice bar to stay on top in z-order)
+        MascotDock(
+          bottom: _isVoiceActive ? (widget.bottom + 84) : widget.bottom,
+          left: widget.left,
+          startsVoiceChat: true,
+          forceVisible: true,
+          onTap: _onPetVoiceTap,
+        ),
       ],
     );
   }

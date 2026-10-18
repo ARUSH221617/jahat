@@ -14,6 +14,7 @@ import 'package:jahat/widgets/mascot/mascot_view.dart';
 class MascotDock extends ConsumerWidget {
   final VoidCallback? onTap;
   final double? bottom;
+  final double? left;
   final bool startsVoiceChat;
   final bool forceVisible;
 
@@ -21,6 +22,7 @@ class MascotDock extends ConsumerWidget {
     super.key,
     this.onTap,
     this.bottom,
+    this.left,
     this.startsVoiceChat = false,
     this.forceVisible = false,
   });
@@ -72,9 +74,11 @@ class MascotDock extends ConsumerWidget {
           (dockPos == MascotDockPosition.dockFull
               ? 120.0
               : AppDimensions.space24),
-      left: dockPos == MascotDockPosition.dockFull
-          ? null
-          : AppDimensions.space16,
+      left:
+          left ??
+          (dockPos == MascotDockPosition.dockFull
+              ? null
+              : AppDimensions.space16),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,

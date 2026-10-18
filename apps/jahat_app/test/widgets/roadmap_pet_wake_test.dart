@@ -64,5 +64,76 @@ void main() {
         expect(mascotState.activeBubble, contains('بیدارم رفیق'));
       },
     );
+
+    testWidgets(
+      'Roadmap layout keeps MascotDock above and in front of VoiceRecorderWidget without falling behind',
+      (tester) async {
+        late WidgetRef capturedRef;
+
+        await tester.pumpWidget(
+          ProviderScope(
+            child: MaterialApp(
+              home: MediaQuery(
+                data: const MediaQueryData(
+                  size: Size(400, 800),
+                  padding: EdgeInsets.only(bottom: 34),
+                  viewPadding: EdgeInsets.only(bottom: 34),
+                ),
+                child: Scaffold(
+                  extendBody: true,
+                  body: Consumer(
+                    builder: (context, ref, _) {
+                      capturedRef = ref;
+                      return const Stack(
+                        children: [RoadmapPetAgent(bottom: 84)],
+                      );
+                    },
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+
+        // Tap MascotDock to trigger voice recording
+        await tester.tap(find.byType(MascotDock));
+        await tester.pump();
+        // Wait for the full settle duration of AnimatedPositioned (240ms)
+        await tester.pump(const Duration(milliseconds: 350));
+
+        expect(find.byType(VoiceRecorderWidget), findsOneWidget);
+        expect(find.byType(MascotDock), findsOneWidget);
+
+        final voiceRecorderRect = tester.getRect(
+          find.byType(VoiceRecorderWidget),
+        );
+        final mascotRect = tester.getRect(find.byType(MascotDock));
+
+        // MascotDock bottom must be cleanly above the top of VoiceRecorderWidget
+        // (in Flutter Y-coordinates, smaller Y means higher on screen)
+        expect(
+          mascotRect.bottom,
+          lessThanOrEqualTo(voiceRecorderRect.top),
+          reason: 'MascotDock should sit strictly above VoiceRecorderWidget without overlapping or falling behind',
+        );
+
+        // Verify Stack paint order: MascotDock is rendered after VoiceRecorderWidget (higher z-order)
+        final stackFinder = find.descendant(
+          of: find.byType(RoadmapPetAgent),
+          matching: find.byType(Stack),
+        );
+        final stackWidget = tester.widget<Stack>(stackFinder.first);
+        final mascotIndex = stackWidget.children.indexWhere(
+          (w) => w is MascotDock,
+        );
+        final voiceBarIndex = stackWidget.children.indexWhere(
+          (w) => w is Positioned && w.child is SafeArea,
+        );
+        expect(mascotIndex, greaterThan(voiceBarIndex));
+      },
+    );
   });
 }

@@ -10,12 +10,14 @@ import 'package:jahat/widgets/mascot/mascot_dock.dart';
 class CompanionMascot extends StatelessWidget {
   final VoidCallback? onTap;
   final double? bottom;
+  final double? left;
   final bool startsVoiceChat;
 
   const CompanionMascot({
     super.key,
     this.onTap,
     this.bottom,
+    this.left,
     this.startsVoiceChat = false,
   });
 
@@ -24,6 +26,7 @@ class CompanionMascot extends StatelessWidget {
     return MascotDock(
       onTap: onTap,
       bottom: bottom,
+      left: left,
       startsVoiceChat: startsVoiceChat,
     );
   }
