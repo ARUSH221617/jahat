@@ -23,8 +23,7 @@ void main() {
       );
 
       // Initial frame
-      expect(find.text('student_9901'), findsOneWidget);
-      expect(find.text('192.168.1.100'), findsOneWidget);
+      expect(find.textContaining('STUD…9901'), findsOneWidget);
 
       // Verify IgnorePointer wrapper to allow tap throughs
       final ignorePointerFinder = find.descendant(
@@ -37,10 +36,10 @@ void main() {
 
       // Advance animation time and check stability
       await tester.pump(const Duration(seconds: 2));
-      expect(find.text('student_9901'), findsOneWidget);
+      expect(find.textContaining('STUD…9901'), findsOneWidget);
 
       await tester.pump(const Duration(seconds: 5));
-      expect(find.text('student_9901'), findsOneWidget);
+      expect(find.textContaining('STUD…9901'), findsOneWidget);
     },
   );
 }

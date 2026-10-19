@@ -37,13 +37,24 @@ chunk-1.ts
         ),
       );
     } else if (options.path.endsWith('.ts')) {
-      handler.resolve(
-        Response(
-          requestOptions: options,
-          statusCode: 200,
-          data: Uint8List.fromList([1, 2, 3, 4, 5, 6, 7, 8]),
-        ),
-      );
+      final bytes = Uint8List.fromList([1, 2, 3, 4, 5, 6, 7, 8]);
+      if (options.responseType == ResponseType.stream) {
+        handler.resolve(
+          Response(
+            requestOptions: options,
+            statusCode: 200,
+            data: ResponseBody.fromBytes(bytes, 200),
+          ),
+        );
+      } else {
+        handler.resolve(
+          Response(
+            requestOptions: options,
+            statusCode: 200,
+            data: bytes,
+          ),
+        );
+      }
     } else {
       super.onRequest(options, handler);
     }
