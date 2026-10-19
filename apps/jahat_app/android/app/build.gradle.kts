@@ -10,6 +10,10 @@ android {
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
+    buildFeatures {
+        buildConfig = true
+    }
+
     compileOptions {
         // Flag to enable support for the new language APIs
         isCoreLibraryDesugaringEnabled = true
@@ -49,4 +53,27 @@ dependencies {
 
 flutter {
     source = "../.."
+}
+
+tasks.register("reverseAdbPorts") {
+    doLast {
+        try {
+            val adb = android.adbExecutable
+            if (adb.exists()) {
+                val ports = listOf(3000, 3001, 3002, 9000)
+                ports.forEach { port ->
+                    exec {
+                        commandLine(adb.absolutePath, "reverse", "tcp:$port", "tcp:$port")
+                        isIgnoreExitValue = true
+                    }
+                }
+            }
+        } catch (_: Exception) {}
+    }
+}
+
+tasks.whenTaskAdded {
+    if (name == "preDebugBuild" || name == "assembleDebug") {
+        dependsOn("reverseAdbPorts")
+    }
 }

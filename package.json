@@ -21,6 +21,7 @@
     "transcoder:build": "pnpm --filter @jahat/transcoder-worker build",
     "app:dev": "pnpm --filter @jahat/app dev",
     "app:build": "pnpm --filter @jahat/app build",
+    "adb:reverse": "adb reverse tcp:3000 tcp:3000 && adb reverse tcp:3001 tcp:3001 && adb reverse tcp:3002 tcp:3002 && adb reverse tcp:9000 tcp:9000",
     "api:dev": "pnpm --filter @jahat/core-api dev",
     "api:build": "pnpm --filter @jahat/core-api build",
     "ai:dev": "pnpm --filter @jahat/ai-service dev",
