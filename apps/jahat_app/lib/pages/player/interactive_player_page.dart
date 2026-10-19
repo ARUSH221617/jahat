@@ -641,61 +641,66 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
       },
       child: MoodScope(
         mood: JahatMood.arena,
-        child: Scaffold(
-          backgroundColor: Colors.black,
-          appBar: _isFullscreen
-              ? null
-              : AppBar(
-                  backgroundColor: Colors.transparent,
-                  foregroundColor: Colors.white,
-                  elevation: 0,
-                  leading: IconButton(
-                    icon: const Icon(Icons.arrow_back_rounded),
-                    onPressed: () => context.pop(),
-                  ),
-                  title: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        currentChapter?.title ?? _lessonTitle ?? 'جلسه آموزشی',
-                        style: const TextStyle(
-                          fontFamily: 'IRANSans',
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      if (_isOfflinePlayback)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 2),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.offline_pin_rounded,
-                                color: Color(0xFF10B981),
-                                size: 12,
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                'پخش آفلاین ($_remainingLicenseDays روز)',
-                                style: const TextStyle(
-                                  fontFamily: 'IRANSans',
-                                  fontSize: 10,
-                                  color: Color(0xFF10B981),
-                                  fontWeight: FontWeight.w600,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ],
+        child: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Scaffold(
+            backgroundColor: Colors.black,
+            appBar: _isFullscreen
+                ? null
+                : AppBar(
+                    backgroundColor: Colors.transparent,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    centerTitle: false,
+                    titleSpacing: 0,
+                    leading: IconButton(
+                      icon: const Icon(Icons.arrow_forward_rounded),
+                      tooltip: 'بازگشت',
+                      onPressed: () => context.pop(),
+                    ),
+                    title: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          currentChapter?.title ?? _lessonTitle ?? 'جلسه آموزشی',
+                          style: const TextStyle(
+                            fontFamily: 'IRANSans',
+                            fontSize: 14,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white,
                           ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
-                    ],
-                  ),
+                        if (_isOfflinePlayback)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 2),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  Icons.offline_pin_rounded,
+                                  color: Color(0xFF10B981),
+                                  size: 12,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  'پخش آفلاین ($_remainingLicenseDays روز)',
+                                  style: const TextStyle(
+                                    fontFamily: 'IRANSans',
+                                    fontSize: 10,
+                                    color: Color(0xFF10B981),
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
                   actions: [
                     if (videoState.totalQuizXpAwarded > 0)
                       Container(
@@ -933,8 +938,9 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
           ),
         ),
       ),
-    );
-  }
+    ),
+  );
+}
 
   Widget _buildVideoViewport(
     bool isDark,
@@ -1277,109 +1283,112 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
         ? (_currentSeconds / _totalSeconds)
         : 0.0;
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      color: Colors.black.withValues(alpha: 0.75),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // Scrub slider with thumb
-          SliderTheme(
-            data: SliderTheme.of(context).copyWith(
-              trackHeight: 3.5,
-              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
-              overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
-              activeTrackColor: JahatColors.primary,
-              inactiveTrackColor: Colors.white24,
-              thumbColor: JahatColors.accent,
-            ),
-            child: Slider(
-              value: progress.clamp(0.0, 1.0),
-              onChanged: (val) {
-                _seekTo((val * _totalSeconds).round());
-              },
-            ),
-          ),
-
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              // Play/Pause, Rewind 10s, Forward 10s
-              Row(
-                children: [
-                  IconButton(
-                    icon: Icon(
-                      _isPlaying
-                          ? Icons.pause_rounded
-                          : Icons.play_arrow_rounded,
-                      color: Colors.white,
-                      size: 28,
-                    ),
-                    onPressed: () {
-                      if (_isPlaying) {
-                        _pausePlayback();
-                      } else {
-                        _resumePlayback();
-                      }
-                    },
-                  ),
-                  IconButton(
-                    icon: const Icon(
-                      Icons.replay_10_rounded,
-                      color: Colors.white70,
-                    ),
-                    tooltip: '۱۰ ثانیه به عقب',
-                    onPressed: () => _seekTo(_currentSeconds - 10),
-                  ),
-                  IconButton(
-                    icon: const Icon(
-                      Icons.forward_10_rounded,
-                      color: Colors.white70,
-                    ),
-                    tooltip: '۱۰ ثانیه به جلو',
-                    onPressed: () => _seekTo(_currentSeconds + 10),
-                  ),
-                ],
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        color: Colors.black.withValues(alpha: 0.75),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Scrub slider with thumb
+            SliderTheme(
+              data: SliderTheme.of(context).copyWith(
+                trackHeight: 3.5,
+                thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
+                overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
+                activeTrackColor: JahatColors.primary,
+                inactiveTrackColor: Colors.white24,
+                thumbColor: JahatColors.accent,
               ),
+              child: Slider(
+                value: progress.clamp(0.0, 1.0),
+                onChanged: (val) {
+                  _seekTo((val * _totalSeconds).round());
+                },
+              ),
+            ),
 
-              // Formatted LTR time and Fullscreen Toggle Button
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Directionality(
-                    textDirection: TextDirection.ltr,
-                    child: Text(
-                      '${_formatTime(_currentSeconds)} / ${_formatTime(_totalSeconds)}',
-                      style: const TextStyle(
-                        fontFamily: 'IRANSans',
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                // Play/Pause, Rewind 10s, Forward 10s
+                Row(
+                  children: [
+                    IconButton(
+                      icon: Icon(
+                        _isPlaying
+                            ? Icons.pause_rounded
+                            : Icons.play_arrow_rounded,
                         color: Colors.white,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
+                        size: 28,
+                      ),
+                      onPressed: () {
+                        if (_isPlaying) {
+                          _pausePlayback();
+                        } else {
+                          _resumePlayback();
+                        }
+                      },
+                    ),
+                    IconButton(
+                      icon: const Icon(
+                        Icons.replay_10_rounded,
+                        color: Colors.white70,
+                      ),
+                      tooltip: '۱۰ ثانیه به عقب',
+                      onPressed: () => _seekTo(_currentSeconds - 10),
+                    ),
+                    IconButton(
+                      icon: const Icon(
+                        Icons.forward_10_rounded,
+                        color: Colors.white70,
+                      ),
+                      tooltip: '۱۰ ثانیه به جلو',
+                      onPressed: () => _seekTo(_currentSeconds + 10),
+                    ),
+                  ],
+                ),
+
+                // Formatted LTR time and Fullscreen Toggle Button
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Directionality(
+                      textDirection: TextDirection.ltr,
+                      child: Text(
+                        '${_formatTime(_currentSeconds)} / ${_formatTime(_totalSeconds)}',
+                        style: const TextStyle(
+                          fontFamily: 'IRANSans',
+                          color: Colors.white,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  IconButton(
-                    icon: Icon(
-                      _isFullscreen
-                          ? Icons.fullscreen_exit_rounded
-                          : Icons.fullscreen_rounded,
-                      color: Colors.white,
-                      size: 24,
+                    const SizedBox(width: 8),
+                    IconButton(
+                      icon: Icon(
+                        _isFullscreen
+                            ? Icons.fullscreen_exit_rounded
+                            : Icons.fullscreen_rounded,
+                        color: Colors.white,
+                        size: 24,
+                      ),
+                      tooltip: _isFullscreen ? 'خروج از تمام‌صفحه' : 'تمام‌صفحه',
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(
+                        minWidth: 36,
+                        minHeight: 36,
+                      ),
+                      onPressed: _toggleFullscreen,
                     ),
-                    tooltip: _isFullscreen ? 'خروج از تمام‌صفحه' : 'تمام‌صفحه',
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(
-                      minWidth: 36,
-                      minHeight: 36,
-                    ),
-                    onPressed: _toggleFullscreen,
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ],
+                  ],
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -2212,100 +2221,109 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
   void _showQualitySelector() {
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
       backgroundColor: const Color(0xFF1E293B),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (ctx) {
         return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
+          child: Directionality(
+            textDirection: TextDirection.rtl,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.of(ctx).size.height * 0.85,
+              ),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: JahatColors.primary.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: const Icon(
-                        Icons.tune_rounded,
-                        color: JahatColors.primary,
-                        size: 22,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    const Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'کیفیت پخش ویدیو',
-                            style: TextStyle(
-                              fontFamily: 'IRANYekan',
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.white,
-                            ),
-                          ),
-                          SizedBox(height: 2),
-                          Text(
-                            'انتخاب کیفیت برای پخش روان‌تر یا کاهش مصرف اینترنت',
-                            style: TextStyle(
-                              fontFamily: 'IRANSans',
-                              fontSize: 11,
-                              color: Color(0xFF94A3B8),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                const Divider(color: Colors.white12, height: 1),
-                const SizedBox(height: 12),
-                if (_isOfflinePlayback)
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF10B981).withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: const Color(0xFF10B981).withValues(alpha: 0.3),
-                      ),
-                    ),
-                    child: const Row(
+                    Row(
                       children: [
-                        Icon(
-                          Icons.offline_pin_rounded,
-                          color: Color(0xFF10B981),
-                          size: 20,
+                        Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: JahatColors.primary.withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: const Icon(
+                            Icons.tune_rounded,
+                            color: JahatColors.primary,
+                            size: 22,
+                          ),
                         ),
-                        SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            'این ویدیو از حافظه محلی دستگاه پخش می‌شود و کیفیت آن بر اساس نسخه دانلود شده ثابت است.',
-                            style: TextStyle(
-                              fontFamily: 'IRANSans',
-                              fontSize: 12,
-                              color: Colors.white70,
-                              height: 1.4,
-                            ),
+                        const SizedBox(width: 12),
+                        const Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'کیفیت پخش ویدیو',
+                                style: TextStyle(
+                                  fontFamily: 'IRANYekan',
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.white,
+                                ),
+                              ),
+                              SizedBox(height: 2),
+                              Text(
+                                'انتخاب کیفیت برای پخش روان‌تر یا کاهش مصرف اینترنت',
+                                style: TextStyle(
+                                  fontFamily: 'IRANSans',
+                                  fontSize: 11,
+                                  color: Color(0xFF94A3B8),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ],
                     ),
-                  )
-                else ...[
-                  for (final q in _availableQualities)
-                    _buildQualityOptionTile(ctx, q),
-                ],
-              ],
+                    const SizedBox(height: 16),
+                    const Divider(color: Colors.white12, height: 1),
+                    const SizedBox(height: 12),
+                    if (_isOfflinePlayback)
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF10B981).withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: const Color(0xFF10B981).withValues(alpha: 0.3),
+                          ),
+                        ),
+                        child: const Row(
+                          children: [
+                            Icon(
+                              Icons.offline_pin_rounded,
+                              color: Color(0xFF10B981),
+                              size: 20,
+                            ),
+                            SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'این ویدیو از حافظه محلی دستگاه پخش می‌شود و کیفیت آن بر اساس نسخه دانلود شده ثابت است.',
+                                style: TextStyle(
+                                  fontFamily: 'IRANSans',
+                                  fontSize: 12,
+                                  color: Colors.white70,
+                                  height: 1.4,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                    else ...[
+                      for (final q in _availableQualities)
+                        _buildQualityOptionTile(ctx, q),
+                    ],
+                  ],
+                ),
+              ),
             ),
           ),
         );
@@ -2330,62 +2348,71 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
           width: isSelected ? 1.5 : 1.0,
         ),
       ),
-      child: ListTile(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
-        leading: Icon(
-          isSelected
-              ? Icons.check_circle_rounded
-              : Icons.radio_button_unchecked_rounded,
-          color: isSelected ? JahatColors.primary : Colors.white38,
-          size: 22,
-        ),
-        title: Row(
-          children: [
-            Text(
-              q.label,
-              style: TextStyle(
-                fontFamily: 'IRANSans',
-                fontSize: 14,
-                fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                color: isSelected ? JahatColors.primary : Colors.white,
-              ),
-            ),
-            const SizedBox(width: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              decoration: BoxDecoration(
-                color: isSelected
-                    ? JahatColors.primary.withValues(alpha: 0.2)
-                    : Colors.white10,
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: Text(
-                q.badgeText,
-                style: TextStyle(
-                  fontFamily: 'IRANSans',
-                  fontSize: 10,
-                  fontWeight: FontWeight.bold,
-                  color: isSelected ? JahatColors.primary : Colors.white70,
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(12),
+        child: ListTile(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+          leading: Icon(
+            isSelected
+                ? Icons.check_circle_rounded
+                : Icons.radio_button_unchecked_rounded,
+            color: isSelected ? JahatColors.primary : Colors.white38,
+            size: 22,
+          ),
+          title: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: Text(
+                  q.label,
+                  style: TextStyle(
+                    fontFamily: 'IRANSans',
+                    fontSize: 14,
+                    fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                    color: isSelected ? JahatColors.primary : Colors.white,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
-            ),
-          ],
-        ),
-        subtitle: Text(
-          q.description,
-          style: TextStyle(
-            fontFamily: 'IRANSans',
-            fontSize: 11,
-            color: isSelected
-                ? JahatColors.primary.withValues(alpha: 0.8)
-                : const Color(0xFF94A3B8),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: isSelected
+                    ? JahatColors.primary.withValues(alpha: 0.2)
+                    : Colors.white10,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  q.badgeText,
+                  style: TextStyle(
+                    fontFamily: 'IRANSans',
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                    color: isSelected ? JahatColors.primary : Colors.white70,
+                  ),
+                ),
+              ),
+            ],
           ),
+          subtitle: Text(
+            q.description,
+            style: TextStyle(
+              fontFamily: 'IRANSans',
+              fontSize: 11,
+              color: isSelected
+                  ? JahatColors.primary.withValues(alpha: 0.8)
+                  : const Color(0xFF94A3B8),
+            ),
+          ),
+          onTap: () {
+            Navigator.of(ctx).pop();
+            _switchQuality(q);
+          },
         ),
-        onTap: () {
-          Navigator.of(ctx).pop();
-          _switchQuality(q);
-        },
       ),
     );
   }

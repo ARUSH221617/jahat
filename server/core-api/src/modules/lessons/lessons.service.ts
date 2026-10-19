@@ -180,15 +180,14 @@ export async function getLessonStream(lessonId: string, userId?: string): Promis
     streamUrl = localDefaultStreamUrl;
   }
 
-  const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || process.env.NEXTAUTH_URL || process.env.CORE_API_URL || '';
-  if (streamUrl.startsWith('/') && baseUrl) {
-    const cleanBase = baseUrl.endsWith('/') ? baseUrl.slice(0, -1) : baseUrl;
+  const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || process.env.NEXTAUTH_URL || 'http://localhost:3000';
+  const cleanBase = baseUrl.endsWith('/') ? baseUrl.slice(0, -1) : baseUrl;
+  if (streamUrl.startsWith('/')) {
     streamUrl = `${cleanBase}${streamUrl}`;
   }
 
   let transcriptUrl = lesson.attachmentUrl;
-  if (transcriptUrl && transcriptUrl.startsWith('/') && baseUrl) {
-    const cleanBase = baseUrl.endsWith('/') ? baseUrl.slice(0, -1) : baseUrl;
+  if (transcriptUrl && transcriptUrl.startsWith('/')) {
     transcriptUrl = `${cleanBase}${transcriptUrl}`;
   }
 

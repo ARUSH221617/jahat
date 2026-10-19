@@ -28,11 +28,13 @@ class ApiEndpoints {
   }
 
   /// Resolves relative API and media URLs to fully-qualified endpoints.
+  /// If an absolute URL points to an internal media route (`/api/media/` or `/media/`)
+  /// but has a different host than the client's configured [mediaBaseUrl]
+  /// (e.g. backend returned a different host while client runs on emulator or LAN),
+  /// it dynamically aligns the URL with [mediaBaseUrl].
   static String resolveUrl(String url) {
     if (url.isEmpty) return url;
-    if (url.startsWith('http://') ||
-        url.startsWith('https://') ||
-        url.startsWith('file://')) {
+    if (url.startsWith('file://')) {
       return url;
     }
     if (url.startsWith('//')) {
@@ -43,6 +45,49 @@ class ApiEndpoints {
         return url;
       }
     } catch (_) {}
+
+    final uri = Uri.tryParse(url);
+    if (uri != null) {
+      final path = uri.path;
+
+      // Handle internal media routes (/api/media/ or /media/)
+      if (path.startsWith('/api/media/') || path.startsWith('/media/')) {
+        final configuredMediaUri = Uri.tryParse(mediaBaseUrl);
+        final configuredHost = configuredMediaUri?.host.toLowerCase() ?? '';
+        final urlHost = uri.hasScheme ? uri.host.toLowerCase() : '';
+
+        // If it's a relative URL, OR its host differs from configured mediaBaseUrl
+        if (!uri.hasScheme ||
+            urlHost.isEmpty ||
+            (configuredHost.isNotEmpty && urlHost != configuredHost)) {
+          final cleanPath = path.startsWith('/') ? path : '/$path';
+          final query = uri.hasQuery ? '?${uri.query}' : '';
+          return '$mediaBaseUrl$cleanPath$query';
+        }
+        return url;
+      }
+
+      // Handle internal core-api routes (/api/v1/)
+      if (path.startsWith('/api/v1/')) {
+        final configuredCoreUri = Uri.tryParse(coreBaseUrl);
+        final configuredHost = configuredCoreUri?.host.toLowerCase() ?? '';
+        final urlHost = uri.hasScheme ? uri.host.toLowerCase() : '';
+
+        if (!uri.hasScheme ||
+            urlHost.isEmpty ||
+            (configuredHost.isNotEmpty && urlHost != configuredHost)) {
+          final cleanPath = path.startsWith('/') ? path : '/$path';
+          final query = uri.hasQuery ? '?${uri.query}' : '';
+          return '$coreBaseUrl$cleanPath$query';
+        }
+        return url;
+      }
+    }
+
+    if (url.startsWith('http://') || url.startsWith('https://')) {
+      return url;
+    }
+
     if (url.startsWith('/api/media/') || url.startsWith('/media/')) {
       return '$mediaBaseUrl${url.startsWith('/') ? '' : '/'}$url';
     }

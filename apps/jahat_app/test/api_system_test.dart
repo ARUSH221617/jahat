@@ -52,6 +52,14 @@ void main() {
         ApiEndpoints.resolveUrl('/api/v1/lessons/456/stream'),
         equals('${ApiEndpoints.coreBaseUrl}/api/v1/lessons/456/stream'),
       );
+      expect(
+        ApiEndpoints.resolveUrl(
+          'http://other-host:3000/api/media/hls/cmv5v6imy00001bew42qa9f2z/master.m3u8',
+        ),
+        equals(
+          '${ApiEndpoints.mediaBaseUrl}/api/media/hls/cmv5v6imy00001bew42qa9f2z/master.m3u8',
+        ),
+      );
     });
   });
 
