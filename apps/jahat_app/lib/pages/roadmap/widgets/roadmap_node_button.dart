@@ -36,6 +36,12 @@ class _RoadmapNodeButtonState extends State<RoadmapNodeButton>
   bool _isPressed = false;
   rive.BooleanInput? _rivePressedInput;
 
+  bool get _shouldPulse {
+    final isVideoLesson = widget.node.type == RoadmapNodeType.videoLesson;
+    final isBoss = widget.node.type == RoadmapNodeType.bossBattle;
+    return !isVideoLesson && !isBoss && widget.isCurrentTarget;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -48,13 +54,7 @@ class _RoadmapNodeButtonState extends State<RoadmapNodeButton>
       CurvedAnimation(parent: _pulseController, curve: Curves.easeInOut),
     );
 
-    final isVideoLesson = widget.node.type == RoadmapNodeType.videoLesson;
-    final shouldPulse =
-        (!isVideoLesson && widget.isCurrentTarget) ||
-        (widget.node.type == RoadmapNodeType.bossBattle &&
-            widget.status != NodeProgressStatus.locked);
-
-    if (shouldPulse) {
+    if (_shouldPulse) {
       _pulseController.repeat(reverse: true);
     }
   }
@@ -62,14 +62,9 @@ class _RoadmapNodeButtonState extends State<RoadmapNodeButton>
   @override
   void didUpdateWidget(covariant RoadmapNodeButton oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final isVideoLesson = widget.node.type == RoadmapNodeType.videoLesson;
-    final shouldPulse =
-        (!isVideoLesson && widget.isCurrentTarget) ||
-        (widget.node.type == RoadmapNodeType.bossBattle &&
-            widget.status != NodeProgressStatus.locked);
-    if (shouldPulse && !_pulseController.isAnimating) {
+    if (_shouldPulse && !_pulseController.isAnimating) {
       _pulseController.repeat(reverse: true);
-    } else if (!shouldPulse && _pulseController.isAnimating) {
+    } else if (!_shouldPulse && _pulseController.isAnimating) {
       _pulseController.stop();
       _pulseController.reset();
     }
@@ -131,23 +126,6 @@ class _RoadmapNodeButtonState extends State<RoadmapNodeButton>
               isFinalExam,
               isCompleted,
             ),
-            if (isCompleted)
-              Positioned(
-                bottom: 0,
-                right: 0,
-                child: Container(
-                  padding: const EdgeInsets.all(4),
-                  decoration: const BoxDecoration(
-                    color: JahatColors.nodeCompleted,
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.check_rounded,
-                    color: Colors.white,
-                    size: 16,
-                  ),
-                ),
-              ),
             if (isFinalExam && isLocked)
               const Positioned(
                 child: Icon(
@@ -160,11 +138,6 @@ class _RoadmapNodeButtonState extends State<RoadmapNodeButton>
         ),
       ),
     );
-
-    final isVideoLesson = widget.node.type == RoadmapNodeType.videoLesson;
-    final shouldPulse =
-        (!isVideoLesson && widget.isCurrentTarget) ||
-        (isBoss && widget.status != NodeProgressStatus.locked);
 
     final interactiveButton = Stack(
       alignment: Alignment.center,
@@ -197,7 +170,7 @@ class _RoadmapNodeButtonState extends State<RoadmapNodeButton>
         ],
 
         // Stepping stone button with pulse animation if active
-        shouldPulse
+        _shouldPulse
             ? ScaleTransition(scale: _pulseAnimation, child: interactiveButton)
             : interactiveButton,
 
@@ -225,22 +198,6 @@ class _RoadmapNodeButtonState extends State<RoadmapNodeButton>
             ),
           ),
         ),
-
-        // Stars earned (if completed)
-        if (isCompleted && widget.stars > 0) ...[
-          const SizedBox(height: 4),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: List.generate(3, (index) {
-              final filled = index < widget.stars;
-              return Icon(
-                Icons.star_rounded,
-                size: 16,
-                color: filled ? JahatColors.accent : JahatColors.border,
-              );
-            }),
-          ),
-        ],
       ],
     );
   }
@@ -255,7 +212,11 @@ class _RoadmapNodeButtonState extends State<RoadmapNodeButton>
     bool isFinalExam,
     bool isCompleted,
   ) {
-    final config = _resolveRiveButtonConfig(isLocked, isBoss || isFinalExam);
+    final config = _resolveRiveButtonConfig(
+      isLocked,
+      isBoss || isFinalExam,
+      isCompleted,
+    );
 
     // In unit/widget tests, rive_native FFI is not linked in flutter_tester.exe
     if (_isFlutterTest) {
@@ -315,7 +276,11 @@ class _RoadmapNodeButtonState extends State<RoadmapNodeButton>
     );
   }
 
-  _RiveButtonConfig _resolveRiveButtonConfig(bool isLocked, bool isBoss) {
+  _RiveButtonConfig _resolveRiveButtonConfig(
+    bool isLocked,
+    bool isBoss,
+    bool isCompleted,
+  ) {
     if (isBoss) {
       if (isLocked) {
         return const _RiveButtonConfig(
@@ -325,11 +290,27 @@ class _RoadmapNodeButtonState extends State<RoadmapNodeButton>
           fallbackAsset: 'assets/world/buttons/boss-battle-locked.png',
         );
       }
+      if (isCompleted) {
+        return const _RiveButtonConfig(
+          asset: 'assets/world/buttons/boss-battle-completed.riv',
+          artboard: 'BossBattleCompletedButton',
+          stateMachine: 'BossBattleCompletedStateMachine',
+          fallbackAsset: 'assets/world/buttons/boss-battle-completed.png',
+        );
+      }
       return const _RiveButtonConfig(
         asset: 'assets/world/buttons/boss-batle.riv',
         artboard: 'BossBattleButton',
         stateMachine: 'BossBattleStateMachine',
         fallbackAsset: 'assets/world/buttons/boss-batle.png',
+      );
+    }
+    if (isCompleted) {
+      return const _RiveButtonConfig(
+        asset: 'assets/world/buttons/checked.riv',
+        artboard: 'CheckedButton',
+        stateMachine: 'CheckedButtonStateMachine',
+        fallbackAsset: 'assets/world/buttons/checked.png',
       );
     }
     if (isLocked) {
@@ -357,7 +338,10 @@ class _RoadmapNodeButtonState extends State<RoadmapNodeButton>
   ) {
     Color primaryColor;
     Color shadowColor;
-    if (isCompleted) {
+    if (isCompleted && isBoss) {
+      primaryColor = const Color(0xFFD97706);
+      shadowColor = const Color(0xFF92400E);
+    } else if (isCompleted) {
       primaryColor = JahatColors.nodeCompleted;
       shadowColor = const Color(0xFF059669);
     } else if (isBoss) {
@@ -404,7 +388,11 @@ class _RoadmapNodeButtonState extends State<RoadmapNodeButton>
       return const Icon(Icons.lock_rounded, color: Colors.white, size: 28);
     }
     if (isCompleted) {
-      return const Icon(Icons.check_rounded, color: Colors.white, size: 32);
+      return Icon(
+        isBoss ? Icons.military_tech_rounded : Icons.check_rounded,
+        color: Colors.white,
+        size: isBoss ? 38 : 32,
+      );
     }
 
     switch (widget.node.type) {

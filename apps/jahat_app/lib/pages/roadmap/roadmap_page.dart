@@ -413,7 +413,7 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
     final progress = state.progress;
     final isRtl = Directionality.of(context) == TextDirection.rtl;
 
-    const double nodeSpacingX = 160.0;
+    const double nodeSpacingX = 100.0;
 
     return Stack(
       children: [
@@ -423,7 +423,7 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
             builder: (context, constraints) {
               final canvasHeight = constraints.maxHeight;
               final baselineY = (canvasHeight * 0.42).clamp(160.0, 320.0);
-              const double waveAmplitude = 65.0;
+              const double waveAmplitude = 25.0;
 
               final List<Offset> positions = [];
               final List<NodeProgressStatus> statuses = [];

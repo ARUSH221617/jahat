@@ -45,6 +45,9 @@ async function optimizePng(inputPath, targetSize = 512) {
 const playPng = await optimizePng("apps/jahat_app/assets/world/buttons/play.png");
 console.log(`✓ play.png optimized (${(playPng.length / 1024).toFixed(1)} KB)`);
 
+const checkedPng = await optimizePng("apps/jahat_app/assets/world/buttons/checked.png");
+console.log(`✓ checked.png optimized (${(checkedPng.length / 1024).toFixed(1)} KB)`);
+
 const lockedPng = await optimizePng("apps/jahat_app/assets/world/buttons/locked.png");
 console.log(`✓ locked.png optimized (${(lockedPng.length / 1024).toFixed(1)} KB)`);
 
@@ -53,6 +56,9 @@ console.log(`✓ boss-batle.png optimized (${(bossBattlePng.length / 1024).toFix
 
 const bossBattleLockedPng = await optimizePng("apps/jahat_app/assets/world/buttons/boss-battle-locked.png");
 console.log(`✓ boss-battle-locked.png optimized (${(bossBattleLockedPng.length / 1024).toFixed(1)} KB)`);
+
+const bossBattleCompletedPng = await optimizePng("apps/jahat_app/assets/world/buttons/boss-battle-completed.png");
+console.log(`✓ boss-battle-completed.png optimized (${(bossBattleCompletedPng.length / 1024).toFixed(1)} KB)`);
 
 await browser.close();
 
@@ -504,7 +510,51 @@ const playSpec = {
   stateMachine: createStateMachine("PlayButtonStateMachine"),
 };
 
-// 3.2 LockedButton
+// 3.2 CheckedButton (Completed Roadmap Node)
+const checkedSpec = {
+  artboard: { name: "CheckedButton", width: 256, height: 256 },
+  groups: [
+    { id: "root_group", x: 128, y: 128 },
+    { id: "shadow_group", parent: "root_group", x: 0, y: 78 },
+    { id: "button_group", parent: "root_group", x: 0, y: 0 },
+  ],
+  shapes: [
+    {
+      id: "ground_shadow",
+      type: "ellipse",
+      parent: "shadow_group",
+      x: 0,
+      y: 0,
+      width: 196,
+      height: 48,
+      fill: { color: "#10284838" },
+    },
+    {
+      id: "hit_target",
+      type: "ellipse",
+      parent: "button_group",
+      x: 0,
+      y: 0,
+      width: 200,
+      height: 200,
+      fill: { color: "#00000001" },
+    },
+  ],
+  images: [
+    {
+      id: "checked_img",
+      parent: "button_group",
+      bytes: checkedPng,
+      x: 0,
+      y: 0,
+      scale: 256 / 512,
+    },
+  ],
+  animations: createCylinderMotionAnimations({ pressY: 8, duration: 120 }),
+  stateMachine: createStateMachine("CheckedButtonStateMachine"),
+};
+
+// 3.3 LockedButton
 const lockedSpec = {
   artboard: { name: "LockedButton", width: 256, height: 256 },
   groups: [
@@ -859,14 +909,60 @@ const bossBattleLockedSpec = {
   stateMachine: createStateMachine("BossBattleLockedStateMachine"),
 };
 
+// 3.5 BossBattleCompletedButton (Victorious Defeated Boss with Sword & Shield)
+const bossBattleCompletedSpec = {
+  artboard: { name: "BossBattleCompletedButton", width: 256, height: 256 },
+  groups: [
+    { id: "root_group", x: 128, y: 128 },
+    { id: "shadow_group", parent: "root_group", x: 0, y: 78 },
+    { id: "button_group", parent: "root_group", x: 0, y: 0 },
+  ],
+  shapes: [
+    {
+      id: "ground_shadow",
+      type: "ellipse",
+      parent: "shadow_group",
+      x: 0,
+      y: 0,
+      width: 196,
+      height: 48,
+      fill: { color: "#10284838" },
+    },
+    {
+      id: "hit_target",
+      type: "ellipse",
+      parent: "button_group",
+      x: 0,
+      y: 0,
+      width: 200,
+      height: 200,
+      fill: { color: "#00000001" },
+    },
+  ],
+  images: [
+    {
+      id: "boss_completed_img",
+      parent: "button_group",
+      bytes: bossBattleCompletedPng,
+      x: 0,
+      y: 0,
+      scale: 256 / 512,
+    },
+  ],
+  animations: createCylinderMotionAnimations({ pressY: 8, duration: 120 }),
+  stateMachine: createStateMachine("BossBattleCompletedStateMachine"),
+};
+
 // ============================================================
-// 4. GENERATE AND SAVE ALL 4 BUTTONS
+// 4. GENERATE AND SAVE ALL BUTTONS
 // ============================================================
 const targets = [
   { name: "play.riv", spec: playSpec },
+  { name: "checked.riv", spec: checkedSpec },
   { name: "locked.riv", spec: lockedSpec },
   { name: "boss-batle.riv", spec: bossBattleSpec },
   { name: "boss-battle-locked.riv", spec: bossBattleLockedSpec },
+  { name: "boss-battle-completed.riv", spec: bossBattleCompletedSpec },
 ];
 
 console.log("\nBuilding Rive files...");
