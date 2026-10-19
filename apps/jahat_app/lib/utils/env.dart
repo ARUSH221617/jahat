@@ -20,6 +20,7 @@ class Env {
     'STT_API_URL': 'http://localhost:20128/v1/audio/transcriptions',
     'STT_API_KEY': 'sk-1e5f899500787b96-r3f86l-563c4cd4',
     'STT_MODEL': 'gemini/gemini-2.5-flash-lite',
+    'ENABLE_SCREEN_GUARD': 'true',
   };
 
   /// Returns the value of the environment variable with the given [key].
@@ -51,5 +52,77 @@ class Env {
     } catch (_) {
       return fallback;
     }
+  }
+
+  /// Returns the boolean value of the environment variable with the given [key].
+  ///
+  /// Checks [dotenv.env] first, then [_defaults], and finally falls back to [defaultValue].
+  static bool getBool(String key, {bool defaultValue = false}) {
+    try {
+      final raw = dotenv.env[key];
+      if (raw != null && raw.trim().isNotEmpty) {
+        final normalized = raw.trim().toLowerCase();
+        if (normalized == 'true' ||
+            normalized == '1' ||
+            normalized == 'yes' ||
+            normalized == 'on') {
+          return true;
+        }
+        if (normalized == 'false' ||
+            normalized == '0' ||
+            normalized == 'no' ||
+            normalized == 'off') {
+          return false;
+        }
+      }
+    } catch (_) {}
+
+    final defaultRaw = _defaults[key];
+    if (defaultRaw != null && defaultRaw.trim().isNotEmpty) {
+      final normalized = defaultRaw.trim().toLowerCase();
+      if (normalized == 'true' ||
+          normalized == '1' ||
+          normalized == 'yes' ||
+          normalized == 'on') {
+        return true;
+      }
+      if (normalized == 'false' ||
+          normalized == '0' ||
+          normalized == 'no' ||
+          normalized == 'off') {
+        return false;
+      }
+    }
+
+    return defaultValue;
+  }
+
+  /// Whether screen guard (screenshot and screen recording protection) is enabled.
+  ///
+  /// Safe-by-default: returns `true` unless explicitly disabled via compile-time definition
+  /// (`--dart-define=ENABLE_SCREEN_GUARD=false`), `ENABLE_SCREEN_GUARD=false`,
+  /// `SCREEN_GUARD_ENABLED=false`, or `DISABLE_SCREEN_GUARD=true`.
+  static bool get isScreenGuardEnabled {
+    // 1. Check compile-time definitions (--dart-define)
+    const disableFromEnv = bool.hasEnvironment('DISABLE_SCREEN_GUARD')
+        ? bool.fromEnvironment('DISABLE_SCREEN_GUARD')
+        : false;
+    if (disableFromEnv) return false;
+
+    const hasEnableFromEnv = bool.hasEnvironment('ENABLE_SCREEN_GUARD');
+    if (hasEnableFromEnv) {
+      return const bool.fromEnvironment('ENABLE_SCREEN_GUARD', defaultValue: true);
+    }
+
+    // 2. Check runtime dotenv and defaults
+    if (getBool('DISABLE_SCREEN_GUARD', defaultValue: false)) {
+      return false;
+    }
+    try {
+      if (dotenv.env.containsKey('SCREEN_GUARD_ENABLED')) {
+        return getBool('SCREEN_GUARD_ENABLED', defaultValue: true);
+      }
+    } catch (_) {}
+    return getBool('ENABLE_SCREEN_GUARD', defaultValue: true);
   }
 }

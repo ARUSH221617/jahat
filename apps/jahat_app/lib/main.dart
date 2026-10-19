@@ -312,7 +312,8 @@ class StartupDependencies {
         await DatabaseService().database;
       },
       initializeScreenGuard: () async {
-        await ScreenGuardService.instance.initialize();
+        final enabled = Env.isScreenGuardEnabled;
+        await ScreenGuardService.instance.initialize(autoEnable: enabled);
       },
       initializeTerrainCache: () async {
         await TerrainCache.warm(Biome.valley);

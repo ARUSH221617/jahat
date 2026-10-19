@@ -1,5 +1,6 @@
 import "dart:async";
 
+import "package:flutter/foundation.dart";
 import "package:flutter/services.dart";
 import "package:hooks_riverpod/hooks_riverpod.dart";
 import "package:jahat/services/logger/logger.dart";
@@ -33,6 +34,10 @@ class ScreenGuardService {
   bool get isInitialized => _initialized;
 
   /// Initializes the service and attaches method channel callbacks.
+  ///
+  /// If [autoEnable] is `true`, enables screen protection.
+  /// If [autoEnable] is `false`, explicitly calls [disable] to clear any
+  /// platform-level protection flags (e.g. FLAG_SECURE) set during launch.
   Future<void> initialize({bool autoEnable = true}) async {
     if (_initialized) return;
     _initialized = true;
@@ -41,7 +46,18 @@ class ScreenGuardService {
 
     if (autoEnable) {
       await enable();
+    } else {
+      await disable();
     }
+  }
+
+  /// For testing only: resets internal state.
+  @visibleForTesting
+  void resetForTesting() {
+    _initialized = false;
+    _enabled = false;
+    onScreenshot = null;
+    onScreenRecording = null;
   }
 
   void _attachHandler() {
@@ -54,7 +70,7 @@ class ScreenGuardService {
           AppLogger.log.w("ScreenGuard: Screenshot attempt detected.");
           if (onScreenshot != null) {
             onScreenshot?.call();
-          } else {
+          } else if (_enabled) {
             unawaited(
               AppNotifier.showToast(
                 "عکس‌برداری و ضبط صفحه از محتوای این بخش مجاز نیست.",
@@ -70,7 +86,7 @@ class ScreenGuardService {
           );
           if (onScreenRecording != null) {
             onScreenRecording?.call(isActive);
-          } else if (isActive) {
+          } else if (isActive && _enabled) {
             unawaited(
               AppNotifier.showToast(
                 "ضبط ویدیو از محتوای این بخش مجاز نیست.",
