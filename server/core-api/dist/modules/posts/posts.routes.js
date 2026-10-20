@@ -1,5 +1,5 @@
 import { prisma } from '../../database/index.js';
-import { requireRoles } from '../../middleware/auth.js';
+import { requirePermission, requireRoles } from '../../middleware/auth.js';
 import { requireServiceAuth } from '../../middleware/service-auth.js';
 export const postRoutes = async (fastify) => {
     // Public List Published Posts
@@ -88,7 +88,7 @@ export const postRoutes = async (fastify) => {
     });
     // Admin/Writer List All Posts (Draft, Preview, Published)
     fastify.get('/admin/all', {
-        preHandler: [requireRoles('ADMIN', 'SUPER_WRITER', 'WRITER')],
+        preHandler: [requireRoles('ADMIN', 'SUPER_WRITER', 'WRITER'), requirePermission('blog.create')],
         schema: {
             tags: ['Posts'],
             summary: 'Admin list all posts (all statuses)',
@@ -172,7 +172,7 @@ export const postRoutes = async (fastify) => {
     });
     // Create Post (Writer / Admin)
     fastify.post('/', {
-        preHandler: [requireRoles('ADMIN', 'SUPER_WRITER', 'WRITER')],
+        preHandler: [requireRoles('ADMIN', 'SUPER_WRITER', 'WRITER'), requirePermission('blog.create')],
         schema: {
             tags: ['Posts'],
             summary: 'Create a new blog post',
@@ -224,7 +224,7 @@ export const postRoutes = async (fastify) => {
     });
     // Update Post
     fastify.put('/:id', {
-        preHandler: [requireRoles('ADMIN', 'SUPER_WRITER', 'WRITER')],
+        preHandler: [requireRoles('ADMIN', 'SUPER_WRITER', 'WRITER'), requirePermission('blog.edit')],
         schema: {
             tags: ['Posts'],
             summary: 'Update blog post',
@@ -259,7 +259,7 @@ export const postRoutes = async (fastify) => {
     });
     // Delete Post
     fastify.delete('/:id', {
-        preHandler: [requireRoles('ADMIN')],
+        preHandler: [requireRoles('ADMIN'), requirePermission('blog.delete')],
         schema: {
             tags: ['Posts'],
             summary: 'Delete blog post (Admin only)',

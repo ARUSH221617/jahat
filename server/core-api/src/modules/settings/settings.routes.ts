@@ -1,6 +1,6 @@
-import { FastifyInstance, FastifyPluginAsync } from 'fastify';
+﻿import { FastifyInstance, FastifyPluginAsync } from 'fastify';
 import { prisma } from '../../database/index.js';
-import { requireRoles } from '../../middleware/auth.js';
+import { requirePermission, requireRoles } from '../../middleware/auth.js';
 
 export const settingsRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) => {
   // Public Get General Settings (Site title, currency, etc.)
@@ -41,7 +41,7 @@ export const settingsRoutes: FastifyPluginAsync = async (fastify: FastifyInstanc
   fastify.get(
     '/',
     {
-      preHandler: [requireRoles('ADMIN')],
+      preHandler: [requireRoles('ADMIN'), requirePermission('settings.access')],
       schema: {
         tags: ['Settings'],
         summary: 'Get all system settings (Admin only)',
@@ -62,7 +62,7 @@ export const settingsRoutes: FastifyPluginAsync = async (fastify: FastifyInstanc
   fastify.put(
     '/',
     {
-      preHandler: [requireRoles('ADMIN')],
+      preHandler: [requireRoles('ADMIN'), requirePermission('settings.access')],
       schema: {
         tags: ['Settings'],
         summary: 'Update key-value system settings',
@@ -91,7 +91,7 @@ export const settingsRoutes: FastifyPluginAsync = async (fastify: FastifyInstanc
   fastify.get(
     '/model-matrix',
     {
-      preHandler: [requireRoles('ADMIN')],
+      preHandler: [requireRoles('ADMIN'), requirePermission('settings.access')],
       schema: {
         tags: ['Settings'],
         summary: 'Get AI Model Routing Matrix configurations',
@@ -107,7 +107,7 @@ export const settingsRoutes: FastifyPluginAsync = async (fastify: FastifyInstanc
   fastify.put(
     '/model-matrix/:taskName',
     {
-      preHandler: [requireRoles('ADMIN')],
+      preHandler: [requireRoles('ADMIN'), requirePermission('settings.access')],
       schema: {
         tags: ['Settings'],
         summary: 'Update routing config for a specific AI task',

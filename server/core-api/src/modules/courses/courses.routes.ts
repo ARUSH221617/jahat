@@ -1,6 +1,6 @@
-import { FastifyInstance, FastifyPluginAsync } from 'fastify';
+﻿import { FastifyInstance, FastifyPluginAsync } from 'fastify';
 import { prisma } from '../../database/index.js';
-import { authenticate, requireRoles } from '../../middleware/auth.js';
+import { authenticate, requirePermission, requireRoles } from '../../middleware/auth.js';
 
 export const courseRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) => {
   // Public List Courses
@@ -135,9 +135,9 @@ export const courseRoutes: FastifyPluginAsync = async (fastify: FastifyInstance)
         }
       }
 
-      // If user is ADMIN or SUPER_WRITER and has no orders, provide all courses for administrative testing
-      const isStaff = request.authUser?.role === 'ADMIN' || request.authUser?.role === 'SUPER_WRITER';
-      if (isStaff && courseMap.size === 0) {
+      // If user is ADMIN and has no orders, provide all courses for administrative testing
+      const isAdmin = request.authUser?.role === 'ADMIN';
+      if (isAdmin && courseMap.size === 0) {
         const allCourses = await prisma.course.findMany({
           include: {
             product: true,
@@ -226,7 +226,7 @@ export const courseRoutes: FastifyPluginAsync = async (fastify: FastifyInstance)
   fastify.post(
     '/',
     {
-      preHandler: [requireRoles('ADMIN', 'SUPER_WRITER')],
+      preHandler: [requireRoles('ADMIN', 'SUPER_WRITER'), requirePermission('courses.access')],
       schema: {
         tags: ['Courses'],
         summary: 'Create course (Admin/SuperWriter)',
@@ -293,7 +293,7 @@ export const courseRoutes: FastifyPluginAsync = async (fastify: FastifyInstance)
   fastify.put(
     '/:id',
     {
-      preHandler: [requireRoles('ADMIN', 'SUPER_WRITER')],
+      preHandler: [requireRoles('ADMIN', 'SUPER_WRITER'), requirePermission('courses.access')],
       schema: {
         tags: ['Courses'],
         summary: 'Update course info',
@@ -350,7 +350,7 @@ export const courseRoutes: FastifyPluginAsync = async (fastify: FastifyInstance)
   fastify.post(
     '/:id/curriculum',
     {
-      preHandler: [requireRoles('ADMIN', 'SUPER_WRITER')],
+      preHandler: [requireRoles('ADMIN', 'SUPER_WRITER'), requirePermission('courses.access')],
       schema: {
         tags: ['Courses'],
         summary: 'Batch replace/update chapters and lessons for a course',
@@ -933,7 +933,7 @@ export const courseRoutes: FastifyPluginAsync = async (fastify: FastifyInstance)
   fastify.post(
     '/:courseId/roadmap',
     {
-      preHandler: [requireRoles('ADMIN', 'SUPER_WRITER')],
+      preHandler: [requireRoles('ADMIN', 'SUPER_WRITER'), requirePermission('courses.access')],
       schema: {
         tags: ['Roadmap'],
         summary: 'Batch save or update course roadmap & nodes',
@@ -950,7 +950,7 @@ export const courseRoutes: FastifyPluginAsync = async (fastify: FastifyInstance)
   fastify.put(
     '/:courseId/roadmap',
     {
-      preHandler: [requireRoles('ADMIN', 'SUPER_WRITER')],
+      preHandler: [requireRoles('ADMIN', 'SUPER_WRITER'), requirePermission('courses.access')],
       schema: {
         tags: ['Roadmap'],
         summary: 'Update course roadmap with cycle validation',
@@ -968,7 +968,7 @@ export const courseRoutes: FastifyPluginAsync = async (fastify: FastifyInstance)
   fastify.post(
     '/:courseId/roadmap/auto-generate',
     {
-      preHandler: [requireRoles('ADMIN', 'SUPER_WRITER')],
+      preHandler: [requireRoles('ADMIN', 'SUPER_WRITER'), requirePermission('courses.access')],
       schema: {
         tags: ['Roadmap'],
         summary: 'Auto-generate Duolingo-style roadmap graph from curriculum',
@@ -1074,7 +1074,7 @@ export const courseRoutes: FastifyPluginAsync = async (fastify: FastifyInstance)
   fastify.post(
     '/:courseId/roadmap/publish',
     {
-      preHandler: [requireRoles('ADMIN', 'SUPER_WRITER')],
+      preHandler: [requireRoles('ADMIN', 'SUPER_WRITER'), requirePermission('courses.access')],
       schema: {
         tags: ['Roadmap'],
         summary: 'Publish or unpublish roadmap for students',
@@ -1107,7 +1107,7 @@ export const courseRoutes: FastifyPluginAsync = async (fastify: FastifyInstance)
   fastify.put(
     '/:courseId/roadmap/nodes/:nodeId',
     {
-      preHandler: [requireRoles('ADMIN', 'SUPER_WRITER')],
+      preHandler: [requireRoles('ADMIN', 'SUPER_WRITER'), requirePermission('courses.access')],
       schema: {
         tags: ['Roadmap'],
         summary: 'Update single roadmap node metadata and coordinates',
@@ -1152,7 +1152,7 @@ export const courseRoutes: FastifyPluginAsync = async (fastify: FastifyInstance)
   fastify.delete(
     '/:courseId/roadmap/nodes/:nodeId',
     {
-      preHandler: [requireRoles('ADMIN', 'SUPER_WRITER')],
+      preHandler: [requireRoles('ADMIN', 'SUPER_WRITER'), requirePermission('courses.access')],
       schema: {
         tags: ['Roadmap'],
         summary: 'Delete single roadmap node',

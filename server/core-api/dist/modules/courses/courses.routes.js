@@ -1,5 +1,5 @@
 import { prisma } from '../../database/index.js';
-import { authenticate, requireRoles } from '../../middleware/auth.js';
+import { authenticate, requirePermission, requireRoles } from '../../middleware/auth.js';
 export const courseRoutes = async (fastify) => {
     // Public List Courses
     fastify.get('/', {
@@ -114,9 +114,9 @@ export const courseRoutes = async (fastify) => {
                 }
             }
         }
-        // If user is ADMIN or SUPER_WRITER and has no orders, provide all courses for administrative testing
-        const isStaff = request.authUser?.role === 'ADMIN' || request.authUser?.role === 'SUPER_WRITER';
-        if (isStaff && courseMap.size === 0) {
+        // If user is ADMIN and has no orders, provide all courses for administrative testing
+        const isAdmin = request.authUser?.role === 'ADMIN';
+        if (isAdmin && courseMap.size === 0) {
             const allCourses = await prisma.course.findMany({
                 include: {
                     product: true,
@@ -192,7 +192,7 @@ export const courseRoutes = async (fastify) => {
     });
     // Admin Create Course
     fastify.post('/', {
-        preHandler: [requireRoles('ADMIN', 'SUPER_WRITER')],
+        preHandler: [requireRoles('ADMIN', 'SUPER_WRITER'), requirePermission('courses.access')],
         schema: {
             tags: ['Courses'],
             summary: 'Create course (Admin/SuperWriter)',
@@ -250,7 +250,7 @@ export const courseRoutes = async (fastify) => {
     });
     // Admin Update Course
     fastify.put('/:id', {
-        preHandler: [requireRoles('ADMIN', 'SUPER_WRITER')],
+        preHandler: [requireRoles('ADMIN', 'SUPER_WRITER'), requirePermission('courses.access')],
         schema: {
             tags: ['Courses'],
             summary: 'Update course info',
@@ -297,7 +297,7 @@ export const courseRoutes = async (fastify) => {
     });
     // Curriculum Builder (Add / Update Chapters & Lessons)
     fastify.post('/:id/curriculum', {
-        preHandler: [requireRoles('ADMIN', 'SUPER_WRITER')],
+        preHandler: [requireRoles('ADMIN', 'SUPER_WRITER'), requirePermission('courses.access')],
         schema: {
             tags: ['Courses'],
             summary: 'Batch replace/update chapters and lessons for a course',
@@ -812,7 +812,7 @@ export const courseRoutes = async (fastify) => {
         return { course, roadmap: updated };
     };
     fastify.post('/:courseId/roadmap', {
-        preHandler: [requireRoles('ADMIN', 'SUPER_WRITER')],
+        preHandler: [requireRoles('ADMIN', 'SUPER_WRITER'), requirePermission('courses.access')],
         schema: {
             tags: ['Roadmap'],
             summary: 'Batch save or update course roadmap & nodes',
@@ -824,7 +824,7 @@ export const courseRoutes = async (fastify) => {
         },
     }, handleSaveRoadmap);
     fastify.put('/:courseId/roadmap', {
-        preHandler: [requireRoles('ADMIN', 'SUPER_WRITER')],
+        preHandler: [requireRoles('ADMIN', 'SUPER_WRITER'), requirePermission('courses.access')],
         schema: {
             tags: ['Roadmap'],
             summary: 'Update course roadmap with cycle validation',
@@ -837,7 +837,7 @@ export const courseRoutes = async (fastify) => {
     }, handleSaveRoadmap);
     // POST /:courseId/roadmap/auto-generate
     fastify.post('/:courseId/roadmap/auto-generate', {
-        preHandler: [requireRoles('ADMIN', 'SUPER_WRITER')],
+        preHandler: [requireRoles('ADMIN', 'SUPER_WRITER'), requirePermission('courses.access')],
         schema: {
             tags: ['Roadmap'],
             summary: 'Auto-generate Duolingo-style roadmap graph from curriculum',
@@ -929,7 +929,7 @@ export const courseRoutes = async (fastify) => {
     });
     // POST /:courseId/roadmap/publish
     fastify.post('/:courseId/roadmap/publish', {
-        preHandler: [requireRoles('ADMIN', 'SUPER_WRITER')],
+        preHandler: [requireRoles('ADMIN', 'SUPER_WRITER'), requirePermission('courses.access')],
         schema: {
             tags: ['Roadmap'],
             summary: 'Publish or unpublish roadmap for students',
@@ -955,7 +955,7 @@ export const courseRoutes = async (fastify) => {
     });
     // PUT /:courseId/roadmap/nodes/:nodeId
     fastify.put('/:courseId/roadmap/nodes/:nodeId', {
-        preHandler: [requireRoles('ADMIN', 'SUPER_WRITER')],
+        preHandler: [requireRoles('ADMIN', 'SUPER_WRITER'), requirePermission('courses.access')],
         schema: {
             tags: ['Roadmap'],
             summary: 'Update single roadmap node metadata and coordinates',
@@ -993,7 +993,7 @@ export const courseRoutes = async (fastify) => {
     });
     // DELETE /:courseId/roadmap/nodes/:nodeId
     fastify.delete('/:courseId/roadmap/nodes/:nodeId', {
-        preHandler: [requireRoles('ADMIN', 'SUPER_WRITER')],
+        preHandler: [requireRoles('ADMIN', 'SUPER_WRITER'), requirePermission('courses.access')],
         schema: {
             tags: ['Roadmap'],
             summary: 'Delete single roadmap node',

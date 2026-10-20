@@ -1,4 +1,5 @@
 import { prisma } from '../../database/index.js';
+import { isAdminRole, userHasCourseAccess } from '../../lib/course-access.js';
 
 export interface VideoChapterResult {
   id: string;
@@ -41,7 +42,11 @@ export interface LessonStreamResult {
   resolutions?: string[];
 }
 
-export async function getLessonStream(lessonId: string, userId?: string): Promise<LessonStreamResult> {
+export async function getLessonStream(
+  lessonId: string,
+  userId?: string,
+  role?: string
+): Promise<LessonStreamResult> {
   let lesson = await prisma.courseLesson.findUnique({
     where: { id: lessonId },
     include: {
@@ -121,52 +126,21 @@ export async function getLessonStream(lessonId: string, userId?: string): Promis
     throw new Error('LESSON_NOT_FOUND');
   }
 
-  // Access check: Free preview, free course, or active enrollment
+  // Access check: free previews and free courses are open; only ADMIN bypasses ownership
   const isFreeCourse = lesson.chapter?.course?.product?.price === 0;
-  if (!lesson.isFreePreview && !isFreeCourse && userId) {
-    const hasAccess = await prisma.order.findFirst({
-      where: {
-        userId,
-        status: { in: ['COMPLETED', 'SUCCESS'] },
-        items: {
-          some: {
-            OR: [
-              { productId: lesson.chapter.course.productId || '' },
-              {
-                product: {
-                  courses: { some: { id: lesson.chapter.course.id } },
-                },
-              },
-              {
-                product: {
-                  bundleItems: {
-                    some: {
-                      OR: [
-                        { id: lesson.chapter.course.productId || '' },
-                        { courses: { some: { id: lesson.chapter.course.id } } },
-                      ],
-                    },
-                  },
-                },
-              },
-            ],
-          },
-        },
-      },
-    });
+  if (!lesson.isFreePreview && !isFreeCourse) {
+    if (!userId) {
+      throw new Error('AUTHENTICATION_REQUIRED');
+    }
 
-    const isStaff = await prisma.user.findFirst({
-      where: {
-        id: userId,
-        role: { in: ['ADMIN', 'SUPER_WRITER'] },
-      },
-    });
+    const courseId = lesson.chapter?.course?.id;
+    const hasAccess =
+      isAdminRole(role) ||
+      (courseId ? await userHasCourseAccess(userId, courseId) : false);
 
-    if (!hasAccess && !isStaff) {
+    if (!hasAccess) {
       throw new Error('ENROLLMENT_REQUIRED');
     }
-  } else if (!lesson.isFreePreview && !isFreeCourse && !userId) {
-    throw new Error('AUTHENTICATION_REQUIRED');
   }
 
   // Stream URL preference: Transcoded HLS master playlist, then raw videoUrl

@@ -1,8 +1,8 @@
-import fs from 'fs';
+﻿import fs from 'fs';
 import path from 'path';
 import { FastifyInstance, FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import { prisma } from '../../database/index.js';
-import { authenticate, requireRoles } from '../../middleware/auth.js';
+import { authenticate, requirePermission, requireRoles } from '../../middleware/auth.js';
 
 export const userRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) => {
   // Get Current User Profile
@@ -186,7 +186,7 @@ export const userRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
   fastify.get(
     '/',
     {
-      preHandler: [requireRoles('ADMIN')],
+      preHandler: [requireRoles('ADMIN'), requirePermission('users.access')],
       schema: {
         tags: ['Users'],
         summary: 'Admin list all users with pagination and search',
@@ -254,7 +254,7 @@ export const userRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
   fastify.patch(
     '/:id/role',
     {
-      preHandler: [requireRoles('ADMIN')],
+      preHandler: [requireRoles('ADMIN'), requirePermission('users.access')],
       schema: {
         tags: ['Users'],
         summary: 'Admin update user role',

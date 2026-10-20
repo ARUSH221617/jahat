@@ -26,6 +26,8 @@ import { syncRoutes } from './modules/sync/sync.routes.js';
 import { lessonRoutes } from './modules/lessons/lessons.routes.js';
 import { orderRoutes } from './modules/orders/orders.routes.js';
 import { commentRoutes } from './modules/comments/comments.routes.js';
+import { learningRoutes } from './modules/learning/learning.routes.js';
+import { permissionRoutes } from './modules/permissions/permissions.routes.js';
 import { startTelegramBot } from './modules/auth/telegram.bot.js';
 
 export async function buildApp() {
@@ -156,6 +158,8 @@ export async function buildApp() {
         { name: 'Gamification', description: 'Gamification, skill tree, and pet companion' },
         { name: 'Sync', description: 'Offline mobile synchronization' },
         { name: 'Comments', description: 'Discussion, lesson Q&A, and review comments' },
+        { name: 'Learning', description: 'Interactive checkpoints and student lesson notes' },
+        { name: 'Permissions', description: 'Role permission matrix and effective capabilities' },
       ],
     },
   });
@@ -187,6 +191,8 @@ export async function buildApp() {
   await fastify.register(lessonRoutes, { prefix: '/api/v1/progress' });
   await fastify.register(orderRoutes, { prefix: '/api/v1/orders' });
   await fastify.register(commentRoutes, { prefix: '/api/v1/comments' });
+  await fastify.register(learningRoutes, { prefix: '/api/v1/learning' });
+  await fastify.register(permissionRoutes, { prefix: '/api/v1/permissions' });
 
   // Serve uploaded images and audio under /api/v1/images/*, /images/*, /api/v1/audio/*, /audio/*
   const serveFileHandler = async (request: any, reply: any) => {

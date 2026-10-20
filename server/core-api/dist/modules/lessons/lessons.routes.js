@@ -1,8 +1,9 @@
-import { authenticate } from '../../middleware/auth.js';
+import { authenticate, optionalAuthenticate } from '../../middleware/auth.js';
 import { getLessonStream, saveProgressPing } from './lessons.service.js';
 export const lessonRoutes = async (fastify) => {
     // GET /api/v1/lessons/:id/stream
     fastify.get('/:id/stream', {
+        preHandler: [optionalAuthenticate],
         schema: {
             tags: ['Courses'],
             summary: 'Resolve authenticated HLS video stream for lesson',
@@ -14,21 +15,10 @@ export const lessonRoutes = async (fastify) => {
         },
     }, async (request, reply) => {
         const { id } = request.params;
-        // Optional authentication: read token if present
-        let userId;
-        const authHeader = request.headers.authorization;
-        if (authHeader && authHeader.startsWith('Bearer ')) {
-            try {
-                const token = authHeader.substring(7);
-                const decoded = request.server.jwt.verify(token);
-                userId = decoded.id;
-            }
-            catch {
-                // Unauthenticated guest request
-            }
-        }
+        const userId = request.authUser?.id;
+        const role = request.authUser?.role;
         try {
-            const streamData = await getLessonStream(id, userId);
+            const streamData = await getLessonStream(id, userId, role);
             return {
                 success: true,
                 data: streamData,

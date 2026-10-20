@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { prisma } from '../../database/index.js';
-import { authenticate, requireRoles } from '../../middleware/auth.js';
+import { authenticate, requirePermission, requireRoles } from '../../middleware/auth.js';
 export const userRoutes = async (fastify) => {
     // Get Current User Profile
     fastify.get('/me', {
@@ -150,7 +150,7 @@ export const userRoutes = async (fastify) => {
     }, handleAvatarUpload);
     // Admin List Users
     fastify.get('/', {
-        preHandler: [requireRoles('ADMIN')],
+        preHandler: [requireRoles('ADMIN'), requirePermission('users.access')],
         schema: {
             tags: ['Users'],
             summary: 'Admin list all users with pagination and search',
@@ -203,7 +203,7 @@ export const userRoutes = async (fastify) => {
     });
     // Admin Update User Role
     fastify.patch('/:id/role', {
-        preHandler: [requireRoles('ADMIN')],
+        preHandler: [requireRoles('ADMIN'), requirePermission('users.access')],
         schema: {
             tags: ['Users'],
             summary: 'Admin update user role',

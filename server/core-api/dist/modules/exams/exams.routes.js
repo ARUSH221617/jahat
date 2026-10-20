@@ -1,5 +1,5 @@
 import { prisma } from '../../database/index.js';
-import { authenticate, requireRoles } from '../../middleware/auth.js';
+import { authenticate, requirePermission, requireRoles } from '../../middleware/auth.js';
 export const examRoutes = async (fastify) => {
     // Get In-video Quizzes for a lesson
     fastify.get('/lessons/:lessonId/quizzes', {
@@ -22,7 +22,7 @@ export const examRoutes = async (fastify) => {
     });
     // Admin/Instructor Create In-video Quiz
     fastify.post('/lessons/:lessonId/quizzes', {
-        preHandler: [requireRoles('ADMIN', 'SUPER_WRITER', 'WRITER')],
+        preHandler: [requireRoles('ADMIN', 'SUPER_WRITER', 'WRITER'), requirePermission('exams.access')],
         schema: {
             tags: ['Exams'],
             summary: 'Create an in-video quiz checkpoint',
@@ -128,7 +128,7 @@ export const examRoutes = async (fastify) => {
     });
     // POST /api/v1/exams/submissions/:id/grade (Teacher & Admin Grading Studio)
     fastify.post('/submissions/:id/grade', {
-        preHandler: [requireRoles('ADMIN', 'SUPER_WRITER')],
+        preHandler: [requireRoles('ADMIN', 'SUPER_WRITER'), requirePermission('exams.access')],
         schema: {
             tags: ['Exams'],
             summary: 'Grade a student exam submission (Paper upload or descriptive test)',

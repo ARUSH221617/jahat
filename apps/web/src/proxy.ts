@@ -119,7 +119,7 @@ export async function proxy(request: NextRequest) {
       }
     } else if (role) {
       // WRITER / SUPER_WRITER — check dynamic permissions
-      const perms = await getPermissions();
+      const perms = await getPermissions(request.cookies.get("token")?.value);
       const rolePerms = perms[role] || {};
 
       const hasPerm = (key: PermissionKey) => rolePerms[key] === true;

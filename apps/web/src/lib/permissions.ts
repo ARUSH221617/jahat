@@ -1,5 +1,3 @@
-import { db } from "@/lib/db";
-
 export type PermissionKey =
   | "blog.create"
   | "blog.edit"
@@ -39,6 +37,10 @@ export type PermissionKey =
 export type RolePermissions = Record<PermissionKey, boolean>;
 export type PermissionMap = Record<string, RolePermissions>;
 
+/**
+ * Local fallback used when the Core API is unreachable. The authoritative
+ * matrix and its persistence live in the Core API.
+ */
 const DEFAULT_PERMISSIONS: PermissionMap = {
   ADMIN: {
     "blog.create": true,
@@ -186,51 +188,119 @@ const DEFAULT_PERMISSIONS: PermissionMap = {
   },
 };
 
+const CORE_API_URL = process.env.CORE_API_URL || "http://localhost:3001";
+const PERMISSIONS_CACHE_TTL_MS = 60 * 1000;
+const PERMISSIONS_FALLBACK_TTL_MS = 10 * 1000;
+
 export function getDefaultPermissions(): PermissionMap {
   return JSON.parse(JSON.stringify(DEFAULT_PERMISSIONS));
 }
 
 let cachedPermissions: PermissionMap | null = null;
 let cachedPermissionsTimestamp = 0;
-const PERMISSIONS_CACHE_TTL_MS = 60 * 1000; // 60 seconds
 
 export function invalidatePermissionsCache(): void {
   cachedPermissions = null;
   cachedPermissionsTimestamp = 0;
 }
 
-export async function getPermissions(): Promise<PermissionMap> {
+async function resolveAuthToken(explicit?: string): Promise<string | undefined> {
+  if (explicit) return explicit;
+  try {
+    const { cookies } = await import("next/headers");
+    const store = await cookies();
+    return store.get("token")?.value;
+  } catch {
+    return undefined;
+  }
+}
+
+async function permissionsFetch(
+  path: string,
+  init: RequestInit = {},
+  token?: string
+): Promise<any> {
+  const headers = new Headers(init.headers || {});
+  headers.set("Content-Type", "application/json");
+
+  const authToken = await resolveAuthToken(token);
+  if (authToken) {
+    headers.set("Authorization", `Bearer ${authToken}`);
+  }
+
+  const serviceKey = process.env.INTERNAL_SERVICE_KEY;
+  if (serviceKey) {
+    headers.set("X-Internal-Service-Key", serviceKey);
+  }
+
+  const base = CORE_API_URL.replace(/\/$/, "");
+  const timeoutSignal =
+    typeof AbortSignal !== "undefined" && "timeout" in AbortSignal
+      ? AbortSignal.timeout(3000)
+      : undefined;
+
+  const res = await fetch(`${base}${path}`, {
+    ...init,
+    headers,
+    cache: "no-store",
+    signal: init.signal ?? timeoutSignal,
+  });
+
+  if (!res.ok) {
+    const failure = new Error(
+      `Core API permissions request failed with status ${res.status}`
+    ) as Error & { status?: number };
+    failure.status = res.status;
+    throw failure;
+  }
+
+  return res.json().catch(() => null);
+}
+
+export async function getPermissions(token?: string): Promise<PermissionMap> {
   const now = Date.now();
-  if (cachedPermissions && now - cachedPermissionsTimestamp < PERMISSIONS_CACHE_TTL_MS) {
+  if (
+    cachedPermissions &&
+    now - cachedPermissionsTimestamp < PERMISSIONS_CACHE_TTL_MS
+  ) {
     return JSON.parse(JSON.stringify(cachedPermissions));
   }
 
-  const defaults = getDefaultPermissions();
   try {
-    const row = await db.setting.findUnique({ where: { key: "permissions" } });
-    if (!row) {
+    const data = await permissionsFetch("/api/v1/permissions", {}, token);
+    const permissions = data?.permissions;
+    if (!permissions || typeof permissions !== "object") {
+      const defaults = getDefaultPermissions();
       cachedPermissions = defaults;
-      cachedPermissionsTimestamp = now;
-      return JSON.parse(JSON.stringify(defaults));
+      cachedPermissionsTimestamp =
+        now - PERMISSIONS_CACHE_TTL_MS + PERMISSIONS_FALLBACK_TTL_MS;
+      return defaults;
     }
-    const stored: Partial<PermissionMap> = JSON.parse(row.value);
-    for (const role of Object.keys(defaults)) {
-      if (stored[role]) {
-        defaults[role] = { ...defaults[role], ...stored[role] };
-      }
-    }
-    // Also attach any custom roles that might be stored
-    for (const [role, perms] of Object.entries(stored)) {
-      if (!defaults[role]) {
-        defaults[role] = { ...defaults.WRITER, ...perms } as RolePermissions;
-      }
-    }
-    cachedPermissions = defaults;
+    cachedPermissions = permissions as PermissionMap;
     cachedPermissionsTimestamp = now;
-    return JSON.parse(JSON.stringify(defaults));
+    return JSON.parse(JSON.stringify(cachedPermissions));
   } catch {
+    const defaults = getDefaultPermissions();
+    cachedPermissions = defaults;
+    cachedPermissionsTimestamp =
+      now - PERMISSIONS_CACHE_TTL_MS + PERMISSIONS_FALLBACK_TTL_MS;
     return defaults;
   }
+}
+
+export async function savePermissions(
+  permissions: PermissionMap,
+  token?: string
+): Promise<void> {
+  await permissionsFetch(
+    "/api/v1/permissions",
+    {
+      method: "PUT",
+      body: JSON.stringify({ permissions }),
+    },
+    token
+  );
+  invalidatePermissionsCache();
 }
 
 export async function hasPermission(
@@ -239,20 +309,14 @@ export async function hasPermission(
 ): Promise<boolean> {
   const upper = (role || "").toUpperCase();
   if (upper === "ADMIN") {
-    if (permission === "blog.needsApproval" || permission === "media.requestApproval") {
+    if (
+      permission === "blog.needsApproval" ||
+      permission === "media.requestApproval"
+    ) {
       return false;
     }
     return true;
   }
   const perms = await getPermissions();
   return perms[upper]?.[permission] ?? false;
-}
-
-export async function savePermissions(perms: PermissionMap): Promise<void> {
-  await db.setting.upsert({
-    where: { key: "permissions" },
-    update: { value: JSON.stringify(perms) },
-    create: { key: "permissions", value: JSON.stringify(perms) },
-  });
-  invalidatePermissionsCache();
 }

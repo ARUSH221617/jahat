@@ -68,7 +68,10 @@ export async function coreApiFetch<T = any>(
 
   if (!res.ok) {
     const error = data?.error || data?.message || `API request failed with status ${res.status}`;
-    throw new Error(error);
+    const failure = new Error(error) as Error & { status?: number; data?: unknown };
+    failure.status = res.status;
+    failure.data = data;
+    throw failure;
   }
 
   return data as T;

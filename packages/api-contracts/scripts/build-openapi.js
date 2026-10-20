@@ -1588,6 +1588,95 @@ export const openApiSpec = {
           isRequired: { type: 'boolean', default: true },
         },
       },
+      InteractiveCheckpointListResponse: {
+        type: 'object',
+        required: ['success', 'checkpoints'],
+        properties: {
+          success: { type: 'boolean', example: true },
+          checkpoints: {
+            type: 'array',
+            items: { $ref: '#/components/schemas/InteractiveCheckpoint' },
+          },
+        },
+      },
+      CreateInteractiveCheckpointRequest: {
+        type: 'object',
+        required: ['timestampSec', 'title', 'question', 'options', 'correctIndex', 'explanation'],
+        properties: {
+          timestampSec: { type: 'number', example: 142.5 },
+          title: { type: 'string', example: 'تست خودسنجی ویدیو' },
+          question: { type: 'string' },
+          options: { type: 'array', minItems: 2, items: { type: 'string' } },
+          correctIndex: { type: 'integer', example: 1 },
+          explanation: { type: 'string' },
+          isRequired: { type: 'boolean', default: true },
+        },
+      },
+      UpdateInteractiveCheckpointRequest: {
+        type: 'object',
+        properties: {
+          timestampSec: { type: 'number', example: 142.5 },
+          title: { type: 'string' },
+          question: { type: 'string' },
+          options: { type: 'array', minItems: 2, items: { type: 'string' } },
+          correctIndex: { type: 'integer' },
+          explanation: { type: 'string' },
+          isRequired: { type: 'boolean' },
+        },
+      },
+      CreateLearningNoteRequest: {
+        type: 'object',
+        required: ['timestampSec', 'content'],
+        properties: {
+          id: { type: 'string', description: 'Existing note id to update in place' },
+          courseId: { type: 'string' },
+          timestampSec: { type: 'number', example: 142.5 },
+          content: { type: 'string' },
+        },
+      },
+      UpdateLearningNoteRequest: {
+        type: 'object',
+        properties: {
+          timestampSec: { type: 'number', example: 142.5 },
+          content: { type: 'string' },
+        },
+      },
+      RolePermissionMatrix: {
+        type: 'object',
+        description: 'Map of role name to a boolean capability record',
+        additionalProperties: {
+          type: 'object',
+          additionalProperties: { type: 'boolean' },
+        },
+      },
+      PermissionMatrixResponse: {
+        type: 'object',
+        required: ['success', 'permissions', 'defaults'],
+        properties: {
+          success: { type: 'boolean', example: true },
+          permissions: { $ref: '#/components/schemas/RolePermissionMatrix' },
+          defaults: { $ref: '#/components/schemas/RolePermissionMatrix' },
+        },
+      },
+      EffectivePermissionsResponse: {
+        type: 'object',
+        required: ['success', 'role', 'permissions'],
+        properties: {
+          success: { type: 'boolean', example: true },
+          role: { type: 'string', example: 'WRITER' },
+          permissions: {
+            type: 'object',
+            additionalProperties: { type: 'boolean' },
+          },
+        },
+      },
+      UpdatePermissionsRequest: {
+        type: 'object',
+        required: ['permissions'],
+        properties: {
+          permissions: { $ref: '#/components/schemas/RolePermissionMatrix' },
+        },
+      },
       UpdateProfileWithOtpRequest: {
         type: 'object',
         properties: {
@@ -4743,6 +4832,263 @@ export const openApiSpec = {
           },
           401: errorResponses[401],
           403: errorResponses[403],
+        },
+      },
+    },
+    '/api/v1/permissions': {
+      get: {
+        tags: ['Permissions'],
+        summary: 'Get the full role permission matrix',
+        description: 'Returns the persisted role capability matrix plus the platform defaults. Restricted to staff roles and internal services.',
+        security: [{ bearerAuth: [] }],
+        responses: {
+          200: {
+            description: 'Role permission matrix',
+            content: jsonContent('#/components/schemas/PermissionMatrixResponse'),
+          },
+          401: errorResponses[401],
+          403: errorResponses[403],
+        },
+      },
+      put: {
+        tags: ['Permissions'],
+        summary: 'Replace the role permission matrix',
+        description: 'Persists the role capability matrix. Requires settings.access.',
+        security: [{ bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: jsonContent('#/components/schemas/UpdatePermissionsRequest'),
+        },
+        responses: {
+          200: {
+            description: 'Matrix saved',
+            content: jsonContent('#/components/schemas/SuccessResponse'),
+          },
+          400: errorResponses[400],
+          401: errorResponses[401],
+          403: errorResponses[403],
+        },
+      },
+    },
+    '/api/v1/permissions/me': {
+      get: {
+        tags: ['Permissions'],
+        summary: 'Get the effective permissions of the current user role',
+        security: [{ bearerAuth: [] }],
+        responses: {
+          200: {
+            description: 'Effective role permissions',
+            content: jsonContent('#/components/schemas/EffectivePermissionsResponse'),
+          },
+          401: errorResponses[401],
+        },
+      },
+    },
+    '/api/v1/learning/lessons/{lessonId}/checkpoints': {
+      get: {
+        tags: ['Learning'],
+        summary: 'List interactive checkpoints for a lesson',
+        description: 'Returns timestamped interactive checkpoints. Free preview lessons are open; protected lessons require a paid enrollment or the ADMIN role.',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: 'lessonId', in: 'path', required: true, schema: { type: 'string' } },
+        ],
+        responses: {
+          200: {
+            description: 'Lesson checkpoints',
+            content: jsonContent('#/components/schemas/InteractiveCheckpointListResponse'),
+          },
+          401: errorResponses[401],
+          403: errorResponses[403],
+          404: errorResponses[404],
+        },
+      },
+      post: {
+        tags: ['Learning'],
+        summary: 'Create an interactive checkpoint for a lesson',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: 'lessonId', in: 'path', required: true, schema: { type: 'string' } },
+        ],
+        requestBody: {
+          required: true,
+          content: jsonContent('#/components/schemas/CreateInteractiveCheckpointRequest'),
+        },
+        responses: {
+          201: {
+            description: 'Checkpoint created',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['success', 'checkpoint'],
+                  properties: {
+                    success: { type: 'boolean', example: true },
+                    checkpoint: { $ref: '#/components/schemas/InteractiveCheckpoint' },
+                  },
+                },
+              },
+            },
+          },
+          400: errorResponses[400],
+          401: errorResponses[401],
+          403: errorResponses[403],
+          404: errorResponses[404],
+        },
+      },
+    },
+    '/api/v1/learning/checkpoints/{id}': {
+      patch: {
+        tags: ['Learning'],
+        summary: 'Update an interactive checkpoint',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string' } },
+        ],
+        requestBody: {
+          required: true,
+          content: jsonContent('#/components/schemas/UpdateInteractiveCheckpointRequest'),
+        },
+        responses: {
+          200: {
+            description: 'Checkpoint updated',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['success', 'checkpoint'],
+                  properties: {
+                    success: { type: 'boolean', example: true },
+                    checkpoint: { $ref: '#/components/schemas/InteractiveCheckpoint' },
+                  },
+                },
+              },
+            },
+          },
+          400: errorResponses[400],
+          401: errorResponses[401],
+          403: errorResponses[403],
+          404: errorResponses[404],
+        },
+      },
+      delete: {
+        tags: ['Learning'],
+        summary: 'Delete an interactive checkpoint',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string' } },
+        ],
+        responses: {
+          200: {
+            description: 'Checkpoint deleted',
+            content: jsonContent('#/components/schemas/SuccessResponse'),
+          },
+          401: errorResponses[401],
+          403: errorResponses[403],
+          404: errorResponses[404],
+        },
+      },
+    },
+    '/api/v1/learning/notes': {
+      get: {
+        tags: ['Learning'],
+        summary: 'List the authenticated student timestamped notes',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: 'lessonId', in: 'query', schema: { type: 'string' } },
+          { name: 'courseId', in: 'query', schema: { type: 'string' } },
+        ],
+        responses: {
+          200: {
+            description: 'Student notes',
+            content: jsonContent('#/components/schemas/LessonNoteListResponse'),
+          },
+          401: errorResponses[401],
+        },
+      },
+    },
+    '/api/v1/learning/lessons/{lessonId}/notes': {
+      post: {
+        tags: ['Learning'],
+        summary: 'Create or update a student timestamped note',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: 'lessonId', in: 'path', required: true, schema: { type: 'string' } },
+        ],
+        requestBody: {
+          required: true,
+          content: jsonContent('#/components/schemas/CreateLearningNoteRequest'),
+        },
+        responses: {
+          201: {
+            description: 'Note saved',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['success', 'note'],
+                  properties: {
+                    success: { type: 'boolean', example: true },
+                    note: { $ref: '#/components/schemas/LessonNote' },
+                  },
+                },
+              },
+            },
+          },
+          400: errorResponses[400],
+          401: errorResponses[401],
+          403: errorResponses[403],
+          404: errorResponses[404],
+        },
+      },
+    },
+    '/api/v1/learning/notes/{id}': {
+      patch: {
+        tags: ['Learning'],
+        summary: 'Update a student timestamped note',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string' } },
+        ],
+        requestBody: {
+          required: true,
+          content: jsonContent('#/components/schemas/UpdateLearningNoteRequest'),
+        },
+        responses: {
+          200: {
+            description: 'Note updated',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['success', 'note'],
+                  properties: {
+                    success: { type: 'boolean', example: true },
+                    note: { $ref: '#/components/schemas/LessonNote' },
+                  },
+                },
+              },
+            },
+          },
+          400: errorResponses[400],
+          401: errorResponses[401],
+          404: errorResponses[404],
+        },
+      },
+      delete: {
+        tags: ['Learning'],
+        summary: 'Delete a student timestamped note',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string' } },
+        ],
+        responses: {
+          200: {
+            description: 'Note deleted',
+            content: jsonContent('#/components/schemas/SuccessResponse'),
+          },
+          401: errorResponses[401],
+          404: errorResponses[404],
         },
       },
     },

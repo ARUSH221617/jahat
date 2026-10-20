@@ -36,7 +36,7 @@ export interface LessonStreamResult {
     quizzes: InVideoQuizResult[];
     resolutions?: string[];
 }
-export declare function getLessonStream(lessonId: string, userId?: string): Promise<LessonStreamResult>;
+export declare function getLessonStream(lessonId: string, userId?: string, role?: string): Promise<LessonStreamResult>;
 export declare function saveProgressPing(userId: string, lessonId: string, timestampSeconds: number, completed?: boolean): Promise<{
     saved: boolean;
 }>;

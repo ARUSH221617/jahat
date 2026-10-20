@@ -1,5 +1,6 @@
 import { prisma } from '../../database/index.js';
-export async function getLessonStream(lessonId, userId) {
+import { isAdminRole, userHasCourseAccess } from '../../lib/course-access.js';
+export async function getLessonStream(lessonId, userId, role) {
     let lesson = await prisma.courseLesson.findUnique({
         where: { id: lessonId },
         include: {
@@ -76,51 +77,18 @@ export async function getLessonStream(lessonId, userId) {
     if (!lesson) {
         throw new Error('LESSON_NOT_FOUND');
     }
-    // Access check: Free preview, free course, or active enrollment
+    // Access check: free previews and free courses are open; only ADMIN bypasses ownership
     const isFreeCourse = lesson.chapter?.course?.product?.price === 0;
-    if (!lesson.isFreePreview && !isFreeCourse && userId) {
-        const hasAccess = await prisma.order.findFirst({
-            where: {
-                userId,
-                status: { in: ['COMPLETED', 'SUCCESS'] },
-                items: {
-                    some: {
-                        OR: [
-                            { productId: lesson.chapter.course.productId || '' },
-                            {
-                                product: {
-                                    courses: { some: { id: lesson.chapter.course.id } },
-                                },
-                            },
-                            {
-                                product: {
-                                    bundleItems: {
-                                        some: {
-                                            OR: [
-                                                { id: lesson.chapter.course.productId || '' },
-                                                { courses: { some: { id: lesson.chapter.course.id } } },
-                                            ],
-                                        },
-                                    },
-                                },
-                            },
-                        ],
-                    },
-                },
-            },
-        });
-        const isStaff = await prisma.user.findFirst({
-            where: {
-                id: userId,
-                role: { in: ['ADMIN', 'SUPER_WRITER'] },
-            },
-        });
-        if (!hasAccess && !isStaff) {
+    if (!lesson.isFreePreview && !isFreeCourse) {
+        if (!userId) {
+            throw new Error('AUTHENTICATION_REQUIRED');
+        }
+        const courseId = lesson.chapter?.course?.id;
+        const hasAccess = isAdminRole(role) ||
+            (courseId ? await userHasCourseAccess(userId, courseId) : false);
+        if (!hasAccess) {
             throw new Error('ENROLLMENT_REQUIRED');
         }
-    }
-    else if (!lesson.isFreePreview && !isFreeCourse && !userId) {
-        throw new Error('AUTHENTICATION_REQUIRED');
     }
     // Stream URL preference: Transcoded HLS master playlist, then raw videoUrl
     const localDefaultStreamUrl = '/api/media/hls/cmv5v6imy00001bew42qa9f2z/master.m3u8';
@@ -130,14 +98,13 @@ export async function getLessonStream(lessonId, userId) {
     if (streamUrl.includes('test-streams.mux.dev')) {
         streamUrl = localDefaultStreamUrl;
     }
-    const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || process.env.NEXTAUTH_URL || process.env.CORE_API_URL || '';
-    if (streamUrl.startsWith('/') && baseUrl) {
-        const cleanBase = baseUrl.endsWith('/') ? baseUrl.slice(0, -1) : baseUrl;
+    const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || process.env.NEXTAUTH_URL || 'http://localhost:3000';
+    const cleanBase = baseUrl.endsWith('/') ? baseUrl.slice(0, -1) : baseUrl;
+    if (streamUrl.startsWith('/')) {
         streamUrl = `${cleanBase}${streamUrl}`;
     }
     let transcriptUrl = lesson.attachmentUrl;
-    if (transcriptUrl && transcriptUrl.startsWith('/') && baseUrl) {
-        const cleanBase = baseUrl.endsWith('/') ? baseUrl.slice(0, -1) : baseUrl;
+    if (transcriptUrl && transcriptUrl.startsWith('/')) {
         transcriptUrl = `${cleanBase}${transcriptUrl}`;
     }
     let savedPositionSeconds = 0;

@@ -1,6 +1,6 @@
-import { FastifyInstance, FastifyPluginAsync } from 'fastify';
+﻿import { FastifyInstance, FastifyPluginAsync } from 'fastify';
 import { prisma } from '../../database/index.js';
-import { authenticate, requireRoles } from '../../middleware/auth.js';
+import { authenticate, requirePermission, requireRoles } from '../../middleware/auth.js';
 
 export const examRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) => {
   // Get In-video Quizzes for a lesson
@@ -31,7 +31,7 @@ export const examRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
   fastify.post(
     '/lessons/:lessonId/quizzes',
     {
-      preHandler: [requireRoles('ADMIN', 'SUPER_WRITER', 'WRITER')],
+      preHandler: [requireRoles('ADMIN', 'SUPER_WRITER', 'WRITER'), requirePermission('exams.access')],
       schema: {
         tags: ['Exams'],
         summary: 'Create an in-video quiz checkpoint',
@@ -154,7 +154,7 @@ export const examRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
   fastify.post(
     '/submissions/:id/grade',
     {
-      preHandler: [requireRoles('ADMIN', 'SUPER_WRITER')],
+      preHandler: [requireRoles('ADMIN', 'SUPER_WRITER'), requirePermission('exams.access')],
       schema: {
         tags: ['Exams'],
         summary: 'Grade a student exam submission (Paper upload or descriptive test)',

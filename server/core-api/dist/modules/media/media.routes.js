@@ -2,7 +2,8 @@ import path from 'node:path';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import { prisma } from '../../database/index.js';
-import { authenticate, requireRoles } from '../../middleware/auth.js';
+import { isAdminRole, userHasCourseAccess } from '../../lib/course-access.js';
+import { authenticate, requirePermission, requireRoles } from '../../middleware/auth.js';
 export const mediaRoutes = async (fastify) => {
     // Generate upload signature / metadata
     fastify.post('/upload-url', {
@@ -124,6 +125,7 @@ export const mediaRoutes = async (fastify) => {
     fastify.put('/upload/*', { preHandler: [authenticate] }, handleBinaryUpload);
     // Update transcoding metadata & status callback
     fastify.patch('/assets/:id/transcode', {
+        preHandler: [authenticate, requirePermission('media.access')],
         schema: {
             tags: ['Media'],
             summary: 'Update video transcoding progress and HLS metadata',
@@ -169,7 +171,7 @@ export const mediaRoutes = async (fastify) => {
     });
     // List Media Assets
     fastify.get('/assets', {
-        preHandler: [requireRoles('ADMIN', 'SUPER_WRITER')],
+        preHandler: [requireRoles('ADMIN', 'SUPER_WRITER'), requirePermission('media.access')],
         schema: {
             tags: ['Media'],
             summary: 'List all media assets',
@@ -221,7 +223,7 @@ export const mediaRoutes = async (fastify) => {
         }
         const userId = request.authUser?.id;
         const userRole = request.authUser?.role;
-        const isStaff = userRole === 'ADMIN' || userRole === 'SUPER_WRITER';
+        const isAdmin = isAdminRole(userRole);
         try {
             let lesson = null;
             // 1. Direct MediaKey lookup by assetId or id
@@ -306,33 +308,11 @@ export const mediaRoutes = async (fastify) => {
                 }
             }
             // 4. Access authorization check before generating or releasing key
-            if (!isStaff && lesson && !lesson.isFreePreview && lesson.chapter?.course?.product?.price !== 0) {
-                const hasAccess = await prisma.order.findFirst({
-                    where: {
-                        userId,
-                        status: { in: ['COMPLETED', 'SUCCESS'] },
-                        items: {
-                            some: {
-                                OR: [
-                                    { productId: lesson.chapter?.course?.productId || '' },
-                                    { product: { courses: { some: { id: lesson.chapter?.course?.id } } } },
-                                    {
-                                        product: {
-                                            bundleItems: {
-                                                some: {
-                                                    OR: [
-                                                        { id: lesson.chapter?.course?.productId || '' },
-                                                        { courses: { some: { id: lesson.chapter?.course?.id } } },
-                                                    ],
-                                                },
-                                            },
-                                        },
-                                    },
-                                ],
-                            },
-                        },
-                    },
-                });
+            if (!isAdmin && lesson && !lesson.isFreePreview && lesson.chapter?.course?.product?.price !== 0) {
+                const courseId = lesson.chapter?.course?.id;
+                const hasAccess = userId && courseId
+                    ? await userHasCourseAccess(userId, courseId)
+                    : false;
                 if (!hasAccess) {
                     return reply.status(403).send({
                         error: 'ENROLLMENT_REQUIRED',

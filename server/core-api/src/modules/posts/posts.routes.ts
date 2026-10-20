@@ -1,6 +1,6 @@
-import { FastifyInstance, FastifyPluginAsync } from 'fastify';
+﻿import { FastifyInstance, FastifyPluginAsync } from 'fastify';
 import { prisma } from '../../database/index.js';
-import { requireRoles } from '../../middleware/auth.js';
+import { requirePermission, requireRoles } from '../../middleware/auth.js';
 import { requireServiceAuth } from '../../middleware/service-auth.js';
 
 export const postRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) => {
@@ -115,7 +115,7 @@ export const postRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
   fastify.get(
     '/admin/all',
     {
-      preHandler: [requireRoles('ADMIN', 'SUPER_WRITER', 'WRITER')],
+      preHandler: [requireRoles('ADMIN', 'SUPER_WRITER', 'WRITER'), requirePermission('blog.create')],
       schema: {
         tags: ['Posts'],
         summary: 'Admin list all posts (all statuses)',
@@ -219,7 +219,7 @@ export const postRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
   fastify.post(
     '/',
     {
-      preHandler: [requireRoles('ADMIN', 'SUPER_WRITER', 'WRITER')],
+      preHandler: [requireRoles('ADMIN', 'SUPER_WRITER', 'WRITER'), requirePermission('blog.create')],
       schema: {
         tags: ['Posts'],
         summary: 'Create a new blog post',
@@ -279,7 +279,7 @@ export const postRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
   fastify.put(
     '/:id',
     {
-      preHandler: [requireRoles('ADMIN', 'SUPER_WRITER', 'WRITER')],
+      preHandler: [requireRoles('ADMIN', 'SUPER_WRITER', 'WRITER'), requirePermission('blog.edit')],
       schema: {
         tags: ['Posts'],
         summary: 'Update blog post',
@@ -324,7 +324,7 @@ export const postRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
   fastify.delete(
     '/:id',
     {
-      preHandler: [requireRoles('ADMIN')],
+      preHandler: [requireRoles('ADMIN'), requirePermission('blog.delete')],
       schema: {
         tags: ['Posts'],
         summary: 'Delete blog post (Admin only)',
