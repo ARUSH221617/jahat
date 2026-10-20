@@ -3,6 +3,7 @@ import localFont from "next/font/local";
 import "@/app/globals.css";
 import { Toaster } from "@/components/ui/toaster";
 import { LayoutProvider } from "@/context/layout-context";
+import { SessionProvider } from "next-auth/react";
 
 export const iransans = localFont({
   src: [
@@ -66,10 +67,12 @@ export default function RootLayout({
   return (
     <html lang="fa" dir="rtl" className={iransans.variable} suppressHydrationWarning>
       <body className="antialiased bg-background text-foreground min-h-screen flex flex-col font-sans">
-        <LayoutProvider>
-          {children}
-          <Toaster />
-        </LayoutProvider>
+        <SessionProvider>
+          <LayoutProvider>
+            {children}
+            <Toaster />
+          </LayoutProvider>
+        </SessionProvider>
       </body>
     </html>
   );

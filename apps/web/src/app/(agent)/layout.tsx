@@ -1,7 +1,6 @@
 import { Toaster } from "sonner";
 import { ThemeProvider } from "@/components/agent/theme-provider";
 import "./globals.css";
-import { SessionProvider } from "next-auth/react";
 import { SessionMonitor } from "@/components/auth/session-monitor";
 
 export default function AgentLayout({
@@ -17,10 +16,8 @@ export default function AgentLayout({
       enableSystem
     >
       <Toaster position="top-center" />
-      <SessionProvider>
-        <SessionMonitor />
-        {children}
-      </SessionProvider>
+      <SessionMonitor />
+      {children}
     </ThemeProvider>
   );
 }
