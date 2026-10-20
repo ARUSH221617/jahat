@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { redis } from "@/lib/redis";
 import { getSession } from "@/lib/v1/devices";
 import { storeMediaKey, buildEncryptedPlaylist, verifyKeyGrant } from "@/lib/v1/hls";
+import { checkUserCourseAccess } from "@/lib/enrollment";
 
 export const dynamic = "force-dynamic";
 
@@ -28,97 +29,136 @@ function getFallbackKeyHex(assetId: string): string {
  */
 export async function GET(request: NextRequest) {
   try {
-    const assetId = request.nextUrl.searchParams.get("assetId");
-    const lessonId = request.nextUrl.searchParams.get("lesson");
-    const sessionToken = request.nextUrl.searchParams.get("session");
+    const url = new URL(request.url);
+    const assetId = url.searchParams.get("assetId");
+    const lessonId = url.searchParams.get("lesson");
+    const sessionToken = url.searchParams.get("session");
 
     // Case 1: Direct AES-128 key delivery for HLS segments (#EXT-X-KEY URI)
     if (assetId) {
       const redisKey = `media:aes-key:${assetId}`;
 
-      // 0. Signed token / authorization check optimization & signed token verification
-      // Check signed token query param or header if provided, or perform session / auth checks.
-      const token = request.nextUrl.searchParams.get("token");
-      let isAuthorized = false;
+      // 1. Fetch MediaAsset and lesson relations (exact ID first, then fallback)
+      let mediaAsset = await db.mediaAsset.findUnique({
+        where: { id: assetId },
+        include: {
+          encryptionKey: true,
+          lesson: {
+            include: {
+              chapter: {
+                select: {
+                  courseId: true,
+                },
+              },
+            },
+          },
+        },
+      });
 
-      if (token) {
-        const verified = verifyKeyGrant(token);
-        if (verified) {
-          isAuthorized = true;
-        }
+      if (!mediaAsset) {
+        mediaAsset = await db.mediaAsset.findFirst({
+          where: {
+            OR: [
+              { lessonId: assetId },
+              { rawS3Key: { contains: assetId } },
+              { hlsMasterUrl: { contains: assetId } },
+            ],
+          },
+          include: {
+            encryptionKey: true,
+            lesson: {
+              include: {
+                chapter: {
+                  select: {
+                    courseId: true,
+                  },
+                },
+              },
+            },
+          },
+        });
       }
 
-      if (!isAuthorized) {
-        const userSession = await auth();
-        const role = userSession?.user?.role;
-        const isStaffOrAdmin =
-          role === "ADMIN" || role === "SUPER_WRITER" || role === "WRITER";
+      // 2. Token grant verification strictly scoped to the asset's lesson
+      const token = url.searchParams.get("token");
+      const verifiedGrant = token ? verifyKeyGrant(token) : null;
+      const isGrantTokenValidForAsset = Boolean(
+        verifiedGrant &&
+          (verifiedGrant.lessonId === assetId ||
+            (mediaAsset?.lessonId && verifiedGrant.lessonId === mediaAsset.lessonId))
+      );
 
-        if (isStaffOrAdmin) {
-          isAuthorized = true;
-        } else {
-          // Check session cache / getSession if sessionToken supplied
-          if (sessionToken) {
-            let devSession: any = null;
-            try {
-              const cachedSession = await redis.get(`device:session:${sessionToken}`);
-              if (cachedSession) {
-                devSession = JSON.parse(cachedSession);
-              }
-            } catch (e) {
-              // fallback to DB if redis fails
-            }
+      // Fast-path: if valid grant for this exact lesson exists and contains the embedded key, return immediately
+      if (isGrantTokenValidForAsset && verifiedGrant?.key) {
+        return new NextResponse(new Uint8Array(verifiedGrant.key), {
+          status: 200,
+          headers: {
+            ...cors(request),
+            "Content-Type": "application/octet-stream",
+            "Content-Length": String(verifiedGrant.key.length),
+            "Cache-Control": "private, max-age=300",
+          },
+        });
+      }
 
-            if (!devSession) {
-              devSession = await getSession(sessionToken);
-              if (devSession) {
-                redis.set(`device:session:${sessionToken}`, JSON.stringify(devSession), {
-                  EX: 300, // 5 min TTL
-                }).catch(() => {});
-              }
-            }
+      // 3. Authorization Verification
+      let isAuthorized = isGrantTokenValidForAsset;
 
+      if (!isAuthorized && mediaAsset?.lesson?.isFreePreview) {
+        isAuthorized = true;
+      }
+
+      const userSession = !isAuthorized ? await auth() : null;
+      const userId = userSession?.user?.id;
+      const role = (userSession?.user as any)?.role?.toUpperCase();
+      const isAdmin = role === "ADMIN";
+
+      if (!isAuthorized && isAdmin) {
+        isAuthorized = true;
+      }
+
+      if (!isAuthorized && mediaAsset?.lesson?.chapter?.courseId) {
+        const courseId = mediaAsset.lesson.chapter.courseId;
+        if (userId) {
+          const hasAccess = await checkUserCourseAccess(userId, courseId, false);
+          if (hasAccess) isAuthorized = true;
+        } else if (sessionToken) {
+          let devSession: any = null;
+          try {
+            const cached = await redis.get(`device:session:${sessionToken}`);
+            if (cached) devSession = JSON.parse(cached);
+          } catch {}
+          if (!devSession) {
+            devSession = await getSession(sessionToken);
             if (devSession) {
-              isAuthorized = true;
+              redis.set(`device:session:${sessionToken}`, JSON.stringify(devSession), { EX: 300 }).catch(() => {});
             }
-          } else if (userSession?.user?.id) {
-            isAuthorized = true;
+          }
+          if (devSession?.userId) {
+            const hasAccess = await checkUserCourseAccess(devSession.userId, courseId, false);
+            if (hasAccess) isAuthorized = true;
           }
         }
       }
 
-      // Check Redis cache first for the AES key
+      // Strictly fail closed - NO non-production bypasses
+      if (!isAuthorized) {
+        if (!userId && !sessionToken && !token) {
+          return new NextResponse("Unauthorized", {
+            status: 401,
+            headers: cors(request),
+          });
+        }
+        return new NextResponse("Forbidden", {
+          status: 403,
+          headers: cors(request),
+        });
+      }
+
+      // 4. Check Redis cache for cached AES key
       try {
         const cachedKeyHex = await redis.get(redisKey);
         if (cachedKeyHex) {
-          // Check authorization before returning cached key unless signed token was valid
-          if (!isAuthorized) {
-            // Need to check if asset is free preview if user not authorized yet
-            const mediaAsset = await db.mediaAsset.findFirst({
-              where: {
-                OR: [
-                  { id: assetId },
-                  { rawS3Key: { contains: assetId } },
-                  { hlsMasterUrl: { contains: assetId } },
-                ],
-              },
-              select: { lesson: { select: { isFreePreview: true } } },
-            });
-            if (mediaAsset?.lesson?.isFreePreview) {
-              isAuthorized = true;
-            }
-          }
-
-          if (!isAuthorized) {
-            const isDev = process.env.NODE_ENV !== "production";
-            if (!isDev) {
-              return new NextResponse("Unauthorized", {
-                status: 401,
-                headers: cors(request),
-              });
-            }
-          }
-
           const rawKeyBuffer = Buffer.from(cachedKeyHex, "hex");
           return new NextResponse(new Uint8Array(rawKeyBuffer), {
             status: 200,
@@ -134,7 +174,7 @@ export async function GET(request: NextRequest) {
         console.warn("Redis get error for media key:", e);
       }
 
-      // 1. Check direct MediaKey lookup
+      // 4. Check direct MediaKey lookup
       let rawKeyHex: string | null = null;
       const directKey = await db.mediaKey.findUnique({
         where: { assetId },
@@ -142,29 +182,6 @@ export async function GET(request: NextRequest) {
       if (directKey?.rawKeyHex) {
         rawKeyHex = directKey.rawKeyHex;
       }
-
-      // 2. Lookup associated MediaAsset & relations
-      const mediaAsset = await db.mediaAsset.findFirst({
-        where: {
-          OR: [
-            { id: assetId },
-            { rawS3Key: { contains: assetId } },
-            { hlsMasterUrl: { contains: assetId } },
-          ],
-        },
-        include: {
-          encryptionKey: true,
-          lesson: {
-            include: {
-              chapter: {
-                include: {
-                  course: true,
-                },
-              },
-            },
-          },
-        },
-      });
 
       if (!rawKeyHex && mediaAsset?.encryptionKey?.rawKeyHex) {
         rawKeyHex = mediaAsset.encryptionKey.rawKeyHex;
@@ -177,7 +194,7 @@ export async function GET(request: NextRequest) {
         }
       }
 
-      // 3. Legacy Setting lookup (v1:hls:key:<id>)
+      // 5. Legacy Setting lookup (v1:hls:key:<id>)
       if (!rawKeyHex) {
         const legacyKeys = [`v1:hls:key:${assetId}`];
         if (mediaAsset?.lessonId) {
@@ -194,21 +211,7 @@ export async function GET(request: NextRequest) {
         }
       }
 
-      // 4. Access Authorization Check (if not already verified)
-      if (!isAuthorized) {
-        const isFreePreview = mediaAsset?.lesson?.isFreePreview;
-        if (!isFreePreview) {
-          const isDev = process.env.NODE_ENV !== "production";
-          if (!isDev) {
-            return new NextResponse("Unauthorized", {
-              status: 401,
-              headers: cors(request),
-            });
-          }
-        }
-      }
-
-      // 5. If key doesn't exist locally, attempt sync with production before fallback
+      // 6. If key doesn't exist locally, attempt sync with production before fallback
       if (!rawKeyHex) {
         const remoteCandidate =
           process.env.REMOTE_APP_URL ||
@@ -229,7 +232,6 @@ export async function GET(request: NextRequest) {
               const arrayBuffer = await remoteRes.arrayBuffer();
               if (arrayBuffer.byteLength === 16) {
                 rawKeyHex = Buffer.from(arrayBuffer).toString("hex");
-                isAuthorized = true;
                 // Persist in local DB for subsequent requests
                 try {
                   await db.mediaKey.upsert({
@@ -238,7 +240,6 @@ export async function GET(request: NextRequest) {
                     create: { assetId, rawKeyHex },
                   });
                 } catch (persistErr) {
-                  // If MediaAsset doesn't exist locally (foreign key constraint), fallback to setting table
                   await db.setting.upsert({
                     where: { key: `v1:hls:key:${assetId}` },
                     update: { value: rawKeyHex },
@@ -253,22 +254,10 @@ export async function GET(request: NextRequest) {
         }
       }
 
-      // 6. Access Authorization Check again if still not authorized
-      if (!isAuthorized) {
-        const isDev = process.env.NODE_ENV !== "production";
-        if (!isDev) {
-          return new NextResponse("Unauthorized", {
-            status: 401,
-            headers: cors(request),
-          });
-        }
-      }
-
-      // 7. If key still doesn't exist in DB and no remote key, derive deterministic fallback key and persist
+      // 7. If key still doesn't exist, derive deterministic fallback key and persist
       if (!rawKeyHex) {
         rawKeyHex = getFallbackKeyHex(assetId);
         try {
-          // If mediaAsset exists in DB, persist key for future lookups
           if (mediaAsset?.id) {
             await db.mediaKey.upsert({
               where: { assetId: mediaAsset.id },

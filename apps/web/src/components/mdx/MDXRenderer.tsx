@@ -7,6 +7,7 @@ import remarkGfm from 'remark-gfm';
 import rehypeKatex from 'rehype-katex';
 import rehypeRaw from 'rehype-raw';
 import katex from 'katex';
+import sanitizeHtml from 'sanitize-html';
 import Mermaid from './Mermaid';
 import AdmonitionCallout from './AdmonitionCallout';
 import { normalizeMarkdown } from '@/lib/markdown/normalize-markdown';
@@ -371,12 +372,29 @@ export function MDXRenderer({ content }: MDXRendererProps) {
     }
 
     const trimmed = content.trim();
-    // Only bypass ReactMarkdown if the entire content is an explicit full HTML document
+    // Only bypass ReactMarkdown if the entire content is an explicit full HTML document, sanitized for safety
     if (
       (trimmed.startsWith('<!DOCTYPE') || trimmed.startsWith('<html')) &&
       trimmed.endsWith('</html>')
     ) {
-      return <div dangerouslySetInnerHTML={{ __html: content }} />;
+      const cleanHtml = sanitizeHtml(content, {
+        allowedTags: sanitizeHtml.defaults.allowedTags.concat([
+          'html', 'head', 'body', 'style', 'img', 'svg', 'path', 'div', 'span', 'bdi',
+        ]),
+        allowedAttributes: {
+          ...sanitizeHtml.defaults.allowedAttributes,
+          '*': ['class', 'style', 'dir', 'id', 'title'],
+          img: ['src', 'alt', 'width', 'height', 'loading'],
+          svg: ['viewBox', 'width', 'height', 'fill', 'stroke', 'xmlns'],
+          path: ['d', 'fill', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin'],
+          a: ['href', 'target', 'rel'],
+        },
+        allowedSchemes: ['http', 'https', 'mailto', 'tel'],
+        allowedSchemesByTag: {
+          img: ['http', 'https', 'data'],
+        },
+      });
+      return <div dangerouslySetInnerHTML={{ __html: cleanHtml }} />;
     }
 
     // Normalize markdown to heal bare diagrams, unescape syntax and format admonitions
@@ -392,7 +410,15 @@ export function MDXRenderer({ content }: MDXRendererProps) {
       </ReactMarkdown>
     );
   } catch {
-    return <div dangerouslySetInnerHTML={{ __html: content }} />;
+    const fallbackClean = sanitizeHtml(content, {
+      allowedTags: sanitizeHtml.defaults.allowedTags.concat(['div', 'span', 'bdi']),
+      allowedAttributes: {
+        '*': ['class', 'dir'],
+        a: ['href', 'target', 'rel'],
+      },
+      allowedSchemes: ['http', 'https', 'mailto', 'tel'],
+    });
+    return <div dangerouslySetInnerHTML={{ __html: fallbackClean }} />;
   }
 }
 

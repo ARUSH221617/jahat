@@ -13,14 +13,14 @@ const nextConfig: NextConfig = {
     "65.109.218.128:3000"
   ],
   typescript: {
-    ignoreBuildErrors: true,
+    ignoreBuildErrors: false,
   },
   staticPageGenerationTimeout: 180,
   experimental: {
     cpus: 1,
     workerThreads: false,
   },
-  reactStrictMode: false,
+  reactStrictMode: true,
   webpack: (config, { dev }) => {
     const path = require("path");
     config.resolve.alias = {

@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { auth } from "@/lib/auth";
+import { checkUserOwnedProducts } from "@/lib/enrollment";
+import { isDigitalProductType } from "@/lib/cart-store";
 import Zarinpal from "@/lib/zarinpal";
 import { randomBytes } from "crypto";
 
@@ -90,9 +92,10 @@ export async function POST(request: NextRequest) {
 
     const directProducts = await db.product.findMany({
       where: { id: { in: allIds } },
+      include: { courses: true },
     });
 
-    const productLookup = new Map<string, typeof directProducts[0]>();
+    const productLookup = new Map<string, any>();
     for (const p of directProducts) {
       productLookup.set(p.id, p);
     }
@@ -118,8 +121,9 @@ export async function POST(request: NextRequest) {
 
       for (const c of courses) {
         if (c.product) {
-          productLookup.set(c.id, c.product);
-          productLookup.set(c.productId, c.product);
+          const prodWithCourse = { ...c.product, courses: [c] };
+          productLookup.set(c.id, prodWithCourse);
+          productLookup.set(c.productId, prodWithCourse);
         }
       }
       for (const b of books) {
@@ -150,13 +154,43 @@ export async function POST(request: NextRequest) {
           { status: 400 },
         );
       }
-      const quantity = item.quantity || 1;
-      totalPrice += product.price * quantity;
+
+      // Check for course-level promotional discount in course.features
+      let basePrice = product.price;
+      let unitPrice = basePrice;
+      const linkedCourse = product.courses?.[0];
+      if (linkedCourse && linkedCourse.features && typeof linkedCourse.features === "object") {
+        const feat = linkedCourse.features as any;
+        const dp = feat.discountPrice != null ? Number(feat.discountPrice) : null;
+        const dPct = feat.discountPercent != null ? Number(feat.discountPercent) : null;
+        const hasPromoDiscount =
+          (dp !== null && dp > 0 && dp < basePrice) ||
+          (dPct !== null && dPct > 0 && dPct < 100);
+        if (hasPromoDiscount) {
+          unitPrice = dp !== null && dp > 0 ? dp : Math.round(basePrice * (1 - (dPct || 0) / 100));
+        }
+      }
+
+      // Digital products (COURSE, BOOK, PODCAST, BUNDLE, PRODUCT) must strictly clamp quantity to 1
+      const isDigital = isDigitalProductType(product.type);
+      const quantity = isDigital ? 1 : Math.max(1, item.quantity || 1);
+
+      totalPrice += unitPrice * quantity;
       resolvedItems.push({
         productId: product.id,
         quantity,
-        price: product.price,
+        price: unitPrice,
       });
+    }
+
+    // Duplicate purchase prevention: check if user already owns any of the courses or bundles
+    const productIdsToOrder = resolvedItems.map((i) => i.productId);
+    const { hasOwned } = await checkUserOwnedProducts(userId, productIdsToOrder);
+    if (hasOwned) {
+      return NextResponse.json(
+        { error: "شما قبلاً این دوره یا بسته آموزشی را خریداری کرده‌اید و به آن دسترسی دارید." },
+        { status: 400 }
+      );
     }
 
     // Server-side discount calculation
@@ -166,14 +200,31 @@ export async function POST(request: NextRequest) {
         where: { code: couponCode.trim().toUpperCase() },
       });
 
-      if (coupon && coupon.active
-        && (!coupon.expiresAt || new Date(coupon.expiresAt) >= new Date())
-        && (coupon.maxUses === null || coupon.uses < coupon.maxUses)) {
-        discountAmount = Math.floor(totalPrice * (coupon.discountPercent / 100));
+      if (
+        coupon &&
+        coupon.active &&
+        (!coupon.expiresAt || new Date(coupon.expiresAt) >= new Date()) &&
+        (coupon.maxUses === null || coupon.uses < coupon.maxUses)
+      ) {
+        if (coupon.discountAmount && coupon.discountAmount > 0) {
+          discountAmount = Math.min(totalPrice, coupon.discountAmount);
+        } else if (coupon.discountPercent) {
+          discountAmount = Math.floor(totalPrice * (coupon.discountPercent / 100));
+        }
       }
     }
 
     const priceAfterDiscount = Math.max(0, totalPrice - discountAmount);
+
+    // Currency normalization
+    const currencySetting = await db.setting.findUnique({
+      where: { key: "currency" },
+    });
+    const currentCurrency = currencySetting?.value?.toUpperCase() || "IRR";
+    const amountInToman =
+      currentCurrency === "IRT"
+        ? priceAfterDiscount
+        : Math.floor(priceAfterDiscount / 10);
 
     // Check if ZarinPal is active in settings
     const activeSetting = await db.setting.findUnique({
@@ -212,7 +263,8 @@ export async function POST(request: NextRequest) {
           trackingCode: generateTrackingCode(),
           discountAmount,
           priceAfterDiscount,
-          couponCode,
+          currency: currentCurrency,
+          couponCode: discountAmount > 0 && couponCode ? couponCode.trim().toUpperCase() : null,
           firstName,
           lastName,
           phone,
@@ -233,12 +285,24 @@ export async function POST(request: NextRequest) {
         });
       }
 
-      // Increment coupon usage inside the transaction
-      if (couponCode && discountAmount > 0) {
-        await tx.coupon.update({
+      // Only increment coupon usage immediately for 100% free orders (paid orders increment in payment callback)
+      if (couponCode && discountAmount > 0 && priceAfterDiscount <= 0) {
+        const coupon = await tx.coupon.findUnique({
           where: { code: couponCode.trim().toUpperCase() },
-          data: { uses: { increment: 1 } },
         });
+        if (coupon) {
+          const usageFilter =
+            coupon.maxUses !== null
+              ? { uses: { lt: coupon.maxUses } }
+              : { maxUses: null };
+          await tx.coupon.updateMany({
+            where: {
+              id: coupon.id,
+              ...usageFilter,
+            },
+            data: { uses: { increment: 1 } },
+          });
+        }
       }
 
       return order;
@@ -264,7 +328,6 @@ export async function POST(request: NextRequest) {
     });
     const merchantId =
       zarinpalSetting?.value || process.env.ZARINPAL_MERCHANT_ID;
-    const amountInToman = Math.floor(priceAfterDiscount / 10);
     const callbackUrl = `${origin}/api/payment/callback`;
 
     if (!merchantId || merchantId.length !== 36) {

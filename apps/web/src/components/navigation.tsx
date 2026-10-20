@@ -237,11 +237,6 @@ const Navigation = ({ mode }: NavigationProps) => {
                     </span>
                   )}
                 </Button>
-                {cartCount > 0 && (
-                  <span className="absolute -top-1.5 -right-1.5 min-w-4.5 h-4.5 bg-red-500 text-white text-[10px] font-extrabold rounded-full flex items-center justify-center px-1 shadow-md border-2 border-white">
-                    {cartCount > 9 ? "10+" : cartCount}
-                  </span>
-                )}
               </Link>
             )}
             {/* Cart icon with live badge */}

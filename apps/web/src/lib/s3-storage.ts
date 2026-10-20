@@ -100,19 +100,78 @@ export async function getS3Config(): Promise<S3Config> {
   };
 }
 
-export async function getS3Client(config?: S3Config): Promise<{ client: S3Client; bucketName: string; forcePathStyle: boolean }> {
-  const cfg = config || (await getS3Config());
-  const client = new S3Client({
-    endpoint: cfg.endpoint,
-    credentials: {
-      accessKeyId: cfg.accessKeyId,
-      secretAccessKey: cfg.secretAccessKey,
-    },
-    region: cfg.region,
-    forcePathStyle: cfg.forcePathStyle,
-  });
+let cachedS3Client: S3Client | null = null;
+let cachedS3Config: S3Config | null = null;
+let cachedConfigTimestamp = 0;
+const S3_CONFIG_TTL_MS = 5 * 60 * 1000; // 5 minutes
 
-  return { client, bucketName: cfg.bucketName, forcePathStyle: cfg.forcePathStyle };
+export function invalidateS3ClientCache(): void {
+  if (cachedS3Client) {
+    try {
+      cachedS3Client.destroy();
+    } catch {
+      // ignore
+    }
+  }
+  cachedS3Client = null;
+  cachedS3Config = null;
+  cachedConfigTimestamp = 0;
+}
+
+export async function getS3Client(config?: S3Config): Promise<{ client: S3Client; bucketName: string; forcePathStyle: boolean }> {
+  if (config) {
+    const client = new S3Client({
+      endpoint: config.endpoint,
+      credentials: {
+        accessKeyId: config.accessKeyId,
+        secretAccessKey: config.secretAccessKey,
+      },
+      region: config.region,
+      forcePathStyle: config.forcePathStyle,
+    });
+    return { client, bucketName: config.bucketName, forcePathStyle: config.forcePathStyle };
+  }
+
+  const now = Date.now();
+  if (cachedS3Client && cachedS3Config && now - cachedConfigTimestamp < S3_CONFIG_TTL_MS) {
+    return { client: cachedS3Client, bucketName: cachedS3Config.bucketName, forcePathStyle: cachedS3Config.forcePathStyle };
+  }
+
+  const cfg = await getS3Config();
+
+  // If configuration has changed or expired, instantiate new singleton and destroy previous
+  if (
+    !cachedS3Client ||
+    !cachedS3Config ||
+    cachedS3Config.endpoint !== cfg.endpoint ||
+    cachedS3Config.accessKeyId !== cfg.accessKeyId ||
+    cachedS3Config.secretAccessKey !== cfg.secretAccessKey ||
+    cachedS3Config.region !== cfg.region ||
+    cachedS3Config.forcePathStyle !== cfg.forcePathStyle
+  ) {
+    if (cachedS3Client) {
+      try {
+        cachedS3Client.destroy();
+      } catch {
+        // ignore
+      }
+    }
+
+    cachedS3Client = new S3Client({
+      endpoint: cfg.endpoint,
+      credentials: {
+        accessKeyId: cfg.accessKeyId,
+        secretAccessKey: cfg.secretAccessKey,
+      },
+      region: cfg.region,
+      forcePathStyle: cfg.forcePathStyle,
+    });
+  }
+
+  cachedS3Config = cfg;
+  cachedConfigTimestamp = now;
+
+  return { client: cachedS3Client, bucketName: cfg.bucketName, forcePathStyle: cfg.forcePathStyle };
 }
 
 function sanitizeFilename(filename: string): string {
@@ -223,11 +282,12 @@ export async function s3Put(
   };
 }
 
-export async function s3Get(key: string) {
+export async function s3Get(key: string, range?: string) {
   const { client, bucketName } = await getS3Client();
   const command = new GetObjectCommand({
     Bucket: bucketName,
     Key: key,
+    Range: range,
   });
   return client.send(command);
 }

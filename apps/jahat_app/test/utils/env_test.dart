@@ -15,7 +15,10 @@ void main() {
 
   group("Env", () {
     test("returns default value when key is not found", () {
-      expect(Env.get("NON_EXISTENT_KEY_123", defaultValue: "fallback"), "fallback");
+      expect(
+        Env.get("NON_EXISTENT_KEY_123", defaultValue: "fallback"),
+        "fallback",
+      );
     });
 
     test("reads key from dotenv when present", () {
@@ -30,16 +33,38 @@ void main() {
       });
 
       test("parses truthy values correctly", () {
-        for (final val in ["true", "TRUE", "True", "1", "yes", "YES", "on", "ON"]) {
+        for (final val in [
+          "true",
+          "TRUE",
+          "True",
+          "1",
+          "yes",
+          "YES",
+          "on",
+          "ON",
+        ]) {
           dotenv.loadFromString(envString: "BOOL_FLAG=$val\n");
           expect(Env.getBool("BOOL_FLAG"), isTrue, reason: "Failed for: $val");
         }
       });
 
       test("parses falsy values correctly", () {
-        for (final val in ["false", "FALSE", "False", "0", "no", "NO", "off", "OFF"]) {
+        for (final val in [
+          "false",
+          "FALSE",
+          "False",
+          "0",
+          "no",
+          "NO",
+          "off",
+          "OFF",
+        ]) {
           dotenv.loadFromString(envString: "BOOL_FLAG=$val\n");
-          expect(Env.getBool("BOOL_FLAG", defaultValue: true), isFalse, reason: "Failed for: $val");
+          expect(
+            Env.getBool("BOOL_FLAG", defaultValue: true),
+            isFalse,
+            reason: "Failed for: $val",
+          );
         }
       });
     });
@@ -65,7 +90,9 @@ void main() {
       });
 
       test("returns false when DISABLE_SCREEN_GUARD is true", () {
-        dotenv.loadFromString(envString: "DISABLE_SCREEN_GUARD=true\nENABLE_SCREEN_GUARD=true\n");
+        dotenv.loadFromString(
+          envString: "DISABLE_SCREEN_GUARD=true\nENABLE_SCREEN_GUARD=true\n",
+        );
         expect(Env.isScreenGuardEnabled, isFalse);
       });
 

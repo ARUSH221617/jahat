@@ -12,7 +12,7 @@ export async function GET() {
     const orders = await db.order.findMany({
       where: {
         userId: session.user.id,
-        status: "SUCCESS",
+        status: { in: ["SUCCESS", "PAID"] },
       },
       include: {
         items: {
@@ -28,6 +28,19 @@ export async function GET() {
                     },
                   },
                 },
+                bundleItems: {
+                  include: {
+                    courses: {
+                      include: {
+                        instructor: {
+                          select: {
+                            name: true,
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
               },
             },
           },
@@ -37,25 +50,34 @@ export async function GET() {
 
     const coursesMap = new Map();
 
+    const addCourseToMap = (course: any, productTitle: string, thumbnail?: string) => {
+      if (!coursesMap.has(course.id)) {
+        coursesMap.set(course.id, {
+          id: course.id,
+          title: productTitle || "دوره آموزشی",
+          instructor: course.instructor?.name || "مدرس جهت",
+          duration: course.duration,
+          thumbnail: thumbnail || "/images/math_course_card.jpg",
+          progress: 0,
+          completedLessons: 0,
+          lessonsCount: 12,
+          lastAccessed: "به‌تازگی",
+        });
+      }
+    };
+
     for (const order of orders) {
       for (const item of order.items) {
         const product = item.product;
-        if (product.type === "COURSE") {
-          if (product.courses && product.courses.length > 0) {
-            for (const course of product.courses) {
-              if (!coursesMap.has(course.id)) {
-                coursesMap.set(course.id, {
-                  id: course.id,
-                  title: product.title,
-                  instructor: course.instructor?.name || "مدرس جهت",
-                  duration: course.duration,
-                  thumbnail: product.thumbnail || "/images/math_course_card.jpg",
-                  // TODO: Implement dynamic course progress tracker (connect to database-backed progress table later)
-                  progress: 0,
-                  completedLessons: 0,
-                  lessonsCount: 12,
-                  lastAccessed: "به‌تازگی",
-                });
+        if (product.type === "COURSE" && product.courses) {
+          for (const course of product.courses) {
+            addCourseToMap(course, product.title, product.thumbnail);
+          }
+        } else if (product.type === "BUNDLE" && product.bundleItems) {
+          for (const bp of product.bundleItems) {
+            if (bp.courses) {
+              for (const course of bp.courses) {
+                addCourseToMap(course, bp.title || product.title, bp.thumbnail || product.thumbnail);
               }
             }
           }

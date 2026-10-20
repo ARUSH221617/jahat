@@ -13,7 +13,7 @@ export interface WatchClientProps {
   userEmail: string;
   watermark: string;
   initialTime: number;
-  fallbackSrc?: string;
+  hlsMasterUrl?: string | null;
 }
 
 interface CopilotHit {
@@ -38,7 +38,7 @@ export function WatchClient({
   userEmail,
   watermark,
   initialTime,
-  fallbackSrc,
+  hlsMasterUrl,
 }: WatchClientProps) {
   const [denied, setDenied] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
@@ -108,9 +108,11 @@ export function WatchClient({
     setPlayingGrantToken(null);
     setReady(false);
     try {
-      // For MVP, unless a packaged HLS url is configured, fall back to the
-      // lesson's plain videoUrl so playback actually works today.
-      setVideoSrc(fallbackSrc || null);
+      // Prioritize encrypted HLS playlist over raw video
+      const streamUrl =
+        hlsMasterUrl ||
+        `/api/v1/media/playlist?lesson=${encodeURIComponent(lessonId)}&session=${encodeURIComponent(sessionRef.current)}`;
+      setVideoSrc(streamUrl);
       playerKey.current += 1;
       setReady(true);
     } catch (err) {

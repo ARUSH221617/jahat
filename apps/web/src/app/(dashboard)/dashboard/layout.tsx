@@ -2,6 +2,7 @@ import { auth } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import Image from "next/image";
 import { db } from "@/lib/db";
+import { getUserTotalAccessibleCoursesCount } from "@/lib/enrollment";
 import { User as UserIcon } from "lucide-react";
 import DashboardNav from "./dashboard-nav";
 import { DashboardFooter } from "@/components/dashboard-footer";
@@ -39,35 +40,8 @@ export default async function DashboardLayout({
       })
     : 0;
 
-  // Calculate unique purchased courses count on the server
-  const orders = userId
-    ? await db.order.findMany({
-        where: { userId, status: "SUCCESS" },
-        include: {
-          items: {
-            include: {
-              product: {
-                include: {
-                  courses: true,
-                },
-              },
-            },
-          },
-        },
-      })
-    : [];
-
-  const courseIds = new Set<string>();
-  for (const order of orders) {
-    for (const item of order.items) {
-      if (item.product.type === "COURSE" && item.product.courses) {
-        for (const course of item.product.courses) {
-          courseIds.add(course.id);
-        }
-      }
-    }
-  }
-  const coursesCount = courseIds.size;
+  // Calculate unique purchased courses count on the server (including bundle courses)
+  const coursesCount = userId ? await getUserTotalAccessibleCoursesCount(userId) : 0;
 
   return (
     <div

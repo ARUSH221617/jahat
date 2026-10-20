@@ -1,20 +1,9 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import { isDigitalProductType, enforceItemQuantity, type CartStoreItem } from "@/lib/cart-store";
 
-export interface CartItem {
-  id: string;
-  productId?: string;
-  slug?: string;
-  title: string;
-  price: number;
-  currency: string; // "IRR" | "IRT"
-  thumbnail: string;
-  type: "course" | "product";
-  quantity: number;
-  /** extra display metadata */
-  meta?: string;
-}
+export type CartItem = CartStoreItem;
 
 const STORAGE_KEY = "jahat_cart";
 
@@ -67,9 +56,10 @@ export function useCart() {
     (item: Omit<CartItem, "quantity">) => {
       const current = readCart();
       const existing = current.find((i) => i.id === item.id);
+      const isDigital = isDigitalProductType(item.type);
       const next = existing
         ? current.map((i) =>
-            i.id === item.id ? { ...i, quantity: i.quantity + 1 } : i
+            i.id === item.id ? { ...i, quantity: isDigital ? 1 : i.quantity + 1 } : i
           )
         : [...current, { ...item, quantity: 1 }];
       setItems(next);
@@ -94,7 +84,12 @@ export function useCart() {
     (id: string, quantity: number) => {
       if (quantity < 1) return;
       const current = readCart();
-      const next = current.map((i) => (i.id === id ? { ...i, quantity } : i));
+      const target = current.find((i) => i.id === id);
+      const finalQuantity = enforceItemQuantity(target?.type, quantity);
+
+      const next = current.map((i) =>
+        i.id === id ? { ...i, quantity: finalQuantity } : i
+      );
       setItems(next);
       writeCart(next);
       window.dispatchEvent(new Event("cart-updated"));

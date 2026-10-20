@@ -3,6 +3,7 @@ import { auth } from "@/lib/auth";
 import { getSession } from "@/lib/v1/devices";
 import { db } from "@/lib/db";
 import { storeMediaKey, buildEncryptedPlaylist } from "@/lib/v1/hls";
+import { checkUserCourseAccess } from "@/lib/enrollment";
 
 export const dynamic = "force-dynamic";
 
@@ -21,26 +22,57 @@ export async function GET(request: NextRequest) {
   const lessonId = request.nextUrl.searchParams.get("lesson");
   const sessionToken = request.nextUrl.searchParams.get("session");
 
-  if (!lessonId || !sessionToken) {
-    return new NextResponse("lesson and session are required", { status: 400, headers: cors() });
-  }
-
-  const userSession = await auth();
-  if (!userSession?.user?.id) {
-    return new NextResponse("Unauthorized", { status: 401, headers: cors() });
-  }
-
-  const deviceSession = await getSession(sessionToken);
-  if (!deviceSession || deviceSession.userId !== userSession.user.id) {
-    return new NextResponse("No active device session", { status: 403, headers: cors() });
+  if (!lessonId) {
+    return new NextResponse("lesson is required", { status: 400, headers: cors() });
   }
 
   const lesson = await db.courseLesson.findUnique({
     where: { id: lessonId },
-    select: { id: true, duration: true, videoUrl: true },
+    select: {
+      id: true,
+      duration: true,
+      videoUrl: true,
+      isFreePreview: true,
+      chapter: {
+        select: {
+          courseId: true,
+        },
+      },
+    },
   });
   if (!lesson) {
     return new NextResponse("Lesson not found", { status: 404, headers: cors() });
+  }
+
+  // If not a free preview, enforce authentication, device session, and course ownership
+  if (!lesson.isFreePreview) {
+    if (!sessionToken) {
+      return new NextResponse("session is required for protected content", { status: 400, headers: cors() });
+    }
+
+    const userSession = await auth();
+    if (!userSession?.user?.id) {
+      return new NextResponse("Unauthorized", { status: 401, headers: cors() });
+    }
+
+    const deviceSession = await getSession(sessionToken);
+    if (!deviceSession || deviceSession.userId !== userSession.user.id) {
+      return new NextResponse("No active device session", { status: 403, headers: cors() });
+    }
+
+    const role = (userSession.user as any)?.role?.toUpperCase();
+    const isAdmin = role === "ADMIN";
+
+    if (!isAdmin) {
+      const courseId = lesson.chapter?.courseId;
+      if (!courseId) {
+        return new NextResponse("Course not found for this lesson", { status: 404, headers: cors() });
+      }
+      const hasAccess = await checkUserCourseAccess(userSession.user.id, courseId, false);
+      if (!hasAccess) {
+        return new NextResponse("Forbidden: Course ownership required", { status: 403, headers: cors() });
+      }
+    }
   }
 
   const { grant } = await storeMediaKey({ lessonId });

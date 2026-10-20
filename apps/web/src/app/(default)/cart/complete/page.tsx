@@ -84,6 +84,13 @@ function StepIndicator() {
 
 /* ─── Confetti particles ─── */
 function Confetti() {
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  if (!mounted) return null;
+
   const colors = [
     "#2d38c8",
     "#ffcb00",
@@ -97,10 +104,10 @@ function Confetti() {
     <div className="absolute inset-0 overflow-hidden pointer-events-none -z-5">
       {Array.from({ length: 30 }).map((_, i) => {
         const color = colors[i % colors.length];
-        const left = `${Math.random() * 100}%`;
-        const delay = `${Math.random() * 2}s`;
-        const duration = `${2 + Math.random() * 3}s`;
-        const size = 4 + Math.random() * 6;
+        const left = `${(i * 37) % 100}%`;
+        const delay = `${((i * 13) % 20) / 10}s`;
+        const duration = `${2 + ((i * 7) % 20) / 10}s`;
+        const size = 4 + (i % 6);
 
         return (
           <div

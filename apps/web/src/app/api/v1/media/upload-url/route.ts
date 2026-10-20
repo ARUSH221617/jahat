@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { hasPermission } from "@/lib/permissions";
 import {
   s3GetPresignedUploadUrl,
   s3CreateMultipartUpload,
@@ -30,6 +31,19 @@ export async function POST(request: NextRequest) {
     const session = await auth();
     if (!session?.user?.id) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const userRole = (session.user as any)?.role?.toUpperCase() || "";
+    const isStaff =
+      userRole === "ADMIN" ||
+      (await hasPermission(userRole, "media.access")) ||
+      (await hasPermission(userRole, "courses.access"));
+
+    if (!isStaff) {
+      return NextResponse.json(
+        { error: "Forbidden: Staff permission required (media.access or courses.access)" },
+        { status: 403 }
+      );
     }
 
     const body = await request.json();

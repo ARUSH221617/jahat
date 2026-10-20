@@ -20,6 +20,7 @@ export type PermissionKey =
   | "products.access"
   | "coupons.access"
   | "transactions.access"
+  | "orders.read"
   | "users.access"
   | "notifications.access"
   | "contacts.access"
@@ -59,6 +60,7 @@ const DEFAULT_PERMISSIONS: PermissionMap = {
     "products.access": true,
     "coupons.access": true,
     "transactions.access": true,
+    "orders.read": true,
     "users.access": true,
     "notifications.access": true,
     "contacts.access": true,
@@ -94,6 +96,7 @@ const DEFAULT_PERMISSIONS: PermissionMap = {
     "products.access": true,
     "coupons.access": false,
     "transactions.access": false,
+    "orders.read": false,
     "users.access": false,
     "notifications.access": true,
     "contacts.access": true,
@@ -129,6 +132,7 @@ const DEFAULT_PERMISSIONS: PermissionMap = {
     "products.access": false,
     "coupons.access": false,
     "transactions.access": false,
+    "orders.read": false,
     "users.access": false,
     "notifications.access": false,
     "contacts.access": false,
@@ -164,6 +168,7 @@ const DEFAULT_PERMISSIONS: PermissionMap = {
     "products.access": false,
     "coupons.access": false,
     "transactions.access": false,
+    "orders.read": false,
     "users.access": false,
     "notifications.access": false,
     "contacts.access": false,
@@ -185,11 +190,29 @@ export function getDefaultPermissions(): PermissionMap {
   return JSON.parse(JSON.stringify(DEFAULT_PERMISSIONS));
 }
 
+let cachedPermissions: PermissionMap | null = null;
+let cachedPermissionsTimestamp = 0;
+const PERMISSIONS_CACHE_TTL_MS = 60 * 1000; // 60 seconds
+
+export function invalidatePermissionsCache(): void {
+  cachedPermissions = null;
+  cachedPermissionsTimestamp = 0;
+}
+
 export async function getPermissions(): Promise<PermissionMap> {
+  const now = Date.now();
+  if (cachedPermissions && now - cachedPermissionsTimestamp < PERMISSIONS_CACHE_TTL_MS) {
+    return JSON.parse(JSON.stringify(cachedPermissions));
+  }
+
   const defaults = getDefaultPermissions();
   try {
     const row = await db.setting.findUnique({ where: { key: "permissions" } });
-    if (!row) return defaults;
+    if (!row) {
+      cachedPermissions = defaults;
+      cachedPermissionsTimestamp = now;
+      return JSON.parse(JSON.stringify(defaults));
+    }
     const stored: Partial<PermissionMap> = JSON.parse(row.value);
     for (const role of Object.keys(defaults)) {
       if (stored[role]) {
@@ -202,7 +225,9 @@ export async function getPermissions(): Promise<PermissionMap> {
         defaults[role] = { ...defaults.WRITER, ...perms } as RolePermissions;
       }
     }
-    return defaults;
+    cachedPermissions = defaults;
+    cachedPermissionsTimestamp = now;
+    return JSON.parse(JSON.stringify(defaults));
   } catch {
     return defaults;
   }
@@ -229,4 +254,5 @@ export async function savePermissions(perms: PermissionMap): Promise<void> {
     update: { value: JSON.stringify(perms) },
     create: { key: "permissions", value: JSON.stringify(perms) },
   });
+  invalidatePermissionsCache();
 }

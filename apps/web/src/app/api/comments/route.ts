@@ -97,11 +97,11 @@ export async function verifyCoursePurchase(
     return true;
   }
 
-  // 3. Verify user has a SUCCESS order containing this course, product, or bundle
+  // 3. Verify user has a SUCCESS/PAID order containing this course, product, or bundle
   const hasOrder = await db.order.findFirst({
     where: {
       userId,
-      status: "SUCCESS",
+      status: { in: ["SUCCESS", "PAID"] },
       items: {
         some: {
           OR: [
@@ -156,10 +156,12 @@ export async function GET(request: NextRequest) {
       const userRole = (session.user.role || "").toUpperCase();
       const isAdmin = userRole === "ADMIN";
 
+      const targetCourseId = connectId as string;
+      const currentUserId = (session.user.id || "") as string;
       if (!isAdmin) {
         const hasAccess = await verifyCoursePurchase(
-          session.user.id,
-          connectId
+          currentUserId,
+          targetCourseId
         );
         if (!hasAccess) {
           return NextResponse.json(

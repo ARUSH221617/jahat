@@ -77,11 +77,13 @@ export function WorkstationTabs({
     Record<string, boolean>
   >({});
 
-  // Load Notes from LocalStorage on lesson change
+  // Load Notes from API (with LocalStorage fallback) on lesson change
   useEffect(() => {
     if (!currentLesson?.id) return;
+    const lessonId = currentLesson.id;
+    const storageKey = `jahat_notes_${activeCourseId}_${lessonId}`;
+
     try {
-      const storageKey = `jahat_notes_${activeCourseId}_${currentLesson.id}`;
       const saved = localStorage.getItem(storageKey);
       if (saved) {
         setNotes(JSON.parse(saved));
@@ -89,12 +91,40 @@ export function WorkstationTabs({
         setNotes([]);
       }
     } catch (e) {
-      console.error("Failed to read notes from localStorage:", e);
       setNotes([]);
     }
+
+    let cancelled = false;
+    fetch(`/api/user/notes?lessonId=${encodeURIComponent(lessonId)}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled && data && Array.isArray(data.notes)) {
+          const mapped: UserPersonalNote[] = data.notes.map((n: any) => {
+            const m = Math.floor(n.timestampSec / 60);
+            const s = Math.floor(n.timestampSec % 60);
+            return {
+              id: n.id,
+              lessonId: n.lessonId,
+              timestampSec: n.timestampSec,
+              formattedTime: `${m.toString().padStart(2, "0")}:${s.toString().padStart(2, "0")}`,
+              text: n.content,
+              createdAt: n.createdAt,
+            };
+          });
+          setNotes(mapped);
+          try {
+            localStorage.setItem(storageKey, JSON.stringify(mapped));
+          } catch {}
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
   }, [activeCourseId, currentLesson?.id]);
 
-  // Save Note
+  // Save Note with optimistic update and server persistence
   const handleAddNote = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newNoteText.trim() || !currentLesson?.id) return;
@@ -102,9 +132,10 @@ export function WorkstationTabs({
     const m = Math.floor(currentPlaybackTime / 60);
     const s = Math.floor(currentPlaybackTime % 60);
     const formatted = `${m.toString().padStart(2, "0")}:${s.toString().padStart(2, "0")}`;
+    const tempId = "note_" + Date.now();
 
     const newNote: UserPersonalNote = {
-      id: "note_" + Date.now(),
+      id: tempId,
       lessonId: currentLesson.id,
       timestampSec: Math.floor(currentPlaybackTime),
       formattedTime: formatted,
@@ -122,9 +153,29 @@ export function WorkstationTabs({
     } catch (e) {
       console.error("Failed to save note to localStorage:", e);
     }
+
+    fetch("/api/user/notes", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        courseId: activeCourseId,
+        lessonId: currentLesson.id,
+        timestampSec: Math.floor(currentPlaybackTime),
+        content: newNote.text,
+      }),
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.id && data.id !== tempId) {
+          setNotes((prev) =>
+            prev.map((n) => (n.id === tempId ? { ...n, id: data.id } : n))
+          );
+        }
+      })
+      .catch((err) => console.error("Failed to sync note to server:", err));
   };
 
-  // Delete Note
+  // Delete Note with optimistic update and server deletion
   const handleDeleteNote = (noteId: string) => {
     const updated = notes.filter((n) => n.id !== noteId);
     setNotes(updated);
@@ -135,6 +186,10 @@ export function WorkstationTabs({
     } catch (e) {
       console.error("Failed to delete note from localStorage:", e);
     }
+
+    fetch(`/api/user/notes?id=${encodeURIComponent(noteId)}`, {
+      method: "DELETE",
+    }).catch((err) => console.error("Failed to delete note from server:", err));
   };
 
   // Copy Note Text

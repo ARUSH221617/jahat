@@ -2,25 +2,8 @@ import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { BookOpen, Trophy, Award, CreditCard, BookMarked, Clock, FileText, ChevronLeft, Bell } from "lucide-react";
+import { BookOpen, Trophy, Award, CreditCard, BookMarked, Clock, FileText, ChevronLeft, Bell, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
-
-const MOCK_LIVE_CLASSES = [
-  {
-    id: "live-1",
-    title: "کارگاه عملی اکسل ویژه بازار کار",
-    date: "فردا، ساعت ۱۸:۰۰",
-    instructor: "استاد مرتضی احمدی",
-    link: "#",
-  },
-  {
-    id: "live-2",
-    title: "رفع اشکال پروژه‌های طراحی وب",
-    date: "دوشنبه، ساعت ۱۹:۳۰",
-    instructor: "استاد مریم حسینی",
-    link: "#",
-  },
-];
 
 export default async function OverviewPage() {
   const session = await auth();
@@ -253,27 +236,51 @@ export default async function OverviewPage() {
         </div>
       </div>
 
-      {/* Live Classes & Notice Widget */}
+      {/* Continue Learning & Notice Widget */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
         <div className="bg-white rounded-3xl border border-slate-100 p-6 shadow-sm space-y-4">
           <div className="flex items-center gap-2 pb-3 border-b border-slate-100">
-            <Clock className="w-4.5 h-4.5 text-[#219ebc]" />
-            <h3 className="font-extrabold text-[#004e75] text-sm sm:text-base">کلاس‌های زنده بعدی</h3>
+            <Play className="w-4.5 h-4.5 text-[#219ebc]" />
+            <h3 className="font-extrabold text-[#004e75] text-sm sm:text-base">ادامه یادگیری</h3>
           </div>
-          <div className="space-y-3">
-            {/* TODO: Integrate dynamic Live Classes system (fetch live workshops from database later) */}
-            {MOCK_LIVE_CLASSES.map((live) => (
-              <div key={live.id} className="p-3.5 rounded-2xl border border-dashed border-slate-200 flex items-center justify-between gap-3">
-                <div>
-                  <h4 className="font-extrabold text-xs text-[#004e75]">{live.title}</h4>
-                  <p className="text-[10px] text-[#219ebc] font-bold mt-1">{live.date}</p>
+          {courses.length > 0 ? (
+            (() => {
+              const activeCourse = courses.find((c) => c.progress < 100) || courses[0];
+              return (
+                <div className="p-4 rounded-2xl bg-gradient-to-br from-[#219ebc]/5 to-[#004e75]/5 border border-[#219ebc]/20 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-bold text-[#219ebc] bg-[#219ebc]/10 px-2 py-0.5 rounded-full">
+                      آخرین دوره در حال مشاهده
+                    </span>
+                    <span className="text-xs font-extrabold text-[#004e75]">{activeCourse.progress}٪ تکمیل</span>
+                  </div>
+                  <h4 className="font-extrabold text-sm text-[#004e75]">{activeCourse.title}</h4>
+                  <p className="text-xs text-slate-500 font-medium">مدرس: {activeCourse.instructor}</p>
+                  <div className="w-full h-2 rounded-full bg-slate-200 overflow-hidden">
+                    <div
+                      className="h-full bg-[#219ebc] rounded-full transition-all"
+                      style={{ width: `${activeCourse.progress}%` }}
+                    />
+                  </div>
+                  <Link href={`/dashboard/learn/${encodeURIComponent(activeCourse.slug)}`} className="block pt-1">
+                    <Button className="w-full bg-[#219ebc] hover:bg-[#1a8da9] text-white font-bold rounded-xl text-xs py-2">
+                      ورود به کلاس و ادامه یادگیری
+                    </Button>
+                  </Link>
                 </div>
-                <Button variant="cyanOutline" className="text-xs h-9">
-                  ورود به کلاس
+              );
+            })()
+          ) : (
+            <div className="text-center py-8 text-slate-400 space-y-2">
+              <Clock className="w-8 h-8 mx-auto text-slate-300" />
+              <p className="text-xs font-medium">هیچ دوره فعالی در حال یادگیری نیست.</p>
+              <Link href="/courses" className="inline-block pt-1">
+                <Button size="sm" variant="cyanOutline" className="text-xs">
+                  مشاهده کاتالوگ دوره‌ها
                 </Button>
-              </div>
-            ))}
-          </div>
+              </Link>
+            </div>
+          )}
         </div>
 
         <div className="bg-white rounded-3xl border border-slate-100 p-6 shadow-sm space-y-4">

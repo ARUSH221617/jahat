@@ -1,5 +1,6 @@
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { checkUserCourseAccess } from "@/lib/enrollment";
 import { redirect } from "next/navigation";
 import { WatchClient } from "./watch-client";
 
@@ -26,6 +27,7 @@ export default async function WatchPage({
   const lesson = await db.courseLesson.findUnique({
     where: { id: videoId },
     include: {
+      mediaAsset: true,
       chapter: {
         include: {
           course: {
@@ -52,24 +54,15 @@ export default async function WatchPage({
 
   const courseId = lesson.chapter.course.id;
 
-  // Ownership: is there a SUCCESS order whose item product contains this course?
-  const owned = await db.order.findFirst({
-    where: {
-      userId: session.user.id,
-      status: "SUCCESS",
-      items: {
-        some: {
-          product: {
-            courses: { some: { id: courseId } },
-          },
-        },
-      },
-    },
-  });
-
-  const role = (session.user as any)?.role;
+  const role = (session.user as any)?.role?.toUpperCase();
   const isAdmin = role === "ADMIN";
-  if (!owned && !isAdmin) {
+
+  // Ownership: check free preview first, then admin access, direct purchase, or bundle purchase
+  const hasAccess =
+    lesson.isFreePreview ||
+    (await checkUserCourseAccess(session.user.id, courseId, isAdmin));
+
+  if (!hasAccess) {
     return (
       <LayoutShell>
         <Denied current={false} />
@@ -89,7 +82,7 @@ export default async function WatchPage({
         userEmail={(session.user as any)?.mobile || ""}
         initialTime={t ? parseInt(t.replace(/\D/g, ""), 10) : 0}
         watermark={`${courseTitle} — ${session.user.name || session.user.mobile || "جهت"}`}
-        fallbackSrc={lesson.videoUrl || undefined}
+        hlsMasterUrl={lesson.mediaAsset?.hlsMasterUrl || null}
       />
     </LayoutShell>
   );

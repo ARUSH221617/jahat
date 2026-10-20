@@ -5,6 +5,7 @@ export const dynamic = "force-dynamic";
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useCart } from "@/hooks/use-cart";
+import { isDigitalProductType } from "@/lib/cart-store";
 import { Button } from "@/components/ui/button";
 import {
   ShoppingCart,
@@ -432,25 +433,32 @@ export default function CartPage() {
 
                         {/* Bottom: quantity + price + remove */}
                         <div className="flex flex-wrap items-center justify-between gap-3">
-                          {/* Quantity stepper */}
-                          <div className="flex items-center gap-0 bg-slate-50 rounded-xl border border-slate-100 overflow-hidden">
-                            <button
-                              onClick={() => updateQuantity(item.id, item.quantity - 1)}
-                              disabled={item.quantity <= 1}
-                              className="w-8 h-8 flex items-center justify-center text-slate-500 hover:bg-slate-100 hover:text-red-500 transition-all duration-200 disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-slate-500"
-                            >
-                              <Minus className="h-3 w-3" />
-                            </button>
-                            <span className="w-8 text-center text-sm font-extrabold text-primary select-none">
-                              {item.quantity.toLocaleString("fa-IR")}
-                            </span>
-                            <button
-                              onClick={() => updateQuantity(item.id, item.quantity + 1)}
-                              className="w-8 h-8 flex items-center justify-center text-slate-500 hover:bg-primary/10 hover:text-primary transition-all duration-200"
-                            >
-                              <Plus className="h-3 w-3" />
-                            </button>
-                          </div>
+                          {/* Quantity stepper: locked to 1 for digital products */}
+                          {isDigitalProductType(item.type) ? (
+                            <div className="flex items-center gap-1.5 px-3 py-1 bg-slate-50 rounded-xl border border-slate-100 text-xs font-bold text-slate-500">
+                              <span>تعداد:</span>
+                              <span className="font-extrabold text-primary">۱</span>
+                            </div>
+                          ) : (
+                            <div className="flex items-center gap-0 bg-slate-50 rounded-xl border border-slate-100 overflow-hidden">
+                              <button
+                                onClick={() => updateQuantity(item.id, item.quantity - 1)}
+                                disabled={item.quantity <= 1}
+                                className="w-8 h-8 flex items-center justify-center text-slate-500 hover:bg-slate-100 hover:text-red-500 transition-all duration-200 disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-slate-500"
+                              >
+                                <Minus className="h-3 w-3" />
+                              </button>
+                              <span className="w-8 text-center text-sm font-extrabold text-primary select-none">
+                                {item.quantity.toLocaleString("fa-IR")}
+                              </span>
+                              <button
+                                onClick={() => updateQuantity(item.id, item.quantity + 1)}
+                                className="w-8 h-8 flex items-center justify-center text-slate-500 hover:bg-primary/10 hover:text-primary transition-all duration-200"
+                              >
+                                <Plus className="h-3 w-3" />
+                              </button>
+                            </div>
+                          )}
 
                           {/* Price + Remove */}
                           <div className="flex items-center gap-2 sm:gap-3">

@@ -1530,6 +1530,73 @@ export const openApiSpec = {
           error: { type: 'string' },
         },
       },
+      PaymentReconciliationResponse: {
+        type: 'object',
+        required: ['reconciledCount', 'expiredCount', 'timestamp'],
+        properties: {
+          reconciledCount: { type: 'integer', example: 2 },
+          expiredCount: { type: 'integer', example: 7 },
+          timestamp: { type: 'string', format: 'date-time' },
+        },
+      },
+      LessonNote: {
+        type: 'object',
+        required: ['id', 'userId', 'courseId', 'lessonId', 'timestampSec', 'content', 'createdAt'],
+        properties: {
+          id: { type: 'string' },
+          userId: { type: 'string' },
+          courseId: { type: 'string' },
+          lessonId: { type: 'string' },
+          timestampSec: { type: 'number', example: 142.5 },
+          content: { type: 'string', example: 'نکته مهم: اتحاد مربع دوجمله‌ای همیشه سه جمله تولید می‌کند.' },
+          createdAt: { type: 'string', format: 'date-time' },
+          updatedAt: { type: 'string', format: 'date-time' },
+        },
+      },
+      CreateLessonNoteRequest: {
+        type: 'object',
+        required: ['courseId', 'lessonId', 'timestampSec', 'content'],
+        properties: {
+          courseId: { type: 'string' },
+          lessonId: { type: 'string' },
+          timestampSec: { type: 'number', example: 142.5 },
+          content: { type: 'string', example: 'نکته مهم: اتحاد مربع دوجمله‌ای همیشه سه جمله تولید می‌کند.' },
+        },
+      },
+      LessonNoteListResponse: {
+        type: 'object',
+        required: ['notes'],
+        properties: {
+          notes: {
+            type: 'array',
+            items: { $ref: '#/components/schemas/LessonNote' },
+          },
+        },
+      },
+      InteractiveCheckpoint: {
+        type: 'object',
+        required: ['id', 'lessonId', 'timestampSec', 'title', 'question', 'options', 'correctIndex', 'explanation', 'isRequired'],
+        properties: {
+          id: { type: 'string' },
+          lessonId: { type: 'string' },
+          timestampSec: { type: 'number' },
+          title: { type: 'string' },
+          question: { type: 'string' },
+          options: { type: 'array', items: { type: 'string' } },
+          correctIndex: { type: 'integer' },
+          explanation: { type: 'string' },
+          isRequired: { type: 'boolean', default: true },
+        },
+      },
+      UpdateProfileWithOtpRequest: {
+        type: 'object',
+        properties: {
+          firstName: { type: 'string' },
+          lastName: { type: 'string' },
+          newMobile: { type: 'string', example: '09123456789' },
+          otpCode: { type: 'string', example: '12345' },
+        },
+      },
 
       // ----------------------------------------------------
       // CERTIFICATES SCHEMAS
@@ -4595,6 +4662,169 @@ export const openApiSpec = {
             description: 'Container is live',
             content: jsonContent('#/components/schemas/HealthLiveResponse'),
           },
+        },
+      },
+    },
+
+    // ----------------------------------------------------
+    // WEB HARDENING & LEARNING STAGE ENDPOINTS
+    // ----------------------------------------------------
+    '/api/orders': {
+      post: {
+        tags: ['Orders & Payments'],
+        summary: 'Create checkout order honoring discounts and locking digital items to 1',
+        description: 'Calculates order pricing honoring promotional discounts, clamps digital product quantity to 1, verifies no duplicate ownership, and validates coupon without incrementing usage.',
+        security: [{ cookieAuth: [] }],
+        requestBody: {
+          required: true,
+          content: jsonContent('#/components/schemas/CreateOrderRequest'),
+        },
+        responses: {
+          201: {
+            description: 'Order created',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['orderId', 'totalPrice', 'currency'],
+                  properties: {
+                    orderId: { type: 'string' },
+                    paymentUrl: { type: 'string' },
+                    totalPrice: { type: 'number' },
+                    currency: { type: 'string', example: 'IRT' },
+                  },
+                },
+              },
+            },
+          },
+          400: errorResponses[400],
+          401: errorResponses[401],
+        },
+      },
+    },
+    '/api/orders/{id}': {
+      get: {
+        tags: ['Orders & Payments'],
+        summary: 'Get secure order details (IDOR protected)',
+        description: 'Retrieves order details strictly for the order owner or administrator.',
+        security: [{ cookieAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string' }, description: 'Order ID' },
+        ],
+        responses: {
+          200: {
+            description: 'Order details returned',
+            content: jsonContent('#/components/schemas/OrderDetail'),
+          },
+          401: errorResponses[401],
+          403: errorResponses[403],
+          404: errorResponses[404],
+        },
+      },
+    },
+    '/api/v1/media/key': {
+      get: {
+        tags: ['Media'],
+        summary: 'Get AES-128 HLS decryption key',
+        description: 'Delivers raw 16-byte binary decryption key strictly to authenticated users holding a verified enrollment for the course or for free preview lessons.',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        parameters: [
+          { name: 'assetId', in: 'query', schema: { type: 'string' } },
+          { name: 'lessonId', in: 'query', schema: { type: 'string' } },
+        ],
+        responses: {
+          200: {
+            description: '16-byte binary AES-128 key',
+            content: {
+              'application/octet-stream': {
+                schema: { type: 'string', format: 'binary' },
+              },
+            },
+          },
+          401: errorResponses[401],
+          403: errorResponses[403],
+        },
+      },
+    },
+    '/api/user/notes': {
+      get: {
+        tags: ['Users'],
+        summary: 'Get student timestamped notes for a lesson',
+        description: 'Retrieves persistent, student-authored timestamped study notes on a specific lesson.',
+        security: [{ cookieAuth: [] }],
+        parameters: [
+          { name: 'lessonId', in: 'query', required: true, schema: { type: 'string' } },
+        ],
+        responses: {
+          200: {
+            description: 'List of student notes',
+            content: jsonContent('#/components/schemas/LessonNoteListResponse'),
+          },
+          401: errorResponses[401],
+        },
+      },
+      post: {
+        tags: ['Users'],
+        summary: 'Create or update student timestamped note',
+        description: 'Persists student timestamped note to the database.',
+        security: [{ cookieAuth: [] }],
+        requestBody: {
+          required: true,
+          content: jsonContent('#/components/schemas/CreateLessonNoteRequest'),
+        },
+        responses: {
+          201: {
+            description: 'Note saved successfully',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['id', 'success'],
+                  properties: {
+                    id: { type: 'string' },
+                    success: { type: 'boolean', example: true },
+                  },
+                },
+              },
+            },
+          },
+          400: errorResponses[400],
+          401: errorResponses[401],
+        },
+      },
+    },
+    '/api/user/profile': {
+      put: {
+        tags: ['Users'],
+        summary: 'Update user profile with two-step OTP verification for phone number changes',
+        description: 'Updates student name and requires OTP verification before committing mobile number changes.',
+        security: [{ cookieAuth: [] }],
+        requestBody: {
+          required: true,
+          content: jsonContent('#/components/schemas/UpdateProfileWithOtpRequest'),
+        },
+        responses: {
+          200: {
+            description: 'Profile updated successfully',
+            content: jsonContent('#/components/schemas/SuccessResponse'),
+          },
+          400: errorResponses[400],
+          401: errorResponses[401],
+        },
+      },
+    },
+    '/api/cron/reconcile-payments': {
+      get: {
+        tags: ['Orders & Payments'],
+        summary: 'Reconcile unverified payments and expire abandoned pending orders',
+        description: 'Scheduled cron task to verify pending transactions with ZarinPal and mark expired abandoned orders older than 2 hours.',
+        security: [{ bearerAuth: [] }],
+        responses: {
+          200: {
+            description: 'Reconciliation outcome',
+            content: jsonContent('#/components/schemas/PaymentReconciliationResponse'),
+          },
+          401: errorResponses[401],
         },
       },
     },

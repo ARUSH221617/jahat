@@ -663,7 +663,9 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          currentChapter?.title ?? _lessonTitle ?? 'جلسه آموزشی',
+                          currentChapter?.title ??
+                              _lessonTitle ??
+                              'جلسه آموزشی',
                           style: const TextStyle(
                             fontFamily: 'IRANSans',
                             fontSize: 14,
@@ -701,246 +703,246 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
                           ),
                       ],
                     ),
-                  actions: [
-                    if (videoState.totalQuizXpAwarded > 0)
-                      Container(
-                        margin: const EdgeInsets.symmetric(
-                          vertical: 10,
-                          horizontal: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: JahatColors.accent.withValues(alpha: 0.2),
-                          borderRadius: BorderRadius.circular(
-                            JahatColors.radiusSm,
+                    actions: [
+                      if (videoState.totalQuizXpAwarded > 0)
+                        Container(
+                          margin: const EdgeInsets.symmetric(
+                            vertical: 10,
+                            horizontal: 2,
                           ),
-                        ),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 4,
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              Icons.bolt_rounded,
-                              color: JahatColors.accent,
-                              size: 14,
+                          decoration: BoxDecoration(
+                            color: JahatColors.accent.withValues(alpha: 0.2),
+                            borderRadius: BorderRadius.circular(
+                              JahatColors.radiusSm,
                             ),
-                            const SizedBox(width: 2),
-                            Text(
-                              '${videoState.totalQuizXpAwarded} XP',
-                              style: const TextStyle(
-                                fontFamily: 'IRANSans',
-                                color: JahatColors.accent,
-                                fontSize: 11,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    _buildDownloadActionButton(),
-                    IconButton(
-                      icon: const Icon(
-                        Icons.tune_rounded,
-                        color: Colors.white,
-                        size: 20,
-                      ),
-                      tooltip: 'کیفیت ویدیو',
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(
-                        minWidth: 36,
-                        minHeight: 36,
-                      ),
-                      onPressed: _showQualitySelector,
-                    ),
-                    IconButton(
-                      icon: const Icon(
-                        Icons.speed_rounded,
-                        color: Colors.white,
-                        size: 20,
-                      ),
-                      tooltip: 'سرعت پخش',
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(
-                        minWidth: 36,
-                        minHeight: 36,
-                      ),
-                      onPressed: _showSpeedSelector,
-                    ),
-                    IconButton(
-                      icon: const Icon(
-                        Icons.pets_rounded,
-                        color: JahatColors.accent,
-                        size: 20,
-                      ),
-                      tooltip: 'گفتگو با جهت‌یار (معلم همراه)',
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(
-                        minWidth: 36,
-                        minHeight: 36,
-                      ),
-                      onPressed: () =>
-                          _petAgentKey.currentState?.startVoiceChat(),
-                    ),
-                    PopupMenuButton<String>(
-                      icon: const Icon(
-                        Icons.more_vert_rounded,
-                        color: Colors.white,
-                        size: 20,
-                      ),
-                      tooltip: 'گزینه‌های بیشتر',
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(
-                        minWidth: 36,
-                        minHeight: 36,
-                      ),
-                      color: const Color(0xFF1E293B),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      onSelected: (val) {
-                        if (val == 'pet') {
-                          _petAgentKey.currentState?.startVoiceChat();
-                        } else if (val == 'question') {
-                          _showQuestionModal();
-                        }
-                      },
-                      itemBuilder: (context) => [
-                        const PopupMenuItem(
-                          value: 'pet',
+                          ),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 4,
+                          ),
                           child: Row(
+                            mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(
-                                Icons.pets_rounded,
+                              const Icon(
+                                Icons.bolt_rounded,
                                 color: JahatColors.accent,
-                                size: 18,
+                                size: 14,
                               ),
-                              SizedBox(width: 8),
+                              const SizedBox(width: 2),
                               Text(
-                                'گفتگو با جهت‌یار',
-                                style: TextStyle(
+                                '${videoState.totalQuizXpAwarded} XP',
+                                style: const TextStyle(
                                   fontFamily: 'IRANSans',
-                                  color: Colors.white,
-                                  fontSize: 13,
+                                  color: JahatColors.accent,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
                                 ),
                               ),
                             ],
                           ),
                         ),
-                        const PopupMenuItem(
-                          value: 'question',
-                          child: Row(
-                            children: [
-                              Icon(
-                                Icons.help_outline_rounded,
-                                color: Colors.white70,
-                                size: 18,
-                              ),
-                              SizedBox(width: 8),
-                              Text(
-                                'طرح پرسش جدید',
-                                style: TextStyle(
-                                  fontFamily: 'IRANSans',
-                                  color: Colors.white,
-                                  fontSize: 13,
-                                ),
-                              ),
-                            ],
-                          ),
+                      _buildDownloadActionButton(),
+                      IconButton(
+                        icon: const Icon(
+                          Icons.tune_rounded,
+                          color: Colors.white,
+                          size: 20,
                         ),
-                      ],
-                    ),
-                  ],
-                ),
-          body: SafeArea(
-            top: !_isFullscreen,
-            bottom: !_isFullscreen,
-            left: !_isFullscreen,
-            right: !_isFullscreen,
-            child: _isFullscreen
-                ? _buildVideoViewport(
-                    isDark,
-                    videoState,
-                    currentChapter,
-                    viewerIdentifier,
-                  )
-                : Stack(
-                    children: [
-                      Column(
-                        children: [
-                          // Video Canvas Viewport
-                          Expanded(
-                            flex: 5,
-                            child: _buildVideoViewport(
-                              isDark,
-                              videoState,
-                              currentChapter,
-                              viewerIdentifier,
+                        tooltip: 'کیفیت ویدیو',
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: 36,
+                          minHeight: 36,
+                        ),
+                        onPressed: _showQualitySelector,
+                      ),
+                      IconButton(
+                        icon: const Icon(
+                          Icons.speed_rounded,
+                          color: Colors.white,
+                          size: 20,
+                        ),
+                        tooltip: 'سرعت پخش',
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: 36,
+                          minHeight: 36,
+                        ),
+                        onPressed: _showSpeedSelector,
+                      ),
+                      IconButton(
+                        icon: const Icon(
+                          Icons.pets_rounded,
+                          color: JahatColors.accent,
+                          size: 20,
+                        ),
+                        tooltip: 'گفتگو با جهت‌یار (معلم همراه)',
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: 36,
+                          minHeight: 36,
+                        ),
+                        onPressed: () =>
+                            _petAgentKey.currentState?.startVoiceChat(),
+                      ),
+                      PopupMenuButton<String>(
+                        icon: const Icon(
+                          Icons.more_vert_rounded,
+                          color: Colors.white,
+                          size: 20,
+                        ),
+                        tooltip: 'گزینه‌های بیشتر',
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: 36,
+                          minHeight: 36,
+                        ),
+                        color: const Color(0xFF1E293B),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        onSelected: (val) {
+                          if (val == 'pet') {
+                            _petAgentKey.currentState?.startVoiceChat();
+                          } else if (val == 'question') {
+                            _showQuestionModal();
+                          }
+                        },
+                        itemBuilder: (context) => [
+                          const PopupMenuItem(
+                            value: 'pet',
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.pets_rounded,
+                                  color: JahatColors.accent,
+                                  size: 18,
+                                ),
+                                SizedBox(width: 8),
+                                Text(
+                                  'گفتگو با جهت‌یار',
+                                  style: TextStyle(
+                                    fontFamily: 'IRANSans',
+                                    color: Colors.white,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-
-                          // Horizontal Chapters Quick-Jump Bar
-                          _buildHorizontalChaptersBar(
-                            videoState.chapters,
-                            currentChapter,
-                          ),
-
-                          // Tabs Section (Chapters & Timestamped Q&A)
-                          Expanded(
-                            flex: 6,
-                            child: Container(
-                              decoration: BoxDecoration(
-                                color: isDark
-                                    ? JahatColors.backgroundDark
-                                    : JahatColors.background,
-                                borderRadius: const BorderRadius.vertical(
-                                  top: Radius.circular(20),
+                          const PopupMenuItem(
+                            value: 'question',
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.help_outline_rounded,
+                                  color: Colors.white70,
+                                  size: 18,
                                 ),
-                              ),
-                              child: Column(
-                                children: [
-                                  _buildTabBar(
-                                    isDark,
-                                    videoState.comments.length,
+                                SizedBox(width: 8),
+                                Text(
+                                  'طرح پرسش جدید',
+                                  style: TextStyle(
+                                    fontFamily: 'IRANSans',
+                                    color: Colors.white,
+                                    fontSize: 13,
                                   ),
-                                  Expanded(
-                                    child: TabBarView(
-                                      controller: _tabController,
-                                      children: [
-                                        _buildChaptersList(
-                                          videoState.chapters,
-                                          isDark,
-                                        ),
-                                        _buildQnATab(
-                                          videoState.comments,
-                                          isDark,
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
+                                ),
+                              ],
                             ),
                           ),
                         ],
                       ),
-
-                      // Companion Pet Agent in Lesson Page (mini teacher & friend)
-                      RoadmapPetAgent(
-                        key: _petAgentKey,
-                        lessonId: widget.lessonId,
-                        lessonTitle: currentChapter?.title,
-                        bottom: 16,
-                      ),
                     ],
                   ),
+            body: SafeArea(
+              top: !_isFullscreen,
+              bottom: !_isFullscreen,
+              left: !_isFullscreen,
+              right: !_isFullscreen,
+              child: _isFullscreen
+                  ? _buildVideoViewport(
+                      isDark,
+                      videoState,
+                      currentChapter,
+                      viewerIdentifier,
+                    )
+                  : Stack(
+                      children: [
+                        Column(
+                          children: [
+                            // Video Canvas Viewport
+                            Expanded(
+                              flex: 5,
+                              child: _buildVideoViewport(
+                                isDark,
+                                videoState,
+                                currentChapter,
+                                viewerIdentifier,
+                              ),
+                            ),
+
+                            // Horizontal Chapters Quick-Jump Bar
+                            _buildHorizontalChaptersBar(
+                              videoState.chapters,
+                              currentChapter,
+                            ),
+
+                            // Tabs Section (Chapters & Timestamped Q&A)
+                            Expanded(
+                              flex: 6,
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  color: isDark
+                                      ? JahatColors.backgroundDark
+                                      : JahatColors.background,
+                                  borderRadius: const BorderRadius.vertical(
+                                    top: Radius.circular(20),
+                                  ),
+                                ),
+                                child: Column(
+                                  children: [
+                                    _buildTabBar(
+                                      isDark,
+                                      videoState.comments.length,
+                                    ),
+                                    Expanded(
+                                      child: TabBarView(
+                                        controller: _tabController,
+                                        children: [
+                                          _buildChaptersList(
+                                            videoState.chapters,
+                                            isDark,
+                                          ),
+                                          _buildQnATab(
+                                            videoState.comments,
+                                            isDark,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+
+                        // Companion Pet Agent in Lesson Page (mini teacher & friend)
+                        RoadmapPetAgent(
+                          key: _petAgentKey,
+                          lessonId: widget.lessonId,
+                          lessonTitle: currentChapter?.title,
+                          bottom: 16,
+                        ),
+                      ],
+                    ),
+            ),
           ),
         ),
       ),
-    ),
-  );
-}
+    );
+  }
 
   Widget _buildVideoViewport(
     bool isDark,
@@ -1375,7 +1377,9 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
                         color: Colors.white,
                         size: 24,
                       ),
-                      tooltip: _isFullscreen ? 'خروج از تمام‌صفحه' : 'تمام‌صفحه',
+                      tooltip: _isFullscreen
+                          ? 'خروج از تمام‌صفحه'
+                          : 'تمام‌صفحه',
                       padding: EdgeInsets.zero,
                       constraints: const BoxConstraints(
                         minWidth: 36,
@@ -2235,7 +2239,10 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
                 maxHeight: MediaQuery.of(ctx).size.height * 0.85,
               ),
               child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
+                padding: const EdgeInsets.symmetric(
+                  vertical: 20,
+                  horizontal: 16,
+                ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2292,7 +2299,8 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
                           color: const Color(0xFF10B981).withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
-                            color: const Color(0xFF10B981).withValues(alpha: 0.3),
+                            color: const Color(0xFF10B981)
+                                .withValues(alpha: 0.3),
                           ),
                         ),
                         child: const Row(
@@ -2352,8 +2360,13 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
         color: Colors.transparent,
         borderRadius: BorderRadius.circular(12),
         child: ListTile(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 14,
+            vertical: 2,
+          ),
           leading: Icon(
             isSelected
                 ? Icons.check_circle_rounded
@@ -2382,8 +2395,8 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
                   color: isSelected
-                    ? JahatColors.primary.withValues(alpha: 0.2)
-                    : Colors.white10,
+                      ? JahatColors.primary.withValues(alpha: 0.2)
+                      : Colors.white10,
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text(

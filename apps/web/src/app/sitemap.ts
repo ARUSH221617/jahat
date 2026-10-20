@@ -12,7 +12,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     '/about',
     '/courses',
     '/blog',
-    '/certificate',
   ].map((route) => ({
     url: `${baseUrl}${route}`,
     lastModified: new Date(),
@@ -20,32 +19,36 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: route === '' ? 1 : 0.8,
   }))
 
-  let courseRoutes: MetadataRoute.Sitemap = []
+  let productRoutes: MetadataRoute.Sitemap = []
   let postRoutes: MetadataRoute.Sitemap = []
 
   try {
-    // Dynamic course routes (Products with type COURSE)
-    const courseProducts = await db.product.findMany({
+    // Dynamic product routes for all types (COURSE, BOOK, PODCAST, BUNDLE)
+    const activeProducts = await db.product.findMany({
       where: {
-        type: "COURSE",
         slug: { not: null },
       },
       select: {
+        id: true,
         slug: true,
+        type: true,
         updatedAt: true,
       },
     })
 
-    courseRoutes = courseProducts
+    productRoutes = activeProducts
       .filter((product) => product.slug)
-      .map((product) => ({
-        url: `${baseUrl}/courses/${encodeURIComponent(product.slug!)}`,
-        lastModified: product.updatedAt,
-        changeFrequency: 'weekly' as const,
-        priority: 0.6,
-      }))
+      .map((product) => {
+        const pathPrefix = product.type === "COURSE" ? "/courses/" : "/products/";
+        return {
+          url: `${baseUrl}${pathPrefix}${encodeURIComponent(product.slug!)}`,
+          lastModified: product.updatedAt,
+          changeFrequency: 'weekly' as const,
+          priority: product.type === "COURSE" ? 0.8 : 0.7,
+        };
+      })
   } catch (error) {
-    console.error('Failed to fetch courses for sitemap:', error)
+    console.error('Failed to fetch products for sitemap:', error)
   }
 
   try {
@@ -68,5 +71,5 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     console.error('Failed to fetch posts for sitemap:', error)
   }
 
-  return [...routes, ...courseRoutes, ...postRoutes]
+  return [...routes, ...productRoutes, ...postRoutes]
 }

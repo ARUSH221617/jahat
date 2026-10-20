@@ -29,6 +29,7 @@ import {
   ShieldAlert,
   Gauge,
   Lock,
+  PictureInPicture2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -612,7 +613,7 @@ export function VideoPlayer({
     }
   };
 
-  const toggleFullscreen = () => {
+  const toggleFullscreen = useCallback(() => {
     if (!containerRef.current) return;
     if (!document.fullscreenElement) {
       containerRef.current
@@ -625,7 +626,83 @@ export function VideoPlayer({
         .then(() => setIsFullscreen(false))
         .catch(() => { });
     }
-  };
+  }, []);
+
+  const [isPip, setIsPip] = useState(false);
+
+  const togglePip = useCallback(async () => {
+    if (!videoRef.current) return;
+    try {
+      if (document.pictureInPictureElement) {
+        await document.exitPictureInPicture();
+        setIsPip(false);
+      } else if (document.pictureInPictureEnabled) {
+        await videoRef.current.requestPictureInPicture();
+        setIsPip(true);
+      }
+    } catch (e) {
+      console.warn("PiP error:", e);
+    }
+  }, []);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    const onEnter = () => setIsPip(true);
+    const onLeave = () => setIsPip(false);
+    video.addEventListener("enterpictureinpicture", onEnter);
+    video.addEventListener("leavepictureinpicture", onLeave);
+    return () => {
+      video.removeEventListener("enterpictureinpicture", onEnter);
+      video.removeEventListener("leavepictureinpicture", onLeave);
+    };
+  }, []);
+
+  // Keyboard shortcuts guarded against active input/textarea focus
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const active = document.activeElement;
+      if (active) {
+        const tag = active.tagName.toLowerCase();
+        if (
+          tag === "input" ||
+          tag === "textarea" ||
+          (active as HTMLElement).isContentEditable
+        ) {
+          return;
+        }
+      }
+
+      const key = e.key.toLowerCase();
+      if (e.code === "Space" || key === "k") {
+        e.preventDefault();
+        togglePlay();
+      } else if (key === "j") {
+        e.preventDefault();
+        if (videoRef.current) {
+          const newTime = Math.max(0, videoRef.current.currentTime - 10);
+          videoRef.current.currentTime = newTime;
+          setCurrentTime(newTime);
+        }
+      } else if (key === "l") {
+        e.preventDefault();
+        if (videoRef.current) {
+          const newTime = Math.min(duration || 0, videoRef.current.currentTime + 10);
+          videoRef.current.currentTime = newTime;
+          setCurrentTime(newTime);
+        }
+      } else if (key === "m") {
+        e.preventDefault();
+        toggleMute();
+      } else if (key === "f") {
+        e.preventDefault();
+        toggleFullscreen();
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [togglePlay, duration, toggleFullscreen]);
 
   const changePlaybackSpeed = (speed: number) => {
     setPlaybackSpeed(speed);
@@ -1300,6 +1377,18 @@ export function VideoPlayer({
                 )}
               </button>
             )}
+
+            {/* Picture in Picture (PiP) Toggle */}
+            <button
+              type="button"
+              onClick={togglePip}
+              className={`p-1.5 rounded-lg hover:bg-white/15 active:scale-90 transition-all cursor-pointer ${
+                isPip ? "text-primary bg-white/20" : "text-white/90"
+              }`}
+              title={isPip ? "خروج از تصویر در تصویر" : "تصویر در تصویر (PiP)"}
+            >
+              <PictureInPicture2 className="w-5 h-5" />
+            </button>
 
             {/* Fullscreen Toggle */}
             <button

@@ -2,7 +2,7 @@ import { db } from "@/lib/db";
 import { Metadata } from "next";
 import CoursesListNew from "@/components/courses/courses-list";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 300; // 5-minute ISR cache window to avoid unindexed table-wide aggregations
 
 export const metadata: Metadata = {
   title: "دوره‌های آموزشی | مؤسسه آموزشی جهت",
@@ -38,7 +38,7 @@ export const metadata: Metadata = {
 };
 
 export default async function CoursesPage() {
-  const [products, categories] = await Promise.all([
+  const [products, categories, orderItemCounts, commentAggregates] = await Promise.all([
     db.product.findMany({
       orderBy: { createdAt: "desc" },
       include: {
@@ -53,7 +53,41 @@ export default async function CoursesPage() {
       },
     }),
     db.contentCategory.findMany({ orderBy: { name: "asc" } }),
+    db.orderItem.groupBy({
+      by: ["productId"],
+      where: {
+        order: {
+          status: { in: ["SUCCESS", "PAID"] },
+        },
+      },
+      _count: { id: true },
+    }).catch(() => []),
+    db.comment.groupBy({
+      by: ["connectId"],
+      where: {
+        type: "course",
+        status: "APPROVED",
+        rating: { not: null },
+      },
+      _avg: { rating: true },
+      _count: { id: true },
+    }).catch(() => []),
   ]);
+
+  const studentCountMap = new Map<string, number>();
+  for (const item of orderItemCounts as any[]) {
+    studentCountMap.set(item.productId, item._count.id);
+  }
+
+  const commentRatingMap = new Map<string, { avg: number | null; count: number }>();
+  for (const item of commentAggregates as any[]) {
+    if (item.connectId) {
+      commentRatingMap.set(item.connectId, {
+        avg: item._avg?.rating ?? null,
+        count: item._count?.id ?? 0,
+      });
+    }
+  }
 
   const currencySetting = await db.setting.findUnique({ where: { key: "currency" } });
   const currency = currencySetting?.value || "IRR";
@@ -62,9 +96,19 @@ export default async function CoursesPage() {
     const courseExtension = product.courses?.[0] || null;
     const isCourse = product.type === "COURSE" || !!courseExtension;
 
-    const hash = product.id.split("").reduce((acc, char) => acc + char.charCodeAt(0), 0);
-    const rating = isCourse ? 4.5 + (hash % 6) / 10 : 0;
-    const students = isCourse ? 100 + (hash % 301) : 0;
+    // Derive authentic student counts from confirmed orders
+    const students = studentCountMap.get(product.id) || 0;
+
+    // Derive authentic ratings from database (approved comments or instructor manual rating)
+    let rating = 5.0;
+    if (isCourse && courseExtension) {
+      const commentAgg = commentRatingMap.get(courseExtension.id);
+      if (commentAgg && commentAgg.count > 0 && commentAgg.avg !== null) {
+        rating = Math.round(commentAgg.avg * 10) / 10;
+      } else if (courseExtension.manualRating) {
+        rating = courseExtension.manualRating;
+      }
+    }
 
     const courseFeatures = courseExtension?.features as any;
     let discountPrice: number | null = null;

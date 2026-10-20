@@ -111,7 +111,10 @@ class Env {
 
     const hasEnableFromEnv = bool.hasEnvironment('ENABLE_SCREEN_GUARD');
     if (hasEnableFromEnv) {
-      return const bool.fromEnvironment('ENABLE_SCREEN_GUARD', defaultValue: true);
+      return const bool.fromEnvironment(
+        'ENABLE_SCREEN_GUARD',
+        defaultValue: true,
+      );
     }
 
     // 2. Check runtime dotenv and defaults

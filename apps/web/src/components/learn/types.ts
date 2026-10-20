@@ -1,3 +1,5 @@
+import type { CheckpointData } from "./InteractiveCheckpointOverlay";
+
 export interface SerializedTranscriptChunk {
   id: string;
   text: string;
@@ -27,6 +29,7 @@ export interface SerializedLesson {
   currentTime: number;
   transcriptChunks?: SerializedTranscriptChunk[];
   videoChapters?: SerializedVideoChapter[];
+  checkpoints?: CheckpointData[];
 }
 
 export interface SerializedChapter {

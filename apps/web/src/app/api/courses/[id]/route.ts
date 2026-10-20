@@ -65,35 +65,35 @@ export async function GET(
     });
     const currency = currencySetting?.value || "IRR";
 
-    // Calculate rating based on ratingMode
+    // Calculate rating based on ratingMode using PostgreSQL db.comment.aggregate
     let calculatedRating = course.manualRating || 5.0;
 
     if (course.ratingMode === "approved_comments") {
-      const approvedComments = await db.comment.findMany({
+      const agg = await db.comment.aggregate({
         where: {
           type: "course",
           connectId: course.id,
           status: "APPROVED",
           rating: { not: null },
         },
-        select: { rating: true },
+        _avg: { rating: true },
+        _count: { id: true },
       });
-      if (approvedComments.length > 0) {
-        const sum = approvedComments.reduce((acc, c) => acc + (c.rating || 0), 0);
-        calculatedRating = parseFloat((sum / approvedComments.length).toFixed(1));
+      if (agg._count.id > 0 && agg._avg.rating !== null) {
+        calculatedRating = parseFloat(agg._avg.rating.toFixed(1));
       }
     } else if (course.ratingMode === "all_comments") {
-      const allComments = await db.comment.findMany({
+      const agg = await db.comment.aggregate({
         where: {
           type: "course",
           connectId: course.id,
           rating: { not: null },
         },
-        select: { rating: true },
+        _avg: { rating: true },
+        _count: { id: true },
       });
-      if (allComments.length > 0) {
-        const sum = allComments.reduce((acc, c) => acc + (c.rating || 0), 0);
-        calculatedRating = parseFloat((sum / allComments.length).toFixed(1));
+      if (agg._count.id > 0 && agg._avg.rating !== null) {
+        calculatedRating = parseFloat(agg._avg.rating.toFixed(1));
       }
     }
 

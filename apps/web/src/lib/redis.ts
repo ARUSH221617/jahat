@@ -16,9 +16,7 @@ export const redis =
     url: redisUrl,
   });
 
-if (process.env.NODE_ENV !== "production") {
-  globalForRedis.redisClient = redis;
-}
+globalForRedis.redisClient = redis;
 
 redis.on("error", (err) => {
   // Silent in build time if disconnected

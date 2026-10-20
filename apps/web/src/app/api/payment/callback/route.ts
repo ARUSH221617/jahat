@@ -15,13 +15,11 @@ export async function GET(request: NextRequest) {
       return NextResponse.redirect(`${origin}/cart/error?error=missing_authority`);
     }
 
+    // Strict query matching both orderId and authority to prevent callback parameter tampering
     const order = await db.order.findFirst({
-      where: {
-        OR: [
-          { id: orderId || undefined },
-          { authority: authority }
-        ]
-      }
+      where: orderId
+        ? { id: orderId, authority }
+        : { authority },
     });
 
     if (!order) {
@@ -64,7 +62,11 @@ export async function GET(request: NextRequest) {
         zarinpal.sandbox = true;
       }
       
-      const amountInToman = Math.floor(order.priceAfterDiscount / 10);
+      // Normalize currency (IRR vs IRT) without double division
+      const amountInToman =
+        order.currency?.toUpperCase() === "IRT"
+          ? order.priceAfterDiscount
+          : Math.floor(order.priceAfterDiscount / 10);
 
       const verifyResponse = await zarinpal.verifyPayment({
         amount: amountInToman,
@@ -89,6 +91,30 @@ export async function GET(request: NextRequest) {
             paymentRefId: refId.toString()
           }
         });
+
+        // Atomically increment coupon usage on verified payment success if discount was applied
+        if (order.couponCode && order.discountAmount > 0) {
+          try {
+            const coupon = await db.coupon.findUnique({
+              where: { code: order.couponCode.trim().toUpperCase() },
+            });
+            if (coupon) {
+              const usageFilter =
+                coupon.maxUses !== null
+                  ? { uses: { lt: coupon.maxUses } }
+                  : { maxUses: null };
+              await db.coupon.updateMany({
+                where: {
+                  id: coupon.id,
+                  ...usageFilter,
+                },
+                data: { uses: { increment: 1 } },
+              });
+            }
+          } catch (couponErr) {
+            console.error("Failed to increment coupon in callback:", couponErr);
+          }
+        }
 
         return NextResponse.redirect(`${origin}/cart/complete?orderId=${order.id}&refId=${refId}`);
       } else {

@@ -49,9 +49,13 @@ export function AutoAdvanceOverlay({
           <h3 className="text-base font-bold text-foreground line-clamp-2">
             {nextLessonTitle}
           </h3>
-          {nextLessonDuration && (
+          {Boolean(nextLessonDuration) && (
             <p className="text-xs text-muted-foreground">
-              مدت زمان: {Math.floor(nextLessonDuration / 60)} دقیقه
+              مدت زمان:{" "}
+              {(nextLessonDuration! > 90
+                ? Math.round(nextLessonDuration! / 60)
+                : Math.round(nextLessonDuration!)).toLocaleString("fa-IR")}{" "}
+              دقیقه
             </p>
           )}
         </div>

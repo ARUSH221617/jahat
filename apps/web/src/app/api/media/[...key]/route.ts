@@ -1,6 +1,9 @@
 import { s3Get } from "@/lib/s3-storage";
 import { NextRequest, NextResponse } from "next/server";
 import { rewriteHlsManifestKeyUris } from "@/lib/hls-client";
+
+export const dynamic = "force-dynamic";
+
 export async function GET(
   request: NextRequest,
   props: { params: Promise<{ key: string[] }> },
@@ -12,11 +15,10 @@ export async function GET(
     }
 
     const key = params.key.join("/");
-    console.log("[Media API] Requested key: ", key);
+    const rangeHeader = request.headers.get("range") || undefined;
 
     try {
-      const s3Response = await s3Get(key);
-      console.log("[Media API] S3 response: ContentType=", s3Response.ContentType, "ContentLength=", s3Response.ContentLength);
+      const s3Response = await s3Get(key, rangeHeader);
 
       if (!s3Response.Body) {
         return new NextResponse("Not Found", { status: 404 });
@@ -24,21 +26,28 @@ export async function GET(
 
       const responseHeaders = new Headers();
 
-      // CORS headers
+      // CORS and security headers
       responseHeaders.set("Access-Control-Allow-Origin", "*");
       responseHeaders.set("Access-Control-Allow-Methods", "GET, HEAD, OPTIONS");
       responseHeaders.set("Access-Control-Allow-Headers", "*");
       responseHeaders.set("Accept-Ranges", "bytes");
+      responseHeaders.set("X-Content-Type-Options", "nosniff");
 
       responseHeaders.set(
         "Content-Type",
         s3Response.ContentType || "application/octet-stream",
       );
+
       if (s3Response.ContentLength) {
         responseHeaders.set(
           "Content-Length",
           s3Response.ContentLength.toString(),
         );
+      }
+
+      const isPartial = Boolean(s3Response.ContentRange || (rangeHeader && s3Response.$metadata?.httpStatusCode === 206));
+      if (s3Response.ContentRange) {
+        responseHeaders.set("Content-Range", s3Response.ContentRange);
       }
 
       const lowerKey = key.toLowerCase();
@@ -52,7 +61,12 @@ export async function GET(
           "Cache-Control",
           "public, max-age=10, s-maxage=60, stale-while-revalidate=30",
         );
-      } else if (lowerKey.endsWith(".jpg") || lowerKey.endsWith(".jpeg") || lowerKey.endsWith(".webp") || lowerKey.endsWith(".png")) {
+      } else if (
+        lowerKey.endsWith(".jpg") ||
+        lowerKey.endsWith(".jpeg") ||
+        lowerKey.endsWith(".webp") ||
+        lowerKey.endsWith(".png")
+      ) {
         responseHeaders.set(
           "Cache-Control",
           "public, max-age=86400, s-maxage=604800",
@@ -64,12 +78,9 @@ export async function GET(
         );
       }
 
-      
-      // For Next.js image proxy to work, we must pass a standard web-compatible body.
-      // Easiest and most compatible way without version-specific stream quirks:
-      const bodyBytes = await s3Response.Body.transformToByteArray();
-
+      // HLS manifest rewrite requires text manipulation
       if (lowerKey.endsWith(".m3u8")) {
+        const bodyBytes = await s3Response.Body.transformToByteArray();
         const text = Buffer.from(bodyBytes).toString("utf-8");
         const host =
           request.headers.get("x-forwarded-host") ||
@@ -86,7 +97,7 @@ export async function GET(
           const ver = s3Response.LastModified.getTime();
           rewrittenText = rewrittenText.replace(
             /^([^#\s][^\r\n]*?\.(?:ts|m3u8))(\r?)$/gm,
-            `$1?v=${ver}$2`
+            `$1?v=${ver}$2`,
           );
         }
         const rewrittenBuffer = Buffer.from(rewrittenText, "utf-8");
@@ -98,9 +109,10 @@ export async function GET(
         });
       }
 
-      const buffer = Buffer.from(bodyBytes);
-      return new Response(buffer, {
-        status: 200,
+      // For media files & byte-range streaming: stream directly via transformToWebStream without buffering heap memory
+      const stream = s3Response.Body.transformToWebStream();
+      return new Response(stream, {
+        status: isPartial ? 206 : 200,
         headers: responseHeaders,
       });
     } catch (s3Error: any) {

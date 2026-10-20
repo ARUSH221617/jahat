@@ -212,20 +212,94 @@ export interface ExamSubmission {
 }
 
 // -------------------------------------------------------------
-// Orders & Commerce
+// Interactive Video & Study Stage
 // -------------------------------------------------------------
 
-export type OrderStatus = "PENDING" | "PAID" | "FAILED";
+export interface LessonNote {
+  id: string;
+  userId: string;
+  courseId: string;
+  lessonId: string;
+  timestampSec: number;
+  content: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateLessonNoteInput {
+  courseId: string;
+  lessonId: string;
+  timestampSec: number;
+  content: string;
+}
+
+export interface InteractiveCheckpoint {
+  id: string;
+  lessonId: string;
+  timestampSec: number;
+  title: string;
+  question: string;
+  options: string[];
+  correctIndex: number;
+  explanation: string;
+  isRequired: boolean;
+}
+
+// -------------------------------------------------------------
+// Certificates & Verification
+// -------------------------------------------------------------
+
+export interface Certificate {
+  id: string;
+  userId: string;
+  courseId: string;
+  certificateNo: string;
+  verificationHash: string;
+  recipientName: string;
+  courseTitle: string;
+  issueDate: string;
+}
+
+// -------------------------------------------------------------
+// Orders, Coupons & Commerce
+// -------------------------------------------------------------
+
+export type OrderStatus = "PENDING" | "SUCCESS" | "PAID" | "FAILED" | "EXPIRED";
+
+export interface OrderItem {
+  id: string;
+  orderId?: string;
+  productId: string;
+  productTitle?: string;
+  price: number;
+  quantity: number;
+}
 
 export interface Order {
   id: string;
   userId: string;
-  courseId: string;
-  amount: number;
-  status: OrderStatus;
   authority?: string | null;
-  refId?: string | null;
+  totalPrice: number;
+  discountAmount: number;
+  priceAfterDiscount: number;
+  currency: "IRT" | "IRR" | string;
+  couponCode?: string | null;
+  status: OrderStatus;
+  items?: OrderItem[];
   createdAt: string;
+  updatedAt?: string;
+}
+
+export interface Coupon {
+  id: string;
+  code: string;
+  discountPercent?: number | null;
+  discountAmount?: number | null;
+  maxUses?: number | null;
+  uses: number;
+  expiresAt?: string | null;
+  isActive: boolean;
+  createdAt?: string;
 }
 
 // -------------------------------------------------------------

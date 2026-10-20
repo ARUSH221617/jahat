@@ -17,7 +17,6 @@ import { fetchModels } from "tokenlens/fetch";
 import { getUsage } from "tokenlens/helpers";
 import { auth } from "@/lib/auth";
 import type { UserType } from "@/lib/ai/entitlements";
-import type { VisibilityType } from "@/components/agent/visibility-selector";
 import { type RequestHints, systemPrompt } from "@/lib/ai/prompts";
 import { getMyProvider } from "@/lib/ai/providers";
 import { checkOpenRouterLimits } from "@/lib/ai/openrouter";
@@ -46,7 +45,6 @@ import {
 } from "@/lib/db/queries";
 import type { Message } from "@prisma/client";
 import { ChatSDKError } from "@/lib/errors";
-import type { ChatMessage } from "@/lib/types";
 import type { AppUsage } from "@/lib/usage";
 import { convertToUIMessages, generateUUID } from "@/lib/utils";
 import { generateTitleFromUserMessage } from "../../chat/actions";
@@ -114,12 +112,7 @@ export async function POST(request: Request) {
       message,
       selectedChatModel,
       selectedVisibilityType,
-    }: {
-      id: string;
-      message: ChatMessage;
-      selectedChatModel: string;
-      selectedVisibilityType: VisibilityType;
-    } = requestBody;
+    }: any = requestBody;
 
     const session = await auth();
 

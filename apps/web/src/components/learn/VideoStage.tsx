@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { VideoPlayer } from "@/components/ui/video-player";
+import { InteractiveCheckpointOverlay, type CheckpointData } from "./InteractiveCheckpointOverlay";
 import type { SerializedLesson } from "./types";
 
 interface VideoStageProps {
@@ -45,6 +46,10 @@ export function VideoStage({
   const [isCountdownPaused, setIsCountdownPaused] = useState(false);
   const countdownIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
+  // Interactive checkpoint state
+  const [activeCheckpoint, setActiveCheckpoint] = useState<CheckpointData | null>(null);
+  const answeredCheckpointsRef = useRef<Set<string>>(new Set());
+
   // Resume prompt state
   const [showResumeBanner, setShowResumeBanner] = useState<boolean>(() => {
     return (
@@ -54,23 +59,42 @@ export function VideoStage({
     );
   });
 
+  // Progress throttling and exit beacon refs
+  const lastProgressSyncRef = useRef<number>(0);
+  const lastPositionRef = useRef<number>(initialSeekTime || 0);
+
   // Synchronized chapters / moments for chunked progress bars and chapters navigation
   const videoChapters = useMemo(() => {
     if (currentLesson?.videoChapters && currentLesson.videoChapters.length > 0) {
       return currentLesson.videoChapters;
     }
-    const durSec = (currentLesson?.duration || 15) * 60;
-    return [
-      { id: "m-0", title: "مقدمه و تعاریف اولیه", startTime: 0, endTime: 62 },
-      { id: "m-1", title: "وزیر می‌گوید اینترنت گران شد", startTime: 62, endTime: 325 },
-      { id: "m-2", title: "برق نیست آنتن می‌رود", startTime: 325, endTime: 497 },
-      { id: "m-3", title: "کل صنعت هوایی ایران تحریم شد", startTime: 497, endTime: 681 },
-      { id: "m-4", title: "آی‌اواس ۲۷ دوشنبه منتشر می‌شود", startTime: 681, endTime: 776 },
-      { id: "m-5", title: "آیفون‌های قدیمی ۱۰۰ دلار گران شد", startTime: 776, endTime: 866 },
-      { id: "m-6", title: "آیفون دوئو رونمایی شد", startTime: 866, endTime: 925 },
-      { id: "m-7", title: "جمع‌بندی و نکات پایانی", startTime: 925, endTime: durSec },
-    ];
+    return [];
   }, [currentLesson]);
+
+  // Dispatch exit timestamp using navigator.sendBeacon on page unload
+  useEffect(() => {
+    const handleBeforeUnload = () => {
+      if (currentLesson?.id && lastPositionRef.current > 0) {
+        try {
+          const payload = JSON.stringify({
+            lessonId: currentLesson.id,
+            currentTime: Math.round(lastPositionRef.current),
+          });
+          if (navigator.sendBeacon) {
+            const blob = new Blob([payload], { type: "application/json" });
+            navigator.sendBeacon("/api/user/progress", blob);
+          }
+        } catch (e) {
+          console.error("sendBeacon error:", e);
+        }
+      }
+    };
+
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => {
+      window.removeEventListener("beforeunload", handleBeforeUnload);
+    };
+  }, [currentLesson?.id]);
 
   // Clean up timer on unmount or lesson change
   useEffect(() => {
@@ -234,7 +258,28 @@ export function VideoStage({
           onToggleTheater={onToggleTheater}
           isTheaterMode={isTheaterMode}
           onProgress={(pos) => {
-            if (onTimeUpdate) onTimeUpdate(pos);
+            lastPositionRef.current = pos;
+
+            // Pause playback and show interactive checkpoint when reaching timestamp
+            if (currentLesson?.checkpoints && currentLesson.checkpoints.length > 0) {
+              const pendingCheckpoint = currentLesson.checkpoints.find(
+                (cp) =>
+                  !answeredCheckpointsRef.current.has(cp.id) &&
+                  pos >= cp.timestampSec &&
+                  pos <= cp.timestampSec + 2
+              );
+              if (pendingCheckpoint && !activeCheckpoint) {
+                const videoEl = document.querySelector("video");
+                videoEl?.pause();
+                setActiveCheckpoint(pendingCheckpoint);
+              }
+            }
+
+            const now = Date.now();
+            if (now - lastProgressSyncRef.current >= 15000) {
+              lastProgressSyncRef.current = now;
+              if (onTimeUpdate) onTimeUpdate(pos);
+            }
           }}
           className="w-full h-full"
         />
@@ -342,6 +387,22 @@ export function VideoStage({
             </div>
           </div>
         </div>
+      )}
+
+      {/* Interactive Checkpoint Quiz Overlay */}
+      {activeCheckpoint && (
+        <InteractiveCheckpointOverlay
+          checkpoint={activeCheckpoint}
+          isOpen={!!activeCheckpoint}
+          onSubmit={() => {
+            answeredCheckpointsRef.current.add(activeCheckpoint.id);
+          }}
+          onResume={() => {
+            setActiveCheckpoint(null);
+            const videoEl = document.querySelector("video");
+            videoEl?.play().catch(() => {});
+          }}
+        />
       )}
     </div>
   );

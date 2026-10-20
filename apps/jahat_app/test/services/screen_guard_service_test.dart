@@ -148,16 +148,13 @@ void main() {
       service.onScreenRecording = null;
     });
 
-    test(
-      "initialize with autoEnable: false invokes disable and keeps isEnabled false",
-      () async {
-        final service = ScreenGuardService.instance;
-        await service.initialize(autoEnable: false);
+    test("initialize with autoEnable: false invokes disable and keeps isEnabled false", () async {
+      final service = ScreenGuardService.instance;
+      await service.initialize(autoEnable: false);
 
-        expect(service.isEnabled, isFalse);
-        expect(log.any((call) => call.method == "disable"), isTrue);
-      },
-    );
+      expect(service.isEnabled, isFalse);
+      expect(log.any((call) => call.method == "disable"), isTrue);
+    });
 
     test(
       "initialize with autoEnable: true invokes enable and sets isEnabled true",

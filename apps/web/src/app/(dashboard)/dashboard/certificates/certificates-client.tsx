@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Award, ArrowRight, Printer, Download, ExternalLink } from "lucide-react";
+import { Award, ArrowRight, Printer, Download, ExternalLink, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 interface Cert {
@@ -20,6 +20,126 @@ export default function CertificatesClient({
   userName: string;
 }) {
   const [selectedCertificate, setSelectedCertificate] = useState<Cert | null>(null);
+  const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
+
+  const handleDownloadPdf = async () => {
+    if (!selectedCertificate) return;
+    setIsGeneratingPdf(true);
+    try {
+      const { PDFDocument, rgb, StandardFonts } = await import("pdf-lib");
+      const pdfDoc = await PDFDocument.create();
+      const page = pdfDoc.addPage([842, 595]); // A4 Landscape
+      const font = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+      const regularFont = await pdfDoc.embedFont(StandardFonts.Helvetica);
+
+      // Outer & Inner Borders
+      page.drawRectangle({
+        x: 20,
+        y: 20,
+        width: 802,
+        height: 555,
+        borderColor: rgb(0 / 255, 78 / 255, 117 / 255),
+        borderWidth: 4,
+      });
+
+      page.drawRectangle({
+        x: 30,
+        y: 30,
+        width: 782,
+        height: 535,
+        borderColor: rgb(33 / 255, 158 / 255, 188 / 255),
+        borderWidth: 1.5,
+      });
+
+      // Institutional Header
+      page.drawText("JAHAT EDUCATIONAL INSTITUTE", {
+        x: 240,
+        y: 500,
+        size: 22,
+        font,
+        color: rgb(0 / 255, 78 / 255, 117 / 255),
+      });
+
+      page.drawText("Official Certificate of Course Completion", {
+        x: 280,
+        y: 465,
+        size: 13,
+        font: regularFont,
+        color: rgb(100 / 255, 116 / 255, 139 / 255),
+      });
+
+      page.drawText("This certifies that student", {
+        x: 340,
+        y: 400,
+        size: 13,
+        font: regularFont,
+        color: rgb(71 / 255, 85 / 255, 105 / 255),
+      });
+
+      page.drawText(userName, {
+        x: 320,
+        y: 350,
+        size: 24,
+        font,
+        color: rgb(33 / 255, 158 / 255, 188 / 255),
+      });
+
+      page.drawText("has successfully completed the comprehensive educational course:", {
+        x: 210,
+        y: 300,
+        size: 13,
+        font: regularFont,
+        color: rgb(71 / 255, 85 / 255, 105 / 255),
+      });
+
+      page.drawText(`"${selectedCertificate.courseTitle}"`, {
+        x: 240,
+        y: 260,
+        size: 16,
+        font,
+        color: rgb(0 / 255, 78 / 255, 117 / 255),
+      });
+
+      page.drawText(`Certificate ID: ${selectedCertificate.code}`, {
+        x: 50,
+        y: 75,
+        size: 10,
+        font: regularFont,
+        color: rgb(148 / 255, 163 / 255, 184 / 255),
+      });
+
+      page.drawText(`Issue Date: ${selectedCertificate.date}`, {
+        x: 50,
+        y: 60,
+        size: 10,
+        font: regularFont,
+        color: rgb(148 / 255, 163 / 255, 184 / 255),
+      });
+
+      page.drawText("Jahat Education Authority", {
+        x: 610,
+        y: 75,
+        size: 11,
+        font,
+        color: rgb(0 / 255, 78 / 255, 117 / 255),
+      });
+
+      const pdfBytes = await pdfDoc.save();
+      const blob = new Blob([pdfBytes.buffer as ArrayBuffer], { type: "application/pdf" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `Certificate-${selectedCertificate.code}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error("PDF generation error:", err);
+    } finally {
+      setIsGeneratingPdf(false);
+    }
+  };
 
   return (
     <div className="space-y-6 animate-fade-in">
@@ -74,9 +194,22 @@ export default function CertificatesClient({
               <Printer className="w-4 h-4 me-1.5" />
               چاپ مستقیم گواهی
             </Button>
-            <Button className="bg-[#219ebc] hover:bg-[#1a8da9] text-white font-bold text-xs rounded-xl px-5">
-              <Download className="w-4 h-4 me-1.5" />
-              دانلود نسخه PDF
+            <Button
+              onClick={handleDownloadPdf}
+              disabled={isGeneratingPdf}
+              className="bg-[#219ebc] hover:bg-[#1a8da9] text-white font-bold text-xs rounded-xl px-5"
+            >
+              {isGeneratingPdf ? (
+                <>
+                  <Loader2 className="w-4 h-4 me-1.5 animate-spin" />
+                  در حال ساخت PDF...
+                </>
+              ) : (
+                <>
+                  <Download className="w-4 h-4 me-1.5" />
+                  دانلود نسخه PDF
+                </>
+              )}
             </Button>
           </div>
         </div>

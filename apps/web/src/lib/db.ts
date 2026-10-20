@@ -37,9 +37,11 @@ if (connectionString) {
   }
 }
 
+const isProduction = process.env.NODE_ENV === "production";
+
 /**
  * The Prisma Client instance for database interactions.
- * In non-production environments, it reuses the existing connection to prevent multiple instances.
+ * Reuses the existing connection across invocations to prevent connection leaks.
  */
 export const db =
   globalForPrisma.prisma ??
@@ -51,7 +53,7 @@ export const db =
           },
         }
       : undefined,
-    log: ["query"],
+    log: isProduction ? ["error", "warn"] : ["error", "warn"],
   });
 
-if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = db;
+globalForPrisma.prisma = db;

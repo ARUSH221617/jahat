@@ -48,11 +48,7 @@ chunk-1.ts
         );
       } else {
         handler.resolve(
-          Response(
-            requestOptions: options,
-            statusCode: 200,
-            data: bytes,
-          ),
+          Response(requestOptions: options, statusCode: 200, data: bytes),
         );
       }
     } else {

@@ -16,6 +16,7 @@ export async function uploadFile(
     body: JSON.stringify({
       filename: file.name,
       contentType,
+      fileSize: file.size,
     }),
   });
 

@@ -186,154 +186,160 @@ void main() {
       );
     });
 
-    testWidgets('Boss battle node does not have pulse animation even when active', (
-      tester,
-    ) async {
-      const node = RoadmapNode(
-        id: 'n_boss_active',
-        roadmapId: 'rm1',
-        title: 'غول مرحله',
-        type: RoadmapNodeType.bossBattle,
-        order: 5,
-        positionX: 0,
-        positionY: 0,
-      );
+    testWidgets(
+      'Boss battle node does not have pulse animation even when active',
+      (tester) async {
+        const node = RoadmapNode(
+          id: 'n_boss_active',
+          roadmapId: 'rm1',
+          title: 'غول مرحله',
+          type: RoadmapNodeType.bossBattle,
+          order: 5,
+          positionX: 0,
+          positionY: 0,
+        );
 
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: RoadmapNodeButton(
-              node: node,
-              status: NodeProgressStatus.available,
-              isCurrentTarget: true,
-              onTap: () {},
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: RoadmapNodeButton(
+                node: node,
+                status: NodeProgressStatus.available,
+                isCurrentTarget: true,
+                onTap: () {},
+              ),
             ),
           ),
-        ),
-      );
+        );
 
-      // Boss battle should not have ScaleTransition pulse animation within RoadmapNodeButton
-      expect(
-        find.descendant(
-          of: find.byType(RoadmapNodeButton),
-          matching: find.byType(ScaleTransition),
-        ),
-        findsNothing,
-      );
+        // Boss battle should not have ScaleTransition pulse animation within RoadmapNodeButton
+        expect(
+          find.descendant(
+            of: find.byType(RoadmapNodeButton),
+            matching: find.byType(ScaleTransition),
+          ),
+          findsNothing,
+        );
 
-      // In contrast, reading lesson or mini exam when active DOES pulse
-      const activeLessonNode = RoadmapNode(
-        id: 'n_reading_active',
-        roadmapId: 'rm1',
-        title: 'درس تئوری',
-        type: RoadmapNodeType.readingLesson,
-        order: 6,
-        positionX: 0,
-        positionY: 0,
-      );
+        // In contrast, reading lesson or mini exam when active DOES pulse
+        const activeLessonNode = RoadmapNode(
+          id: 'n_reading_active',
+          roadmapId: 'rm1',
+          title: 'درس تئوری',
+          type: RoadmapNodeType.readingLesson,
+          order: 6,
+          positionX: 0,
+          positionY: 0,
+        );
 
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: RoadmapNodeButton(
-              node: activeLessonNode,
-              status: NodeProgressStatus.available,
-              isCurrentTarget: true,
-              onTap: () {},
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: RoadmapNodeButton(
+                node: activeLessonNode,
+                status: NodeProgressStatus.available,
+                isCurrentTarget: true,
+                onTap: () {},
+              ),
             ),
           ),
-        ),
-      );
+        );
 
-      expect(
-        find.descendant(
-          of: find.byType(RoadmapNodeButton),
-          matching: find.byType(ScaleTransition),
-        ),
-        findsOneWidget,
-      );
-    });
+        expect(
+          find.descendant(
+            of: find.byType(RoadmapNodeButton),
+            matching: find.byType(ScaleTransition),
+          ),
+          findsOneWidget,
+        );
+      },
+    );
 
-    testWidgets('Renders completed node with checked button and no corner badge', (
-      tester,
-    ) async {
-      const node = RoadmapNode(
-        id: 'n_completed',
-        roadmapId: 'rm1',
-        title: 'درس کامل شده',
-        type: RoadmapNodeType.videoLesson,
-        order: 1,
-        positionX: 0,
-        positionY: 0,
-      );
+    testWidgets(
+      'Renders completed node with checked button and no corner badge',
+      (tester) async {
+        const node = RoadmapNode(
+          id: 'n_completed',
+          roadmapId: 'rm1',
+          title: 'درس کامل شده',
+          type: RoadmapNodeType.videoLesson,
+          order: 1,
+          positionX: 0,
+          positionY: 0,
+        );
 
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: RoadmapNodeButton(
-              node: node,
-              status: NodeProgressStatus.completed,
-              stars: 3,
-              onTap: () {},
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: RoadmapNodeButton(
+                node: node,
+                status: NodeProgressStatus.completed,
+                stars: 3,
+                onTap: () {},
+              ),
             ),
           ),
-        ),
-      );
+        );
 
-      // Verify it renders the checked fallback button graphic
-      final imageFinder = find.byType(Image);
-      expect(imageFinder, findsOneWidget);
-      final imageWidget = tester.widget<Image>(imageFinder);
-      final assetImage = imageWidget.image as AssetImage;
-      expect(assetImage.assetName, equals('assets/world/buttons/checked.png'));
+        // Verify it renders the checked fallback button graphic
+        final imageFinder = find.byType(Image);
+        expect(imageFinder, findsOneWidget);
+        final imageWidget = tester.widget<Image>(imageFinder);
+        final assetImage = imageWidget.image as AssetImage;
+        expect(
+          assetImage.assetName,
+          equals('assets/world/buttons/checked.png'),
+        );
 
-      // Verify no corner badge icon exists
-      expect(find.byIcon(Icons.check_rounded), findsNothing);
+        // Verify no corner badge icon exists
+        expect(find.byIcon(Icons.check_rounded), findsNothing);
 
-      // Verify no star rating icons exist under the button
-      expect(find.byIcon(Icons.star_rounded), findsNothing);
-    });
+        // Verify no star rating icons exist under the button
+        expect(find.byIcon(Icons.star_rounded), findsNothing);
+      },
+    );
 
-    testWidgets('Renders completed boss battle node distinct from regular lesson node', (
-      tester,
-    ) async {
-      const bossNode = RoadmapNode(
-        id: 'n_boss_completed',
-        roadmapId: 'rm1',
-        title: 'غول نهایی',
-        type: RoadmapNodeType.bossBattle,
-        order: 10,
-        positionX: 0,
-        positionY: 0,
-      );
+    testWidgets(
+      'Renders completed boss battle node distinct from regular lesson node',
+      (tester) async {
+        const bossNode = RoadmapNode(
+          id: 'n_boss_completed',
+          roadmapId: 'rm1',
+          title: 'غول نهایی',
+          type: RoadmapNodeType.bossBattle,
+          order: 10,
+          positionX: 0,
+          positionY: 0,
+        );
 
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: RoadmapNodeButton(
-              node: bossNode,
-              status: NodeProgressStatus.completed,
-              onTap: () {},
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: RoadmapNodeButton(
+                node: bossNode,
+                status: NodeProgressStatus.completed,
+                onTap: () {},
+              ),
             ),
           ),
-        ),
-      );
+        );
 
-      // Verify it renders the boss battle completed graphic
-      final imageFinder = find.byType(Image);
-      expect(imageFinder, findsOneWidget);
-      final imageWidget = tester.widget<Image>(imageFinder);
-      final assetImage = imageWidget.image as AssetImage;
-      expect(
-        assetImage.assetName,
-        equals('assets/world/buttons/boss-battle-completed.png'),
-      );
-      // Verify size is 86.0 (boss medal scale), distinct from regular lesson (68.0)
-      expect(imageWidget.width, equals(86.0));
-      expect(imageWidget.height, equals(86.0));
+        // Verify it renders the boss battle completed graphic
+        final imageFinder = find.byType(Image);
+        expect(imageFinder, findsOneWidget);
+        final imageWidget = tester.widget<Image>(imageFinder);
+        final assetImage = imageWidget.image as AssetImage;
+        expect(
+          assetImage.assetName,
+          equals('assets/world/buttons/boss-battle-completed.png'),
+        );
+        // Verify size is 86.0 (boss medal scale), distinct from regular lesson (68.0)
+        expect(imageWidget.width, equals(86.0));
+        expect(imageWidget.height, equals(86.0));
 
-      // Verify no corner badge icon exists
-      expect(find.byIcon(Icons.check_rounded), findsNothing);
-    });
+        // Verify no corner badge icon exists
+        expect(find.byIcon(Icons.check_rounded), findsNothing);
+      },
+    );
   });
 }

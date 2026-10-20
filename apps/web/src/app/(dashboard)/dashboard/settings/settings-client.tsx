@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useSession } from "next-auth/react";
 import { CheckCircle, AlertCircle, Camera, Loader2 } from "lucide-react";
 import Image from "next/image";
 import { apiFetch } from "@/lib/api-client";
@@ -15,6 +17,9 @@ interface InitialProfile {
 }
 
 export default function SettingsClient({ initialData }: { initialData: InitialProfile }) {
+  const router = useRouter();
+  const { update: updateSession } = useSession();
+
   const [profileForm, setProfileForm] = useState({
     name: initialData.name,
     mobile: initialData.mobile,
@@ -53,8 +58,12 @@ export default function SettingsClient({ initialData }: { initialData: InitialPr
       setProfileSuccess(true);
       toast.success("اطلاعات کاربری با موفقیت بروزرسانی شد");
       
-      // Refresh the layout so that new name/mobile shows up in header/sidebar instantly
-      window.location.reload();
+      // Update NextAuth session and refresh server component tree smoothly without page reload
+      await updateSession?.({
+        name: data.user?.name,
+        avatar: data.user?.avatar,
+      });
+      router.refresh();
     } catch (err: any) {
       console.error("Error updating profile:", err);
       setProfileError(err.message || "خطا در بروزرسانی اطلاعات کاربری");

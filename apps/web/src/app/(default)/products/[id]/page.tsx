@@ -7,10 +7,70 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Metadata } from "next";
 import sanitizeHtml from "sanitize-html";
 import { AddToCartButton } from "@/components/add-to-cart-button";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  const decodedId = decodeURIComponent(id).trim();
+
+  const product = await db.product.findFirst({
+    where: {
+      OR: [
+        { id: decodedId },
+        { slug: decodedId },
+      ],
+    },
+  });
+
+  if (!product) {
+    return {
+      title: "محصول آموزشی | مؤسسه آموزشی جهت",
+      description: "محصول آموزشی مؤسسه جهت",
+    };
+  }
+
+  const title = `${product.title} | مؤسسه آموزشی جهت`;
+  const description =
+    product.description?.slice(0, 160) ||
+    `مشاهده و تهیه محصول آموزشی ${product.title} در مؤسسه آموزشی جهت`;
+  const image = product.thumbnail || "/images/jahat-og.png";
+
+  return {
+    title,
+    description,
+    openGraph: {
+      title,
+      description,
+      images: [
+        {
+          url: image,
+          width: 1200,
+          height: 630,
+          alt: product.title,
+        },
+      ],
+      type: "website",
+      locale: "fa_IR",
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+      images: [image],
+    },
+    alternates: {
+      canonical: `/products/${product.slug || product.id}`,
+    },
+  };
+}
 
 // Type config
 const TYPE_CONFIG: Record<string, { label: string; icon: any; color: string; bg: string; border: string }> = {

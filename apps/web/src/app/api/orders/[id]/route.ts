@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { auth } from "@/lib/auth";
+import { hasPermission } from "@/lib/permissions";
 
 export async function GET(
   request: NextRequest,
@@ -12,6 +13,10 @@ export async function GET(
     
     const session = await auth();
     const userId = session?.user?.id;
+
+    if (!userId) {
+      return NextResponse.json({ error: "احراز هویت الزامی است" }, { status: 401 });
+    }
 
     const order = await db.order.findUnique({
       where: { id },
@@ -25,14 +30,19 @@ export async function GET(
     });
 
     if (!order) {
-      return NextResponse.json({ error: "Order not found" }, { status: 404 });
+      return NextResponse.json({ error: "سفارش یافت نشد" }, { status: 404 });
     }
 
-    // Security check: Only the buyer or an admin can access this order detail
-    const isAdmin = session?.user?.role === "admin" || session?.user?.role === "ADMIN";
+    // Security check: Only the buyer or an admin with orders.read / transactions.access can access this order detail
+    const userRole = (session?.user as any)?.role?.toUpperCase() || "";
+    const isOwner = order.userId === userId;
+    const canReadOrder =
+      userRole === "ADMIN" ||
+      (await hasPermission(userRole, "orders.read")) ||
+      (await hasPermission(userRole, "transactions.access"));
     
-    if (userId && order.userId !== userId && !isAdmin) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (!isOwner && !canReadOrder) {
+      return NextResponse.json({ error: "دسترسی غیرمجاز به این سفارش" }, { status: 403 });
     }
 
     return NextResponse.json(order);
