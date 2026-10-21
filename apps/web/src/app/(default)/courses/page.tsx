@@ -1,6 +1,8 @@
+import { Suspense } from "react";
 import { db } from "@/lib/db";
 import { Metadata } from "next";
 import CoursesListNew from "@/components/courses/courses-list";
+import { CoursesListSkeleton } from "@/components/courses/courses-list-skeleton";
 
 export const revalidate = 300; // 5-minute ISR cache window to avoid unindexed table-wide aggregations
 
@@ -165,11 +167,13 @@ export default async function CoursesPage() {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
-      <CoursesListNew
-        initialItems={enrichedItems}
-        totalItems={enrichedItems.length}
-        categories={categories.map((category) => category.name)}
-      />
+      <Suspense fallback={<CoursesListSkeleton />}>
+        <CoursesListNew
+          initialItems={enrichedItems}
+          totalItems={enrichedItems.length}
+          categories={categories.map((category) => category.name)}
+        />
+      </Suspense>
     </>
   );
 }
