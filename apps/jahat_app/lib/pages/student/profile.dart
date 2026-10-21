@@ -108,7 +108,7 @@ class _StudentProfilePageState extends ConsumerState<StudentProfilePage>
 
     if (userState.isLoading && userState.userData == null) {
       return Template(
-        pageTitle: "صفحه شخصی",
+        pageTitle: 'صفحه شخصی',
         showBackButton: true,
         child: Scaffold(
           backgroundColor: colorScheme.surface,
@@ -119,7 +119,7 @@ class _StudentProfilePageState extends ConsumerState<StudentProfilePage>
 
     if (userState.error != null) {
       return Template(
-        pageTitle: "صفحه شخصی",
+        pageTitle: 'صفحه شخصی',
         showBackButton: true,
         child: Scaffold(
           backgroundColor: colorScheme.surface,
@@ -165,7 +165,7 @@ class _StudentProfilePageState extends ConsumerState<StudentProfilePage>
         : 'تعیین نشده';
 
     return Template(
-      pageTitle: "پروفایل",
+      pageTitle: 'پروفایل',
       showBackButton: true,
       showSettingsButton: true,
       backgroundColor: colorScheme.surface,

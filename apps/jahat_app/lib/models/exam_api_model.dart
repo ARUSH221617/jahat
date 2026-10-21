@@ -24,15 +24,15 @@ class ExamApiModel {
 
   factory ExamApiModel.fromJson(Map<String, dynamic> json) {
     return ExamApiModel(
-      id: json['id'] ?? 0,
-      courseId: json['courseId'] ?? 0,
-      title: json['title'] ?? '',
-      description: json['description'],
-      startTime: json['startTime'] ?? '',
-      endTime: json['endTime'] ?? '',
-      durationMinutes: json['durationMinutes'] ?? 0,
-      createdAt: json['createdAt'] ?? '',
-      updatedAt: json['updatedAt'] ?? '',
+      id: (json['id'] as num?)?.toInt() ?? 0,
+      courseId: (json['courseId'] as num?)?.toInt() ?? 0,
+      title: json['title']?.toString() ?? '',
+      description: json['description']?.toString(),
+      startTime: json['startTime']?.toString() ?? '',
+      endTime: json['endTime']?.toString() ?? '',
+      durationMinutes: (json['durationMinutes'] as num?)?.toInt() ?? 0,
+      createdAt: json['createdAt']?.toString() ?? '',
+      updatedAt: json['updatedAt']?.toString() ?? '',
     );
   }
 }

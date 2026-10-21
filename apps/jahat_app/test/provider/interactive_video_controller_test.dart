@@ -94,7 +94,7 @@ void main() {
         );
 
         final notifier = container.read(interactiveVideoProvider.notifier);
-        notifier.initLesson(
+        await notifier.initLesson(
           lessonId: 'lesson_102',
           videoUrl: '',
           initialQuizzes: [quiz],

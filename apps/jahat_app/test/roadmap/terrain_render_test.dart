@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jahat/config/theme/mood_presets.dart';
 import 'package:jahat/models/roadmap/roadmap_node_model.dart';
 import 'package:jahat/models/world/biome.dart';
+import 'package:jahat/services/world/terrain_cache.dart';
 import 'package:jahat/widgets/roadmap/world_map_canvas.dart';
 import 'package:jahat/widgets/roadmap/world_map_painter.dart';
 
@@ -189,6 +190,16 @@ void main() {
       await tester.pump();
       expect(find.byType(RepaintBoundary), findsWidgets);
       expect(find.byType(CustomPaint), findsWidgets);
+    });
+  });
+
+  group('TerrainCache LRU Memory Cap & Eviction Tests (§4 & §6)', () {
+    test('TerrainCache has maxBiomes cap of 3 and cleans up on dispose', () {
+      expect(TerrainCache.maxBiomes, equals(3));
+      TerrainCache.dispose();
+      for (final biome in Biome.values) {
+        expect(TerrainCache.get(biome), isNull);
+      }
     });
   });
 }

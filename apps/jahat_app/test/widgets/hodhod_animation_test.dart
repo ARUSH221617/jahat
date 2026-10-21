@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -11,8 +13,30 @@ import 'package:jahat/widgets/mascot/mascot_view.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  group('HodhodPose Tests', () {
-    test('contains all 9 canonical poses with metadata', () {
+  group('Hodhod Rive Binary Assets & Pose Metadata Tests', () {
+    test('hodhod.riv and hodhod_welcome.riv exist with valid RIVE v7 binary header', () {
+      for (final asset in [
+        HodhodPose.defaultRiveAsset,
+        HodhodPose.welcomeRiveAsset,
+      ]) {
+        final file = File(asset);
+        expect(
+          file.existsSync(),
+          isTrue,
+          reason: 'Rive file $asset must exist',
+        );
+        final bytes = file.readAsBytesSync();
+        expect(bytes.length, greaterThan(10000));
+        // "RIVE" magic bytes: 0x52, 0x49, 0x56, 0x45, major version 7
+        expect(bytes[0], equals(0x52));
+        expect(bytes[1], equals(0x49));
+        expect(bytes[2], equals(0x56));
+        expect(bytes[3], equals(0x45));
+        expect(bytes[4], equals(0x07));
+      }
+    });
+
+    test('contains all 9 canonical poses with Rive state machine inputs and aliases', () {
       expect(HodhodPose.values.length, 9);
       final ids = HodhodPose.values.map((p) => p.id).toSet();
       expect(
@@ -29,6 +53,25 @@ void main() {
           'neutral',
         ]),
       );
+
+      // Verify semantic aliases
+      expect(HodhodPose.idle, equals(HodhodPose.neutral));
+      expect(HodhodPose.happy, equals(HodhodPose.thumbsup));
+      expect(HodhodPose.celebrating, equals(HodhodPose.jump));
+      expect(HodhodPose.thinking, equals(HodhodPose.curious));
+      expect(HodhodPose.greeting, equals(HodhodPose.wave));
+
+      // Verify fromName lookup
+      expect(HodhodPose.fromName('idle'), equals(HodhodPose.neutral));
+      expect(HodhodPose.fromName('happy'), equals(HodhodPose.thumbsup));
+      expect(HodhodPose.fromName('thinking'), equals(HodhodPose.curious));
+      expect(HodhodPose.fromName('celebrating'), equals(HodhodPose.jump));
+
+      // Verify Rive input naming convention
+      expect(HodhodPose.wave.riveBoolInputName, equals('isWave'));
+      expect(HodhodPose.jump.riveBoolInputName, equals('isJump'));
+      expect(HodhodPose.thumbsup.riveBoolInputName, equals('isThumbsup'));
+      expect(HodhodPose.neutral.riveBoolInputName, equals('isNeutral'));
     });
 
     test('correctly maps MascotState to HodhodPose', () {

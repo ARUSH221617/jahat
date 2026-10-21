@@ -16,7 +16,9 @@ class UserDao extends BaseDao<User> {
 
   @override
   Map<String, dynamic> toMap(User entity) {
-    return entity.toMap();
+    final map = entity.toMap();
+    map.remove('password');
+    return map;
   }
 
   /// Retrieves a user from the database.

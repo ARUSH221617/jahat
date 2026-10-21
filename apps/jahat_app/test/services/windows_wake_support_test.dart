@@ -39,5 +39,39 @@ void main() {
         equals(MascotState.greeting),
       );
     });
+
+    test('wakeWordWindowsOverrideProvider explicitly disables background listening when simulated', () async {
+      final container = ProviderContainer(
+        overrides: [wakeWordWindowsOverrideProvider.overrideWithValue(true)],
+      );
+      addTearDown(container.dispose);
+
+      final notifier = container.read(wakeWordProvider.notifier);
+      expect(notifier.isWindows, isTrue);
+
+      await notifier.setEnabled(true);
+      final state = container.read(wakeWordProvider);
+      expect(state.isEnabled, isTrue);
+      expect(state.isListening, isFalse);
+    });
+
+    test('wakeWordTestModeProvider simulates listening mode without hardware access', () async {
+      final container = ProviderContainer(
+        overrides: [
+          wakeWordWindowsOverrideProvider.overrideWithValue(false),
+          wakeWordTestModeProvider.overrideWithValue(true),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final notifier = container.read(wakeWordProvider.notifier);
+      expect(notifier.isWindows, isFalse);
+      expect(notifier.isTestMode, isTrue);
+
+      await notifier.setEnabled(true);
+      final state = container.read(wakeWordProvider);
+      expect(state.isEnabled, isTrue);
+      expect(state.isListening, isTrue);
+    });
   });
 }

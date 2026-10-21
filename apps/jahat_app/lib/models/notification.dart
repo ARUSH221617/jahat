@@ -61,9 +61,9 @@ class Notification {
 
     return Notification(
       id: parsedId,
-      title: map['title'] ?? '',
+      title: map['title']?.toString() ?? '',
       message: message.toString(),
-      type: map['type'] ?? 'info',
+      type: map['type']?.toString() ?? 'info',
       isRead: isRead,
       createdAt: createdAt.toString(),
       updatedAt: updatedAt.toString(),

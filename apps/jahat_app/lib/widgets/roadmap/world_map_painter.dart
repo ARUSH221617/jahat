@@ -1,5 +1,6 @@
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:jahat/config/theme/app_colors.dart';
 import 'package:jahat/config/theme/jahat_mood.dart';
@@ -18,7 +19,6 @@ class WorldMapPainter extends CustomPainter {
   final bool isDark;
   final bool isRtl;
   final JahatMoodTheme? moodTheme;
-  final double pulseValue;
 
   // Hoisted reusable Paint objects per performance contract (§6)
   static final Paint _skyPaint = Paint();
@@ -46,7 +46,7 @@ class WorldMapPainter extends CustomPainter {
     this.isDark = false,
     this.isRtl = true,
     this.moodTheme,
-    this.pulseValue = 1.0,
+    double? pulseValue,
   });
 
   @override
@@ -238,8 +238,8 @@ class WorldMapPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant WorldMapPainter oldDelegate) {
-    return oldDelegate.nodePositions != nodePositions ||
-        oldDelegate.nodeStatuses != nodeStatuses ||
+    return !listEquals(oldDelegate.nodePositions, nodePositions) ||
+        !listEquals(oldDelegate.nodeStatuses, nodeStatuses) ||
         oldDelegate.biome != biome ||
         oldDelegate.previousBiome != previousBiome ||
         oldDelegate.transitionProgress != transitionProgress ||
@@ -247,7 +247,6 @@ class WorldMapPainter extends CustomPainter {
         oldDelegate.bgOffset != bgOffset ||
         oldDelegate.isDark != isDark ||
         oldDelegate.isRtl != isRtl ||
-        oldDelegate.moodTheme != moodTheme ||
-        oldDelegate.pulseValue != pulseValue;
+        oldDelegate.moodTheme != moodTheme;
   }
 }

@@ -112,7 +112,7 @@ class _VoiceRecorderWidgetState extends State<VoiceRecorderWidget> {
   Future<void> _stopRecording() async {
     try {
       final path = await _audioRecorder.stop();
-      _amplitudeSubscription?.cancel();
+      await _amplitudeSubscription?.cancel();
       if (!mounted) return;
 
       _timer?.cancel();
@@ -141,7 +141,7 @@ class _VoiceRecorderWidgetState extends State<VoiceRecorderWidget> {
   }
 
   Future<void> _cancelRecording() async {
-    _amplitudeSubscription?.cancel();
+    await _amplitudeSubscription?.cancel();
     _timer?.cancel();
     duration = Duration.zero;
     if (mounted) widget.onCancel();

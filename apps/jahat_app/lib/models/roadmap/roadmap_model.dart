@@ -36,11 +36,13 @@ class RoadmapDetail {
     return RoadmapDetail(
       id: json['id']?.toString() ?? '',
       courseId: json['courseId']?.toString() ?? '',
-      title: json['title'] ?? '',
-      description: json['description'],
-      isPublished: json['isPublished'] ?? false,
+      title: json['title']?.toString() ?? '',
+      description: json['description']?.toString(),
+      isPublished: json['isPublished'] is bool
+          ? json['isPublished'] as bool
+          : false,
       canvasConfig: json['canvasConfig'] is Map<String, dynamic>
-          ? json['canvasConfig']
+          ? json['canvasConfig'] as Map<String, dynamic>
           : null,
       nodes: nodes,
     );
@@ -128,7 +130,7 @@ class UserRoadmapProgress {
     final rawProgress = json['nodesProgress'] as List<dynamic>? ?? [];
     return UserRoadmapProgress(
       roadmapId: json['roadmapId']?.toString() ?? '',
-      status: json['status'] ?? 'IN_PROGRESS',
+      status: json['status']?.toString() ?? 'IN_PROGRESS',
       currentOrder: (json['currentOrder'] is num)
           ? (json['currentOrder'] as num).toInt()
           : 1,

@@ -335,12 +335,14 @@ class ExamReportDetail {
     final rawSkills = json['skillMasteries'] as List<dynamic>? ?? [];
     final rawFeedbacks = json['questionFeedbacks'] as List<dynamic>? ?? [];
 
-    final studentScore = (json['studentScore'] is num)
-        ? (json['studentScore'] as num).toDouble()
-        : 0.0;
-    final maxScore = (json['maxScore'] is num)
-        ? (json['maxScore'] as num).toDouble()
-        : 100.0;
+    final rawStudentScore = json['studentScore'] ?? json['totalScore'];
+    final studentScore = (rawStudentScore is num)
+        ? rawStudentScore.toDouble()
+        : double.tryParse(rawStudentScore?.toString() ?? '') ?? 0.0;
+    final rawMaxScore = json['maxScore'];
+    final maxScore = (rawMaxScore is num)
+        ? rawMaxScore.toDouble()
+        : double.tryParse(rawMaxScore?.toString() ?? '') ?? 100.0;
     final percentage = (json['percentage'] is num)
         ? (json['percentage'] as num).toDouble()
         : (maxScore > 0 ? (studentScore / maxScore) * 100.0 : 0.0);
@@ -349,14 +351,18 @@ class ExamReportDetail {
         : percentage.clamp(1.0, 99.0);
 
     return ExamReportDetail(
-      submissionId: json['submissionId']?.toString() ?? '',
+      submissionId:
+          json['submissionId']?.toString() ?? json['id']?.toString() ?? '',
       examId: json['examId']?.toString() ?? '',
       examTitle: json['examTitle']?.toString() ?? '',
       studentScore: studentScore,
       maxScore: maxScore,
       percentage: percentage,
       percentileRank: percentile,
-      passed: json['passed'] == true || percentage >= 60.0,
+      passed:
+          json['passed'] == true ||
+          json['isPassed'] == true ||
+          percentage >= 60.0,
       xpEarned: (json['xpEarned'] is num)
           ? (json['xpEarned'] as num).toInt()
           : 100,
@@ -372,7 +378,7 @@ class ExamReportDetail {
           )
           .toList(),
       remedialLessonId: json['remedialLessonId']?.toString(),
-      summary: json['summary']?.toString(),
+      summary: json['summary']?.toString() ?? json['feedback']?.toString(),
     );
   }
 
@@ -513,21 +519,22 @@ class ExamQuestion {
     return ExamQuestion(
       id: json['id']?.toString() ?? '',
       examId: json['examId']?.toString() ?? '',
-      questionText: json['questionText'] ?? '',
-      mediaUrl: json['mediaUrl'],
+      questionText: json['questionText']?.toString() ?? '',
+      mediaUrl: json['mediaUrl']?.toString(),
       type: QuestionType.fromString(json['type']?.toString()),
       submissionType: SubmissionType.fromString(
         json['submissionType']?.toString(),
       ),
       options: parsedOptions,
-      correctAnswer: json['correctAnswer'],
+      correctAnswer: json['correctAnswer']?.toString(),
       score: (json['score'] is num) ? (json['score'] as num).toDouble() : 1.0,
       damagePoints: (json['damagePoints'] is num)
           ? (json['damagePoints'] as num).toInt()
           : 25,
       order: (json['order'] is num) ? (json['order'] as num).toInt() : 1,
       skillTag: json['skillTag']?.toString() ?? 'عمومی',
-      explanation: json['explanation']?.toString(),
+      explanation:
+          json['explanation']?.toString() ?? json['rubric']?.toString(),
     );
   }
 
@@ -564,6 +571,9 @@ class ExamDetail {
   final double passScore;
   final int xpReward;
   final List<ExamQuestion> questions;
+
+  /// Duration in seconds.
+  int? get durationSeconds => durationMin > 0 ? durationMin * 60 : null;
 
   const ExamDetail({
     required this.id,
@@ -615,25 +625,36 @@ class ExamDetail {
             .toList()
           ..sort((a, b) => a.order.compareTo(b.order));
 
+    final rawDuration = json['durationMin'] ?? json['durationMinutes'];
+    final durationMin = (rawDuration is num)
+        ? rawDuration.toInt()
+        : int.tryParse(rawDuration?.toString() ?? '') ?? 30;
+    final rawPass = json['passScore'];
+    final passScore = (rawPass is num)
+        ? rawPass.toDouble()
+        : double.tryParse(rawPass?.toString() ?? '') ?? 60.0;
+    final rawXp = json['xpReward'];
+    final xpReward = (rawXp is num)
+        ? rawXp.toInt()
+        : int.tryParse(rawXp?.toString() ?? '') ?? 100;
+
     return ExamDetail(
       id: json['id']?.toString() ?? '',
       courseId: json['courseId']?.toString() ?? '',
-      title: json['title'] ?? '',
-      description: json['description'],
+      title: json['title']?.toString() ?? '',
+      description: json['description']?.toString(),
       type: ExamType.fromString(json['type']?.toString()),
-      difficulty: ExamDifficulty.fromString(json['difficulty']?.toString()),
-      bossType: json['bossType'] != null
-          ? PredefinedBossType.fromString(json['bossType'].toString())
+      difficulty: ExamDifficulty.fromString(
+        (json['difficulty'] ?? json['assignedDiff'])?.toString(),
+      ),
+      bossType: (json['bossType'] ?? json['assignedBoss']) != null
+          ? PredefinedBossType.fromString(
+              (json['bossType'] ?? json['assignedBoss']).toString(),
+            )
           : null,
-      durationMin: (json['durationMin'] is num)
-          ? (json['durationMin'] as num).toInt()
-          : 30,
-      passScore: (json['passScore'] is num)
-          ? (json['passScore'] as num).toDouble()
-          : 60.0,
-      xpReward: (json['xpReward'] is num)
-          ? (json['xpReward'] as num).toInt()
-          : 100,
+      durationMin: durationMin,
+      passScore: passScore,
+      xpReward: xpReward,
       questions: questions,
     );
   }

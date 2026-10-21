@@ -1,3 +1,5 @@
+import 'dart:async' show unawaited;
+
 import 'package:jahat/models/notification.dart';
 import 'package:jahat/models/user_activity.dart';
 import 'package:jahat/models/user_grade.dart';
@@ -47,7 +49,9 @@ class DashboardProvider extends Notifier<DashboardState> {
       );
     } catch (e, stack) {
       state = state.copyWith(error: e.toString());
-      AppLogger.reportError('[DashboardProvider] Error fetching data', stack);
+      unawaited(
+        AppLogger.reportError('[DashboardProvider] Error fetching data', stack),
+      );
     } finally {
       state = state.copyWith(isLoading: false);
     }
@@ -67,7 +71,7 @@ class DashboardProvider extends Notifier<DashboardState> {
     try {
       final data = await _apiService.getNotifications();
       return data
-          .whereType<Map>()
+          .whereType<Map<dynamic, dynamic>>()
           .map((json) => Notification.fromJson(Map<String, dynamic>.from(json)))
           .toList();
     } catch (e) {
@@ -80,7 +84,7 @@ class DashboardProvider extends Notifier<DashboardState> {
     try {
       final data = await _apiService.getUserProgress();
       return data
-          .whereType<Map>()
+          .whereType<Map<dynamic, dynamic>>()
           .map((json) => UserProgress.fromJson(Map<String, dynamic>.from(json)))
           .toList();
     } catch (e) {
@@ -93,7 +97,7 @@ class DashboardProvider extends Notifier<DashboardState> {
     try {
       final data = await _apiService.getUserGrades();
       return data
-          .whereType<Map>()
+          .whereType<Map<dynamic, dynamic>>()
           .map((json) => UserGrade.fromJson(Map<String, dynamic>.from(json)))
           .toList();
     } catch (e) {
@@ -106,7 +110,7 @@ class DashboardProvider extends Notifier<DashboardState> {
     try {
       final data = await _apiService.getUserActivity();
       return data
-          .whereType<Map>()
+          .whereType<Map<dynamic, dynamic>>()
           .map((json) => UserActivity.fromJson(Map<String, dynamic>.from(json)))
           .toList();
     } catch (e) {

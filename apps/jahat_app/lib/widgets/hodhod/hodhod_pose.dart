@@ -1,6 +1,7 @@
 import 'package:jahat/services/mascot/mascot_priority.dart';
 
-/// All 9 canonical animation poses for the Hodhod mascot (§2 in docs/hodhod-animations.md).
+/// All 9 canonical animation poses for the Hodhod mascot (§2 in docs/hodhod-animations.md),
+/// backed by the unified Rive character state machine (`assets/images/hodhod.riv`).
 enum HodhodPose {
   wave(
     id: 'wave',
@@ -79,6 +80,19 @@ enum HodhodPose {
     isReverseLoop: true,
   );
 
+  /// Semantic aliases for common mascot states.
+  static const HodhodPose idle = HodhodPose.neutral;
+  static const HodhodPose happy = HodhodPose.thumbsup;
+  static const HodhodPose celebrating = HodhodPose.jump;
+  static const HodhodPose thinking = HodhodPose.curious;
+  static const HodhodPose greeting = HodhodPose.wave;
+
+  /// Canonical Rive asset & state machine identifiers.
+  static const String defaultRiveAsset = 'assets/images/hodhod.riv';
+  static const String welcomeRiveAsset = 'assets/images/hodhod_welcome.riv';
+  static const String defaultArtboard = 'HodhodArtboard';
+  static const String defaultStateMachine = 'HodhodStateMachine';
+
   final String id;
   final String emoji;
   final String label;
@@ -96,6 +110,44 @@ enum HodhodPose {
   });
 
   Duration get duration => Duration(milliseconds: durationMs);
+
+  /// Name of the timeline animation inside `hodhod.riv`.
+  String get riveAnimationName => id;
+
+  /// Boolean input name in `HodhodStateMachine` (e.g., `isWave`, `isJump`).
+  String get riveBoolInputName => 'is${id[0].toUpperCase()}${id.substring(1)}';
+
+  /// Trigger input name in `HodhodStateMachine` (e.g., `wave`, `jump`).
+  String get riveTriggerInputName => id;
+
+  /// Corresponding standalone SVG asset path in `assets/images/`.
+  String get svgAsset => switch (this) {
+    HodhodPose.wave || HodhodPose.talk => 'assets/images/hodhod-waving.svg',
+    HodhodPose.jump ||
+    HodhodPose.crest => 'assets/images/hodhod-celebrating.svg',
+    HodhodPose.curious => 'assets/images/hodhod-thinking.svg',
+    HodhodPose.reading => 'assets/images/hodhod-reading.svg',
+    HodhodPose.point => 'assets/images/hodhod-pointing.svg',
+    HodhodPose.thumbsup => 'assets/images/hodhod-thumbsup.svg',
+    HodhodPose.neutral => 'assets/images/hodhod.svg',
+  };
+
+  /// Resolves a pose by id or semantic alias (`idle`, `happy`, `thinking`, `celebrating`, etc.).
+  static HodhodPose fromName(String name) {
+    final normalized = name.trim().toLowerCase();
+    return switch (normalized) {
+      'idle' || 'neutral' || 'calm' => HodhodPose.neutral,
+      'happy' || 'thumbsup' || 'approve' => HodhodPose.thumbsup,
+      'celebrating' || 'jump' || 'excited' || 'victory' => HodhodPose.jump,
+      'thinking' || 'curious' || 'question' => HodhodPose.curious,
+      'greeting' || 'wave' || 'welcome' => HodhodPose.wave,
+      'talk' || 'speaking' || 'teaching' => HodhodPose.talk,
+      'reading' || 'study' || 'studying' => HodhodPose.reading,
+      'point' || 'pointing' || 'guide' => HodhodPose.point,
+      'crest' || 'tickle' || 'surprised' || 'worried' => HodhodPose.crest,
+      _ => HodhodPose.wave,
+    };
+  }
 
   /// Maps canonical [MascotState] to the corresponding [HodhodPose].
   static HodhodPose fromMascotState(MascotState state) {

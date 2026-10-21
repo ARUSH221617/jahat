@@ -18,6 +18,7 @@ import 'package:jahat/provider/interactive_video_provider.dart';
 import 'package:jahat/provider/offline_media_provider.dart';
 import 'package:jahat/provider/user_provider.dart';
 import 'package:jahat/services/api.dart';
+import 'package:jahat/services/auth_service.dart';
 import 'package:jahat/services/database_service.dart';
 import 'package:jahat/services/media/local_media_server.dart';
 import 'package:jahat/utils/bidi.dart';
@@ -25,6 +26,9 @@ import 'package:jahat/widgets/atoms/jahat_skeleton.dart';
 import 'package:jahat/widgets/mood/mood_scope.dart';
 import 'package:jahat/widgets/player/floating_video_watermark.dart';
 import 'package:jahat/widgets/roadmap/roadmap_pet_agent.dart';
+import 'package:jahat/pages/player/widgets/video_chapter_scrubber.dart';
+import 'package:jahat/pages/player/widgets/video_comments_sheet.dart';
+import 'package:jahat/pages/player/widgets/video_quiz_modal.dart';
 import 'package:video_player/video_player.dart';
 import 'package:video_player_win/video_player_win.dart';
 
@@ -152,7 +156,7 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
           ];
           _selectedQuality = _availableQualities.first;
 
-          ref
+          await ref
               .read(interactiveVideoProvider.notifier)
               .initLesson(
                 lessonId: widget.lessonId,
@@ -188,9 +192,9 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
       final resolvedUrl = ApiEndpoints.resolveUrl(targetUrl);
       _availableQualities = [VideoQuality.auto(resolvedUrl)];
       _selectedQuality = _availableQualities.first;
-      _fetchAndPopulateQualities(resolvedUrl);
+      unawaited(_fetchAndPopulateQualities(resolvedUrl));
 
-      ref
+      await ref
           .read(interactiveVideoProvider.notifier)
           .initLesson(
             lessonId: widget.lessonId,
@@ -226,7 +230,12 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
 
       _availableQualities = [VideoQuality.auto(streamUrl)];
       _selectedQuality = _availableQualities.first;
-      _fetchAndPopulateQualities(streamUrl, knownResolutions: knownResolutions);
+      unawaited(
+        _fetchAndPopulateQualities(
+          streamUrl,
+          knownResolutions: knownResolutions,
+        ),
+      );
 
       final title = streamData['title'] as String?;
       if (title != null && title.isNotEmpty) {
@@ -260,7 +269,7 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
             .toList();
       }
 
-      ref
+      await ref
           .read(interactiveVideoProvider.notifier)
           .initLesson(
             lessonId: widget.lessonId,
@@ -396,12 +405,38 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
         final file = isExplicitFile ? File.fromUri(uri) : File(url);
         controller = VideoPlayerController.file(file);
       } else {
-        controller = VideoPlayerController.networkUrl(uri ?? Uri.parse(url));
+        final token = await AuthService.getToken();
+        final headers = <String, String>{
+          if (token != null && token.isNotEmpty)
+            'Authorization': 'Bearer $token',
+        };
+
+        Uri finalUri = uri ?? Uri.parse(url);
+        if (token != null &&
+            token.isNotEmpty &&
+            !finalUri.queryParameters.containsKey('token')) {
+          final query = Map<String, String>.from(finalUri.queryParameters);
+          query['token'] = token;
+          finalUri = finalUri.replace(queryParameters: query);
+        }
+
+        // On Windows Desktop, passing non-empty httpHeaders triggers MyHttpByteStream which
+        // bypasses Media Foundation's native HLS multi-stream handler and hardcodes
+        // WinHTTP configurations. Because the token is already attached to queryParameters,
+        // we pass empty headers on Windows to let Media Foundation stream natively.
+        final passHeaders = (!kIsWeb && Platform.isWindows)
+            ? const <String, String>{}
+            : headers;
+
+        controller = VideoPlayerController.networkUrl(
+          finalUri,
+          httpHeaders: passHeaders,
+        );
       }
 
       await controller.initialize();
       if (!mounted) {
-        controller.dispose();
+        unawaited(controller.dispose());
         return;
       }
       _videoController = controller;
@@ -411,8 +446,8 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
       if (targetSeek != null && targetSeek > 0) {
         await _videoController!.seekTo(Duration(seconds: targetSeek));
       }
-      _videoController!.setPlaybackSpeed(_playbackSpeed);
-      _videoController!.play();
+      await _videoController!.setPlaybackSpeed(_playbackSpeed);
+      await _videoController!.play();
       _playbackTimer?.cancel();
       if (mounted) {
         setState(() {
@@ -1140,24 +1175,38 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
             Positioned.fill(
               child: Container(
                 color: Colors.black54,
-                child: const Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      CircularProgressIndicator(
-                        color: JahatColors.primary,
-                        strokeWidth: 3,
-                      ),
-                      SizedBox(height: 12),
-                      Text(
-                        'در حال تغییر کیفیت ویدیو...',
-                        style: TextStyle(
-                          fontFamily: 'IRANSans',
-                          color: Colors.white,
-                          fontSize: 13,
+                child: Center(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 12,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.black87,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: JahatColors.primary,
+                          ),
                         ),
-                      ),
-                    ],
+                        SizedBox(width: 12),
+                        Text(
+                          'در حال تغییر کیفیت ویدیو...',
+                          style: TextStyle(
+                            fontFamily: 'IRANSans',
+                            color: Colors.white,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -1202,81 +1251,12 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
     List<VideoChapter> chapters,
     VideoChapter? currentChapter,
   ) {
-    if (chapters.isEmpty) return const SizedBox.shrink();
-
-    return Container(
-      height: 48,
-      color: const Color(0xFF1E293B),
-      child: ListView.separated(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        scrollDirection: Axis.horizontal,
-        itemCount: chapters.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 8),
-        itemBuilder: (context, index) {
-          final chapter = chapters[index];
-          final isCurrent =
-              currentChapter?.id == chapter.id ||
-              (_currentSeconds >= chapter.startSeconds &&
-                  _currentSeconds <= chapter.endSeconds);
-          final isCompleted = _currentSeconds > chapter.endSeconds;
-
-          return InkWell(
-            borderRadius: BorderRadius.circular(JahatColors.radiusPill),
-            onTap: () => _jumpToChapter(chapter),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-              decoration: BoxDecoration(
-                color: isCurrent
-                    ? JahatColors.primary
-                    : (isCompleted
-                          ? JahatColors.primary.withValues(alpha: 0.2)
-                          : Colors.white10),
-                borderRadius: BorderRadius.circular(JahatColors.radiusPill),
-                border: Border.all(
-                  color: isCurrent ? JahatColors.accent : Colors.transparent,
-                  width: 1.2,
-                ),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    isCompleted
-                        ? Icons.check_circle_rounded
-                        : (isCurrent
-                              ? Icons.play_arrow_rounded
-                              : Icons.circle_outlined),
-                    size: 14,
-                    color: isCurrent ? Colors.white : Colors.white70,
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    chapter.title,
-                    style: TextStyle(
-                      fontFamily: 'IRANSans',
-                      fontSize: 12,
-                      fontWeight: isCurrent ? FontWeight.bold : FontWeight.w500,
-                      color: isCurrent ? Colors.white : Colors.white70,
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Directionality(
-                    textDirection: TextDirection.ltr,
-                    child: Text(
-                      _formatTime(chapter.startSeconds),
-                      style: TextStyle(
-                        fontFamily: 'IRANSans',
-                        fontSize: 10,
-                        color: isCurrent ? Colors.white70 : Colors.white38,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
+    return VideoChapterScrubber(
+      chapters: chapters,
+      currentChapter: currentChapter,
+      currentSeconds: _currentSeconds,
+      onChapterTap: _jumpToChapter,
+      formatTime: _formatTime,
     );
   }
 
@@ -1453,708 +1433,61 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
   }
 
   Widget _buildChaptersList(List<VideoChapter> chapters, bool isDark) {
-    if (chapters.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                Icons.video_library_outlined,
-                size: 48,
-                color: isDark ? Colors.white38 : Colors.black38,
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'سرفصلی برای این ویدیو ثبت نشده است.',
-                style: TextStyle(
-                  fontFamily: 'IRANSans',
-                  fontSize: 13,
-                  color: isDark
-                      ? JahatColors.mutedForegroundDark
-                      : JahatColors.mutedForeground,
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    return ListView.separated(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      itemCount: chapters.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 8),
-      itemBuilder: (context, index) {
-        final chapter = chapters[index];
-        final isActive =
-            _currentSeconds >= chapter.startSeconds &&
-            _currentSeconds <= chapter.endSeconds;
-
-        return Material(
-          color: Colors.transparent,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(JahatColors.radiusMd),
-            onTap: () => _jumpToChapter(chapter),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              decoration: BoxDecoration(
-                color: isActive
-                    ? JahatColors.primary.withValues(alpha: 0.1)
-                    : (isDark ? JahatColors.cardDark : JahatColors.card),
-                borderRadius: BorderRadius.circular(JahatColors.radiusMd),
-                border: Border.all(
-                  color: isActive
-                      ? JahatColors.primary
-                      : (isDark ? JahatColors.borderDark : JahatColors.border),
-                  width: isActive ? 1.5 : 1.0,
-                ),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    width: 32,
-                    height: 32,
-                    decoration: BoxDecoration(
-                      color: isActive
-                          ? JahatColors.primary
-                          : (isDark ? Colors.white10 : Colors.black12),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Center(
-                      child: Text(
-                        '${index + 1}',
-                        style: TextStyle(
-                          fontFamily: 'IRANSans',
-                          fontSize: 13,
-                          fontWeight: FontWeight.bold,
-                          color: isActive ? Colors.white : null,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                chapter.title,
-                                style: TextStyle(
-                                  fontFamily: 'IRANSans',
-                                  fontSize: 14,
-                                  fontWeight: isActive
-                                      ? FontWeight.bold
-                                      : FontWeight.w500,
-                                  color: isActive ? JahatColors.primary : null,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            if (!chapter.allowSkip) ...[
-                              const SizedBox(width: 6),
-                              const Icon(
-                                Icons.lock_rounded,
-                                size: 14,
-                                color: JahatColors.accent,
-                              ),
-                            ],
-                          ],
-                        ),
-                        if (chapter.description != null) ...[
-                          const SizedBox(height: 2),
-                          Text(
-                            chapter.description!,
-                            style: TextStyle(
-                              fontFamily: 'IRANSans',
-                              fontSize: 12,
-                              color: isDark
-                                  ? JahatColors.mutedForegroundDark
-                                  : JahatColors.mutedForeground,
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                  Directionality(
-                    textDirection: TextDirection.ltr,
-                    child: Text(
-                      _formatTime(chapter.startSeconds),
-                      style: TextStyle(
-                        fontFamily: 'IRANSans',
-                        fontSize: 12,
-                        color: isActive
-                            ? JahatColors.primary
-                            : JahatColors.mutedForeground,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
+    return VideoChaptersListView(
+      chapters: chapters,
+      currentSeconds: _currentSeconds,
+      isDark: isDark,
+      onChapterTap: _jumpToChapter,
+      formatTime: _formatTime,
     );
   }
 
   Widget _buildQnATab(List<TimestampComment> comments, bool isDark) {
-    return Column(
-      children: [
-        // Question Action Banner (optimized for mobile screens without overflow)
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          color: JahatColors.primary.withValues(alpha: 0.05),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'پرسش‌های درس (${comments.length})',
-                style: const TextStyle(
-                  fontFamily: 'IRANSans',
-                  fontSize: 13,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  OutlinedButton.icon(
-                    onPressed: () =>
-                        _petAgentKey.currentState?.startVoiceChat(),
-                    icon: const Icon(Icons.pets_rounded, size: 15),
-                    label: const Text('جهت‌یار'),
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
-                      ),
-                      textStyle: const TextStyle(
-                        fontFamily: 'IRANSans',
-                        fontSize: 11,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  ElevatedButton.icon(
-                    onPressed: _showQuestionModal,
-                    icon: const Icon(Icons.add_comment_rounded, size: 15),
-                    label: const Text('ثبت پرسش'),
-                    style: ElevatedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      textStyle: const TextStyle(
-                        fontFamily: 'IRANSans',
-                        fontSize: 11,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-
-        // Comments list
-        Expanded(
-          child: comments.isEmpty
-              ? Center(
-                  child: Text(
-                    'هنوز پرسشی برای این درس ثبت نشده است.',
-                    style: TextStyle(
-                      fontFamily: 'IRANSans',
-                      fontSize: 13,
-                      color: isDark
-                          ? JahatColors.mutedForegroundDark
-                          : JahatColors.mutedForeground,
-                    ),
-                  ),
-                )
-              : ListView.separated(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 12,
-                  ),
-                  itemCount: comments.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 10),
-                  itemBuilder: (context, index) {
-                    final c = comments[index];
-                    return Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: isDark ? JahatColors.cardDark : JahatColors.card,
-                        borderRadius: BorderRadius.circular(
-                          JahatColors.radiusMd,
-                        ),
-                        border: Border.all(
-                          color: isDark
-                              ? JahatColors.borderDark
-                              : JahatColors.border,
-                        ),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                c.userName,
-                                style: const TextStyle(
-                                  fontFamily: 'IRANSans',
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              // Timestamp badge - tapping seeks video
-                              InkWell(
-                                borderRadius: BorderRadius.circular(
-                                  JahatColors.radiusSm,
-                                ),
-                                onTap: () {
-                                  _seekTo(c.timestampSeconds);
-                                  _resumePlayback();
-                                },
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 3,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: JahatColors.primary.withValues(
-                                      alpha: 0.12,
-                                    ),
-                                    borderRadius: BorderRadius.circular(
-                                      JahatColors.radiusSm,
-                                    ),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      const Icon(
-                                        Icons.play_circle_fill_rounded,
-                                        size: 13,
-                                        color: JahatColors.primary,
-                                      ),
-                                      const SizedBox(width: 4),
-                                      Directionality(
-                                        textDirection: TextDirection.ltr,
-                                        child: Text(
-                                          c.formattedTimestamp,
-                                          style: const TextStyle(
-                                            fontFamily: 'IRANSans',
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.bold,
-                                            color: JahatColors.primary,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            c.content,
-                            style: const TextStyle(
-                              fontFamily: 'IRANSans',
-                              fontSize: 13,
-                              height: 1.4,
-                            ),
-                          ),
-                          if (c.replyText != null) ...[
-                            const SizedBox(height: 8),
-                            Container(
-                              padding: const EdgeInsets.all(10),
-                              decoration: BoxDecoration(
-                                color: JahatColors.nodeCompleted.withValues(
-                                  alpha: 0.08,
-                                ),
-                                borderRadius: BorderRadius.circular(
-                                  JahatColors.radiusSm,
-                                ),
-                                border: Border.all(
-                                  color: JahatColors.nodeCompleted.withValues(
-                                    alpha: 0.3,
-                                  ),
-                                ),
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      const Icon(
-                                        Icons.verified_rounded,
-                                        size: 14,
-                                        color: JahatColors.nodeCompleted,
-                                      ),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        'پاسخ استاد${c.repliedByName != null ? ' (${c.repliedByName})' : ''}',
-                                        style: const TextStyle(
-                                          fontFamily: 'IRANSans',
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.bold,
-                                          color: JahatColors.nodeCompleted,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    c.replyText!,
-                                    style: const TextStyle(
-                                      fontFamily: 'IRANSans',
-                                      fontSize: 12,
-                                      height: 1.4,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    );
-                  },
-                ),
-        ),
-      ],
+    return VideoCommentsTab(
+      comments: comments,
+      isDark: isDark,
+      onAskQuestion: _showQuestionModal,
+      onOpenPetAgent: () => _petAgentKey.currentState?.startVoiceChat(),
+      onJumpToTimestamp: (sec) {
+        _seekTo(sec);
+        _resumePlayback();
+      },
+      formatTime: _formatTime,
     );
   }
 
   void _showQuizModal(InVideoQuiz quiz) {
     _isQuizModalShowing = true;
-
-    showModalBottomSheet(
+    showVideoQuizModal(
       context: context,
-      isDismissible: false,
-      enableDrag: false,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (context) {
-        int? selectedOption;
-        bool? isCorrectResult;
-        int awardedXp = 0;
-
-        return StatefulBuilder(
-          builder: (context, setModalState) {
-            return Padding(
-              padding: const EdgeInsets.all(24.0),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Row(
-                        children: const [
-                          Icon(
-                            Icons.bolt_rounded,
-                            color: JahatColors.accent,
-                            size: 24,
-                          ),
-                          SizedBox(width: 6),
-                          Text(
-                            'آزمونک تمرکز داخل ویدیو',
-                            style: TextStyle(
-                              fontFamily: 'IRANYekan',
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ],
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: JahatColors.accent.withValues(alpha: 0.2),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Text(
-                          '+${quiz.xpReward} XP',
-                          style: const TextStyle(
-                            fontFamily: 'IRANSans',
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                            color: JahatColors.accent,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    quiz.questionText,
-                    style: const TextStyle(
-                      fontFamily: 'IRANSans',
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      height: 1.4,
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-
-                  // Option tiles
-                  for (int i = 0; i < quiz.options.length; i++) ...[
-                    Material(
-                      color: Colors.transparent,
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(
-                          JahatColors.radiusMd,
-                        ),
-                        onTap: isCorrectResult != null
-                            ? null
-                            : () {
-                                HapticFeedback.mediumImpact();
-                                setModalState(() => selectedOption = i);
-                              },
-                        child: Container(
-                          margin: const EdgeInsets.only(bottom: 10),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 12,
-                          ),
-                          decoration: BoxDecoration(
-                            color: selectedOption == i
-                                ? JahatColors.primary.withValues(alpha: 0.1)
-                                : null,
-                            borderRadius: BorderRadius.circular(
-                              JahatColors.radiusMd,
-                            ),
-                            border: Border.all(
-                              color: selectedOption == i
-                                  ? JahatColors.primary
-                                  : JahatColors.border,
-                              width: 1.5,
-                            ),
-                          ),
-                          child: Row(
-                            children: [
-                              Text(
-                                '${i + 1}. ',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              Expanded(
-                                child: Text(
-                                  quiz.options[i],
-                                  style: const TextStyle(
-                                    fontFamily: 'IRANSans',
-                                    fontSize: 14,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-
-                  // Animated feedback banner with XP
-                  if (isCorrectResult != null) ...[
-                    const SizedBox(height: 8),
-                    AnimatedContainer(
-                      duration: const Duration(milliseconds: 300),
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: isCorrectResult!
-                            ? JahatColors.nodeCompleted.withValues(alpha: 0.15)
-                            : JahatColors.destructive.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(
-                          JahatColors.radiusMd,
-                        ),
-                        border: Border.all(
-                          color: isCorrectResult!
-                              ? JahatColors.nodeCompleted
-                              : JahatColors.destructive,
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            isCorrectResult!
-                                ? Icons.check_circle_rounded
-                                : Icons.cancel_rounded,
-                            color: isCorrectResult!
-                                ? JahatColors.nodeCompleted
-                                : JahatColors.destructive,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              isCorrectResult!
-                                  ? 'آفرین! پاسخ شما کاملاً درست بود (+$awardedXp XP)'
-                                  : 'پاسخ نادرست بود. ویدیو را با دقت ادامه دهید.',
-                              style: TextStyle(
-                                fontFamily: 'IRANSans',
-                                fontSize: 13,
-                                fontWeight: FontWeight.bold,
-                                color: isCorrectResult!
-                                    ? JahatColors.nodeCompleted
-                                    : JahatColors.destructive,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-
-                  const SizedBox(height: 18),
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton(
-                      onPressed:
-                          selectedOption == null || isCorrectResult != null
-                          ? null
-                          : () async {
-                              final notifier = ref.read(
-                                interactiveVideoProvider.notifier,
-                              );
-                              final result = await notifier
-                                  .answerActiveQuizWithResult(selectedOption!);
-                              if (result != null) {
-                                setModalState(() {
-                                  isCorrectResult = result.isCorrect;
-                                  awardedXp = result.awardedXp;
-                                });
-                              }
-
-                              // Auto-resume playback after animated visual feedback
-                              await Future.delayed(
-                                const Duration(milliseconds: 1200),
-                              );
-                              if (context.mounted) {
-                                Navigator.pop(context);
-                                _resumePlayback();
-                              }
-                            },
-                      child: Text(
-                        isCorrectResult == null
-                            ? 'ثبت پاسخ'
-                            : 'در حال ادامه...',
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            );
-          },
-        );
-      },
+      quiz: quiz,
+      onAnswerSubmitted: (option) => ref
+          .read(interactiveVideoProvider.notifier)
+          .answerActiveQuizWithResult(option),
+      onPlaybackResume: _resumePlayback,
     ).then((_) {
       _isQuizModalShowing = false;
     });
   }
 
   void _showQuestionModal() {
-    final textController = TextEditingController();
-    final pinnedSecond = _currentSeconds;
-
-    showModalBottomSheet(
+    showAskQuestionModal(
       context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (context) {
-        return Padding(
-          padding: EdgeInsets.only(
-            left: 24,
-            right: 24,
-            top: 24,
-            bottom: MediaQuery.of(context).viewInsets.bottom + 24,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  const Icon(
-                    Icons.push_pin_rounded,
-                    color: JahatColors.primary,
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    'پرسش در دقیقه ${_formatTime(pinnedSecond)}',
-                    style: const TextStyle(
-                      fontFamily: 'IRANYekan',
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              TextField(
-                controller: textController,
-                maxLines: 4,
-                decoration: const InputDecoration(
-                  hintText:
-                      'سؤال یا ابهام خود در این لحظه از درس را بنویسید...',
-                ),
-              ),
-              const SizedBox(height: 18),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton.icon(
-                  onPressed: () async {
-                    final text = textController.text.trim();
-                    if (text.isNotEmpty) {
-                      await ref
-                          .read(interactiveVideoProvider.notifier)
-                          .submitComment(
-                            content: text,
-                            timestampSeconds: pinnedSecond,
-                          );
+      currentSeconds: _currentSeconds,
+      formatTime: _formatTime,
+      onSubmit: (text, pinnedSecond) async {
+        await ref
+            .read(interactiveVideoProvider.notifier)
+            .submitComment(content: text, timestampSeconds: pinnedSecond);
 
-                      try {
-                        final api = ref.read(apiServiceProvider);
-                        await api.comments.createComment(
-                          targetType: 'LESSON',
-                          targetId: widget.lessonId,
-                          content: 'زمان [${_formatTime(pinnedSecond)}]: $text',
-                        );
-                      } catch (_) {}
-
-                      if (context.mounted) {
-                        Navigator.pop(context);
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('پرسش شما با برچسب زمانی ثبت شد.'),
-                          ),
-                        );
-                      }
-                    }
-                  },
-                  icon: const Icon(Icons.send_rounded),
-                  label: const Text('ارسال به استاد و پشتیبان'),
-                ),
-              ),
-            ],
-          ),
-        );
+        try {
+          final api = ref.read(apiServiceProvider);
+          await api.comments.createComment(
+            targetType: 'LESSON',
+            targetId: widget.lessonId,
+            content: 'زمان [${_formatTime(pinnedSecond)}]: $text',
+          );
+        } catch (_) {}
       },
     );
   }
@@ -2459,13 +1792,31 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
       await oldController?.dispose();
 
       final targetUrl = ApiEndpoints.resolveUrl(quality.url);
+      final token = await AuthService.getToken();
+      final headers = <String, String>{
+        if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
+      };
+      Uri qualityUri = Uri.parse(targetUrl);
+      if (token != null &&
+          token.isNotEmpty &&
+          !qualityUri.queryParameters.containsKey('token')) {
+        final query = Map<String, String>.from(qualityUri.queryParameters);
+        query['token'] = token;
+        qualityUri = qualityUri.replace(queryParameters: query);
+      }
+
+      final passHeaders = (!kIsWeb && Platform.isWindows)
+          ? const <String, String>{}
+          : headers;
+
       final newController = VideoPlayerController.networkUrl(
-        Uri.parse(targetUrl),
+        qualityUri,
+        httpHeaders: passHeaders,
       );
 
       await newController.initialize();
       if (!mounted) {
-        newController.dispose();
+        unawaited(newController.dispose());
         return;
       }
 

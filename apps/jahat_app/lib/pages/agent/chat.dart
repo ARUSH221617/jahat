@@ -1,30 +1,20 @@
 import 'dart:async';
-import 'dart:ui';
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_highlight/flutter_highlight.dart';
-import 'package:flutter_highlight/themes/atom-one-dark.dart';
-import 'package:flutter_highlight/themes/atom-one-light.dart';
-import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:jahat/core/app_notifier.dart';
-import 'package:intl/intl.dart';
-import 'package:jahat/widgets/chat_template.dart';
-import 'package:jahat/widgets/voice_recorder_widget.dart';
-import 'package:jahat/services/api.dart';
 import 'package:jahat/models/agent_event.dart';
 import 'package:jahat/models/ai_chat.dart';
+import 'package:jahat/pages/agent/widgets/chat_input_bar.dart';
+import 'package:jahat/pages/agent/widgets/chat_message_item.dart';
+import 'package:jahat/pages/agent/widgets/chat_suggestions_box.dart';
+import 'package:jahat/services/api.dart';
 import 'package:jahat/utils/env.dart';
-import 'package:jahat/config/theme.dart'
-    as theme_provider; // Import the central theme
-import 'package:image_picker/image_picker.dart';
-
-import 'dart:io';
-
-import 'package:flutter/foundation.dart';
-import 'package:markdown/markdown.dart' as md;
-import 'package:url_launcher/url_launcher.dart';
+import 'package:jahat/widgets/chat_template.dart';
+import 'package:jahat/widgets/states/loading_state.dart';
 
 /// Represents a chat message.
 class ChatMessage {
@@ -642,7 +632,7 @@ class ChatNotifier extends AppNotifier<ChatState> {
       // Show error in chat
       final errorMessage = ChatMessage(
         id: DateTime.now().millisecondsSinceEpoch.toString(),
-        content: "Error: Unable to connect to AI server. ${e.toString()}",
+        content: 'Error: Unable to connect to AI server. ${e.toString()}',
         isUser: false,
         timestamp: DateTime.now(),
         status: MessageStatus.error,
@@ -746,7 +736,7 @@ class ChatNotifier extends AppNotifier<ChatState> {
             state = state.copyWith(isTyping: false, error: errorMessage);
             _updateMessageById(
               aiMessageId,
-              content: "Error: $errorMessage",
+              content: 'Error: $errorMessage',
               status: MessageStatus.error,
             );
             return;
@@ -787,7 +777,7 @@ class ChatNotifier extends AppNotifier<ChatState> {
 
       _updateMessageById(
         aiMessageId,
-        content: "Error: ${e.toString()}",
+        content: 'Error: ${e.toString()}',
         status: MessageStatus.error,
       );
     }
@@ -1434,7 +1424,7 @@ class _ChatWithAIPageState extends ConsumerState<ChatWithAIPage>
             width: 120,
             height: 120,
             child: Image.asset(
-              "assets/images/logo.png",
+              'assets/images/logo.png',
               color: Theme.of(context).colorScheme.primaryContainer,
             ),
           ),
@@ -1444,19 +1434,7 @@ class _ChatWithAIPageState extends ConsumerState<ChatWithAIPage>
   }
 
   Widget _buildMessagesLoading() {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const CircularProgressIndicator(),
-          const SizedBox(height: 12),
-          Text(
-            'در حال بارگذاری گفتگو...',
-            style: Theme.of(context).textTheme.bodyMedium,
-          ),
-        ],
-      ),
-    );
+    return const LoadingState.list(itemCount: 5, itemHeight: 70);
   }
 
   Widget _buildMessagesError(String error) {
@@ -1516,113 +1494,10 @@ class _ChatWithAIPageState extends ConsumerState<ChatWithAIPage>
 
   // New method to build suggest box
   Widget _buildSuggestBox() {
-    final suggestions = [
-      {
-        "icon": Icons.card_travel_rounded,
-        "label": "فلش کارت",
-        "prompt": "4 تا فلش کارت در مورد افعال to be برام درست کن",
+    return ChatSuggestionsBox(
+      onSuggestionSelected: (prompt) {
+        _messageController.text = prompt;
       },
-      {
-        "icon": Icons.transcribe_rounded,
-        "label": "ترجمه متن",
-        "prompt": "این جمله رو به انگلیسی ترجمه کن: «من دیروز به پارک رفتم.»",
-      },
-      {
-        "icon": Icons.supervised_user_circle_rounded,
-        "label": "تمرین فروشگاه",
-        "prompt": "یه دیالوگ خرید لباس بین مشتری و فروشنده در فروشگاه طراحی کن",
-      },
-      {
-        "icon": Icons.school_rounded,
-        "label": "تست آموزشی",
-        "prompt": "5 تا سوال تستی در مورد انقلاب مشروطه ایران با گزینه‌های چهارگزینه‌ای بساز",
-      },
-      {
-        "icon": Icons.book_rounded,
-        "label": "خلاصه کتاب",
-        "prompt": "خلاصه‌ای از کتاب «چهار مینی‌مار» اثر علی‌محمد افشاری بده",
-      },
-      {
-        "icon": Icons.chat_rounded,
-        "label": "گفتگوی آموزشی",
-        "prompt":
-            "با من دربارهٔ تغییرات آب‌وهوایی گپ بزن، انگار یه معلم دلسوز هستی",
-      },
-      {
-        "icon": Icons.analytics_rounded,
-        "label": "تحلیل متن",
-        "prompt": "این پاراگراف رو از نظر ساختار و دستور زبان تحلیل کن: «اگر من می‌دانستم، دیگر این کار را نمی‌کردم.»",
-      },
-      {
-        "icon": Icons.question_answer_rounded,
-        "label": "پرسش و پاسخ",
-        "prompt": "تفاوت بین هوش مصنوعی ضعیف و هوش مصنوعی قوی چیه؟",
-      },
-      {
-        "icon": Icons.edit_rounded,
-        "label": "ویرایش متن",
-        "prompt": "این متن رو ویرایش کن تا روان‌تر و حرفه‌ای‌تر بشه: «من خیلی دوست دارم کتاب بخونم ولی وقت ندارم.»",
-      },
-      {
-        "icon": Icons.language_rounded,
-        "label": "یادگیری زبان",
-        "prompt": "یه تمرین مکالمه‌ای ساده انگلیسی برای سطح مبتدی دربارهٔ معرفی خودت بساز",
-      },
-    ];
-
-    return SizedBox(
-      height: 100,
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          children: suggestions.map<Widget>((sugg) {
-            return Padding(
-              padding: const EdgeInsets.only(right: 12.0, bottom: 8, top: 8),
-              child: GestureDetector(
-                onTap: () {
-                  _messageController.text = sugg['prompt'].toString();
-                },
-                child: Container(
-                  width: 120,
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.surfaceContainer,
-                    borderRadius: BorderRadius.circular(16),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.18),
-                        blurRadius: 4,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
-                  ),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        sugg['icon'] as IconData,
-                        size: 28,
-                        color: Theme.of(context).colorScheme.onSurface,
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        sugg['label'].toString(),
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          color: Colors.black, // Fallback to black if onSurface is not defined
-                          fontWeight: FontWeight.w600,
-                          fontSize: 15,
-                          letterSpacing: 0.1,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            );
-          }).toList(),
-        ),
-      ),
     );
   }
 
@@ -1641,7 +1516,7 @@ class _ChatWithAIPageState extends ConsumerState<ChatWithAIPage>
               ? index != (chatState.messages.length - 1)
               : true) {
             final message = chatState.messages[index];
-            return _MessageBubble(
+            return ChatMessageBubble(
               message: message,
               isDesktop: isDesktop,
               onSuggestionTap: (suggestion) {
@@ -1650,7 +1525,7 @@ class _ChatWithAIPageState extends ConsumerState<ChatWithAIPage>
               },
             );
           } else {
-            return const _TypingIndicator();
+            return const TypingIndicator();
           }
         },
       ),
@@ -1658,309 +1533,17 @@ class _ChatWithAIPageState extends ConsumerState<ChatWithAIPage>
   }
 
   Widget _buildInputArea(BuildContext context, ChatNotifier chatNotifier) {
-    if (_isRecording) {
-      return SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(24),
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-              child: Container(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      Colors.white.withValues(alpha: 0.2),
-                      Colors.white.withValues(alpha: 0.1),
-                    ],
-                  ),
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.2),
-                    width: 1.5,
-                  ),
-                ),
-                child: VoiceRecorderWidget(
-                  onRecordingComplete: _handleRecordingComplete,
-                  onCancel: _handleRecordingCancel,
-                  onAdd: () => _showUploadOptions(context),
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-    }
-
-    return SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(24),
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-            child: Container(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    Colors.white.withValues(alpha: 0.2),
-                    Colors.white.withValues(alpha: 0.1),
-                  ],
-                ),
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.2),
-                  width: 1.5,
-                ),
-              ),
-              child: Stack(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8.0,
-                      vertical: 6.0,
-                    ).add(const EdgeInsets.only(left: 20)),
-                    child: TextField(
-                      controller: _messageController,
-                      focusNode: _focusNode,
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
-                      textInputAction: TextInputAction.send,
-                      onSubmitted: (_) => _sendMessage(chatNotifier),
-                      maxLines: 5,
-                      minLines: 3,
-                      decoration: InputDecoration(
-                        hintText: 'چی می خوای یادبگیری؟',
-                        hintStyle: TextStyle(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        ),
-                        border: InputBorder.none,
-                        enabledBorder: InputBorder.none,
-                        focusedBorder: InputBorder.none,
-                        disabledBorder: InputBorder.none,
-                        errorBorder: InputBorder.none,
-                        focusedErrorBorder: InputBorder.none,
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 12,
-                        ),
-                      ),
-                    ),
-                  ),
-                  PositionedDirectional(
-                    end: 8,
-                    bottom: 8,
-                    child: Column(
-                      children: [
-                        ValueListenableBuilder<TextEditingValue>(
-                          valueListenable: _messageController,
-                          builder: (context, value, child) {
-                            final hasText = value.text.trim().isNotEmpty;
-                            return AnimatedSwitcher(
-                              duration: const Duration(milliseconds: 180),
-                              transitionBuilder: (child, anim) =>
-                                  ScaleTransition(scale: anim, child: child),
-                              child: IconButton(
-                                key: ValueKey('${hasText}_$_isTranscribing'),
-                                onPressed: _isTranscribing
-                                    ? null
-                                    : hasText
-                                    ? () => _sendMessage(chatNotifier)
-                                    : _startDictation,
-                                icon: _isTranscribing
-                                    ? SizedBox(
-                                        width: 22,
-                                        height: 22,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2.4,
-                                          valueColor:
-                                              AlwaysStoppedAnimation<Color>(
-                                                Theme.of(context)
-                                                    .colorScheme
-                                                    .primary,
-                                              ),
-                                        ),
-                                      )
-                                    : Icon(
-                                        hasText
-                                            ? Icons.keyboard_arrow_up_rounded
-                                            : Icons.multitrack_audio_rounded,
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .onSurfaceVariant,
-                                        size: 24,
-                                      ),
-                              ),
-                            );
-                          },
-                        ),
-                        IgnorePointer(
-                          ignoring: _isTranscribing,
-                          child: Opacity(
-                            opacity: _isTranscribing ? 0.5 : 1,
-                            child: PopupMenuButton<String>(
-                              icon: Icon(
-                                Icons.add_circle_outline,
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .onSurfaceVariant,
-                                size: 26,
-                              ),
-                              color: Colors.transparent,
-                              elevation: 0,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(16),
-                              ),
-                              onSelected: (value) =>
-                                  _onPlusMenuSelected(value, context),
-                              itemBuilder: (ctx) => [
-                                PopupMenuItem(
-                                  value: 'upload',
-                                  child: ClipRRect(
-                                    borderRadius: BorderRadius.circular(12),
-                                    child: BackdropFilter(
-                                      filter: ImageFilter.blur(
-                                        sigmaX: 10,
-                                        sigmaY: 10,
-                                      ),
-                                      child: Container(
-                                        decoration: BoxDecoration(
-                                          gradient: LinearGradient(
-                                            begin: Alignment.topLeft,
-                                            end: Alignment.bottomRight,
-                                            colors: [
-                                              Colors.white.withValues(
-                                                alpha: 0.2,
-                                              ),
-                                              Colors.white.withValues(
-                                                alpha: 0.1,
-                                              ),
-                                            ],
-                                          ),
-                                          borderRadius: BorderRadius.circular(
-                                            12,
-                                          ),
-                                          border: Border.all(
-                                            color: Colors.white.withValues(
-                                              alpha: 0.2,
-                                            ),
-                                            width: 1.5,
-                                          ),
-                                        ),
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 16,
-                                          vertical: 12,
-                                        ),
-                                        child: Row(
-                                          children: [
-                                            Icon(
-                                              Icons.upload_file_rounded,
-                                              size: 20,
-                                              color: Theme.of(context)
-                                                  .colorScheme
-                                                  .onSurfaceVariant,
-                                            ),
-                                            const SizedBox(width: 12),
-                                            Text(
-                                              'Upload media',
-                                              style: TextStyle(
-                                                color: Theme.of(context)
-                                                    .colorScheme
-                                                    .onSurfaceVariant,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                const PopupMenuItem(
-                                  height: 8,
-                                  enabled: false,
-                                  child: SizedBox.shrink(),
-                                ),
-                                PopupMenuItem(
-                                  value: 'youtube',
-                                  child: ClipRRect(
-                                    borderRadius: BorderRadius.circular(12),
-                                    child: BackdropFilter(
-                                      filter: ImageFilter.blur(
-                                        sigmaX: 10,
-                                        sigmaY: 10,
-                                      ),
-                                      child: Container(
-                                        decoration: BoxDecoration(
-                                          gradient: LinearGradient(
-                                            begin: Alignment.topLeft,
-                                            end: Alignment.bottomRight,
-                                            colors: [
-                                              Colors.white.withValues(
-                                                alpha: 0.2,
-                                              ),
-                                              Colors.white.withValues(
-                                                alpha: 0.1,
-                                              ),
-                                            ],
-                                          ),
-                                          borderRadius: BorderRadius.circular(
-                                            12,
-                                          ),
-                                          border: Border.all(
-                                            color: Colors.white.withValues(
-                                              alpha: 0.2,
-                                            ),
-                                            width: 1.5,
-                                          ),
-                                        ),
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 16,
-                                          vertical: 12,
-                                        ),
-                                        child: Row(
-                                          children: [
-                                            Icon(
-                                              Icons.link_rounded,
-                                              size: 20,
-                                              color: Theme.of(context)
-                                                  .colorScheme
-                                                  .onSurfaceVariant,
-                                            ),
-                                            const SizedBox(width: 12),
-                                            Text(
-                                              'Enter YouTube link',
-                                              style: TextStyle(
-                                                color: Theme.of(context)
-                                                    .colorScheme
-                                                    .onSurfaceVariant,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
+    return ChatInputBar(
+      isRecording: _isRecording,
+      isTranscribing: _isTranscribing,
+      messageController: _messageController,
+      focusNode: _focusNode,
+      onSendMessage: () => _sendMessage(chatNotifier),
+      onStartDictation: _startDictation,
+      onRecordingComplete: _handleRecordingComplete,
+      onRecordingCancel: _handleRecordingCancel,
+      onPlusMenuSelected: (value) => _onPlusMenuSelected(value, context),
+      onShowUploadOptions: () => _showUploadOptions(context),
     );
   }
 
@@ -2003,7 +1586,7 @@ class _ChatWithAIPageState extends ConsumerState<ChatWithAIPage>
 
       if (image != null && mounted) {
         final chatNotifier = ref.read(chatProvider.notifier);
-        chatNotifier.sendImageMessage(image.path);
+        await chatNotifier.sendImageMessage(image.path);
       }
     } catch (e) {
       if (mounted) {
@@ -2140,554 +1723,6 @@ class _ChatWithAIPageState extends ConsumerState<ChatWithAIPage>
             child: const Text('Insert'),
           ),
         ],
-      ),
-    );
-  }
-}
-
-// Message Bubble Widget
-class _MessageBubble extends StatelessWidget {
-  final ChatMessage message;
-  final bool isDesktop;
-  final Function(String)? onSuggestionTap;
-  const _MessageBubble({
-    required this.message,
-    required this.isDesktop,
-    this.onSuggestionTap,
-  });
-
-  String _formatToolsUsed(List<Map<String, dynamic>> tools) {
-    final labels = tools
-        .map(_formatToolLabel)
-        .where((label) => label.trim().isNotEmpty && label != 'unknown')
-        .toList();
-    if (labels.isEmpty) {
-      return 'Tools: unknown';
-    }
-    return 'Tools: ${labels.join(', ')}';
-  }
-
-  String _formatToolLabel(Map<String, dynamic> tool) {
-    final name = tool['toolName']?.toString() ?? 'unknown';
-    final status = tool['toolStatus']?.toString();
-    if (status == 'completed') {
-      return '$name (done)';
-    }
-    if (status == 'requested') {
-      return '$name (running)';
-    }
-    return name;
-  }
-
-  void _openMarkdownLink(String? href) {
-    if (href == null || href.trim().isEmpty) {
-      return;
-    }
-    final uri = Uri.tryParse(href);
-    if (uri == null) {
-      return;
-    }
-    if (uri.scheme != 'http' && uri.scheme != 'https') {
-      return;
-    }
-    unawaited(launchUrl(uri, mode: LaunchMode.externalApplication));
-  }
-
-  Widget _buildMarkdownMessage(
-    BuildContext context,
-    TextStyle messageTextStyle,
-  ) {
-    final theme = Theme.of(context);
-    final isUser = message.isUser;
-    final linkColor = isUser ? Colors.white : theme.colorScheme.primary;
-    final inlineCodeBackground = isUser
-        ? Colors.black.withValues(alpha: 0.2)
-        : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.7);
-    final codeBlockBackground = isUser
-        ? Colors.black.withValues(alpha: 0.25)
-        : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.6);
-    final codeBorderColor = isUser
-        ? Colors.white.withValues(alpha: 0.12)
-        : theme.colorScheme.outlineVariant.withValues(alpha: 0.5);
-    final codeTheme = isUser ? atomOneDarkTheme : atomOneLightTheme;
-    final codeTextStyle = TextStyle(
-      fontFamily: 'monospace',
-      fontSize: 13,
-      color: isUser ? Colors.white : theme.colorScheme.onSurface,
-    );
-
-    return MarkdownBody(
-      data: message.content,
-      selectable: true,
-      softLineBreak: true,
-      extensionSet: md.ExtensionSet.gitHubFlavored,
-      onTapLink: (text, href, title) => _openMarkdownLink(href),
-      styleSheet: MarkdownStyleSheet.fromTheme(theme).copyWith(
-        p: messageTextStyle,
-        a: messageTextStyle.copyWith(
-          color: linkColor,
-          decoration: TextDecoration.underline,
-        ),
-        code: messageTextStyle.copyWith(
-          fontFamily: 'monospace',
-          fontSize: 13,
-          backgroundColor: inlineCodeBackground,
-        ),
-        blockquote: messageTextStyle.copyWith(
-          color: messageTextStyle.color?.withValues(alpha: 0.85),
-        ),
-        blockquoteDecoration: BoxDecoration(
-          color: inlineCodeBackground,
-          borderRadius: BorderRadius.circular(6),
-        ),
-        blockquotePadding: const EdgeInsets.symmetric(
-          horizontal: 12,
-          vertical: 8,
-        ),
-        listBullet: messageTextStyle,
-        h1: messageTextStyle.copyWith(
-          fontSize: 18,
-          fontWeight: FontWeight.w600,
-        ),
-        h2: messageTextStyle.copyWith(
-          fontSize: 16,
-          fontWeight: FontWeight.w600,
-        ),
-        h3: messageTextStyle.copyWith(
-          fontSize: 15,
-          fontWeight: FontWeight.w600,
-        ),
-        codeblockDecoration: BoxDecoration(
-          color: codeBlockBackground,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: codeBorderColor),
-        ),
-        codeblockPadding: const EdgeInsets.all(12),
-      ),
-      builders: {
-        'pre': _MarkdownCodeBlockBuilder(
-          theme: codeTheme,
-          backgroundColor: codeBlockBackground,
-          borderColor: codeBorderColor,
-          textStyle: codeTextStyle,
-        ),
-      },
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final isUser = message.isUser;
-    final messageTextStyle = TextStyle(
-      color: isUser ? Colors.white : Theme.of(context).colorScheme.onSurface,
-      fontSize: 14,
-      fontFamily: 'IRANSans',
-    );
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
-      child: Row(
-        mainAxisAlignment: isUser
-            ? MainAxisAlignment.end
-            : MainAxisAlignment.start,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (!isUser) ...[
-            _buildAvatar(context, isUser),
-            const SizedBox(width: 8),
-          ],
-          Flexible(
-            child: Column(
-              crossAxisAlignment: isUser
-                  ? CrossAxisAlignment.end
-                  : CrossAxisAlignment.start,
-              children: [
-                Container(
-                  constraints: BoxConstraints(maxWidth: isDesktop ? 500 : 280),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 12,
-                  ),
-                  decoration: BoxDecoration(
-                    color: isUser
-                        ? Theme.of(context).colorScheme.primary
-                        : Theme.of(context).colorScheme.primary.withAlpha(30),
-                    borderRadius: BorderRadius.only(
-                      topLeft: Radius.circular(isUser ? 4 : 16),
-                      topRight: Radius.circular(isUser ? 16 : 4),
-                      bottomLeft: const Radius.circular(16),
-                      bottomRight: const Radius.circular(16),
-                    ),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (message.imagePath != null)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 8.0),
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(8),
-                            child: kIsWeb
-                                ? Image.network(
-                                    message.imagePath!,
-                                    fit: BoxFit.cover,
-                                    width: 200,
-                                  )
-                                : Image.file(
-                                    File(message.imagePath!),
-                                    fit: BoxFit.cover,
-                                    width: 200,
-                                  ),
-                          ),
-                        ),
-                      if (message.toolsUsed != null &&
-                          message.toolsUsed!.isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 8.0),
-                          child: Text(
-                            _formatToolsUsed(message.toolsUsed!),
-                            style: TextStyle(
-                              fontSize: 10,
-                              color: Theme.of(context)
-                                  .colorScheme
-                                  .onSurfaceVariant
-                                  .withValues(alpha: 0.7),
-                            ),
-                          ),
-                        ),
-                      if (!isUser && message.status == MessageStatus.sending)
-                        _StreamingMessageContent(
-                          text: message.content,
-                          textStyle: messageTextStyle,
-                        )
-                      else if (message.content.isNotEmpty)
-                        _buildMarkdownMessage(context, messageTextStyle),
-                      if (!isUser && message.suggestions != null) ...[
-                        const SizedBox(height: 12),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: message.suggestions!.map((suggestion) {
-                            return InkWell(
-                              onTap: () => onSuggestionTap?.call(suggestion),
-                              borderRadius: BorderRadius.circular(16),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 6,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .primaryContainer,
-                                  borderRadius: BorderRadius.circular(16),
-                                  border: Border.all(
-                                    color: Theme.of(context).colorScheme.primary
-                                        .withValues(alpha: 0.3),
-                                  ),
-                                ),
-                                child: Text(
-                                  suggestion,
-                                  style: TextStyle(
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .primary,
-                                    fontSize: 12,
-                                    fontFamily: 'IRANSans',
-                                  ),
-                                ),
-                              ),
-                            );
-                          }).toList(),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  DateFormat('HH:mm').format(message.timestamp),
-                  style: Theme.of(context).textTheme.labelSmall,
-                ),
-              ],
-            ),
-          ),
-          if (isUser) ...[
-            const SizedBox(width: 8),
-            _buildAvatar(context, isUser),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _buildAvatar(BuildContext context, bool isUser) {
-    return Container(
-      width: 32,
-      height: 32,
-      decoration: BoxDecoration(
-        color: isUser
-            ? theme_provider.M3Theme.warning
-            : Theme.of(context).colorScheme.primary,
-        shape: BoxShape.circle,
-      ),
-      child: Icon(
-        isUser ? Icons.person : Icons.auto_awesome,
-        size: 18,
-        color: Colors.white,
-      ),
-    );
-  }
-}
-
-class _MarkdownCodeBlockBuilder extends MarkdownElementBuilder {
-  final Map<String, TextStyle> theme;
-  final Color backgroundColor;
-  final Color borderColor;
-  final TextStyle textStyle;
-  final EdgeInsets padding;
-  final BorderRadius borderRadius;
-
-  _MarkdownCodeBlockBuilder({
-    required this.theme,
-    required this.backgroundColor,
-    required this.borderColor,
-    required this.textStyle,
-  }) : padding = const EdgeInsets.all(12),
-       borderRadius = const BorderRadius.all(Radius.circular(8));
-
-  @override
-  Widget visitElementAfter(md.Element element, TextStyle? preferredStyle) {
-    final language = _extractLanguage(element);
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.symmetric(vertical: 6),
-      padding: padding,
-      decoration: BoxDecoration(
-        color: backgroundColor,
-        borderRadius: borderRadius,
-        border: Border.all(color: borderColor),
-      ),
-      child: HighlightView(
-        element.textContent,
-        language: language.isEmpty ? 'plaintext' : language,
-        theme: theme,
-        padding: EdgeInsets.zero,
-        textStyle: textStyle,
-      ),
-    );
-  }
-
-  String _extractLanguage(md.Element element) {
-    String? className;
-    for (final child in element.children ?? const []) {
-      if (child is md.Element && child.tag == 'code') {
-        className = child.attributes['class'];
-        break;
-      }
-    }
-    className ??= element.attributes['class'];
-    if (className == null) {
-      return '';
-    }
-    final match = RegExp(r'language-([A-Za-z0-9_+-]+)').firstMatch(className);
-    if (match != null) {
-      return match.group(1) ?? '';
-    }
-    if (className.startsWith('language-')) {
-      return className.substring('language-'.length);
-    }
-    return '';
-  }
-}
-
-// Typing Indicator Widget
-class _TypingIndicator extends StatefulWidget {
-  const _TypingIndicator();
-
-  @override
-  State<_TypingIndicator> createState() => _TypingIndicatorState();
-}
-
-class _TypingIndicatorState extends State<_TypingIndicator> {
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.start,
-        children: [
-          Container(
-            width: 32,
-            height: 32,
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.primary,
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(
-              Icons.auto_awesome,
-              size: 18,
-              color: Colors.white,
-            ),
-          ),
-          const SizedBox(width: 8),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.surfaceContainer,
-              borderRadius: const BorderRadius.only(
-                topLeft: Radius.circular(16),
-                topRight: Radius.circular(16),
-                bottomLeft: Radius.circular(4),
-                bottomRight: Radius.circular(16),
-              ),
-            ),
-            child: _TypingDots(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _StreamingMessageContent extends StatelessWidget {
-  final String text;
-  final TextStyle textStyle;
-
-  const _StreamingMessageContent({required this.text, required this.textStyle});
-
-  @override
-  Widget build(BuildContext context) {
-    final cursorColor = Theme.of(context).colorScheme.onSurfaceVariant;
-    final cursorHeight = (textStyle.fontSize ?? 14) * 1.15;
-    return SelectableText.rich(
-      TextSpan(
-        style: textStyle,
-        children: [
-          TextSpan(text: text),
-          WidgetSpan(
-            alignment: PlaceholderAlignment.baseline,
-            baseline: TextBaseline.alphabetic,
-            child: _TypingCursor(color: cursorColor, height: cursorHeight),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _TypingDots extends StatefulWidget {
-  final double dotSize;
-  final double spacing;
-  final Color color;
-  final double minOpacity;
-  final double maxOpacity;
-  final Duration duration;
-
-  const _TypingDots({required this.color})
-    : dotSize = 8,
-      spacing = 2,
-      minOpacity = 0.3,
-      maxOpacity = 1.0,
-      duration = const Duration(milliseconds: 1500);
-
-  @override
-  State<_TypingDots> createState() => _TypingDotsState();
-}
-
-class _TypingDotsState extends State<_TypingDots>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _controller;
-  late Animation<double> _animation;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(duration: widget.duration, vsync: this)
-      ..repeat();
-    _animation = CurvedAnimation(parent: _controller, curve: Curves.easeInOut);
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _animation,
-      builder: (context, child) {
-        return Row(
-          children: List.generate(3, (index) {
-            final delay = index * 0.2;
-            final value = (_animation.value - delay).clamp(0.0, 1.0);
-            final opacity =
-                widget.minOpacity +
-                ((widget.maxOpacity - widget.minOpacity) * value);
-            return Container(
-              margin: EdgeInsets.symmetric(horizontal: widget.spacing),
-              width: widget.dotSize,
-              height: widget.dotSize,
-              decoration: BoxDecoration(
-                color: widget.color.withValues(alpha: opacity),
-                shape: BoxShape.circle,
-              ),
-            );
-          }),
-        );
-      },
-    );
-  }
-}
-
-class _TypingCursor extends StatefulWidget {
-  final Color color;
-  final double height;
-  final double width;
-  final double radius;
-  final Duration duration;
-
-  const _TypingCursor({required this.color, required this.height})
-    : width = 2,
-      radius = 1,
-      duration = const Duration(milliseconds: 700);
-
-  @override
-  State<_TypingCursor> createState() => _TypingCursorState();
-}
-
-class _TypingCursorState extends State<_TypingCursor>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _controller;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(duration: widget.duration, vsync: this)
-      ..repeat(reverse: true);
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return FadeTransition(
-      opacity: Tween<double>(begin: 1, end: 0.1).animate(_controller),
-      child: Container(
-        width: widget.width,
-        height: widget.height,
-        margin: const EdgeInsets.only(left: 2),
-        decoration: BoxDecoration(
-          color: widget.color,
-          borderRadius: BorderRadius.circular(widget.radius),
-        ),
       ),
     );
   }

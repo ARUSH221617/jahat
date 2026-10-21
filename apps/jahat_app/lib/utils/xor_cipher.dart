@@ -1,32 +1,97 @@
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:convert';
+import 'dart:math' as math;
 
+import 'package:cryptography/cryptography.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:path_provider/path_provider.dart';
 
-/// Production-ready XOR cipher implementation for file encryption/decryption
+/// Hybrid AES-256-GCM and legacy XOR cipher implementation for file encryption/decryption.
 ///
-/// ⚠️ WARNING: XOR cipher is NOT cryptographically secure for production use.
-/// Consider using AES-256-GCM or ChaCha20-Poly1305 instead.
-/// This implementation is suitable only for obfuscation purposes.
+/// Supports modern authenticated AES-256-GCM encryption with automatic backward-compatibility
+/// decryption fallback for legacy XOR-encrypted files.
 class XorCipher {
   final Uint8List _key;
   static const int _minKeyLength = 16;
   static const int _maxFileSize = 100 * 1024 * 1024; // 100MB
   static const String _fileExtension = '.enc';
 
-  /// Creates a cipher instance with the provided key
-  ///
-  /// Throws [ArgumentError] if key is too short
-  XorCipher(String key) : _key = _deriveKey(key) {
-    if (key.isEmpty) {
-      throw ArgumentError('Key cannot be empty');
+  static XorCipher? _instance;
+  static const String _defaultLegacyKey = 'jahat_secure_storage_xor_key_32c';
+  static const String _secureStorageKeyName = 'jahat_aes_gcm_storage_key';
+  static const FlutterSecureStorage _secureStorage = FlutterSecureStorage();
+  static final _aesGcm = AesGcm.with256bits();
+
+  /// Gets the shared singleton instance of [XorCipher].
+  static XorCipher get instance {
+    if (_instance != null) return _instance!;
+    final cipher = XorCipher(_defaultLegacyKey);
+    _instance = cipher;
+    return cipher;
+  }
+
+  /// Sets the shared singleton instance of [XorCipher].
+  static set instance(XorCipher cipher) {
+    _instance = cipher;
+  }
+
+  /// Initializes the cipher using a secure key from secure storage, or generating a 256-bit secure random key.
+  static Future<XorCipher> initialize([String? explicitKey]) async {
+    if (explicitKey != null &&
+        explicitKey.trim().isNotEmpty &&
+        explicitKey.length >= _minKeyLength) {
+      final cipher = XorCipher(explicitKey);
+      _instance = cipher;
+      return cipher;
     }
-    if (key.length < _minKeyLength) {
-      throw ArgumentError(
-        'Key must be at least $_minKeyLength characters long',
+
+    try {
+      final storedKey = await _secureStorage.read(key: _secureStorageKeyName);
+      if (storedKey != null && storedKey.isNotEmpty) {
+        final cipher = XorCipher(storedKey);
+        _instance = cipher;
+        return cipher;
+      }
+    } catch (_) {}
+
+    // Generate cryptographically secure random 256-bit key
+    final rnd = math.Random.secure();
+    final randomBytes = Uint8List(32);
+    for (int i = 0; i < 32; i++) {
+      randomBytes[i] = rnd.nextInt(256);
+    }
+    final generatedKey = base64Url.encode(randomBytes);
+    try {
+      await _secureStorage.write(
+        key: _secureStorageKeyName,
+        value: generatedKey,
       );
+    } catch (_) {}
+
+    final cipher = XorCipher(generatedKey);
+    _instance = cipher;
+    return cipher;
+  }
+
+  /// Creates a cipher instance with the provided key or falls back to the singleton/secure key.
+  XorCipher([String? key]) : _key = _resolveKey(key) {
+    _instance ??= this;
+  }
+
+  static Uint8List _resolveKey(String? key) {
+    if (key != null && key.isNotEmpty) {
+      if (key.length < _minKeyLength) {
+        throw ArgumentError(
+          'Key must be at least $_minKeyLength characters long',
+        );
+      }
+      return _deriveKey(key);
     }
+    if (_instance != null) {
+      return _instance!._key;
+    }
+    return _deriveKey(_defaultLegacyKey);
   }
 
   /// Derives a stronger key using simple hash (without crypto package)
@@ -105,6 +170,65 @@ class XorCipher {
     return _xor(encryptedData);
   }
 
+  /// Encrypts data using AES-256-GCM with secure random nonce and authentication tag.
+  Future<Uint8List> encryptAesGcm(Uint8List plain) async {
+    _validateData(plain);
+    final secretBox = await _aesGcm.encrypt(plain, secretKey: SecretKey(_key));
+
+    final nonce = secretBox.nonce;
+    final mac = secretBox.mac.bytes;
+    final cipherText = secretBox.cipherText;
+    final dataLen = plain.length;
+
+    // Header (36 bytes): 'AG' (2) + Ver 2 (1) + Reserved 0 (1) + Len (4) + Nonce (12) + MAC (16)
+    final header = Uint8List(36);
+    header[0] = 65; // 'A'
+    header[1] = 71; // 'G'
+    header[2] = 2; // Version 2 (AES-GCM)
+    header[3] = 0;
+    header[4] = (dataLen >> 24) & 0xFF;
+    header[5] = (dataLen >> 16) & 0xFF;
+    header[6] = (dataLen >> 8) & 0xFF;
+    header[7] = dataLen & 0xFF;
+    header.setRange(8, 20, nonce);
+    header.setRange(20, 36, mac);
+
+    final result = Uint8List(header.length + cipherText.length);
+    result.setRange(0, header.length, header);
+    result.setRange(header.length, result.length, cipherText);
+    return result;
+  }
+
+  /// Decrypts data, automatically detecting AES-256-GCM ('AG') or legacy XOR ('XC') format.
+  Future<Uint8List> decryptAesGcm(Uint8List cipher) async {
+    _validateData(cipher);
+
+    // Backward compatibility: If legacy XOR cipher magic bytes ('XC'), decrypt via XOR fallback
+    if (cipher.length >= 8 && cipher[0] == 88 && cipher[1] == 67) {
+      return decrypt(cipher);
+    }
+
+    if (cipher.length < 36) {
+      throw FormatException('Invalid encrypted data: too short for AES-GCM');
+    }
+
+    if (cipher[0] != 65 || cipher[1] != 71) {
+      throw FormatException('Invalid encrypted data: unrecognized magic bytes');
+    }
+
+    final nonce = cipher.sublist(8, 20);
+    final mac = cipher.sublist(20, 36);
+    final cipherText = cipher.sublist(36);
+
+    final secretBox = SecretBox(cipherText, nonce: nonce, mac: Mac(mac));
+
+    final decrypted = await _aesGcm.decrypt(
+      secretBox,
+      secretKey: SecretKey(_key),
+    );
+    return Uint8List.fromList(decrypted);
+  }
+
   /// Creates a simple header with magic bytes and length
   Uint8List _createHeader(int dataLength) {
     final header = Uint8List(8);
@@ -176,7 +300,7 @@ class XorCipher {
           ? encodeFileName(fileName)
           : fileName;
 
-      final encrypted = encrypt(imageBytes);
+      final encrypted = await encryptAesGcm(imageBytes);
       final file = await _getFile(processedFileName, customPath);
 
       // Ensure directory exists
@@ -246,7 +370,7 @@ class XorCipher {
       }
 
       final encrypted = await file.readAsBytes();
-      return decrypt(Uint8List.fromList(encrypted));
+      return await decryptAesGcm(Uint8List.fromList(encrypted));
     } on FileSystemException {
       rethrow;
     } on FormatException {
@@ -512,7 +636,15 @@ class XorCipher {
         return false;
       }
 
-      // Verify magic bytes
+      // Check for AES-GCM ('AG') format
+      if (data.length >= 36 && data[0] == 65 && data[1] == 71) {
+        if (data[2] != 2) return false;
+        final expectedLength =
+            (data[4] << 24) | (data[5] << 16) | (data[6] << 8) | data[7];
+        return data.length - 36 >= expectedLength;
+      }
+
+      // Verify legacy XOR magic bytes ('XC')
       if (data[0] != 88 || data[1] != 67) {
         return false;
       }
@@ -623,6 +755,14 @@ class XorCipher {
       int? originalSize;
 
       if (headerBytes.length >= 8 &&
+          headerBytes[0] == 65 &&
+          headerBytes[1] == 71) {
+        originalSize =
+            (headerBytes[4] << 24) |
+            (headerBytes[5] << 16) |
+            (headerBytes[6] << 8) |
+            headerBytes[7];
+      } else if (headerBytes.length >= 8 &&
           headerBytes[0] == 88 &&
           headerBytes[1] == 67) {
         originalSize =

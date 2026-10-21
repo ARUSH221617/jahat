@@ -432,7 +432,7 @@ void main() {
       'Timestamped Q&A question submission pins timestamp to comment',
       () async {
         await notifier.initLesson(
-          lessonId: 'l10',
+          lessonId: 'l10_unique_${DateTime.now().microsecondsSinceEpoch}',
           videoUrl: 'https://cdn.jahat.ir/video.mp4',
         );
 

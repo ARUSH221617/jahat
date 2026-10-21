@@ -260,7 +260,7 @@ class _QuizDetailPageState extends ConsumerState<QuizDetailPage> {
       _isStarting = false;
     });
     if (token == null) {
-      AppNotifier.showToastFancy(
+      await AppNotifier.showToastFancy(
         context,
         message: 'خطا در شروع تلاش',
         type: NoticeType.error,
@@ -268,7 +268,7 @@ class _QuizDetailPageState extends ConsumerState<QuizDetailPage> {
       return;
     }
     _attemptTokenController.text = token;
-    AppNotifier.showToastFancy(
+    await AppNotifier.showToastFancy(
       context,
       message: 'تلاش با موفقیت شروع شد',
       type: NoticeType.success,
@@ -278,7 +278,7 @@ class _QuizDetailPageState extends ConsumerState<QuizDetailPage> {
   Future<void> _handleSubmitAttempt() async {
     final attemptToken = _attemptTokenController.text.trim();
     if (attemptToken.isEmpty) {
-      AppNotifier.showToastFancy(
+      await AppNotifier.showToastFancy(
         context,
         message: 'لطفا توکن تلاش را وارد کنید',
         type: NoticeType.error,
@@ -304,14 +304,14 @@ class _QuizDetailPageState extends ConsumerState<QuizDetailPage> {
       _isSubmitting = false;
     });
     if (result == null) {
-      AppNotifier.showToastFancy(
+      await AppNotifier.showToastFancy(
         context,
         message: 'خطا در ارسال پاسخ‌ها',
         type: NoticeType.error,
       );
       return;
     }
-    AppNotifier.showToastFancy(
+    await AppNotifier.showToastFancy(
       context,
       message: 'پاسخ‌ها با موفقیت ارسال شد',
       type: NoticeType.success,

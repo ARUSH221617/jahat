@@ -67,17 +67,17 @@ class Order {
 
   factory Order.fromMap(Map<String, dynamic> map) {
     return Order(
-      id: map['id'],
-      orderId: map['order_id'] ?? '',
+      id: map['id'] as int?,
+      orderId: map['order_id']?.toString() ?? '',
       userId: map['user_id'],
-      cartItems: map['cart_items'] ?? '[]',
-      shippingInfo: map['shipping_info'] ?? '{}',
-      paymentMethod: map['payment_method'] ?? '',
+      cartItems: map['cart_items']?.toString() ?? '[]',
+      shippingInfo: map['shipping_info']?.toString() ?? '{}',
+      paymentMethod: map['payment_method']?.toString() ?? '',
       total: map['total']?.toString() ?? '0',
-      status: map['status'] ?? '',
-      receiptUrl: map['receipt_url'],
-      createdAt: DateTime.parse(map['created_at']),
-      updatedAt: DateTime.parse(map['updated_at']),
+      status: map['status']?.toString() ?? '',
+      receiptUrl: map['receipt_url']?.toString(),
+      createdAt: DateTime.parse(map['created_at'] as String),
+      updatedAt: DateTime.parse(map['updated_at'] as String),
     );
   }
 }

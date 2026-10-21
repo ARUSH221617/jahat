@@ -1,3 +1,5 @@
+import 'dart:async' show unawaited;
+
 import 'package:jahat/models/report_analytics.dart';
 import 'package:jahat/services/api.dart';
 import 'package:jahat/services/logger/logger.dart';
@@ -39,9 +41,11 @@ class ReportsProvider extends Notifier<ReportsState> {
       );
     } catch (e, stack) {
       state = state.copyWith(error: e.toString());
-      AppLogger.reportError(
-        '[ReportsProvider] Error fetching report data',
-        stack,
+      unawaited(
+        AppLogger.reportError(
+          '[ReportsProvider] Error fetching report data',
+          stack,
+        ),
       );
     } finally {
       state = state.copyWith(isLoading: false);

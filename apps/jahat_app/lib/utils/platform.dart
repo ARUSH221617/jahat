@@ -9,7 +9,7 @@ final kIsDesktop = kIsLinux || kIsMacOS;
 final kIsMobile = kIsAndroid || kIsIOS;
 
 /// Whether the application is running in a Flatpak container.
-final kIsFlatpak = kIsWeb ? false : Platform.environment["FLATPAK_ID"] != null;
+final kIsFlatpak = kIsWeb ? false : Platform.environment['FLATPAK_ID'] != null;
 
 /// Whether the current platform is macOS.
 final kIsMacOS = kIsWeb ? false : Platform.isMacOS;

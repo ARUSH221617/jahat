@@ -1,3 +1,4 @@
+import 'dart:async' show unawaited;
 import 'dart:convert';
 
 import 'package:jahat/models/exam_api_model.dart';
@@ -11,7 +12,7 @@ import 'package:jahat/services/api.dart';
 import 'package:jahat/services/database_service.dart';
 import 'package:jahat/services/logger/logger.dart';
 import 'package:flutter/foundation.dart';
-import 'package:hooks_riverpod/legacy.dart';
+import 'package:flutter_riverpod/legacy.dart';
 
 enum LessonProgressStatus { notStarted, inProgress, completed }
 
@@ -82,7 +83,9 @@ class LearnProvider extends ChangeNotifier {
     try {
       _exams = await _fetchExams();
     } catch (e, stack) {
-      AppLogger.reportError('[LearnProvider] Error fetching exams', stack);
+      unawaited(
+        AppLogger.reportError('[LearnProvider] Error fetching exams', stack),
+      );
       if (!hasCache) {
         _error = e.toString();
       }
@@ -91,7 +94,9 @@ class LearnProvider extends ChangeNotifier {
     try {
       _quizzes = await _fetchQuizzes();
     } catch (e, stack) {
-      AppLogger.reportError('[LearnProvider] Error fetching quizzes', stack);
+      unawaited(
+        AppLogger.reportError('[LearnProvider] Error fetching quizzes', stack),
+      );
       if (!hasCache && _error == null) {
         _error = e.toString();
       }
@@ -112,7 +117,9 @@ class LearnProvider extends ChangeNotifier {
       _overview = await _apiService.getLearningOverview();
     } catch (e, stack) {
       _overviewError = e.toString();
-      AppLogger.reportError('[LearnProvider] Error fetching overview', stack);
+      unawaited(
+        AppLogger.reportError('[LearnProvider] Error fetching overview', stack),
+      );
     } finally {
       _isOverviewLoading = false;
       notifyListeners();
@@ -126,7 +133,7 @@ class LearnProvider extends ChangeNotifier {
       final cachedExams = await _apiService.getCachedExams();
       if (cachedExams != null) {
         _exams = cachedExams
-            .map((json) => ExamApiModel.fromJson(json))
+            .map((json) => ExamApiModel.fromJson(json as Map<String, dynamic>))
             .toList();
         hadCache = true;
       }
@@ -138,7 +145,7 @@ class LearnProvider extends ChangeNotifier {
       final cachedQuizzes = await _apiService.getCachedQuizzes();
       if (cachedQuizzes != null) {
         _quizzes = cachedQuizzes
-            .map((json) => QuizApiModel.fromJson(json))
+            .map((json) => QuizApiModel.fromJson(json as Map<String, dynamic>))
             .toList();
         hadCache = true;
       }
@@ -191,9 +198,11 @@ class LearnProvider extends ChangeNotifier {
       _courseProgressById[courseId] = progress;
     } catch (e, stack) {
       _error = e.toString();
-      AppLogger.reportError(
-        '[LearnProvider] Error fetching course progress',
-        stack,
+      unawaited(
+        AppLogger.reportError(
+          '[LearnProvider] Error fetching course progress',
+          stack,
+        ),
       );
     } finally {
       _loadingCourseProgress.remove(courseId);
@@ -277,7 +286,12 @@ class LearnProvider extends ChangeNotifier {
         message: 'خطا در ثبت نام دوره: ${e.toString()}',
         orderId: _orderIdByCourseId[courseId],
       );
-      AppLogger.reportError('[LearnProvider] Error enrolling in course', stack);
+      unawaited(
+        AppLogger.reportError(
+          '[LearnProvider] Error enrolling in course',
+          stack,
+        ),
+      );
       notifyListeners();
       return false;
     }
@@ -307,7 +321,9 @@ class LearnProvider extends ChangeNotifier {
     } catch (e, stack) {
       _lessonStatusById[lessonId] = previousStatus;
       _error = e.toString();
-      AppLogger.reportError('[LearnProvider] Error starting lesson', stack);
+      unawaited(
+        AppLogger.reportError('[LearnProvider] Error starting lesson', stack),
+      );
       notifyListeners();
       return false;
     }
@@ -336,7 +352,9 @@ class LearnProvider extends ChangeNotifier {
     } catch (e, stack) {
       _lessonStatusById[lessonId] = previousStatus;
       _error = e.toString();
-      AppLogger.reportError('[LearnProvider] Error completing lesson', stack);
+      unawaited(
+        AppLogger.reportError('[LearnProvider] Error completing lesson', stack),
+      );
       notifyListeners();
       return false;
     }
@@ -351,9 +369,11 @@ class LearnProvider extends ChangeNotifier {
       }
     } catch (e, stack) {
       _error = e.toString();
-      AppLogger.reportError(
-        '[LearnProvider] Error loading latest quiz attempt',
-        stack,
+      unawaited(
+        AppLogger.reportError(
+          '[LearnProvider] Error loading latest quiz attempt',
+          stack,
+        ),
       );
     } finally {
       notifyListeners();
@@ -369,9 +389,11 @@ class LearnProvider extends ChangeNotifier {
       return attempt.attemptToken;
     } catch (e, stack) {
       _error = e.toString();
-      AppLogger.reportError(
-        '[LearnProvider] Error starting quiz attempt',
-        stack,
+      unawaited(
+        AppLogger.reportError(
+          '[LearnProvider] Error starting quiz attempt',
+          stack,
+        ),
       );
       notifyListeners();
       return null;
@@ -395,9 +417,11 @@ class LearnProvider extends ChangeNotifier {
       return attempt;
     } catch (e, stack) {
       _error = e.toString();
-      AppLogger.reportError(
-        '[LearnProvider] Error submitting quiz attempt',
-        stack,
+      unawaited(
+        AppLogger.reportError(
+          '[LearnProvider] Error submitting quiz attempt',
+          stack,
+        ),
       );
       notifyListeners();
       return null;
@@ -406,12 +430,16 @@ class LearnProvider extends ChangeNotifier {
 
   Future<List<ExamApiModel>> _fetchExams() async {
     final data = await _apiService.refreshExams();
-    return data.map((json) => ExamApiModel.fromJson(json)).toList();
+    return data
+        .map((json) => ExamApiModel.fromJson(json as Map<String, dynamic>))
+        .toList();
   }
 
   Future<List<QuizApiModel>> _fetchQuizzes() async {
     final data = await _apiService.refreshQuizzes();
-    return data.map((json) => QuizApiModel.fromJson(json)).toList();
+    return data
+        .map((json) => QuizApiModel.fromJson(json as Map<String, dynamic>))
+        .toList();
   }
 
   String? _readOrderId(Map<String, dynamic> payload) {
@@ -489,7 +517,10 @@ class LearnProvider extends ChangeNotifier {
       );
       if (cachedCourseSection != null) {
         return cachedCourseSection
-            .map((json) => CourseSectionModel.fromJson(json))
+            .map(
+              (json) =>
+                  CourseSectionModel.fromJson(json as Map<String, dynamic>),
+            )
             .toList();
       }
     } catch (_) {
@@ -497,9 +528,13 @@ class LearnProvider extends ChangeNotifier {
     }
 
     final data = await _apiService.refreshCourseSections(courseId);
-    return data
-        .map((json) => CourseSectionModel.fromJson(json['sections']))
-        .toList();
+    return data.map((json) {
+      final map = json as Map<String, dynamic>;
+      final sections = map['sections'];
+      return CourseSectionModel.fromJson(
+        sections is Map<String, dynamic> ? sections : map,
+      );
+    }).toList();
   }
 }
 

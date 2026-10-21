@@ -92,14 +92,14 @@ class Lesson {
     }
 
     return Lesson(
-      id: json['id'] ?? 0,
-      title: json['title'] ?? '',
+      id: (json['id'] as num?)?.toInt() ?? 0,
+      title: json['title']?.toString() ?? '',
       type: type,
       description: json['description']?.toString(),
       thumbnailUrl: json['thumbnail_url']?.toString(),
       duration: json['duration']?.toString(),
       url: json['url']?.toString(),
-      sectionId: json['section_id'] ?? 0,
+      sectionId: (json['section_id'] as num?)?.toInt() ?? 0,
       isFree: json['is_free'] == 1,
       isCompleted: json['is_completed'] == 1,
       progress: json['progress']?.toString(),

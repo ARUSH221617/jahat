@@ -144,7 +144,9 @@ class GamificationSummary {
       streakDays: (json['streakDays'] is num)
           ? (json['streakDays'] as num).toInt()
           : 0,
-      isStreakActiveToday: json['isStreakActiveToday'] ?? false,
+      isStreakActiveToday: json['isStreakActiveToday'] is bool
+          ? json['isStreakActiveToday'] as bool
+          : false,
       gems: (json['gems'] is num) ? (json['gems'] as num).toInt() : 0,
       coins: (json['coins'] is num) ? (json['coins'] as num).toInt() : 0,
       totalCompletedLessons: (json['totalCompletedLessons'] is num)

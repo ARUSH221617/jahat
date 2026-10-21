@@ -167,13 +167,17 @@ class ChatMessage {
       id: json['id']?.toString() ?? '',
       roomId: json['roomId']?.toString() ?? json['room_id']?.toString() ?? '',
       senderId: senderId,
-      senderName: json['senderName'] ?? json['sender_name'] ?? '',
-      senderAvatar: json['senderAvatar'] ?? json['sender_avatar'],
-      isFromMe: isMe is int ? isMe == 1 : (isMe as bool? ?? false),
+      senderName:
+          json['senderName']?.toString() ??
+          json['sender_name']?.toString() ??
+          '',
+      senderAvatar:
+          json['senderAvatar']?.toString() ?? json['sender_avatar']?.toString(),
+      isFromMe: isMe is int ? isMe == 1 : (isMe is bool ? isMe : false),
       type: MessageType.fromString(json['type']?.toString()),
-      content: json['content'] ?? '',
-      mediaUrl: json['mediaUrl'] ?? json['media_url'],
-      fileName: json['fileName'] ?? json['file_name'],
+      content: json['content']?.toString() ?? '',
+      mediaUrl: json['mediaUrl']?.toString() ?? json['media_url']?.toString(),
+      fileName: json['fileName']?.toString() ?? json['file_name']?.toString(),
       fileSizeBytes: (sizeVal is num) ? sizeVal.toInt() : null,
       audioDurationSec: (durationVal is num) ? durationVal.toInt() : null,
       waveformSamples: parsedWaveforms,
@@ -188,9 +192,10 @@ class ChatMessage {
           json['reply_snippet']?.toString(),
       status: MessageDeliveryStatus.fromString(json['status']?.toString()),
       createdAt: json['createdAt'] != null
-          ? (DateTime.tryParse(json['createdAt']) ?? DateTime.now())
+          ? (DateTime.tryParse(json['createdAt'].toString()) ?? DateTime.now())
           : (json['created_at'] != null
-                ? (DateTime.tryParse(json['created_at']) ?? DateTime.now())
+                ? (DateTime.tryParse(json['created_at'].toString()) ??
+                      DateTime.now())
                 : DateTime.now()),
     );
   }

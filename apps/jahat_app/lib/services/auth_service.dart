@@ -1,37 +1,72 @@
+import 'dart:async' show unawaited;
 import 'dart:convert';
 
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:jahat/provider/user_provider.dart';
 import 'package:jahat/services/logger/logger.dart';
-import 'package:jahat/models/setting.dart';
 import 'package:jahat/services/api.dart';
 import 'package:jahat/services/database_service.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
-/// A service that provides authentication-related functionality.
+/// A service that provides authentication-related functionality with secure storage.
 class AuthService {
   static const _authTokenKey = 'authToken';
+  static const _secureTokenKey = 'auth_token';
 
-  /// Stores the authentication token.
-  static Future<void> storeToken(String token) async {
-    await DatabaseService().database;
-    await DatabaseService().settingDao.insertSetting(
-      Setting(
-        key: _authTokenKey,
-        value: token,
-        createdAt: DateTime.now(),
-        updatedAt: DateTime.now(),
-      ),
-    );
+  static FlutterSecureStorage _secureStorage = const FlutterSecureStorage();
+
+  /// Allows replacing the secure storage instance in tests.
+  static void setSecureStorageForTesting(FlutterSecureStorage storage) {
+    _secureStorage = storage;
   }
 
-  /// Retrieves the authentication token.
-  static Future<String?> getToken() async {
+  /// Stores the authentication token in platform secure storage.
+  static Future<void> storeToken(String token) async {
+    try {
+      await _secureStorage.write(key: _secureTokenKey, value: token);
+    } catch (e) {
+      AppLogger.log.w(
+        '[AuthService] Error writing token to secure storage: $e',
+      );
+    }
+
+    // Clean up any legacy plaintext token from SQLite
     try {
       await DatabaseService().database;
-      return await DatabaseService().settingDao
+      await DatabaseService().settingDao.deleteSetting(_authTokenKey);
+    } catch (_) {
+      // Ignore SQLite deletion errors
+    }
+  }
+
+  /// Retrieves the authentication token from secure storage, with a one-time migration from SQLite.
+  static Future<String?> getToken() async {
+    try {
+      try {
+        final secureToken = await _secureStorage.read(key: _secureTokenKey);
+        if (secureToken != null && secureToken.isNotEmpty) {
+          return secureToken;
+        }
+      } catch (e) {
+        AppLogger.log.d('[AuthService] Secure storage read fallback: $e');
+      }
+
+      // Check legacy SQLite settings table and migrate if found
+      await DatabaseService().database;
+      final legacy = await DatabaseService().settingDao
           .getSetting(_authTokenKey)
           .then((val) => val?.value);
-    } catch (_) {
+
+      if (legacy != null && legacy.isNotEmpty) {
+        try {
+          await _secureStorage.write(key: _secureTokenKey, value: legacy);
+          await DatabaseService().settingDao.deleteSetting(_authTokenKey);
+        } catch (_) {}
+        return legacy;
+      }
+      return null;
+    } catch (e) {
+      AppLogger.log.w('[AuthService] Error retrieving token: $e');
       return null;
     }
   }
@@ -69,18 +104,17 @@ class AuthService {
 
   /// Checks if the authentication token has timed out.
   static Future<bool> checkTokenTimeOut() async {
-    await DatabaseService().database;
-    final tokenRow = await DatabaseService().settingDao.getSetting(
-      _authTokenKey,
-    );
-    if (tokenRow == null) {
+    final token = await getToken();
+    if (token == null || token.isEmpty) {
       return true; // Token does not exist, consider it timed out
     }
 
     try {
-      final payload = _parseJwtPayLoad(tokenRow.value);
+      final payload = _parseJwtPayLoad(token);
       if (payload['exp'] != null) {
-        final exp = DateTime.fromMillisecondsSinceEpoch(payload['exp'] * 1000);
+        final exp = DateTime.fromMillisecondsSinceEpoch(
+          ((payload['exp'] as num) * 1000).toInt(),
+        );
         final isTimedOut = DateTime.now().isAfter(exp);
         if (isTimedOut) {
           await deleteToken();
@@ -108,14 +142,28 @@ class AuthService {
     final payload = parts[1];
     String normalized = base64Url.normalize(payload);
     final String decoded = utf8.decode(base64Url.decode(normalized));
-    final Map<String, dynamic> payloadMap = json.decode(decoded);
+    final dynamic rawDecoded = json.decode(decoded);
+    final Map<String, dynamic> payloadMap = rawDecoded is Map<String, dynamic>
+        ? rawDecoded
+        : (rawDecoded is Map
+              ? Map<String, dynamic>.from(rawDecoded)
+              : <String, dynamic>{});
     return payloadMap;
   }
 
-  /// Deletes the authentication token.
+  /// Deletes the authentication token from both secure storage and SQLite.
   static Future<void> deleteToken() async {
-    await DatabaseService().database;
-    await DatabaseService().settingDao.deleteSetting(_authTokenKey);
+    try {
+      await _secureStorage.delete(key: _secureTokenKey);
+    } catch (e) {
+      AppLogger.log.w(
+        '[AuthService] Error deleting token from secure storage: $e',
+      );
+    }
+    try {
+      await DatabaseService().database;
+      await DatabaseService().settingDao.deleteSetting(_authTokenKey);
+    } catch (_) {}
   }
 
   /// Checks if the user is authenticated.
@@ -128,23 +176,31 @@ class AuthService {
   static Future<bool> verifyToken({required Ref ref}) async {
     try {
       final token = await getToken();
-      if (token == null) {
-        AppLogger.reportError("Token is null, user is not authenticated");
+      if (token == null || token.isEmpty) {
+        unawaited(
+          AppLogger.reportError('Token is null, user is not authenticated'),
+        );
         return false;
       }
       final isTokenTimedOut = await checkTokenTimeOut();
       if (isTokenTimedOut) {
-        AppLogger.reportError("Token is timed out, user is not authenticated");
-        final api = ref.read(apiServiceProvider);
-        await api.verifyToken();
-        await ref.read(userProviderNotifier.notifier).fetchUserData();
+        unawaited(
+          AppLogger.reportError(
+            'Token is timed out, user is not authenticated',
+          ),
+        );
+        await deleteToken();
+        return false;
       }
-      AppLogger.log.i("Token is valid, user is authenticated");
+
+      final api = ref.read(apiServiceProvider);
+      await api.verifyToken();
+      await ref.read(userProviderNotifier.notifier).fetchUserData();
+      AppLogger.log.i('Token is valid, user is authenticated');
       return true;
     } catch (e) {
-      deleteToken();
-      AppLogger.log.e("Error verifying token: $e");
-      AppLogger.log.e(e.toString());
+      await deleteToken();
+      AppLogger.log.e('Error verifying token: $e');
       return false;
     }
   }

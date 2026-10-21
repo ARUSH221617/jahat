@@ -39,7 +39,7 @@ class CachedNetworkImageView extends ConsumerStatefulWidget {
 class _CachedNetworkImageViewState
     extends ConsumerState<CachedNetworkImageView> {
   late Future<CachedImageResult> _future;
-  final XorCipher cipher = XorCipher(Env.get("XOR_CIPHER_KEY"));
+  final XorCipher cipher = XorCipher(Env.get('XOR_CIPHER_KEY'));
 
   @override
   void initState() {

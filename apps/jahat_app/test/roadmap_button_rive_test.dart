@@ -7,42 +7,103 @@ import 'package:jahat/pages/roadmap/widgets/roadmap_node_button.dart';
 
 void main() {
   group('Rive Roadmap Button Assets & Configuration Tests', () {
-    test(
-      'All 6 Rive .riv button assets exist on disk with valid binary content',
-      () {
-        final assets = [
-          'assets/world/buttons/play.riv',
-          'assets/world/buttons/checked.riv',
-          'assets/world/buttons/locked.riv',
-          'assets/world/buttons/boss-batle.riv',
-          'assets/world/buttons/boss-battle-locked.riv',
-          'assets/world/buttons/boss-battle-completed.riv',
-        ];
+    test('All 11 pure-vector Rive .riv button assets exist on disk with valid RIVE v7 binary content', () {
+      final assets = [
+        'assets/world/buttons/play.riv',
+        'assets/world/buttons/checked.riv',
+        'assets/world/buttons/locked.riv',
+        'assets/world/buttons/boss-battle.riv',
+        'assets/world/buttons/boss-battle-locked.riv',
+        'assets/world/buttons/boss-battle-completed.riv',
+        'assets/world/buttons/reading.riv',
+        'assets/world/buttons/quiz.riv',
+        'assets/world/buttons/task.riv',
+        'assets/world/buttons/consultation.riv',
+        'assets/world/buttons/final-exam.riv',
+      ];
 
-        for (final asset in assets) {
-          final file = File(asset);
-          expect(file.existsSync(), isTrue, reason: 'File $asset must exist');
-          final bytes = file.readAsBytesSync();
-          expect(
-            bytes.length,
-            greaterThan(100),
-            reason: 'File $asset must be non-empty',
-          );
-          // RIVE header magic: 0x52 0x49 0x56 0x45 ("RIVE")
-          expect(bytes[0], equals(0x52));
-          expect(bytes[1], equals(0x49));
-          expect(bytes[2], equals(0x56));
-          expect(bytes[3], equals(0x45));
-        }
-      },
-    );
+      for (final asset in assets) {
+        final file = File(asset);
+        expect(file.existsSync(), isTrue, reason: 'File $asset must exist');
+        final bytes = file.readAsBytesSync();
+        expect(
+          bytes.length,
+          greaterThan(100),
+          reason: 'File $asset must be non-empty',
+        );
+        // Pure vector Rive files should be compact (< 50 KB, no bloated embedded PNGs)
+        expect(
+          bytes.length,
+          lessThan(50000),
+          reason:
+              'File $asset must be pure vector Rive without embedded bitmap bloat',
+        );
+        // RIVE header magic: 0x52 0x49 0x56 0x45 ("RIVE")
+        expect(bytes[0], equals(0x52));
+        expect(bytes[1], equals(0x49));
+        expect(bytes[2], equals(0x56));
+        expect(bytes[3], equals(0x45));
+      }
+    });
+
+    test('resolveConfig maps all 7 RoadmapNodeTypes and statuses to production Rive assets', () {
+      expect(
+        RoadmapNodeButton.resolveConfig(
+          nodeType: RoadmapNodeType.videoLesson,
+          status: NodeProgressStatus.available,
+        ).asset,
+        equals('assets/world/buttons/play.riv'),
+      );
+      expect(
+        RoadmapNodeButton.resolveConfig(
+          nodeType: RoadmapNodeType.readingLesson,
+          status: NodeProgressStatus.available,
+        ).asset,
+        equals('assets/world/buttons/reading.riv'),
+      );
+      expect(
+        RoadmapNodeButton.resolveConfig(
+          nodeType: RoadmapNodeType.miniExam,
+          status: NodeProgressStatus.available,
+        ).asset,
+        equals('assets/world/buttons/quiz.riv'),
+      );
+      expect(
+        RoadmapNodeButton.resolveConfig(
+          nodeType: RoadmapNodeType.task,
+          status: NodeProgressStatus.available,
+        ).asset,
+        equals('assets/world/buttons/task.riv'),
+      );
+      expect(
+        RoadmapNodeButton.resolveConfig(
+          nodeType: RoadmapNodeType.consultation,
+          status: NodeProgressStatus.available,
+        ).asset,
+        equals('assets/world/buttons/consultation.riv'),
+      );
+      expect(
+        RoadmapNodeButton.resolveConfig(
+          nodeType: RoadmapNodeType.finalExam,
+          status: NodeProgressStatus.available,
+        ).asset,
+        equals('assets/world/buttons/final-exam.riv'),
+      );
+      expect(
+        RoadmapNodeButton.resolveConfig(
+          nodeType: RoadmapNodeType.bossBattle,
+          status: NodeProgressStatus.available,
+        ).asset,
+        equals('assets/world/buttons/boss-battle.riv'),
+      );
+    });
 
     test('All 6 PNG fallback button assets exist on disk', () {
       final assets = [
         'assets/world/buttons/play.png',
         'assets/world/buttons/checked.png',
         'assets/world/buttons/locked.png',
-        'assets/world/buttons/boss-batle.png',
+        'assets/world/buttons/boss-battle.png',
         'assets/world/buttons/boss-battle-locked.png',
         'assets/world/buttons/boss-battle-completed.png',
       ];
@@ -149,7 +210,7 @@ void main() {
       final assetImage = imageWidget.image as AssetImage;
       expect(
         assetImage.assetName,
-        equals('assets/world/buttons/boss-batle.png'),
+        equals('assets/world/buttons/boss-battle.png'),
       );
     });
 

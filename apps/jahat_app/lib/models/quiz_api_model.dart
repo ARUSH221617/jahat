@@ -18,12 +18,12 @@ class QuizApiModel {
 
   factory QuizApiModel.fromJson(Map<String, dynamic> json) {
     return QuizApiModel(
-      id: json['id'] ?? 0,
-      courseId: json['courseId'] ?? 0,
-      title: json['title'] ?? '',
-      description: json['description'],
-      createdAt: json['createdAt'] ?? '',
-      updatedAt: json['updatedAt'] ?? '',
+      id: (json['id'] as num?)?.toInt() ?? 0,
+      courseId: (json['courseId'] as num?)?.toInt() ?? 0,
+      title: json['title']?.toString() ?? '',
+      description: json['description']?.toString(),
+      createdAt: json['createdAt']?.toString() ?? '',
+      updatedAt: json['updatedAt']?.toString() ?? '',
     );
   }
 }

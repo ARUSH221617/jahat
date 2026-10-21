@@ -38,11 +38,11 @@ class Setting {
   // Convert a Map object into a Setting object
   factory Setting.fromMap(Map<String, dynamic> map) {
     return Setting(
-      id: map['id'],
-      key: map['key'],
-      value: map['value'],
-      createdAt: DateTime.parse(map['created_at']),
-      updatedAt: DateTime.parse(map['updated_at']),
+      id: map['id'] as int?,
+      key: map['key'] as String,
+      value: map['value'] as String,
+      createdAt: DateTime.parse(map['created_at'] as String),
+      updatedAt: DateTime.parse(map['updated_at'] as String),
     );
   }
 }

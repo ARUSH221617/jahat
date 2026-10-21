@@ -38,7 +38,7 @@ Future<void> main(List<String> rawArgs) async {
   AppLogger.initialize(true);
   startupAudit.phasePassed('logger_init');
 
-  AppLogger.runZoned(() async {
+  await AppLogger.runZoned(() async {
     WidgetsFlutterBinding.ensureInitialized();
     AppLifecycleTracker.instance.init();
     SystemChrome.setSystemUIOverlayStyle(
@@ -68,28 +68,75 @@ Future<void> main(List<String> rawArgs) async {
 String? parseInitialLink(List<String> args) {
   if (args.isEmpty) return null;
   for (final arg in args) {
-    if (arg.startsWith('arush://')) {
+    if (arg.startsWith('arush://') ||
+        arg.startsWith('https://jahat.ir') ||
+        arg.startsWith('https://jahat.academy')) {
       return arg;
     }
   }
   return null;
 }
 
+/// Navigator observer that notifies on route transitions.
+class AppRouteObserver extends NavigatorObserver {
+  final void Function(String routePath) onRouteChanged;
+
+  AppRouteObserver(this.onRouteChanged);
+
+  void _notify(Route<dynamic>? route) {
+    if (route == null) return;
+    final name = route.settings.name;
+    if (name != null && name.isNotEmpty) {
+      String path = name.startsWith('/') ? name : '/$name';
+      if (path == '/interactive-player') {
+        path = '/player';
+      } else if (path == '/course-roadmap' || path == '/learn') {
+        path = '/roadmap';
+      } else if (path.startsWith('/exam-')) {
+        path = path
+            .replaceAll('-detail', '')
+            .replaceAll('-boss', '/boss')
+            .replaceAll('-result-report', '/result');
+      }
+      onRouteChanged(path);
+    }
+  }
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    super.didPush(route, previousRoute);
+    _notify(route);
+  }
+
+  @override
+  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
+    super.didReplace(newRoute: newRoute, oldRoute: oldRoute);
+    _notify(newRoute);
+  }
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    super.didPop(route, previousRoute);
+    _notify(previousRoute);
+  }
+}
+
 /// A provider for the [GoRouter].
 final routerProvider = Provider((ref) {
-  final authNotifier = ref.read(authStateProvider);
+  final authNotifier = ref.watch(authStateProvider);
 
   return GoRouter(
     navigatorKey: rootNavigatorKey,
     initialLocation: authNotifier.isLoggedIn ? '/dashboard' : '/',
     refreshListenable: authNotifier,
+    observers: [
+      AppRouteObserver((routePath) {
+        ref.read(currentRoutePathProvider.notifier).state = routePath;
+      }),
+    ],
     redirect: (context, state) {
       final isLoggedIn = authNotifier.isLoggedIn;
       final location = state.matchedLocation;
-
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        ref.read(currentRoutePathProvider.notifier).state = location;
-      });
 
       // Public routes
       if (!isLoggedIn &&
@@ -128,9 +175,9 @@ class ALC extends HookConsumerWidget {
     useDeepLinking(context, ref, router, initialLink);
 
     useEffect(() {
-      unawaited(PushNotificationRouter.instance.initialize());
+      unawaited(PushNotificationRouter.instance.initialize(router: router));
       return null;
-    }, const []);
+    }, [router]);
 
     useEffect(() {
       PushNotificationRouter.instance.tryHandlePending(router);
@@ -208,7 +255,11 @@ class ALC extends HookConsumerWidget {
 class StartupGate extends HookConsumerWidget {
   final String? initialLink;
   final StartupAuditService startupAudit;
-  final Future<StartupResult> Function(StartupAuditService startupAudit)
+  final Future<StartupResult> Function(
+    StartupAuditService startupAudit, {
+    StartupDependencies? dependencies,
+    WidgetRef? ref,
+  })
   initializeAppFn;
   final Widget Function(String? initialLink) appBuilder;
 
@@ -228,9 +279,10 @@ class StartupGate extends HookConsumerWidget {
     final retryKey = useState(0);
     final continueAnyway = useState(false);
 
-    final startupFuture = useMemoized(() => initializeAppFn(startupAudit), [
-      retryKey.value,
-    ]);
+    final startupFuture = useMemoized(
+      () => initializeAppFn(startupAudit, ref: ref),
+      [retryKey.value],
+    );
     final snapshot = useFuture(startupFuture);
 
     if (continueAnyway.value) {
@@ -283,7 +335,10 @@ class StartupDependencies {
 
   static Future<void> _defaultTerrainCache() async {}
 
-  factory StartupDependencies.production() {
+  factory StartupDependencies.production({
+    WidgetRef? ref,
+    ProviderContainer? container,
+  }) {
     return StartupDependencies(
       loadEnv: () async {
         const preferredFile = String.fromEnvironment(
@@ -301,8 +356,8 @@ class StartupDependencies {
         }
       },
       initializeXorCipher: () async {
-        final key = Env.get("XOR_CIPHER_KEY");
-        XorCipher(key);
+        final key = Env.get('XOR_CIPHER_KEY');
+        XorCipher.instance = await XorCipher.initialize(key);
       },
       initializeNotifications: () async {
         await NotificationService().initialize();
@@ -319,12 +374,30 @@ class StartupDependencies {
         await TerrainCache.warm(Biome.valley);
       },
       checkServerHealth: () async {
-        final container = ProviderContainer();
+        if (ref != null) {
+          try {
+            final api = ref.read(apiServiceProvider);
+            return await api.checkHealth();
+          } catch (e) {
+            AppLogger.log.w('checkServerHealth via ref failed: $e');
+            return false;
+          }
+        }
+        if (container != null) {
+          try {
+            final api = container.read(apiServiceProvider);
+            return await api.checkHealth();
+          } catch (e) {
+            AppLogger.log.w('checkServerHealth via container failed: $e');
+            return false;
+          }
+        }
         try {
-          final api = container.read(apiServiceProvider);
+          final api = ApiService.forTesting();
           return await api.checkHealth();
-        } finally {
-          container.dispose();
+        } catch (e) {
+          AppLogger.log.w('checkServerHealth direct failed: $e');
+          return false;
         }
       },
     );
@@ -334,10 +407,13 @@ class StartupDependencies {
 Future<StartupResult> initializeApp(
   StartupAuditService startupAudit, {
   StartupDependencies? dependencies,
+  WidgetRef? ref,
 }) async {
-  final startupDependencies = dependencies ?? StartupDependencies.production();
+  final startupDependencies =
+      dependencies ?? StartupDependencies.production(ref: ref);
   final errors = <String>[];
 
+  // 1. Sequential prerequisite: Load environment variables
   await _safeInit(
     startupAudit: startupAudit,
     label: 'Env',
@@ -349,77 +425,94 @@ Future<StartupResult> initializeApp(
     },
   );
 
-  await _safeInit(
-    startupAudit: startupAudit,
-    label: 'ScreenGuard',
-    phase: 'screenguard_init',
-    userSafeError: 'سرویس محافظت از صفحه آماده نشد.',
-    errors: errors,
-    action: () async {
-      await startupDependencies.initializeScreenGuard();
-    },
-  );
+  // 2. Parallel initialization: Core independent subsystems
+  await Future.wait([
+    _safeInit(
+      startupAudit: startupAudit,
+      label: 'ScreenGuard',
+      phase: 'screenguard_init',
+      userSafeError: 'سرویس محافظت از صفحه آماده نشد.',
+      errors: errors,
+      action: () async {
+        await startupDependencies.initializeScreenGuard();
+      },
+    ),
+    _safeInit(
+      startupAudit: startupAudit,
+      label: 'XorCipher',
+      phase: 'xor_cipher_init',
+      userSafeError:
+          'سرویس رمزگذاری آماده نشد. برخی فایل ها ممکن است قابل نمایش نباشند.',
+      errors: errors,
+      action: () async {
+        await startupDependencies.initializeXorCipher();
+      },
+    ),
+    _safeInit(
+      startupAudit: startupAudit,
+      label: 'Notifications',
+      phase: 'notifications_init',
+      userSafeError:
+          'سرویس اعلان‌ها آماده نشد. برخی اعلان‌ها ممکن است فعال نباشند.',
+      errors: errors,
+      action: () async {
+        await startupDependencies.initializeNotifications();
+      },
+    ),
+    _safeInit(
+      startupAudit: startupAudit,
+      label: 'Database',
+      phase: 'database_init',
+      userSafeError:
+          'پایگاه داده محلی آماده نشد. لطفاً برنامه را دوباره اجرا کنید.',
+      errors: errors,
+      action: () async {
+        await startupDependencies.initializeDatabase();
+      },
+    ),
+    _safeInit(
+      startupAudit: startupAudit,
+      label: 'Terrain Cache',
+      phase: 'terrain_cache_init',
+      userSafeError: 'بارگذاری بافت‌های نقشه با خطا مواجه شد.',
+      errors: errors,
+      action: () async {
+        await startupDependencies.initializeTerrainCache();
+      },
+    ),
+  ]);
 
-  await _safeInit(
-    startupAudit: startupAudit,
-    label: 'XorCipher',
-    phase: 'xor_cipher_init',
-    userSafeError:
-        'سرویس رمزگذاری آماده نشد. برخی فایل ها ممکن است قابل نمایش نباشند.',
-    errors: errors,
-    action: () async {
-      await startupDependencies.initializeXorCipher();
-    },
+  // 3. Server health gate: Non-blocking check with graceful offline degradation
+  startupAudit.phaseStarted(
+    'server_health_gate',
+    context: {'label': 'Server health gate'},
   );
+  bool isHealthy = false;
+  try {
+    isHealthy = await startupDependencies.checkServerHealth().timeout(
+      const Duration(seconds: 5),
+    );
+  } catch (e) {
+    AppLogger.log.w(
+      'Server health check encountered an error: $e. Operating in offline mode.',
+    );
+    isHealthy = false;
+  }
 
-  await _safeInit(
-    startupAudit: startupAudit,
-    label: 'Notifications',
-    phase: 'notifications_init',
-    userSafeError:
-        'سرویس اعلان‌ها آماده نشد. برخی اعلان‌ها ممکن است فعال نباشند.',
-    errors: errors,
-    action: () async {
-      await startupDependencies.initializeNotifications();
-    },
-  );
-
-  await _safeInit(
-    startupAudit: startupAudit,
-    label: 'Database',
-    phase: 'database_init',
-    userSafeError:
-        'پایگاه داده محلی آماده نشد. لطفاً برنامه را دوباره اجرا کنید.',
-    errors: errors,
-    action: () async {
-      await startupDependencies.initializeDatabase();
-    },
-  );
-
-  await _safeInit(
-    startupAudit: startupAudit,
-    label: 'Terrain Cache',
-    phase: 'terrain_cache_init',
-    userSafeError: 'بارگذاری بافت‌های نقشه با خطا مواجه شد.',
-    errors: errors,
-    action: () async {
-      await startupDependencies.initializeTerrainCache();
-    },
-  );
-
-  await _safeInit(
-    startupAudit: startupAudit,
-    label: 'Server health gate',
-    phase: 'server_health_gate',
-    userSafeError: 'سرور در حال حاضر در دسترس نیست. می‌توانید با محدودیت ادامه دهید یا بعداً دوباره تلاش کنید.',
-    errors: errors,
-    action: () async {
-      final isHealthy = await startupDependencies.checkServerHealth();
-      if (!isHealthy) {
-        throw Exception('Server health check failed');
-      }
-    },
-  );
+  if (!isHealthy) {
+    AppLogger.log.w(
+      'Server health gate reported unreachable or unhealthy. Operating in offline mode.',
+    );
+    startupAudit.phasePassed(
+      'server_health_gate',
+      context: {'status': 'offline'},
+    );
+  } else {
+    startupAudit.phasePassed(
+      'server_health_gate',
+      context: {'status': 'healthy'},
+    );
+  }
 
   return StartupResult(errors: errors);
 }

@@ -1,7 +1,12 @@
+import 'package:jahat/services/database/chat_dao.dart';
+import 'package:jahat/services/database/database_constants.dart';
+import 'package:jahat/services/database/exam_dao.dart';
+import 'package:jahat/services/database/gamification_dao.dart';
 import 'package:jahat/services/database/offline_media_dao.dart';
+import 'package:jahat/services/database/remedial_dao.dart';
+import 'package:jahat/services/database/roadmap_dao.dart';
 import 'package:jahat/services/logger/logger.dart';
 import 'package:sqflite/sqflite.dart';
-import 'package:jahat/services/database/database_constants.dart';
 
 /// A class that handles database migrations.
 class Migrations {
@@ -17,6 +22,8 @@ class Migrations {
     _migrateFrom9To10,
     _migrateFrom10To11,
     _migrateFrom11To12,
+    _migrateFrom12To13,
+    _migrateFrom13To14,
   ];
 
   static Future<void> run(Database db, int oldVersion, int newVersion) async {
@@ -43,7 +50,6 @@ class Migrations {
         ${DatabaseSchema.users.name} TEXT,
         ${DatabaseSchema.users.role} TEXT DEFAULT 'student',
         ${DatabaseSchema.users.mobile} TEXT UNIQUE,
-        ${DatabaseSchema.users.password} TEXT,
         ${DatabaseSchema.users.rememberToken} TEXT,
         ${DatabaseSchema.users.avatar} TEXT, -- Added avatar column
         ${DatabaseSchema.users.grade} TEXT,
@@ -170,35 +176,55 @@ class Migrations {
     ''');
 
     // Add indexes
-    await db.execute(
-      'CREATE INDEX idx_users_mobile ON ${DatabaseSchema.users.tableName} (${DatabaseSchema.users.mobile})',
+    await createIndexes(db);
+  }
+
+  /// Creates all core performance indexes across database tables.
+  static Future<void> createIndexes(dynamic db) async {
+    Future<void> safeIndex(String sql) async {
+      try {
+        await db.execute(sql);
+      } catch (_) {}
+    }
+
+    await safeIndex(
+      'CREATE INDEX IF NOT EXISTS idx_users_mobile ON ${DatabaseSchema.users.tableName} (${DatabaseSchema.users.mobile})',
     );
-    await db.execute(
-      'CREATE INDEX idx_orders_user_id ON ${DatabaseSchema.orders.tableName} (${DatabaseSchema.orders.userId})',
+    await safeIndex(
+      'CREATE INDEX IF NOT EXISTS idx_orders_user_id ON ${DatabaseSchema.orders.tableName} (${DatabaseSchema.orders.userId})',
     );
-    await db.execute(
-      'CREATE INDEX idx_payments_user_id ON ${DatabaseSchema.payments.tableName} (${DatabaseSchema.payments.userId})',
+    await safeIndex(
+      'CREATE INDEX IF NOT EXISTS idx_payments_user_id ON ${DatabaseSchema.payments.tableName} (${DatabaseSchema.payments.userId})',
     );
-    await db.execute(
-      'CREATE INDEX idx_documents_user_id ON ${DatabaseSchema.documents.tableName} (${DatabaseSchema.documents.userId})',
+    await safeIndex(
+      'CREATE INDEX IF NOT EXISTS idx_documents_user_id ON ${DatabaseSchema.documents.tableName} (${DatabaseSchema.documents.userId})',
     );
-    await db.execute(
-      'CREATE INDEX idx_exam_questions_exam_id ON ${DatabaseSchema.examQuestions.tableName} (${DatabaseSchema.examQuestions.examId})',
+    await safeIndex(
+      'CREATE INDEX IF NOT EXISTS idx_exam_questions_exam_id ON exam_questions(exam_id)',
     );
-    await db.execute(
-      'CREATE INDEX idx_exam_results_exam_id ON ${DatabaseSchema.examResults.tableName} (${DatabaseSchema.examResults.examId})',
+    await safeIndex(
+      'CREATE INDEX IF NOT EXISTS idx_exam_results_exam_id ON exam_results(exam_id)',
     );
-    await db.execute(
-      'CREATE INDEX idx_exam_results_student_id ON ${DatabaseSchema.examResults.tableName} (${DatabaseSchema.examResults.studentId})',
+    await safeIndex(
+      'CREATE INDEX IF NOT EXISTS idx_exam_results_student_id ON exam_results(student_id)',
     );
-    await db.execute(
-      'CREATE INDEX idx_cache_user_id ON ${DatabaseSchema.cachedResponses.tableName} (${DatabaseSchema.cachedResponses.userId})',
+    await safeIndex(
+      'CREATE INDEX IF NOT EXISTS idx_chat_messages_room_id ON chat_messages(room_id)',
     );
-    await db.execute(
-      'CREATE INDEX idx_cache_expires_at ON ${DatabaseSchema.cachedResponses.tableName} (${DatabaseSchema.cachedResponses.expiresAt})',
+    await safeIndex(
+      'CREATE INDEX IF NOT EXISTS idx_node_progress_user_synced ON node_progress(user_id, is_synced)',
     );
-    await db.execute(
-      'CREATE INDEX idx_cache_endpoint ON ${DatabaseSchema.cachedResponses.tableName} (${DatabaseSchema.cachedResponses.endpoint})',
+    await safeIndex(
+      'CREATE INDEX IF NOT EXISTS idx_roadmap_node_progress_user_synced ON roadmap_node_progress(user_id, is_synced)',
+    );
+    await safeIndex(
+      'CREATE INDEX IF NOT EXISTS idx_cache_user_id ON ${DatabaseSchema.cachedResponses.tableName} (${DatabaseSchema.cachedResponses.userId})',
+    );
+    await safeIndex(
+      'CREATE INDEX IF NOT EXISTS idx_cache_expires_at ON ${DatabaseSchema.cachedResponses.tableName} (${DatabaseSchema.cachedResponses.expiresAt})',
+    );
+    await safeIndex(
+      'CREATE INDEX IF NOT EXISTS idx_cache_endpoint ON ${DatabaseSchema.cachedResponses.tableName} (${DatabaseSchema.cachedResponses.endpoint})',
     );
   }
 
@@ -267,13 +293,13 @@ class Migrations {
   static Future<void> _migrateFrom4To5(dynamic db) async {
     try {
       await db.execute(
-        "ALTER TABLE ${DatabaseSchema.users.tableName} DROP COLUMN email",
+        'ALTER TABLE ${DatabaseSchema.users.tableName} DROP COLUMN email',
       );
       await db.execute(
-        "ALTER TABLE ${DatabaseSchema.users.tableName} DROP COLUMN email_verified_at",
+        'ALTER TABLE ${DatabaseSchema.users.tableName} DROP COLUMN email_verified_at',
       );
       await db.execute(
-        "ALTER TABLE ${DatabaseSchema.users.tableName} DROP COLUMN status",
+        'ALTER TABLE ${DatabaseSchema.users.tableName} DROP COLUMN status',
       );
     } catch (_) {}
   }
@@ -281,7 +307,7 @@ class Migrations {
   static Future<void> _migrateFrom5To6(dynamic db) async {
     try {
       await db.execute(
-        "ALTER TABLE ${DatabaseSchema.users.tableName} ADD COLUMN ${DatabaseSchema.users.avatar} TEXT",
+        'ALTER TABLE ${DatabaseSchema.users.tableName} ADD COLUMN ${DatabaseSchema.users.avatar} TEXT',
       );
     } catch (e) {
       // Handle case where column already exists
@@ -292,7 +318,7 @@ class Migrations {
   static Future<void> _migrateFrom6To7(dynamic db) async {
     try {
       await db.execute(
-        "ALTER TABLE ${DatabaseSchema.users.tableName} ADD COLUMN ${DatabaseSchema.users.grade} TEXT",
+        'ALTER TABLE ${DatabaseSchema.users.tableName} ADD COLUMN ${DatabaseSchema.users.grade} TEXT',
       );
     } catch (e) {
       AppLogger.log.w('Grade column may already exist: $e');
@@ -324,13 +350,62 @@ class Migrations {
     );
   }
 
-  static Future<void> _migrateFrom8To9(dynamic db) async {}
+  static Future<void> _migrateFrom8To9(dynamic db) async {
+    final d = db as DatabaseExecutor;
+    await RoadmapDao.createTables(d);
+    await ChatDao.createTables(d);
+    await GamificationDao.createTables(d);
+  }
 
-  static Future<void> _migrateFrom9To10(dynamic db) async {}
+  static Future<void> _migrateFrom9To10(dynamic db) async {
+    await RemedialDao.createTables(db as DatabaseExecutor);
+  }
 
-  static Future<void> _migrateFrom10To11(dynamic db) async {}
+  static Future<void> _migrateFrom10To11(dynamic db) async {
+    await ExamDao.createTables(db as DatabaseExecutor);
+  }
 
   static Future<void> _migrateFrom11To12(dynamic db) async {
-    await OfflineMediaDao.createTables(db);
+    await OfflineMediaDao.createTables(db as DatabaseExecutor);
+  }
+
+  static Future<void> _migrateFrom12To13(dynamic db) async {
+    try {
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS node_progress (
+          node_id TEXT PRIMARY KEY,
+          user_id TEXT NOT NULL,
+          status TEXT NOT NULL,
+          score REAL,
+          stars INTEGER DEFAULT 0,
+          attempts INTEGER DEFAULT 0,
+          completed_at TEXT,
+          is_synced INTEGER DEFAULT 0
+        )
+      ''');
+    } catch (_) {}
+    try {
+      await db.execute(
+        'ALTER TABLE node_progress ADD COLUMN is_synced INTEGER DEFAULT 0',
+      );
+    } catch (_) {}
+    try {
+      await db.execute(
+        'ALTER TABLE roadmap_node_progress ADD COLUMN is_synced INTEGER DEFAULT 0',
+      );
+    } catch (_) {}
+    try {
+      await db.execute(
+        'ALTER TABLE ${DatabaseSchema.users.tableName} DROP COLUMN password',
+      );
+    } catch (_) {}
+
+    await createIndexes(db);
+  }
+
+  static Future<void> _migrateFrom13To14(dynamic db) async {
+    final d = db as DatabaseExecutor;
+    await RoadmapDao.createTables(d);
+    await createIndexes(db);
   }
 }

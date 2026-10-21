@@ -35,15 +35,19 @@ class CacheService {
     }
   }
 
-  static String buildCacheKey({
-    required String method,
-    required String baseUrl,
-    required String endpoint,
+  static String buildCacheKey(
+    String endpoint, {
+    String method = 'GET',
+    String baseUrl = '',
     Map<String, dynamic>? query,
+    Map<String, dynamic>? queryParameters,
     dynamic userId,
   }) {
-    final normalizedUrl = _normalizeUrl(baseUrl, endpoint);
-    final normalizedQuery = _canonicalQuery(query);
+    final effectiveQuery = queryParameters ?? query;
+    final normalizedUrl = baseUrl.isNotEmpty
+        ? _normalizeUrl(baseUrl, endpoint)
+        : endpoint;
+    final normalizedQuery = _canonicalQuery(effectiveQuery);
     final userSegment = userId?.toString() ?? 'anonymous';
     return '$method|$normalizedUrl|$normalizedQuery|$userSegment';
   }
@@ -62,7 +66,11 @@ class CacheService {
       final isExpired = entry.expiresAt.isBefore(DateTime.now());
       return CacheLookup(entry: entry, data: decoded, isExpired: isExpired);
     } catch (e, stack) {
-      AppLogger.reportError(e, stack, '[CacheService] Failed to decode cache');
+      await AppLogger.reportError(
+        e,
+        stack,
+        '[CacheService] Failed to decode cache',
+      );
       return null;
     }
   }

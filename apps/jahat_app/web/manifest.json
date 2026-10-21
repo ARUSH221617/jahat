@@ -1,11 +1,11 @@
 {
-    "name": "jahat",
-    "short_name": "jahat",
+    "name": "مؤسسه آموزشی جهت",
+    "short_name": "جهت",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#1E268A",
+    "theme_color": "#1E268A",
+    "description": "سامانه یکپارچه یادگیری و آزمون‌های مؤسسه آموزشی جهت",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

@@ -93,14 +93,22 @@ export const authRoutes = async (fastify) => {
         reply.clearCookie('token', { path: '/' });
         return { success: true, message: 'Logged out successfully' };
     });
-    // Get current user session
+    // Get current user session (supports both GET and POST)
+    const sessionHandler = async (request) => {
+        return { user: request.authUser };
+    };
     fastify.get('/session', {
         preHandler: [authenticate],
         schema: {
             tags: ['Auth'],
             summary: 'Get active user session profile',
         },
-    }, async (request) => {
-        return { user: request.authUser };
-    });
+    }, sessionHandler);
+    fastify.post('/session', {
+        preHandler: [authenticate],
+        schema: {
+            tags: ['Auth'],
+            summary: 'Get active user session profile (POST fallback)',
+        },
+    }, sessionHandler);
 };

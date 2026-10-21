@@ -76,7 +76,7 @@ class DatabaseService {
 
     final db = await openDatabase(
       path,
-      version: 12, // Incremented to version 12 for encrypted offline HLS media & licenses
+      version: 14, // Incremented to version 14 for node_progress creation, legacy progress migration & self-healing
       onConfigure: (db) async {
         if (!kIsWeb) {
           await db.execute('PRAGMA foreign_keys = ON');
@@ -90,23 +90,19 @@ class DatabaseService {
         await RemedialDao.createTables(db);
         await ExamDao.createTables(db);
         await OfflineMediaDao.createTables(db);
+        await Migrations.createIndexes(db);
       },
       onUpgrade: (db, oldVersion, newVersion) async {
         await Migrations.run(db, oldVersion, newVersion);
-        if (oldVersion < 9) {
-          await RoadmapDao.createTables(db);
-          await ChatDao.createTables(db);
-          await GamificationDao.createTables(db);
-        }
-        if (oldVersion < 10) {
-          await RemedialDao.createTables(db);
-        }
-        if (oldVersion < 11) {
-          await ExamDao.createTables(db);
-        }
-        if (oldVersion < 12) {
-          await OfflineMediaDao.createTables(db);
-        }
+      },
+      onOpen: (db) async {
+        // Defensive self-healing: ensure all DAO tables and indexes exist even if a migration was bypassed
+        await RoadmapDao.createTables(db);
+        await ChatDao.createTables(db);
+        await GamificationDao.createTables(db);
+        await RemedialDao.createTables(db);
+        await ExamDao.createTables(db);
+        await OfflineMediaDao.createTables(db);
       },
     );
 

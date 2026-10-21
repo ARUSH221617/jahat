@@ -46,21 +46,21 @@ class ChatRoom {
   factory ChatRoom.fromJson(Map<String, dynamic> json) {
     return ChatRoom(
       id: json['id']?.toString() ?? '',
-      title: json['title'] ?? '',
-      subtitle: json['subtitle'],
-      avatarUrl: json['avatarUrl'],
+      title: json['title']?.toString() ?? '',
+      subtitle: json['subtitle']?.toString(),
+      avatarUrl: json['avatarUrl']?.toString(),
       type: ChatRoomType.fromString(json['type']?.toString()),
       unreadCount: (json['unreadCount'] is num)
           ? (json['unreadCount'] as num).toInt()
           : 0,
-      isOnline: json['isOnline'] ?? false,
+      isOnline: json['isOnline'] is bool ? json['isOnline'] as bool : false,
       lastMessage: json['lastMessage'] is Map
           ? ChatMessage.fromJson(
               Map<String, dynamic>.from(json['lastMessage'] as Map),
             )
           : null,
       updatedAt: json['updatedAt'] != null
-          ? (DateTime.tryParse(json['updatedAt']) ?? DateTime.now())
+          ? (DateTime.tryParse(json['updatedAt'].toString()) ?? DateTime.now())
           : DateTime.now(),
     );
   }

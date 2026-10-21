@@ -51,7 +51,10 @@ void main() {
         expect(server.port, port);
 
         final url = server.getPlaybackUrl('lesson_abc');
-        expect(url, 'http://127.0.0.1:$port/offline/lesson_abc/playlist.m3u8');
+        expect(
+          url,
+          'http://127.0.0.1:$port/offline/lesson_abc/playlist.m3u8?st=${server.sessionToken}',
+        );
 
         await server.stop();
         expect(server.isRunning, isFalse);
@@ -59,14 +62,12 @@ void main() {
       },
     );
 
-    test(
-      'Rewrites HLS playlist tags, key URI, and segment URLs dynamically',
-      () async {
-        final port = await server.start();
+    test('Rewrites HLS playlist tags, key URI, and segment URLs dynamically', () async {
+      final port = await server.start();
 
-        // Create dummy playlist file
-        final playlistFile = File(p.join(tempDir.path, 'playlist.m3u8'));
-        const originalPlaylist = '''
+      // Create dummy playlist file
+      final playlistFile = File(p.join(tempDir.path, 'playlist.m3u8'));
+      const originalPlaylist = '''
 #EXTM3U
 #EXT-X-VERSION:3
 #EXT-X-TARGETDURATION:6
@@ -78,56 +79,57 @@ chunk-000.ts
 chunk-001.ts
 #EXT-X-ENDLIST
 ''';
-        await playlistFile.writeAsString(originalPlaylist);
+      await playlistFile.writeAsString(originalPlaylist);
 
-        final model = OfflineMediaModel(
-          lessonId: 'lesson_test',
-          courseId: 'course_1',
-          assetId: 'asset_123',
-          lessonTitle: 'جلسه اول',
-          courseTitle: 'فیزیک جامع',
-          durationSec: 120,
-          totalBytes: 1024,
-          downloadedBytes: 1024,
-          status: OfflineMediaStatus.completed,
-          localFolderPath: tempDir.path,
-          localPlaylistPath: playlistFile.path,
-          encryptedKeyHex: 'abcdef',
-          keyExpiresAt: DateTime.now().add(const Duration(days: 7)),
-          createdAt: DateTime.now(),
-        );
-        await dao.save(model);
+      final model = OfflineMediaModel(
+        lessonId: 'lesson_test',
+        courseId: 'course_1',
+        assetId: 'asset_123',
+        lessonTitle: 'جلسه اول',
+        courseTitle: 'فیزیک جامع',
+        durationSec: 120,
+        totalBytes: 1024,
+        downloadedBytes: 1024,
+        status: OfflineMediaStatus.completed,
+        localFolderPath: tempDir.path,
+        localPlaylistPath: playlistFile.path,
+        encryptedKeyHex: 'abcdef',
+        keyExpiresAt: DateTime.now().add(const Duration(days: 7)),
+        createdAt: DateTime.now(),
+      );
+      await dao.save(model);
 
-        final res = await client.get<String>(
-          'http://127.0.0.1:$port/offline/lesson_test/playlist.m3u8',
-        );
+      final res = await client.get<String>(
+        'http://127.0.0.1:$port/offline/lesson_test/playlist.m3u8?st=${server.sessionToken}',
+      );
 
-        expect(res.statusCode, 200);
-        final body = res.data!;
+      expect(res.statusCode, 200);
+      final body = res.data!;
 
-        // Verify key URI rewrite
-        expect(
-          body,
-          contains('URI="http://127.0.0.1:$port/offline/lesson_test/key"'),
-        );
-        // Verify segment URL rewrite
-        expect(
-          body,
-          contains(
-            'http://127.0.0.1:$port/offline/lesson_test/segments/chunk-000.ts',
-          ),
-        );
-        expect(
-          body,
-          contains(
-            'http://127.0.0.1:$port/offline/lesson_test/segments/chunk-001.ts',
-          ),
-        );
-        // Verify standard tags intact
-        expect(body, contains('#EXT-X-TARGETDURATION:6'));
-        expect(body, contains('#EXT-X-ENDLIST'));
-      },
-    );
+      // Verify key URI rewrite
+      expect(
+        body,
+        contains(
+          'URI="http://127.0.0.1:$port/offline/lesson_test/key?st=${server.sessionToken}"',
+        ),
+      );
+      // Verify segment URL rewrite
+      expect(
+        body,
+        contains(
+          'http://127.0.0.1:$port/offline/lesson_test/segments/chunk-000.ts',
+        ),
+      );
+      expect(
+        body,
+        contains(
+          'http://127.0.0.1:$port/offline/lesson_test/segments/chunk-001.ts',
+        ),
+      );
+      // Verify standard tags intact
+      expect(body, contains('#EXT-X-TARGETDURATION:6'));
+      expect(body, contains('#EXT-X-ENDLIST'));
+    });
 
     test('Delivers raw 16-byte AES-128 key in transient memory when license is active', () async {
       final port = await server.start();
@@ -180,7 +182,7 @@ chunk-001.ts
       await dao.save(model);
 
       final res = await client.get<List<int>>(
-        'http://127.0.0.1:$port/offline/lesson_key_test/key',
+        'http://127.0.0.1:$port/offline/lesson_key_test/key?st=${server.sessionToken}',
         options: Options(responseType: ResponseType.bytes),
       );
 
@@ -192,6 +194,17 @@ chunk-001.ts
       expect(res.data, isNotNull);
       expect(res.data!.length, 16);
       expect(res.data, raw16Bytes);
+
+      // Verify that requesting without or with invalid session token returns 403
+      try {
+        await client.get<List<int>>(
+          'http://127.0.0.1:$port/offline/lesson_key_test/key',
+          options: Options(responseType: ResponseType.bytes),
+        );
+        fail('Expected 403 Forbidden when missing session token');
+      } on DioException catch (e) {
+        expect(e.response?.statusCode, 403);
+      }
     });
 
     test('Returns 403 Forbidden when offline license is expired', () async {
@@ -217,7 +230,9 @@ chunk-001.ts
       await dao.save(model);
 
       try {
-        await client.get('http://127.0.0.1:$port/offline/lesson_expired/key');
+        await client.get(
+          'http://127.0.0.1:$port/offline/lesson_expired/key?st=${server.sessionToken}',
+        );
         fail('Expected 403 Forbidden exception');
       } on DioException catch (e) {
         expect(e.response?.statusCode, 403);
@@ -307,6 +322,55 @@ chunk-001.ts
       } on DioException catch (e) {
         expect([403, 404], contains(e.response?.statusCode));
       }
+    });
+
+    test('Requires valid session token for playlist and validates CORS strictly', () async {
+      final port = await server.start();
+
+      final playlistFile = File(p.join(tempDir.path, 'playlist.m3u8'));
+      await playlistFile.writeAsString('#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-ENDLIST');
+
+      final model = OfflineMediaModel(
+        lessonId: 'lesson_cors_test',
+        courseId: 'course_1',
+        assetId: 'asset_sec',
+        lessonTitle: 'درس امنیت',
+        courseTitle: 'امنیت',
+        durationSec: 100,
+        totalBytes: 100,
+        downloadedBytes: 100,
+        status: OfflineMediaStatus.completed,
+        localFolderPath: tempDir.path,
+        localPlaylistPath: playlistFile.path,
+        encryptedKeyHex: 'abc',
+        keyExpiresAt: DateTime.now().add(const Duration(days: 5)),
+        createdAt: DateTime.now(),
+      );
+      await dao.save(model);
+
+      // 1. Unauthenticated playlist request returns 403
+      try {
+        await client.get(
+          'http://127.0.0.1:$port/offline/lesson_cors_test/playlist.m3u8',
+        );
+        fail('Expected 403 Forbidden without session token');
+      } on DioException catch (e) {
+        expect(e.response?.statusCode, 403);
+      }
+
+      // 2. Untrusted origin does not get reflected in Access-Control-Allow-Origin
+      final res = await client.get(
+        'http://127.0.0.1:$port/offline/lesson_cors_test/playlist.m3u8?st=${server.sessionToken}',
+        options: Options(headers: {'origin': 'http://localhost.attacker.com'}),
+      );
+      expect(res.headers.value('access-control-allow-origin'), 'http://127.0.0.1');
+
+      // 3. Genuine loopback origin is accepted
+      final loopbackRes = await client.get(
+        'http://127.0.0.1:$port/offline/lesson_cors_test/playlist.m3u8?st=${server.sessionToken}',
+        options: Options(headers: {'origin': 'http://localhost:3000'}),
+      );
+      expect(loopbackRes.headers.value('access-control-allow-origin'), 'http://localhost:3000');
     });
   });
 }

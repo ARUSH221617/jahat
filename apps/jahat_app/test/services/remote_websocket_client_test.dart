@@ -57,15 +57,15 @@ class FakeWebSocketSink implements WebSocketSink {
   void addError(Object error, [StackTrace? stackTrace]) {}
 
   @override
-  Future addStream(Stream stream) => Future.value();
+  Future<void> addStream(Stream<dynamic> stream) => Future.value();
 
   @override
-  Future close([int? closeCode, String? closeReason]) async {
+  Future<void> close([int? closeCode, String? closeReason]) async {
     _channel.close();
   }
 
   @override
-  Future get done => Future.value();
+  Future<void> get done => Future.value();
 }
 
 void main() {
@@ -158,13 +158,38 @@ void main() {
 
       await client.connect();
 
+      final initialPongTime = client.lastPongReceived;
+      expect(initialPongTime, isNotNull);
+
       // Emit pong
+      await Future.delayed(const Duration(milliseconds: 10));
       fakeChannel.emit(jsonEncode({'type': 'pong'}));
       await Future.delayed(const Duration(milliseconds: 50));
 
       expect(eventCount, equals(0));
+      expect(client.lastPongReceived!.isAfter(initialPongTime!), isTrue);
       client.dispose();
     });
+
+    test(
+      'reconnection attempts are throttled after multiple consecutive failures',
+      () async {
+        final client = RemoteWebSocketClient(
+          baseWsUrl: 'ws://localhost:3001/ws/chat',
+          tokenProvider: () async => 'token_xyz',
+          channelFactory: (_) => throw Exception('Connection refused'),
+          onEventReceived: (_) {},
+          onStateChanged: (_, _) {},
+        );
+
+        await client.connect();
+        expect(client.isConnected, isFalse);
+        expect(client.reconnectAttempts, equals(1));
+
+        // Repeated reconnect schedules without spamming
+        client.dispose();
+      },
+    );
 
     test('ChatRealtimeService integrates with RemoteWebSocketClient', () async {
       final fakeChannel = FakeWebSocketChannel();

@@ -16,7 +16,7 @@ extension ChunkDownload on Dio {
   /// - [chunkSize]: The size of each chunk in bytes.
   /// - [maxConcurrentChunk]: The maximum number of concurrent chunks to download.
   /// - [tempExtension]: The extension to use for temporary files.
-  Future<Response> chunkedDownload(
+  Future<Response<dynamic>> chunkedDownload(
     String url, {
     Map<String, dynamic>? queryParameters,
     required String savePath,
@@ -25,7 +25,7 @@ extension ChunkDownload on Dio {
     bool deleteOnError = true,
     int chunkSize = 102400, // 100KB
     int maxConcurrentChunk = 3,
-    String tempExtension = ".temp",
+    String tempExtension = '.temp',
   }) async {
     int total = 0;
     var progress = <int>[];
@@ -41,9 +41,9 @@ extension ChunkDownload on Dio {
 
     // this is the last response
     // status & headers will the last chunk's status & headers
-    final completer = Completer<Response>();
+    final completer = Completer<Response<dynamic>>();
 
-    Future<Response> downloadChunk(
+    Future<Response<dynamic>> downloadChunk(
       String url, {
       required int start,
       required int end,
@@ -60,7 +60,7 @@ extension ChunkDownload on Dio {
         deleteOnError: deleteOnError,
         options: Options(
           responseType: ResponseType.bytes,
-          headers: {"range": "bytes=$start-$end"},
+          headers: {'range': 'bytes=$start-$end'},
         ),
       );
 
@@ -68,7 +68,7 @@ extension ChunkDownload on Dio {
     }
 
     Future<void> mergeTempFiles(int chunk) async {
-      File headFile = File("$savePath${tempExtension}0");
+      File headFile = File('$savePath${tempExtension}0');
       var raf = await headFile.open(mode: FileMode.writeOnlyAppend);
       for (int i = 1; i < chunk; ++i) {
         File chunkFile = File(savePath + tempExtension + i.toString());
@@ -87,13 +87,13 @@ extension ChunkDownload on Dio {
       chunkIndex: 0,
     );
 
-    final responses = <Response>[firstResponse];
+    final responses = <Response<dynamic>>[firstResponse];
 
     if (firstResponse.statusCode == HttpStatus.partialContent) {
       total = int.parse(
         firstResponse.headers
                 .value(HttpHeaders.contentRangeHeader)
-                ?.split("/")
+                ?.split('/')
                 .lastOrNull ??
             '0',
       );
@@ -151,7 +151,7 @@ extension ChunkDownload on Dio {
               ),
             );
           })
-          .catchError((e) {
+          .catchError((Object e) {
             completer.completeError(e);
           });
     }

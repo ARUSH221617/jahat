@@ -92,7 +92,27 @@ export async function GET(
           "https";
         const currentOrigin = `${proto}://${host}`;
 
+        const authHeader =
+          request.headers.get("authorization") ||
+          request.headers.get("Authorization");
+        const tokenParam =
+          request.nextUrl.searchParams.get("token") ||
+          request.nextUrl.searchParams.get("bearer");
+        const tokenToForward = authHeader?.startsWith("Bearer ")
+          ? authHeader.slice(7).trim()
+          : tokenParam;
+
         let rewrittenText = rewriteHlsManifestKeyUris(text, currentOrigin);
+        if (tokenToForward) {
+          rewrittenText = rewrittenText.replace(
+            /(#EXT-X-KEY:[^\n\r]*?URI=["'][^"']+)(["'])/gi,
+            (match, p1, p2) => {
+              if (p1.includes("token=") || p1.includes("grant=")) return match;
+              const sep = p1.includes("?") ? "&" : "?";
+              return `${p1}${sep}token=${encodeURIComponent(tokenToForward)}${p2}`;
+            },
+          );
+        }
         if (s3Response.LastModified instanceof Date) {
           const ver = s3Response.LastModified.getTime();
           rewrittenText = rewrittenText.replace(

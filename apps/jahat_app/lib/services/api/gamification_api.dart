@@ -24,13 +24,13 @@ class GamificationApi {
     final response = await _client.get(
       ApiEndpoints.gamificationSkillTree(courseId),
     );
-    List items = [];
+    List<dynamic> items = [];
     if (response is Map && response['nodes'] is List) {
-      items = response['nodes'];
+      items = response['nodes'] as List<dynamic>;
     } else if (response is Map && response['topics'] is List) {
-      items = response['topics'];
+      items = response['topics'] as List<dynamic>;
     } else if (response is Map && response['data'] is List) {
-      items = response['data'];
+      items = response['data'] as List<dynamic>;
     } else if (response is List) {
       items = response;
     }
@@ -70,9 +70,9 @@ class GamificationApi {
     final petMap = data['pet'] is Map<String, dynamic>
         ? data['pet'] as Map<String, dynamic>
         : (data['pet'] is Map
-              ? Map<String, dynamic>.from(data['pet'])
+              ? Map<String, dynamic>.from(data['pet'] as Map)
               : (data['data'] is Map
-                    ? Map<String, dynamic>.from(data['data'])
+                    ? Map<String, dynamic>.from(data['data'] as Map)
                     : data));
     return PetModel.fromJson(petMap);
   }

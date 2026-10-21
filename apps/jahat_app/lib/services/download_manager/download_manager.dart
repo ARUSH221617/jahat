@@ -30,8 +30,8 @@ class DownloadManager {
   final Map<String, DownloadTask> _cache = <String, DownloadTask>{};
   final Queue<DownloadRequest> _queue = Queue();
   var dio = Dio();
-  static const partialExtension = ".partial";
-  static const tempExtension = ".temp";
+  static const partialExtension = '.partial';
+  static const tempExtension = '.temp';
 
   // var tasks = StreamController<DownloadTask>();
 
@@ -88,16 +88,18 @@ class DownloadManager {
         // For web, we can't access the file system in the same way
         // So we'll skip the download feature for web, as it's not supported
         // This is a limitation for web since browsers don't allow direct file system access
-        AppLogger.reportError(
-          "Download functionality not available on web",
-          null,
+        unawaited(
+          AppLogger.reportError(
+            'Download functionality not available on web',
+            null,
+          ),
         );
         setStatus(getDownload(url), DownloadStatus.failed);
         return;
       } else {
         // For mobile/desktop, use the temporary directory
         tmpDirPath = await Directory(
-          path.join((await getTemporaryDirectory()).path, "alc-downloads"),
+          path.join((await getTemporaryDirectory()).path, 'alc-downloads'),
         ).create(recursive: true).then((dir) => dir.path);
       }
 
@@ -122,7 +124,7 @@ class DownloadManager {
           options: Options(
             headers: {
               HttpHeaders.rangeHeader: 'bytes=$partialFileLength-',
-              HttpHeaders.connectionHeader: "close",
+              HttpHeaders.connectionHeader: 'close',
             },
           ),
           cancelToken: cancelToken,
@@ -157,7 +159,7 @@ class DownloadManager {
         }
       }
     } catch (e, stackTrace) {
-      AppLogger.reportError(e, stackTrace);
+      unawaited(AppLogger.reportError(e, stackTrace));
 
       var task = getDownload(url)!;
       if (task.status.value != DownloadStatus.canceled &&
@@ -208,7 +210,7 @@ class DownloadManager {
 
   /// Adds a download to the queue.
   Future<DownloadTask?> addDownload(String url, String savedPath) async {
-    if (url.isEmpty) throw Exception("Invalid Url. Url is empty: $url");
+    if (url.isEmpty) throw Exception('Invalid Url. Url is empty: $url');
     return _addDownloadRequest(DownloadRequest(url, savedPath));
   }
 
@@ -265,7 +267,7 @@ class DownloadManager {
 
   /// Removes a download.
   Future<void> removeDownload(String url) async {
-    cancelDownload(url);
+    await cancelDownload(url);
     _cache.remove(url);
   }
 
@@ -284,7 +286,7 @@ class DownloadManager {
     if (task != null) {
       return task.whenDownloadComplete(timeout: timeout);
     } else {
-      return Future.error("Not found");
+      return Future.error('Not found');
     }
   }
 
@@ -297,7 +299,7 @@ class DownloadManager {
   /// Adds a batch of downloads to the queue.
   Future<void> addBatchDownloads(List<String> urls, String savePath) async {
     for (final url in urls) {
-      addDownload(url, savePath);
+      await addDownload(url, savePath);
     }
   }
 
@@ -309,21 +311,21 @@ class DownloadManager {
   /// Pauses a batch of downloads.
   Future<void> pauseBatchDownloads(List<String> urls) async {
     for (var element in urls) {
-      pauseDownload(element);
+      await pauseDownload(element);
     }
   }
 
   /// Cancels a batch of downloads.
   Future<void> cancelBatchDownloads(List<String> urls) async {
     for (var element in urls) {
-      cancelDownload(element);
+      await cancelDownload(element);
     }
   }
 
   /// Resumes a batch of downloads.
   Future<void> resumeBatchDownloads(List<String> urls) async {
     for (var element in urls) {
-      resumeDownload(element);
+      await resumeDownload(element);
     }
   }
 

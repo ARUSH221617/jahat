@@ -60,18 +60,18 @@ class Exam {
   /// Creates an [Exam] from a map.
   factory Exam.fromMap(Map<String, dynamic> map) {
     return Exam(
-      id: map['id'],
-      title: map['title'],
-      description: map['description'],
-      date: DateTime.parse(map['date']),
-      startDate: DateTime.parse(map['start_date']),
-      endDate: DateTime.parse(map['end_date']),
-      duration: map['duration'],
+      id: map['id'] as int?,
+      title: map['title'] as String,
+      description: map['description'] as String?,
+      date: DateTime.parse(map['date'] as String),
+      startDate: DateTime.parse(map['start_date'] as String),
+      endDate: DateTime.parse(map['end_date'] as String),
+      duration: map['duration'] as int,
       createdAt: map['created_at'] != null
-          ? DateTime.parse(map['created_at'])
+          ? DateTime.parse(map['created_at'] as String)
           : null,
       updatedAt: map['updated_at'] != null
-          ? DateTime.parse(map['updated_at'])
+          ? DateTime.parse(map['updated_at'] as String)
           : null,
     );
   }
@@ -122,15 +122,15 @@ class ExamQuestion {
   /// Creates an [ExamQuestion] from a map.
   factory ExamQuestion.fromMap(Map<String, dynamic> map) {
     return ExamQuestion(
-      id: map['id'],
-      examId: map['exam_id'],
-      questionText: map['question_text'],
-      questionType: map['question_type'],
+      id: map['id'] as int?,
+      examId: map['exam_id'] as int,
+      questionText: map['question_text'] as String,
+      questionType: map['question_type'] as String,
       createdAt: map['created_at'] != null
-          ? DateTime.parse(map['created_at'])
+          ? DateTime.parse(map['created_at'] as String)
           : null,
       updatedAt: map['updated_at'] != null
-          ? DateTime.parse(map['updated_at'])
+          ? DateTime.parse(map['updated_at'] as String)
           : null,
     );
   }
@@ -181,15 +181,17 @@ class ExamQuestionOption {
   /// Creates an [ExamQuestionOption] from a map.
   factory ExamQuestionOption.fromMap(Map<String, dynamic> map) {
     return ExamQuestionOption(
-      id: map['id'],
-      examQuestionId: map['exam_question_id'],
-      options: List<String>.from(jsonDecode(map['options'])),
-      correctOption: map['correct_option'],
+      id: map['id'] as int?,
+      examQuestionId: map['exam_question_id'] as int,
+      options: List<String>.from(
+        jsonDecode(map['options'] as String) as Iterable<dynamic>,
+      ),
+      correctOption: map['correct_option'] as int,
       createdAt: map['created_at'] != null
-          ? DateTime.parse(map['created_at'])
+          ? DateTime.parse(map['created_at'] as String)
           : null,
       updatedAt: map['updated_at'] != null
-          ? DateTime.parse(map['updated_at'])
+          ? DateTime.parse(map['updated_at'] as String)
           : null,
     );
   }
@@ -250,16 +252,18 @@ class ExamResult {
   /// Creates an [ExamResult] from a map.
   factory ExamResult.fromMap(Map<String, dynamic> map) {
     return ExamResult(
-      id: map['id'],
-      examId: map['exam_id'],
+      id: map['id'] as int?,
+      examId: map['exam_id'] as int,
       studentId: map['student_id'],
       score: double.tryParse(map['score'].toString()) ?? 0.0,
-      answers: map['answers'] != null ? jsonDecode(map['answers']) : null,
+      answers: map['answers'] != null
+          ? jsonDecode(map['answers'] as String) as Map<String, dynamic>?
+          : null,
       createdAt: map['created_at'] != null
-          ? DateTime.parse(map['created_at'])
+          ? DateTime.parse(map['created_at'] as String)
           : null,
       updatedAt: map['updated_at'] != null
-          ? DateTime.parse(map['updated_at'])
+          ? DateTime.parse(map['updated_at'] as String)
           : null,
     );
   }

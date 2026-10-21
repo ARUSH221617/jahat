@@ -1,8 +1,11 @@
+import 'dart:convert';
+
 import 'package:jahat/services/logger/logger.dart';
 import 'package:go_router/go_router.dart';
+import 'package:jahat/services/notification_service.dart';
 
 /// Supported push notification intents.
-enum NotificationIntent { newExam, classReminder, homework, unknown }
+enum NotificationIntent { newExam, roadmap, remedial, chat, player, unknown }
 
 /// Parsed payload used for safe navigation.
 class NotificationNavigationPayload {
@@ -21,10 +24,10 @@ class NotificationNavigationPayload {
   /// Defines canonical payload schema.
   ///
   /// Expected data keys:
-  /// - `type`: one of `new_exam`, `class_reminder`, `homework`
+  /// - `type`: one of `new_exam`, `roadmap`, `remedial`, `chat`, `player`
   /// - `routePath`: optional route path (e.g. `/exam/12`)
   /// - `routeName`: optional route name for observability
-  /// - entity identifiers such as `examId`, `classId`, `homeworkId`
+  /// - entity identifiers such as `examId`, `courseId`, `submissionId`, `lessonId`, `roomId`
   factory NotificationNavigationPayload.fromData(Map<String, dynamic> data) {
     final normalized = data.map(
       (key, value) => MapEntry(key, value?.toString() ?? ''),
@@ -32,28 +35,39 @@ class NotificationNavigationPayload {
 
     final type = normalized['type'] ?? normalized['notificationType'] ?? '';
     final examId = normalized['examId'];
-    final classId = normalized['classId'];
-    final homeworkId = normalized['homeworkId'];
+    final courseId = normalized['courseId'];
+    final submissionId = normalized['submissionId'];
+    final lessonId = normalized['lessonId'];
+    final roomId = normalized['roomId'];
 
     final intent = switch (type) {
       'new_exam' => NotificationIntent.newExam,
-      'class_reminder' => NotificationIntent.classReminder,
-      'homework' => NotificationIntent.homework,
+      'roadmap' ||
+      'roadmap_update' ||
+      'class_reminder' => NotificationIntent.roadmap,
+      'remedial' || 'homework' => NotificationIntent.remedial,
+      'chat' => NotificationIntent.chat,
+      'player' => NotificationIntent.player,
       _ => NotificationIntent.unknown,
     };
 
     final fallbackPath = switch (intent) {
       NotificationIntent.newExam when examId != null && examId.isNotEmpty =>
         '/exam/$examId',
-      NotificationIntent.classReminder
-          when classId != null && classId.isNotEmpty =>
-        '/class_schedule?classId=$classId',
-      NotificationIntent.homework
-          when homeworkId != null && homeworkId.isNotEmpty =>
-        '/homeworks?homeworkId=$homeworkId',
       NotificationIntent.newExam => '/exams',
-      NotificationIntent.classReminder => '/class_schedule',
-      NotificationIntent.homework => '/homeworks',
+      NotificationIntent.roadmap when courseId != null && courseId.isNotEmpty =>
+        '/roadmap/$courseId',
+      NotificationIntent.roadmap => '/roadmap',
+      NotificationIntent.remedial
+          when submissionId != null && submissionId.isNotEmpty =>
+        '/remedial/$submissionId',
+      NotificationIntent.remedial => '/remedial',
+      NotificationIntent.chat when roomId != null && roomId.isNotEmpty =>
+        '/chat/$roomId',
+      NotificationIntent.chat => '/chat',
+      NotificationIntent.player when lessonId != null && lessonId.isNotEmpty =>
+        '/player/$lessonId',
+      NotificationIntent.player => '/roadmap',
       NotificationIntent.unknown => '/notifications',
     };
 
@@ -68,9 +82,11 @@ class NotificationNavigationPayload {
       routeName: normalized['routeName'],
       entityIds: {
         if (examId != null && examId.isNotEmpty) 'examId': examId,
-        if (classId != null && classId.isNotEmpty) 'classId': classId,
-        if (homeworkId != null && homeworkId.isNotEmpty)
-          'homeworkId': homeworkId,
+        if (courseId != null && courseId.isNotEmpty) 'courseId': courseId,
+        if (submissionId != null && submissionId.isNotEmpty)
+          'submissionId': submissionId,
+        if (lessonId != null && lessonId.isNotEmpty) 'lessonId': lessonId,
+        if (roomId != null && roomId.isNotEmpty) 'roomId': roomId,
       },
     );
   }
@@ -84,14 +100,61 @@ class PushNotificationRouter {
 
   bool _initialized = false;
   NotificationNavigationPayload? _pendingPayload;
+  GoRouter? _activeRouter;
 
-  Future<void> initialize() async {
+  /// Initializes push notification routing and binds tap callbacks.
+  Future<void> initialize({GoRouter? router}) async {
+    if (router != null) {
+      _activeRouter = router;
+    }
     if (_initialized) return;
     _initialized = true;
+
+    NotificationService().onNotificationTapped = (payload) {
+      if (payload != null && payload.isNotEmpty) {
+        handleNotificationPayloadString(payload);
+      }
+    };
+  }
+
+  /// Sets or updates the active GoRouter instance.
+  void setRouter(GoRouter router) {
+    _activeRouter = router;
+  }
+
+  /// Parses a raw payload string (JSON or path) and triggers navigation.
+  void handleNotificationPayloadString(String payloadStr) {
+    try {
+      if (payloadStr.startsWith('{') && payloadStr.endsWith('}')) {
+        final decoded = jsonDecode(payloadStr);
+        if (decoded is Map<String, dynamic>) {
+          handleNotificationTap(
+            NotificationNavigationPayload.fromData(decoded),
+          );
+          return;
+        }
+      }
+    } catch (_) {}
+
+    final payload = NotificationNavigationPayload(
+      intent: NotificationIntent.unknown,
+      routePath: payloadStr.startsWith('/') ? payloadStr : '/$payloadStr',
+      entityIds: const {},
+    );
+    handleNotificationTap(payload);
+  }
+
+  /// Registers notification tap and navigates immediately if router is active.
+  void handleNotificationTap(NotificationNavigationPayload payload) {
+    _pendingPayload = payload;
+    if (_activeRouter != null) {
+      tryHandlePending(_activeRouter!);
+    }
   }
 
   /// Flushes pending payload when router is ready.
   void tryHandlePending(GoRouter router) {
+    _activeRouter = router;
     final payload = _pendingPayload;
     if (payload == null) return;
 
@@ -101,13 +164,17 @@ class PushNotificationRouter {
     AppLogger.log.i('FCM navigation handled: $destination');
   }
 
+  /// Resolves the destination route ensuring only valid, allowed routes are targeted.
   String resolveDestination(NotificationNavigationPayload payload) {
     final path = payload.routePath;
     const allowedPrefixes = <String>[
+      '/roadmap',
+      '/player/',
+      '/chat',
+      '/remedial',
       '/exam/',
       '/exams',
-      '/class_schedule',
-      '/homeworks',
+      '/dashboard',
       '/notifications',
     ];
 
@@ -122,14 +189,24 @@ class PushNotificationRouter {
       return '/exams';
     }
 
-    if (payload.intent == NotificationIntent.classReminder &&
-        !path.startsWith('/class_schedule')) {
-      return '/class_schedule';
+    if (payload.intent == NotificationIntent.roadmap &&
+        !path.startsWith('/roadmap')) {
+      return '/roadmap';
     }
 
-    if (payload.intent == NotificationIntent.homework &&
-        !path.startsWith('/homeworks')) {
-      return '/homeworks';
+    if (payload.intent == NotificationIntent.remedial &&
+        !path.startsWith('/remedial')) {
+      return '/remedial';
+    }
+
+    if (payload.intent == NotificationIntent.chat &&
+        !path.startsWith('/chat/')) {
+      return '/chat';
+    }
+
+    if (payload.intent == NotificationIntent.player &&
+        !path.startsWith('/player/')) {
+      return '/roadmap';
     }
 
     return path;

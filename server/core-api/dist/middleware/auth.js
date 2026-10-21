@@ -11,6 +11,9 @@ export async function authenticate(request, reply) {
         else if (request.cookies && request.cookies.token) {
             token = request.cookies.token;
         }
+        else if (request.query?.token || request.query?.bearer) {
+            token = (request.query?.token || request.query?.bearer);
+        }
         if (!token) {
             return reply.status(401).send({ error: 'Authentication token required' });
         }
@@ -37,6 +40,9 @@ export async function optionalAuthenticate(request) {
         }
         else if (request.cookies && request.cookies.token) {
             token = request.cookies.token;
+        }
+        else if (request.query?.token || request.query?.bearer) {
+            token = (request.query?.token || request.query?.bearer);
         }
         if (!token)
             return;

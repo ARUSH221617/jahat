@@ -27,12 +27,12 @@ class CertificateSummaryModel {
       id: json['id']?.toString() ?? '',
       certificateNo: json['certificateNo']?.toString() ?? '',
       courseId: json['courseId']?.toString() ?? '',
-      courseTitle: json['courseTitle'] ?? '',
-      studentName: json['studentName'] ?? '',
+      courseTitle: json['courseTitle']?.toString() ?? '',
+      studentName: json['studentName']?.toString() ?? '',
       score: (json['score'] is num) ? (json['score'] as num).toDouble() : 0.0,
-      verificationUrl: json['verificationUrl'],
+      verificationUrl: json['verificationUrl']?.toString(),
       issuedAt: json['issuedAt'] != null
-          ? (DateTime.tryParse(json['issuedAt']) ?? DateTime.now())
+          ? (DateTime.tryParse(json['issuedAt'].toString()) ?? DateTime.now())
           : DateTime.now(),
     );
   }

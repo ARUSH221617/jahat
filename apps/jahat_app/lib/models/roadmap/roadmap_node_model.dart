@@ -91,8 +91,8 @@ class RoadmapNode {
       chapterId: json['chapterId']?.toString(),
       lessonId: json['lessonId']?.toString(),
       examId: json['examId']?.toString(),
-      title: json['title'] ?? '',
-      description: json['description'],
+      title: json['title']?.toString() ?? '',
+      description: json['description']?.toString(),
       type: RoadmapNodeType.fromString(json['type']?.toString()),
       order: (json['order'] is num) ? (json['order'] as num).toInt() : 0,
       positionX: (json['positionX'] is num)
@@ -107,13 +107,17 @@ class RoadmapNode {
       gemsReward: (json['gemsReward'] is num)
           ? (json['gemsReward'] as num).toInt()
           : 5,
-      isRequired: json['isRequired'] ?? true,
+      isRequired: json['isRequired'] is bool
+          ? json['isRequired'] as bool
+          : true,
       unlockType: NodeUnlockType.fromString(json['unlockType']?.toString()),
       unlockScore: (json['unlockScore'] is num)
           ? (json['unlockScore'] as num).toDouble()
           : null,
       requiredNodeId: json['requiredNodeId']?.toString(),
-      config: json['config'] is Map<String, dynamic> ? json['config'] : null,
+      config: json['config'] is Map<String, dynamic>
+          ? json['config'] as Map<String, dynamic>
+          : null,
     );
   }
 

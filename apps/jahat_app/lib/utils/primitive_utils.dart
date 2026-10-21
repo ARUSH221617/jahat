@@ -6,7 +6,7 @@ import 'package:uuid/uuid.dart';
 abstract class PrimitiveUtils {
   /// Checks if the given [text] is contained in the text within the brackets of the [matcher].
   static bool containsTextInBracket(String matcher, String text) {
-    final allMatches = RegExp(r"(?<=\().+?(?=\))").allMatches(matcher);
+    final allMatches = RegExp(r'(?<=\().+?(?=\))').allMatches(matcher);
     if (allMatches.isEmpty) return false;
     return allMatches
         .map((e) => e.group(0))
@@ -26,11 +26,11 @@ abstract class PrimitiveUtils {
   /// Converts a number to a readable format (e.g., 1K, 1M, 1B).
   static String toReadableNumber(double num) {
     if (num >= 999999999) {
-      return "${(num / 1000000000).toStringAsFixed(0)}B";
+      return '${(num / 1000000000).toStringAsFixed(0)}B';
     } else if (num >= 999999) {
-      return "${(num / 1000000).toStringAsFixed(0)}M";
+      return '${(num / 1000000).toStringAsFixed(0)}M';
     } else if (num > 999) {
-      return "${(num / 1000).toStringAsFixed(0)}K";
+      return '${(num / 1000).toStringAsFixed(0)}K';
     } else {
       return num.toStringAsFixed(0);
     }

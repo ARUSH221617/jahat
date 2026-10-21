@@ -36,6 +36,17 @@ class LoginPageState extends ConsumerState<LoginPage> {
   int _secondsRemaining = 120;
   bool _canResendOtp = false;
 
+  /// Normalizes Persian and Arabic digits to standard ASCII digits.
+  String _normalizeDigits(String input) {
+    const persian = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹'];
+    const arabic = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
+    String result = input;
+    for (int i = 0; i < 10; i++) {
+      result = result.replaceAll(persian[i], '$i').replaceAll(arabic[i], '$i');
+    }
+    return result;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -89,13 +100,26 @@ class LoginPageState extends ConsumerState<LoginPage> {
 
   /// Requests an OTP for the provided mobile number.
   Future<void> _requestOtp() async {
-    if (_mobileController.text.isEmpty) {
+    final phone = _normalizeDigits(_mobileController.text.trim());
+    if (phone.isEmpty) {
       setState(() {
         _errorMessage = 'لطفاً شماره موبایل را وارد کنید.';
       });
       _hodhodController.setPose(
         HodhodPose.curious,
         speech: 'لطفاً شماره موبایلت رو وارد کن! 🤔',
+      );
+      return;
+    }
+
+    if (!RegExp(r'^09\d{9}$').hasMatch(phone)) {
+      setState(() {
+        _errorMessage =
+            'لطفاً شماره موبایل معتبر ۱۱ رقمی وارد کنید (مثال: 09123456789).';
+      });
+      _hodhodController.setPose(
+        HodhodPose.curious,
+        speech: 'شماره موبایل وارد شده معتبر نیست! 🤔',
       );
       return;
     }
@@ -110,7 +134,7 @@ class LoginPageState extends ConsumerState<LoginPage> {
     );
 
     try {
-      await ref.read(apiServiceProvider).requestOtp(_mobileController.text);
+      await ref.read(apiServiceProvider).requestOtp(phone);
       if (!mounted) return;
       setState(() {
         _otpSent = true;
@@ -150,13 +174,27 @@ class LoginPageState extends ConsumerState<LoginPage> {
       return;
     }
 
-    if (_otpController.text.isEmpty) {
+    final phone = _normalizeDigits(_mobileController.text.trim());
+    final otpStr = _normalizeDigits(_otpController.text.trim());
+
+    if (otpStr.isEmpty) {
       setState(() {
         _errorMessage = 'لطفاً کد ارسالی را وارد کنید.';
       });
       _hodhodController.setPose(
         HodhodPose.point,
         speech: 'لطفاً کد ارسالی را وارد کن 👉',
+      );
+      return;
+    }
+
+    if (!RegExp(r'^\d{4,6}$').hasMatch(otpStr)) {
+      setState(() {
+        _errorMessage = 'کد تأیید باید ۴ تا ۶ رقم عددی باشد.';
+      });
+      _hodhodController.setPose(
+        HodhodPose.curious,
+        speech: 'کد تأیید باید ۴ تا ۶ رقم باشد! 🤔',
       );
       return;
     }
@@ -171,12 +209,9 @@ class LoginPageState extends ConsumerState<LoginPage> {
     );
 
     try {
-      final otpInt = int.tryParse(_otpController.text);
-      if (otpInt == null) throw Exception('Invalid OTP');
-
       final response = await ref
           .read(apiServiceProvider)
-          .verifyOtp(_mobileController.text, otpInt);
+          .verifyOtp(phone, otpStr);
 
       final token =
           response['token'] ??
@@ -190,7 +225,7 @@ class LoginPageState extends ConsumerState<LoginPage> {
 
         await AuthService.storeToken(token);
         final authNotifier = ref.read(authStateProvider.notifier);
-        authNotifier.checkLoginStatus();
+        await authNotifier.checkLoginStatus();
 
         await Future.delayed(const Duration(milliseconds: 650));
         if (!mounted) return;
@@ -198,6 +233,7 @@ class LoginPageState extends ConsumerState<LoginPage> {
         final router = ref.read(routerProvider);
         router.go('/dashboard');
       } else {
+        if (!mounted) return;
         setState(() {
           _errorMessage = 'کد نامعتبر است یا خطایی رخ داده.';
         });
@@ -206,6 +242,7 @@ class LoginPageState extends ConsumerState<LoginPage> {
         );
       }
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _errorMessage = 'تایید کد با خطا مواجه شد. دوباره تلاش کنید.';
       });

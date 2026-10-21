@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:hooks_riverpod/legacy.dart';
 import 'package:go_router/go_router.dart';
 import 'package:jahat/provider/user_provider.dart';
 
@@ -14,11 +13,33 @@ enum ChatMode {
   learn,
 }
 
+/// A notifier for the chat mode.
+class ChatModeNotifier extends Notifier<ChatMode> {
+  @override
+  ChatMode build() => ChatMode.ask;
+
+  @override
+  set state(ChatMode value) => super.state = value;
+}
+
 /// A provider for the chat mode.
-final chatModeProvider = StateProvider<ChatMode>((ref) => ChatMode.ask);
+final chatModeProvider = NotifierProvider<ChatModeNotifier, ChatMode>(
+  ChatModeNotifier.new,
+);
+
+/// A notifier for the history menu state.
+class HistoryMenuOpenNotifier extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  @override
+  set state(bool value) => super.state = value;
+}
 
 /// A provider for the history menu state.
-final historyMenuOpenProvider = StateProvider<bool>((ref) => false);
+final historyMenuOpenProvider = NotifierProvider<HistoryMenuOpenNotifier, bool>(
+  HistoryMenuOpenNotifier.new,
+);
 
 /// A template for a chat screen.
 class ChatTemplate extends ConsumerStatefulWidget {
@@ -451,7 +472,7 @@ class _ChatTemplateState extends ConsumerState<ChatTemplate>
                     IconButton(
                       onPressed: () {
                         HapticFeedback.lightImpact();
-                        context.goNamed("dashboard");
+                        context.goNamed('dashboard');
                       },
                       icon: Container(
                         padding: const EdgeInsets.all(8),

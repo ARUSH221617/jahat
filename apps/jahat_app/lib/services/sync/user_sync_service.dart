@@ -84,7 +84,11 @@ class UserSyncService {
           'error': e.message,
         },
       );
-      AppLogger.reportError(e, stack, '[UserSyncService] syncUser failed');
+      await AppLogger.reportError(
+        e,
+        stack,
+        '[UserSyncService] syncUser failed',
+      );
 
       return UserSyncResult(
         user: localUser,

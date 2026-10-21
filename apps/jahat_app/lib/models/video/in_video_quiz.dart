@@ -102,16 +102,21 @@ class InVideoQuiz {
       lessonId: json['lessonId']?.toString() ?? '',
       timestampSeconds: (triggerSec is num) ? triggerSec.toInt() : 0,
       timestampMilliseconds: (triggerMs is num) ? triggerMs.toInt() : null,
-      questionText: json['questionText'] ?? json['question'] ?? '',
+      questionText:
+          json['questionText']?.toString() ??
+          json['question']?.toString() ??
+          '',
       options: optionsList,
       correctOptionIndex: (json['correctOptionIndex'] is num)
           ? (json['correctOptionIndex'] as num).toInt()
           : 0,
-      explanation: json['explanation'],
+      explanation: json['explanation']?.toString(),
       xpReward: (json['xpReward'] is num)
           ? (json['xpReward'] as num).toInt()
           : 15,
-      isMandatory: json['isMandatory'] ?? true,
+      isMandatory: json['isMandatory'] is bool
+          ? json['isMandatory'] as bool
+          : true,
       triggerToleranceSeconds: (json['triggerToleranceSeconds'] is num)
           ? (json['triggerToleranceSeconds'] as num).toInt()
           : 1,
@@ -181,7 +186,7 @@ class InVideoQuizResult {
       awardedXp: (json['awardedXp'] is num)
           ? (json['awardedXp'] as num).toInt()
           : 0,
-      explanation: json['explanation'],
+      explanation: json['explanation']?.toString(),
       timestamp: json['timestamp'] != null
           ? DateTime.tryParse(json['timestamp'].toString()) ?? DateTime.now()
           : DateTime.now(),

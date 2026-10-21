@@ -77,9 +77,9 @@ class MediaApi {
       ApiEndpoints.mediaAssets,
       queryParameters: {'page': page, 'limit': limit, 'folder': ?folder},
     );
-    List items = [];
+    List<dynamic> items = [];
     if (response is Map && response['assets'] is List) {
-      items = response['assets'];
+      items = response['assets'] as List<dynamic>;
     } else if (response is List) {
       items = response;
     }

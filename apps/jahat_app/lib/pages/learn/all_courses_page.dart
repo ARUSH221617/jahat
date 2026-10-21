@@ -49,7 +49,7 @@ class _AllCoursesPageState extends ConsumerState<AllCoursesPage> {
       if (cachedCourses != null && mounted) {
         setState(() {
           _allCourses = cachedCourses
-              .map((data) => Course.fromJson(data))
+              .map((data) => Course.fromJson(data as Map<String, dynamic>))
               .toList();
           _filteredCourses = _applyFilter(_allCourses);
           _isLoading = false;
@@ -67,7 +67,7 @@ class _AllCoursesPageState extends ConsumerState<AllCoursesPage> {
       if (mounted) {
         setState(() {
           _allCourses = coursesData
-              .map((data) => Course.fromJson(data))
+              .map((data) => Course.fromJson(data as Map<String, dynamic>))
               .toList();
           _filteredCourses = _applyFilter(_allCourses);
           _isLoading = false;
@@ -338,7 +338,7 @@ class _AllCoursesPageState extends ConsumerState<AllCoursesPage> {
                     top: Radius.circular(12),
                   ),
                   child: CachedNetworkImageView(
-                    pathSegments: course.imageUrl!.split("/"),
+                    pathSegments: course.imageUrl!.split('/'),
                     height: 100,
                     width: double.infinity,
                     fit: BoxFit.cover,

@@ -1,3 +1,5 @@
+import 'dart:async' show unawaited;
+
 import 'package:jahat/services/avatar_service.dart';
 import 'package:jahat/services/logger/logger.dart';
 import 'package:jahat/services/sync/user_sync_service.dart';
@@ -80,7 +82,12 @@ class UserProvider extends Notifier<UserState> {
       return await DatabaseService().userDao.getUser();
     } catch (e, stack) {
       state = state.copyWith(error: e.toString());
-      AppLogger.reportError('[UserProvider] ERROR fetching from DB: $e', stack);
+      unawaited(
+        AppLogger.reportError(
+          '[UserProvider] ERROR fetching from DB: $e',
+          stack,
+        ),
+      );
       return null;
     }
   }
@@ -138,9 +145,11 @@ class UserProvider extends Notifier<UserState> {
       state = state.copyWith(
         error: kDebugMode && errorMessage.isNotEmpty ? errorMessage : fallback,
       );
-      AppLogger.reportError(
-        '[UserProvider] ERROR fetching user data from API: $e',
-        stack,
+      unawaited(
+        AppLogger.reportError(
+          '[UserProvider] ERROR fetching user data from API: $e',
+          stack,
+        ),
       );
     } finally {
       state = state.copyWith(isLoading: false);

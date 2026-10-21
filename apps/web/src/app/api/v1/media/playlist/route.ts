@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import jwt from "jsonwebtoken";
 import { auth } from "@/lib/auth";
 import { getSession } from "@/lib/v1/devices";
 import { db } from "@/lib/db";
@@ -44,31 +45,64 @@ export async function GET(request: NextRequest) {
     return new NextResponse("Lesson not found", { status: 404, headers: cors() });
   }
 
-  // If not a free preview, enforce authentication, device session, and course ownership
+  // If not a free preview, enforce authentication, device session, or bearer token, and course ownership
   if (!lesson.isFreePreview) {
-    if (!sessionToken) {
-      return new NextResponse("session is required for protected content", { status: 400, headers: cors() });
+    const authHeader =
+      request.headers.get("authorization") ||
+      request.headers.get("Authorization");
+    const bearerFromHeader = authHeader?.startsWith("Bearer ")
+      ? authHeader.slice(7).trim()
+      : null;
+    const tokenParam =
+      request.nextUrl.searchParams.get("token") ||
+      request.nextUrl.searchParams.get("bearer") ||
+      bearerFromHeader;
+
+    let bearerUserId: string | null = null;
+    let bearerRole: string | null = null;
+    if (tokenParam) {
+      const secrets = [
+        process.env.JWT_SECRET,
+        process.env.NEXTAUTH_SECRET,
+        process.env.AUTH_SECRET,
+      ].filter(Boolean) as string[];
+
+      for (const sec of secrets) {
+        try {
+          const decoded = jwt.verify(tokenParam, sec) as any;
+          if (decoded && (decoded.id || decoded.sub)) {
+            bearerUserId = (decoded.id || decoded.sub) as string;
+            bearerRole = (decoded.role as string)?.toUpperCase();
+            break;
+          }
+        } catch {
+          // try next secret
+        }
+      }
     }
 
-    const userSession = await auth();
-    if (!userSession?.user?.id) {
+    const userSession = !bearerUserId ? await auth() : null;
+    const userId = userSession?.user?.id || bearerUserId;
+    const role = ((userSession?.user as any)?.role || bearerRole)?.toUpperCase();
+    const isAdmin = role === "ADMIN";
+
+    if (!userId) {
       return new NextResponse("Unauthorized", { status: 401, headers: cors() });
     }
 
-    const deviceSession = await getSession(sessionToken);
-    if (!deviceSession || deviceSession.userId !== userSession.user.id) {
-      return new NextResponse("No active device session", { status: 403, headers: cors() });
+    if (sessionToken) {
+      const deviceSession = await getSession(sessionToken);
+      if (!deviceSession || deviceSession.userId !== userId) {
+        return new NextResponse("No active device session", { status: 403, headers: cors() });
+      }
     }
-
-    const role = (userSession.user as any)?.role?.toUpperCase();
-    const isAdmin = role === "ADMIN";
 
     if (!isAdmin) {
       const courseId = lesson.chapter?.courseId;
       if (!courseId) {
         return new NextResponse("Course not found for this lesson", { status: 404, headers: cors() });
       }
-      const hasAccess = await checkUserCourseAccess(userSession.user.id, courseId, false);
+      const hasAccess = await checkUserCourseAccess(userId, courseId, false);
       if (!hasAccess) {
         return new NextResponse("Forbidden: Course ownership required", { status: 403, headers: cors() });
       }

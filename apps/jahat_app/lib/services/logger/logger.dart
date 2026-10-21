@@ -47,7 +47,13 @@ class AppLogger {
           Isolate.current.addErrorListener(
             RawReceivePort((pair) async {
               final isolateError = pair as List<dynamic>;
-              reportError(isolateError.first.toString(), isolateError.last);
+              final rawStack = isolateError.last;
+              final stack = rawStack is StackTrace
+                  ? rawStack
+                  : (rawStack != null
+                        ? StackTrace.fromString(rawStack.toString())
+                        : null);
+              await reportError(isolateError.first.toString(), stack);
             }).sendPort,
           );
         }
@@ -80,9 +86,9 @@ class AppLogger {
         fallbackDirectory: fallbackDir,
       );
     } else if (kIsAndroid) {
-      dir = (await getExternalStorageDirectory())?.path ?? "";
+      dir = (await getExternalStorageDirectory())?.path ?? '';
     } else if (kIsMacOS) {
-      dir = join((await getLibraryDirectory()).path, "Logs");
+      dir = join((await getLibraryDirectory()).path, 'Logs');
     } else {
       // Fallback for Windows and iOS (if not overridden above) or other platforms
       // Note: iOS usually uses Documents or Library/Caches. getApplicationDocumentsDirectory is safe default.
@@ -95,7 +101,7 @@ class AppLogger {
       dir = (await getApplicationDocumentsDirectory()).path;
     }
 
-    final file = File(join(dir, ".alc_logs"));
+    final file = File(join(dir, '.alc_logs'));
     if (!await file.exists()) {
       await file.create(recursive: true);
     }
@@ -105,7 +111,7 @@ class AppLogger {
   static Future<void> reportError(
     dynamic error, [
     StackTrace? stackTrace,
-    message = "",
+    message = '',
   ]) async {
     log.e(message, error: error, stackTrace: stackTrace);
 
@@ -113,9 +119,9 @@ class AppLogger {
       // Only write to log file if not on web
       if (logFile != null) {
         await logFile!.writeAsString(
-          "[${DateTime.now()}]---------------------\n"
-          "$error\n$stackTrace\n"
-          "----------------------------------------\n",
+          '[${DateTime.now()}]---------------------\n'
+          '$error\n$stackTrace\n'
+          '----------------------------------------\n',
           mode: FileMode.writeOnlyAppend,
         );
       }
@@ -131,14 +137,14 @@ class AppLogger {
     // which is the specification to store application logs on Linux.
     // See https://specifications.freedesktop.org/basedir-spec/basedir-spec-latest.html
     // Checked on 2025: path_provider still does not support XDG_STATE_HOME.
-    final xdgStateHomeRaw = environment["XDG_STATE_HOME"]?.trim() ?? "";
+    final xdgStateHomeRaw = environment['XDG_STATE_HOME']?.trim() ?? '';
     if (xdgStateHomeRaw.isNotEmpty && isAbsolute(xdgStateHomeRaw)) {
-      return join(xdgStateHomeRaw, "alc");
+      return join(xdgStateHomeRaw, 'alc');
     }
 
-    final homeRaw = environment["HOME"]?.trim() ?? "";
+    final homeRaw = environment['HOME']?.trim() ?? '';
     if (homeRaw.isNotEmpty && isAbsolute(homeRaw)) {
-      return join(homeRaw, ".local", "state", "alc");
+      return join(homeRaw, '.local', 'state', 'alc');
     }
 
     return absolute(fallbackDirectory);

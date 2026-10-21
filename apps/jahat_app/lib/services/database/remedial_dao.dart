@@ -18,7 +18,7 @@ class RemedialDao {
   static const String dashboardSubmissionId = 'remedial_dashboard_cached';
 
   /// Creates necessary tables for remedial learning state and offline caching.
-  static Future<void> createTables(Database db) async {
+  static Future<void> createTables(DatabaseExecutor db) async {
     await db.execute('''
       CREATE TABLE IF NOT EXISTS $reportsTable (
         submission_id TEXT PRIMARY KEY,

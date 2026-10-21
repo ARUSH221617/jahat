@@ -1,13 +1,17 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jahat/core/sync/sync_worker.dart';
 import 'package:jahat/models/chat/chat_message_model.dart';
 import 'package:jahat/models/gamification/gamification_model.dart';
+import 'package:jahat/models/roadmap/roadmap_model.dart';
 import 'package:jahat/provider/sync_provider.dart';
 import 'package:jahat/services/api.dart';
 import 'package:jahat/services/database/chat_dao.dart';
 import 'package:jahat/services/database/exam_dao.dart';
 import 'package:jahat/services/database/gamification_dao.dart';
+import 'package:jahat/services/database/migrations.dart';
 import 'package:jahat/services/database/remedial_dao.dart';
+import 'package:jahat/services/database/roadmap_dao.dart';
 import 'package:jahat/services/database_service.dart';
 import 'package:jahat/services/sync/offline_sync_service.dart';
 // ignore: depend_on_referenced_packages
@@ -92,6 +96,41 @@ class FakeAnalyticsApi extends AnalyticsApi {
       gems: 120,
       streakDays: 7,
     );
+  }
+}
+
+class FakeRemedialApi extends RemedialApi {
+  FakeRemedialApi() : super(FakeCoreApiClient());
+
+  final List<Map<String, dynamic>> reassessments = [];
+  bool shouldFail = false;
+
+  @override
+  Future<Map<String, dynamic>> requestReassessment({
+    required String conceptId,
+    String? targetConcept,
+  }) async {
+    if (shouldFail) {
+      throw Exception('Network error requesting remedial reassessment');
+    }
+    reassessments.add({'conceptId': conceptId, 'targetConcept': targetConcept});
+    return {'success': true, 'conceptId': conceptId};
+  }
+}
+
+class FakeSyncApi extends SyncApi {
+  FakeSyncApi() : super(FakeCoreApiClient());
+
+  final List<Map<String, dynamic>> batchPayloads = [];
+  bool shouldFail = false;
+
+  @override
+  Future<Map<String, dynamic>> syncBatch(Map<String, dynamic> payload) async {
+    if (shouldFail) {
+      throw Exception('Network error during syncBatch');
+    }
+    batchPayloads.add(payload);
+    return {'success': true, 'syncedCount': 1};
   }
 }
 
@@ -255,6 +294,8 @@ void main() {
     late FakeExamsApi fakeExamsApi;
     late FakeCommentsApi fakeCommentsApi;
     late FakeAnalyticsApi fakeAnalyticsApi;
+    late FakeRemedialApi fakeRemedialApi;
+    late FakeSyncApi fakeSyncApi;
     late ApiService fakeApiService;
     late OfflineSyncService syncService;
 
@@ -264,21 +305,27 @@ void main() {
       await ChatDao.createTables(db);
       await RemedialDao.createTables(db);
       await GamificationDao.createTables(db);
+      await RoadmapDao.createTables(db);
       dbService = DatabaseService.forTesting(db);
 
       fakeExamsApi = FakeExamsApi();
       fakeCommentsApi = FakeCommentsApi();
       fakeAnalyticsApi = FakeAnalyticsApi();
+      fakeRemedialApi = FakeRemedialApi();
+      fakeSyncApi = FakeSyncApi();
 
       fakeApiService = ApiService.forTesting(
         customExamsApi: fakeExamsApi,
         customCommentsApi: fakeCommentsApi,
         customAnalyticsApi: fakeAnalyticsApi,
+        customRemedialApi: fakeRemedialApi,
+        customSyncApi: fakeSyncApi,
       );
 
       syncService = OfflineSyncService(
         apiService: fakeApiService,
         dbService: dbService,
+        syncApi: fakeSyncApi,
       );
     });
 
@@ -473,15 +520,20 @@ void main() {
       dbService = DatabaseService.forTesting(db);
 
       fakeExamsApi = FakeExamsApi();
+      final fakeRemedial = FakeRemedialApi();
+      final fakeSync = FakeSyncApi();
       final apiService = ApiService.forTesting(
         customExamsApi: fakeExamsApi,
         customCommentsApi: FakeCommentsApi(),
         customAnalyticsApi: FakeAnalyticsApi(),
+        customRemedialApi: fakeRemedial,
+        customSyncApi: fakeSync,
       );
 
       syncService = OfflineSyncService(
         apiService: apiService,
         dbService: dbService,
+        syncApi: fakeSync,
       );
     });
 
@@ -522,5 +574,185 @@ void main() {
         expect(notifier.state.lastSyncTime, isNotNull);
       },
     );
+  });
+
+  group('Phase 2 - SyncWorker & NodeProgress Dirty Tracking Tests', () {
+    late Database db;
+    late DatabaseService dbService;
+    late FakeExamsApi fakeExamsApi;
+    late FakeCommentsApi fakeCommentsApi;
+    late FakeAnalyticsApi fakeAnalyticsApi;
+    late FakeRemedialApi fakeRemedialApi;
+    late FakeSyncApi fakeSyncApi;
+    late ApiService fakeApiService;
+    late OfflineSyncService syncService;
+
+    setUp(() async {
+      db = await databaseFactoryFfi.openDatabase(inMemoryDatabasePath);
+      await ExamDao.createTables(db);
+      await ChatDao.createTables(db);
+      await RemedialDao.createTables(db);
+      await GamificationDao.createTables(db);
+      await RoadmapDao.createTables(db);
+      dbService = DatabaseService.forTesting(db);
+
+      fakeExamsApi = FakeExamsApi();
+      fakeCommentsApi = FakeCommentsApi();
+      fakeAnalyticsApi = FakeAnalyticsApi();
+      fakeRemedialApi = FakeRemedialApi();
+      fakeSyncApi = FakeSyncApi();
+
+      fakeApiService = ApiService.forTesting(
+        customExamsApi: fakeExamsApi,
+        customCommentsApi: fakeCommentsApi,
+        customAnalyticsApi: fakeAnalyticsApi,
+        customRemedialApi: fakeRemedialApi,
+        customSyncApi: fakeSyncApi,
+      );
+
+      syncService = OfflineSyncService(
+        apiService: fakeApiService,
+        dbService: dbService,
+        syncApi: fakeSyncApi,
+      );
+    });
+
+    tearDown(() async {
+      await db.close();
+    });
+
+    test('SyncWorker initializes with syncApi and executes triggerSync successfully', () async {
+      final worker = SyncWorker(
+        apiService: fakeApiService,
+        dbService: dbService,
+      );
+      final report = await worker.triggerSync();
+      expect(report, isNotNull);
+      expect(report.failedCount, 0);
+      worker.dispose();
+    });
+
+    test('RoadmapDao tracks is_synced dirty state and syncAll pushes only dirty nodeProgress', () async {
+      final p1 = UserNodeProgress(
+        nodeId: 'node_math_1',
+        userId: 'default',
+        status: NodeProgressStatus.completed,
+        score: 95.0,
+      );
+      final p2 = UserNodeProgress(
+        nodeId: 'node_math_2',
+        userId: 'default',
+        status: NodeProgressStatus.inProgress,
+        score: 50.0,
+      );
+
+      // Save p1 as already synced (e.g. from server prefetch), and p2 as unsynced
+      await dbService.roadmapDao.saveNodeProgress(p1, isSynced: true);
+      await dbService.roadmapDao.saveNodeProgress(p2, isSynced: false);
+
+      // Verify getUnsyncedNodeProgressList returns only p2
+      final unsynced = await dbService.roadmapDao.getUnsyncedNodeProgressList(
+        'default',
+      );
+      expect(unsynced.length, 1);
+      expect(unsynced.first.nodeId, 'node_math_2');
+
+      // Call syncAll
+      final report = await syncService.syncAll();
+      expect(report.failedCount, 0);
+
+      // Verify syncBatch payload only contained node_math_2
+      expect(fakeSyncApi.batchPayloads.length, 1);
+      final sentNodes = fakeSyncApi.batchPayloads.first['nodeProgress'] as List;
+      expect(sentNodes.length, 1);
+      expect(sentNodes.first['nodeId'], 'node_math_2');
+
+      // Verify p2 is now marked synced in database
+      final remainingUnsynced = await dbService.roadmapDao
+          .getUnsyncedNodeProgressList('default');
+      expect(remainingUnsynced.isEmpty, isTrue);
+
+      // Calling syncAll a second time should not send nodeProgress again
+      await syncService.syncAll();
+      expect(fakeSyncApi.batchPayloads.length, 1); // Not sent again
+    });
+
+    test('Database migrations do not include plaintext password column and indexes exist', () async {
+      final migDb = await databaseFactoryFfi.openDatabase(inMemoryDatabasePath);
+      await Migrations.createTables(migDb);
+      await RoadmapDao.createTables(migDb);
+      await ChatDao.createTables(migDb);
+      await Migrations.createIndexes(migDb);
+
+      // Verify users table does not have password column
+      final tableInfo = await migDb.rawQuery('PRAGMA table_info(users)');
+      final columnNames = tableInfo.map((c) => c['name'] as String).toList();
+      expect(columnNames.contains('password'), isFalse);
+      expect(columnNames.contains('mobile'), isTrue);
+      expect(columnNames.contains('role'), isTrue);
+
+      // Verify indexes exist
+      final indexList = await migDb.rawQuery(
+        'PRAGMA index_list(node_progress)',
+      );
+      final indexNames = indexList.map((i) => i['name'] as String).toList();
+      expect(indexNames.contains('idx_node_progress_user_synced'), isTrue);
+
+      await migDb.close();
+    });
+
+    test('Migration from version 13 to 14 creates node_progress table and migrates data', () async {
+      final db = await databaseFactoryFfi.openDatabase(inMemoryDatabasePath);
+      // Simulate version 13 database state where only legacy roadmap_node_progress existed
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS roadmap_node_progress (
+          node_id TEXT PRIMARY KEY,
+          user_id TEXT NOT NULL,
+          status TEXT NOT NULL,
+          score REAL,
+          stars INTEGER DEFAULT 0,
+          attempts INTEGER DEFAULT 0,
+          completed_at TEXT,
+          is_synced INTEGER DEFAULT 0
+        )
+      ''');
+      await db.insert('roadmap_node_progress', {
+        'node_id': 'legacy_node_1',
+        'user_id': 'user_123',
+        'status': 'COMPLETED',
+        'score': 95.0,
+        'stars': 3,
+        'attempts': 1,
+        'completed_at': DateTime.now().toIso8601String(),
+        'is_synced': 1,
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
+
+      // Run migration 13 -> 14
+      await Migrations.run(db, 13, 14);
+
+      // Verify node_progress table now exists
+      final nodeProgressInfo = await db.rawQuery('PRAGMA table_info(node_progress)');
+      expect(nodeProgressInfo.isNotEmpty, isTrue);
+
+      // Verify legacy row was migrated
+      final migratedRows = await db.query('node_progress', where: 'node_id = ?', whereArgs: ['legacy_node_1']);
+      expect(migratedRows.length, 1);
+      expect(migratedRows.first['score'], 95.0);
+
+      // Verify RoadmapDao saveNodeProgress and saveAllNodeProgress succeed
+      final dao = RoadmapDao(db);
+      await dao.saveNodeProgress(
+        const UserNodeProgress(
+          nodeId: 'new_node_2',
+          userId: 'user_123',
+          status: NodeProgressStatus.completed,
+          score: 100.0,
+        ),
+      );
+      final readNode = await dao.getNodeProgress('new_node_2');
+      expect(readNode?.score, 100.0);
+
+      await db.close();
+    });
   });
 }

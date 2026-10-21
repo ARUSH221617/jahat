@@ -47,15 +47,15 @@ class Payment {
 
   factory Payment.fromMap(Map<String, dynamic> map) {
     return Payment(
-      id: map['id'],
+      id: map['id'] as int?,
       userId: map['user_id'],
       amount: (map['amount'] is num)
           ? (map['amount'] as num).toDouble()
           : double.parse(map['amount'].toString()),
-      status: map['status'] ?? '',
-      receiptUrl: map['receipt_url'],
-      createdAt: DateTime.parse(map['created_at']),
-      updatedAt: DateTime.parse(map['updated_at']),
+      status: map['status']?.toString() ?? '',
+      receiptUrl: map['receipt_url']?.toString(),
+      createdAt: DateTime.parse(map['created_at'] as String),
+      updatedAt: DateTime.parse(map['updated_at'] as String),
     );
   }
 }

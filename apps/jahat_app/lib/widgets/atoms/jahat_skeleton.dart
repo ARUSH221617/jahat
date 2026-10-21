@@ -28,6 +28,15 @@ class JahatSkeleton extends StatefulWidget {
       ),
       shape = BoxShape.rectangle;
 
+  const JahatSkeleton.rectangular({
+    super.key,
+    this.width,
+    this.height,
+    this.borderRadius = const BorderRadius.all(
+      Radius.circular(AppDimensions.radiusMd),
+    ),
+  }) : shape = BoxShape.rectangle;
+
   @override
   State<JahatSkeleton> createState() => _JahatSkeletonState();
 }

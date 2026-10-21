@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
@@ -95,19 +94,19 @@ class CoreApiClient {
     dioInstance.interceptors.add(
       InterceptorsWrapper(
         onRequest: (options, handler) async {
-          final cleanBase = options.baseUrl.replaceAll(RegExp(r"/+$"), "");
-          if (cleanBase.endsWith("/api/v1") &&
-              options.path.startsWith("/api/v1/")) {
-            options.path = options.path.substring("/api/v1/".length);
-          } else if (cleanBase.endsWith("/ai/v1") &&
-              options.path.startsWith("/ai/v1/")) {
-            options.path = options.path.substring("/ai/v1/".length);
+          final cleanBase = options.baseUrl.replaceAll(RegExp(r'/+$'), '');
+          if (cleanBase.endsWith('/api/v1') &&
+              options.path.startsWith('/api/v1/')) {
+            options.path = options.path.substring('/api/v1/'.length);
+          } else if (cleanBase.endsWith('/ai/v1') &&
+              options.path.startsWith('/ai/v1/')) {
+            options.path = options.path.substring('/ai/v1/'.length);
           }
 
           try {
             final token = await AuthService.getToken();
             if (token != null && token.isNotEmpty) {
-              options.headers["Authorization"] = "Bearer $token";
+              options.headers['Authorization'] = 'Bearer $token';
             }
           } catch (_) {
             // Ignore token lookup failure
@@ -116,7 +115,7 @@ class CoreApiClient {
         },
         onError: (DioException e, handler) {
           if (e.response?.statusCode == 401) {
-            AppLogger.log.w("[CoreApiClient] Received 401 Unauthorized.");
+            AppLogger.log.w('[CoreApiClient] Received 401 Unauthorized.');
             onUnauthorized?.call();
           }
           return handler.next(e);
@@ -148,7 +147,12 @@ class CoreApiClient {
     bool isAiService = false,
   }) async {
     final dio = isAiService ? aiDio : coreDio;
-    final cacheKey = '$path?${jsonEncode(queryParameters ?? {})}';
+    final userId = await cacheService.resolveUserId();
+    final cacheKey = CacheService.buildCacheKey(
+      path,
+      queryParameters: queryParameters,
+      userId: userId,
+    );
 
     if (useCache) {
       try {
@@ -172,7 +176,9 @@ class CoreApiClient {
             endpoint: path,
             method: 'GET',
             data: data,
+            query: queryParameters,
             ttl: cacheDuration,
+            userId: userId,
           );
         } catch (e) {
           AppLogger.log.d('[CoreApiClient] Cache write failed: $e');

@@ -1,3 +1,4 @@
+import 'dart:async' show unawaited;
 import 'dart:io';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -79,6 +80,12 @@ class Template extends ConsumerStatefulWidget {
   /// The title of the page.
   final String pageTitle;
 
+  /// Whether to show the top app bar.
+  final bool showAppBar;
+
+  /// Whether to show the bottom navigation bar.
+  final bool showBottomNav;
+
   /// Whether to show the back button.
   final bool showBackButton;
 
@@ -94,16 +101,26 @@ class Template extends ConsumerStatefulWidget {
   /// The primary background gradient color.
   final LinearGradient? primaryBgGColor;
 
+  /// Optional floating action button for the scaffold.
+  final Widget? floatingActionButton;
+
+  /// Optional location for the floating action button.
+  final FloatingActionButtonLocation? floatingActionButtonLocation;
+
   /// Creates a [Template].
   const Template({
     super.key,
     required this.child,
     required this.pageTitle,
+    this.showAppBar = true,
+    this.showBottomNav = true,
     this.showBackButton = false,
     this.showSettingsButton = false,
     this.showNotificationButton = true,
     this.backgroundColor,
     this.primaryBgGColor,
+    this.floatingActionButton,
+    this.floatingActionButtonLocation,
   });
 
   @override
@@ -156,10 +173,10 @@ class _TemplateState extends ConsumerState<Template>
   void _syncBottomNavIndex() {
     if (!mounted) return;
 
-    final Uri currentUri = GoRouter.of(context)
-        .routeInformationProvider
-        .value
-        .uri;
+    final router = GoRouter.maybeOf(context);
+    if (router == null) return;
+
+    final Uri currentUri = router.routeInformationProvider.value.uri;
     final String currentPath = currentUri.path;
     final int newIndex = _mapRouteToIndex(currentPath);
 
@@ -205,62 +222,97 @@ class _TemplateState extends ConsumerState<Template>
         );
         final Widget logoWidget = _buildLeadingSection(isCompact);
 
+        // Adapt cleanly if child is a Scaffold to prevent nested Scaffold issues
+        Widget content = widget.child;
+        Color? effectiveBgColor = widget.backgroundColor;
+        Widget? effectiveFab = widget.floatingActionButton;
+        FloatingActionButtonLocation? effectiveFabLocation =
+            widget.floatingActionButtonLocation;
+
+        if (content is Directionality && (content.child is Scaffold)) {
+          final scaffold = content.child as Scaffold;
+          effectiveBgColor ??= scaffold.backgroundColor;
+          effectiveFab ??= scaffold.floatingActionButton;
+          effectiveFabLocation ??= scaffold.floatingActionButtonLocation;
+          content = Directionality(
+            textDirection: content.textDirection,
+            child: scaffold.body ?? const SizedBox.shrink(),
+          );
+        } else if (content is Scaffold) {
+          effectiveBgColor ??= content.backgroundColor;
+          effectiveFab ??= content.floatingActionButton;
+          effectiveFabLocation ??= content.floatingActionButtonLocation;
+          content = content.body ?? const SizedBox.shrink();
+        }
+
         return Scaffold(
           key: _scaffoldKey,
           backgroundColor: widget.primaryBgGColor != null
               ? null
-              : (widget.backgroundColor ?? colorScheme.surface),
+              : (effectiveBgColor ?? colorScheme.surface),
           extendBody: true,
           extendBodyBehindAppBar: false,
-          appBar: PreferredSize(
-            preferredSize: const Size.fromHeight(
-              _TemplateConstants.appBarHeight,
-            ),
-            child: Container(
-              decoration: BoxDecoration(
-                color: Theme.of(context).brightness == Brightness.dark
-                    ? colorScheme.surfaceContainer
-                    : Colors.white,
-                boxShadow: _TemplateConstants.appBarShadow,
-              ),
-              child: SafeArea(
-                child: Container(
-                  height: _TemplateConstants.appBarHeight,
-                  padding: EdgeInsets.symmetric(horizontal: isCompact ? 8 : 16),
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      // Left menu (physically left)
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: Padding(
-                          padding: EdgeInsets.only(right: isCompact ? 8 : 16),
-                          child: menuWidget,
-                        ),
-                      ),
-
-                      // Right logo (physically right)
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: Padding(
-                          padding: EdgeInsets.only(left: isCompact ? 8 : 16),
-                          child: logoWidget,
-                        ),
-                      ),
-                    ],
+          floatingActionButton: effectiveFab,
+          floatingActionButtonLocation: effectiveFabLocation,
+          appBar: widget.showAppBar
+              ? PreferredSize(
+                  preferredSize: const Size.fromHeight(
+                    _TemplateConstants.appBarHeight,
                   ),
-                ),
-              ),
-            ),
-          ),
-          bottomNavigationBar: _buildModernBottomNav(context),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).brightness == Brightness.dark
+                          ? colorScheme.surfaceContainer
+                          : Colors.white,
+                      boxShadow: _TemplateConstants.appBarShadow,
+                    ),
+                    child: SafeArea(
+                      child: Container(
+                        height: _TemplateConstants.appBarHeight,
+                        padding: EdgeInsets.symmetric(
+                          horizontal: isCompact ? 8 : 16,
+                        ),
+                        child: Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            // Left menu (physically left)
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: Padding(
+                                padding: EdgeInsets.only(
+                                  right: isCompact ? 8 : 16,
+                                ),
+                                child: menuWidget,
+                              ),
+                            ),
+
+                            // Right logo (physically right)
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: Padding(
+                                padding: EdgeInsets.only(
+                                  left: isCompact ? 8 : 16,
+                                ),
+                                child: logoWidget,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                )
+              : null,
+          bottomNavigationBar: widget.showBottomNav
+              ? _buildModernBottomNav(context)
+              : null,
           body: Container(
             decoration: widget.primaryBgGColor != null
                 ? BoxDecoration(gradient: widget.primaryBgGColor)
                 : null,
             child: FadeTransition(
               opacity: _templateFadeAnimation,
-              child: widget.child,
+              child: content,
             ),
           ),
         );
@@ -287,15 +339,15 @@ class _TemplateState extends ConsumerState<Template>
         tooltip: 'بازگشت',
         onPressed: () {
           HapticFeedback.lightImpact();
-          final router = GoRouter.of(context);
-          if (router.canPop()) {
+          final router = GoRouter.maybeOf(context);
+          if (router != null && router.canPop()) {
             router.pop();
-          } else {
+          } else if (router != null) {
             // Fallback strategy: if the router cannot pop (e.g., deep linking or page refresh),
             // navigate to the dashboard (home) to ensure the user is not stuck.
-            router.goNamed("dashboard");
+            router.goNamed('dashboard');
             AppLogger.log.d(
-              "Cannot pop further back, defaulting to dashboard.",
+              'Cannot pop further back, defaulting to dashboard.',
             );
           }
         },
@@ -606,7 +658,7 @@ class _TemplateState extends ConsumerState<Template>
 
   Future<void> _handleMenuSelection(String value) async {
     setState(() => _isProfileExpanded = false);
-    HapticFeedback.lightImpact();
+    unawaited(HapticFeedback.lightImpact());
 
     switch (value) {
       case 'profile':
@@ -634,7 +686,7 @@ class _TemplateState extends ConsumerState<Template>
       AppLogger.log.d('Token deleted and user data cleared');
 
       final authNotifier = ref.read(authStateProvider.notifier);
-      authNotifier.checkLoginStatus();
+      await authNotifier.checkLoginStatus();
 
       final router = ref.read(routerProvider);
       router.go('/');
@@ -646,7 +698,8 @@ class _TemplateState extends ConsumerState<Template>
   }
 
   Widget _buildModernBottomNav(BuildContext context) {
-    final router = GoRouter.of(context);
+    final router = GoRouter.maybeOf(context);
+    if (router == null) return const SizedBox.shrink();
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final navItems = bottomNavigationItems.map((item) {

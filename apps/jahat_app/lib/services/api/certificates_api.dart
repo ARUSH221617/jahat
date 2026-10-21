@@ -10,9 +10,9 @@ class CertificatesApi {
   /// Retrieves all course completion certificates issued to the current student.
   Future<List<CertificateSummaryModel>> getMyCertificates() async {
     final response = await _client.get(ApiEndpoints.certificatesMe);
-    List items = [];
+    List<dynamic> items = [];
     if (response is Map && response['certificates'] is List) {
-      items = response['certificates'];
+      items = response['certificates'] as List<dynamic>;
     } else if (response is List) {
       items = response;
     }

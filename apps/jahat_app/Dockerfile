@@ -27,6 +27,9 @@ RUN --mount=type=cache,target=/root/.pub-cache \
     flutter build web --release
 
 # Target 3: final image
-FROM local-builder AS runner
+FROM nginx:alpine AS runner
+WORKDIR /usr/share/nginx/html
+COPY apps/jahat_app/nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=docker-builder /app/apps/jahat_app/build/web /usr/share/nginx/html
 EXPOSE 80
 CMD ["nginx", "-g", "daemon off;"]

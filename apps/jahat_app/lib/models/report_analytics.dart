@@ -39,7 +39,8 @@ class PerformanceTrendPoint {
   factory PerformanceTrendPoint.fromJson(Map<String, dynamic> json) {
     return PerformanceTrendPoint(
       bucketDate: _parseDate(json),
-      averageScore: (json['average_score'] ?? json['score'] ?? 0).toDouble(),
+      averageScore: ((json['average_score'] ?? json['score'] ?? 0) as num)
+          .toDouble(),
     );
   }
 }
@@ -56,8 +57,9 @@ class AttendanceTrendPoint {
   factory AttendanceTrendPoint.fromJson(Map<String, dynamic> json) {
     return AttendanceTrendPoint(
       bucketDate: _parseDate(json),
-      attendanceRate: (json['attendance_rate'] ?? json['attendance'] ?? 0)
-          .toDouble(),
+      attendanceRate:
+          ((json['attendance_rate'] ?? json['attendance'] ?? 0) as num)
+              .toDouble(),
     );
   }
 }
@@ -76,7 +78,8 @@ class ExamTrendPoint {
   factory ExamTrendPoint.fromJson(Map<String, dynamic> json) {
     return ExamTrendPoint(
       bucketDate: _parseDate(json),
-      averageScore: (json['average_score'] ?? json['score'] ?? 0).toDouble(),
+      averageScore: ((json['average_score'] ?? json['score'] ?? 0) as num)
+          .toDouble(),
       examsCount: ((json['exams_count'] ?? json['count'] ?? 0) as num).toInt(),
     );
   }

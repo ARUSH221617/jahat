@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:jahat/services/database/offline_media_dao.dart';
@@ -30,6 +31,7 @@ class LocalMediaServer {
 
   OfflineMediaDao? _offlineMediaDao;
   HttpServer? _server;
+  String? _sessionToken;
 
   /// Whether the loopback server is currently running.
   bool get isRunning => _server != null;
@@ -37,11 +39,21 @@ class LocalMediaServer {
   /// Current bound port of the loopback server, or null if stopped.
   int? get port => _server?.port;
 
+  /// Ephemeral 256-bit session token for securing local key delivery.
+  String? get sessionToken => _sessionToken;
+
   /// Starts the ephemeral local loopback server on an auto-assigned port.
   Future<int> start() async {
     if (_server != null) {
       return _server!.port;
     }
+
+    final rnd = math.Random.secure();
+    final tokenBytes = Uint8List(32);
+    for (int i = 0; i < 32; i++) {
+      tokenBytes[i] = rnd.nextInt(256);
+    }
+    _sessionToken = base64Url.encode(tokenBytes);
 
     _server = await HttpServer.bind(
       InternetAddress.loopbackIPv4,
@@ -50,7 +62,7 @@ class LocalMediaServer {
 
     _server!.listen(
       _handleRequest,
-      onError: (err, stack) {
+      onError: (Object err, StackTrace stack) {
         AppLogger.log.e(
           '[LocalMediaServer] Server error: $err',
           error: err,
@@ -70,6 +82,7 @@ class LocalMediaServer {
       final oldPort = _server!.port;
       await _server!.close(force: true);
       _server = null;
+      _sessionToken = null;
       AppLogger.log.i('[LocalMediaServer] Stopped on port $oldPort');
     }
   }
@@ -79,7 +92,8 @@ class LocalMediaServer {
     if (_server == null) {
       throw StateError('LocalMediaServer is not running. Call start() first.');
     }
-    return 'http://127.0.0.1:${_server!.port}/offline/$lessonId/playlist.m3u8';
+    final stParam = _sessionToken != null ? '?st=$_sessionToken' : '';
+    return 'http://127.0.0.1:${_server!.port}/offline/$lessonId/playlist.m3u8$stParam';
   }
 
   OfflineMediaDao _getDao() {
@@ -87,8 +101,26 @@ class LocalMediaServer {
   }
 
   Future<void> _handleRequest(HttpRequest request) async {
-    // Add CORS headers for native player & web compatibility
-    request.response.headers.set('Access-Control-Allow-Origin', '*');
+    // Add CORS headers for native player & web compatibility restricted strictly to loopback
+    final origin = request.headers.value('origin');
+    if (origin != null) {
+      final originUri = Uri.tryParse(origin);
+      final isLoopback = originUri != null &&
+          (originUri.host == 'localhost' || originUri.host == '127.0.0.1');
+      if (isLoopback) {
+        request.response.headers.set('Access-Control-Allow-Origin', origin);
+      } else {
+        request.response.headers.set(
+          'Access-Control-Allow-Origin',
+          'http://127.0.0.1',
+        );
+      }
+    } else {
+      request.response.headers.set(
+        'Access-Control-Allow-Origin',
+        'http://127.0.0.1',
+      );
+    }
     request.response.headers.set(
       'Access-Control-Allow-Methods',
       'GET, HEAD, OPTIONS',
@@ -175,6 +207,15 @@ class LocalMediaServer {
     HttpRequest request,
     String lessonId,
   ) async {
+    // Ephemeral session token authentication check
+    final st = request.uri.queryParameters['st'];
+    if (_sessionToken != null && (st == null || st != _sessionToken)) {
+      request.response.statusCode = HttpStatus.forbidden;
+      request.response.write('Forbidden: Invalid session token');
+      await request.response.close();
+      return;
+    }
+
     final media = await _getDao().getByLessonId(lessonId);
     if (media == null) {
       request.response.statusCode = HttpStatus.notFound;
@@ -246,10 +287,11 @@ video.mp4
       }
 
       if (trimmed.startsWith('#EXT-X-KEY:')) {
-        // Rewrite URI="<any_key_url>" to URI="http://127.0.0.1:<port>/offline/<lessonId>/key"
+        final stParam = _sessionToken != null ? '?st=$_sessionToken' : '';
+        // Rewrite URI="<any_key_url>" to URI="http://127.0.0.1:<port>/offline/<lessonId>/key?st=$_sessionToken"
         final rewrittenLine = trimmed.replaceAllMapped(
           RegExp(r'URI="([^"]*)"'),
-          (match) => 'URI="$baseUrl/key"',
+          (match) => 'URI="$baseUrl/key$stParam"',
         );
         outputLines.add(rewrittenLine);
       } else if (!trimmed.startsWith('#')) {
@@ -274,6 +316,15 @@ video.mp4
   /// Handles GET `/offline/<lessonId>/key`
   /// Validates timed license and decrypts the AES-128 key into transient RAM only.
   Future<void> _handleKeyRequest(HttpRequest request, String lessonId) async {
+    // Ephemeral session token authentication check
+    final st = request.uri.queryParameters['st'];
+    if (_sessionToken == null || st == null || st != _sessionToken) {
+      request.response.statusCode = HttpStatus.forbidden;
+      request.response.write('Forbidden: Invalid session token');
+      await request.response.close();
+      return;
+    }
+
     final media = await _getDao().getByLessonId(lessonId);
     if (media == null) {
       request.response.statusCode = HttpStatus.notFound;

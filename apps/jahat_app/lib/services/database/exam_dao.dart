@@ -20,7 +20,7 @@ class ExamDao extends BaseDao<Exam> {
     : super(db: db, tableName: DatabaseSchema.exams.tableName);
 
   /// Initializes modern exam caching tables.
-  static Future<void> createTables(Database db) async {
+  static Future<void> createTables(DatabaseExecutor db) async {
     await db.execute('''
       CREATE TABLE IF NOT EXISTS $cachedExamsTable (
         exam_id TEXT PRIMARY KEY,

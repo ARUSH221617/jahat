@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:jahat/services/logger/logger.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
@@ -13,7 +15,7 @@ import 'package:jahat/services/auth_service.dart';
 /// - [token]: The token to be verified.
 ///
 /// Returns the actual token if the verification is successful, otherwise `null`.
-Future<String?> verifyToken(String token, WidgetRef ref) async {
+Future<String?> verifyToken(String token, dynamic ref) async {
   final apiService = ref.read(apiServiceProvider);
   try {
     // the first token is exchange token that most send it to api and give actual token
@@ -45,83 +47,111 @@ void useDeepLinking(
   GoRouter router,
   String? initialLink,
 ) {
-  final appLinks = useState<AppLinks?>(null);
-
-  // Handle initial link from both cold start and normal execution
   useEffect(() {
-    void handleInitialLinks() async {
-      final links = AppLinks();
-      appLinks.value = links;
+    final links = AppLinks();
+    final subscription = links.uriLinkStream.listen(
+      (uri) {
+        AppLogger.log.d('AppLinks stream received: $uri');
+        if (context.mounted) {
+          handleUri(uri, router, ref, context);
+        }
+      },
+      onError: (err) {
+        AppLogger.log.e('AppLinks uriLinkStream error: $err');
+      },
+    );
 
-      // Check for initial link from native platform
-      final initialUri = await links.getInitialLink();
-      if (initialUri != null) {
-        AppLogger.log.d('AppLinks initial URI: $initialUri');
-        if (context.mounted) await handleUri(initialUri, router, ref, context);
-      }
-      // Check for CLI initial link (desktop)
-      else if (initialLink != null) {
-        AppLogger.log.d('Processing CLI initial link: $initialLink');
-        final uri = Uri.parse(initialLink);
-        if (context.mounted) await handleUri(uri, router, ref, context);
+    Future<void> handleInitialLinks() async {
+      try {
+        final initialUri = await links.getInitialLink();
+        if (initialUri != null) {
+          AppLogger.log.d('AppLinks initial URI: $initialUri');
+          if (context.mounted) {
+            await handleUri(initialUri, router, ref, context);
+          }
+        } else if (initialLink != null) {
+          AppLogger.log.d('Processing CLI initial link: $initialLink');
+          final uri = Uri.parse(initialLink);
+          if (context.mounted) {
+            await handleUri(uri, router, ref, context);
+          }
+        }
+      } catch (e) {
+        AppLogger.log.e('Failed to process initial deep link: $e');
       }
     }
 
-    handleInitialLinks();
-    return null;
-  }, [initialLink]);
-
-  // Setup app links listener for subsequent links
-  useEffect(() {
-    final links = appLinks.value;
-    if (links == null) return null;
-
-    final subscription = links.uriLinkStream.listen((uri) {
-      AppLogger.log.d('AppLinks stream received: $uri');
-      if (context.mounted) handleUri(uri, router, ref, context);
-    });
+    unawaited(handleInitialLinks());
 
     return () {
       subscription.cancel();
-      appLinks.value = null;
     };
-  }, []);
+  }, [router, initialLink]);
 }
 
 /// Handles the deep link URI.
 ///
 /// - [uriObj]: The URI object.
 /// - [router]: The go router.
-/// - [ref]: The widget ref.
+/// - [ref]: The widget ref or container.
 /// - [context]: The build context.
 Future<void> handleUri(
   Uri uriObj,
   GoRouter router,
-  WidgetRef ref,
+  dynamic ref,
   BuildContext context,
 ) async {
   AppLogger.log.d('Handling URI: ${uriObj.toString()}');
 
-  if (uriObj.scheme != 'arush' || uriObj.host != 'jahat') {
+  final isCustomScheme = uriObj.scheme == 'arush' && uriObj.host == 'jahat';
+  final isHttpsDomain =
+      (uriObj.scheme == 'https' || uriObj.scheme == 'http') &&
+      (uriObj.host == 'jahat.ir' ||
+          uriObj.host == 'www.jahat.ir' ||
+          uriObj.host == 'jahat.academy' ||
+          uriObj.host == 'www.jahat.academy');
+
+  if (!isCustomScheme && !isHttpsDomain) {
     AppLogger.log.w('[DeepLink] Unsupported scheme or host: $uriObj');
     return;
   }
 
-  AppLogger.log.d("path: ${uriObj.path}");
-  switch (uriObj.path) {
-    case '/login':
-      await _login(uriObj, router, ref, context);
-      break;
-    default:
-      AppLogger.log.w("Unsupported deeplink route");
-      break;
+  final segments = uriObj.pathSegments;
+  final path = uriObj.path;
+  AppLogger.log.d('DeepLink path: $path, segments: $segments');
+
+  if (path == '/login' || (segments.isNotEmpty && segments[0] == 'login')) {
+    await _login(uriObj, router, ref, context);
+  } else if (segments.length >= 2 && segments[0] == 'roadmap') {
+    final courseId = segments[1];
+    router.go('/roadmap/$courseId');
+  } else if (path == '/roadmap' ||
+      (segments.length == 1 && segments[0] == 'roadmap')) {
+    router.go('/roadmap');
+  } else if (segments.length >= 2 && segments[0] == 'player') {
+    final lessonId = segments[1];
+    router.go('/player/$lessonId');
+  } else if (segments.length >= 2 && segments[0] == 'exam') {
+    final examId = segments[1];
+    router.go('/exam/$examId');
+  } else if (segments.length >= 2 && segments[0] == 'chat') {
+    final roomId = segments[1];
+    router.go('/chat/$roomId');
+  } else if (path == '/chat' ||
+      (segments.length == 1 && segments[0] == 'chat')) {
+    router.go('/chat');
+  } else if (path == '/dashboard' ||
+      (segments.isNotEmpty && segments[0] == 'dashboard')) {
+    router.go('/dashboard');
+  } else {
+    AppLogger.log.w('Unsupported deeplink route: $path');
   }
 }
 
 Future<void> _login(
   Uri uriObj,
   GoRouter router,
-  WidgetRef ref,
+  dynamic ref,
   BuildContext context,
 ) async {
   try {
@@ -182,7 +212,7 @@ Future<void> _login(
 Future<void> _navigateToRoute(
   String? token,
   GoRouter router,
-  WidgetRef ref,
+  dynamic ref,
 ) async {
   if (token != null && token.isNotEmpty) {
     // Store token securely using AuthService
@@ -190,7 +220,7 @@ Future<void> _navigateToRoute(
 
     AppLogger.log.d('DeepLink: Navigating to dashboard');
     final authNotifier = ref.read(authStateProvider.notifier);
-    authNotifier.checkLoginStatus(); // Update auth state
+    await authNotifier.checkLoginStatus(); // Update auth state
     router.go('/dashboard');
   } else {
     AppLogger.log.w('DeepLink: Navigating to login due to invalid token');

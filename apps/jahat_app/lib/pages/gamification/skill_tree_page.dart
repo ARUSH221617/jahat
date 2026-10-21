@@ -1,3 +1,4 @@
+import 'dart:async' show unawaited;
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -45,12 +46,12 @@ class _SkillTreePageState extends ConsumerState<SkillTreePage> {
       final enrolled = await apiService.getEnrolledCourses();
       if (!mounted) return;
       final parsed = enrolled
-          .whereType<Map>()
+          .whereType<Map<dynamic, dynamic>>()
           .map(
             (c) => {
               'id': c['id']?.toString() ?? '',
               'title':
-                  c['product']?['title']?.toString() ??
+                  (c['product'] as Map?)?['title']?.toString() ??
                   c['title']?.toString() ??
                   'دوره آموزشی',
             },
@@ -66,9 +67,11 @@ class _SkillTreePageState extends ConsumerState<SkillTreePage> {
             _currentCourseId = parsed.first['id']!;
           }
         });
-        ref
-            .read(skillTreeProvider(_currentCourseId).notifier)
-            .fetchSkillTree(_currentCourseId);
+        unawaited(
+          ref
+              .read(skillTreeProvider(_currentCourseId).notifier)
+              .fetchSkillTree(_currentCourseId),
+        );
       } else {
         setState(() => _isLoading = false);
       }

@@ -1,18 +1,22 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:jahat/widgets/hodhod/hodhod_controller.dart';
 import 'package:jahat/widgets/hodhod/hodhod_pose.dart';
 import 'package:jahat/widgets/hodhod/hodhod_svg_layers.dart';
+import 'package:rive/rive.dart' as rive;
 
 /// Duolingo-inspired interactive rigged Hodhod mascot animation widget.
 ///
-/// Implements all 9 canonical poses (§2 in docs/hodhod-animations.md) with 1000x1000
-/// anatomical vector rigging, live eye-tracking, natural eyelid blinking, 3D speech bubble,
-/// squash & stretch kinematics, and celebratory particle bursts.
+/// Powered by the Rive state machine (`assets/images/hodhod.riv`, artboard
+/// `HodhodArtboard`, state machine `HodhodStateMachine`) for all 9 canonical poses
+/// (`wave`, `jump`, `talk`, `curious`, `reading`, `point`, `thumbsup`, `crest`, `neutral`),
+/// with automatic vector rig fallback for headless widget tests (`FLUTTER_TEST`).
 class HodhodAnimationWidget extends StatefulWidget {
   /// The active animation pose.
   final HodhodPose pose;
@@ -65,6 +69,12 @@ class HodhodAnimationWidget extends StatefulWidget {
   /// Tooltip message shown when hovering the mascot.
   final String? tooltip;
 
+  /// Whether to render via the native Rive state machine (`assets/images/hodhod.riv`).
+  final bool useRive;
+
+  /// Rive asset path override (defaults to [HodhodPose.defaultRiveAsset]).
+  final String riveAsset;
+
   const HodhodAnimationWidget({
     super.key,
     this.pose = HodhodPose.wave,
@@ -84,6 +94,8 @@ class HodhodAnimationWidget extends StatefulWidget {
     this.petRevertDuration = const Duration(milliseconds: 1900),
     this.autoRevertFromCrest = true,
     this.tooltip,
+    this.useRive = true,
+    this.riveAsset = HodhodPose.defaultRiveAsset,
   });
 
   @override
@@ -96,10 +108,16 @@ class _HodhodAnimationWidgetState extends State<HodhodAnimationWidget>
   HodhodPose? _previousPose;
   String? _currentSpeech;
 
+  // Rive State Machine inputs
+  final Map<HodhodPose, rive.BooleanInput?> _rivePoseBoolInputs = {};
+  final Map<HodhodPose, rive.TriggerInput?> _rivePoseTriggerInputs = {};
+  rive.BooleanInput? _rivePressedInput;
+  rive.BooleanInput? _riveHoveredInput;
+
   // Normalized pupil offset (-14..14 dx, -11..11 dy in 1000x1000 SVG coordinates)
   Offset _pointerPupilOffset = Offset.zero;
 
-  // Animation controllers
+  // Animation controllers (used for particle bursts and fallback rig)
   late final AnimationController _entranceController;
   late final AnimationController _loopController;
   late final AnimationController _blinkController;
@@ -113,6 +131,9 @@ class _HodhodAnimationWidgetState extends State<HodhodAnimationWidget>
 
   static const Color _jahatOrange = Color(0xFFFA8100);
   static const Color _loginBlue = Color(0xFF4788F2);
+
+  static bool get _isFlutterTest =>
+      !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
 
   @override
   void initState() {
@@ -151,6 +172,29 @@ class _HodhodAnimationWidgetState extends State<HodhodAnimationWidget>
     );
   }
 
+  void _bindRiveStateMachine(rive.RiveLoaded state) {
+    final sm = state.controller.stateMachine;
+    for (final pose in HodhodPose.values) {
+      // ignore: deprecated_member_use
+      _rivePoseBoolInputs[pose] = sm.boolean(pose.riveBoolInputName);
+      // ignore: deprecated_member_use
+      _rivePoseTriggerInputs[pose] = sm.trigger(pose.riveTriggerInputName);
+    }
+    // ignore: deprecated_member_use
+    _rivePressedInput = sm.boolean('isPressed');
+    // ignore: deprecated_member_use
+    _riveHoveredInput = sm.boolean('isHovered');
+
+    _syncRivePose(_activePose);
+  }
+
+  void _syncRivePose(HodhodPose targetPose) {
+    for (final entry in _rivePoseBoolInputs.entries) {
+      entry.value?.value = (entry.key == targetPose);
+    }
+    _rivePoseTriggerInputs[targetPose]?.fire();
+  }
+
   void _onControllerUpdate() {
     if (!mounted || widget.controller == null) return;
     final ctrl = widget.controller!;
@@ -163,7 +207,7 @@ class _HodhodAnimationWidgetState extends State<HodhodAnimationWidget>
     if (ctrl.burstTrigger > 0) {
       _spawnParticles(customEmojis: ctrl.burstEmojis);
     }
-    if (ctrl.tickleTrigger > 0) {
+    if (ctrl.tickleTrigger > 0 && ctrl.pose == HodhodPose.crest) {
       _handleTickle();
       return;
     }
@@ -181,7 +225,7 @@ class _HodhodAnimationWidgetState extends State<HodhodAnimationWidget>
       widget.controller?.addListener(_onControllerUpdate);
     }
 
-    if (widget.pose != _activePose) {
+    if (widget.pose != oldWidget.pose && widget.pose != _activePose) {
       _setPose(widget.pose);
     }
 
@@ -216,6 +260,7 @@ class _HodhodAnimationWidgetState extends State<HodhodAnimationWidget>
       _activePose = nextPose;
     });
     _applyLoopForPose(nextPose);
+    _syncRivePose(nextPose);
 
     if (nextPose == HodhodPose.jump || nextPose == HodhodPose.crest) {
       _spawnParticles();
@@ -313,8 +358,8 @@ class _HodhodAnimationWidgetState extends State<HodhodAnimationWidget>
           // Soft radial glow
           if (widget.showGlow) _buildRadialGlow(),
 
-          // Vector character rig
-          _buildRigStage(),
+          // Rive Character Stage (with vector rig fallback in FLUTTER_TEST)
+          _buildCharacterStage(),
 
           // Particle burst layer
           _buildParticleBurstLayer(),
@@ -327,6 +372,9 @@ class _HodhodAnimationWidgetState extends State<HodhodAnimationWidget>
     final Widget stageWithTap = hasTapAction
         ? GestureDetector(
             behavior: HitTestBehavior.translucent,
+            onTapDown: (_) => _rivePressedInput?.value = true,
+            onTapUp: (_) => _rivePressedInput?.value = false,
+            onTapCancel: () => _rivePressedInput?.value = false,
             onTap: () {
               widget.onTap?.call();
               if (widget.enableTapToTickle) {
@@ -341,6 +389,8 @@ class _HodhodAnimationWidgetState extends State<HodhodAnimationWidget>
         ? LayoutBuilder(
             builder: (context, constraints) {
               return MouseRegion(
+                onEnter: (_) => _riveHoveredInput?.value = true,
+                onExit: (_) => _riveHoveredInput?.value = false,
                 onHover: (e) => _updateEyeTracking(
                   e.localPosition,
                   Size(widget.size, widget.size),
@@ -374,6 +424,43 @@ class _HodhodAnimationWidgetState extends State<HodhodAnimationWidget>
         const SizedBox(height: 10),
         wrappedWithTooltip,
       ],
+    );
+  }
+
+  static final Map<String, rive.FileLoader> _fileLoaderCache = {};
+
+  static rive.FileLoader _getFileLoader(String asset) {
+    return _fileLoaderCache.putIfAbsent(
+      asset,
+      () => rive.FileLoader.fromAsset(asset, riveFactory: rive.Factory.rive),
+    );
+  }
+
+  Widget _buildCharacterStage() {
+    if (!widget.useRive || _isFlutterTest) {
+      return _buildRigStage();
+    }
+
+    return SizedBox(
+      width: widget.size,
+      height: widget.size,
+      child: rive.RiveWidgetBuilder(
+        fileLoader: _getFileLoader(widget.riveAsset),
+        artboardSelector: const rive.ArtboardNamed(HodhodPose.defaultArtboard),
+        stateMachineSelector: const rive.StateMachineNamed(
+          HodhodPose.defaultStateMachine,
+        ),
+        onLoaded: _bindRiveStateMachine,
+        builder: (context, state) {
+          if (state is rive.RiveLoaded) {
+            return rive.RiveWidget(
+              controller: state.controller,
+              fit: rive.Fit.contain,
+            );
+          }
+          return _buildRigStage();
+        },
+      ),
     );
   }
 
@@ -904,7 +991,6 @@ class _HodhodAnimationWidgetState extends State<HodhodAnimationWidget>
       case HodhodPose.jump:
         final t = loopT;
         if (t < 0.20) {
-          // Squash prep
           final k = t / 0.20;
           m.rootTranslateY = 16.0 * k;
           m.rootScaleX = 1.0 + 0.08 * k;
@@ -914,7 +1000,6 @@ class _HodhodAnimationWidgetState extends State<HodhodAnimationWidget>
           m.leftWingRotationRad = 20.0 * deg;
           m.rightWingRotationRad = -20.0 * deg;
         } else if (t < 0.50) {
-          // Explosive lift
           final k = (t - 0.20) / 0.30;
           m.rootTranslateY = 16.0 - 110.0 * k;
           m.rootScaleX = 1.08 - 0.16 * k;
@@ -926,7 +1011,6 @@ class _HodhodAnimationWidgetState extends State<HodhodAnimationWidget>
           m.shadowScale = 1.15 - 0.40 * k;
           m.shadowOpacity = 0.24 - 0.12 * k;
         } else if (t < 0.65) {
-          // Peak hang
           final k = (t - 0.50) / 0.15;
           m.rootTranslateY = -94.0 + 10.0 * math.sin(k * math.pi);
           m.leftWingRotationRad = (126.0 + 8.0 * math.sin(k * math.pi)) * deg;
@@ -936,7 +1020,6 @@ class _HodhodAnimationWidgetState extends State<HodhodAnimationWidget>
           m.shadowScale = 0.75;
           m.shadowOpacity = 0.12;
         } else if (t < 0.85) {
-          // Descent & Landing
           final k = (t - 0.65) / 0.20;
           m.rootTranslateY = -94.0 * (1.0 - k) + 12.0 * k;
           m.rootScaleX = 0.92 + 0.16 * k;
@@ -948,7 +1031,6 @@ class _HodhodAnimationWidgetState extends State<HodhodAnimationWidget>
           m.shadowScale = 0.75 + 0.35 * k;
           m.shadowOpacity = 0.12 + 0.10 * k;
         } else {
-          // Recovery
           final k = (t - 0.85) / 0.15;
           m.rootTranslateY = 12.0 * (1.0 - k);
           m.rootScaleX = 1.08 - 0.08 * k;
@@ -969,7 +1051,6 @@ class _HodhodAnimationWidgetState extends State<HodhodAnimationWidget>
         m.leftWingRotationRad =
             (96.0 + 18.0 * math.sin(loopT * math.pi * 2)) * deg;
         m.crestBobRad = (-1.0 + 3.0 * smoothT) * deg;
-        // Animated lip-sync beak
         m.beakScaleY = 0.85 + 0.25 * math.sin(loopT * math.pi * 6).abs();
         m.beakType = _BeakVariant.side;
         m.crestFanned = true;
@@ -983,10 +1064,7 @@ class _HodhodAnimationWidgetState extends State<HodhodAnimationWidget>
         m.crestBobRad = -2.5 * deg;
         m.useLoweredLeftBrow = true;
         m.rightBrowTranslateY = -14.0 * smoothT;
-        m.defaultLookOffset = const Offset(
-          16.0,
-          -14.0,
-        ); // Looking up-right in thought
+        m.defaultLookOffset = const Offset(16.0, -14.0);
         m.beakType = _BeakVariant.closed;
         m.crestFanned = true;
         m.cheekOpacity = 0.30;
@@ -1007,10 +1085,7 @@ class _HodhodAnimationWidgetState extends State<HodhodAnimationWidget>
         m.rootTranslateY = -9.0 * smoothT;
         m.rootScaleX = 1.015 - 0.015 * smoothT;
         m.leftWingRotationRad = (15.0 + 5.0 * smoothT) * deg;
-        m.defaultLookOffset = const Offset(
-          12.0,
-          0.0,
-        ); // Looking right along point
+        m.defaultLookOffset = const Offset(12.0, 0.0);
         m.beakType = _BeakVariant.side;
         m.crestFanned = true;
         m.cheekOpacity = 0.40;

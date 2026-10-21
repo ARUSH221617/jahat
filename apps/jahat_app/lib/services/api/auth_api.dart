@@ -20,12 +20,14 @@ class AuthApi {
   /// Verifies the OTP and issues a JWT token.
   Future<Map<String, dynamic>> verifyOtp({
     required String mobile,
-    required int code,
+    required dynamic code,
     String? fingerprint,
   }) async {
+    final parsedCode =
+        code is int ? code : (int.tryParse(code.toString()) ?? code);
     final response = await _client.post(
       ApiEndpoints.authVerifyOtp,
-      data: {'mobile': mobile, 'code': code, 'fingerprint': ?fingerprint},
+      data: {'mobile': mobile, 'code': parsedCode, 'fingerprint': ?fingerprint},
     );
     return response as Map<String, dynamic>;
   }

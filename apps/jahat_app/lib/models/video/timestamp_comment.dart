@@ -120,7 +120,9 @@ class TimestampComment {
           : DateTime.now(),
       isInstructor:
           json['isInstructor'] == true || userObj?['role'] == 'INSTRUCTOR',
-      isQuestion: json['isQuestion'] ?? true,
+      isQuestion: json['isQuestion'] is bool
+          ? json['isQuestion'] as bool
+          : true,
       isResolved: json['isResolved'] == true,
       replyToId: json['replyToId']?.toString() ?? json['parentId']?.toString(),
       replyText:

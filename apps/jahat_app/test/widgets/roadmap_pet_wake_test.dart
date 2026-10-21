@@ -68,8 +68,6 @@ void main() {
     testWidgets(
       'Roadmap layout keeps MascotDock above and in front of VoiceRecorderWidget without falling behind',
       (tester) async {
-        late WidgetRef capturedRef;
-
         await tester.pumpWidget(
           ProviderScope(
             child: MaterialApp(
@@ -79,16 +77,9 @@ void main() {
                   padding: EdgeInsets.only(bottom: 34),
                   viewPadding: EdgeInsets.only(bottom: 34),
                 ),
-                child: Scaffold(
+                child: const Scaffold(
                   extendBody: true,
-                  body: Consumer(
-                    builder: (context, ref, _) {
-                      capturedRef = ref;
-                      return const Stack(
-                        children: [RoadmapPetAgent(bottom: 84)],
-                      );
-                    },
-                  ),
+                  body: Stack(children: [RoadmapPetAgent(bottom: 84)]),
                 ),
               ),
             ),

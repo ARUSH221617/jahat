@@ -46,7 +46,8 @@ dependencies:
   intl: ^0.20.2
   collection: ^1.8.0
   image_picker: ^1.2.1
-  appwrite: ^27.0.0
+  flutter_secure_storage: ^10.0.0
+  cryptography: ^2.7.2
   curved_navigation_bar: ^1.0.6
   rive: ^0.14.11
   u: ^3.2.0
@@ -69,7 +70,7 @@ flutter_native_splash:
 
 flutter_launcher_icons:
   android: "jahat_icon"
-  ios: false
+  ios: true
   web:
     generate: true
     image_path: assets/images/logo-icon-jahat-white.png
@@ -95,12 +96,10 @@ dependency_overrides:
 flutter:
   uses-material-design: true
   assets:
-    - .env
-    - .env.development
-    - .env.production
     - assets/images/
     - assets/world/terrain/
     - assets/world/buttons/
+    - assets/data/
   fonts:
     - family: IRANSans
       fonts:

@@ -115,7 +115,7 @@ class AvatarService {
       // Return the local file path
       return filePath;
     } catch (e) {
-      AppLogger.reportError('Error downloading avatar: $e');
+      await AppLogger.reportError('Error downloading avatar: $e');
       return null;
     }
   }
@@ -144,7 +144,7 @@ class AvatarService {
         }
       }
     } catch (e) {
-      AppLogger.reportError('Error removing avatar: $e');
+      await AppLogger.reportError('Error removing avatar: $e');
     }
   }
 
@@ -189,7 +189,7 @@ class AvatarService {
       }
       return null;
     } catch (e) {
-      AppLogger.reportError('Error getting local avatar path: $e');
+      await AppLogger.reportError('Error getting local avatar path: $e');
       return null;
     }
   }

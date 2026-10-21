@@ -15,9 +15,9 @@ class CourseSectionModel {
 
   factory CourseSectionModel.fromJson(Map<String, dynamic> json) {
     return CourseSectionModel(
-      id: json['id'] ?? 0,
+      id: (json['id'] as num?)?.toInt() ?? 0,
       title: json['title']?.toString() ?? '',
-      courseId: json['course_id'] ?? 0,
+      courseId: (json['course_id'] as num?)?.toInt() ?? 0,
       lessons:
           (json['lessons'] as List?)
               ?.whereType<Map<String, dynamic>>()

@@ -1,3 +1,5 @@
+import 'dart:async' show unawaited;
+
 import 'package:jahat/models/course.dart';
 import 'package:jahat/models/learning_course_progress.dart';
 import 'package:jahat/models/lesson.dart';
@@ -55,7 +57,7 @@ class _CoursePageState extends ConsumerState<CoursePage> {
               .copyWith(color: Colors.white),
         ),
         background: CachedNetworkImageView(
-          pathSegments: widget.course.imageUrl!.split("/"),
+          pathSegments: widget.course.imageUrl!.split('/'),
           fit: BoxFit.cover,
           color: Colors.black.withValues(alpha: 0.4),
           colorBlendMode: BlendMode.darken,
@@ -186,7 +188,7 @@ class _CoursePageState extends ConsumerState<CoursePage> {
             if (widget.course.instructor.avatarUrl != null &&
                 widget.course.instructor.avatarUrl!.isNotEmpty)
               CachedNetworkImageView(
-                pathSegments: widget.course.instructor.avatarUrl!.split("/"),
+                pathSegments: widget.course.instructor.avatarUrl!.split('/'),
                 width: 60,
                 height: 60,
               ),
@@ -280,7 +282,7 @@ class _CoursePageState extends ConsumerState<CoursePage> {
                       }
                       if (success) {
                         Navigator.of(context).pop();
-                        AppNotifier.showToastFancy(
+                        await AppNotifier.showToastFancy(
                           context,
                           message: 'پرداخت و ثبت نام با موفقیت انجام شد',
                           type: NoticeType.success,
@@ -318,7 +320,7 @@ class _CoursePageState extends ConsumerState<CoursePage> {
       onPressed: isBusy
           ? null
           : () async {
-              HapticFeedback.lightImpact();
+              unawaited(HapticFeedback.lightImpact());
               final success = await ref
                   .read(learnProviderNotifier)
                   .enrollInCourse(widget.course.id);
@@ -327,7 +329,7 @@ class _CoursePageState extends ConsumerState<CoursePage> {
               }
               if (success) {
                 Navigator.of(context).pop();
-                AppNotifier.showToastFancy(
+                await AppNotifier.showToastFancy(
                   context,
                   message: 'شما با موفقیت در دوره ثبت نام کردید',
                   type: NoticeType.success,
@@ -469,7 +471,7 @@ class _CoursePageState extends ConsumerState<CoursePage> {
     if (!mounted) {
       return;
     }
-    AppNotifier.showToastFancy(
+    await AppNotifier.showToastFancy(
       context,
       message: success ? 'Lesson started.' : 'Failed to start lesson.',
       type: success ? NoticeType.success : NoticeType.error,
@@ -493,7 +495,7 @@ class _CoursePageState extends ConsumerState<CoursePage> {
     if (!mounted) {
       return;
     }
-    AppNotifier.showToastFancy(
+    await AppNotifier.showToastFancy(
       context,
       message: success ? 'Lesson completed.' : 'Failed to complete lesson.',
       type: success ? NoticeType.success : NoticeType.error,
@@ -860,7 +862,7 @@ class _LessonTile extends StatelessWidget {
             children: [
               if ((lesson.title).trim().isNotEmpty)
                 Text(
-                  "عنوان قسمت: ${lesson.title}",
+                  'عنوان قسمت: ${lesson.title}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodyMedium,

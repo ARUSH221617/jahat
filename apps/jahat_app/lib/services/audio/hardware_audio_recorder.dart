@@ -97,7 +97,7 @@ class HardwareAudioRecorder {
     _isRecording = true;
 
     // Track real-time decibel amplitudes for visual waveforms
-    _amplitudeSubscription?.cancel();
+    await _amplitudeSubscription?.cancel();
     _amplitudeSubscription = _recorder
         .onAmplitudeChanged(const Duration(milliseconds: 60))
         .listen((amp) {
@@ -115,7 +115,7 @@ class HardwareAudioRecorder {
   Future<AudioRecordResult?> stopRecording() async {
     if (!_isRecording) return null;
 
-    _amplitudeSubscription?.cancel();
+    await _amplitudeSubscription?.cancel();
     _amplitudeSubscription = null;
     _isRecording = false;
 
@@ -145,7 +145,7 @@ class HardwareAudioRecorder {
 
   /// Cancels active recording and cleans up the temporary audio file.
   Future<void> cancelRecording() async {
-    _amplitudeSubscription?.cancel();
+    await _amplitudeSubscription?.cancel();
     _amplitudeSubscription = null;
     _isRecording = false;
 

@@ -54,19 +54,24 @@ class Course {
   /// Creates a [Course] from a JSON object.
   factory Course.fromJson(Map<String, dynamic> json) {
     return Course(
-      id: json['id'],
-      title: json['title'],
-      description: json['description'],
-      longDescription: json['long_description'],
-      level: json['level'],
-      type: json['type'],
-      instructor: Instructor.fromJson(json['instructor']),
-      imageUrl: json['image_url'],
-      createdAt: json['created_at'],
-      updatedAt: json['updated_at'],
+      id: json['id'] as int,
+      title: json['title'] as String,
+      description: json['description'] as String?,
+      longDescription: json['long_description'] as String?,
+      level: json['level'] as String,
+      type: json['type'] as String,
+      instructor: Instructor.fromJson(
+        json['instructor'] as Map<String, dynamic>,
+      ),
+      imageUrl: json['image_url'] as String?,
+      createdAt: json['created_at'] as String,
+      updatedAt: json['updated_at'] as String,
       lessons:
           (json['lessons'] as List<dynamic>?)
-              ?.map((lessonJson) => Lesson.fromJson(lessonJson))
+              ?.map(
+                (lessonJson) =>
+                    Lesson.fromJson(lessonJson as Map<String, dynamic>),
+              )
               .toList() ??
           [],
     );

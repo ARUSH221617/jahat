@@ -1,10 +1,10 @@
-import "dart:async";
+import 'dart:async';
 
-import "package:flutter/foundation.dart";
-import "package:flutter/services.dart";
-import "package:hooks_riverpod/hooks_riverpod.dart";
-import "package:jahat/services/logger/logger.dart";
-import "package:jahat/utils/toast.dart";
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:jahat/services/logger/logger.dart';
+import 'package:jahat/utils/toast.dart';
 
 /// A service that protects application screens against screenshots and screen recordings.
 class ScreenGuardService {
@@ -15,7 +15,7 @@ class ScreenGuardService {
 
   ScreenGuardService._();
 
-  static const MethodChannel _channel = MethodChannel("jahat/screen_guard");
+  static const MethodChannel _channel = MethodChannel('jahat/screen_guard');
 
   bool _enabled = false;
   bool _initialized = false;
@@ -66,30 +66,30 @@ class ScreenGuardService {
 
     _channel.setMethodCallHandler((MethodCall call) async {
       switch (call.method) {
-        case "onScreenshot":
-          AppLogger.log.w("ScreenGuard: Screenshot attempt detected.");
+        case 'onScreenshot':
+          AppLogger.log.w('ScreenGuard: Screenshot attempt detected.');
           if (onScreenshot != null) {
             onScreenshot?.call();
           } else if (_enabled) {
             unawaited(
               AppNotifier.showToast(
-                "عکس‌برداری و ضبط صفحه از محتوای این بخش مجاز نیست.",
+                'عکس‌برداری و ضبط صفحه از محتوای این بخش مجاز نیست.',
                 type: NoticeType.warning,
               ),
             );
           }
           break;
-        case "onScreenRecording":
+        case 'onScreenRecording':
           final isActive = call.arguments == true;
           AppLogger.log.w(
-            "ScreenGuard: Screen recording event: active=$isActive",
+            'ScreenGuard: Screen recording event: active=$isActive',
           );
           if (onScreenRecording != null) {
             onScreenRecording?.call(isActive);
           } else if (isActive && _enabled) {
             unawaited(
               AppNotifier.showToast(
-                "ضبط ویدیو از محتوای این بخش مجاز نیست.",
+                'ضبط ویدیو از محتوای این بخش مجاز نیست.',
                 type: NoticeType.warning,
               ),
             );
@@ -103,16 +103,16 @@ class ScreenGuardService {
   Future<void> enable() async {
     _attachHandler();
     try {
-      await _channel.invokeMethod<void>("enable");
+      await _channel.invokeMethod<void>('enable');
       _enabled = true;
-      AppLogger.log.i("ScreenGuard: Protection enabled.");
+      AppLogger.log.i('ScreenGuard: Protection enabled.');
     } on MissingPluginException {
       // Platform does not support native screen guard (e.g. Web or Linux).
       _enabled = false;
     } catch (e, st) {
       _enabled = false;
       AppLogger.log.w(
-        "ScreenGuard: Failed to enable screen protection: $e",
+        'ScreenGuard: Failed to enable screen protection: $e',
         error: e,
         stackTrace: st,
       );
@@ -123,14 +123,14 @@ class ScreenGuardService {
   /// Disables screenshot and screen recording protection.
   Future<void> disable() async {
     try {
-      await _channel.invokeMethod<void>("disable");
+      await _channel.invokeMethod<void>('disable');
       _enabled = false;
-      AppLogger.log.i("ScreenGuard: Protection disabled.");
+      AppLogger.log.i('ScreenGuard: Protection disabled.');
     } on MissingPluginException {
       _enabled = false;
     } catch (e, st) {
       AppLogger.log.w(
-        "ScreenGuard: Failed to disable screen protection: $e",
+        'ScreenGuard: Failed to disable screen protection: $e',
         error: e,
         stackTrace: st,
       );

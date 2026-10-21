@@ -557,7 +557,7 @@ void main() {
         if (!completer.isCompleted) completer.complete(msg);
       });
 
-      realtimeService.handleIncomingEvent({
+      await realtimeService.handleIncomingEvent({
         'type': 'chat.message',
         'data': {
           'id': 'json_msg_1',

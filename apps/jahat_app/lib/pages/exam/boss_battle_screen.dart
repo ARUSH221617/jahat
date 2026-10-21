@@ -68,7 +68,6 @@ class _BossBattleScreenState extends ConsumerState<BossBattleScreen>
       duration: const Duration(milliseconds: 400),
     );
 
-    _startTimer();
     Future.microtask(() {
       ref
           .read(mascotControllerProvider.notifier)
@@ -78,14 +77,35 @@ class _BossBattleScreenState extends ConsumerState<BossBattleScreen>
   }
 
   void _startTimer() {
+    _countdownTimer?.cancel();
     _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (!mounted) return;
       if (_remainingSeconds > 0) {
         setState(() => _remainingSeconds--);
+        if (_remainingSeconds == 0) {
+          timer.cancel();
+          _handleTimeExpired();
+        }
       } else {
         timer.cancel();
+        _handleTimeExpired();
       }
     });
+  }
+
+  void _handleTimeExpired() {
+    _countdownTimer?.cancel();
+    _countdownTimer = null;
+    final notifier = ref.read(bossBattleProvider(widget.examId).notifier);
+    final mascotNotifier = ref.read(mascotControllerProvider.notifier);
+    final currentState = ref.read(bossBattleProvider(widget.examId));
+    final lethalDmg =
+        currentState.studentCurrentHp + currentState.studentCurrentShield;
+    notifier.bossAttack(lethalDmg > 0 ? lethalDmg : 200);
+    mascotNotifier.react(
+      MascotState.worried,
+      speechText: 'زمان نبرد به پایان رسید!',
+    );
   }
 
   Future<void> _loadExamData() async {
@@ -107,6 +127,7 @@ class _BossBattleScreenState extends ConsumerState<BossBattleScreen>
 
       if (detail != null && detail.questions.isNotEmpty) {
         _questions = detail.questions;
+        _remainingSeconds = detail.durationSeconds ?? 180;
         _bossMaxHp = _questions.fold(
           0,
           (sum, q) => sum + (q.damagePoints > 0 ? q.damagePoints : 25),
@@ -119,6 +140,7 @@ class _BossBattleScreenState extends ConsumerState<BossBattleScreen>
             );
         if (mounted) {
           setState(() => _isLoading = false);
+          _startTimer();
         }
       } else {
         if (mounted) {
@@ -698,9 +720,11 @@ class _BossBattleScreenState extends ConsumerState<BossBattleScreen>
                   ? 'پرتاب ضربه و نوبت بعد'
                   : 'پایان نبرد',
               onPressed:
-                  (_selectedOptionIndex == null && _uploadedPaperUrl == null)
-                  ? null
-                  : _handleAttackAction,
+                  ((_selectedOptionIndex == null &&
+                              _uploadedPaperUrl == null) ||
+                          _remainingSeconds <= 0)
+                      ? null
+                      : _handleAttackAction,
               variant: JahatButtonVariant.primary,
               icon: const Icon(Icons.flash_on_rounded, size: 20),
             ),
@@ -757,6 +781,10 @@ class _BossBattleScreenState extends ConsumerState<BossBattleScreen>
   }
 
   void _handleAttackAction() {
+    if (_remainingSeconds <= 0) return;
+    final battleState = ref.read(bossBattleProvider(widget.examId));
+    if (battleState.isDefeat || battleState.isVictory) return;
+
     final currentQ = _questions[_currentQuestionIndex];
     final isCorrect = currentQ.submissionType == SubmissionType.paperUpload
         ? true

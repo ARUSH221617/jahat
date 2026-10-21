@@ -29,20 +29,20 @@ class MediaAssetModel {
   factory MediaAssetModel.fromJson(Map<String, dynamic> json) {
     return MediaAssetModel(
       id: json['id']?.toString() ?? '',
-      filename: json['filename'] ?? '',
-      storageKey: json['storageKey'] ?? '',
-      url: json['url'],
-      mimeType: json['mimeType'] ?? 'application/octet-stream',
+      filename: json['filename']?.toString() ?? '',
+      storageKey: json['storageKey']?.toString() ?? '',
+      url: json['url']?.toString(),
+      mimeType: json['mimeType']?.toString() ?? 'application/octet-stream',
       sizeBytes: (json['sizeBytes'] is num)
           ? (json['sizeBytes'] as num).toInt()
           : 0,
-      status: json['status'] ?? 'READY',
+      status: json['status']?.toString() ?? 'READY',
       durationSec: (json['durationSec'] is num)
           ? (json['durationSec'] as num).toInt()
           : null,
-      hlsPlaylistUrl: json['hlsPlaylistUrl'],
+      hlsPlaylistUrl: json['hlsPlaylistUrl']?.toString(),
       createdAt: json['createdAt'] != null
-          ? (DateTime.tryParse(json['createdAt']) ?? DateTime.now())
+          ? (DateTime.tryParse(json['createdAt'].toString()) ?? DateTime.now())
           : DateTime.now(),
     );
   }

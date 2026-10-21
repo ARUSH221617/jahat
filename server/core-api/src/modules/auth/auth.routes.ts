@@ -120,7 +120,11 @@ export const authRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
     }
   );
 
-  // Get current user session
+  // Get current user session (supports both GET and POST)
+  const sessionHandler = async (request: any) => {
+    return { user: request.authUser };
+  };
+
   fastify.get(
     '/session',
     {
@@ -130,8 +134,18 @@ export const authRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
         summary: 'Get active user session profile',
       },
     },
-    async (request) => {
-      return { user: request.authUser };
-    }
+    sessionHandler
+  );
+
+  fastify.post(
+    '/session',
+    {
+      preHandler: [authenticate],
+      schema: {
+        tags: ['Auth'],
+        summary: 'Get active user session profile (POST fallback)',
+      },
+    },
+    sessionHandler
   );
 };

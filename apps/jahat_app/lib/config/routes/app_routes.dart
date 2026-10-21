@@ -29,7 +29,7 @@ import 'package:jahat/pages/welcome.dart';
 final rootNavigatorKey = GlobalKey<NavigatorState>();
 
 /// A helper function to build pages with a custom slide transition tailored for RTL.
-CustomTransitionPage _buildPage(Widget child) {
+CustomTransitionPage<dynamic> _buildPage(Widget child) {
   return CustomTransitionPage(
     child: child,
     transitionsBuilder: (context, animation, secondaryAnimation, child) {
@@ -199,10 +199,10 @@ class _DashboardPageWrapperState extends State<DashboardPageWrapper> {
           );
 
           if (shouldExit == true && mounted) {
-            SystemNavigator.pop();
+            await SystemNavigator.pop();
           }
         } catch (_) {
-          SystemNavigator.pop();
+          await SystemNavigator.pop();
         }
       },
       child: const DashboardPage(),

@@ -1,9 +1,19 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_riverpod/legacy.dart';
 import 'package:jahat/config/theme/jahat_mood.dart';
 
 /// Tracks the current active route path for mood derivation.
-final currentRoutePathProvider = StateProvider<String>((ref) => '/');
+class CurrentRoutePathNotifier extends Notifier<String> {
+  @override
+  String build() => '/';
+
+  @override
+  set state(String value) => super.state = value;
+}
+
+final currentRoutePathProvider =
+    NotifierProvider<CurrentRoutePathNotifier, String>(
+      CurrentRoutePathNotifier.new,
+    );
 
 /// Route-derived default mood provider according to §2.4.
 final routeMoodProvider = Provider<JahatMood>((ref) {
@@ -36,7 +46,17 @@ final routeMoodProvider = Provider<JahatMood>((ref) {
 });
 
 /// Explicit override provider — e.g. level-up or boss dialogs inside study routes.
-final moodOverrideProvider = StateProvider<JahatMood?>((ref) => null);
+class MoodOverrideNotifier extends Notifier<JahatMood?> {
+  @override
+  JahatMood? build() => null;
+
+  @override
+  set state(JahatMood? value) => super.state = value;
+}
+
+final moodOverrideProvider = NotifierProvider<MoodOverrideNotifier, JahatMood?>(
+  MoodOverrideNotifier.new,
+);
 
 /// Resolves the currently active mood.
 final activeMoodProvider = Provider<JahatMood>((ref) {

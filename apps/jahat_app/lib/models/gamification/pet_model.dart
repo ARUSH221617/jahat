@@ -97,7 +97,7 @@ class PetModel {
   factory PetModel.fromJson(Map<String, dynamic> json) {
     return PetModel(
       id: json['id']?.toString() ?? 'pet_default',
-      name: json['name'] ?? 'جهت‌یار',
+      name: json['name']?.toString() ?? 'جهت‌یار',
       stage: PetEvolutionStage.fromString(json['stage']?.toString()),
       mood: PetMood.fromString(json['mood']?.toString()),
       level: (json['level'] is num) ? (json['level'] as num).toInt() : 1,
@@ -110,7 +110,8 @@ class PetModel {
       activeSkin: json['activeSkin']?.toString() ?? 'default',
       activeHat: json['activeHat']?.toString(),
       lastInteractedAt: json['lastInteractedAt'] != null
-          ? (DateTime.tryParse(json['lastInteractedAt']) ?? DateTime.now())
+          ? (DateTime.tryParse(json['lastInteractedAt'].toString()) ??
+                DateTime.now())
           : DateTime.now(),
     );
   }

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/material.dart' show WidgetsBinding;
 import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter_wake_word/flutter_wake_word.dart';
 import 'package:go_router/go_router.dart';
@@ -22,6 +23,12 @@ import 'package:jahat/services/notification_service.dart';
 import 'package:jahat/services/voice/app_lifecycle_tracker.dart';
 import 'package:jahat/services/voice/wake_word_background_task.dart';
 import 'package:jahat/services/voice/wake_word_matcher.dart';
+
+/// Provider for controlling whether WakeWordNotifier operates in simulated test mode.
+final wakeWordTestModeProvider = Provider<bool>((ref) => false);
+
+/// Provider to override Windows platform detection in tests.
+final wakeWordWindowsOverrideProvider = Provider<bool?>((ref) => null);
 
 /// State of wake word detection service.
 class WakeWordState {
@@ -74,13 +81,13 @@ class WakeWordNotifier extends AppNotifier<WakeWordState> {
   static const String prefKey = 'jahat_wake_word_enabled';
   static const String legacyPrefKey = 'rami_wake_word_enabled';
 
-  static bool get isWindows =>
-      !kIsWeb &&
-      Platform.isWindows &&
-      !Platform.environment.containsKey('FLUTTER_TEST');
+  /// Global default test mode flag that can be set for test suites.
+  static bool defaultTestMode = false;
 
   final SpeechToText _speech;
   final void Function(String prompt)? _onWakeCallback;
+  final bool? _testModeOverride;
+  final bool? _isWindowsOverride;
   KeyWordFlutterPC? _flutterWakeWordDetector;
   StreamSubscription<Map<String, dynamic>>? _flutterWakeWordSub;
 
@@ -95,11 +102,39 @@ class WakeWordNotifier extends AppNotifier<WakeWordState> {
     SpeechToText? speech,
     KeyWordFlutterPC? flutterWakeWordDetector,
     void Function(String prompt)? onWake,
+    bool? isTestMode,
+    bool? isWindows,
   }) : _speech = speech ?? SpeechToText(),
-       _onWakeCallback = onWake {
+       _onWakeCallback = onWake,
+       _testModeOverride = isTestMode,
+       _isWindowsOverride = isWindows {
     if (flutterWakeWordDetector != null) {
       _flutterWakeWordDetector = flutterWakeWordDetector;
     }
+  }
+
+  bool get isTestMode {
+    if (_testModeOverride != null) return _testModeOverride;
+    try {
+      final fromRef = refOrNull?.read(wakeWordTestModeProvider);
+      if (fromRef != null && fromRef) return true;
+    } catch (_) {}
+    if (defaultTestMode) return true;
+    try {
+      return WidgetsBinding.instance.runtimeType.toString().contains('Test');
+    } catch (_) {
+      return false;
+    }
+  }
+
+  bool get isWindows {
+    if (_isWindowsOverride != null) return _isWindowsOverride;
+    try {
+      final fromRef = refOrNull?.read(wakeWordWindowsOverrideProvider);
+      if (fromRef != null) return fromRef;
+    } catch (_) {}
+    if (isTestMode) return false;
+    return !kIsWeb && Platform.isWindows;
   }
 
   Stream<WakeWordMatchResult> get wakeEvents => _wakeEventController.stream;
@@ -189,12 +224,16 @@ class WakeWordNotifier extends AppNotifier<WakeWordState> {
       _isPaused = false;
       await _startListening();
       await WakeWordBackgroundService.start();
-      _flutterWakeWordDetector?.startForegroundService().catchError((_) {});
+      unawaited(
+        _flutterWakeWordDetector?.startForegroundService().catchError((_) {}),
+      );
     } else {
       _isPaused = false;
       await _stopListening();
       await WakeWordBackgroundService.stop();
-      _flutterWakeWordDetector?.stopForegroundService().catchError((_) {});
+      unawaited(
+        _flutterWakeWordDetector?.stopForegroundService().catchError((_) {}),
+      );
     }
   }
 
@@ -204,7 +243,13 @@ class WakeWordNotifier extends AppNotifier<WakeWordState> {
 
     if (!state.isEnabled || _isPaused || state.isTriggered) return;
 
-    // Initialize and run native flutter_wake_word on supported platforms
+    if (isTestMode) {
+      state = state.copyWith(isListening: true, error: null);
+      return;
+    }
+
+    // On mobile platforms (Android/iOS), prioritize flutter_wake_word for keyword detection.
+    // Do NOT start flutter_wake_word AND speech_to_text simultaneously to avoid audio focus contention.
     if (!kIsWeb && (Platform.isAndroid || Platform.isIOS)) {
       try {
         _flutterWakeWordDetector ??= createKeyWordFlutterPCInstance(
@@ -234,12 +279,11 @@ class WakeWordNotifier extends AppNotifier<WakeWordState> {
           'jahat_bidar',
           0.7,
         );
-      } catch (_) {}
-    }
-
-    if (!kIsWeb && Platform.environment.containsKey('FLUTTER_TEST')) {
-      state = state.copyWith(isListening: true, error: null);
-      return;
+        state = state.copyWith(isListening: true, error: null);
+        return; // Prioritize flutter_wake_word exclusively on mobile
+      } catch (e) {
+        // Fallback to speech_to_text if native wake-word engine failed to start
+      }
     }
 
     try {
@@ -334,7 +378,7 @@ class WakeWordNotifier extends AppNotifier<WakeWordState> {
 
   /// Triggered when "جهت بیدار" is detected.
   Future<void> _onWakeWordDetected(WakeWordMatchResult match) async {
-    HapticFeedback.heavyImpact();
+    unawaited(HapticFeedback.heavyImpact());
 
     // Immediately pause so speech_to_text releases mic for pet agent!
     _isPaused = true;
@@ -365,16 +409,18 @@ class WakeWordNotifier extends AppNotifier<WakeWordState> {
 
     // If app is closed / in background, bring window to front
     if (!isAppOpened) {
-      if (!kIsWeb &&
-          Platform.isWindows &&
-          !Platform.environment.containsKey('FLUTTER_TEST')) {
+      if (isWindows && !isTestMode) {
         try {
-          unawaited(WindowToFront.activate());
+          unawaited(WindowToFront.activate().catchError((_) {}));
+        } catch (_) {}
+        try {
           unawaited(
-            NotificationService().showNotification(
-              title: 'جهت‌یار هوشمند',
-              body: 'جهت‌یار بیدار شد! در حال گوش دادن به شما...',
-            ),
+            NotificationService()
+                .showNotification(
+                  title: 'جهت‌یار هوشمند',
+                  body: 'جهت‌یار بیدار شد! در حال گوش دادن به شما...',
+                )
+                .catchError((_) {}),
           );
         } catch (_) {}
       }
@@ -407,13 +453,62 @@ class WakeWordNotifier extends AppNotifier<WakeWordState> {
     // Notify registered callback
     _onWakeCallback?.call(match.remainderText);
 
-    // Safety timeout: if pet agent is never consumed within 20s, resume
+    // Transition to listening mode for dictation if no remainder prompt was included with the wake word
+    if (match.remainderText.trim().isEmpty &&
+        !kIsWeb &&
+        !isWindows &&
+        !isTestMode) {
+      _startPostWakeDictation();
+    }
+
+    // Safety timeout: if pet agent is never consumed within 20s, resume and rearm wake-word detector
     _triggerResetTimer = Timer(const Duration(seconds: 20), () {
       if (_isPaused && state.isTriggered) {
-        consumeTrigger();
-        resumeListening();
+        _stopDictationAndRearm();
       }
     });
+  }
+
+  void _startPostWakeDictation() async {
+    try {
+      if (!_isInitialized) {
+        _isInitialized = await _speech.initialize();
+      }
+      if (!_isInitialized) return;
+
+      await _speech.listen(
+        onResult: (result) {
+          final words = result.recognizedWords.trim();
+          if (words.isNotEmpty) {
+            state = state.copyWith(lastPrompt: words);
+            _onWakeCallback?.call(words);
+          }
+          if (result.finalResult) {
+            _stopDictationAndRearm();
+          }
+        },
+        listenOptions: SpeechListenOptions(
+          localeId: 'fa_IR',
+          listenMode: ListenMode.dictation,
+          pauseFor: const Duration(seconds: 4),
+          listenFor: const Duration(seconds: 10),
+          cancelOnError: true,
+          partialResults: true,
+        ),
+      );
+    } catch (_) {
+      _stopDictationAndRearm();
+    }
+  }
+
+  void _stopDictationAndRearm() {
+    try {
+      _speech.stop();
+    } catch (_) {}
+    if (_isPaused && state.isTriggered) {
+      consumeTrigger();
+      resumeListening();
+    }
   }
 
   void _scheduleRearm({int delayMs = 2500}) {

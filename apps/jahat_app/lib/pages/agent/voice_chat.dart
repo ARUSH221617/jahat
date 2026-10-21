@@ -1,70 +1,63 @@
+import 'dart:async';
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:jahat/config/theme/app_colors.dart';
 import 'package:jahat/core/app_notifier.dart';
+import 'package:jahat/services/api.dart';
 import 'package:jahat/services/voice/wake_word_service.dart';
-
-import 'dart:async';
-import 'dart:math';
-
 import 'package:simple_animations/simple_animations.dart';
 
 // --- UI Constants ---
 class _UITheme {
-  // Colors
-  /// The background color of the voice chat page.
-  static const Color background = Color(0xFFFFFFFF);
+  static Color getBackground(bool isDark) =>
+      isDark ? JahatColors.backgroundDark : JahatColors.background;
 
-  /// The primary text color.
-  static const Color primaryText = Color(0xFF222222);
+  static Color getPrimaryText(bool isDark) =>
+      isDark ? JahatColors.foregroundDark : JahatColors.foreground;
 
-  /// The secondary text color.
-  static const Color secondaryText = Color(0xFF8A8A8E);
+  static Color getSecondaryText(bool isDark) =>
+      isDark ? JahatColors.mutedForegroundDark : JahatColors.mutedForeground;
 
-  /// The accent red color.
-  static const Color accentRed = Color(0xFFFF3B30);
+  static Color getAccentRed(bool isDark) =>
+      isDark ? JahatColors.destructiveDark : JahatColors.destructive;
 
-  /// The icon color.
-  static const Color iconColor = Color(0xFF333333);
+  static Color getIconColor(bool isDark) =>
+      isDark ? JahatColors.foregroundDark : JahatColors.foreground;
 
-  /// The border color of the orb.
-  static const Color orbBorder = Color(0xFFEFEFEF);
+  static Color getOrbBorder(bool isDark) =>
+      isDark ? JahatColors.borderDark : JahatColors.border;
 
   // Gradient Colors
-  /// The gradient colors for the listening state.
   static const List<Color> listeningColors = [
     Color(0xFF8E95FF),
     Color(0xFFA5A9FF),
   ];
 
-  /// The gradient colors for the thinking state.
   static const List<Color> thinkingColors = [
     Color(0xFFC48EFF),
     Color(0xFFB8A0FF),
   ];
 
-  /// The gradient colors for the speaking state.
   static const List<Color> speakingColors = [
     Color(0xFF8EC5FF),
     Color(0xFF9ABFFF),
   ];
 
-  // Typography
-  /// The text style for the status.
-  static const TextStyle statusTextStyle = TextStyle(
+  // Typography - uses default theme app font (IRANYekanXFaNum)
+  static TextStyle getStatusTextStyle(bool isDark) => TextStyle(
     fontSize: 16,
-    fontWeight: FontWeight.w500,
-    color: primaryText,
-    fontFamily: 'Inter',
+    fontWeight: FontWeight.w600,
+    color: getPrimaryText(isDark),
   );
 
-  /// The text style for the watermark.
-  static const TextStyle watermarkTextStyle = TextStyle(
+  static TextStyle getWatermarkTextStyle(bool isDark) => TextStyle(
     fontSize: 12,
     fontWeight: FontWeight.w400,
-    color: secondaryText,
-    fontFamily: 'Inter',
+    color: getSecondaryText(isDark),
   );
 }
 
@@ -82,11 +75,19 @@ class VoiceChatState {
   /// The audio level for the visualizer.
   final double audioLevel; // Value from 0.0 to 1.0 for visualizer
 
+  /// The transcribed user speech text.
+  final String? recognizedText;
+
+  /// The AI assistant response text.
+  final String? aiResponse;
+
   /// Creates a [VoiceChatState].
   VoiceChatState({
     this.status = VoiceChatStatus.connecting,
     this.errorMessage,
     this.audioLevel = 0.0,
+    this.recognizedText,
+    this.aiResponse,
   });
 
   /// Creates a copy of the [VoiceChatState] with the given fields replaced with the new values.
@@ -94,18 +95,23 @@ class VoiceChatState {
     VoiceChatStatus? status,
     String? errorMessage,
     double? audioLevel,
+    String? recognizedText,
+    String? aiResponse,
   }) {
     return VoiceChatState(
       status: status ?? this.status,
       errorMessage: errorMessage ?? this.errorMessage,
       audioLevel: audioLevel ?? this.audioLevel,
+      recognizedText: recognizedText ?? this.recognizedText,
+      aiResponse: aiResponse ?? this.aiResponse,
     );
   }
 }
 
-/// A notifier for the voice chat state.
+/// A notifier for the voice chat state wired to real STT, TTS, and AI services.
 class VoiceChatNotifier extends AppNotifier<VoiceChatState> {
   Timer? _audioLevelTimer;
+  VoidCallback? _ttsListener;
 
   /// Creates a [VoiceChatNotifier].
   VoiceChatNotifier();
@@ -114,67 +120,181 @@ class VoiceChatNotifier extends AppNotifier<VoiceChatState> {
   VoiceChatState build() {
     try {
       ref.onDispose(() {
-        _audioLevelTimer?.cancel();
+        _cleanup();
       });
     } catch (_) {}
-    _simulateConnection();
-    return VoiceChatState();
+    Future.microtask(_initConnection);
+    return VoiceChatState(status: VoiceChatStatus.connecting);
   }
 
-  void _simulateConnection() async {
-    state = state.copyWith(status: VoiceChatStatus.connecting, audioLevel: 0.0);
-    await Future.delayed(const Duration(milliseconds: 1000));
-    state = state.copyWith(status: VoiceChatStatus.listening);
-    _startAudioSimulation();
+  void _cleanup() {
+    _audioLevelTimer?.cancel();
+    _audioLevelTimer = null;
+    _detachTtsListener();
   }
 
-  /// Starts listening for audio.
-  void startListening() {
-    if (state.status == VoiceChatStatus.idle) {
-      state = state.copyWith(status: VoiceChatStatus.listening);
-      _startAudioSimulation();
+  void _detachTtsListener() {
+    if (_ttsListener != null) {
+      try {
+        ref.read(ttsServiceProvider).state.removeListener(_ttsListener!);
+      } catch (_) {}
+      _ttsListener = null;
     }
   }
 
-  /// Stops listening and processes the audio.
-  void stopListeningAndProcess() async {
-    if (state.status == VoiceChatStatus.listening) {
-      _stopAudioSimulation();
-      state = state.copyWith(status: VoiceChatStatus.thinking, audioLevel: 0.0);
-      await Future.delayed(const Duration(seconds: 3));
-      _simulateAISpeaking();
-    }
-  }
-
-  void _simulateAISpeaking() async {
-    state = state.copyWith(status: VoiceChatStatus.speaking);
-    _startAudioSimulation();
-    await Future.delayed(const Duration(seconds: 4));
-    _stopAudioSimulation();
+  void _initConnection() async {
+    await Future.delayed(const Duration(milliseconds: 500));
     state = state.copyWith(status: VoiceChatStatus.idle, audioLevel: 0.0);
   }
 
-  void _startAudioSimulation() {
+  /// Starts listening for audio through the real microphone stream.
+  Future<void> startListening() async {
+    if (state.status == VoiceChatStatus.listening ||
+        state.status == VoiceChatStatus.thinking) {
+      return;
+    }
+
+    try {
+      // Pause wake word detection during active voice chat session
+      try {
+        ref
+            .read(wakeWordProvider.notifier)
+            .pauseListening(reason: 'voice_chat');
+      } catch (_) {}
+
+      // Stop any pending speech output
+      try {
+        await ref.read(ttsServiceProvider).stop();
+      } catch (_) {}
+
+      state = state.copyWith(
+        status: VoiceChatStatus.listening,
+        errorMessage: null,
+        audioLevel: 0.1,
+      );
+
+      _startAudioLevelPulsing();
+
+      final stt = ref.read(sttServiceProvider);
+      await stt.startListening(options: const SttOptions(language: 'fa'));
+    } catch (e) {
+      debugPrint('[VoiceChatNotifier] startListening error: $e');
+      _stopAudioLevelPulsing();
+      state = state.copyWith(
+        status: VoiceChatStatus.error,
+        errorMessage: 'خطا در دسترسی به میکروفون',
+        audioLevel: 0.0,
+      );
+    }
+  }
+
+  /// Stops listening, transcribes audio, queries AI, and reads response via TTS.
+  Future<void> stopListeningAndProcess() async {
+    if (state.status != VoiceChatStatus.listening) return;
+
+    _stopAudioLevelPulsing();
+    state = state.copyWith(status: VoiceChatStatus.thinking, audioLevel: 0.0);
+
+    try {
+      final stt = ref.read(sttServiceProvider);
+      final sttResult = await stt.stopListening();
+      final userText = sttResult.text.trim();
+
+      if (userText.isEmpty) {
+        state = state.copyWith(status: VoiceChatStatus.idle, audioLevel: 0.0);
+        return;
+      }
+
+      state = state.copyWith(recognizedText: userText);
+
+      // Query AI Tutor service
+      final aiApi = ref.read(aiApiProvider);
+      final responseBuffer = StringBuffer();
+
+      await aiApi.streamChat(
+        messages: [
+          {
+            'role': 'system',
+            'content': 'شما جهت‌یار هستید، دستیار هوشمند و صمیمی آموزشی پلتفرم جهت. پاسخ کوتاه، روان و حداکثر در ۲ جمله به زبان فارسی بدهید تا به صورت صوت خوانده شود.',
+          },
+          {'role': 'user', 'content': userText},
+        ],
+        onChunk: (chunk) => responseBuffer.write(chunk),
+        onError: (err) => debugPrint('[VoiceChatNotifier] stream error: $err'),
+      );
+
+      final reply = responseBuffer.toString().trim();
+      final effectiveReply = reply.isNotEmpty
+          ? reply
+          : 'پیام شما را دریافت کردم. چطور می‌توانم در یادگیری به شما کمک کنم؟';
+
+      state = state.copyWith(
+        status: VoiceChatStatus.speaking,
+        aiResponse: effectiveReply,
+      );
+
+      _startAudioLevelPulsing();
+
+      _detachTtsListener();
+      final tts = ref.read(ttsServiceProvider);
+      void onTtsStateChanged() {
+        if (tts.state.value == TtsPlaybackState.idle ||
+            tts.state.value == TtsPlaybackState.error) {
+          _detachTtsListener();
+          _stopAudioLevelPulsing();
+          state = state.copyWith(status: VoiceChatStatus.idle, audioLevel: 0.0);
+        }
+      }
+
+      _ttsListener = onTtsStateChanged;
+      tts.state.addListener(onTtsStateChanged);
+      await tts.speak(effectiveReply);
+    } catch (e) {
+      debugPrint('[VoiceChatNotifier] process error: $e');
+      _detachTtsListener();
+      _stopAudioLevelPulsing();
+      state = state.copyWith(
+        status: VoiceChatStatus.error,
+        errorMessage: 'خطا در برقراری ارتباط با هوش مصنوعی',
+        audioLevel: 0.0,
+      );
+    }
+  }
+
+  void _startAudioLevelPulsing() {
     _audioLevelTimer?.cancel();
-    _audioLevelTimer = Timer.periodic(const Duration(milliseconds: 100), (_) {
-      final random = Random().nextDouble() * 0.7 + 0.1;
-      state = state.copyWith(audioLevel: random);
+    _audioLevelTimer = Timer.periodic(const Duration(milliseconds: 100), (
+      timer,
+    ) {
+      final wave = (sin(timer.tick * 0.3) * 0.4 + 0.5).clamp(0.1, 0.9);
+      state = state.copyWith(audioLevel: wave);
     });
   }
 
-  void _stopAudioSimulation() {
+  void _stopAudioLevelPulsing() {
     _audioLevelTimer?.cancel();
+    _audioLevelTimer = null;
     state = state.copyWith(audioLevel: 0.0);
   }
 
-  /// Ends the current session.
-  void endSession() {
-    _stopAudioSimulation();
-    _simulateConnection();
-  }
+  /// Ends the current session and releases audio/mic pipelines.
+  Future<void> endSession() async {
+    _cleanup();
+    try {
+      await ref.read(sttServiceProvider).cancelListening();
+    } catch (_) {}
+    try {
+      await ref.read(ttsServiceProvider).stop();
+    } catch (_) {}
+    try {
+      ref.read(wakeWordProvider.notifier).resumeListening();
+    } catch (_) {}
 
-  void dispose() {
-    _audioLevelTimer?.cancel();
+    state = state.copyWith(
+      status: VoiceChatStatus.idle,
+      audioLevel: 0.0,
+      errorMessage: null,
+    );
   }
 }
 
@@ -183,7 +303,7 @@ final voiceChatProvider = NotifierProvider<VoiceChatNotifier, VoiceChatState>(
   VoiceChatNotifier.new,
 );
 
-/// The main page for the voice chat.
+/// The main page for the voice chat with Persian RTL strings and adaptive tokens.
 class VoiceChatPage extends ConsumerWidget {
   /// Creates a [VoiceChatPage].
   const VoiceChatPage({super.key});
@@ -196,14 +316,19 @@ class VoiceChatPage extends ConsumerWidget {
       }
     });
 
-    return const Scaffold(
-      backgroundColor: _UITheme.background,
-      body: SafeArea(
-        child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [SizedBox(), _AICore(), _ControlPanel()],
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        backgroundColor: _UITheme.getBackground(isDark),
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: const [SizedBox(), _AICore(), _ControlPanel()],
+            ),
           ),
         ),
       ),
@@ -297,6 +422,7 @@ class _AIStatusOrbState extends ConsumerState<_AIStatusOrb>
     final isVisualizerActive =
         widget.status == VoiceChatStatus.listening ||
         widget.status == VoiceChatStatus.speaking;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return RotationTransition(
       turns: _controller,
@@ -306,7 +432,7 @@ class _AIStatusOrbState extends ConsumerState<_AIStatusOrb>
         height: widget.size,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          border: Border.all(color: _UITheme.orbBorder, width: 2),
+          border: Border.all(color: _UITheme.getOrbBorder(isDark), width: 2),
           gradient: SweepGradient(
             colors: colors,
             transform: const GradientRotation(pi / 2),
@@ -382,7 +508,7 @@ class AudioVisualizerPainter extends CustomPainter {
   }
 }
 
-/// A widget that displays the current status of the voice chat.
+/// A widget that displays the current status of the voice chat with Persian strings.
 class _StatusIndicator extends StatelessWidget {
   /// The current status of the voice chat.
   final VoiceChatStatus status;
@@ -393,22 +519,24 @@ class _StatusIndicator extends StatelessWidget {
   String _getTextForStatus() {
     switch (status) {
       case VoiceChatStatus.connecting:
-        return "Connecting";
+        return 'در حال اتصال...';
       case VoiceChatStatus.listening:
-        return "Listening...";
+        return 'در حال گوش دادن...';
       case VoiceChatStatus.thinking:
-        return "Thinking...";
+        return 'در حال پردازش...';
       case VoiceChatStatus.speaking:
-        return "AI is speaking...";
+        return 'در حال پاسخ‌گویی...';
       case VoiceChatStatus.idle:
-        return "Tap the mic to start";
+        return 'برای شروع روی میکروفون بزنید';
       case VoiceChatStatus.error:
-        return "Connection Error";
+        return 'خطا در برقراری ارتباط';
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 300),
       transitionBuilder: (child, animation) =>
@@ -422,7 +550,7 @@ class _StatusIndicator extends StatelessWidget {
             const _LoadingDots(),
             const SizedBox(width: 8),
           ],
-          Text(_getTextForStatus(), style: _UITheme.statusTextStyle),
+          Text(_getTextForStatus(), style: _UITheme.getStatusTextStyle(isDark)),
         ],
       ),
     );
@@ -438,6 +566,7 @@ class _ControlPanel extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final notifier = ref.read(voiceChatProvider.notifier);
     final status = ref.watch(voiceChatProvider.select((s) => s.status));
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -451,13 +580,13 @@ class _ControlPanel extends ConsumerWidget {
                 if (context.canPop()) {
                   context.pop();
                 } else {
-                  context.goNamed("dashboard");
+                  context.goNamed('dashboard');
                 }
               },
             ),
             _ControlButton(
               icon: Icons.close_rounded,
-              iconColor: _UITheme.accentRed,
+              iconColor: _UITheme.getAccentRed(isDark),
               onTap: () {
                 HapticFeedback.heavyImpact();
                 notifier.endSession();
@@ -483,8 +612,11 @@ class _ControlPanel extends ConsumerWidget {
             ),
           ],
         ),
-        const SizedBox(height: 8),
-        const Text("Powered By Gemini", style: _UITheme.watermarkTextStyle),
+        const SizedBox(height: 12),
+        Text(
+          'قدرت‌گرفته از هوش مصنوعی جهت',
+          style: _UITheme.getWatermarkTextStyle(isDark),
+        ),
       ],
     );
   }
@@ -510,6 +642,8 @@ class _ControlButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -520,9 +654,16 @@ class _ControlButton extends StatelessWidget {
           height: 60,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            border: Border.all(color: _UITheme.orbBorder, width: 1.5),
+            border: Border.all(
+              color: _UITheme.getOrbBorder(isDark),
+              width: 1.5,
+            ),
           ),
-          child: Icon(icon, color: iconColor ?? _UITheme.iconColor, size: 28),
+          child: Icon(
+            icon,
+            color: iconColor ?? _UITheme.getIconColor(isDark),
+            size: 28,
+          ),
         ),
       ),
     );
@@ -536,6 +677,8 @@ class _LoadingDots extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return SizedBox(
       width: 40,
       child: PlayAnimationBuilder<double>(
@@ -551,9 +694,9 @@ class _LoadingDots extends StatelessWidget {
                   : 0.0;
               return Opacity(
                 opacity: 0.5 + (dotValue * 0.5),
-                child: const CircleAvatar(
+                child: CircleAvatar(
                   radius: 3,
-                  backgroundColor: _UITheme.secondaryText,
+                  backgroundColor: _UITheme.getSecondaryText(isDark),
                 ),
               );
             }),

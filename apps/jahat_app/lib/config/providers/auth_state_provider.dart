@@ -1,7 +1,7 @@
 import 'package:jahat/services/logger/logger.dart';
 import 'package:flutter/material.dart';
-import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:hooks_riverpod/legacy.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 import 'package:jahat/services/api.dart';
 import 'package:jahat/services/auth_service.dart';
 import 'package:jahat/services/cache_service.dart';
@@ -43,7 +43,7 @@ class AuthStateNotifier extends ChangeNotifier {
       _isInitialized = true;
       notifyListeners();
     } catch (e) {
-      AppLogger.log.e("Error during auth initialization: $e");
+      AppLogger.log.e('Error during auth initialization: $e');
       _isInitialized = true;
       _updateLoginStatus(false);
     }
@@ -55,7 +55,7 @@ class AuthStateNotifier extends ChangeNotifier {
       final status = await AuthService.isAuthenticated();
       _updateLoginStatus(status);
     } catch (e) {
-      AppLogger.log.e("Error checking login status: $e");
+      AppLogger.log.e('Error checking login status: $e');
       _updateLoginStatus(false);
     }
   }
@@ -76,11 +76,11 @@ class AuthStateNotifier extends ChangeNotifier {
         await AuthService.deleteToken();
       }
     } on ApiException catch (e) {
-      AppLogger.log.e("API error during token verification: $e");
+      AppLogger.log.e('API error during token verification: $e');
       await AuthService.deleteToken();
       _updateLoginStatus(false);
     } catch (e) {
-      AppLogger.log.e("Error verifying token: $e");
+      AppLogger.log.e('Error verifying token: $e');
       _updateLoginStatus(false);
     }
   }
@@ -98,7 +98,7 @@ class AuthStateNotifier extends ChangeNotifier {
       await CacheService().clearForUser(userId);
       _updateLoginStatus(false);
     } catch (e) {
-      AppLogger.log.e("Error during logout: $e");
+      AppLogger.log.e('Error during logout: $e');
       _updateLoginStatus(false); // Ensure logged out even if error occurs
     }
   }

@@ -159,12 +159,13 @@ class User {
 
     return User(
       id: rawId,
-      name: map['name'] ?? '',
-      role: map['role'] ?? 'student',
-      mobile: map['mobile'] ?? '',
-      password: map['password'] ?? '',
-      rememberToken: map['remember_token'] ?? map['rememberToken'],
-      avatar: map['avatar'], // Added avatar field
+      name: map['name']?.toString() ?? '',
+      role: map['role']?.toString() ?? 'student',
+      mobile: map['mobile']?.toString() ?? '',
+      password: map['password']?.toString() ?? '',
+      rememberToken: (map['remember_token'] ?? map['rememberToken'])
+          ?.toString(),
+      avatar: map['avatar']?.toString(), // Added avatar field
       grade: map['grade']?.toString(),
       createdAt: parseFlexibleDate(map['created_at'] ?? map['createdAt']),
       updatedAt: parseFlexibleDate(map['updated_at'] ?? map['updatedAt']),

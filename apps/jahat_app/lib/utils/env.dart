@@ -3,7 +3,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 /// A utility class for accessing environment variables with safe fallbacks.
 class Env {
   static const Map<String, String> _defaults = {
-    'XOR_CIPHER_KEY': 'jahat_secure_storage_xor_key_32c',
+    'XOR_CIPHER_KEY': '',
     'API_BASE_URL': 'http://localhost:3001',
     'AI_BASE_URL': 'http://localhost:3002',
     'WS_CHAT_URL': '',
@@ -11,14 +11,14 @@ class Env {
     'CURRENT_API_VERSION': 'v1',
     'MAIN_SITE_URL': 'http://localhost:3000',
     'NINEROUTER_URL': 'http://localhost:20128',
-    'NINEROUTER_KEY': 'sk-1e5f899500787b96-r3f86l-563c4cd4',
+    'NINEROUTER_KEY': '',
     'TTS_PROVIDER': '9router',
     'TTS_API_URL': 'http://localhost:20128/v1/audio/speech',
-    'TTS_API_KEY': 'sk-1e5f899500787b96-r3f86l-563c4cd4',
+    'TTS_API_KEY': '',
     'TTS_MODEL': 'edge-tts/fa-IR-DilaraNeural',
     'STT_PROVIDER': '9router',
     'STT_API_URL': 'http://localhost:20128/v1/audio/transcriptions',
-    'STT_API_KEY': 'sk-1e5f899500787b96-r3f86l-563c4cd4',
+    'STT_API_KEY': '',
     'STT_MODEL': 'gemini/gemini-2.5-flash-lite',
     'ENABLE_SCREEN_GUARD': 'true',
   };

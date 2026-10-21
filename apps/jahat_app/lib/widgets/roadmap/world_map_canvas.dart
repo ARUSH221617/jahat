@@ -17,7 +17,6 @@ class WorldMapCanvas extends StatefulWidget {
   final bool isDark;
   final bool isRtl;
   final JahatMoodTheme? moodTheme;
-  final double pulseValue;
 
   const WorldMapCanvas({
     super.key,
@@ -31,7 +30,7 @@ class WorldMapCanvas extends StatefulWidget {
     required this.isDark,
     this.isRtl = true,
     this.moodTheme,
-    this.pulseValue = 1.0,
+    double? pulseValue,
   });
 
   @override
@@ -72,7 +71,6 @@ class _WorldMapCanvasState extends State<WorldMapCanvas> {
           isDark: widget.isDark,
           isRtl: widget.isRtl,
           moodTheme: widget.moodTheme,
-          pulseValue: widget.pulseValue,
         ),
       ),
     );

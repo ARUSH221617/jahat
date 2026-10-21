@@ -351,7 +351,7 @@ class ChatAudioPlayer {
     if (SoLoud.instance.isInitialized) {
       try {
         if (handle != null && SoLoud.instance.getIsValidVoiceHandle(handle)) {
-          SoLoud.instance.stop(handle);
+          await SoLoud.instance.stop(handle);
         }
         if (source != null) {
           await SoLoud.instance.disposeSource(source);

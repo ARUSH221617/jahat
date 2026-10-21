@@ -15,7 +15,7 @@ class ChatDao {
   static const String deletedRoomsTable = 'deleted_chat_rooms';
   static const String contactsTable = 'user_contacts';
 
-  static Future<void> createTables(Database db) async {
+  static Future<void> createTables(DatabaseExecutor db) async {
     await db.execute('''
       CREATE TABLE IF NOT EXISTS $roomsTable (
         id TEXT PRIMARY KEY,

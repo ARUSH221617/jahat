@@ -176,76 +176,114 @@ class OfflineVideoManager {
       );
       await _dao.save(offlineModel);
 
-      // 4. Download media segments (.ts)
-      int totalBytesAccumulated = 0;
+      // 4. Download media segments (.ts) with bounded concurrency (pool of 3)
       final seen = <String, int>{};
-
+      final segmentFilenames = <String>[];
       for (int i = 0; i < totalSegments; i++) {
-        if (cancelToken.isCancelled) {
-          throw DioException(
-            requestOptions: RequestOptions(path: segmentUrls[i]),
-            type: DioExceptionType.cancel,
-            message: 'Download cancelled by user',
-          );
-        }
-
         final relPath = segmentRelativePaths[i];
         final count = seen[relPath] ?? 0;
         seen[relPath] = count + 1;
         final baseFilename = LocalMediaServer.getSegmentFilename(relPath, i);
         final filename = count == 0 ? baseFilename : '${i}_$baseFilename';
-        final segmentFile = File(p.join(lessonFolder.path, filename));
+        segmentFilenames.add(filename);
+      }
 
-        final segUrl = segmentUrls[i];
-        if (await segmentFile.exists() && await segmentFile.length() > 0) {
-          totalBytesAccumulated += await segmentFile.length();
-        } else {
-          await _httpClient.download(
-            segUrl,
-            segmentFile.path,
-            cancelToken: cancelToken,
-          );
-          if (await segmentFile.exists()) {
-            totalBytesAccumulated += await segmentFile.length();
-          }
-        }
+      // Save metadata for resume capabilities
+      final metadataFile = File(p.join(lessonFolder.path, 'metadata.json'));
+      await metadataFile.writeAsString(
+        jsonEncode({
+          'hlsMasterUrl': hlsMasterUrl,
+          'assetId': assetId,
+          'totalSegments': totalSegments,
+          'segmentUrls': segmentUrls,
+          'segmentRelativePaths': segmentRelativePaths,
+          'segmentFilenames': segmentFilenames,
+        }),
+      );
 
-        final currentProgress = (i + 1) / totalSegments;
+      int totalBytesAccumulated = 0;
+      int completedSegments = 0;
+
+      final tasks = List.generate(
+        totalSegments,
+        (i) => (
+          index: i,
+          url: segmentUrls[i],
+          path: p.join(lessonFolder.path, segmentFilenames[i]),
+        ),
+      );
+
+      Future<void> processSegment(
+        ({int index, String url, String path}) task,
+      ) async {
+        final bytes = await _downloadSegmentSafely(
+          segUrl: task.url,
+          targetPath: task.path,
+          cancelToken: cancelToken,
+        );
+
+        completedSegments++;
+        totalBytesAccumulated += bytes;
+
+        final estimatedTotal =
+            (totalBytesAccumulated / completedSegments * totalSegments).round();
+        final totalBytesToReport = estimatedTotal > totalBytesAccumulated
+            ? estimatedTotal
+            : totalBytesAccumulated;
+        final currentProgress = completedSegments / totalSegments;
+
         _progressController.add(
           OfflineDownloadProgressEvent(
             lessonId: lessonId,
             progress: currentProgress,
             downloadedBytes: totalBytesAccumulated,
-            totalBytes: totalBytesAccumulated,
+            totalBytes: totalBytesToReport,
             status: OfflineMediaStatus.downloading,
           ),
         );
 
         // Update DB periodically
-        if (i % 5 == 0 || i == totalSegments - 1) {
+        if (completedSegments % 5 == 0 || completedSegments == totalSegments) {
           await _dao.updateProgress(
             lessonId,
             totalBytesAccumulated,
-            totalBytes: totalBytesAccumulated,
+            totalBytes: totalBytesToReport,
           );
         }
       }
 
+      await _runWithBoundedConcurrency(
+        tasks,
+        concurrency: 3,
+        worker: processSegment,
+        cancelToken: cancelToken,
+      );
+
+      // Verify all segments exist on disk and are not empty
+      int verifiedTotalBytes = 0;
+      for (final filename in segmentFilenames) {
+        final f = File(p.join(lessonFolder.path, filename));
+        if (!await f.exists() || await f.length() == 0) {
+          throw Exception('Segment verification failed on disk for $filename');
+        }
+        verifiedTotalBytes += await f.length();
+      }
+
       // 5. Mark completed in DB
-      await _dao.markCompleted(lessonId, totalBytes: totalBytesAccumulated);
+      await _dao.markCompleted(lessonId, totalBytes: verifiedTotalBytes);
       _activeCancelTokens.remove(lessonId);
 
       _progressController.add(
         OfflineDownloadProgressEvent(
           lessonId: lessonId,
           progress: 1.0,
-          downloadedBytes: totalBytesAccumulated,
-          totalBytes: totalBytesAccumulated,
+          downloadedBytes: verifiedTotalBytes,
+          totalBytes: verifiedTotalBytes,
           status: OfflineMediaStatus.completed,
         ),
       );
       AppLogger.log.i(
-        '[OfflineVideoManager] Lesson $lessonId downloaded successfully ($totalBytesAccumulated bytes).',
+        '[OfflineVideoManager] Lesson $lessonId downloaded successfully ($verifiedTotalBytes bytes).',
       );
     } on DioException catch (e) {
       if (e.type == DioExceptionType.cancel) {
@@ -328,65 +366,236 @@ class OfflineVideoManager {
 
     try {
       await _dao.updateStatus(lessonId, OfflineMediaStatus.downloading);
-      final content = await playlistFile.readAsString();
-      final lines = LineSplitter.split(content).toList();
-      final segmentFilenames = <String>[];
-      final seen = <String, int>{};
-      int segIndex = 0;
 
-      for (var line in lines) {
-        final trimmed = line.trim();
-        if (trimmed.isNotEmpty && !trimmed.startsWith('#')) {
-          final count = seen[trimmed] ?? 0;
-          seen[trimmed] = count + 1;
-          final baseFilename = LocalMediaServer.getSegmentFilename(
-            trimmed,
-            segIndex,
+      final metadataFile = File(p.join(media.localFolderPath, 'metadata.json'));
+      List<String> segmentUrls = [];
+      List<String> segmentFilenames = [];
+
+      if (await metadataFile.exists()) {
+        try {
+          final metaJson = jsonDecode(
+            await metadataFile.readAsString(),
+          ) as Map<String, dynamic>;
+          segmentUrls =
+              (metaJson['segmentUrls'] as List?)
+                  ?.map((e) => e.toString())
+                  .toList() ??
+              [];
+          segmentFilenames =
+              (metaJson['segmentFilenames'] as List?)
+                  ?.map((e) => e.toString())
+                  .toList() ??
+              [];
+        } catch (e) {
+          AppLogger.log.w(
+            '[OfflineVideoManager] Failed to read metadata.json for $lessonId: $e',
           );
-          final filename = count == 0
-              ? baseFilename
-              : '${segIndex}_$baseFilename';
-          segmentFilenames.add(filename);
-          segIndex++;
         }
       }
 
-      int totalBytesAccumulated = 0;
-      final total = segmentFilenames.length;
+      // If metadata was missing or incomplete, reconstruct from playlistFile
+      if (segmentFilenames.isEmpty ||
+          segmentUrls.length != segmentFilenames.length) {
+        segmentFilenames.clear();
+        segmentUrls.clear();
+        final content = await playlistFile.readAsString();
+        final lines = LineSplitter.split(content).toList();
+        final seen = <String, int>{};
+        int segIndex = 0;
 
-      for (int i = 0; i < total; i++) {
-        if (cancelToken.isCancelled) break;
+        for (var line in lines) {
+          final trimmed = line.trim();
+          if (trimmed.isNotEmpty && !trimmed.startsWith('#')) {
+            final count = seen[trimmed] ?? 0;
+            seen[trimmed] = count + 1;
+            final baseFilename = LocalMediaServer.getSegmentFilename(
+              trimmed,
+              segIndex,
+            );
+            final filename = count == 0
+                ? baseFilename
+                : '${segIndex}_$baseFilename';
+            segmentFilenames.add(filename);
+            segmentUrls.add(trimmed);
+            segIndex++;
+          }
+        }
+      }
+
+      final totalSegments = segmentFilenames.length < segmentUrls.length
+          ? segmentFilenames.length
+          : segmentUrls.length;
+      if (totalSegments == 0) {
+        throw Exception('No segments found in playlist for lesson $lessonId');
+      }
+
+      // Check missing segments and calculate already downloaded bytes
+      int totalBytesAccumulated = 0;
+      int completedSegments = 0;
+
+      for (int i = 0; i < totalSegments; i++) {
         final segPath = p.join(media.localFolderPath, segmentFilenames[i]);
         final segFile = File(segPath);
         if (await segFile.exists() && await segFile.length() > 0) {
           totalBytesAccumulated += await segFile.length();
+          completedSegments++;
         }
-        final progress = (i + 1) / total;
+      }
+
+      // If all or some segments already exist, emit initial progress
+      if (completedSegments > 0) {
+        final estimatedTotal =
+            (totalBytesAccumulated / completedSegments * totalSegments).round();
+        final totalBytesToReport = estimatedTotal > totalBytesAccumulated
+            ? estimatedTotal
+            : totalBytesAccumulated;
         _progressController.add(
           OfflineDownloadProgressEvent(
             lessonId: lessonId,
-            progress: progress,
+            progress: completedSegments / totalSegments,
             downloadedBytes: totalBytesAccumulated,
-            totalBytes: totalBytesAccumulated,
+            totalBytes: totalBytesToReport,
             status: OfflineMediaStatus.downloading,
           ),
         );
       }
 
-      await _dao.markCompleted(lessonId, totalBytes: totalBytesAccumulated);
+      // Download any missing segments with bounded concurrency
+      final tasks = List.generate(
+        totalSegments,
+        (i) => (
+          index: i,
+          url: segmentUrls[i],
+          path: p.join(media.localFolderPath, segmentFilenames[i]),
+        ),
+      );
+
+      Future<void> processSegment(
+        ({int index, String url, String path}) task,
+      ) async {
+        final segFile = File(task.path);
+        // Skip already downloaded and non-empty segments
+        if (await segFile.exists() && await segFile.length() > 0) {
+          return;
+        }
+
+        // If URL is not absolute (e.g. reconstructed from relative playlist lines without metadata), skip network download
+        if (task.url.isEmpty || !task.url.startsWith('http')) {
+          AppLogger.log.w(
+            '[OfflineVideoManager] Skipping segment ${task.index}: invalid remote URL (${task.url})',
+          );
+          return;
+        }
+
+        final bytes = await _downloadSegmentSafely(
+          segUrl: task.url,
+          targetPath: task.path,
+          cancelToken: cancelToken,
+        );
+
+        completedSegments++;
+        totalBytesAccumulated += bytes;
+
+        final estimatedTotal =
+            (totalBytesAccumulated / completedSegments * totalSegments).round();
+        final totalBytesToReport = estimatedTotal > totalBytesAccumulated
+            ? estimatedTotal
+            : totalBytesAccumulated;
+        final currentProgress = completedSegments / totalSegments;
+
+        _progressController.add(
+          OfflineDownloadProgressEvent(
+            lessonId: lessonId,
+            progress: currentProgress,
+            downloadedBytes: totalBytesAccumulated,
+            totalBytes: totalBytesToReport,
+            status: OfflineMediaStatus.downloading,
+          ),
+        );
+
+        if (completedSegments % 5 == 0 || completedSegments == totalSegments) {
+          await _dao.updateProgress(
+            lessonId,
+            totalBytesAccumulated,
+            totalBytes: totalBytesToReport,
+          );
+        }
+      }
+
+      await _runWithBoundedConcurrency(
+        tasks,
+        concurrency: 3,
+        worker: processSegment,
+        cancelToken: cancelToken,
+      );
+
+      // Verify all segments exist on disk and are non-empty
+      bool allValid = true;
+      int verifiedTotalBytes = 0;
+      for (final filename in segmentFilenames) {
+        final f = File(p.join(media.localFolderPath, filename));
+        if (!await f.exists() || await f.length() == 0) {
+          allValid = false;
+          break;
+        }
+        verifiedTotalBytes += await f.length();
+      }
+
+      if (!allValid) {
+        throw Exception('Not all segments were verified on disk after resume');
+      }
+
+      await _dao.markCompleted(lessonId, totalBytes: verifiedTotalBytes);
       _activeCancelTokens.remove(lessonId);
+
       _progressController.add(
         OfflineDownloadProgressEvent(
           lessonId: lessonId,
           progress: 1.0,
-          downloadedBytes: totalBytesAccumulated,
-          totalBytes: totalBytesAccumulated,
+          downloadedBytes: verifiedTotalBytes,
+          totalBytes: verifiedTotalBytes,
           status: OfflineMediaStatus.completed,
         ),
       );
+    } on DioException catch (e) {
+      if (e.type == DioExceptionType.cancel) {
+        await _dao.updateStatus(lessonId, OfflineMediaStatus.paused);
+        _progressController.add(
+          OfflineDownloadProgressEvent(
+            lessonId: lessonId,
+            progress: 0.0,
+            downloadedBytes: 0,
+            totalBytes: 0,
+            status: OfflineMediaStatus.paused,
+          ),
+        );
+      } else {
+        await _dao.updateStatus(lessonId, OfflineMediaStatus.failed);
+        _progressController.add(
+          OfflineDownloadProgressEvent(
+            lessonId: lessonId,
+            progress: 0.0,
+            downloadedBytes: 0,
+            totalBytes: 0,
+            status: OfflineMediaStatus.failed,
+            errorMessage: e.message,
+          ),
+        );
+      }
+      _activeCancelTokens.remove(lessonId);
     } catch (e) {
       _activeCancelTokens.remove(lessonId);
       await _dao.updateStatus(lessonId, OfflineMediaStatus.failed);
+      _progressController.add(
+        OfflineDownloadProgressEvent(
+          lessonId: lessonId,
+          progress: 0.0,
+          downloadedBytes: 0,
+          totalBytes: 0,
+          status: OfflineMediaStatus.failed,
+          errorMessage: e.toString(),
+        ),
+      );
     }
   }
 
@@ -574,6 +783,118 @@ video.mp4
       segmentUrls: segmentUrls,
       segmentRelativePaths: segmentRelativePaths,
     );
+  }
+
+  /// Safely downloads a segment using a `.part` temporary file and atomic rename,
+  /// with up to [maxRetries] retries on network transient failures.
+  Future<int> _downloadSegmentSafely({
+    required String segUrl,
+    required String targetPath,
+    required CancelToken cancelToken,
+    int maxRetries = 2,
+  }) async {
+    final segFile = File(targetPath);
+    if (await segFile.exists()) {
+      final len = await segFile.length();
+      if (len > 0) return len;
+    }
+
+    final partFile = File('$targetPath.part');
+    int attempts = 0;
+
+    while (true) {
+      if (cancelToken.isCancelled) {
+        throw DioException(
+          requestOptions: RequestOptions(path: segUrl),
+          type: DioExceptionType.cancel,
+          message: 'Download cancelled by user',
+        );
+      }
+
+      try {
+        if (await partFile.exists()) {
+          try {
+            await partFile.delete();
+          } catch (_) {}
+        }
+
+        await _httpClient.download(
+          segUrl,
+          partFile.path,
+          cancelToken: cancelToken,
+        );
+
+        if (!await partFile.exists() || await partFile.length() == 0) {
+          throw Exception('Downloaded segment is empty: $targetPath');
+        }
+
+        if (await segFile.exists()) {
+          try {
+            await segFile.delete();
+          } catch (_) {}
+        }
+
+        try {
+          await partFile.rename(targetPath);
+        } catch (_) {
+          await partFile.copy(targetPath);
+          await partFile.delete();
+        }
+
+        return await File(targetPath).length();
+      } catch (e) {
+        if (cancelToken.isCancelled || attempts >= maxRetries) {
+          if (await partFile.exists()) {
+            try {
+              await partFile.delete();
+            } catch (_) {}
+          }
+          rethrow;
+        }
+        attempts++;
+        final delayMs = 500 * (1 << (attempts - 1));
+        await Future.delayed(Duration(milliseconds: delayMs));
+      }
+    }
+  }
+
+  /// Runs tasks with bounded concurrency (worker pool).
+  Future<void> _runWithBoundedConcurrency<T>(
+    List<T> items, {
+    required int concurrency,
+    required Future<void> Function(T item) worker,
+    required CancelToken cancelToken,
+  }) async {
+    if (items.isEmpty) return;
+    int nextIndex = 0;
+    Object? firstError;
+    StackTrace? firstStackTrace;
+
+    final workerCount = concurrency < items.length ? concurrency : items.length;
+    final workers = List.generate(workerCount, (_) async {
+      while (true) {
+        if (cancelToken.isCancelled || firstError != null) break;
+        if (nextIndex >= items.length) break;
+        final indexToProcess = nextIndex++;
+
+        try {
+          await worker(items[indexToProcess]);
+        } catch (e, st) {
+          firstError ??= e;
+          firstStackTrace ??= st;
+          break;
+        }
+      }
+    });
+
+    await Future.wait(workers);
+
+    if (firstError != null) {
+      Error.throwWithStackTrace(
+        firstError!,
+        firstStackTrace ?? StackTrace.current,
+      );
+    }
   }
 
   static String _bytesToHex(Uint8List bytes) {

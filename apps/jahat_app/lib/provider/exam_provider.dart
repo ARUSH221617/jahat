@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:hooks_riverpod/legacy.dart';
+import 'package:flutter_riverpod/legacy.dart';
 import 'package:jahat/models/exam_details.dart';
 import 'package:jahat/models/exam_result.dart';
 import 'package:jahat/models/exam_submission.dart';

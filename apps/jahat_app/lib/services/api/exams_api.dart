@@ -28,9 +28,9 @@ class ExamsApi {
       ApiEndpoints.exams,
       queryParameters: query,
     );
-    List items = [];
+    List<dynamic> items = [];
     if (response is Map && response['exams'] is List) {
-      items = response['exams'];
+      items = response['exams'] as List<dynamic>;
     } else if (response is List) {
       items = response;
     }
@@ -147,9 +147,9 @@ class ExamsApi {
   /// Fetches in-video checkpoint quizzes for a specific lesson.
   Future<List<InVideoQuiz>> getLessonQuizzes(String lessonId) async {
     final response = await _client.get(ApiEndpoints.lessonQuizzes(lessonId));
-    List items = [];
+    List<dynamic> items = [];
     if (response is Map && response['quizzes'] is List) {
-      items = response['quizzes'];
+      items = response['quizzes'] as List<dynamic>;
     } else if (response is List) {
       items = response;
     }

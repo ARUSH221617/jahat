@@ -143,16 +143,16 @@ void main() {
       final api = container.read(apiServiceProvider);
 
       final progress = await api.getUserProgress();
-      expect(progress, isA<List>());
+      expect(progress, isA<List<dynamic>>());
 
       final grades = await api.getUserGrades();
-      expect(grades, isA<List>());
+      expect(grades, isA<List<dynamic>>());
 
       final activity = await api.getUserActivity();
-      expect(activity, isA<List>());
+      expect(activity, isA<List<dynamic>>());
 
       final notifications = await api.getNotifications();
-      expect(notifications, isA<List>());
+      expect(notifications, isA<List<dynamic>>());
     });
 
     test('ExamResult supports cuid string studentId', () {

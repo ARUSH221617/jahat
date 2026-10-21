@@ -59,6 +59,20 @@ export async function buildApp() {
     },
   });
 
+  // Allow empty or whitespace-only bodies for application/json requests
+  fastify.addContentTypeParser('application/json', { parseAs: 'string' }, (request, body: string, done) => {
+    if (!body || !body.trim()) {
+      done(null, {});
+      return;
+    }
+    try {
+      done(null, JSON.parse(body));
+    } catch (err: any) {
+      err.statusCode = 400;
+      done(err, undefined);
+    }
+  });
+
   // Catch-all parser for missing or non-standard Content-Type headers
   fastify.addContentTypeParser('*', (request, payload, done) => {
     const contentType = (request.headers['content-type'] || '').toLowerCase();

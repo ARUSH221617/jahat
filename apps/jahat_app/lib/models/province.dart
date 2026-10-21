@@ -26,10 +26,21 @@ class City {
     id: map['id'] as int,
     title: map['title'] as String,
     slug: map['slug'] as String,
-    provinceId: map['province_id'] as int,
+    provinceId: (map['province_id'] ?? map['provinceId']) as int,
     latitude: (map['latitude'] as num).toDouble(),
     longitude: (map['longitude'] as num).toDouble(),
   );
+
+  Map<String, dynamic> toMap() => {
+    'id': id,
+    'title': title,
+    'slug': slug,
+    'province_id': provinceId,
+    'latitude': latitude,
+    'longitude': longitude,
+  };
+
+  Map<String, dynamic> toJson() => toMap();
 }
 
 /// استان (شامل لیست شهرهای آن)
@@ -61,4 +72,15 @@ class Province {
         .map((e) => City.fromMap(e as Map<String, dynamic>))
         .toList(),
   );
+
+  Map<String, dynamic> toMap() => {
+    'id': id,
+    'title': title,
+    'slug': slug,
+    'latitude': latitude,
+    'longitude': longitude,
+    'cities': cities.map((e) => e.toMap()).toList(),
+  };
+
+  Map<String, dynamic> toJson() => toMap();
 }

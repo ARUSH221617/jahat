@@ -51,7 +51,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     } catch (e) {
       if (!mounted) return;
       // Handle permission or other errors
-      AppNotifier.showToastFancy(
+      await AppNotifier.showToastFancy(
         context,
         message: 'خطا در انتخاب تصویر: ${e.toString()}',
         type: NoticeType.error,
@@ -83,7 +83,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       await DefaultCacheManager().emptyCache();
 
       if (!mounted) return;
-      AppNotifier.showToastFancy(
+      await AppNotifier.showToastFancy(
         context,
         message: 'آواتار با موفقیت آپلود شد',
         type: NoticeType.success,
@@ -99,12 +99,12 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       }
 
       if (!mounted) return;
-      AppNotifier.showToastFancy(
+      await AppNotifier.showToastFancy(
         context,
         message: 'آپلود آواتار ناموفق بود. لطفاً دوباره تلاش کنید.',
         type: NoticeType.error,
       );
-      _showAvatarRetryDialog();
+      await _showAvatarRetryDialog();
     } finally {
       if (mounted) {
         setState(() {

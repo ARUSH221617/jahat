@@ -15,6 +15,7 @@ import 'package:jahat/services/api.dart';
 import 'package:jahat/services/audio/hardware_audio_recorder.dart';
 import 'package:jahat/services/audio/voice_message_uploader.dart';
 import 'package:jahat/utils/bidi.dart';
+import 'package:jahat/widgets/atoms/jahat_skeleton.dart';
 import 'package:jahat/widgets/chat/chat_image_viewer_dialog.dart';
 import 'package:jahat/widgets/chat/chat_markdown_body.dart';
 import 'package:jahat/widgets/chat/chat_room_info_sheet.dart';
@@ -109,7 +110,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
   }
 
   Future<void> _startVoiceRecording() async {
-    HapticFeedback.heavyImpact();
+    unawaited(HapticFeedback.heavyImpact());
     final hasPerm = await _audioRecorder.checkAndRequestPermission();
     if (!hasPerm) {
       if (mounted) {
@@ -147,7 +148,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
       }
     });
 
-    _amplitudeSub?.cancel();
+    await _amplitudeSub?.cancel();
     _amplitudeSub = _audioRecorder.onLiveAmplitude.listen((amp) {
       if (mounted) {
         setState(() {
@@ -161,9 +162,9 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
   }
 
   Future<void> _cancelVoiceRecording() async {
-    HapticFeedback.lightImpact();
+    unawaited(HapticFeedback.lightImpact());
     _recordTimer?.cancel();
-    _amplitudeSub?.cancel();
+    await _amplitudeSub?.cancel();
     await _audioRecorder.cancelRecording();
 
     setState(() {
@@ -174,9 +175,9 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
   }
 
   Future<void> _sendVoiceRecording() async {
-    HapticFeedback.mediumImpact();
+    unawaited(HapticFeedback.mediumImpact());
     _recordTimer?.cancel();
-    _amplitudeSub?.cancel();
+    await _amplitudeSub?.cancel();
 
     final recording = await _audioRecorder.stopRecording();
 
@@ -222,7 +223,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
       return;
     }
 
-    ref
+    await ref
         .read(chatProvider.notifier)
         .sendMessage(
           content:
@@ -1092,15 +1093,9 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
       fit: BoxFit.cover,
       width: double.infinity,
       height: double.infinity,
-      placeholder: (_, _) => Center(
-        child: SizedBox(
-          width: 24,
-          height: 24,
-          child: CircularProgressIndicator(
-            strokeWidth: 2,
-            color: isMe ? Colors.white70 : JahatColors.primary,
-          ),
-        ),
+      placeholder: (_, _) => const JahatSkeleton.rectangular(
+        width: double.infinity,
+        height: double.infinity,
       ),
       errorWidget: (_, _, _) => _buildImageFallback(isMe),
     );

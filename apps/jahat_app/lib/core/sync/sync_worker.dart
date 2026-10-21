@@ -15,6 +15,7 @@ class SyncWorker {
     : _offlineSyncService = OfflineSyncService(
         apiService: apiService,
         dbService: dbService,
+        syncApi: apiService.sync,
       );
 
   /// Starts background periodic sync interval.

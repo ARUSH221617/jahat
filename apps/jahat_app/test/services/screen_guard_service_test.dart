@@ -1,11 +1,11 @@
-import "package:flutter/services.dart";
-import "package:flutter_test/flutter_test.dart";
-import "package:jahat/services/screen_guard_service.dart";
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:jahat/services/screen_guard_service.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  const channel = MethodChannel("jahat/screen_guard");
+  const channel = MethodChannel('jahat/screen_guard');
   final log = <MethodCall>[];
 
   setUp(() {
@@ -15,8 +15,8 @@ void main() {
         .setMockMethodCallHandler(channel, (MethodCall methodCall) async {
           log.add(methodCall);
           switch (methodCall.method) {
-            case "enable":
-            case "disable":
+            case 'enable':
+            case 'disable':
               return null;
             default:
               return null;
@@ -30,23 +30,23 @@ void main() {
     log.clear();
   });
 
-  group("ScreenGuardService", () {
-    test("singleton instance returns the same object", () {
+  group('ScreenGuardService', () {
+    test('singleton instance returns the same object', () {
       final s1 = ScreenGuardService.instance;
       final s2 = ScreenGuardService.instance;
       expect(identical(s1, s2), isTrue);
     });
 
-    test("enable invokes channel method and sets isEnabled to true", () async {
+    test('enable invokes channel method and sets isEnabled to true', () async {
       final service = ScreenGuardService.instance;
       await service.enable();
 
       expect(service.isEnabled, isTrue);
-      expect(log.any((call) => call.method == "enable"), isTrue);
+      expect(log.any((call) => call.method == 'enable'), isTrue);
     });
 
     test(
-      "disable invokes channel method and sets isEnabled to false",
+      'disable invokes channel method and sets isEnabled to false',
       () async {
         final service = ScreenGuardService.instance;
         await service.enable();
@@ -54,11 +54,11 @@ void main() {
 
         await service.disable();
         expect(service.isEnabled, isFalse);
-        expect(log.any((call) => call.method == "disable"), isTrue);
+        expect(log.any((call) => call.method == 'disable'), isTrue);
       },
     );
 
-    test("set({enabled}) delegates to enable/disable correctly", () async {
+    test('set({enabled}) delegates to enable/disable correctly', () async {
       final service = ScreenGuardService.instance;
 
       await service.set(enabled: true);
@@ -69,7 +69,7 @@ void main() {
     });
 
     test(
-      "handles MissingPluginException gracefully without throwing",
+      'handles MissingPluginException gracefully without throwing',
       () async {
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
             .setMockMethodCallHandler(channel, (MethodCall methodCall) async {
@@ -82,10 +82,10 @@ void main() {
       },
     );
 
-    test("rethrows unexpected platform exceptions", () async {
+    test('rethrows unexpected platform exceptions', () async {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(channel, (MethodCall methodCall) async {
-            throw PlatformException(code: "SET_AFFINITY_FAILED");
+            throw PlatformException(code: 'SET_AFFINITY_FAILED');
           });
 
       final service = ScreenGuardService.instance;
@@ -96,7 +96,7 @@ void main() {
     });
 
     test(
-      "triggers onScreenshot callback when receiving onScreenshot method call",
+      'triggers onScreenshot callback when receiving onScreenshot method call',
       () async {
         final service = ScreenGuardService.instance;
         await service.initialize(autoEnable: false);
@@ -110,10 +110,10 @@ void main() {
         final messenger =
             TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
         final message = const StandardMethodCodec().encodeMethodCall(
-          const MethodCall("onScreenshot"),
+          const MethodCall('onScreenshot'),
         );
         await messenger.handlePlatformMessage(
-          "jahat/screen_guard",
+          'jahat/screen_guard',
           message,
           (_) {},
         );
@@ -123,7 +123,7 @@ void main() {
       },
     );
 
-    test("triggers onScreenRecording callback when receiving onScreenRecording method call", () async {
+    test('triggers onScreenRecording callback when receiving onScreenRecording method call', () async {
       final service = ScreenGuardService.instance;
       await service.initialize(autoEnable: false);
 
@@ -136,10 +136,10 @@ void main() {
       final messenger =
           TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
       final message = const StandardMethodCodec().encodeMethodCall(
-        const MethodCall("onScreenRecording", true),
+        const MethodCall('onScreenRecording', true),
       );
       await messenger.handlePlatformMessage(
-        "jahat/screen_guard",
+        'jahat/screen_guard',
         message,
         (_) {},
       );
@@ -148,22 +148,22 @@ void main() {
       service.onScreenRecording = null;
     });
 
-    test("initialize with autoEnable: false invokes disable and keeps isEnabled false", () async {
+    test('initialize with autoEnable: false invokes disable and keeps isEnabled false', () async {
       final service = ScreenGuardService.instance;
       await service.initialize(autoEnable: false);
 
       expect(service.isEnabled, isFalse);
-      expect(log.any((call) => call.method == "disable"), isTrue);
+      expect(log.any((call) => call.method == 'disable'), isTrue);
     });
 
     test(
-      "initialize with autoEnable: true invokes enable and sets isEnabled true",
+      'initialize with autoEnable: true invokes enable and sets isEnabled true',
       () async {
         final service = ScreenGuardService.instance;
         await service.initialize(autoEnable: true);
 
         expect(service.isEnabled, isTrue);
-        expect(log.any((call) => call.method == "enable"), isTrue);
+        expect(log.any((call) => call.method == 'enable'), isTrue);
       },
     );
   });

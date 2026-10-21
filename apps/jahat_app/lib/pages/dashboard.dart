@@ -2,9 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:jahat/config/theme/app_colors.dart';
+import 'package:jahat/models/gamification/gamification_model.dart';
+import 'package:jahat/models/gamification/pet_model.dart';
+import 'package:jahat/models/user_stats.dart';
 import 'package:jahat/provider/dashboard_provider.dart';
 import 'package:jahat/provider/gamification_provider.dart';
 import 'package:jahat/provider/pet_provider.dart';
+import 'package:jahat/provider/roadmap_provider.dart';
+import 'package:jahat/services/mascot/mascot_priority.dart';
+import 'package:jahat/utils/numeral_formatter.dart';
+import 'package:jahat/widgets/atoms/jahat_numeral.dart';
+import 'package:jahat/widgets/mascot/mascot_view.dart';
 import 'package:jahat/widgets/states/loading_state.dart';
 import 'package:jahat/widgets/template.dart';
 
@@ -47,53 +55,52 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
     return Template(
       pageTitle: 'داشبورد',
       showBackButton: false,
-      child: Scaffold(
-        backgroundColor: isDark
-            ? JahatColors.backgroundDark
-            : JahatColors.background,
-        body: dashboardState.isLoading && dashboardState.stats == null
-            ? const LoadingState.dashboard()
-            : SingleChildScrollView(
-                controller: _scrollController,
-                physics: const BouncingScrollPhysics(),
-                padding: EdgeInsets.symmetric(
-                  horizontal: isDesktop ? 32 : 16,
-                  vertical: 16,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Sticky-style Gamification Top Bar
-                    _buildGamificationBar(gamification, isDark),
-                    const SizedBox(height: 18),
-
-                    // Hero Quick Resume Card
-                    _buildQuickResumeCard(context, isDark),
-                    const SizedBox(height: 20),
-
-                    // Pet Companion Banner
-                    _buildPetCompanionCard(context, pet, isDark),
-                    const SizedBox(height: 24),
-
-                    // Quick Action Grid (Roadmap, Chat, Skill Tree, Leaderboard)
-                    _buildQuickActions(context, isDark),
-                    const SizedBox(height: 24),
-
-                    // Daily Study Summary Stats
-                    _buildOverviewStats(isDark),
-                    const SizedBox(height: 80),
-                  ],
-                ),
+      backgroundColor: isDark
+          ? JahatColors.backgroundDark
+          : JahatColors.background,
+      child: dashboardState.isLoading && dashboardState.stats == null
+          ? const LoadingState.dashboard()
+          : SingleChildScrollView(
+              controller: _scrollController,
+              physics: const BouncingScrollPhysics(),
+              padding: EdgeInsets.symmetric(
+                horizontal: isDesktop ? 32 : 16,
+                vertical: 16,
               ),
-      ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Sticky-style Gamification Top Bar
+                  _buildGamificationBar(gamification, isDark),
+                  const SizedBox(height: 18),
+
+                  // Hero Quick Resume Card
+                  _buildQuickResumeCard(context, isDark),
+                  const SizedBox(height: 20),
+
+                  // Pet Companion Banner
+                  _buildPetCompanionCard(context, pet, isDark),
+                  const SizedBox(height: 24),
+
+                  // Quick Action Grid (Roadmap, Chat, Skill Tree, Leaderboard)
+                  _buildQuickActions(context, isDark),
+                  const SizedBox(height: 24),
+
+                  // Daily Study Summary Stats
+                  _buildOverviewStats(dashboardState.stats, isDark),
+                  const SizedBox(height: 80),
+                ],
+              ),
+            ),
     );
   }
 
-  Widget _buildGamificationBar(dynamic gamification, bool isDark) {
-    final streak = gamification.streakDays > 0 ? gamification.streakDays : 14;
-    final xp = gamification.totalXp > 0 ? gamification.totalXp : 1420;
-    final level = gamification.currentLevel > 0 ? gamification.currentLevel : 4;
-    final gems = gamification.gems > 0 ? gamification.gems : 32;
+  Widget _buildGamificationBar(GamificationSummary gamification, bool isDark) {
+    final streak = gamification.streakDays;
+    final xp = gamification.totalXp;
+    final level = gamification.currentLevel;
+    final gems = gamification.gems;
+    final levelProgress = xp > 0 ? ((xp % 500) / 500.0).clamp(0.05, 1.0) : 0.0;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -117,8 +124,9 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
               children: [
                 Row(
                   children: [
-                    Text(
-                      'سطح $level',
+                    JahatNumeral.persian(
+                      level,
+                      prefix: 'سطح ',
                       style: const TextStyle(
                         fontFamily: 'IRANYekan',
                         fontSize: 14,
@@ -126,8 +134,9 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    Text(
-                      '$xp XP',
+                    JahatNumeral.persian(
+                      xp,
+                      suffix: ' XP',
                       style: const TextStyle(
                         fontFamily: 'IRANSans',
                         fontSize: 11,
@@ -140,7 +149,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                 ClipRRect(
                   borderRadius: BorderRadius.circular(4),
                   child: LinearProgressIndicator(
-                    value: 0.65,
+                    value: levelProgress,
                     minHeight: 6,
                     backgroundColor: isDark ? Colors.white12 : Colors.black12,
                     valueColor: const AlwaysStoppedAnimation(
@@ -170,8 +179,9 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                       size: 16,
                     ),
                     const SizedBox(width: 4),
-                    Text(
-                      '$streak روز',
+                    JahatNumeral.persian(
+                      streak,
+                      suffix: ' روز',
                       style: const TextStyle(
                         fontFamily: 'IRANSans',
                         fontSize: 12,
@@ -197,8 +207,8 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                       size: 16,
                     ),
                     const SizedBox(width: 4),
-                    Text(
-                      '$gems',
+                    JahatNumeral.persian(
+                      gems,
                       style: const TextStyle(
                         fontFamily: 'IRANSans',
                         fontSize: 12,
@@ -217,6 +227,34 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
   }
 
   Widget _buildQuickResumeCard(BuildContext context, bool isDark) {
+    final roadmapState = ref.watch(roadmapProvider);
+    final activeRoadmap = roadmapState.roadmap;
+    final activeNodeId = roadmapState.activeNodeId;
+
+    final String title;
+    final String subtitle;
+    final String badgeText;
+    final bool hasActiveRoadmap;
+
+    if (activeRoadmap != null && activeRoadmap.nodes.isNotEmpty) {
+      final activeNode = activeRoadmap.nodes.firstWhere(
+        (n) => n.id == activeNodeId,
+        orElse: () => activeRoadmap.nodes.first,
+      );
+      title = activeRoadmap.title.isNotEmpty
+          ? activeRoadmap.title
+          : 'مسیر یادگیری فعال';
+      subtitle =
+          'مرحله ${NumeralFormatter.toPersianDigits((activeNode.order + 1).toString())}: ${activeNode.title}';
+      badgeText = 'آخرین گره فعال در مسیر';
+      hasActiveRoadmap = true;
+    } else {
+      title = 'شروع مسیر یادگیری';
+      subtitle = 'برای انتخاب دوره و ورود به نقشه راه ضربه بزنید';
+      badgeText = 'نقشه راه';
+      hasActiveRoadmap = false;
+    }
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(20),
@@ -252,9 +290,9 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                   color: Colors.white24,
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: const Text(
-                  'آخرین گره فعال در مسیر',
-                  style: TextStyle(
+                child: Text(
+                  badgeText,
+                  style: const TextStyle(
                     fontFamily: 'IRANSans',
                     fontSize: 11,
                     color: Colors.white,
@@ -269,9 +307,9 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
             ],
           ),
           const SizedBox(height: 14),
-          const Text(
-            'مسیر آموزش ریاضی دهم',
-            style: TextStyle(
+          Text(
+            title,
+            style: const TextStyle(
               fontFamily: 'IRANYekan',
               fontSize: 18,
               fontWeight: FontWeight.bold,
@@ -279,9 +317,9 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
             ),
           ),
           const SizedBox(height: 4),
-          const Text(
-            'مرحله ۳: آزمونک تسلط مبحث معادلات و اتحادها',
-            style: TextStyle(
+          Text(
+            subtitle,
+            style: const TextStyle(
               fontFamily: 'IRANSans',
               fontSize: 13,
               color: Colors.white70,
@@ -296,9 +334,11 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                 Icons.play_arrow_rounded,
                 color: JahatColors.foreground,
               ),
-              label: const Text(
-                'ادامه یادگیری در نقشه راه',
-                style: TextStyle(
+              label: Text(
+                hasActiveRoadmap
+                    ? 'ادامه یادگیری در نقشه راه'
+                    : 'مشاهده نقشه‌های راه',
+                style: const TextStyle(
                   fontFamily: 'IRANSans',
                   fontWeight: FontWeight.bold,
                   color: JahatColors.foreground,
@@ -317,9 +357,29 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
 
   Widget _buildPetCompanionCard(
     BuildContext context,
-    dynamic pet,
+    PetModel? pet,
     bool isDark,
   ) {
+    final mascotState = switch (pet?.mood) {
+      PetMood.happy => MascotState.happy,
+      PetMood.sleepy => MascotState.sleeping,
+      PetMood.hungry => MascotState.worried,
+      PetMood.studying => MascotState.thinking,
+      _ => MascotState.idle,
+    };
+
+    final dialogue = switch (pet?.mood) {
+      PetMood.happy => '«امروز عالی پیش میریم! آماده چالش بعدی هستی؟»',
+      PetMood.sleepy => '«کمی استراحت چطوره؟ انرژی‌مون نیاز به شارژ داره!»',
+      PetMood.hungry => '«ذهنم گرسنه یادگیریه! بریم یک درس جدید بخونیم؟»',
+      PetMood.studying => '«تمرکز کامل روی مباحث... موفقیت همین نزدیکیه!»',
+      _ => '«آماده‌ای برای شکستن رکورد امروز؟»',
+    };
+
+    final petName = pet?.name.isNotEmpty == true ? pet!.name : 'جهت‌یار';
+    final stageName = pet?.stage.titleFa ?? 'جهت‌یار نوزاد';
+    final energy = pet?.energy ?? 80;
+
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -336,38 +396,24 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
           ),
           child: Row(
             children: [
-              Container(
-                width: 52,
-                height: 52,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: JahatColors.primary.withValues(alpha: 0.15),
-                ),
-                child: const Center(
-                  child: Icon(
-                    Icons.pets_rounded,
-                    color: JahatColors.primary,
-                    size: 28,
-                  ),
-                ),
-              ),
+              MascotView(size: 56, state: mascotState),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  children: const [
+                  children: [
                     Text(
-                      'جهت‌یار: «آماده‌ای برای شکستن رکورد امروز؟»',
-                      style: TextStyle(
+                      '$petName: $dialogue',
+                      style: const TextStyle(
                         fontFamily: 'IRANSans',
                         fontSize: 13,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-                    SizedBox(height: 4),
+                    const SizedBox(height: 4),
                     Text(
-                      'برای پرورش، تغذیه و دریافت چالش‌های جدید ضربه بزنید.',
-                      style: TextStyle(
+                      '$stageName • انرژی: ${energy.toPersianDigits()}٪ (برای پرورش و تعامل ضربه بزنید)',
+                      style: const TextStyle(
                         fontFamily: 'IRANSans',
                         fontSize: 11,
                         color: JahatColors.mutedForeground,
@@ -510,7 +556,16 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
     );
   }
 
-  Widget _buildOverviewStats(bool isDark) {
+  Widget _buildOverviewStats(UserStats? stats, bool isDark) {
+    final studyTimeText = stats == null || stats.studyTimeMinutes == 0
+        ? '۰ ساعت'
+        : (stats.studyTimeHours == stats.studyTimeHours.roundToDouble()
+              ? '${stats.studyTimeHours.toInt().toPersianDigits()} ساعت'
+              : '${NumeralFormatter.toPersianDigits(stats.studyTimeHours.toStringAsFixed(1))} ساعت');
+    final testsText = '${(stats?.completedTests ?? 0).toPersianDigits()} تست';
+    final accuracyText =
+        '${(stats?.accuracy ?? 0.0).round().toPersianDigits()}٪';
+
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
@@ -535,15 +590,15 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
-              _buildMetric('زمان مطالعه', '۸.۵ ساعت', Icons.timer_rounded),
+              _buildMetric('زمان مطالعه', studyTimeText, Icons.timer_rounded),
               _buildMetric(
                 'تست‌های حل‌شده',
-                '۱۲۴ تست',
+                testsText,
                 Icons.check_circle_outline_rounded,
               ),
               _buildMetric(
                 'دقت پاسخ‌ها',
-                '۸۶٪',
+                accuracyText,
                 Icons.pie_chart_outline_rounded,
               ),
             ],

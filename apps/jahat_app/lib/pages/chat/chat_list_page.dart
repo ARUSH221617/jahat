@@ -675,10 +675,13 @@ class _ChatListPageState extends ConsumerState<ChatListPage>
                                                 targetUserId: contact.userId,
                                               );
                                           if (room != null && mounted) {
-                                            ref
+                                            await ref
                                                 .read(chatProvider.notifier)
                                                 .selectRoom(room.id);
-                                            context.push('/chat/${room.id}');
+                                            if (!mounted) return;
+                                            await context.push(
+                                              '/chat/${room.id}',
+                                            );
                                           }
                                         },
                                       );
@@ -735,7 +738,8 @@ class _ChatListPageState extends ConsumerState<ChatListPage>
                   searchError = null;
                   if (titleController.text.trim().isEmpty) {
                     titleController.text =
-                        user['name'] ?? 'گفتگو با ${user['mobile']}';
+                        user['name']?.toString() ??
+                        'گفتگو با ${user['mobile']}';
                   }
                   if (subtitleController.text.trim().isEmpty &&
                       user['mobile'] != null) {
@@ -919,7 +923,8 @@ class _ChatListPageState extends ConsumerState<ChatListPage>
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    foundUser!['name'] ?? 'کاربر جهت',
+                                    foundUser!['name']?.toString() ??
+                                        'کاربر جهت',
                                     style: const TextStyle(
                                       fontFamily: 'IRANSans',
                                       fontSize: 13,
@@ -927,7 +932,7 @@ class _ChatListPageState extends ConsumerState<ChatListPage>
                                     ),
                                   ),
                                   Text(
-                                    foundUser!['mobile'] ?? '',
+                                    foundUser!['mobile']?.toString() ?? '',
                                     style: const TextStyle(
                                       fontFamily: 'IRANSans',
                                       fontSize: 11,
@@ -993,11 +998,11 @@ class _ChatListPageState extends ConsumerState<ChatListPage>
 
                   final subtitle = subtitleController.text.trim().isNotEmpty
                       ? subtitleController.text.trim()
-                      : (foundUser != null ? foundUser!['mobile'] : null);
+                      : foundUser?['mobile']?.toString();
 
                   final targetMobile = phoneController.text.trim().isNotEmpty
                       ? phoneController.text.trim()
-                      : (foundUser != null ? foundUser!['mobile'] : null);
+                      : foundUser?['mobile']?.toString();
 
                   final targetUserId = foundUser?['id']?.toString();
                   final avatarUrl = foundUser?['avatarUrl']?.toString();
@@ -1006,7 +1011,7 @@ class _ChatListPageState extends ConsumerState<ChatListPage>
                   final newRoom = await ref
                       .read(chatProvider.notifier)
                       .createRoom(
-                        title: title,
+                        title: title.toString(),
                         type: targetType.name.toUpperCase(),
                         subtitle: subtitle,
                         avatarUrl: avatarUrl,
@@ -1015,7 +1020,7 @@ class _ChatListPageState extends ConsumerState<ChatListPage>
                       );
                   if (!mounted) return;
                   if (newRoom != null) {
-                    context.push('/chat/${newRoom.id}');
+                    await context.push('/chat/${newRoom.id}');
                   } else {
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(
@@ -1249,7 +1254,7 @@ class _ChatListPageState extends ConsumerState<ChatListPage>
         DismissDirection.endToStart: 0.25,
       },
       confirmDismiss: (direction) async {
-        context.push('/chat/${room.id}');
+        await context.push('/chat/${room.id}');
         return false;
       },
       background: Container(

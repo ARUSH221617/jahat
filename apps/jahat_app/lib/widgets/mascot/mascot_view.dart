@@ -1,21 +1,30 @@
+import 'dart:io' show Platform;
+
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:jahat/config/theme/app_colors.dart';
 import 'package:jahat/config/theme/app_motion.dart';
 import 'package:jahat/services/mascot/mascot_priority.dart';
 import 'package:jahat/widgets/hodhod/hodhod.dart';
+import 'package:rive/rive.dart' as rive;
 
 /// Animated Mascot view reacting to [MascotState].
-/// Built with authentic Hodhod anatomical vector rig animations (§4.1 & §4.3).
+/// Built with authentic Hodhod anatomical vector rig animations (§4.1 & §4.3)
+/// and optional Rive animation support (`hodhod_welcome.riv`).
 class MascotView extends StatefulWidget {
   final MascotState state;
   final double size;
   final VoidCallback? onTap;
+  final bool useRive;
+  final String riveAsset;
 
   const MascotView({
     super.key,
     this.state = MascotState.idle,
     this.size = 64.0,
     this.onTap,
+    this.useRive = false,
+    this.riveAsset = 'assets/images/hodhod_welcome.riv',
   });
 
   @override
@@ -83,6 +92,15 @@ class _MascotViewState extends State<MascotView>
     super.dispose();
   }
 
+  static final Map<String, rive.FileLoader> _fileLoaderCache = {};
+
+  static rive.FileLoader _getFileLoader(String asset) {
+    return _fileLoaderCache.putIfAbsent(
+      asset,
+      () => rive.FileLoader.fromAsset(asset, riveFactory: rive.Factory.rive),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (MediaQuery.of(context).disableAnimations) {
@@ -113,6 +131,9 @@ class _MascotViewState extends State<MascotView>
   Widget _buildStaticMascot() {
     return GestureDetector(onTap: widget.onTap, child: _buildMascotBody());
   }
+
+  static bool get _isFlutterTest =>
+      !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
 
   Widget _buildMascotBody() {
     final auraColor = switch (widget.state) {
@@ -148,15 +169,33 @@ class _MascotViewState extends State<MascotView>
             ),
           ),
 
-          // Authentic Hodhod Anatomical Vector Rig
-          HodhodAnimationWidget(
-            pose: hodhodPose,
-            size: widget.size,
-            showShadow: false,
-            showGlow: false,
-            enableEyeTracking: false,
-            enableTapToTickle: false,
-          ),
+          // Authentic Hodhod Anatomical Vector Rig or Rive Animation
+          if (widget.useRive && !_isFlutterTest)
+            SizedBox(
+              width: widget.size,
+              height: widget.size,
+              child: rive.RiveWidgetBuilder(
+                fileLoader: _getFileLoader(widget.riveAsset),
+                builder: (context, state) {
+                  if (state is rive.RiveLoaded) {
+                    return rive.RiveWidget(
+                      controller: state.controller,
+                      fit: rive.Fit.contain,
+                    );
+                  }
+                  return const SizedBox.shrink();
+                },
+              ),
+            )
+          else
+            HodhodAnimationWidget(
+              pose: hodhodPose,
+              size: widget.size,
+              showShadow: false,
+              showGlow: false,
+              enableEyeTracking: false,
+              enableTapToTickle: false,
+            ),
 
           // State Reaction Glyph
           _buildReactionGlyph(),

@@ -1,3 +1,4 @@
+import 'dart:async' show unawaited;
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' show ImageFilter;
@@ -85,7 +86,7 @@ class RoadmapPetAgentState extends ConsumerState<RoadmapPetAgent> {
   void startVoiceChat() => _onPetVoiceTap();
 
   void _onPetVoiceTap() async {
-    HapticFeedback.mediumImpact();
+    unawaited(HapticFeedback.mediumImpact());
     if (_voiceBarState != VoiceBarState.idle) {
       _handleVoiceRecordingCancel();
       return;
@@ -380,7 +381,7 @@ class RoadmapPetAgentState extends ConsumerState<RoadmapPetAgent> {
               final ttsText =
                   event.data['text'] ?? event.data['input'] ?? accumulatedText;
               if (ttsText is String && ttsText.isNotEmpty) {
-                _speakText(ttsText);
+                await _speakText(ttsText);
               }
             }
             break;
@@ -436,9 +437,9 @@ class RoadmapPetAgentState extends ConsumerState<RoadmapPetAgent> {
           // Update active room messages in Riverpod state so opening chat shows the voice message immediately
           try {
             final chatNotifier = ref.read(chatProvider.notifier);
-            chatNotifier.loadRooms();
+            await chatNotifier.loadRooms();
             if (ref.read(chatProvider).activeRoomId == _voiceSessionId) {
-              chatNotifier.loadMessages(_voiceSessionId!);
+              await chatNotifier.loadMessages(_voiceSessionId!);
             }
           } catch (_) {}
         } catch (err) {

@@ -102,3 +102,21 @@ class NumeralFormatter {
     return formattedInt;
   }
 }
+
+/// Extension providing easy Persian numeral conversions on [String].
+extension PersianStringExtension on String {
+  /// Converts Latin digits in this string to Persian digits.
+  String toPersianDigits() => NumeralFormatter.toPersianDigits(this);
+}
+
+/// Extension providing easy Persian numeral conversions on [num].
+extension PersianNumExtension on num {
+  /// Converts this number to Persian numerals.
+  String toPersianDigits({bool showCommas = false, int? decimalDigits}) =>
+      NumeralFormatter.format(
+        this,
+        script: NumeralScript.persian,
+        showCommas: showCommas,
+        decimalDigits: decimalDigits,
+      );
+}

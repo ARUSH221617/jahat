@@ -54,7 +54,7 @@ class _LearnOverviewPageState extends ConsumerState<LearnOverviewPage> {
       if (cachedCourses != null && mounted) {
         setState(() {
           _courses = cachedCourses
-              .map((data) => Course.fromJson(data))
+              .map((data) => Course.fromJson(data as Map<String, dynamic>))
               .toList();
           _isLoadingCourses = false;
           _isRefreshingCourses = true;
@@ -70,7 +70,9 @@ class _LearnOverviewPageState extends ConsumerState<LearnOverviewPage> {
       final coursesData = await apiService.refreshCourses();
       if (mounted) {
         setState(() {
-          _courses = coursesData.map((data) => Course.fromJson(data)).toList();
+          _courses = coursesData
+              .map((data) => Course.fromJson(data as Map<String, dynamic>))
+              .toList();
           _isLoadingCourses = false;
           _isRefreshingCourses = false;
           _coursesErrorMessage = null;
@@ -787,7 +789,7 @@ class CourseCard extends StatelessWidget {
                     top: Radius.circular(12),
                   ),
                   child: CachedNetworkImageView(
-                    pathSegments: course.imageUrl!.split("/"),
+                    pathSegments: course.imageUrl!.split('/'),
                     width: double.infinity,
                     height: 100,
                     fit: BoxFit.cover,

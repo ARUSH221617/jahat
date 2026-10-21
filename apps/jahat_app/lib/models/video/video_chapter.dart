@@ -66,16 +66,16 @@ class VideoChapter {
   factory VideoChapter.fromJson(Map<String, dynamic> json) {
     return VideoChapter(
       id: json['id']?.toString() ?? '',
-      title: json['title'] ?? '',
+      title: json['title']?.toString() ?? '',
       startSeconds: (json['startSeconds'] is num)
           ? (json['startSeconds'] as num).toInt()
           : 0,
       endSeconds: (json['endSeconds'] is num)
           ? (json['endSeconds'] as num).toInt()
           : 0,
-      description: json['description'],
-      allowSkip: json['allowSkip'] ?? true,
-      thumbnailUrl: json['thumbnailUrl'] ?? json['thumbnail'],
+      description: json['description']?.toString(),
+      allowSkip: json['allowSkip'] is bool ? json['allowSkip'] as bool : true,
+      thumbnailUrl: (json['thumbnailUrl'] ?? json['thumbnail'])?.toString(),
     );
   }
 

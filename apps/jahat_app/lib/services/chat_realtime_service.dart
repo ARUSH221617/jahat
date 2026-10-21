@@ -37,13 +37,13 @@ class ChatTypingEvent {
       roomId: json['roomId']?.toString() ?? json['room_id']?.toString() ?? '',
       userId: json['userId']?.toString() ?? json['user_id']?.toString() ?? '',
       userName:
-          json['userName'] ??
-          json['user_name'] ??
-          json['senderName'] ??
+          json['userName']?.toString() ??
+          json['user_name']?.toString() ??
+          json['senderName']?.toString() ??
           'کاربر',
       isTyping: (json['isTyping'] ?? json['is_typing'] ?? true) as bool,
       timestamp: json['timestamp'] != null
-          ? (DateTime.tryParse(json['timestamp']) ?? DateTime.now())
+          ? (DateTime.tryParse(json['timestamp'].toString()) ?? DateTime.now())
           : DateTime.now(),
     );
   }
@@ -79,7 +79,7 @@ class ChatDeliveryReceipt {
       roomId: json['roomId']?.toString() ?? json['room_id']?.toString() ?? '',
       status: MessageDeliveryStatus.fromString(json['status']?.toString()),
       timestamp: json['timestamp'] != null
-          ? (DateTime.tryParse(json['timestamp']) ?? DateTime.now())
+          ? (DateTime.tryParse(json['timestamp'].toString()) ?? DateTime.now())
           : DateTime.now(),
     );
   }

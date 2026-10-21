@@ -1,3 +1,5 @@
+import 'dart:async' show unawaited;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:jahat/core/app_notifier.dart';
@@ -140,10 +142,12 @@ class RoadmapNotifier extends AppNotifier<RoadmapState> {
         isLoading: false,
       );
     } catch (e, stack) {
-      AppLogger.reportError(
-        e,
-        stack,
-        '[RoadmapNotifier] Failed to load roadmap from API',
+      unawaited(
+        AppLogger.reportError(
+          e,
+          stack,
+          '[RoadmapNotifier] Failed to load roadmap from API',
+        ),
       );
       // Fall back to local DAO
       try {

@@ -55,18 +55,21 @@ class SyncReport {
 }
 
 class OfflineSyncService {
-  final ApiService _apiService;
+  final ApiService apiService;
   final DatabaseService _dbService;
-  final SyncApi? _syncApi;
+  final SyncApi? syncApi;
+
+  ApiService get _apiService => apiService;
+  SyncApi? get _syncApi => syncApi;
 
   int _lastChatFailures = 0;
   int _lastExamFailures = 0;
   int _lastRemedialFailures = 0;
 
   OfflineSyncService({
-    required this._apiService,
+    required this.apiService,
     DatabaseService? dbService,
-    this._syncApi,
+    this.syncApi,
   }) : _dbService = dbService ?? DatabaseService();
 
   /// Synchronizes pending chat messages with the server.
@@ -145,6 +148,9 @@ class OfflineSyncService {
         final actionId = item['action_id']?.toString() ?? '';
         if (actionId.isEmpty) continue;
         try {
+          final topicId = item['topic_id']?.toString() ?? '';
+          final conceptId = topicId.isNotEmpty ? topicId : actionId;
+          await _apiService.remedial.requestReassessment(conceptId: conceptId);
           syncedActionIds.add(actionId);
           syncedCount++;
         } catch (e) {
@@ -227,32 +233,39 @@ class OfflineSyncService {
       final pendingExams = await _dbService.examDao.getPendingSubmissions();
       final userId =
           (await AuthService.getCurrentUserId())?.toString() ?? 'default';
-      final nodeProgressList = await _dbService.roadmapDao.getUserProgressList(
-        userId,
-      );
+      final nodeProgressList = await _dbService.roadmapDao
+          .getUnsyncedNodeProgressList(userId);
 
-      if (_syncApi != null &&
+      final activeSyncApi = _syncApi;
+      if (activeSyncApi != null &&
           (pendingExams.isNotEmpty || nodeProgressList.isNotEmpty)) {
+        final serializedExams = pendingExams
+            .map(
+              (e) => {
+                'id': e.id,
+                'examId': e.examId,
+                'answers': e.answers,
+                'submissionToken': e.submissionToken,
+                'paperAttachmentUrl': e.paperAttachmentUrl,
+                'timeSpentSeconds': e.timeSpentSeconds,
+                'createdAt': e.createdAt.toIso8601String(),
+              },
+            )
+            .toList();
         final payload = {
-          'examSubmissions': pendingExams
-              .map(
-                (e) => {
-                  'id': e.id,
-                  'examId': e.examId,
-                  'answers': e.answers,
-                  'submissionToken': e.submissionToken,
-                  'paperAttachmentUrl': e.paperAttachmentUrl,
-                  'timeSpentSeconds': e.timeSpentSeconds,
-                  'createdAt': e.createdAt.toIso8601String(),
-                },
-              )
-              .toList(),
+          'pendingExams': serializedExams,
+          'submissions': serializedExams,
+          'examSubmissions': serializedExams,
           'nodeProgress': nodeProgressList.map((p) => p.toJson()).toList(),
         };
-        await _syncApi.syncBatch(payload);
+        await activeSyncApi.syncBatch(payload);
         for (final sub in pendingExams) {
           await _dbService.examDao.markSubmissionSynced(sub.id);
           syncedBatchExams++;
+        }
+        if (nodeProgressList.isNotEmpty) {
+          final syncedNodeIds = nodeProgressList.map((p) => p.nodeId).toList();
+          await _dbService.roadmapDao.markNodeProgressSynced(syncedNodeIds);
         }
       }
     } catch (e) {
@@ -276,7 +289,7 @@ class OfflineSyncService {
         courseId,
       );
       for (final p in progress.nodesProgress) {
-        await _dbService.roadmapDao.saveNodeProgress(p);
+        await _dbService.roadmapDao.saveNodeProgress(p, isSynced: true);
       }
       AppLogger.log.i(
         '[OfflineSyncService] Roadmap cached for course $courseId',

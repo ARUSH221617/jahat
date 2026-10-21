@@ -1,3 +1,5 @@
+import 'dart:async' show unawaited;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:fluttertoast/fluttertoast.dart';
@@ -82,7 +84,7 @@ class AppNotifier {
 
     // Add haptic feedback for important notices
     if (type == NoticeType.error || type == NoticeType.warning) {
-      HapticFeedback.lightImpact();
+      unawaited(HapticFeedback.lightImpact());
     }
 
     fToast.showToast(

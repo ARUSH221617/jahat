@@ -36,6 +36,8 @@ export async function authenticate(request: FastifyRequest, reply: FastifyReply)
       token = authHeader.substring(7);
     } else if (request.cookies && request.cookies.token) {
       token = request.cookies.token;
+    } else if ((request.query as any)?.token || (request.query as any)?.bearer) {
+      token = ((request.query as any)?.token || (request.query as any)?.bearer) as string;
     }
 
     if (!token) {
@@ -67,6 +69,8 @@ export async function optionalAuthenticate(request: FastifyRequest) {
       token = authHeader.substring(7);
     } else if (request.cookies && request.cookies.token) {
       token = request.cookies.token;
+    } else if ((request.query as any)?.token || (request.query as any)?.bearer) {
+      token = ((request.query as any)?.token || (request.query as any)?.bearer) as string;
     }
 
     if (!token) return;

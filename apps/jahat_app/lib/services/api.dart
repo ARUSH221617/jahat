@@ -360,7 +360,7 @@ class ApiService {
       throw ArgumentError('مسیر تصویر خالی است');
     }
 
-    final cipher = XorCipher(Env.get("XOR_CIPHER_KEY"));
+    final cipher = XorCipher(Env.get('XOR_CIPHER_KEY'));
     final isFileExist = await cipher.encryptedImageExists(imagePath);
 
     if (isFileExist) {
@@ -391,7 +391,7 @@ class ApiService {
 
         final Uint8List bytes = Uint8List.fromList(response.data!);
 
-        cipher.saveEncryptedImage(bytes, imagePath);
+        unawaited(cipher.saveEncryptedImage(bytes, imagePath));
 
         return CachedImageResult(bytes: bytes, contentType: contentType);
       }
@@ -439,11 +439,12 @@ class ApiService {
   }
 
   /// Verifies the OTP for the given mobile number.
-  Future<Map<String, dynamic>> verifyOtp(String mobile, int otp) async {
+  Future<Map<String, dynamic>> verifyOtp(String mobile, dynamic otp) async {
+    final parsedCode = otp is int ? otp : (int.tryParse(otp.toString()) ?? otp);
     try {
       final response = await _dio.post(
         endpoints['verify-otp']!,
-        data: {'mobile': mobile, 'code': otp, 'otp': otp},
+        data: {'mobile': mobile, 'code': parsedCode, 'otp': otp},
       );
       final handled = _handleResponse(response);
       final token =
@@ -459,7 +460,7 @@ class ApiService {
   /// Verifies the current authentication token.
   Future<Map<String, dynamic>> verifyToken() async {
     try {
-      final response = await _dio.post(endpoints['verify-token']!);
+      final response = await _dio.get(endpoints['verify-token']!);
       return _handleResponse(response);
     } on DioException catch (e) {
       throw ApiException.fromDioError(e, 'Token verification failed');
@@ -633,9 +634,9 @@ class ApiService {
   Future<void> markAllNotificationsAsRead() async {
     try {
       try {
-        await _dio.post(endpoints['mark-all-notifications-read']!);
+        await _dio.post(endpoints['mark-all-notifications-read']!, data: {});
       } catch (_) {
-        await _dio.put(endpoints['mark-all-notifications-read']!);
+        await _dio.put(endpoints['mark-all-notifications-read']!, data: {});
       }
       await _invalidateCacheEndpoint(endpoints['notifications']!);
     } on DioException catch (e) {
@@ -722,7 +723,7 @@ class ApiService {
     }
 
     try {
-      dynamic response;
+      Response<dynamic> response;
       try {
         response = await _dio.post(
           endpoints['userAvatar']!,
@@ -830,7 +831,7 @@ class ApiService {
   }
 
   /// Fetches an invoice for an order.
-  Future<Response> getInvoice(String orderId) async {
+  Future<Response<dynamic>> getInvoice(String orderId) async {
     try {
       final response = await _dio.get(
         '${endpoints['paymentsInvoice']}$orderId/invoice',
@@ -897,7 +898,9 @@ class ApiService {
   Future<List<dynamic>> getCourses() async {
     try {
       final response = await _dio.get(endpoints['courses']!);
-      return response.data;
+      return (response.data is List)
+          ? response.data as List<dynamic>
+          : <dynamic>[];
     } on DioException catch (e) {
       throw ApiException.fromDioError(e, 'Failed to get courses');
     }
@@ -933,7 +936,9 @@ class ApiService {
           courseId.toString(),
         ),
       );
-      return response.data;
+      return (response.data is List)
+          ? response.data as List<dynamic>
+          : <dynamic>[];
     } on DioException catch (e) {
       throw ApiException.fromDioError(e, 'Failed to get courses');
     }
@@ -992,9 +997,9 @@ class ApiService {
     );
     final userId = await _cacheService.resolveUserId();
     final cacheKey = CacheService.buildCacheKey(
+      endpoint,
       method: 'GET',
       baseUrl: baseUrl,
-      endpoint: endpoint,
       userId: userId,
     );
 
@@ -1555,7 +1560,7 @@ class ApiService {
     });
 
     try {
-      dynamic response;
+      Response<dynamic> response;
       try {
         response = await _dio.post(
           endpoints['aiAudioTranscribe']!,
@@ -1645,7 +1650,7 @@ class ApiService {
         );
       }
 
-      final ResponseBody responseBody = rawResponse.data;
+      final ResponseBody responseBody = rawResponse.data as ResponseBody;
       final Stream<Uint8List> stream = responseBody.stream;
 
       // Buffer to handle split chunks
@@ -1716,23 +1721,29 @@ class ApiService {
     if (eventType != null && jsonData != null) {
       try {
         final parsedData = jsonDecode(jsonData);
+        final Map<String, dynamic> parsedMap =
+            parsedData is Map<String, dynamic>
+            ? parsedData
+            : (parsedData is Map
+                  ? Map<String, dynamic>.from(parsedData)
+                  : <String, dynamic>{'value': parsedData});
 
         switch (eventType) {
           case 'token':
           case 'chunk':
-            yield AgentEvent(type: AgentEventType.chunk, data: parsedData);
+            yield AgentEvent(type: AgentEventType.chunk, data: parsedMap);
             break;
           case 'tool_call':
-            yield AgentEvent(type: AgentEventType.toolCall, data: parsedData);
+            yield AgentEvent(type: AgentEventType.toolCall, data: parsedMap);
             break;
           case 'tool_result':
-            yield AgentEvent(type: AgentEventType.toolResult, data: parsedData);
+            yield AgentEvent(type: AgentEventType.toolResult, data: parsedMap);
             break;
           case 'done':
-            yield AgentEvent(type: AgentEventType.done, data: parsedData);
+            yield AgentEvent(type: AgentEventType.done, data: parsedMap);
             break;
           case 'error':
-            yield AgentEvent(type: AgentEventType.error, data: parsedData);
+            yield AgentEvent(type: AgentEventType.error, data: parsedMap);
             break;
           default:
             // Ignore unknown events
@@ -1795,9 +1806,9 @@ class ApiService {
 
     final userId = await AuthService.getCurrentUserId();
     final cacheKey = CacheService.buildCacheKey(
+      endpoint,
       method: 'GET',
       baseUrl: baseUrl,
-      endpoint: endpoint,
       query: query,
       userId: userId,
     );
@@ -1832,9 +1843,9 @@ class ApiService {
   Future<List<dynamic>?> _getCachedListForEndpoint(String endpoint) async {
     final userId = await AuthService.getCurrentUserId();
     final cacheKey = CacheService.buildCacheKey(
+      endpoint,
       method: 'GET',
       baseUrl: baseUrl,
-      endpoint: endpoint,
       userId: userId,
     );
 
@@ -1858,9 +1869,9 @@ class ApiService {
 
     final userId = await AuthService.getCurrentUserId();
     final cacheKey = CacheService.buildCacheKey(
+      endpoint,
       method: 'GET',
       baseUrl: baseUrl,
-      endpoint: endpoint,
       userId: userId,
     );
     await _cacheService.upsertJson(
@@ -2056,10 +2067,10 @@ class ApiService {
 
   /// Handles the API response and returns the data.
   /// Throws an [ApiException] for unsuccessful responses (status code not 200/201).
-  dynamic _handleResponseDynamic(Response response) {
+  dynamic _handleResponseDynamic(Response<dynamic> response) {
     if (response.statusCode == 200 || response.statusCode == 201) {
       if (response.data is String) {
-        return jsonDecode(response.data);
+        return jsonDecode(response.data as String);
       }
       return response.data;
     } else {
@@ -2073,12 +2084,12 @@ class ApiService {
 
   /// Handles the API response and returns the data.
   /// Throws an [ApiException] for unsuccessful responses (status code not 200/201).
-  Map<String, dynamic> _handleResponse(Response response) {
+  Map<String, dynamic> _handleResponse(Response<dynamic> response) {
     if (response.statusCode == 200 || response.statusCode == 201) {
       if (response.data is String) {
-        return jsonDecode(response.data);
+        return jsonDecode(response.data as String) as Map<String, dynamic>;
       }
-      return response.data;
+      return response.data as Map<String, dynamic>;
     } else {
       throw ApiException(
         'API request failed with status code: ${response.statusCode}',
@@ -2159,7 +2170,7 @@ class ApiException implements Exception {
   /// Extracts error message from the response body, if available.
   static String? _getErrorMessageFromResponse(dynamic responseBody) {
     if (responseBody is Map && responseBody.containsKey('message')) {
-      return responseBody['message'];
+      return responseBody['message']?.toString();
     }
     return null;
   }

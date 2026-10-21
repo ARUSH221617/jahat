@@ -4,27 +4,17 @@
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
-    <!-- NOTE: the example app requests USE_EXACT_ALARM to make it easier to run the app.
-        Developers will need to check if their own app needs to use SCHEDULE_EXACT_ALARM instead -->
-    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
-    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
-    <!-- NOTE: Special use was selected as it's the closest match for this example app.
-        apps should specify the appropriate permission for their use cases. -->
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
-    <!-- NOTE: This permission isn't needed by the local notification plugin. It is only being
-        requested because the example app will download remote content to demonstrate some scenarios-->
     <uses-permission android:name="android.permission.INTERNET"/>
-    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY"/>
     <uses-permission android:name="android.permission.READ_CONTACTS"/>
     <application
         android:label="@string/app_name"
         android:name="${applicationName}"
         android:icon="@mipmap/jahat_icon"
-        android:usesCleartextTraffic="true">
+        android:networkSecurityConfig="@xml/network_security_config">
         <activity android:name=".MainActivity" android:label="@string/app_name" android:exported="true" android:launchMode="singleTop" android:taskAffinity="" android:theme="@style/LaunchTheme" android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode" android:hardwareAccelerated="true" android:windowSoftInputMode="adjustResize">
             <!-- Specifies an Android theme to apply to this Activity as soon as
                  the Android process has started. This theme is visible to the user
@@ -49,7 +39,8 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <!-- Accepts HTTPS links -->
-                <data android:scheme="https" android:host="amanehlc.ir" android:pathPrefix="/" />
+                <data android:scheme="https" android:host="jahat.ir" android:pathPrefix="/" />
+                <data android:scheme="https" android:host="jahat.academy" android:pathPrefix="/" />
             </intent-filter>
         </activity>
         <!-- Don't delete the meta-data below.
@@ -66,15 +57,6 @@
             </intent-filter>
         </receiver>
 
-        <!-- This is Config for AppWrite -->
-        <activity android:exported="true" android:name="com.linusu.flutter_web_auth_2.CallbackActivity" >
-            <intent-filter android:label="flutter_web_auth_2">
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="appwrite-callback-69395e640005627da42b" />
-            </intent-filter>
-        </activity>
         <!-- Flutter Foreground Task for background wake word listening -->
         <service
             android:name="com.pravera.flutter_foreground_task.service.ForegroundService"

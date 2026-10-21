@@ -13,7 +13,7 @@ class GamificationDao {
   static const String petTable = 'pet_state';
   static const String skillTreeTable = 'skill_tree_state';
 
-  static Future<void> createTables(Database db) async {
+  static Future<void> createTables(DatabaseExecutor db) async {
     await db.execute('''
       CREATE TABLE IF NOT EXISTS $gamificationTable (
         user_id TEXT PRIMARY KEY,

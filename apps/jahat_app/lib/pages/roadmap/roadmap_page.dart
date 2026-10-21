@@ -1,13 +1,11 @@
 import 'dart:math' as math;
 import 'dart:ui' show PointerDeviceKind;
 
-import 'package:curved_navigation_bar/curved_navigation_bar.dart';
+import 'package:jahat/widgets/template.dart';
 import 'package:flutter/gestures.dart' show PointerScrollEvent;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:jahat/config/navigation/navigation_items.dart';
 import 'package:jahat/config/theme/app_colors.dart';
 import 'package:jahat/config/theme/app_dimensions.dart';
 import 'package:jahat/config/theme/jahat_mood.dart';
@@ -60,19 +58,12 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
 
   List<Map<String, dynamic>> _availableCourses = [];
 
-  // Single shared animation controller for all pulsing nodes per screen budget (§10.1)
-  late AnimationController _sharedAnimController;
   late AnimationController _biomeTransitionController;
 
   @override
   void initState() {
     super.initState();
     _currentCourseId = widget.courseId ?? _defaultCourseId;
-    _sharedAnimController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1200),
-    )..repeat(reverse: true);
-
     _biomeTransitionController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 400),
@@ -99,21 +90,24 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
       if (!mounted) return;
 
       final parsed = rawCourses
-          .whereType<Map>()
+          .whereType<Map<dynamic, dynamic>>()
           .map((c) {
             final id = c['id']?.toString() ?? '';
             final title =
-                c['product']?['title']?.toString() ??
+                (c['product'] as Map?)?['title']?.toString() ??
                 c['title']?.toString() ??
                 'دوره آموزشی';
             final rawChapters =
-                (c['chapters'] as List?)?.whereType<Map>().map((ch) {
-                  return {
-                    'id': ch['id']?.toString() ?? '',
-                    'title': ch['title']?.toString() ?? 'فصل',
-                    'order': (ch['order'] as num?)?.toInt() ?? 0,
-                  };
-                }).toList() ??
+                (c['chapters'] as List?)
+                    ?.whereType<Map<dynamic, dynamic>>()
+                    .map((ch) {
+                      return {
+                        'id': ch['id']?.toString() ?? '',
+                        'title': ch['title']?.toString() ?? 'فصل',
+                        'order': (ch['order'] as num?)?.toInt() ?? 0,
+                      };
+                    })
+                    .toList() ??
                 <Map<String, dynamic>>[];
             return {'id': id, 'title': title, 'chapters': rawChapters};
           })
@@ -169,7 +163,6 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
   @override
   void dispose() {
     _scrollController.removeListener(_onScroll);
-    _sharedAnimController.dispose();
     _biomeTransitionController.dispose();
     _scrollController.dispose();
     super.dispose();
@@ -299,59 +292,17 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
         moodTheme?.surface ??
         (isDark ? JahatColors.backgroundDark : JahatColors.background);
 
-    return Scaffold(
+    return Template(
+      pageTitle: 'نقشه راه',
+      showAppBar: false,
       backgroundColor: bgColor,
-      extendBody: true,
-      bottomNavigationBar: _buildBottomNav(context),
-      body: Stack(
+      child: Stack(
         children: [
           _buildBody(context, roadmapState, isDark),
 
           // Cat companion pet (mini teacher & friend)
           RoadmapPetAgent(courseId: _currentCourseId, bottom: 84),
         ],
-      ),
-    );
-  }
-
-  Widget _buildBottomNav(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    final navItems = bottomNavigationItems.map((item) {
-      return Container(
-        padding: const EdgeInsets.all(8),
-        child: Icon(item.icon, color: Colors.white, size: 24),
-      );
-    }).toList();
-
-    return Container(
-      decoration: BoxDecoration(
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.1),
-            blurRadius: 20,
-            offset: const Offset(0, -5),
-          ),
-        ],
-      ),
-      child: CurvedNavigationBar(
-        items: navItems,
-        index: 1, // /roadmap is index 1
-        onTap: (index) {
-          HapticFeedback.lightImpact();
-          if (index >= 0 &&
-              index < bottomNavigationItems.length &&
-              index != 1) {
-            final targetRoute = bottomNavigationItems[index].routePath;
-            context.go(targetRoute);
-          }
-        },
-        color: isDark ? Colors.grey[850]! : const Color(0xFF0A1034),
-        backgroundColor: Colors.transparent,
-        buttonBackgroundColor: const Color(0xFF4361EE),
-        height: 65.0,
-        animationCurve: Curves.easeInOutCubic,
-        animationDuration: const Duration(milliseconds: 350),
       ),
     );
   }
@@ -506,37 +457,35 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
                           children: [
                             // Canvas Path and Terrain Layer (§3, §5 & §6)
                             Positioned.fill(
-                              child: AnimatedBuilder(
-                                animation: Listenable.merge([
-                                  _sharedAnimController,
-                                  _biomeTransitionController,
-                                ]),
-                                builder: (context, _) {
-                                  final currentBiome = Biome.fromIndex(
-                                    _activeBiomeIndex,
-                                  );
-                                  final previousBiome =
-                                      _previousBiomeIndex != null
-                                      ? Biome.fromIndex(_previousBiomeIndex!)
-                                      : null;
+                              child: RepaintBoundary(
+                                child: AnimatedBuilder(
+                                  animation: _biomeTransitionController,
+                                  builder: (context, _) {
+                                    final currentBiome = Biome.fromIndex(
+                                      _activeBiomeIndex,
+                                    );
+                                    final previousBiome =
+                                        _previousBiomeIndex != null
+                                        ? Biome.fromIndex(_previousBiomeIndex!)
+                                        : null;
 
-                                  return WorldMapCanvas(
-                                    nodePositions: positions,
-                                    nodeStatuses: statuses,
-                                    biome: currentBiome,
-                                    previousBiome: previousBiome,
-                                    transitionProgress:
-                                        _biomeTransitionController.value,
-                                    scrollOffset: _scrollController.hasClients
-                                        ? _scrollController.offset
-                                        : 0.0,
-                                    bgOffset: widget.bgOffset,
-                                    isDark: isDark,
-                                    isRtl: isRtl,
-                                    moodTheme: moodTheme,
-                                    pulseValue: _sharedAnimController.value,
-                                  );
-                                },
+                                    return WorldMapCanvas(
+                                      nodePositions: positions,
+                                      nodeStatuses: statuses,
+                                      biome: currentBiome,
+                                      previousBiome: previousBiome,
+                                      transitionProgress:
+                                          _biomeTransitionController.value,
+                                      scrollOffset: _scrollController.hasClients
+                                          ? _scrollController.offset
+                                          : 0.0,
+                                      bgOffset: widget.bgOffset,
+                                      isDark: isDark,
+                                      isRtl: isRtl,
+                                      moodTheme: moodTheme,
+                                    );
+                                  },
+                                ),
                               ),
                             ),
 

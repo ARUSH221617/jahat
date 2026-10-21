@@ -384,7 +384,12 @@ class ReassessmentQuizQuestion {
     final rawOpts = json['options'];
     List<String> opts = [];
     if (rawOpts is List) {
-      opts = rawOpts.map((e) => e.toString()).toList();
+      opts = rawOpts.map((e) {
+        if (e is Map) {
+          return e['text']?.toString() ?? e['id']?.toString() ?? e.toString();
+        }
+        return e.toString();
+      }).toList();
     }
     return ReassessmentQuizQuestion(
       id: json['id']?.toString() ?? '',
@@ -813,9 +818,13 @@ class ExamDiagnosticReport {
       submissionId: submissionId,
       overallScore: (json['overallScore'] is num)
           ? (json['overallScore'] as num).toDouble()
+          : (json['overallMasteryScore'] is num)
+          ? (json['overallMasteryScore'] as num).toDouble()
+          : (json['score'] is num)
+          ? (json['score'] as num).toDouble()
           : 0.0,
       grade: json['grade']?.toString() ?? 'C',
-      summary: json['summary'] ?? '',
+      summary: json['summary']?.toString() ?? '',
       strengths: rawStrengths,
       weaknesses: rawWeaknesses,
       recommendations: recs,

@@ -18,9 +18,9 @@ class Instructor {
       return Instructor(name: json);
     } else if (json is Map<String, dynamic>) {
       return Instructor(
-        name: json['name'] ?? '',
-        avatarUrl: json['avatar_url'],
-        title: json['title'],
+        name: json['name']?.toString() ?? '',
+        avatarUrl: json['avatar_url']?.toString(),
+        title: json['title']?.toString(),
       );
     }
     return const Instructor(name: 'Unknown');

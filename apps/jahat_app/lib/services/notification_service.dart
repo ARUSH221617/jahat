@@ -23,6 +23,9 @@ class NotificationService {
   final FlutterLocalNotificationsPlugin _notifications =
       flutterLocalNotificationsPlugin;
 
+  /// Optional callback invoked when a notification is tapped by the user.
+  void Function(String? payload)? onNotificationTapped;
+
   /// Initializes the notification service.
   Future<void> initialize() async {
     // Initialize timezone
@@ -34,9 +37,9 @@ class NotificationService {
         AndroidInitializationSettings('ic_launcher');
 
     const windowsSettings = WindowsInitializationSettings(
-      appName: "ALC",
-      appUserModelId: "ir.arush.alc",
-      guid: "061f1ed3-c0fb-4183-80df-0b8b31bbd143",
+      appName: 'ALC',
+      appUserModelId: 'ir.arush.alc',
+      guid: '061f1ed3-c0fb-4183-80df-0b8b31bbd143',
     );
 
     // iOS settings
@@ -59,6 +62,7 @@ class NotificationService {
       onDidReceiveNotificationResponse: (NotificationResponse response) {
         // Handle notification tap
         AppLogger.log.i('Notification tapped: ${response.payload}');
+        onNotificationTapped?.call(response.payload);
       },
     );
 

@@ -15,11 +15,11 @@ class ChatApi {
       ApiEndpoints.chatRooms,
       queryParameters: {'limit': limit, 'offset': offset},
     );
-    List items = [];
+    List<dynamic> items = [];
     if (response is Map && response['rooms'] is List) {
-      items = response['rooms'];
+      items = response['rooms'] as List<dynamic>;
     } else if (response is Map && response['data'] is List) {
-      items = response['data'];
+      items = response['data'] as List<dynamic>;
     } else if (response is List) {
       items = response;
     }
@@ -87,11 +87,11 @@ class ChatApi {
       ApiEndpoints.chatContactsSync,
       data: {'contacts': contacts},
     );
-    List items = [];
+    List<dynamic> items = [];
     if (response is Map && response['contacts'] is List) {
-      items = response['contacts'];
+      items = response['contacts'] as List<dynamic>;
     } else if (response is Map && response['data'] is List) {
-      items = response['data'];
+      items = response['data'] as List<dynamic>;
     } else if (response is List) {
       items = response;
     }
@@ -107,11 +107,11 @@ class ChatApi {
   /// Retrieves the user's saved registered contacts from the server.
   Future<List<ChatContact>> getContacts() async {
     final response = await _client.get(ApiEndpoints.chatContacts);
-    List items = [];
+    List<dynamic> items = [];
     if (response is Map && response['contacts'] is List) {
-      items = response['contacts'];
+      items = response['contacts'] as List<dynamic>;
     } else if (response is Map && response['data'] is List) {
-      items = response['data'];
+      items = response['data'] as List<dynamic>;
     } else if (response is List) {
       items = response;
     }
@@ -141,11 +141,11 @@ class ChatApi {
       ApiEndpoints.chatRoomMessages(roomId),
       queryParameters: {'limit': limit, 'before': ?before},
     );
-    List items = [];
+    List<dynamic> items = [];
     if (response is Map && response['messages'] is List) {
-      items = response['messages'];
+      items = response['messages'] as List<dynamic>;
     } else if (response is Map && response['data'] is List) {
-      items = response['data'];
+      items = response['data'] as List<dynamic>;
     } else if (response is List) {
       items = response;
     }
@@ -198,9 +198,9 @@ class ChatApi {
     final msgMap = data['message'] is Map<String, dynamic>
         ? data['message'] as Map<String, dynamic>
         : (data['message'] is Map
-              ? Map<String, dynamic>.from(data['message'])
+              ? Map<String, dynamic>.from(data['message'] as Map)
               : (data['data'] is Map
-                    ? Map<String, dynamic>.from(data['data'])
+                    ? Map<String, dynamic>.from(data['data'] as Map)
                     : data));
     return ChatMessage.fromJson(msgMap);
   }
