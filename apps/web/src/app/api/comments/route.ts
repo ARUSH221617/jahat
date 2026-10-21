@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { auth } from "@/lib/auth";
 import { getBatchCommentVoteStats } from "@/lib/comment-vote";
 
-export const LEARNING_COMMENT_TYPES = [
+const LEARNING_COMMENT_TYPES = [
   "learning",
   "student",
   "course_learning",
@@ -13,7 +13,7 @@ export const LEARNING_COMMENT_TYPES = [
   "lesson_interactive",
 ];
 
-export function isLearningCommentType(type: string | null | undefined): boolean {
+function isLearningCommentType(type: string | null | undefined): boolean {
   if (!type) return false;
   return LEARNING_COMMENT_TYPES.includes(type.toLowerCase());
 }
@@ -25,7 +25,7 @@ export function isLearningCommentType(type: string | null | undefined): boolean 
  * 2. User is the instructor of the course
  * 3. User has purchased the course (Order with status "SUCCESS" containing the course or bundle)
  */
-export async function verifyCoursePurchase(
+async function verifyCoursePurchase(
   userId: string,
   connectId: string
 ): Promise<boolean> {
