@@ -65,7 +65,13 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="fa" dir="rtl" className={iransans.variable} suppressHydrationWarning>
+    <html
+      lang="fa"
+      dir="rtl"
+      className={iransans.variable}
+      data-scroll-behavior="smooth"
+      suppressHydrationWarning
+    >
       <body className="antialiased bg-background text-foreground min-h-screen flex flex-col font-sans">
         <SessionProvider>
           <LayoutProvider>

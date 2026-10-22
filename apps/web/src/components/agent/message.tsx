@@ -47,9 +47,15 @@ const PurePreviewMessage = ({
 }) => {
   const [mode, setMode] = useState<"view" | "edit">("view");
 
-  const attachmentsFromMessage = message.parts.filter(
-    (part) => part.type === "file"
-  );
+  const attachmentsFromMessage = [
+    ...(message.parts?.filter((part) => part.type === "file") ?? []),
+    ...((message as any).attachments?.filter((att: any) => att?.url)?.map((att: any) => ({
+      type: "file",
+      url: att.url,
+      filename: att.name || "attachment",
+      mediaType: att.type === "VOICE" ? "audio/m4a" : "application/octet-stream",
+    })) ?? []),
+  ];
 
   useDataStream();
 
@@ -72,17 +78,17 @@ const PurePreviewMessage = ({
         )}
 
         <div
-          className={cn("flex flex-col", {
+          className={cn("min-w-0 flex flex-col", {
             "gap-2 md:gap-4": message.parts?.some(
-              (p) => p.type === "text" && p.text?.trim()
+              (p: any) => (p.type === "text" || !p.type) && (p.text || p.content)?.trim()
             ),
             "w-full":
               (message.role === "assistant" &&
                 message.parts?.some(
-                  (p) => p.type === "text" && p.text?.trim()
+                  (p: any) => (p.type === "text" || !p.type) && (p.text || p.content)?.trim()
                 )) ||
               mode === "edit",
-            "max-w-[calc(100%-2.5rem)] sm:max-w-[min(fit-content,80%)]":
+            "max-w-[calc(100%-2.5rem)] sm:max-w-[80%]":
               message.role === "user" && mode !== "edit",
           })}
         >
@@ -118,7 +124,8 @@ const PurePreviewMessage = ({
               );
             }
 
-            if (type === "text") {
+            if (type === "text" || (!type && ("text" in part || "content" in part))) {
+              const textContent = ((part as any).text ?? (part as any).content ?? "") as string;
               if (mode === "view") {
                 return (
                   <div key={key}>
@@ -136,7 +143,7 @@ const PurePreviewMessage = ({
                           : undefined
                       }
                     >
-                      <Response>{sanitizeText(part.text)}</Response>
+                      <Response>{sanitizeText(textContent)}</Response>
                     </MessageContent>
                   </div>
                 );
@@ -148,7 +155,7 @@ const PurePreviewMessage = ({
                     className="flex w-full flex-row items-start gap-3"
                     key={key}
                   >
-                    <div className="size-8" />
+                    {message.role === "assistant" && <div className="size-8" />}
                     <div className="min-w-0 flex-1">
                       <MessageEditor
                         key={message.id}
@@ -312,7 +319,7 @@ const PurePreviewMessage = ({
             return null;
           })}
 
-          {!isReadonly && (
+          {!isReadonly && mode !== "edit" && (
             <MessageActions
               chatId={chatId}
               isLoading={isLoading}
