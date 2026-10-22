@@ -16,16 +16,24 @@
     "db:seed": "pnpm --filter @jahat/core-api db:seed",
     "db:studio": "pnpm --filter @jahat/core-api db:studio",
     "web:dev": "pnpm --filter @jahat/web dev",
+    "web:debug": "pnpm --filter @jahat/web dev:debug",
     "web:build": "pnpm --filter @jahat/web build",
     "transcoder:dev": "pnpm --filter @jahat/transcoder-worker dev",
+    "transcoder:debug": "pnpm --filter @jahat/transcoder-worker dev:debug",
     "transcoder:build": "pnpm --filter @jahat/transcoder-worker build",
     "app:dev": "pnpm --filter @jahat/app dev",
     "app:build": "pnpm --filter @jahat/app build",
     "adb:reverse": "adb reverse tcp:3000 tcp:3000 && adb reverse tcp:3001 tcp:3001 && adb reverse tcp:3002 tcp:3002 && adb reverse tcp:9000 tcp:9000",
     "api:dev": "pnpm --filter @jahat/core-api dev",
+    "api:debug": "pnpm --filter @jahat/core-api dev:debug",
     "api:build": "pnpm --filter @jahat/core-api build",
     "ai:dev": "pnpm --filter @jahat/ai-service dev",
-    "ai:build": "pnpm --filter @jahat/ai-service build"
+    "ai:debug": "pnpm --filter @jahat/ai-service dev:debug",
+    "ai:build": "pnpm --filter @jahat/ai-service build",
+    "infra:up": "docker compose up -d postgres redis minio",
+    "infra:down": "docker compose down",
+    "infra:logs": "docker compose logs -f postgres redis minio",
+    "runner": "powershell -ExecutionPolicy Bypass -File ./scripts/dev.ps1"
   },
   "devDependencies": {
     "turbo": "^2.10.12"

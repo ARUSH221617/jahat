@@ -8,6 +8,7 @@
   "scripts": {
     "postinstall": "prisma generate",
     "dev": "cross-env NODE_ENV=development next dev -p 3000",
+    "dev:debug": "cross-env NODE_ENV=development NODE_OPTIONS=--inspect=0.0.0.0:9228 next dev -p 3000",
     "build": "prisma generate && cross-env NODE_ENV=production next build --webpack && node -e \"const fs=require('fs'); if(fs.existsSync('.next/standalone')) { fs.cpSync('.next/static', '.next/standalone/.next/static', {recursive:true,force:true}); fs.cpSync('public', '.next/standalone/public', {recursive:true,force:true}); }\"",
     "start": "cross-env NODE_ENV=production node .next/standalone/server.js",
     "lint": "next lint",

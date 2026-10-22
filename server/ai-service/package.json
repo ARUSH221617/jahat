@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/main.ts",
+    "dev:debug": "tsx watch --inspect=0.0.0.0:9230 src/main.ts",
     "build": "tsc",
     "start": "node dist/main.js"
   },

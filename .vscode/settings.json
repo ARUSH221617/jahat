@@ -1,4 +1,15 @@
 {
-    "WillLuke.nextjs.addTypesOnSave": true,
-    "WillLuke.nextjs.hasPrompted": true
+  "WillLuke.nextjs.addTypesOnSave": true,
+  "WillLuke.nextjs.hasPrompted": true,
+  "debug.javascript.autoAttachFilter": "smart",
+  "terminal.integrated.defaultProfile.windows": "PowerShell",
+  "terminal.integrated.profiles.windows": {
+    "PowerShell": {
+      "source": "PowerShell",
+      "icon": "terminal-powershell",
+      "args": ["-NoExit", "-ExecutionPolicy", "Bypass"]
+    }
+  },
+  "dart.flutterHotReloadOnSave": "always",
+  "dart.openDevTools": "flutter"
 }
