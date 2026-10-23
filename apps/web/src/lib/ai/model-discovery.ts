@@ -214,14 +214,34 @@ function toWebModelOptions(
   });
 }
 
+interface CachedProviderModels {
+  timestamp: number;
+  data: ModelOption[];
+}
+
+const MODEL_CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutes cache
+const providerModelCache = new Map<string, CachedProviderModels>();
+
+export function clearProviderModelCache(name?: string) {
+  if (name) {
+    for (const key of providerModelCache.keys()) {
+      if (key.startsWith(`${name.toLowerCase()}:`)) {
+        providerModelCache.delete(key);
+      }
+    }
+  } else {
+    providerModelCache.clear();
+  }
+}
+
 async function fetchCatalog(
   url: string,
   headers: Record<string, string>
 ): Promise<unknown> {
   const response = await fetch(url, {
     headers,
-    cache: "no-store",
-    signal: AbortSignal.timeout(10_000),
+    next: { revalidate: 600 },
+    signal: AbortSignal.timeout(8_000),
   });
 
   if (!response.ok) {
@@ -231,11 +251,20 @@ async function fetchCatalog(
   return response.json();
 }
 
-export async function fetchProviderModels({
-  name,
-  baseUrl,
-  apiKey,
-}: ProviderModelConfig): Promise<ModelOption[]> {
+export async function fetchProviderModels(
+  config: ProviderModelConfig,
+  options?: { forceRefresh?: boolean }
+): Promise<ModelOption[]> {
+  const { name, baseUrl, apiKey } = config;
+  const cacheKey = `${name.toLowerCase()}:${baseUrl || ""}:${apiKey ? apiKey.slice(-6) : ""}`;
+
+  if (!options?.forceRefresh) {
+    const cached = providerModelCache.get(cacheKey);
+    if (cached && Date.now() - cached.timestamp < MODEL_CACHE_TTL_MS) {
+      return cached.data;
+    }
+  }
+
   const endpoints = getProviderModelEndpoints(name, baseUrl);
   if (!endpoints.text) return [];
 
@@ -273,7 +302,14 @@ export async function fetchProviderModels({
     models.set(model.value, model);
   }
 
-  return Array.from(models.values()).sort((a, b) =>
+  const result = Array.from(models.values()).sort((a, b) =>
     a.label.localeCompare(b.label)
   );
+
+  providerModelCache.set(cacheKey, {
+    timestamp: Date.now(),
+    data: result,
+  });
+
+  return result;
 }

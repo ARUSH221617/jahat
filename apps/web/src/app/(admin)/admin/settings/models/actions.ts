@@ -3,6 +3,7 @@
 import { db } from "@/lib/db";
 import { auth } from "@/lib/auth";
 import {
+  clearProviderModelCache,
   fetchProviderModels,
   getProviderModelEndpoints,
   type ModelOption,
@@ -59,6 +60,7 @@ export async function saveProviderConfig(data: {
         },
       });
     }
+    clearProviderModelCache();
     revalidatePath('/admin/settings/models');
     return { success: true };
   } catch (error: any) {
@@ -71,6 +73,7 @@ export async function removeProvider(id: string) {
     await requireAdmin();
 
     await db.aIProvider.delete({ where: { id } });
+    clearProviderModelCache();
     revalidatePath('/admin/settings/models');
     return { success: true };
   } catch (error: any) {

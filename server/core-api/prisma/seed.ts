@@ -1516,27 +1516,25 @@ async function main() {
       {
         chatId: chatSupport.id,
         role: 'user',
-        parts: [{ text: 'سلام وقتتون بخیر، من سوالی درباره مبحث توابع منطقی در اکسل داشتم.' }],
+        parts: [{ type: 'text', text: 'سلام وقتتون بخیر، من سوالی درباره مبحث توابع منطقی در اکسل داشتم.' }],
         createdAt: new Date(Date.now() - 60 * 60 * 1000),
       },
       {
         chatId: chatSupport.id,
         role: 'assistant',
-        parts: [{ text: 'سلام آروش عزیز! وقت شما هم بخیر. بفرمایید در کدام قسمت از توابع شرطی نیاز به راهنمایی داری؟' }],
+        parts: [{ type: 'text', text: 'سلام آروش عزیز! وقت شما هم بخیر. بفرمایید در کدام قسمت از توابع شرطی نیاز به راهنمایی داری؟' }],
         createdAt: new Date(Date.now() - 50 * 60 * 1000),
       },
       {
         chatId: chatSupport.id,
         role: 'user',
-        parts: [{ text: 'در ترکیب تابع IF با AND برای صدور کارنامه، فرمول مدام ارور خطای ساختار می‌دهد.' }],
+        parts: [{ type: 'text', text: 'در ترکیب تابع IF با AND برای صدور کارنامه، فرمول مدام ارور خطای ساختار می‌دهد.' }],
         createdAt: new Date(Date.now() - 40 * 60 * 1000),
       },
       {
         chatId: chatSupport.id,
         role: 'assistant',
-        parts: [
-          {
-            text: 'دقت داشته باش که در اکسل آرگومان‌های شرطی تابع AND داخل پرانتز قرار می‌گیرند، مثلا: \n`=IF(AND(A1>=10, B1>=10), "قبول", "مردود")`\nهمچنین مطمئن شو که از ویرگول یا سمیکالن مطابق تنظیمات ویندوزت استفاده می‌کنی.',
+        parts: [{ type: 'text', text: 'دقت داشته باش که در اکسل آرگومان‌های شرطی تابع AND داخل پرانتز قرار می‌گیرند، مثلا: \n`=IF(AND(A1>=10, B1>=10), "قبول", "مردود")`\nهمچنین مطمئن شو که از ویرگول یا سمیکالن مطابق تنظیمات ویندوزت استفاده می‌کنی.',
           },
         ],
         createdAt: new Date(Date.now() - 30 * 60 * 1000),
@@ -1544,7 +1542,7 @@ async function main() {
       {
         chatId: chatSupport.id,
         role: 'user',
-        parts: [{ text: 'بسیار عالی و دقیق بود، مشکلم کاملا حل شد. ممنون از پشتیبانی سریعتون!' }],
+        parts: [{ type: 'text', text: 'بسیار عالی و دقیق بود، مشکلم کاملا حل شد. ممنون از پشتیبانی سریعتون!' }],
         createdAt: new Date(Date.now() - 15 * 60 * 1000),
       },
     ],
@@ -1569,15 +1567,13 @@ async function main() {
       {
         chatId: chatAi.id,
         role: 'user',
-        parts: [{ text: 'مفهوم Flexbox در CSS رو به زبان خیلی ساده و خلاصه توضیح بده.' }],
+        parts: [{ type: 'text', text: 'مفهوم Flexbox در CSS رو به زبان خیلی ساده و خلاصه توضیح بده.' }],
         createdAt: new Date(Date.now() - 120 * 60 * 1000),
       },
       {
         chatId: chatAi.id,
         role: 'assistant',
-        parts: [
-          {
-            text: 'فلکس‌باکس (Flexbox) یک مدل چیدمان یک‌بعدی در CSS است که به شما کمک می‌کند عناصر را به آسانی در یک سطر یا ستون بچینید، فواصل میان آنها را تراز کنید و صفحات وب واکنش‌گرا و سازگار با گوشی‌های موبایل بسازید.\nدستور فعال‌سازی: `display: flex;`',
+        parts: [{ type: 'text', text: 'فلکس‌باکس (Flexbox) یک مدل چیدمان یک‌بعدی در CSS است که به شما کمک می‌کند عناصر را به آسانی در یک سطر یا ستون بچینید، فواصل میان آنها را تراز کنید و صفحات وب واکنش‌گرا و سازگار با گوشی‌های موبایل بسازید.\nدستور فعال‌سازی: `display: flex;`',
           },
         ],
         createdAt: new Date(Date.now() - 118 * 60 * 1000),
@@ -1585,15 +1581,13 @@ async function main() {
       {
         chatId: chatAi.id,
         role: 'user',
-        parts: [{ text: 'فرقش با Grid چیه؟' }],
+        parts: [{ type: 'text', text: 'فرقش با Grid چیه؟' }],
         createdAt: new Date(Date.now() - 110 * 60 * 1000),
       },
       {
         chatId: chatAi.id,
         role: 'assistant',
-        parts: [
-          {
-            text: 'تفاوت اصلی در ابعاد است: فلکس‌باکس یک‌بعدی (سطر یا ستون) کار می‌کند و برای منوها و کارت‌ها عالی است. اما CSS Grid دو‌بعدی است و امکان چیدمان همزمان سطر و ستون مثل یک جدول کامل صفحه را به شما می‌دهد.',
+        parts: [{ type: 'text', text: 'تفاوت اصلی در ابعاد است: فلکس‌باکس یک‌بعدی (سطر یا ستون) کار می‌کند و برای منوها و کارت‌ها عالی است. اما CSS Grid دو‌بعدی است و امکان چیدمان همزمان سطر و ستون مثل یک جدول کامل صفحه را به شما می‌دهد.',
           },
         ],
         createdAt: new Date(Date.now() - 108 * 60 * 1000),
@@ -1622,7 +1616,7 @@ async function main() {
       {
         chatId: chatPetUser.id,
         role: 'user',
-        parts: [{ text: 'سلام جهت‌یار! امروز چه مبحثی رو باید در نقشه راه تمرین کنم؟' }],
+        parts: [{ type: 'text', text: 'سلام جهت‌یار! امروز چه مبحثی رو باید در نقشه راه تمرین کنم؟' }],
         attachments: [
           {
             url: '/api/v1/audio/sample_voice_01.m4a',
@@ -1638,9 +1632,7 @@ async function main() {
       {
         chatId: chatPetUser.id,
         role: 'assistant',
-        parts: [
-          {
-            text: 'سلام آروش عزیز! شما فصل اول مبانی ورد رو با موفقیت پشت سر گذاشتید. نوبت ورود به اکسل و یادگیری فرمول‌های SUM و میانگین است! 🚀',
+        parts: [{ type: 'text', text: 'سلام آروش عزیز! شما فصل اول مبانی ورد رو با موفقیت پشت سر گذاشتید. نوبت ورود به اکسل و یادگیری فرمول‌های SUM و میانگین است! 🚀',
           },
         ],
         createdAt: new Date(Date.now() - (3 * 60 * 60 * 1000 - 30 * 1000)),
@@ -1648,7 +1640,7 @@ async function main() {
       {
         chatId: chatPetUser.id,
         role: 'user',
-        parts: [{ text: 'عالیه، برای آزمون گولم محاسباتی چه نکاتی رو مرور کنم؟' }],
+        parts: [{ type: 'text', text: 'عالیه، برای آزمون گولم محاسباتی چه نکاتی رو مرور کنم؟' }],
         attachments: [
           {
             url: '/api/v1/audio/sample_voice_02.m4a',
@@ -1664,9 +1656,7 @@ async function main() {
       {
         chatId: chatPetUser.id,
         role: 'assistant',
-        parts: [
-          {
-            text: 'حتماً اولویت‌بندی عملگرهای ریاضی و آدرس‌دهی دقیق سلول‌ها (مثل A1:A10) رو تمرین کن تا ضربه سنگینی به گولم وارد کنی! ⚔️',
+        parts: [{ type: 'text', text: 'حتماً اولویت‌بندی عملگرهای ریاضی و آدرس‌دهی دقیق سلول‌ها (مثل A1:A10) رو تمرین کن تا ضربه سنگینی به گولم وارد کنی! ⚔️',
           },
         ],
         createdAt: new Date(Date.now() - (2 * 60 * 60 * 1000 - 45 * 1000)),
@@ -1693,25 +1683,25 @@ async function main() {
       {
         chatId: chatGroup.id,
         role: 'system',
-        parts: [{ text: 'به گروه هم‌افزایی دانشجویان وب مؤسسه جهت خوش آمدید!' }],
+        parts: [{ type: 'text', text: 'به گروه هم‌افزایی دانشجویان وب مؤسسه جهت خوش آمدید!' }],
         createdAt: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000),
       },
       {
         chatId: chatGroup.id,
         role: 'assistant',
-        parts: [{ text: 'سلام دوستان عزیز، تمرین مینی‌پروژه لندینگ‌پیج در بخش تکالیف بارگذاری شد.' }],
+        parts: [{ type: 'text', text: 'سلام دوستان عزیز، تمرین مینی‌پروژه لندینگ‌پیج در بخش تکالیف بارگذاری شد.' }],
         createdAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000),
       },
       {
         chatId: chatGroup.id,
         role: 'user',
-        parts: [{ text: 'سلام استاد، آیا می‌توانیم از فونت‌های اختصاصی وزیرمتن هم در پروژه استفاده کنیم؟' }],
+        parts: [{ type: 'text', text: 'سلام استاد، آیا می‌توانیم از فونت‌های اختصاصی وزیرمتن هم در پروژه استفاده کنیم؟' }],
         createdAt: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000),
       },
       {
         chatId: chatGroup.id,
         role: 'assistant',
-        parts: [{ text: 'بله آروش جان، استفاده از فونت‌های فارسی استاندارد امتیاز مثبت دارد.' }],
+        parts: [{ type: 'text', text: 'بله آروش جان، استفاده از فونت‌های فارسی استاندارد امتیاز مثبت دارد.' }],
         createdAt: new Date(Date.now() - 22 * 60 * 60 * 1000),
       },
     ],
@@ -1736,13 +1726,13 @@ async function main() {
       {
         chatId: chatChannel.id,
         role: 'system',
-        parts: [{ text: '📢 وبینار هفتگی بررسی بازار کار برنامه‌نویسی و آفیس روز پنج‌شنبه برگزار خواهد شد.' }],
+        parts: [{ type: 'text', text: '📢 وبینار هفتگی بررسی بازار کار برنامه‌نویسی و آفیس روز پنج‌شنبه برگزار خواهد شد.' }],
         createdAt: new Date(Date.now() - 4 * 24 * 60 * 60 * 1000),
       },
       {
         chatId: chatChannel.id,
         role: 'system',
-        parts: [{ text: '🏆 برگزیدگان آزمون غول‌های مهارتی این هفته در تالار افتخارات معرفی شدند!' }],
+        parts: [{ type: 'text', text: '🏆 برگزیدگان آزمون غول‌های مهارتی این هفته در تالار افتخارات معرفی شدند!' }],
         createdAt: new Date(Date.now() - 12 * 60 * 60 * 1000),
       },
     ],
@@ -1767,13 +1757,13 @@ async function main() {
       {
         chatId: chatAdminSupport.id,
         role: 'user',
-        parts: [{ text: 'مدیر محترم، درخواست بازبینی نمره آزمون ورد ثبت شد.' }],
+        parts: [{ type: 'text', text: 'مدیر محترم، درخواست بازبینی نمره آزمون ورد ثبت شد.' }],
         createdAt: new Date(Date.now() - 30 * 60 * 1000),
       },
       {
         chatId: chatAdminSupport.id,
         role: 'assistant',
-        parts: [{ text: 'بررسی انجام شد و نمره تصحیح گردید.' }],
+        parts: [{ type: 'text', text: 'بررسی انجام شد و نمره تصحیح گردید.' }],
         createdAt: new Date(Date.now() - 10 * 60 * 1000),
       },
     ],
@@ -1797,7 +1787,7 @@ async function main() {
       {
         chatId: chatAdminChannel.id,
         role: 'system',
-        parts: [{ text: 'کانال سراسری آماده انتشار پیام‌های عمومی به کاربران است.' }],
+        parts: [{ type: 'text', text: 'کانال سراسری آماده انتشار پیام‌های عمومی به کاربران است.' }],
         createdAt: new Date(Date.now() - 24 * 60 * 60 * 1000),
       },
     ],
@@ -1822,15 +1812,13 @@ async function main() {
       {
         chatId: chatAiAdmin.id,
         role: 'user',
-        parts: [{ text: 'سلام هدهد! وضعیت آزمون‌ها و دوره‌های جدید رو برام خلاصه کن.' }],
+        parts: [{ type: 'text', text: 'سلام هدهد! وضعیت آزمون‌ها و دوره‌های جدید رو برام خلاصه کن.' }],
         createdAt: new Date(Date.now() - 60 * 60 * 1000),
       },
       {
         chatId: chatAiAdmin.id,
         role: 'assistant',
-        parts: [
-          {
-            text: 'سلام مدیر عزیز! تمام سرفصل‌های دوره‌های اداری و طراحی وب با موفقیت آماده شده‌اند و نقشه‌های راه در بوم یادگیری در دسترس کاربران قرار دارند. غول‌های مرحله نهایی نیز پیکربندی شده‌اند.',
+        parts: [{ type: 'text', text: 'سلام مدیر عزیز! تمام سرفصل‌های دوره‌های اداری و طراحی وب با موفقیت آماده شده‌اند و نقشه‌های راه در بوم یادگیری در دسترس کاربران قرار دارند. غول‌های مرحله نهایی نیز پیکربندی شده‌اند.',
           },
         ],
         createdAt: new Date(Date.now() - 58 * 60 * 1000),
@@ -1838,15 +1826,13 @@ async function main() {
       {
         chatId: chatAiAdmin.id,
         role: 'user',
-        parts: [{ text: 'درخت مهارت‌ها چطور؟' }],
+        parts: [{ type: 'text', text: 'درخت مهارت‌ها چطور؟' }],
         createdAt: new Date(Date.now() - 30 * 60 * 1000),
       },
       {
         chatId: chatAiAdmin.id,
         role: 'assistant',
-        parts: [
-          {
-            text: 'درخت مهارت‌ها نیز به صورت زنده و پویا به داده‌های نقشه راه متصل است و گره‌های وابستگی به درستی محاسبه می‌شوند.',
+        parts: [{ type: 'text', text: 'درخت مهارت‌ها نیز به صورت زنده و پویا به داده‌های نقشه راه متصل است و گره‌های وابستگی به درستی محاسبه می‌شوند.',
           },
         ],
         createdAt: new Date(Date.now() - 28 * 60 * 1000),
@@ -1874,7 +1860,7 @@ async function main() {
       {
         chatId: chatPetAdmin.id,
         role: 'user',
-        parts: [{ text: 'سلام جهت‌یار! آماده تست سیستم یادگیری صوتی هستم.' }],
+        parts: [{ type: 'text', text: 'سلام جهت‌یار! آماده تست سیستم یادگیری صوتی هستم.' }],
         attachments: [
           {
             url: '/api/v1/audio/sample_voice_admin.m4a',
@@ -1890,9 +1876,7 @@ async function main() {
       {
         chatId: chatPetAdmin.id,
         role: 'assistant',
-        parts: [
-          {
-            text: 'سلام آروش عزیز! سیستم گفتگوی هوشمند کاملاً فعال و متصل است. هر سؤالی در مورد دروس، نقشه راه یا مدیریت سامانه داری بپرس تا بررسی کنیم.',
+        parts: [{ type: 'text', text: 'سلام آروش عزیز! سیستم گفتگوی هوشمند کاملاً فعال و متصل است. هر سؤالی در مورد دروس، نقشه راه یا مدیریت سامانه داری بپرس تا بررسی کنیم.',
           },
         ],
         createdAt: new Date(Date.now() - (2 * 60 * 60 * 1000 - 30 * 1000)),

@@ -888,7 +888,7 @@ export const chatRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
             data: {
               chatId: roomId,
               role: 'user',
-              parts: [{ text: userText || 'پیام صوتی' }],
+              parts: [{ type: 'text', text: userText || 'پیام صوتی' }],
               attachments: isVoice
                 ? [
                     {
@@ -912,7 +912,7 @@ export const chatRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
             data: {
               chatId: roomId,
               role: 'assistant',
-              parts: [{ text: aiText }],
+              parts: [{ type: 'text', text: aiText }],
             },
           });
         } catch {}
@@ -979,7 +979,7 @@ export const chatRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
             data: {
               chatId: roomId,
               role: 'user',
-              parts: [{ text: content }],
+              parts: [{ type: 'text', text: content }],
               attachments: [
                 {
                   senderId: userId,
@@ -1051,7 +1051,7 @@ export const chatRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
               data: {
                 chatId: roomId,
                 role: 'assistant',
-                parts: [{ text: aiReplyText }],
+                parts: [{ type: 'text', text: aiReplyText }],
               },
             });
           } catch {}
