@@ -11,13 +11,17 @@ import {
 } from "react";
 import { Streamdown } from "streamdown";
 import remarkMath from "remark-math";
+import remarkGfm from "remark-gfm";
 import rehypeKatex from "rehype-katex";
 import { cn, getTextDirection } from "@/lib/utils";
 import { SvgViewer } from "./svg-viewer";
 import { ChartViewer } from "./chart-viewer";
 import { MathRenderer } from "./math-renderer";
 
-const defaultMathRemarkPlugins = [[remarkMath, { singleDollarTextMath: true }]];
+const defaultRemarkPlugins = [
+  remarkGfm,
+  [remarkMath, { singleDollarTextMath: true }],
+];
 const defaultMathRehypePlugins = [
   [
     rehypeKatex,
@@ -29,10 +33,12 @@ const defaultMathRehypePlugins = [
 ];
 
 /**
- * Normalizes LaTeX math expressions into standard formats that remark-math / KaTeX understand:
+ * Normalizes LaTeX math expressions and Markdown table blocks into standard formats:
  * 1. Fenced ```math or ```latex code blocks -> $$ ... $$
  * 2. LaTeX display math \[ ... \] -> $$ ... $$
  * 3. LaTeX inline math \( ... \) -> $ ... $
+ * 4. Ensures Markdown tables directly adjacent to preceding text have a blank line separator
+ *    so GFM parser recognizes them as block tables.
  * Leaves non-math fenced code blocks untouched.
  */
 export function normalizeLatex(text: string): string {
@@ -61,6 +67,8 @@ export function normalizeLatex(text: string): string {
         /\\\(([\s\S]*?)\\\)/g,
         (_, math) => `$${math.trim()}$`
       );
+      // Ensure tables preceded by text have an empty line before them so GFM parses them as block tables
+      res = res.replace(/([^\n])\n(\|[^\n]+\|\r?\n\|[\s:-|-]+\|)/g, "$1\n\n$2");
       return res;
     })
     .join("");
@@ -333,16 +341,31 @@ const bidiComponents: ComponentProps<typeof Streamdown>["components"] = {
     );
   },
   table: ({ children, className, ...props }: any) => (
-    <div className="my-4 overflow-x-auto rounded-lg border border-border">
-      <table className={cn("w-full text-sm", className)} {...props}>
+    <div className="my-4 overflow-x-auto rounded-xl border border-border bg-card shadow-xs">
+      <table className={cn("w-full text-sm border-collapse text-start", className)} {...props}>
         {children}
       </table>
     </div>
   ),
+  thead: ({ children, className, ...props }: any) => (
+    <thead className={cn("bg-muted/60", className)} {...props}>
+      {children}
+    </thead>
+  ),
+  tbody: ({ children, className, ...props }: any) => (
+    <tbody className={cn("divide-y divide-border/40", className)} {...props}>
+      {children}
+    </tbody>
+  ),
+  tr: ({ children, className, ...props }: any) => (
+    <tr className={cn("border-b border-border/40 transition-colors hover:bg-muted/30", className)} {...props}>
+      {children}
+    </tr>
+  ),
   th: ({ children, className, ...props }: any) => (
     <th
       className={cn(
-        "border-b border-border bg-muted/50 px-3.5 py-2 text-start font-semibold text-foreground",
+        "border-b border-border bg-muted/60 px-4 py-2.5 text-start font-semibold text-foreground whitespace-nowrap",
         className
       )}
       {...props}
@@ -352,7 +375,7 @@ const bidiComponents: ComponentProps<typeof Streamdown>["components"] = {
   ),
   td: ({ children, className, ...props }: any) => (
     <td
-      className={cn("border-b border-border/50 px-3.5 py-2 text-start", className)}
+      className={cn("border-b border-border/40 px-4 py-2.5 text-start", className)}
       {...props}
     >
       {children}
@@ -373,7 +396,7 @@ export const Response = memo(
 
     const mergedRemarkPlugins = useMemo(() => {
       return [
-        ...defaultMathRemarkPlugins,
+        ...defaultRemarkPlugins,
         ...((props.remarkPlugins as any[]) || []),
       ];
     }, [props.remarkPlugins]);
