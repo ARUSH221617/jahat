@@ -18,6 +18,7 @@ import {
   Replace,
   ReplaceAll,
   FileUp,
+  Sparkles,
 } from "lucide-react";
 import {
   $getSelection,
@@ -116,6 +117,8 @@ import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import MathBlockEditor from "@/components/admin/MathBlockEditor";
 import MermaidBlockEditor from "@/components/admin/MermaidBlockEditor";
+import SvgBlockEditor from "@/components/admin/SvgBlockEditor";
+import AISvgDialog from "@/components/admin/ai-svg-dialog";
 import { MediaPicker } from "@/components/admin/media-picker";
 import * as mammoth from "mammoth";
 
@@ -942,6 +945,36 @@ const InsertMathBlock: FC = () => {
   );
 };
 
+// Toolbar button to open AI SVG Generator dialog
+const InsertSvgButton: FC = () => {
+  const [open, setOpen] = useState(false);
+  const insertMarkdown = usePublisher(insertMarkdown$);
+
+  return (
+    <>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            className="flex items-center justify-center gap-1 h-8 px-2.5 rounded text-xs font-medium text-gray-700 hover:bg-gray-100 active:bg-gray-200 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
+          >
+            <Sparkles className="h-3.5 w-3.5 text-primary" />
+            <span>وکتور SVG</span>
+          </button>
+        </TooltipTrigger>
+        <TooltipContent>طراحی و درج وکتور هوشمند با هوش مصنوعی</TooltipContent>
+      </Tooltip>
+
+      <AISvgDialog
+        open={open}
+        onOpenChange={setOpen}
+        onInsert={(md) => insertMarkdown(md)}
+      />
+    </>
+  );
+};
+
 // Gurx Cell for HTML Mode State
 export const isHtmlMode$ = Cell<boolean>(false);
 
@@ -1094,6 +1127,7 @@ const CustomToolbar: FC<{
       <CodeToggle />
       <InsertCodeBlock />
       <InsertMathBlock />
+      <InsertSvgButton />
       <InsertMediaButton />
       <ImportWordButton />
       <div className="h-4 w-px bg-gray-200 dark:bg-neutral-800 my-auto mx-1" />
@@ -1185,6 +1219,11 @@ export const InitializedMDXEditor = forwardRef<
                       language === "math" || language === "latex",
                     Editor: MathBlockEditor,
                   },
+                  {
+                    priority: 100,
+                    match: (language) => language === "svg",
+                    Editor: SvgBlockEditor,
+                  },
                 ],
               }),
               codeMirrorPlugin({
@@ -1198,6 +1237,7 @@ export const InitializedMDXEditor = forwardRef<
                   mermaid: "Mermaid",
                   math: "Math (LaTeX)",
                   latex: "LaTeX",
+                  svg: "SVG Vector",
                 },
               }),
               diffSourcePlugin({

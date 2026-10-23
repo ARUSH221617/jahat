@@ -5,6 +5,8 @@ import type { createDocument } from "./ai/tools/create-document";
 import type { getWeather } from "./ai/tools/get-weather";
 import type { requestSuggestions } from "./ai/tools/request-suggestions";
 import type { updateDocument } from "./ai/tools/update-document";
+import type { generateSvg } from "./ai/tools/generate-svg";
+import type { generateChart } from "./ai/tools/generate-chart";
 import type { Suggestion } from "@prisma/client";
 import type { AppUsage } from "./usage";
 
@@ -22,12 +24,16 @@ type updateDocumentTool = InferUITool<ReturnType<typeof updateDocument>>;
 type requestSuggestionsTool = InferUITool<
   ReturnType<typeof requestSuggestions>
 >;
+type generateSvgTool = InferUITool<typeof generateSvg>;
+type generateChartTool = InferUITool<typeof generateChart>;
 
 export type ChatTools = {
   getWeather: weatherTool;
   createDocument: createDocumentTool;
   updateDocument: updateDocumentTool;
   requestSuggestions: requestSuggestionsTool;
+  generateSvg: generateSvgTool;
+  generateChart: generateChartTool;
 };
 
 export type CustomUIDataTypes = {

@@ -355,7 +355,7 @@ function PureMultimodalInput({
         <div className="flex flex-row items-start gap-1 sm:gap-2">
           <PromptInputTextarea
             autoFocus
-            className="grow resize-none border-0! border-none! bg-transparent p-2 text-sm outline-none ring-0 [-ms-overflow-style:none] [scrollbar-width:none] placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-0 focus-visible:ring-offset-0 [&::-webkit-scrollbar]:hidden text-right"
+            className="grow resize-none border-0! border-none! bg-transparent p-2 text-sm outline-none ring-0 [-ms-overflow-style:none] scrollbar-none placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-0 focus-visible:ring-offset-0 [&::-webkit-scrollbar]:hidden text-right"
             data-testid="multimodal-input"
             dir="rtl"
             disableAutoResize={true}
@@ -369,7 +369,7 @@ function PureMultimodalInput({
           />{" "}
           <Context {...contextProps} />
         </div>
-        <PromptInputToolbar className="!border-top-0 border-t-0! p-0 shadow-none dark:border-0 dark:border-transparent!">
+        <PromptInputToolbar className="border-t-0! p-0 shadow-none dark:border-0 dark:border-transparent!">
           <PromptInputTools className="gap-0 sm:gap-0.5">
             <AttachmentsButton
               fileInputRef={fileInputRef}
@@ -382,7 +382,7 @@ function PureMultimodalInput({
             />
           </PromptInputTools>
 
-          {status === "submitted" ? (
+          {status === "submitted" || status === "streaming" ? (
             <StopButton setMessages={setMessages} stop={stop} />
           ) : (
             <PromptInputSubmit
@@ -516,13 +516,13 @@ function PureModelSelectorCompact({
           variant="ghost"
         >
           <CpuIcon size={16} />
-          <span className="hidden font-medium text-xs sm:block max-w-[140px] truncate">
+          <span className="hidden font-medium text-xs sm:block max-w-35 truncate">
             {selectedModel.name}
           </span>
           <ChevronDownIcon size={16} />
         </Button>
       </Trigger>
-      <PromptInputModelSelectContent className="min-w-[260px] max-h-[300px] overflow-y-auto p-0">
+      <PromptInputModelSelectContent className="min-w-65 max-h-75 overflow-y-auto p-0">
         <div className="flex flex-col gap-px">
           {availableModels.map((model) => (
             <SelectItem

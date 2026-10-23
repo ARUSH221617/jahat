@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { Chat } from "@/components/agent/chat";
+import { ChatSkeleton } from "@/components/agent/chat-skeleton";
 import { DataStreamHandler } from "@/components/agent/data-stream-handler";
 import { DEFAULT_CHAT_MODEL } from "@/lib/ai/models";
 import { generateUUID } from "@/lib/utils";
@@ -9,7 +10,7 @@ import { auth } from "@/lib/auth";
 
 export default function Page() {
   return (
-    <Suspense fallback={<div className="flex h-dvh" />}>
+    <Suspense fallback={<ChatSkeleton />}>
       <NewChatPage />
     </Suspense>
   );

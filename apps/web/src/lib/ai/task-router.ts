@@ -4,6 +4,8 @@ import { generateImage } from "./generate-image";
 import { emitWorkflowEvent } from "./blog/orchestrator/events";
 
 export type TaskType =
+  | "chat"
+  | "svg_gen"
   | "agentic_planner"
   | "lightweight_outline"
   | "content_expansion"
@@ -104,14 +106,17 @@ export async function getClientAndModel(task: TaskType, complexity?: ComplexityL
     where: { taskName: task },
   });
 
-  if (!routingConfig?.primaryModelName || !routingConfig.primaryModelName.trim()) {
+  const defaultModelForTask = task === "svg_gen" ? "ag/gemini-3.8-flash" : "";
+  const resolvedPrimary = routingConfig?.primaryModelName?.trim() || defaultModelForTask;
+
+  if (!resolvedPrimary) {
     throw new Error(
       `No model configured for task '${task}'. Please configure primary model in Admin Settings (/admin/settings/models).`
     );
   }
 
-  let primaryModel = routingConfig.primaryModelName.trim();
-  const fallbackModels = (routingConfig.fallbackModels || []).filter(
+  let primaryModel = resolvedPrimary;
+  const fallbackModels = (routingConfig?.fallbackModels || []).filter(
     (m) => typeof m === "string" && m.trim().length > 0
   );
 

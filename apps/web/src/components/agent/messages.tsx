@@ -43,6 +43,11 @@ function PureMessages({
 
   useDataStream();
 
+  const isLastMessageUser =
+    messages.length > 0 && messages[messages.length - 1].role === "user";
+  const isAgentThinking =
+    status === "submitted" || (status === "streaming" && isLastMessageUser);
+
   return (
     <div className="relative flex-1">
       <div
@@ -74,10 +79,10 @@ function PureMessages({
             />
           ))}
 
-          {status === "submitted" && <ThinkingMessage />}
+          {isAgentThinking && <ThinkingMessage />}
 
           <div
-            className="min-h-[24px] min-w-[24px] shrink-0"
+            className="min-h-6 min-w-6 shrink-0"
             ref={messagesEndRef}
           />
         </div>

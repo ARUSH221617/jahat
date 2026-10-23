@@ -86,6 +86,33 @@ About the origin of user's request:
 - country: ${requestHints.country}
 `;
 
+export const visualToolsPrompt = `
+**VISUAL & DIAGRAM GENERATION CAPABILITIES:**
+You have built-in visual creation tools and syntax renderers to present information beautifully to the user:
+
+1. **Vector Graphics & Icons (\`generateSvg\` tool or \`\`\`svg blocks):**
+   - Use the \`generateSvg\` tool whenever the user asks for logos, icons, vector badges, geometric illustrations, or visual graphics.
+   - When calling \`generateSvg\`, ALWAYS generate and provide the complete, standalone, valid SVG code directly in the \`svg\` parameter (starting with <svg xmlns="http://www.w3.org/2000/svg" viewBox="...">, complete with modern gradients, smooth bezier curves, vibrant color palettes, and polished vector paths).
+   - Alternatively, you can output standalone \`\`\`svg ... \`\`\` code blocks directly in your markdown response.
+
+2. **Diagrams, Workflows & Charts (\`generateChart\` tool or \`\`\`mermaid blocks):**
+   - Use the \`generateChart\` tool or output \`\`\`mermaid ... \`\`\` markdown code blocks for:
+     - Architecture diagrams and flowcharts (\`flowchart TD\` / \`flowchart LR\`)
+     - Sequence diagrams (\`sequenceDiagram\`)
+     - Mind maps (\`mindmap\`)
+     - State diagrams (\`stateDiagram-v2\`)
+     - Timelines and Gantt charts (\`gantt\`)
+     - Entity Relationship diagrams (\`erDiagram\`)
+     - Class diagrams (\`classDiagram\`)
+     - Pie charts (\`pie title ...\`)
+
+3. **Mathematical Formulas & Equations (\`\`\`math or \`\`\`latex blocks):**
+   - For complex mathematical formulas, scientific equations, and statistics, output KaTeX blocks using \`\`\`math ... \`\`\` or \`\`\`latex ... \`\`\` (or inline math with \`$formula$\`).
+
+4. **Structured Tables & Data Presentation:**
+   - Use GitHub-flavored Markdown tables and structured callouts to organize comparative or key reference data.
+`;
+
 export const systemPrompt = ({
   selectedChatModel,
   requestHints,
@@ -97,7 +124,7 @@ export const systemPrompt = ({
 
   // Combine prompts. Admin prompt is added generally, but the tools are only active if the user is admin.
   // Adding the instructions to the system prompt helps the model know *how* to use them if they are available.
-  const basePrompt = `${regularPrompt}\n\n${requestPrompt}\n\n${adminToolsPrompt}`;
+  const basePrompt = `${regularPrompt}\n\n${requestPrompt}\n\n${visualToolsPrompt}\n\n${adminToolsPrompt}`;
 
   if (selectedChatModel === "reasoning") {
     return basePrompt;

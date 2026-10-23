@@ -24,6 +24,8 @@ import { createDocument } from "@/lib/ai/tools/create-document";
 import { getWeather } from "@/lib/ai/tools/get-weather";
 import { requestSuggestions } from "@/lib/ai/tools/request-suggestions";
 import { updateDocument } from "@/lib/ai/tools/update-document";
+import { generateSvg } from "@/lib/ai/tools/generate-svg";
+import { generateChart } from "@/lib/ai/tools/generate-chart";
 import * as userTools from "@/lib/ai/tools/admin/users";
 import * as courseTools from "@/lib/ai/tools/admin/courses";
 import * as contentTools from "@/lib/ai/tools/admin/content";
@@ -202,6 +204,8 @@ export async function POST(request: Request) {
             session,
             dataStream,
           }),
+          generateSvg,
+          generateChart,
           // Admin Tools (v2 Platform)
           // Users
           createUser: userTools.createUser,
@@ -259,6 +263,8 @@ export async function POST(request: Request) {
           "createDocument",
           "updateDocument",
           "requestSuggestions",
+          "generateSvg",
+          "generateChart",
           ...Object.keys(mcpTools),
         ];
 

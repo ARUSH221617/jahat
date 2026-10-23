@@ -24,6 +24,8 @@ export const TOOL_NAMES_FA: Record<string, string> = {
   createDocument: "ایجاد سند جدید",
   updateDocument: "ویرایش سند",
   requestSuggestions: "پیشنهادات متنی",
+  generateSvg: "تولید وکتور و نماد گرافیکی (SVG)",
+  generateChart: "رسم نمودار و دیاگرام (Mermaid)",
   readUsers: "مشاهده کاربران",
   createUser: "ایجاد کاربر جدید",
   updateUser: "ویرایش مشخصات کاربر",
@@ -64,9 +66,22 @@ export type ToolHeaderProps = {
   type: ToolUIPart["type"];
   state: ToolUIPart["state"];
   className?: string;
+  isError?: boolean;
 };
 
-const getStatusBadge = (status: ToolUIPart["state"]) => {
+const getStatusBadge = (status: ToolUIPart["state"], isError?: boolean) => {
+  if (isError || status === "output-error") {
+    return (
+      <Badge
+        className="flex items-center gap-1 rounded-full text-xs border-destructive/30 bg-destructive/10 text-destructive"
+        variant="outline"
+      >
+        <XCircleIcon className="size-4 text-destructive" />
+        <span>خطا</span>
+      </Badge>
+    );
+  }
+
   const labels = {
     "input-streaming": "در انتظار",
     "input-available": "در حال پردازش",
@@ -96,6 +111,7 @@ export const ToolHeader = ({
   className,
   type,
   state,
+  isError,
   ...props
 }: ToolHeaderProps) => {
   const rawName = type.replace(/^tool-/, "");
@@ -116,7 +132,7 @@ export const ToolHeader = ({
         </span>
       </div>
       <div className="flex shrink-0 items-center gap-2">
-        {getStatusBadge(state)}
+        {getStatusBadge(state, isError)}
         <ChevronDownIcon className="size-4 text-muted-foreground transition-transform group-data-[state=open]:rotate-180" />
       </div>
     </CollapsibleTrigger>

@@ -4,6 +4,7 @@ import { Suspense } from "react";
 
 import { auth } from "@/lib/auth";
 import { Chat } from "@/components/agent/chat";
+import { ChatSkeleton } from "@/components/agent/chat-skeleton";
 import { DataStreamHandler } from "@/components/agent/data-stream-handler";
 import { DEFAULT_CHAT_MODEL } from "@/lib/ai/models";
 import type { VisibilityType } from "@/components/agent/visibility-selector";
@@ -13,7 +14,7 @@ import { convertToUIMessages } from "@/lib/utils";
 
 export default function Page(props: { params: Promise<{ id: string }> }) {
   return (
-    <Suspense fallback={<div className="flex h-dvh" />}>
+    <Suspense fallback={<ChatSkeleton />}>
       <ChatPage params={props.params} />
     </Suspense>
   );

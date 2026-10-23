@@ -27,6 +27,7 @@ const defaultTasks = [
   { id: "semantic_seo", name: "ارزیابی سئوی معنایی و پوشش موضوعی (Semantic SEO)" },
   { id: "content_visual_enhancer", name: "تشخیص هوشمند بخش‌های نیازمند تصویر (Content Visual Enhancer)" },
   { id: "image_gen", name: "تولید تصویر شاخص و گرافیک وبلاگ (AI Image Generation)" },
+  { id: "svg_gen", name: "تولید وکتور و نمادهای گرافیکی (SVG Generation)" },
   { id: "content_refresh", name: "پایش ماندگاری و تازه‌سازی مقالات (Decay & Refresh Detector)" },
   { id: "prompt_evaluation", name: "ارزیابی پرامپت‌ها و آزمون‌های رگرسیون (Prompt Evaluation)" },
 ];

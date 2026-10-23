@@ -38,6 +38,11 @@ function PureArtifactMessages({
     status,
   });
 
+  const isLastMessageUser =
+    messages.length > 0 && messages[messages.length - 1].role === "user";
+  const isAgentThinking =
+    status === "submitted" || (status === "streaming" && isLastMessageUser);
+
   return (
     <div
       className="flex h-full flex-col items-center gap-4 overflow-y-scroll px-4 pt-20"
@@ -64,11 +69,11 @@ function PureArtifactMessages({
       ))}
 
       <AnimatePresence mode="wait">
-        {status === "submitted" && <ThinkingMessage key="thinking" />}
+        {isAgentThinking && <ThinkingMessage key="thinking" />}
       </AnimatePresence>
 
       <motion.div
-        className="min-h-[24px] min-w-[24px] shrink-0"
+        className="min-h-6 min-w-6 shrink-0"
         onViewportEnter={onViewportEnter}
         onViewportLeave={onViewportLeave}
         ref={messagesEndRef}

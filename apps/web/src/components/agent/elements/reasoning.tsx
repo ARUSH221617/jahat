@@ -127,9 +127,9 @@ export const ReasoningTrigger = memo(
       >
         {children ?? (
           <>
-            <BrainIcon className="size-4" />
+            <BrainIcon className={cn("size-4", isStreaming && "animate-pulse text-primary")} />
             {isStreaming || duration === 0 ? (
-              <p>در حال تفکر...</p>
+              <p className={cn(isStreaming && "animate-pulse")}>در حال تفکر...</p>
             ) : (
               <p>تفکر به مدت {duration} ثانیه</p>
             )}

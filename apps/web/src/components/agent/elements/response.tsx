@@ -7,9 +7,64 @@ import {
   memo,
   useEffect,
   useRef,
+  useMemo,
 } from "react";
 import { Streamdown } from "streamdown";
+import remarkMath from "remark-math";
+import rehypeKatex from "rehype-katex";
 import { cn, getTextDirection } from "@/lib/utils";
+import { SvgViewer } from "./svg-viewer";
+import { ChartViewer } from "./chart-viewer";
+import { MathRenderer } from "./math-renderer";
+
+const defaultMathRemarkPlugins = [[remarkMath, { singleDollarTextMath: true }]];
+const defaultMathRehypePlugins = [
+  [
+    rehypeKatex,
+    {
+      output: "htmlAndMathml",
+      throwOnError: false,
+    },
+  ],
+];
+
+/**
+ * Normalizes LaTeX math expressions into standard formats that remark-math / KaTeX understand:
+ * 1. Fenced ```math or ```latex code blocks -> $$ ... $$
+ * 2. LaTeX display math \[ ... \] -> $$ ... $$
+ * 3. LaTeX inline math \( ... \) -> $ ... $
+ * Leaves non-math fenced code blocks untouched.
+ */
+export function normalizeLatex(text: string): string {
+  if (!text) return "";
+
+  const parts = text.split(/(```[\s\S]*?```)/g);
+  return parts
+    .map((part) => {
+      if (/^```(?:math|latex)\s*\n/i.test(part)) {
+        const math = part
+          .replace(/^```(?:math|latex)\s*\n/i, "")
+          .replace(/\n?```$/g, "");
+        return `\n\n$$\n${math.trim()}\n$$\n\n`;
+      }
+
+      if (part.startsWith("```")) {
+        return part;
+      }
+
+      let res = part;
+      res = res.replace(
+        /\\\[([\s\S]*?)\\\]/g,
+        (_, math) => `\n\n$$\n${math.trim()}\n$$\n\n`
+      );
+      res = res.replace(
+        /\\\(([\s\S]*?)\\\)/g,
+        (_, math) => `$${math.trim()}$`
+      );
+      return res;
+    })
+    .join("");
+}
 
 type ResponseProps = ComponentProps<typeof Streamdown>;
 
@@ -216,11 +271,119 @@ const bidiComponents: ComponentProps<typeof Streamdown>["components"] = {
       </blockquote>
     );
   },
+  pre: ({ children, className, ...props }: any) => {
+    if (isValidElement(children)) {
+      const codeProps = children.props as any;
+      const match = /language-(\w+)/.exec(codeProps?.className || "");
+      const lang = match ? match[1].toLowerCase() : "";
+      const rawText = getChildrenText(codeProps?.children || "").trim();
+
+      if (
+        lang === "mermaid" ||
+        lang === "math" ||
+        lang === "latex" ||
+        lang === "svg" ||
+        (lang === "xml" && rawText.startsWith("<svg"))
+      ) {
+        return <>{children}</>;
+      }
+    }
+
+    return (
+      <pre
+        dir="ltr"
+        className={cn(
+          "my-3 overflow-x-auto rounded-lg border border-border bg-muted/50 p-3 text-left font-mono text-xs",
+          className
+        )}
+        {...props}
+      >
+        {children}
+      </pre>
+    );
+  },
+  code: ({ node, inline, className, children, ...props }: any) => {
+    const match = /language-(\w+)/.exec(className || "");
+    const language = match ? match[1].toLowerCase() : "";
+    const codeContent = getChildrenText(children).replace(/\n$/, "");
+
+    if (!inline && language === "mermaid") {
+      return <ChartViewer code={codeContent} />;
+    }
+
+    if (!inline && (language === "math" || language === "latex")) {
+      return <MathRenderer code={codeContent} />;
+    }
+
+    if (
+      !inline &&
+      (language === "svg" || (language === "xml" && codeContent.trim().startsWith("<svg")))
+    ) {
+      return <SvgViewer svg={codeContent} />;
+    }
+
+    if (inline && (language === "math" || language === "latex")) {
+      return <MathRenderer code={codeContent} inline={true} />;
+    }
+
+    return (
+      <code className={className} {...props}>
+        {children}
+      </code>
+    );
+  },
+  table: ({ children, className, ...props }: any) => (
+    <div className="my-4 overflow-x-auto rounded-lg border border-border">
+      <table className={cn("w-full text-sm", className)} {...props}>
+        {children}
+      </table>
+    </div>
+  ),
+  th: ({ children, className, ...props }: any) => (
+    <th
+      className={cn(
+        "border-b border-border bg-muted/50 px-3.5 py-2 text-start font-semibold text-foreground",
+        className
+      )}
+      {...props}
+    >
+      {children}
+    </th>
+  ),
+  td: ({ children, className, ...props }: any) => (
+    <td
+      className={cn("border-b border-border/50 px-3.5 py-2 text-start", className)}
+      {...props}
+    >
+      {children}
+    </td>
+  ),
 };
 
 export const Response = memo(
   ({ className, components, children, ...props }: ResponseProps) => {
     const containerRef = useRef<HTMLDivElement>(null);
+
+    const normalizedContent = useMemo(() => {
+      if (typeof children === "string") {
+        return normalizeLatex(children);
+      }
+      return children;
+    }, [children]);
+
+    const mergedRemarkPlugins = useMemo(() => {
+      return [
+        ...defaultMathRemarkPlugins,
+        ...((props.remarkPlugins as any[]) || []),
+      ];
+    }, [props.remarkPlugins]);
+
+    const mergedRehypePlugins = useMemo(() => {
+      return [
+        ...defaultMathRehypePlugins,
+        ...((props.rehypePlugins as any[]) || []),
+      ];
+    }, [props.rehypePlugins]);
 
     // Auto-detect direction on all block elements during streaming / DOM updates
     useEffect(() => {
@@ -231,7 +394,12 @@ export const Response = memo(
         "p, h1, h2, h3, h4, h5, h6, li, blockquote"
       );
       blocks.forEach((item) => {
-        if (item.closest("pre") || item.closest(".katex")) return;
+        if (
+          item.closest("pre") ||
+          item.closest(".katex") ||
+          item.closest(".katex-display")
+        )
+          return;
         const dir = getTextDirection(item.textContent || "");
         item.setAttribute("dir", dir);
         if (dir === "ltr") {
@@ -245,7 +413,12 @@ export const Response = memo(
 
       const lists = el.querySelectorAll<HTMLElement>("ul, ol");
       lists.forEach((list) => {
-        if (list.closest("pre") || list.closest(".katex")) return;
+        if (
+          list.closest("pre") ||
+          list.closest(".katex") ||
+          list.closest(".katex-display")
+        )
+          return;
         const dir = getTextDirection(list.textContent || "");
         list.setAttribute("dir", dir);
         if (dir === "ltr") {
@@ -260,23 +433,29 @@ export const Response = memo(
           list.style.paddingLeft = "0";
         }
       });
-    }, [children]);
+    }, [normalizedContent]);
+
+    const mergedComponents = useMemo(
+      () => ({
+        ...bidiComponents,
+        ...components,
+      }),
+      [components]
+    );
 
     return (
-      <div ref={containerRef} className="size-full">
+      <div ref={containerRef} className="size-full" dir="auto">
         <Streamdown
           className={cn(
             "size-full text-start leading-relaxed bidi-auto [&>*:first-child]:mt-0 [&>*:last-child]:mb-0 [&_code]:whitespace-pre-wrap [&_code]:wrap-break-word [&_pre]:max-w-full [&_pre]:overflow-x-auto [&_pre]:text-left [&_pre]:[direction:ltr] [&_p]:my-2",
             className
           )}
-          components={{
-            ...bidiComponents,
-            ...components,
-          }}
-          dir="auto"
+          components={mergedComponents}
+          remarkPlugins={mergedRemarkPlugins}
+          rehypePlugins={mergedRehypePlugins}
           {...props}
         >
-          {children}
+          {normalizedContent}
         </Streamdown>
       </div>
     );

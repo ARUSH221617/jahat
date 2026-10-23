@@ -71,6 +71,7 @@ const TASK_ICONS: Record<string, string> = {
   semantic_seo: "📈",
   content_visual_enhancer: "🎨",
   image_gen: "🖼️",
+  svg_gen: "📐",
   content_refresh: "🔄",
   prompt_evaluation: "🧪",
 };

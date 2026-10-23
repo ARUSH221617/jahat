@@ -380,6 +380,12 @@
   unicode-bidi: embed !important;
 }
 
+.katex-display {
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  max-width: 100% !important;
+}
+
 .text-left .katex-display {
   text-align: left !important;
 }

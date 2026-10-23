@@ -313,10 +313,11 @@ function isRouteAllowed(
     return hasPerm("blog.edit") || hasPerm("blog.create");
   }
 
-  // AI Fill & Generate Image
+  // AI Fill & Generate Image & Generate SVG
   if (
     pathname.startsWith("/api/admin/ai-fill") ||
-    pathname.startsWith("/api/admin/generate-image")
+    pathname.startsWith("/api/admin/generate-image") ||
+    pathname.startsWith("/api/admin/generate-svg")
   ) {
     return (
       hasPerm("blog.create") ||

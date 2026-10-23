@@ -25,6 +25,8 @@ import { MessageEditor } from "./message-editor";
 import { MessageReasoning } from "./message-reasoning";
 import { PreviewAttachment } from "./preview-attachment";
 import { Weather } from "./weather";
+import { SvgViewer } from "./elements/svg-viewer";
+import { ChartViewer } from "./elements/chart-viewer";
 
 const PurePreviewMessage = ({
   chatId,
@@ -58,7 +60,7 @@ const PurePreviewMessage = ({
   ];
 
   const hasDisplayableParts = message.parts?.some((part: any) => {
-    if (part.type === "reasoning" && part.text?.trim().length > 0) return true;
+    if (part.type === "reasoning" && (part.text?.trim().length > 0 || isLoading)) return true;
     if (part.type === "text" || (!part.type && ("text" in part || "content" in part))) {
       const text = ((part as any).text ?? (part as any).content ?? "") as string;
       return text.trim().length > 0;
@@ -85,8 +87,10 @@ const PurePreviewMessage = ({
         })}
       >
         {message.role === "assistant" && (
-          <div className="-mt-1 flex size-8 shrink-0 items-center justify-center rounded-full bg-background ring-1 ring-border">
-            <SparklesIcon size={14} />
+          <div className="-mt-1 flex size-8 shrink-0 items-center justify-center rounded-full bg-background ring-1 ring-border shadow-xs">
+            <div className={isLoading ? "animate-pulse text-primary" : ""}>
+              <SparklesIcon size={14} />
+            </div>
           </div>
         )}
 
@@ -127,12 +131,12 @@ const PurePreviewMessage = ({
             const { type } = part;
             const key = `message-${message.id}-part-${index}`;
 
-            if (type === "reasoning" && part.text?.trim().length > 0) {
+            if (type === "reasoning" && (part.text?.trim().length > 0 || isLoading)) {
               return (
                 <MessageReasoning
                   isLoading={isLoading}
                   key={key}
-                  reasoning={part.text}
+                  reasoning={part.text || ""}
                 />
               );
             }
@@ -289,6 +293,78 @@ const PurePreviewMessage = ({
               );
             }
 
+            if (type === "tool-generateSvg") {
+              const toolPart = part as any;
+              const { toolCallId, state, input, output, errorText } = toolPart;
+              const isError = Boolean(errorText || output?.error);
+
+              // Summarize raw SVG in input parameters box to keep UI clean and fast
+              const cleanInput = input
+                ? {
+                    ...input,
+                    ...(typeof input.svg === "string" && input.svg.length > 80
+                      ? { svg: `<svg ... (${input.svg.length} chars)>` }
+                      : {}),
+                  }
+                : input;
+
+              return (
+                <Tool defaultOpen={true} key={toolCallId || key}>
+                  <ToolHeader state={state} type="tool-generateSvg" isError={isError} />
+                  <ToolContent>
+                    {(state === "input-available" || state === "output-available") && cleanInput && (
+                      <ToolInput input={cleanInput} />
+                    )}
+                    {state === "output-available" && (
+                      <ToolOutput
+                        errorText={errorText || output?.error}
+                        output={
+                          output?.svg ? (
+                            <SvgViewer
+                              svg={output.svg}
+                              url={output.url}
+                              title={output.title || input?.title || input?.prompt}
+                            />
+                          ) : undefined
+                        }
+                      />
+                    )}
+                  </ToolContent>
+                </Tool>
+              );
+            }
+
+            if (type === "tool-generateChart") {
+              const toolPart = part as any;
+              const { toolCallId, state, input, output, errorText } = toolPart;
+              const isError = Boolean(errorText || output?.error);
+
+              return (
+                <Tool defaultOpen={true} key={toolCallId || key}>
+                  <ToolHeader state={state} type="tool-generateChart" isError={isError} />
+                  <ToolContent>
+                    {(state === "input-available" || state === "output-available") && input && (
+                      <ToolInput input={input} />
+                    )}
+                    {state === "output-available" && (
+                      <ToolOutput
+                        errorText={errorText || output?.error}
+                        output={
+                          output?.chartCode ? (
+                            <ChartViewer
+                              code={output.chartCode}
+                              title={output.title || input?.title}
+                              chartType={output.chartType || input?.chartType}
+                            />
+                          ) : undefined
+                        }
+                      />
+                    )}
+                  </ToolContent>
+                </Tool>
+              );
+            }
+
             // Universal Tool Call Visualizer for Admin & MCP Tools
             if (typeof type === "string" && (type.startsWith("tool-") || type.startsWith("dynamic-tool"))) {
               const toolPart = part as any;
@@ -336,10 +412,14 @@ const PurePreviewMessage = ({
             return null;
           })}
 
-          {!hasDisplayableParts && message.role === "assistant" && !isLoading && (
-            <div className="py-1 text-sm italic text-muted-foreground">
-              پاسخی از مدل دریافت نشد یا ارتباط متوقف شده است.
-            </div>
+          {!hasDisplayableParts && message.role === "assistant" && (
+            isLoading ? (
+              <ThinkingIndicator />
+            ) : (
+              <div className="py-1 text-sm italic text-muted-foreground">
+                پاسخی از مدل دریافت نشد یا ارتباط متوقف شده است.
+              </div>
+            )
           )}
 
           {!isReadonly && mode !== "edit" && (
@@ -382,6 +462,28 @@ export const PreviewMessage = memo(
   }
 );
 
+export const ThinkingIndicator = () => {
+  return (
+    <div
+      className="flex w-full flex-col gap-2.5"
+      data-testid="message-assistant-loading"
+    >
+      <div className="flex items-center gap-1.5 p-0 text-muted-foreground text-sm font-medium">
+        <span className="animate-pulse">در حال تفکر</span>
+        <span className="inline-flex">
+          <span className="animate-bounce [animation-delay:0ms]">.</span>
+          <span className="animate-bounce [animation-delay:150ms]">.</span>
+          <span className="animate-bounce [animation-delay:300ms]">.</span>
+        </span>
+      </div>
+      <div className="flex flex-col gap-1.5 max-w-xs pt-0.5">
+        <div className="h-2 w-3/4 rounded-full bg-muted-foreground/15 animate-pulse" />
+        <div className="h-2 w-1/2 rounded-full bg-muted-foreground/10 animate-pulse [animation-delay:200ms]" />
+      </div>
+    </div>
+  );
+};
+
 export const ThinkingMessage = () => {
   return (
     <div
@@ -391,22 +493,13 @@ export const ThinkingMessage = () => {
       dir="rtl"
     >
       <div className="flex items-start justify-start gap-3">
-        <div className="-mt-1 flex size-8 shrink-0 items-center justify-center rounded-full bg-background ring-1 ring-border">
-          <div className="animate-pulse">
+        <div className="-mt-1 flex size-8 shrink-0 items-center justify-center rounded-full bg-background ring-1 ring-border shadow-xs">
+          <div className="animate-pulse text-primary">
             <SparklesIcon size={14} />
           </div>
         </div>
 
-        <div className="flex w-full flex-col gap-2 md:gap-4">
-          <div className="flex items-center gap-1.5 p-0 text-muted-foreground text-sm">
-            <span className="animate-pulse">در حال تفکر</span>
-            <span className="inline-flex">
-              <span className="animate-bounce [animation-delay:0ms]">.</span>
-              <span className="animate-bounce [animation-delay:150ms]">.</span>
-              <span className="animate-bounce [animation-delay:300ms]">.</span>
-            </span>
-          </div>
-        </div>
+        <ThinkingIndicator />
       </div>
     </div>
   );

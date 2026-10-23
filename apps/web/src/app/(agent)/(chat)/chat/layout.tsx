@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import Script from "next/script";
 import { Suspense } from "react";
 import { AppSidebar } from "@/components/agent/app-sidebar";
+import { ChatSkeleton } from "@/components/agent/chat-skeleton";
 import { DataStreamProvider } from "@/components/agent/data-stream-provider";
 import { SidebarInset, SidebarProvider } from "@/components/agent/ui/sidebar";
 import { auth } from "@/lib/auth";
@@ -14,7 +15,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         strategy="beforeInteractive"
       />
       <DataStreamProvider>
-        <Suspense fallback={<div className="flex h-dvh" />}>
+        <Suspense fallback={<ChatSkeleton />}>
           <SidebarWrapper>{children}</SidebarWrapper>
         </Suspense>
       </DataStreamProvider>
