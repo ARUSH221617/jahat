@@ -337,18 +337,24 @@ const PurePreviewMessage = ({
             if (type === "tool-generateChart") {
               const toolPart = part as any;
               const { toolCallId, state, input, output, errorText } = toolPart;
-              const isError = Boolean(errorText || output?.error);
+              const isError = Boolean(errorText || output?.error || state === "output-error");
 
               return (
                 <Tool defaultOpen={true} key={toolCallId || key}>
                   <ToolHeader state={state} type="tool-generateChart" isError={isError} />
                   <ToolContent>
-                    {(state === "input-available" || state === "output-available") && input && (
+                    {(state === "input-available" || state === "output-available" || state === "output-error") && input && (
                       <ToolInput input={input} />
                     )}
-                    {state === "output-available" && (
+                    {(state === "output-available" || state === "output-error") && (
                       <ToolOutput
-                        errorText={errorText || output?.error}
+                        errorText={
+                          errorText ||
+                          output?.error ||
+                          (state === "output-error"
+                            ? "خطا در پردازش یا لغو فراخوانی ابزار رسم نمودار"
+                            : undefined)
+                        }
                         output={
                           output?.chartCode ? (
                             <ChartViewer
