@@ -122,15 +122,16 @@ export const ReasoningTrigger = memo(
           "flex items-center gap-1.5 text-muted-foreground text-xs transition-colors hover:text-foreground",
           className
         )}
+        dir="rtl"
         {...props}
       >
         {children ?? (
           <>
             <BrainIcon className="size-4" />
             {isStreaming || duration === 0 ? (
-              <p>Thinking...</p>
+              <p>در حال تفکر...</p>
             ) : (
-              <p>Thought for {duration}s</p>
+              <p>تفکر به مدت {duration} ثانیه</p>
             )}
             <ChevronDownIcon
               className={cn(
@@ -155,10 +156,11 @@ export const ReasoningContent = memo(
   ({ className, children, ...props }: ReasoningContentProps) => (
     <CollapsibleContent
       className={cn(
-        "mt-2 text-muted-foreground text-xs",
+        "mt-2 text-muted-foreground text-xs text-right",
         "data-[state=closed]:fade-out-0 data-[state=closed]:slide-out-to-top-2 data-[state=open]:slide-in-from-top-2 outline-hidden data-[state=closed]:animate-out data-[state=open]:animate-in",
         className
       )}
+      dir="rtl"
       {...props}
     >
       <Response className="grid gap-2">{children}</Response>

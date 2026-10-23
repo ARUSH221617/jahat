@@ -54,10 +54,11 @@ export function MessageEditor({
   };
 
   return (
-    <div className="flex w-full flex-col gap-2">
+    <div className="flex w-full flex-col gap-2" dir="rtl">
       <Textarea
-        className="w-full resize-none overflow-hidden rounded-xl bg-transparent text-base! outline-hidden"
+        className="w-full resize-none overflow-hidden rounded-xl bg-transparent text-base! outline-hidden text-right"
         data-testid="message-editor"
+        dir="rtl"
         onChange={handleInput}
         ref={textareaRef}
         value={draftContent}
@@ -71,7 +72,7 @@ export function MessageEditor({
           }}
           variant="outline"
         >
-          Cancel
+          انصراف
         </Button>
         <Button
           className="h-fit px-3 py-2"
@@ -104,7 +105,7 @@ export function MessageEditor({
           }}
           variant="default"
         >
-          {isSubmitting ? "Sending..." : "Send"}
+          {isSubmitting ? "در حال ارسال..." : "ارسال"}
         </Button>
       </div>
     </div>

@@ -166,20 +166,99 @@ export function sanitizeText(text: string) {
   return text.replace("<has_function_call>", "");
 }
 
+/**
+ * Auto-detects whether text is predominantly RTL (Persian, Arabic, Hebrew, Urdu) or LTR (English, etc.)
+ * based on the first character with strong directionality (Unicode Bidirectional Algorithm).
+ */
+export function getTextDirection(text?: string | null): "rtl" | "ltr" {
+  if (!text) return "rtl";
+  const match = text.match(
+    /[\u0591-\u07FF\uFB1D-\uFDFD\uFE70-\uFEFC]|(?:[A-Za-z\u00C0-\u024F\u1E00-\u1EFF])/
+  );
+  if (!match) return "rtl";
+  const charCode = match[0].charCodeAt(0);
+  if (
+    (charCode >= 0x0591 && charCode <= 0x07FF) ||
+    (charCode >= 0xFB1D && charCode <= 0xFDFD) ||
+    (charCode >= 0xFE70 && charCode <= 0xFEFC)
+  ) {
+    return "rtl";
+  }
+  return "ltr";
+}
+
 export function convertToUIMessages(messages: DBMessage[]): ChatMessage[] {
-  return messages.map((message) => ({
-    id: message.id,
-    role: message.role as "user" | "assistant" | "system",
-    parts: message.parts as UIMessagePart<CustomUIDataTypes, ChatTools>[],
-    metadata: {
-      createdAt: formatISO(message.createdAt),
-    },
-  }));
+  return messages.map((message) => {
+    let parts: UIMessagePart<CustomUIDataTypes, ChatTools>[] = [];
+
+    if (Array.isArray(message.parts)) {
+      parts = message.parts
+        .map((p: any) => {
+          if (!p) return null;
+          if (typeof p === "string") {
+            return { type: "text", text: p };
+          }
+          if (typeof p === "object") {
+            if (p.type) {
+              return p;
+            }
+            if (p.text !== undefined) {
+              return { type: "text", text: String(p.text) };
+            }
+            if (p.content !== undefined) {
+              return { type: "text", text: String(p.content) };
+            }
+            if (p.message !== undefined) {
+              return { type: "text", text: String(p.message) };
+            }
+            return { type: "text", text: JSON.stringify(p) };
+          }
+          return { type: "text", text: String(p) };
+        })
+        .filter(Boolean) as UIMessagePart<CustomUIDataTypes, ChatTools>[];
+    } else if (typeof message.parts === "string") {
+      parts = [{ type: "text", text: message.parts }];
+    } else if (message.parts && typeof message.parts === "object") {
+      const p: any = message.parts;
+      if (p.type) {
+        parts = [p];
+      } else {
+        parts = [{ type: "text", text: p.text || p.content || p.message || JSON.stringify(p) }];
+      }
+    }
+
+    if (parts.length === 0 && Array.isArray(message.attachments) && message.attachments.length > 0) {
+      for (const att of message.attachments as any[]) {
+        if (att?.url) {
+          parts.push({
+            type: "file",
+            url: att.url,
+            filename: att.name || "attachment",
+            mediaType: att.type === "VOICE" ? "audio/m4a" : "application/octet-stream",
+          } as any);
+        }
+      }
+    }
+
+    if (parts.length === 0) {
+      parts = [{ type: "text", text: "" }];
+    }
+
+    return {
+      id: message.id,
+      role: message.role as "user" | "assistant" | "system",
+      parts,
+      metadata: {
+        createdAt: formatISO(message.createdAt),
+      },
+    };
+  });
 }
 
 export function getTextFromMessage(message: ChatMessage | UIMessage): string {
+  if (!message || !message.parts) return "";
   return message.parts
-    .filter((part) => part.type === "text")
-    .map((part) => (part as { type: "text"; text: string }).text)
+    .filter((part: any) => part && (part.type === "text" || !part.type))
+    .map((part: any) => (part.text ?? part.content ?? ""))
     .join("");
 }

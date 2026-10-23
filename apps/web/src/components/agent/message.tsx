@@ -4,7 +4,7 @@ import equal from "fast-deep-equal";
 import { memo, useState } from "react";
 import type { Vote } from "@prisma/client";
 import type { ChatMessage } from "@/lib/types";
-import { cn, sanitizeText } from "@/lib/utils";
+import { cn, getTextDirection, sanitizeText } from "@/lib/utils";
 import { useDataStream } from "./data-stream-provider";
 import { DocumentToolResult } from "./document";
 import { DocumentPreview } from "./document-preview";
@@ -57,6 +57,18 @@ const PurePreviewMessage = ({
     })) ?? []),
   ];
 
+  const hasDisplayableParts = message.parts?.some((part: any) => {
+    if (part.type === "reasoning" && part.text?.trim().length > 0) return true;
+    if (part.type === "text" || (!part.type && ("text" in part || "content" in part))) {
+      const text = ((part as any).text ?? (part as any).content ?? "") as string;
+      return text.trim().length > 0;
+    }
+    if (typeof part.type === "string" && (part.type.startsWith("tool-") || part.type.startsWith("dynamic-tool"))) {
+      return true;
+    }
+    return false;
+  });
+
   useDataStream();
 
   return (
@@ -64,6 +76,7 @@ const PurePreviewMessage = ({
       className="group/message fade-in w-full animate-in duration-200"
       data-role={message.role}
       data-testid={`message-${message.role}`}
+      dir="rtl"
     >
       <div
         className={cn("flex w-full items-start gap-2 md:gap-3", {
@@ -126,17 +139,21 @@ const PurePreviewMessage = ({
 
             if (type === "text" || (!type && ("text" in part || "content" in part))) {
               const textContent = ((part as any).text ?? (part as any).content ?? "") as string;
+              const textDir = getTextDirection(textContent);
               if (mode === "view") {
                 return (
                   <div key={key}>
                     <MessageContent
                       className={cn({
-                        "w-fit break-words rounded-2xl px-3 py-2 text-right text-white":
+                        "w-fit wrap-break-word rounded-2xl px-3 py-2 text-white":
                           message.role === "user",
-                        "bg-transparent px-0 py-0 text-left":
+                        "text-right": message.role === "user" && textDir === "rtl",
+                        "text-left": message.role === "user" && textDir === "ltr",
+                        "bg-transparent px-0 py-0 text-start":
                           message.role === "assistant",
                       })}
                       data-testid="message-content"
+                      dir={message.role === "user" ? textDir : "auto"}
                       style={
                         message.role === "user"
                           ? { backgroundColor: "#006cff" }
@@ -319,12 +336,19 @@ const PurePreviewMessage = ({
             return null;
           })}
 
+          {!hasDisplayableParts && message.role === "assistant" && !isLoading && (
+            <div className="py-1 text-sm italic text-muted-foreground">
+              پاسخی از مدل دریافت نشد یا ارتباط متوقف شده است.
+            </div>
+          )}
+
           {!isReadonly && mode !== "edit" && (
             <MessageActions
               chatId={chatId}
               isLoading={isLoading}
               key={`action-${message.id}`}
               message={message}
+              regenerate={regenerate}
               setMode={setMode}
               vote={vote}
             />
@@ -364,6 +388,7 @@ export const ThinkingMessage = () => {
       className="group/message fade-in w-full animate-in duration-300"
       data-role="assistant"
       data-testid="message-assistant-loading"
+      dir="rtl"
     >
       <div className="flex items-start justify-start gap-3">
         <div className="-mt-1 flex size-8 shrink-0 items-center justify-center rounded-full bg-background ring-1 ring-border">
@@ -373,8 +398,8 @@ export const ThinkingMessage = () => {
         </div>
 
         <div className="flex w-full flex-col gap-2 md:gap-4">
-          <div className="flex items-center gap-1 p-0 text-muted-foreground text-sm">
-            <span className="animate-pulse">Thinking</span>
+          <div className="flex items-center gap-1.5 p-0 text-muted-foreground text-sm">
+            <span className="animate-pulse">در حال تفکر</span>
             <span className="inline-flex">
               <span className="animate-bounce [animation-delay:0ms]">.</span>
               <span className="animate-bounce [animation-delay:150ms]">.</span>

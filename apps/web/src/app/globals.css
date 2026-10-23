@@ -416,6 +416,38 @@ body.editor-fullscreen-active {
   margin-left: auto !important;
 }
 
+/* ─── Automatic Direction Detection (Bidi Auto) ─────────────────────────────── */
+[dir="auto"] {
+  unicode-bidi: plaintext;
+  text-align: start;
+}
+
+[dir="ltr"] {
+  direction: ltr;
+  text-align: left;
+}
+
+[dir="rtl"] {
+  direction: rtl;
+  text-align: right;
+}
+
+.bidi-auto {
+  text-align: start;
+}
+
+.bidi-auto p,
+.bidi-auto h1,
+.bidi-auto h2,
+.bidi-auto h3,
+.bidi-auto h4,
+.bidi-auto h5,
+.bidi-auto h6,
+.bidi-auto li,
+.bidi-auto blockquote {
+  unicode-bidi: plaintext;
+}
+
 /* ─── Learn Dashboard & Shared Custom Scrollbars ────────────────────────────── */
 .custom-scrollbar {
   scrollbar-width: thin;

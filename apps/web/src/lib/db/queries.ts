@@ -135,12 +135,6 @@ export async function saveChat({
 }) {
   try {
     const resolvedUserId = await resolveUserId(userId);
-    console.log(
-      "DEBUG: saveChat input userId:",
-      userId,
-      "resolvedUserId:",
-      resolvedUserId,
-    );
     return await db.chat.create({
       data: {
         id,
@@ -276,8 +270,10 @@ export async function saveMessages({ messages }: { messages: any[] }) {
         attachments: m.attachments,
         createdAt: m.createdAt,
       })),
+      skipDuplicates: true,
     });
-  } catch (_error) {
+  } catch (error) {
+    console.error("saveMessages error:", error);
     throw new ChatSDKError("bad_request:database", "Failed to save messages");
   }
 }

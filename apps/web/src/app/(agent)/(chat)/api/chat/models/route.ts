@@ -64,11 +64,18 @@ export async function GET() {
     const primaryModel = chatRoutingConfig?.primaryModelName || settingsMap["agentModel"] || "agent";
     const fallbackModels = chatRoutingConfig?.fallbackModels || [];
 
-    return NextResponse.json({
-      models: Array.from(dynamicModelsMap.values()),
-      primaryModel,
-      fallbackModels,
-    });
+    return NextResponse.json(
+      {
+        models: Array.from(dynamicModelsMap.values()),
+        primaryModel,
+        fallbackModels,
+      },
+      {
+        headers: {
+          "Cache-Control": "private, max-age=60, stale-while-revalidate=300",
+        },
+      }
+    );
   } catch (error) {
     console.error("Failed to load chat models:", error);
     // Return base models as fallback

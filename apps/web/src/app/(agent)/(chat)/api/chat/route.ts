@@ -102,7 +102,8 @@ export async function POST(request: Request) {
   try {
     const json = await request.json();
     requestBody = postRequestBodySchema.parse(json);
-  } catch (_) {
+  } catch (err: any) {
+    console.error("POST /api/chat validation failed:", err?.errors || err);
     return new ChatSDKError("bad_request:api").toResponse();
   }
 
@@ -190,9 +191,6 @@ export async function POST(request: Request) {
 
         const modelMessages = convertToModelMessages(uiMessages);
         const system = systemPrompt({ selectedChatModel, requestHints });
-        if (system) {
-          modelMessages.unshift({ role: "system", content: system });
-        }
 
         const isAdmin = session.user.role?.toLowerCase() === "admin";
 
@@ -316,6 +314,7 @@ export async function POST(request: Request) {
 
         const result = streamText({
           model: model,
+          system: system || undefined,
           messages: modelMessages,
           stopWhen: stepCountIs(5),
           experimental_activeTools:
@@ -369,16 +368,36 @@ export async function POST(request: Request) {
       },
       generateId: generateUUID,
       onFinish: async ({ messages }) => {
-        await saveMessages({
-          messages: messages.map((currentMessage) => ({
-            id: currentMessage.id,
-            role: currentMessage.role,
-            parts: currentMessage.parts,
-            createdAt: new Date(),
-            attachments: [],
-            chatId: id,
-          })),
+        const validMessages = messages.filter((m) => {
+          if (m.role !== "assistant") return true;
+          return (
+            Array.isArray(m.parts) &&
+            m.parts.some((p: any) => {
+              if (p.type === "text" && p.text?.trim()) return true;
+              if (p.type === "reasoning" && p.text?.trim()) return true;
+              if (
+                typeof p.type === "string" &&
+                (p.type.startsWith("tool-") || p.type.startsWith("dynamic-tool"))
+              ) {
+                return true;
+              }
+              return false;
+            })
+          );
         });
+
+        if (validMessages.length > 0) {
+          await saveMessages({
+            messages: validMessages.map((currentMessage) => ({
+              id: currentMessage.id,
+              role: currentMessage.role,
+              parts: currentMessage.parts,
+              createdAt: new Date(),
+              attachments: [],
+              chatId: id,
+            })),
+          });
+        }
 
         if (finalMergedUsage) {
           try {
@@ -391,7 +410,8 @@ export async function POST(request: Request) {
           }
         }
       },
-      onError: () => {
+      onError: (err) => {
+        console.error("Stream execute error in POST /api/chat:", err);
         return "Oops, an error occurred!";
       },
     });

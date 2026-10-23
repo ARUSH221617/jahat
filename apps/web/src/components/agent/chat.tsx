@@ -98,10 +98,28 @@ export function Chat({
       api: "/api/chat",
       fetch: fetchWithErrorHandlers,
       prepareSendMessagesRequest(request) {
+        const lastUserMessage = [...request.messages].reverse().find((m) => m.role === "user");
+        const targetMessage = lastUserMessage || request.messages.at(-1);
+
+        const cleanParts = targetMessage?.parts
+          ? targetMessage.parts
+              .filter((p: any) => p && (p.type === "text" || p.type === "file" || p.text))
+              .map((p: any) => {
+                if (p.type === "file") return p;
+                return { type: "text", text: p.text ?? p.content ?? "" };
+              })
+          : [];
+
         return {
           body: {
             id: request.id,
-            message: request.messages.at(-1),
+            message: targetMessage
+              ? {
+                  id: targetMessage.id,
+                  role: "user",
+                  parts: cleanParts.length > 0 ? cleanParts : [{ type: "text", text: " " }],
+                }
+              : request.messages.at(-1),
             selectedChatModel: currentModelIdRef.current,
             selectedVisibilityType: visibilityType,
             ...request.body,
@@ -119,18 +137,16 @@ export function Chat({
       mutate(unstable_serialize(getChatHistoryPaginationKey));
     },
     onError: (error) => {
-      if (error instanceof ChatSDKError) {
-        // Check if it's a credit card error
-        if (
-          error.message?.includes("AI Gateway requires a valid credit card")
-        ) {
-          setShowCreditCardAlert(true);
-        } else {
-          toast({
-            type: "error",
-            description: error.message,
-          });
-        }
+      console.error("Chat client stream error:", error);
+      if (
+        error.message?.includes("AI Gateway requires a valid credit card")
+      ) {
+        setShowCreditCardAlert(true);
+      } else {
+        toast({
+          type: "error",
+          description: error.message || "خطایی در ارتباط با هوش مصنوعی رخ داد",
+        });
       }
     },
   });

@@ -77,9 +77,14 @@ async function createOpenAICompatibleClient(baseURL: string, apiKey: string) {
     apiKey: apiKey || "dummy",
     fetch: async (url, options) => {
       let modifiedOptions = options;
+      let isStreamingRequest = false;
+
       if (options && options.body) {
         try {
           const body = JSON.parse(options.body as string);
+          if (body.stream) {
+            isStreamingRequest = true;
+          }
           if (body.messages) {
             body.messages = body.messages.map((m: any) => {
               if (m.role === "developer") return { ...m, role: "system" };
@@ -99,7 +104,7 @@ async function createOpenAICompatibleClient(baseURL: string, apiKey: string) {
 
       // Handle gateway proxies that return text/event-stream even for standard requests
       const contentType = res.headers.get("content-type") || "";
-      if (contentType.includes("text/event-stream")) {
+      if (!isStreamingRequest && contentType.includes("text/event-stream")) {
         const sseText = await res.text();
         const assembledJson = assembleSSEStreamToJSON(sseText);
 

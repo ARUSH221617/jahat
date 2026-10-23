@@ -6,7 +6,7 @@ import { useCopyToClipboard } from "usehooks-ts";
 import type { Vote } from "@prisma/client";
 import type { ChatMessage } from "@/lib/types";
 import { Action, Actions } from "./elements/actions";
-import { CopyIcon, PencilEditIcon, ThumbDownIcon, ThumbUpIcon } from "./icons";
+import { CopyIcon, PencilEditIcon, ThumbDownIcon, ThumbUpIcon, UndoIcon } from "./icons";
 
 export function PureMessageActions({
   chatId,
@@ -14,12 +14,14 @@ export function PureMessageActions({
   vote,
   isLoading,
   setMode,
+  regenerate,
 }: {
   chatId: string;
   message: ChatMessage;
   vote: Vote | undefined;
   isLoading: boolean;
   setMode?: (mode: "view" | "edit") => void;
+  regenerate?: () => void;
 }) {
   const { mutate } = useSWRConfig();
   const [_, copyToClipboard] = useCopyToClipboard();
@@ -36,12 +38,12 @@ export function PureMessageActions({
 
   const handleCopy = async () => {
     if (!textFromParts) {
-      toast.error("There's no text to copy!");
+      toast.error("متنی برای کپی وجود ندارد!");
       return;
     }
 
     await copyToClipboard(textFromParts);
-    toast.success("Copied to clipboard!");
+    toast.success("در حافظه کپی شد!");
   };
 
   // User messages get edit and copy actions
@@ -52,12 +54,12 @@ export function PureMessageActions({
           <Action
             data-testid="message-edit-button"
             onClick={() => setMode("edit")}
-            tooltip="Edit"
+            tooltip="ویرایش پیام"
           >
             <PencilEditIcon />
           </Action>
         )}
-        <Action onClick={handleCopy} tooltip="Copy">
+        <Action onClick={handleCopy} tooltip="کپی متن">
           <CopyIcon />
         </Action>
       </Actions>
@@ -65,8 +67,14 @@ export function PureMessageActions({
   }
 
   return (
-    <Actions className="-ml-0.5">
-      <Action onClick={handleCopy} tooltip="Copy">
+    <Actions className="-ms-0.5">
+      {regenerate && (
+        <Action onClick={() => regenerate()} tooltip="تولید مجدد">
+          <UndoIcon />
+        </Action>
+      )}
+
+      <Action onClick={handleCopy} tooltip="کپی متن">
         <CopyIcon />
       </Action>
 
@@ -84,7 +92,7 @@ export function PureMessageActions({
           });
 
           toast.promise(upvote, {
-            loading: "Upvoting Response...",
+            loading: "در حال ثبت بازخورد...",
             success: () => {
               mutate<Vote[]>(
                 `/api/vote?chatId=${chatId}`,
@@ -109,12 +117,12 @@ export function PureMessageActions({
                 { revalidate: false }
               );
 
-              return "Upvoted Response!";
+              return "بازخورد مثبت ثبت شد!";
             },
-            error: "Failed to upvote response.",
+            error: "خطا در ثبت بازخورد.",
           });
         }}
-        tooltip="Upvote Response"
+        tooltip="پاسخ مفید بود"
       >
         <ThumbUpIcon />
       </Action>
@@ -133,7 +141,7 @@ export function PureMessageActions({
           });
 
           toast.promise(downvote, {
-            loading: "Downvoting Response...",
+            loading: "در حال ثبت بازخورد...",
             success: () => {
               mutate<Vote[]>(
                 `/api/vote?chatId=${chatId}`,
@@ -158,12 +166,12 @@ export function PureMessageActions({
                 { revalidate: false }
               );
 
-              return "Downvoted Response!";
+              return "بازخورد منفی ثبت شد!";
             },
-            error: "Failed to downvote response.",
+            error: "خطا در ثبت بازخورد.",
           });
         }}
-        tooltip="Downvote Response"
+        tooltip="پاسخ مناسب نبود"
       >
         <ThumbDownIcon />
       </Action>

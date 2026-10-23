@@ -165,9 +165,13 @@ export async function getClientAndModel(task: TaskType, complexity?: ComplexityL
     apiKey: apiKey || "unspecified",
     fetch: async (url, options) => {
       let modifiedOptions = options;
+      let isStreamingRequest = false;
       if (options && options.body) {
         try {
           const body = JSON.parse(options.body as string);
+          if (body.stream) {
+            isStreamingRequest = true;
+          }
           if (body.messages) {
             body.messages = body.messages.map((m: any) => {
               if (m.role === "developer") return { ...m, role: "system" };
@@ -184,7 +188,7 @@ export async function getClientAndModel(task: TaskType, complexity?: ComplexityL
       const res = await fetch(url, modifiedOptions);
 
       const contentType = res.headers.get("content-type") || "";
-      if (contentType.includes("text/event-stream")) {
+      if (!isStreamingRequest && contentType.includes("text/event-stream")) {
         const text = await res.text();
         const assembled = assembleSSEStreamToJSON(text);
         return new Response(JSON.stringify(assembled), {
