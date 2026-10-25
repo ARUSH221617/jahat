@@ -39,28 +39,25 @@ void main() {
       }
     });
 
-    test(
-      'Starts ephemeral loopback server on dynamic port and stops cleanly',
-      () async {
-        expect(server.isRunning, isFalse);
-        expect(server.port, isNull);
+    test('Starts ephemeral loopback server on dynamic port and stops cleanly', () async {
+      expect(server.isRunning, isFalse);
+      expect(server.port, isNull);
 
-        final port = await server.start();
-        expect(port, greaterThan(0));
-        expect(server.isRunning, isTrue);
-        expect(server.port, port);
+      final port = await server.start();
+      expect(port, greaterThan(0));
+      expect(server.isRunning, isTrue);
+      expect(server.port, port);
 
-        final url = server.getPlaybackUrl('lesson_abc');
-        expect(
-          url,
-          'http://127.0.0.1:$port/offline/lesson_abc/playlist.m3u8?st=${server.sessionToken}',
-        );
+      final url = server.getPlaybackUrl('lesson_abc');
+      expect(
+        url,
+        'http://127.0.0.1:$port/offline/lesson_abc/playlist.m3u8?st=${server.sessionToken}',
+      );
 
-        await server.stop();
-        expect(server.isRunning, isFalse);
-        expect(server.port, isNull);
-      },
-    );
+      await server.stop();
+      expect(server.isRunning, isFalse);
+      expect(server.port, isNull);
+    });
 
     test('Rewrites HLS playlist tags, key URI, and segment URLs dynamically', () async {
       final port = await server.start();
@@ -328,7 +325,9 @@ chunk-001.ts
       final port = await server.start();
 
       final playlistFile = File(p.join(tempDir.path, 'playlist.m3u8'));
-      await playlistFile.writeAsString('#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-ENDLIST');
+      await playlistFile.writeAsString(
+        '#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-ENDLIST',
+      );
 
       final model = OfflineMediaModel(
         lessonId: 'lesson_cors_test',
@@ -363,14 +362,20 @@ chunk-001.ts
         'http://127.0.0.1:$port/offline/lesson_cors_test/playlist.m3u8?st=${server.sessionToken}',
         options: Options(headers: {'origin': 'http://localhost.attacker.com'}),
       );
-      expect(res.headers.value('access-control-allow-origin'), 'http://127.0.0.1');
+      expect(
+        res.headers.value('access-control-allow-origin'),
+        'http://127.0.0.1',
+      );
 
       // 3. Genuine loopback origin is accepted
       final loopbackRes = await client.get(
         'http://127.0.0.1:$port/offline/lesson_cors_test/playlist.m3u8?st=${server.sessionToken}',
         options: Options(headers: {'origin': 'http://localhost:3000'}),
       );
-      expect(loopbackRes.headers.value('access-control-allow-origin'), 'http://localhost:3000');
+      expect(
+        loopbackRes.headers.value('access-control-allow-origin'),
+        'http://localhost:3000',
+      );
     });
   });
 }

@@ -30,6 +30,8 @@ import 'package:jahat/services/voice/wake_word_background_task.dart';
 import 'package:jahat/services/screen_guard_service.dart';
 import 'package:jahat/services/logger/startup_audit_service.dart';
 import 'package:jahat/services/push_notification_router.dart';
+import 'package:jahat/provider/pet_agent_provider.dart';
+import 'package:jahat/widgets/roadmap/global_pet_agent_overlay.dart';
 
 /// The main entry point of the application.
 Future<void> main(List<String> rawArgs) async {
@@ -54,6 +56,7 @@ Future<void> main(List<String> rawArgs) async {
     runApp(
       ProviderScope(
         observers: const [AppLoggerProviderObserver()],
+        overrides: [hasGlobalPetAgentProvider.overrideWithValue(true)],
         child: StartupGate(
           initializeAppFn: initializeApp,
           initialLink: parseInitialLink(rawArgs),
@@ -98,7 +101,9 @@ class AppRouteObserver extends NavigatorObserver {
             .replaceAll('-boss', '/boss')
             .replaceAll('-result-report', '/result');
       }
-      onRouteChanged(path);
+      Future.microtask(() {
+        onRouteChanged(path);
+      });
     }
   }
 
@@ -125,7 +130,7 @@ class AppRouteObserver extends NavigatorObserver {
 final routerProvider = Provider((ref) {
   final authNotifier = ref.watch(authStateProvider);
 
-  return GoRouter(
+  final router = GoRouter(
     navigatorKey: rootNavigatorKey,
     initialLocation: authNotifier.isLoggedIn ? '/dashboard' : '/',
     refreshListenable: authNotifier,
@@ -155,6 +160,21 @@ final routerProvider = Provider((ref) {
     },
     routes: routes,
   );
+
+  // Directly observe GoRouter configuration changes so currentRoutePathProvider
+  // updates instantly for every push, pop, subroute, or replacement across the app
+  router.routerDelegate.addListener(() {
+    try {
+      final path = router.routerDelegate.currentConfiguration.uri.path;
+      if (path.isNotEmpty) {
+        Future.microtask(() {
+          ref.read(currentRoutePathProvider.notifier).state = path;
+        });
+      }
+    } catch (_) {}
+  });
+
+  return router;
 });
 
 /// A provider for the initial authentication state.
@@ -233,7 +253,14 @@ class ALC extends HookConsumerWidget {
           value: overlayStyle,
           child: ColoredBox(
             color: statusBarColor,
-            child: SafeArea(child: child ?? const SizedBox.shrink()),
+            child: SafeArea(
+              child: Stack(
+                children: [
+                  child ?? const SizedBox.shrink(),
+                  const Positioned.fill(child: GlobalPetAgentOverlay()),
+                ],
+              ),
+            ),
           ),
         );
       },

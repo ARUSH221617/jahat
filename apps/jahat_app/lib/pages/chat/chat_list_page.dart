@@ -227,18 +227,6 @@ class _ChatListPageState extends ConsumerState<ChatListPage>
                 ),
               ],
             ),
-            floatingActionButton: Padding(
-              padding: const EdgeInsets.only(bottom: 84),
-              child: FloatingActionButton(
-                backgroundColor: JahatColors.primary,
-                foregroundColor: Colors.white,
-                tooltip: isAdmin ? 'گفتگوی جدید' : 'گفتگوی خصوصی جدید',
-                onPressed: () => _showNewChatDialog(isAdmin: isAdmin),
-                child: Icon(
-                  isAdmin ? Icons.edit_rounded : Icons.person_add_rounded,
-                ),
-              ),
-            ),
           ),
         ),
       ),

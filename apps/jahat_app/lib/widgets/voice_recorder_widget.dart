@@ -12,6 +12,7 @@ class VoiceRecorderWidget extends StatefulWidget {
   final VoidCallback? onAdd;
   final String? attachedFileName;
   final VoidCallback? onRemoveAttachment;
+  final bool enableAutoVad;
 
   const VoiceRecorderWidget({
     super.key,
@@ -21,6 +22,7 @@ class VoiceRecorderWidget extends StatefulWidget {
     this.onAdd,
     this.attachedFileName,
     this.onRemoveAttachment,
+    this.enableAutoVad = true,
   });
 
   @override
@@ -35,6 +37,11 @@ class _VoiceRecorderWidgetState extends State<VoiceRecorderWidget> {
   bool isRecording = false;
   Duration duration = Duration.zero;
   Timer? _timer;
+
+  bool _hasDetectedSpeech = false;
+  int _speechTicks = 0;
+  int _silenceTicks = 0;
+  bool _isAutoSubmitting = false;
 
   @override
   void initState() {
@@ -55,6 +62,11 @@ class _VoiceRecorderWidgetState extends State<VoiceRecorderWidget> {
 
   void _startAmplitudeTracking() {
     _amplitudeSubscription?.cancel();
+    _speechTicks = 0;
+    _silenceTicks = 0;
+    _hasDetectedSpeech = false;
+    _isAutoSubmitting = false;
+
     _amplitudeSubscription = _audioRecorder
         .onAmplitudeChanged(const Duration(milliseconds: 80))
         .listen((amp) {
@@ -64,6 +76,28 @@ class _VoiceRecorderWidgetState extends State<VoiceRecorderWidget> {
             _amplitudes.removeAt(0);
             _amplitudes.add(normalized);
           });
+
+          // Hands-free Voice Activity Detection (VAD)
+          if (widget.enableAutoVad && isRecording && !_isAutoSubmitting) {
+            if (normalized > 0.22) {
+              _speechTicks++;
+              _silenceTicks = 0;
+              if (_speechTicks >= 6) {
+                _hasDetectedSpeech = true;
+              }
+            } else if (_hasDetectedSpeech) {
+              if (normalized < 0.18) {
+                _silenceTicks++;
+                // ~1.6 seconds of continuous silence after user spoke
+                if (_silenceTicks >= 20 && duration.inSeconds >= 1) {
+                  _isAutoSubmitting = true;
+                  _stopRecording();
+                }
+              } else {
+                _silenceTicks = 0;
+              }
+            }
+          }
         });
   }
 
@@ -140,7 +174,7 @@ class _VoiceRecorderWidgetState extends State<VoiceRecorderWidget> {
     }
   }
 
-  Future<void> _cancelRecording() async {
+  Future<void> cancelRecording() async {
     await _amplitudeSubscription?.cancel();
     _timer?.cancel();
     duration = Duration.zero;
@@ -168,6 +202,8 @@ class _VoiceRecorderWidgetState extends State<VoiceRecorderWidget> {
       child: Row(
         children: [
           IconButton(
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
             icon: Icon(
               Icons.add_rounded,
               color: addEnabled
@@ -233,8 +269,11 @@ class _VoiceRecorderWidgetState extends State<VoiceRecorderWidget> {
           Text(
             _formatDuration(duration),
             style: TextStyle(
+              fontFamily: 'IRANYekan',
+              fontSize: 11.0,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 0.5,
               color: Theme.of(context).colorScheme.onSurface,
-              fontWeight: FontWeight.bold,
             ),
           ),
           const SizedBox(width: 12),
@@ -251,17 +290,21 @@ class _VoiceRecorderWidgetState extends State<VoiceRecorderWidget> {
           ),
           const SizedBox(width: 8),
           IconButton(
-            icon: Icon(
-              Icons.close_rounded,
-              color: Theme.of(context).colorScheme.error,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+            icon: Container(
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.primary,
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.mic_rounded,
+                size: 18,
+                color: Colors.white,
+              ),
             ),
-            onPressed: _cancelRecording,
-          ),
-          IconButton(
-            icon: Icon(
-              Icons.check_rounded,
-              color: Theme.of(context).colorScheme.primary,
-            ),
+            tooltip: 'تکمیل ضبط',
             onPressed: _stopRecording,
           ),
         ],

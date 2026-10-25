@@ -85,6 +85,9 @@ class ChatTemplate extends ConsumerStatefulWidget {
   /// Whether to show the back button.
   final bool showBackButton;
 
+  /// Whether to show the new conversation button.
+  final bool showNewConversationButton;
+
   /// Creates a [ChatTemplate].
   const ChatTemplate({
     super.key,
@@ -102,6 +105,7 @@ class ChatTemplate extends ConsumerStatefulWidget {
     this.onRetryHistory,
     this.onLoadMoreHistory,
     this.showBackButton = true,
+    this.showNewConversationButton = false,
   });
 
   @override
@@ -345,25 +349,27 @@ class _ChatTemplateState extends ConsumerState<ChatTemplate>
               // Spacer
               const Expanded(child: SizedBox()),
               // New Conversation Button
-              IconButton(
-                onPressed: () {
-                  HapticFeedback.lightImpact();
-                  widget.onNewConversation?.call();
-                },
-                icon: Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: colorScheme.primaryContainer,
-                    borderRadius: BorderRadius.circular(10),
+              if (widget.showNewConversationButton &&
+                  widget.onNewConversation != null)
+                IconButton(
+                  onPressed: () {
+                    HapticFeedback.lightImpact();
+                    widget.onNewConversation?.call();
+                  },
+                  icon: Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: colorScheme.primaryContainer,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Icon(
+                      Icons.add_rounded,
+                      size: 20,
+                      color: colorScheme.primary,
+                    ),
                   ),
-                  child: Icon(
-                    Icons.add_rounded,
-                    size: 20,
-                    color: colorScheme.primary,
-                  ),
+                  tooltip: 'گفتگوی جدید',
                 ),
-                tooltip: 'گفتگوی جدید',
-              ),
             ],
           ),
         ),

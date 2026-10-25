@@ -6,6 +6,7 @@ import 'package:flutter/gestures.dart' show PointerScrollEvent;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:jahat/config/providers/mood_provider.dart';
 import 'package:jahat/config/theme/app_colors.dart';
 import 'package:jahat/config/theme/app_dimensions.dart';
 import 'package:jahat/config/theme/jahat_mood.dart';
@@ -13,6 +14,7 @@ import 'package:jahat/models/roadmap/roadmap_model.dart';
 import 'package:jahat/models/world/biome.dart';
 import 'package:jahat/pages/roadmap/widgets/roadmap_node_button.dart';
 import 'package:jahat/provider/roadmap_provider.dart';
+import 'package:jahat/provider/pet_agent_provider.dart';
 import 'package:jahat/services/api.dart';
 import 'package:jahat/widgets/roadmap/roadmap_pet_agent.dart';
 import 'package:jahat/widgets/roadmap/world_map_canvas.dart';
@@ -80,6 +82,9 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
 
     Future.microtask(() {
       ref.read(roadmapProvider.notifier).loadRoadmap(_currentCourseId);
+      ref
+          .read(petAgentProvider.notifier)
+          .setContext(courseId: _currentCourseId);
     });
   }
 
@@ -287,6 +292,7 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
     final roadmapState = ref.watch(roadmapProvider);
     final moodTheme = Theme.of(context).extension<JahatMoodTheme>();
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final hasGlobalPet = ref.watch(hasGlobalPetAgentProvider);
 
     final bgColor =
         moodTheme?.surface ??
@@ -300,8 +306,9 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
         children: [
           _buildBody(context, roadmapState, isDark),
 
-          // Cat companion pet (mini teacher & friend)
-          RoadmapPetAgent(courseId: _currentCourseId, bottom: 84),
+          // Cat companion pet (rendered locally only if global overlay is not active)
+          if (!hasGlobalPet)
+            RoadmapPetAgent(courseId: _currentCourseId, bottom: 84),
         ],
       ),
     );
@@ -991,6 +998,14 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
         await context.push('/player/${node.lessonId ?? node.id}');
         if (mounted) {
           _hasAutoScrolled = false;
+          ref.read(currentRoutePathProvider.notifier).state = '/roadmap';
+          ref
+              .read(petAgentProvider.notifier)
+              .setContext(
+                courseId: _currentCourseId,
+                lessonId: null,
+                lessonTitle: null,
+              );
           await ref
               .read(roadmapProvider.notifier)
               .refreshRoadmap(_currentCourseId);
@@ -1000,6 +1015,14 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
         await context.push('/exam/boss/${node.examId ?? node.id}');
         if (mounted) {
           _hasAutoScrolled = false;
+          ref.read(currentRoutePathProvider.notifier).state = '/roadmap';
+          ref
+              .read(petAgentProvider.notifier)
+              .setContext(
+                courseId: _currentCourseId,
+                lessonId: null,
+                lessonTitle: null,
+              );
           await ref
               .read(roadmapProvider.notifier)
               .refreshRoadmap(_currentCourseId);
@@ -1010,6 +1033,14 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
         await context.push('/exam/${node.examId ?? node.id}');
         if (mounted) {
           _hasAutoScrolled = false;
+          ref.read(currentRoutePathProvider.notifier).state = '/roadmap';
+          ref
+              .read(petAgentProvider.notifier)
+              .setContext(
+                courseId: _currentCourseId,
+                lessonId: null,
+                lessonTitle: null,
+              );
           await ref
               .read(roadmapProvider.notifier)
               .refreshRoadmap(_currentCourseId);

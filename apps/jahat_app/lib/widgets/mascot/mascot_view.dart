@@ -17,6 +17,8 @@ class MascotView extends StatefulWidget {
   final VoidCallback? onTap;
   final bool useRive;
   final String riveAsset;
+  final bool showGlow;
+  final bool enableFlyAnimation;
 
   const MascotView({
     super.key,
@@ -25,6 +27,8 @@ class MascotView extends StatefulWidget {
     this.onTap,
     this.useRive = false,
     this.riveAsset = 'assets/images/hodhod_welcome.riv',
+    this.showGlow = false,
+    this.enableFlyAnimation = false,
   });
 
   @override
@@ -112,12 +116,14 @@ class _MascotViewState extends State<MascotView>
       child: AnimatedBuilder(
         animation: _animController,
         builder: (context, child) {
-          final dy = widget.state == MascotState.sleeping
-              ? 2.0
-              : _bounceAnimation.value;
+          final dy = widget.enableFlyAnimation
+              ? (widget.state == MascotState.sleeping
+                    ? 2.0
+                    : _bounceAnimation.value)
+              : 0.0;
           final scale = widget.state == MascotState.celebrating
               ? 1.08
-              : _scaleAnimation.value;
+              : (widget.enableFlyAnimation ? _scaleAnimation.value : 1.0);
 
           return Transform.translate(
             offset: Offset(0, dy),
@@ -153,21 +159,22 @@ class _MascotViewState extends State<MascotView>
       child: Stack(
         alignment: Alignment.center,
         children: [
-          // Ambient Aura Glow
-          Container(
-            width: widget.size * 0.9,
-            height: widget.size * 0.9,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
-                  color: auraColor.withValues(alpha: 0.35),
-                  blurRadius: 14,
-                  spreadRadius: 2,
-                ),
-              ],
+          // Ambient Aura Glow (disabled by default to remove yellow glow)
+          if (widget.showGlow)
+            Container(
+              width: widget.size * 0.9,
+              height: widget.size * 0.9,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(
+                    color: auraColor.withValues(alpha: 0.35),
+                    blurRadius: 14,
+                    spreadRadius: 2,
+                  ),
+                ],
+              ),
             ),
-          ),
 
           // Authentic Hodhod Anatomical Vector Rig or Rive Animation
           if (widget.useRive && !_isFlutterTest)

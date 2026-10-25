@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:jahat/config/providers/mood_provider.dart';
 import 'package:jahat/config/theme/app_colors.dart';
 import 'package:jahat/config/theme/jahat_mood.dart';
 import 'package:dio/dio.dart';
@@ -16,6 +17,7 @@ import 'package:jahat/models/video/video_chapter.dart';
 import 'package:jahat/models/video/video_quality.dart';
 import 'package:jahat/provider/interactive_video_provider.dart';
 import 'package:jahat/provider/offline_media_provider.dart';
+import 'package:jahat/provider/pet_agent_provider.dart';
 import 'package:jahat/provider/user_provider.dart';
 import 'package:jahat/services/api.dart';
 import 'package:jahat/services/auth_service.dart';
@@ -92,6 +94,14 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
   bool _isSwitchingQuality = false;
   bool _isFullscreen = false;
 
+  void _triggerPetVoiceChat() {
+    if (_petAgentKey.currentState != null) {
+      _petAgentKey.currentState?.startVoiceChat();
+    } else {
+      ref.read(petAgentProvider.notifier).startVoiceChat();
+    }
+  }
+
   void _toggleFullscreen() {
     setState(() {
       _isFullscreen = !_isFullscreen;
@@ -121,6 +131,12 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
     _currentSeconds = widget.startSeconds ?? 0;
 
     Future.microtask(() {
+      if (!mounted) return;
+      ref.read(currentRoutePathProvider.notifier).state =
+          '/player/${widget.lessonId}';
+      ref
+          .read(petAgentProvider.notifier)
+          .setContext(lessonId: widget.lessonId, courseId: widget.courseId);
       _checkAndInitializeSource();
     });
   }
@@ -652,6 +668,13 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
     if (_isOfflinePlayback) {
       LocalMediaServer().stop();
     }
+    Future.microtask(() {
+      try {
+        ref
+            .read(petAgentProvider.notifier)
+            .setContext(lessonId: null, lessonTitle: null);
+      } catch (_) {}
+    });
     super.dispose();
   }
 
@@ -660,6 +683,8 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
     final videoState = ref.watch(interactiveVideoProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final currentChapter = videoState.currentChapter;
+    final hasGlobalPet = ref.watch(hasGlobalPetAgentProvider);
+
     final currentUser = ref.watch(userProviderNotifier).userData;
     final viewerIdentifier = currentUser?.id != null
         ? '${currentUser!.id}'
@@ -672,6 +697,10 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && _isFullscreen) {
           _toggleFullscreen();
+        } else if (didPop) {
+          ref
+              .read(petAgentProvider.notifier)
+              .setContext(lessonId: null, lessonTitle: null);
         }
       },
       child: MoodScope(
@@ -691,7 +720,12 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
                     leading: IconButton(
                       icon: const Icon(Icons.arrow_forward_rounded),
                       tooltip: 'بازگشت',
-                      onPressed: () => context.pop(),
+                      onPressed: () {
+                        ref
+                            .read(petAgentProvider.notifier)
+                            .setContext(lessonId: null, lessonTitle: null);
+                        context.pop();
+                      },
                     ),
                     title: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -817,8 +851,7 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
                           minWidth: 36,
                           minHeight: 36,
                         ),
-                        onPressed: () =>
-                            _petAgentKey.currentState?.startVoiceChat(),
+                        onPressed: _triggerPetVoiceChat,
                       ),
                       PopupMenuButton<String>(
                         icon: const Icon(
@@ -838,7 +871,7 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
                         ),
                         onSelected: (val) {
                           if (val == 'pet') {
-                            _petAgentKey.currentState?.startVoiceChat();
+                            _triggerPetVoiceChat();
                           } else if (val == 'question') {
                             _showQuestionModal();
                           }
@@ -963,13 +996,14 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
                           ],
                         ),
 
-                        // Companion Pet Agent in Lesson Page (mini teacher & friend)
-                        RoadmapPetAgent(
-                          key: _petAgentKey,
-                          lessonId: widget.lessonId,
-                          lessonTitle: currentChapter?.title,
-                          bottom: 16,
-                        ),
+                        // Companion Pet Agent in Lesson Page (rendered locally only if global overlay is not active)
+                        if (!hasGlobalPet)
+                          RoadmapPetAgent(
+                            key: _petAgentKey,
+                            lessonId: widget.lessonId,
+                            lessonTitle: currentChapter?.title,
+                            bottom: 16,
+                          ),
                       ],
                     ),
             ),
@@ -1447,7 +1481,7 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
       comments: comments,
       isDark: isDark,
       onAskQuestion: _showQuestionModal,
-      onOpenPetAgent: () => _petAgentKey.currentState?.startVoiceChat(),
+      onOpenPetAgent: _triggerPetVoiceChat,
       onJumpToTimestamp: (sec) {
         _seekTo(sec);
         _resumePlayback();

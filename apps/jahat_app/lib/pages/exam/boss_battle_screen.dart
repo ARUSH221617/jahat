@@ -721,10 +721,10 @@ class _BossBattleScreenState extends ConsumerState<BossBattleScreen>
                   : 'پایان نبرد',
               onPressed:
                   ((_selectedOptionIndex == null &&
-                              _uploadedPaperUrl == null) ||
-                          _remainingSeconds <= 0)
-                      ? null
-                      : _handleAttackAction,
+                          _uploadedPaperUrl == null) ||
+                      _remainingSeconds <= 0)
+                  ? null
+                  : _handleAttackAction,
               variant: JahatButtonVariant.primary,
               icon: const Icon(Icons.flash_on_rounded, size: 20),
             ),

@@ -105,7 +105,8 @@ class LocalMediaServer {
     final origin = request.headers.value('origin');
     if (origin != null) {
       final originUri = Uri.tryParse(origin);
-      final isLoopback = originUri != null &&
+      final isLoopback =
+          originUri != null &&
           (originUri.host == 'localhost' || originUri.host == '127.0.0.1');
       if (isLoopback) {
         request.response.headers.set('Access-Control-Allow-Origin', origin);

@@ -75,7 +75,7 @@ class MascotController extends AppNotifier<MascotControllerState> {
   }
 
   /// Wakes the mascot from sleeping/idle state upon "جهت بیدار" trigger.
-  void wakeUpFromVoice({String text = 'بیدارم رفیق! بگو گوش می‌دم...'}) {
+  void wakeUpFromVoice({String text = 'سلام رفیق! بگو گوش می‌دم...'}) {
     react(
       MascotState.greeting,
       speechText: text,

@@ -731,11 +731,17 @@ void main() {
       await Migrations.run(db, 13, 14);
 
       // Verify node_progress table now exists
-      final nodeProgressInfo = await db.rawQuery('PRAGMA table_info(node_progress)');
+      final nodeProgressInfo = await db.rawQuery(
+        'PRAGMA table_info(node_progress)',
+      );
       expect(nodeProgressInfo.isNotEmpty, isTrue);
 
       // Verify legacy row was migrated
-      final migratedRows = await db.query('node_progress', where: 'node_id = ?', whereArgs: ['legacy_node_1']);
+      final migratedRows = await db.query(
+        'node_progress',
+        where: 'node_id = ?',
+        whereArgs: ['legacy_node_1'],
+      );
       expect(migratedRows.length, 1);
       expect(migratedRows.first['score'], 95.0);
 

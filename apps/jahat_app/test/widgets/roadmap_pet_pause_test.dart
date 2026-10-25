@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:jahat/services/voice/wake_word_service.dart';
+import 'package:jahat/widgets/mascot/mascot_dock.dart';
 import 'package:jahat/widgets/roadmap/roadmap_pet_agent.dart';
 import 'package:jahat/widgets/voice_recorder_widget.dart';
 
@@ -55,8 +56,8 @@ void main() {
         // WakeWordService MUST be paused to prevent opening & closing mic loop
         expect(capturedRef.read(wakeWordProvider).isPaused, isTrue);
 
-        // Cancel voice recording
-        await tester.tap(find.byIcon(Icons.close_rounded));
+        // Cancel voice recording via pet mascot tap
+        await tester.tap(find.byType(MascotDock));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 200));
 

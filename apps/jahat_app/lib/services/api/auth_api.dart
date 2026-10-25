@@ -23,8 +23,9 @@ class AuthApi {
     required dynamic code,
     String? fingerprint,
   }) async {
-    final parsedCode =
-        code is int ? code : (int.tryParse(code.toString()) ?? code);
+    final parsedCode = code is int
+        ? code
+        : (int.tryParse(code.toString()) ?? code);
     final response = await _client.post(
       ApiEndpoints.authVerifyOtp,
       data: {'mobile': mobile, 'code': parsedCode, 'fingerprint': ?fingerprint},
