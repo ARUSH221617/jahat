@@ -4,6 +4,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:jahat/config/theme/app_colors.dart';
 import 'package:jahat/models/gamification/gamification_model.dart';
 import 'package:jahat/models/gamification/pet_model.dart';
+import 'package:jahat/models/resume_lesson_model.dart';
 import 'package:jahat/models/user_stats.dart';
 import 'package:jahat/provider/dashboard_provider.dart';
 import 'package:jahat/provider/gamification_provider.dart';
@@ -58,44 +59,49 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
       backgroundColor: isDark
           ? JahatColors.backgroundDark
           : JahatColors.background,
-      child: dashboardState.isLoading && dashboardState.stats == null
-          ? const LoadingState.dashboard()
-          : SingleChildScrollView(
-              controller: _scrollController,
-              physics: const BouncingScrollPhysics(),
-              padding: EdgeInsets.symmetric(
-                horizontal: isDesktop ? 32 : 16,
-                vertical: 16,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Sticky-style Gamification Top Bar
-                  _buildGamificationBar(gamification, isDark),
-                  const SizedBox(height: 18),
+      child: SingleChildScrollView(
+        controller: _scrollController,
+        physics: const BouncingScrollPhysics(),
+        padding: EdgeInsets.symmetric(
+          horizontal: isDesktop ? 32 : 16,
+          vertical: 16,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Sticky-style Gamification Top Bar
+            _buildGamificationBar(gamification, isDark),
+            const SizedBox(height: 18),
 
-                  // Hero Quick Resume Card
-                  _buildQuickResumeCard(context, isDark),
-                  const SizedBox(height: 20),
+            // Hero Quick Resume Card
+            _buildQuickResumeCard(context, dashboardState, isDark),
+            const SizedBox(height: 20),
 
-                  // Pet Companion Banner
-                  _buildPetCompanionCard(context, pet, isDark),
-                  const SizedBox(height: 24),
+            // Pet Companion Banner
+            _buildPetCompanionCard(context, pet, isDark),
+            const SizedBox(height: 24),
 
-                  // Quick Action Grid (Roadmap, Chat, Skill Tree, Leaderboard)
-                  _buildQuickActions(context, isDark),
-                  const SizedBox(height: 24),
+            // Quick Action Grid (Roadmap, Chat, Skill Tree, Leaderboard)
+            _buildQuickActions(context, isDark),
+            const SizedBox(height: 24),
 
-                  // Daily Study Summary Stats
-                  _buildOverviewStats(dashboardState.stats, isDark),
-                  const SizedBox(height: 80),
-                ],
-              ),
+            // Daily Study Summary Stats
+            _buildOverviewStats(
+              dashboardState.stats,
+              dashboardState.isLoading,
+              isDark,
             ),
+            const SizedBox(height: 80),
+          ],
+        ),
+      ),
     );
   }
 
   Widget _buildGamificationBar(GamificationSummary gamification, bool isDark) {
+    if (!gamification.isLoaded) {
+      return const LoadingState.gamificationBar();
+    }
     final streak = gamification.streakDays;
     final xp = gamification.totalXp;
     final level = gamification.currentLevel;
@@ -226,7 +232,169 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
     );
   }
 
-  Widget _buildQuickResumeCard(BuildContext context, bool isDark) {
+  Widget _buildQuickResumeCard(
+    BuildContext context,
+    DashboardState dashboardState,
+    bool isDark,
+  ) {
+    if (dashboardState.isLoadingResume && dashboardState.resumeLesson == null) {
+      return const LoadingState.quickResumeCard();
+    }
+
+    final resume = dashboardState.resumeLesson;
+    if (resume != null &&
+        resume.hasActiveLesson &&
+        resume.lessonId.isNotEmpty) {
+      final title = resume.courseTitle.isNotEmpty
+          ? resume.courseTitle
+          : 'مسیر یادگیری فعال';
+      final subtitle = resume.chapterTitle.isNotEmpty
+          ? '${resume.chapterTitle} • ${resume.title}'
+          : resume.title;
+      final badgeText = resume.badgeText;
+      final isResume = resume.isResume;
+      final progressPercent = resume.progressPercent;
+
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            colors: isDark
+                ? [const Color(0xFF1E268A), const Color(0xFF101D22)]
+                : [JahatColors.primary, const Color(0xFF4338CA)],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          borderRadius: BorderRadius.circular(20),
+          boxShadow: [
+            BoxShadow(
+              color: JahatColors.primary.withValues(alpha: 0.3),
+              blurRadius: 16,
+              offset: const Offset(0, 6),
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.white24,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    badgeText,
+                    style: const TextStyle(
+                      fontFamily: 'IRANSans',
+                      fontSize: 11,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+                Icon(
+                  isResume
+                      ? Icons.play_circle_filled_rounded
+                      : Icons.trending_up_rounded,
+                  color: JahatColors.accent,
+                  size: 22,
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Text(
+              title,
+              style: const TextStyle(
+                fontFamily: 'IRANYekan',
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: Colors.white,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              subtitle,
+              style: const TextStyle(
+                fontFamily: 'IRANSans',
+                fontSize: 13,
+                color: Colors.white70,
+              ),
+            ),
+            if (progressPercent > 0) ...[
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(4),
+                      child: LinearProgressIndicator(
+                        value: (progressPercent / 100.0).clamp(0.0, 1.0),
+                        minHeight: 6,
+                        backgroundColor: Colors.white24,
+                        valueColor: const AlwaysStoppedAnimation(
+                          JahatColors.accent,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Text(
+                    '${progressPercent.round().toPersianDigits()}٪',
+                    style: const TextStyle(
+                      fontFamily: 'IRANSans',
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+            const SizedBox(height: 18),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: () {
+                  context.push(
+                    '/player/${resume.lessonId}',
+                    extra: {
+                      'startSeconds': resume.currentTime,
+                      'courseId': resume.courseId,
+                      'courseTitle': resume.courseTitle,
+                    },
+                  );
+                },
+                icon: Icon(
+                  isResume ? Icons.play_arrow_rounded : Icons.skip_next_rounded,
+                  color: JahatColors.foreground,
+                ),
+                label: Text(
+                  resume.actionLabel,
+                  style: const TextStyle(
+                    fontFamily: 'IRANSans',
+                    fontWeight: FontWeight.bold,
+                    color: JahatColors.foreground,
+                  ),
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: JahatColors.accent,
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    // Fallback: Roadmap state
     final roadmapState = ref.watch(roadmapProvider);
     final activeRoadmap = roadmapState.roadmap;
     final activeNodeId = roadmapState.activeNodeId;
@@ -360,25 +528,27 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
     PetModel? pet,
     bool isDark,
   ) {
-    final mascotState = switch (pet?.mood) {
+    if (pet == null || !pet.isLoaded) {
+      return const LoadingState.petCard();
+    }
+
+    final mascotState = switch (pet.mood) {
       PetMood.happy => MascotState.happy,
       PetMood.sleepy => MascotState.sleeping,
       PetMood.hungry => MascotState.worried,
       PetMood.studying => MascotState.thinking,
-      _ => MascotState.idle,
     };
 
-    final dialogue = switch (pet?.mood) {
+    final dialogue = switch (pet.mood) {
       PetMood.happy => '«امروز عالی پیش میریم! آماده چالش بعدی هستی؟»',
       PetMood.sleepy => '«کمی استراحت چطوره؟ انرژی‌مون نیاز به شارژ داره!»',
       PetMood.hungry => '«ذهنم گرسنه یادگیریه! بریم یک درس جدید بخونیم؟»',
       PetMood.studying => '«تمرکز کامل روی مباحث... موفقیت همین نزدیکیه!»',
-      _ => '«آماده‌ای برای شکستن رکورد امروز؟»',
     };
 
-    final petName = pet?.name.isNotEmpty == true ? pet!.name : 'جهت‌یار';
-    final stageName = pet?.stage.titleFa ?? 'جهت‌یار نوزاد';
-    final energy = pet?.energy ?? 80;
+    final petName = pet.name.isNotEmpty ? pet.name : 'جهت‌یار';
+    final stageName = pet.stage.titleFa;
+    final energy = pet.energy;
 
     return Material(
       color: Colors.transparent,
@@ -556,7 +726,11 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
     );
   }
 
-  Widget _buildOverviewStats(UserStats? stats, bool isDark) {
+  Widget _buildOverviewStats(UserStats? stats, bool isLoading, bool isDark) {
+    if (isLoading && stats == null) {
+      return const LoadingState.overviewStats();
+    }
+
     final studyTimeText = stats == null || stats.studyTimeMinutes == 0
         ? '۰ ساعت'
         : (stats.studyTimeHours == stats.studyTimeHours.roundToDouble()

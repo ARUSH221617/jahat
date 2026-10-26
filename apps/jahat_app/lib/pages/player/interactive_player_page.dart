@@ -811,116 +811,6 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
                           ),
                         ),
                       _buildDownloadActionButton(),
-                      IconButton(
-                        icon: const Icon(
-                          Icons.tune_rounded,
-                          color: Colors.white,
-                          size: 20,
-                        ),
-                        tooltip: 'کیفیت ویدیو',
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(
-                          minWidth: 36,
-                          minHeight: 36,
-                        ),
-                        onPressed: _showQualitySelector,
-                      ),
-                      IconButton(
-                        icon: const Icon(
-                          Icons.speed_rounded,
-                          color: Colors.white,
-                          size: 20,
-                        ),
-                        tooltip: 'سرعت پخش',
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(
-                          minWidth: 36,
-                          minHeight: 36,
-                        ),
-                        onPressed: _showSpeedSelector,
-                      ),
-                      IconButton(
-                        icon: const Icon(
-                          Icons.pets_rounded,
-                          color: JahatColors.accent,
-                          size: 20,
-                        ),
-                        tooltip: 'گفتگو با جهت‌یار (معلم همراه)',
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(
-                          minWidth: 36,
-                          minHeight: 36,
-                        ),
-                        onPressed: _triggerPetVoiceChat,
-                      ),
-                      PopupMenuButton<String>(
-                        icon: const Icon(
-                          Icons.more_vert_rounded,
-                          color: Colors.white,
-                          size: 20,
-                        ),
-                        tooltip: 'گزینه‌های بیشتر',
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(
-                          minWidth: 36,
-                          minHeight: 36,
-                        ),
-                        color: const Color(0xFF1E293B),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        onSelected: (val) {
-                          if (val == 'pet') {
-                            _triggerPetVoiceChat();
-                          } else if (val == 'question') {
-                            _showQuestionModal();
-                          }
-                        },
-                        itemBuilder: (context) => [
-                          const PopupMenuItem(
-                            value: 'pet',
-                            child: Row(
-                              children: [
-                                Icon(
-                                  Icons.pets_rounded,
-                                  color: JahatColors.accent,
-                                  size: 18,
-                                ),
-                                SizedBox(width: 8),
-                                Text(
-                                  'گفتگو با جهت‌یار',
-                                  style: TextStyle(
-                                    fontFamily: 'IRANSans',
-                                    color: Colors.white,
-                                    fontSize: 13,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const PopupMenuItem(
-                            value: 'question',
-                            child: Row(
-                              children: [
-                                Icon(
-                                  Icons.help_outline_rounded,
-                                  color: Colors.white70,
-                                  size: 18,
-                                ),
-                                SizedBox(width: 8),
-                                Text(
-                                  'طرح پرسش جدید',
-                                  style: TextStyle(
-                                    fontFamily: 'IRANSans',
-                                    color: Colors.white,
-                                    fontSize: 13,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
                     ],
                   ),
             body: SafeArea(
@@ -1384,6 +1274,34 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
                     ),
                     const SizedBox(width: 8),
                     IconButton(
+                      icon: const Icon(
+                        Icons.tune_rounded,
+                        color: Colors.white,
+                        size: 20,
+                      ),
+                      tooltip: 'کیفیت ویدیو',
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(
+                        minWidth: 36,
+                        minHeight: 36,
+                      ),
+                      onPressed: _showQualitySelector,
+                    ),
+                    IconButton(
+                      icon: const Icon(
+                        Icons.speed_rounded,
+                        color: Colors.white,
+                        size: 20,
+                      ),
+                      tooltip: 'سرعت پخش',
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(
+                        minWidth: 36,
+                        minHeight: 36,
+                      ),
+                      onPressed: _showSpeedSelector,
+                    ),
+                    IconButton(
                       icon: Icon(
                         _isFullscreen
                             ? Icons.fullscreen_exit_rounded
@@ -1527,176 +1445,475 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
   }
 
   void _showSpeedSelector() {
-    showModalBottomSheet(
-      context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (context) {
-        return Padding(
-          padding: const EdgeInsets.symmetric(vertical: 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text(
-                'سرعت پخش ویدیو',
-                style: TextStyle(
-                  fontFamily: 'IRANYekan',
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 12),
-              for (final sp in _availableSpeeds) ...[
-                ListTile(
-                  leading: _playbackSpeed == sp
-                      ? const Icon(
-                          Icons.check_rounded,
-                          color: JahatColors.primary,
-                        )
-                      : const SizedBox(width: 24),
-                  title: Text(
-                    '${sp}x ${sp == 1.0 ? "(عادی)" : ""}',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontFamily: 'IRANSans',
-                      fontWeight: _playbackSpeed == sp
-                          ? FontWeight.bold
-                          : FontWeight.normal,
-                      color: _playbackSpeed == sp ? JahatColors.primary : null,
-                    ),
-                  ),
-                  onTap: () {
-                    setState(() {
-                      _playbackSpeed = sp;
-                    });
-                    if (_videoController != null && _isVideoInitialized) {
-                      _videoController!.setPlaybackSpeed(sp);
-                    } else {
-                      _startPlaybackSimulation();
-                    }
-                    ref
-                        .read(interactiveVideoProvider.notifier)
-                        .setPlaybackSpeed(sp);
-                    Navigator.pop(context);
-                  },
-                ),
-              ],
-            ],
-          ),
-        );
-      },
-    );
-  }
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-  void _showQualitySelector() {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: const Color(0xFF1E293B),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
+      backgroundColor: Colors.transparent,
+      barrierColor: Colors.black.withValues(alpha: 0.5),
+      elevation: 0,
       builder: (ctx) {
         return SafeArea(
           child: Directionality(
             textDirection: TextDirection.rtl,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                maxHeight: MediaQuery.of(ctx).size.height * 0.85,
-              ),
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(
-                  vertical: 20,
-                  horizontal: 16,
+            child: Container(
+              decoration: BoxDecoration(
+                color: isDark ? const Color(0xFF1E293B) : Colors.white,
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(28),
                 ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: JahatColors.primary.withValues(alpha: 0.15),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: const Icon(
-                            Icons.tune_rounded,
-                            color: JahatColors.primary,
-                            size: 22,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        const Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'کیفیت پخش ویدیو',
-                                style: TextStyle(
-                                  fontFamily: 'IRANYekan',
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.bold,
-                                  color: Colors.white,
-                                ),
-                              ),
-                              SizedBox(height: 2),
-                              Text(
-                                'انتخاب کیفیت برای پخش روان‌تر یا کاهش مصرف اینترنت',
-                                style: TextStyle(
-                                  fontFamily: 'IRANSans',
-                                  fontSize: 11,
-                                  color: Color(0xFF94A3B8),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
+                border: Border(
+                  top: BorderSide(
+                    color: isDark
+                        ? Colors.white.withValues(alpha: 0.1)
+                        : Colors.black.withValues(alpha: 0.08),
+                    width: 1,
+                  ),
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.3),
+                    blurRadius: 24,
+                    offset: const Offset(0, -4),
+                  ),
+                ],
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // iOS Grabber / Drag handle
+                  Center(
+                    child: Container(
+                      width: 36,
+                      height: 5,
+                      margin: const EdgeInsets.only(top: 10, bottom: 14),
+                      decoration: BoxDecoration(
+                        color: isDark ? Colors.white24 : Colors.black26,
+                        borderRadius: BorderRadius.circular(2.5),
+                      ),
                     ),
-                    const SizedBox(height: 16),
-                    const Divider(color: Colors.white12, height: 1),
-                    const SizedBox(height: 12),
-                    if (_isOfflinePlayback)
+                  ),
+                  // iOS Header
+                  Row(
+                    children: [
                       Container(
-                        padding: const EdgeInsets.all(12),
+                        width: 38,
+                        height: 38,
                         decoration: BoxDecoration(
-                          color: const Color(0xFF10B981).withValues(alpha: 0.1),
+                          color: JahatColors.primary.withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: const Color(0xFF10B981)
-                                .withValues(alpha: 0.3),
-                          ),
                         ),
-                        child: const Row(
+                        child: const Icon(
+                          Icons.speed_rounded,
+                          color: JahatColors.primary,
+                          size: 20,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Icon(
-                              Icons.offline_pin_rounded,
-                              color: Color(0xFF10B981),
-                              size: 20,
+                            Text(
+                              'سرعت پخش ویدیو',
+                              style: TextStyle(
+                                fontFamily: 'IRANYekan',
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                                color: isDark
+                                    ? Colors.white
+                                    : const Color(0xFF0F172A),
+                              ),
                             ),
-                            SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                'این ویدیو از حافظه محلی دستگاه پخش می‌شود و کیفیت آن بر اساس نسخه دانلود شده ثابت است.',
-                                style: TextStyle(
-                                  fontFamily: 'IRANSans',
-                                  fontSize: 12,
-                                  color: Colors.white70,
-                                  height: 1.4,
-                                ),
+                            const SizedBox(height: 2),
+                            Text(
+                              'تنظیم سرعت دلخواه برای مشاهده روان‌تر محتوا',
+                              style: TextStyle(
+                                fontFamily: 'IRANSans',
+                                fontSize: 11,
+                                color: isDark
+                                    ? const Color(0xFF94A3B8)
+                                    : const Color(0xFF64748B),
                               ),
                             ),
                           ],
                         ),
-                      )
-                    else ...[
-                      for (final q in _availableQualities)
-                        _buildQualityOptionTile(ctx, q),
+                      ),
+                      Container(
+                        width: 30,
+                        height: 30,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: isDark
+                              ? Colors.white.withValues(alpha: 0.08)
+                              : Colors.black.withValues(alpha: 0.05),
+                        ),
+                        child: IconButton(
+                          padding: EdgeInsets.zero,
+                          icon: Icon(
+                            Icons.close_rounded,
+                            size: 18,
+                            color: isDark ? Colors.white70 : Colors.black54,
+                          ),
+                          onPressed: () => Navigator.of(ctx).pop(),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 18),
+                  // iOS Inset Grouped Container
+                  Container(
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? const Color(0xFF0F172A)
+                          : const Color(0xFFF8FAFC),
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(
+                        color: isDark
+                            ? Colors.white.withValues(alpha: 0.08)
+                            : Colors.black.withValues(alpha: 0.06),
+                      ),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (int i = 0; i < _availableSpeeds.length; i++) ...[
+                          if (i > 0)
+                            Divider(
+                              height: 1,
+                              indent: 16,
+                              endIndent: 16,
+                              color: isDark
+                                  ? Colors.white.withValues(alpha: 0.06)
+                                  : Colors.black.withValues(alpha: 0.06),
+                            ),
+                          _buildSpeedOptionRow(
+                            ctx: ctx,
+                            speed: _availableSpeeds[i],
+                            isSelected: _playbackSpeed == _availableSpeeds[i],
+                            isDark: isDark,
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildSpeedOptionRow({
+    required BuildContext ctx,
+    required double speed,
+    required bool isSelected,
+    required bool isDark,
+  }) {
+    return Material(
+      color: isSelected
+          ? (isDark
+                ? JahatColors.primary.withValues(alpha: 0.12)
+                : JahatColors.primary.withValues(alpha: 0.08))
+          : Colors.transparent,
+      child: InkWell(
+        onTap: () {
+          HapticFeedback.selectionClick();
+          setState(() {
+            _playbackSpeed = speed;
+          });
+          if (_videoController != null && _isVideoInitialized) {
+            _videoController!.setPlaybackSpeed(speed);
+          } else {
+            _startPlaybackSimulation();
+          }
+          ref.read(interactiveVideoProvider.notifier).setPlaybackSpeed(speed);
+          Navigator.of(ctx).pop();
+        },
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          child: Row(
+            children: [
+              // Speed Label
+              Expanded(
+                child: Row(
+                  children: [
+                    Text(
+                      '${speed}x',
+                      style: TextStyle(
+                        fontFamily: 'IRANSans',
+                        fontSize: 14,
+                        fontWeight: isSelected
+                            ? FontWeight.bold
+                            : FontWeight.w500,
+                        color: isSelected
+                            ? JahatColors.primary
+                            : (isDark ? Colors.white : const Color(0xFF0F172A)),
+                      ),
+                    ),
+                    if (speed == 1.0) ...[
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: isSelected
+                              ? JahatColors.primary.withValues(alpha: 0.2)
+                              : (isDark
+                                    ? Colors.white10
+                                    : Colors.black.withValues(alpha: 0.06)),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          'عادی',
+                          style: TextStyle(
+                            fontFamily: 'IRANSans',
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                            color: isSelected
+                                ? JahatColors.primary
+                                : (isDark
+                                      ? Colors.white70
+                                      : const Color(0xFF64748B)),
+                          ),
+                        ),
+                      ),
                     ],
                   ],
+                ),
+              ),
+              // Checkmark indicator
+              if (isSelected)
+                const Icon(
+                  Icons.check_rounded,
+                  color: JahatColors.primary,
+                  size: 20,
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showQualitySelector() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      barrierColor: Colors.black.withValues(alpha: 0.5),
+      elevation: 0,
+      builder: (ctx) {
+        return SafeArea(
+          child: Directionality(
+            textDirection: TextDirection.rtl,
+            child: Container(
+              decoration: BoxDecoration(
+                color: isDark ? const Color(0xFF1E293B) : Colors.white,
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(28),
+                ),
+                border: Border(
+                  top: BorderSide(
+                    color: isDark
+                        ? Colors.white.withValues(alpha: 0.1)
+                        : Colors.black.withValues(alpha: 0.08),
+                    width: 1,
+                  ),
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.3),
+                    blurRadius: 24,
+                    offset: const Offset(0, -4),
+                  ),
+                ],
+              ),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.of(ctx).size.height * 0.85,
+                ),
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // iOS Grabber / Drag handle
+                      Center(
+                        child: Container(
+                          width: 36,
+                          height: 5,
+                          margin: const EdgeInsets.only(top: 10, bottom: 14),
+                          decoration: BoxDecoration(
+                            color: isDark ? Colors.white24 : Colors.black26,
+                            borderRadius: BorderRadius.circular(2.5),
+                          ),
+                        ),
+                      ),
+                      // iOS Header
+                      Row(
+                        children: [
+                          Container(
+                            width: 38,
+                            height: 38,
+                            decoration: BoxDecoration(
+                              color: JahatColors.primary.withValues(
+                                alpha: 0.12,
+                              ),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: const Icon(
+                              Icons.tune_rounded,
+                              color: JahatColors.primary,
+                              size: 20,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'کیفیت پخش ویدیو',
+                                  style: TextStyle(
+                                    fontFamily: 'IRANYekan',
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.bold,
+                                    color: isDark
+                                        ? Colors.white
+                                        : const Color(0xFF0F172A),
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  'انتخاب کیفیت برای پخش روان‌تر یا کاهش مصرف اینترنت',
+                                  style: TextStyle(
+                                    fontFamily: 'IRANSans',
+                                    fontSize: 11,
+                                    color: isDark
+                                        ? const Color(0xFF94A3B8)
+                                        : const Color(0xFF64748B),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Container(
+                            width: 30,
+                            height: 30,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: isDark
+                                  ? Colors.white.withValues(alpha: 0.08)
+                                  : Colors.black.withValues(alpha: 0.05),
+                            ),
+                            child: IconButton(
+                              padding: EdgeInsets.zero,
+                              icon: Icon(
+                                Icons.close_rounded,
+                                size: 18,
+                                color: isDark ? Colors.white70 : Colors.black54,
+                              ),
+                              onPressed: () => Navigator.of(ctx).pop(),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 18),
+                      if (_isOfflinePlayback)
+                        Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF10B981)
+                                .withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
+                              color: const Color(0xFF10B981)
+                                  .withValues(alpha: 0.3),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Icons.offline_pin_rounded,
+                                color: Color(0xFF10B981),
+                                size: 22,
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  'این ویدیو از حافظه محلی دستگاه پخش می‌شود و کیفیت آن بر اساس نسخه دانلود شده ثابت است.',
+                                  style: TextStyle(
+                                    fontFamily: 'IRANSans',
+                                    fontSize: 12,
+                                    color: isDark
+                                        ? Colors.white70
+                                        : const Color(0xFF1E293B),
+                                    height: 1.4,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        )
+                      else
+                        Container(
+                          decoration: BoxDecoration(
+                            color: isDark
+                                ? const Color(0xFF0F172A)
+                                : const Color(0xFFF8FAFC),
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(
+                              color: isDark
+                                  ? Colors.white.withValues(alpha: 0.08)
+                                  : Colors.black.withValues(alpha: 0.06),
+                            ),
+                          ),
+                          clipBehavior: Clip.antiAlias,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              for (
+                                int i = 0;
+                                i < _availableQualities.length;
+                                i++
+                              ) ...[
+                                if (i > 0)
+                                  Divider(
+                                    height: 1,
+                                    indent: 16,
+                                    endIndent: 16,
+                                    color: isDark
+                                        ? Colors.white.withValues(alpha: 0.06)
+                                        : Colors.black.withValues(alpha: 0.06),
+                                  ),
+                                _buildQualityOptionRow(
+                                  ctx: ctx,
+                                  q: _availableQualities[i],
+                                  isSelected:
+                                      _selectedQuality ==
+                                      _availableQualities[i],
+                                  isDark: isDark,
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      const SizedBox(height: 24),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -1706,92 +1923,112 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
     );
   }
 
-  Widget _buildQualityOptionTile(BuildContext ctx, VideoQuality q) {
-    final isSelected = _selectedQuality == q;
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      decoration: BoxDecoration(
-        color: isSelected
-            ? JahatColors.primary.withValues(alpha: 0.12)
-            : Colors.white.withValues(alpha: 0.03),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: isSelected
-              ? JahatColors.primary
-              : Colors.white.withValues(alpha: 0.08),
-          width: isSelected ? 1.5 : 1.0,
-        ),
-      ),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(12),
-        child: ListTile(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 14,
-            vertical: 2,
-          ),
-          leading: Icon(
-            isSelected
-                ? Icons.check_circle_rounded
-                : Icons.radio_button_unchecked_rounded,
-            color: isSelected ? JahatColors.primary : Colors.white38,
-            size: 22,
-          ),
-          title: Row(
-            mainAxisSize: MainAxisSize.min,
+  Widget _buildQualityOptionRow({
+    required BuildContext ctx,
+    required VideoQuality q,
+    required bool isSelected,
+    required bool isDark,
+  }) {
+    return Material(
+      color: isSelected
+          ? (isDark
+                ? JahatColors.primary.withValues(alpha: 0.12)
+                : JahatColors.primary.withValues(alpha: 0.08))
+          : Colors.transparent,
+      child: InkWell(
+        onTap: () {
+          HapticFeedback.selectionClick();
+          Navigator.of(ctx).pop();
+          _switchQuality(q);
+        },
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+          child: Row(
             children: [
-              Flexible(
-                child: Text(
-                  q.label,
-                  style: TextStyle(
-                    fontFamily: 'IRANSans',
-                    fontSize: 14,
-                    fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                    color: isSelected ? JahatColors.primary : Colors.white,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+              // Title, Badge, Description
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            q.label,
+                            style: TextStyle(
+                              fontFamily: 'IRANSans',
+                              fontSize: 14,
+                              fontWeight: isSelected
+                                  ? FontWeight.bold
+                                  : FontWeight.w500,
+                              color: isSelected
+                                  ? JahatColors.primary
+                                  : (isDark
+                                        ? Colors.white
+                                        : const Color(0xFF0F172A)),
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: isSelected
+                                ? JahatColors.primary.withValues(alpha: 0.2)
+                                : (isDark
+                                      ? Colors.white10
+                                      : Colors.black.withValues(alpha: 0.06)),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            q.badgeText,
+                            style: TextStyle(
+                              fontFamily: 'IRANSans',
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                              color: isSelected
+                                  ? JahatColors.primary
+                                  : (isDark
+                                        ? Colors.white70
+                                        : const Color(0xFF64748B)),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (q.description.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        q.description,
+                        style: TextStyle(
+                          fontFamily: 'IRANSans',
+                          fontSize: 11,
+                          color: isSelected
+                              ? JahatColors.primary.withValues(alpha: 0.8)
+                              : (isDark
+                                    ? const Color(0xFF94A3B8)
+                                    : const Color(0xFF64748B)),
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
               ),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: isSelected
-                      ? JahatColors.primary.withValues(alpha: 0.2)
-                      : Colors.white10,
-                  borderRadius: BorderRadius.circular(6),
+              // Checkmark indicator
+              if (isSelected)
+                const Icon(
+                  Icons.check_rounded,
+                  color: JahatColors.primary,
+                  size: 20,
                 ),
-                child: Text(
-                  q.badgeText,
-                  style: TextStyle(
-                    fontFamily: 'IRANSans',
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                    color: isSelected ? JahatColors.primary : Colors.white70,
-                  ),
-                ),
-              ),
             ],
           ),
-          subtitle: Text(
-            q.description,
-            style: TextStyle(
-              fontFamily: 'IRANSans',
-              fontSize: 11,
-              color: isSelected
-                  ? JahatColors.primary.withValues(alpha: 0.8)
-                  : const Color(0xFF94A3B8),
-            ),
-          ),
-          onTap: () {
-            Navigator.of(ctx).pop();
-            _switchQuality(q);
-          },
         ),
       ),
     );
@@ -2064,93 +2301,255 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
   }
 
   void _showDownloadedOptionsModal(OfflineMediaModel item) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFF1E293B),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      barrierColor: Colors.black.withValues(alpha: 0.5),
+      elevation: 0,
       builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  const Icon(
-                    Icons.offline_pin_rounded,
-                    color: Color(0xFF10B981),
-                    size: 24,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      item.lessonTitle,
-                      style: const TextStyle(
-                        fontFamily: 'IRANSans',
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+        child: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Container(
+            decoration: BoxDecoration(
+              color: isDark ? const Color(0xFF1E293B) : Colors.white,
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(28),
+              ),
+              border: Border(
+                top: BorderSide(
+                  color: isDark
+                      ? Colors.white.withValues(alpha: 0.1)
+                      : Colors.black.withValues(alpha: 0.08),
+                  width: 1,
+                ),
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.3),
+                  blurRadius: 24,
+                  offset: const Offset(0, -4),
+                ),
+              ],
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // iOS Grabber / Drag handle
+                Center(
+                  child: Container(
+                    width: 36,
+                    height: 5,
+                    margin: const EdgeInsets.only(top: 10, bottom: 14),
+                    decoration: BoxDecoration(
+                      color: isDark ? Colors.white24 : Colors.black26,
+                      borderRadius: BorderRadius.circular(2.5),
                     ),
                   ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'حجم فایل: ${(item.totalBytes / (1024 * 1024)).toStringAsFixed(1)} مگابایت\nاعتبار کلید آفلاین: ${item.remainingLicenseDays} روز دیگر',
-                style: const TextStyle(
-                  fontFamily: 'IRANSans',
-                  fontSize: 13,
-                  color: Color(0xFF94A3B8),
-                  height: 1.6,
                 ),
-              ),
-              const SizedBox(height: 20),
-              ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.redAccent.withValues(alpha: 0.2),
-                  foregroundColor: Colors.redAccent,
-                  elevation: 0,
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                    side: const BorderSide(color: Colors.redAccent, width: 0.8),
+                // iOS Header
+                Row(
+                  children: [
+                    Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF10B981).withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Icon(
+                        Icons.offline_pin_rounded,
+                        color: Color(0xFF10B981),
+                        size: 20,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            item.lessonTitle,
+                            style: TextStyle(
+                              fontFamily: 'IRANYekan',
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                              color: isDark
+                                  ? Colors.white
+                                  : const Color(0xFF0F172A),
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'مدیریت فایل و مجوز پخش آفلاین',
+                            style: TextStyle(
+                              fontFamily: 'IRANSans',
+                              fontSize: 11,
+                              color: isDark
+                                  ? const Color(0xFF94A3B8)
+                                  : const Color(0xFF64748B),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Container(
+                      width: 30,
+                      height: 30,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: isDark
+                            ? Colors.white.withValues(alpha: 0.08)
+                            : Colors.black.withValues(alpha: 0.05),
+                      ),
+                      child: IconButton(
+                        padding: EdgeInsets.zero,
+                        icon: Icon(
+                          Icons.close_rounded,
+                          size: 18,
+                          color: isDark ? Colors.white70 : Colors.black54,
+                        ),
+                        onPressed: () => Navigator.of(ctx).pop(),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 18),
+                // iOS Inset Info Card
+                Container(
+                  decoration: BoxDecoration(
+                    color: isDark
+                        ? const Color(0xFF0F172A)
+                        : const Color(0xFFF8FAFC),
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(
+                      color: isDark
+                          ? Colors.white.withValues(alpha: 0.08)
+                          : Colors.black.withValues(alpha: 0.06),
+                    ),
                   ),
-                ),
-                icon: const Icon(Icons.delete_outline_rounded, size: 20),
-                label: const Text(
-                  'حذف دانلود از حافظه دستگاه',
-                  style: TextStyle(
-                    fontFamily: 'IRANSans',
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                onPressed: () async {
-                  Navigator.of(ctx).pop();
-                  await ref
-                      .read(offlineMediaProvider.notifier)
-                      .deleteDownload(widget.lessonId);
-                  setState(() {
-                    _isOfflinePlayback = false;
-                  });
-                  if (mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text(
-                          'فایل دانلود شده با موفقیت حذف شد.',
-                          style: TextStyle(fontFamily: 'IRANSans'),
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'حجم فایل روی حافظه:',
+                            style: TextStyle(
+                              fontFamily: 'IRANSans',
+                              fontSize: 13,
+                              color: isDark
+                                  ? const Color(0xFF94A3B8)
+                                  : const Color(0xFF64748B),
+                            ),
+                          ),
+                          Text(
+                            '${(item.totalBytes / (1024 * 1024)).toStringAsFixed(1)} مگابایت',
+                            style: TextStyle(
+                              fontFamily: 'IRANSans',
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold,
+                              color: isDark
+                                  ? Colors.white
+                                  : const Color(0xFF0F172A),
+                            ),
+                          ),
+                        ],
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        child: Divider(
+                          height: 1,
+                          color: isDark
+                              ? Colors.white.withValues(alpha: 0.06)
+                              : Colors.black.withValues(alpha: 0.06),
                         ),
                       ),
-                    );
-                  }
-                },
-              ),
-            ],
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'اعتبار کلید لایسنس آفلاین:',
+                            style: TextStyle(
+                              fontFamily: 'IRANSans',
+                              fontSize: 13,
+                              color: isDark
+                                  ? const Color(0xFF94A3B8)
+                                  : const Color(0xFF64748B),
+                            ),
+                          ),
+                          Text(
+                            '${item.remainingLicenseDays} روز دیگر',
+                            style: const TextStyle(
+                              fontFamily: 'IRANSans',
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF10B981),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 18),
+                SizedBox(
+                  height: 48,
+                  child: ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.redAccent.withValues(alpha: 0.15),
+                      foregroundColor: Colors.redAccent,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        side: BorderSide(
+                          color: Colors.redAccent.withValues(alpha: 0.4),
+                          width: 1,
+                        ),
+                      ),
+                    ),
+                    icon: const Icon(Icons.delete_outline_rounded, size: 20),
+                    label: const Text(
+                      'حذف دانلود از حافظه دستگاه',
+                      style: TextStyle(
+                        fontFamily: 'IRANSans',
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    onPressed: () async {
+                      HapticFeedback.mediumImpact();
+                      Navigator.of(ctx).pop();
+                      await ref
+                          .read(offlineMediaProvider.notifier)
+                          .deleteDownload(widget.lessonId);
+                      setState(() {
+                        _isOfflinePlayback = false;
+                      });
+                      if (mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              'فایل دانلود شده با موفقیت حذف شد.',
+                              style: TextStyle(fontFamily: 'IRANSans'),
+                            ),
+                          ),
+                        );
+                      }
+                    },
+                  ),
+                ),
+                const SizedBox(height: 24),
+              ],
+            ),
           ),
         ),
       ),

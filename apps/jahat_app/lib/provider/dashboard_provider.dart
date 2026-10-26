@@ -22,7 +22,7 @@ class DashboardProvider extends Notifier<DashboardState> {
   }
 
   Future<void> refreshData() async {
-    state = state.copyWith(isLoading: true, error: null);
+    state = state.copyWith(isLoading: true, isLoadingResume: true, error: null);
 
     try {
       final token = await AuthService.getToken();
@@ -38,6 +38,7 @@ class DashboardProvider extends Notifier<DashboardState> {
         _fetchProgress(),
         _fetchGrades(),
         _fetchActivity(),
+        _fetchResumeLesson(),
       ]);
 
       state = state.copyWith(
@@ -46,6 +47,7 @@ class DashboardProvider extends Notifier<DashboardState> {
         progress: results[2] as List<UserProgress>?,
         grades: results[3] as List<UserGrade>?,
         activities: results[4] as List<UserActivity>?,
+        resumeLesson: results[5] as ResumeLessonModel?,
       );
     } catch (e, stack) {
       state = state.copyWith(error: e.toString());
@@ -53,7 +55,7 @@ class DashboardProvider extends Notifier<DashboardState> {
         AppLogger.reportError('[DashboardProvider] Error fetching data', stack),
       );
     } finally {
-      state = state.copyWith(isLoading: false);
+      state = state.copyWith(isLoading: false, isLoadingResume: false);
     }
   }
 
@@ -118,6 +120,15 @@ class DashboardProvider extends Notifier<DashboardState> {
       return [];
     }
   }
+
+  Future<ResumeLessonModel?> _fetchResumeLesson() async {
+    try {
+      return await _apiService.getResumeLesson();
+    } catch (e) {
+      AppLogger.log.e('Failed to fetch resume lesson: $e');
+      return null;
+    }
+  }
 }
 
 final dashboardProviderNotifier =
@@ -126,8 +137,10 @@ final dashboardProviderNotifier =
 @immutable
 class DashboardState {
   final bool isLoading;
+  final bool isLoadingResume;
   final String? error;
   final UserStats? stats;
+  final ResumeLessonModel? resumeLesson;
   final List<Notification> notifications;
   final List<UserProgress> progress;
   final List<UserGrade> grades;
@@ -135,8 +148,10 @@ class DashboardState {
 
   const DashboardState({
     this.isLoading = false,
+    this.isLoadingResume = false,
     this.error,
     this.stats,
+    this.resumeLesson,
     this.notifications = const [],
     this.progress = const [],
     this.grades = const [],
@@ -145,8 +160,10 @@ class DashboardState {
 
   DashboardState copyWith({
     bool? isLoading,
+    bool? isLoadingResume,
     String? error,
     UserStats? stats,
+    ResumeLessonModel? resumeLesson,
     List<Notification>? notifications,
     List<UserProgress>? progress,
     List<UserGrade>? grades,
@@ -154,8 +171,10 @@ class DashboardState {
   }) {
     return DashboardState(
       isLoading: isLoading ?? this.isLoading,
+      isLoadingResume: isLoadingResume ?? this.isLoadingResume,
       error: error ?? this.error,
       stats: stats ?? this.stats,
+      resumeLesson: resumeLesson ?? this.resumeLesson,
       notifications: notifications ?? this.notifications,
       progress: progress ?? this.progress,
       grades: grades ?? this.grades,

@@ -73,6 +73,7 @@ class PetModel {
   final String? activeSkin;
   final String? activeHat;
   final DateTime lastInteractedAt;
+  final bool isLoaded;
 
   const PetModel({
     this.id = 'pet_default',
@@ -85,6 +86,7 @@ class PetModel {
     this.activeSkin = 'default',
     this.activeHat,
     required this.lastInteractedAt,
+    this.isLoaded = false,
   });
 
   double get evolutionProgress =>
@@ -113,6 +115,7 @@ class PetModel {
           ? (DateTime.tryParse(json['lastInteractedAt'].toString()) ??
                 DateTime.now())
           : DateTime.now(),
+      isLoaded: true,
     );
   }
 
@@ -142,6 +145,7 @@ class PetModel {
     String? activeSkin,
     String? activeHat,
     DateTime? lastInteractedAt,
+    bool? isLoaded,
   }) {
     return PetModel(
       id: id ?? this.id,
@@ -155,6 +159,7 @@ class PetModel {
       activeSkin: activeSkin ?? this.activeSkin,
       activeHat: activeHat ?? this.activeHat,
       lastInteractedAt: lastInteractedAt ?? this.lastInteractedAt,
+      isLoaded: isLoaded ?? this.isLoaded,
     );
   }
 }

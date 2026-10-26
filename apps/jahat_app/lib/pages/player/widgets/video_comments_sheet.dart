@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:jahat/config/theme/app_colors.dart';
 import 'package:jahat/models/video/timestamp_comment.dart';
 
@@ -252,7 +253,7 @@ class VideoCommentsTab extends StatelessWidget {
   }
 }
 
-/// Modal bottom sheet to ask a question with a timestamp pinned to the current playback time.
+/// Modal bottom sheet to ask a question with a timestamp pinned to the current playback time (iOS styled).
 Future<void> showAskQuestionModal({
   required BuildContext context,
   required int currentSeconds,
@@ -260,70 +261,252 @@ Future<void> showAskQuestionModal({
   required String Function(int seconds) formatTime,
 }) {
   final textController = TextEditingController();
+  final isDark = Theme.of(context).brightness == Brightness.dark;
 
   return showModalBottomSheet(
     context: context,
     isScrollControlled: true,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-    ),
-    builder: (context) {
-      return Padding(
-        padding: EdgeInsets.only(
-          left: 24,
-          right: 24,
-          top: 24,
-          bottom: MediaQuery.of(context).viewInsets.bottom + 24,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
+    backgroundColor: Colors.transparent,
+    barrierColor: Colors.black.withValues(alpha: 0.5),
+    elevation: 0,
+    builder: (modalContext) {
+      return SafeArea(
+        child: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Container(
+            decoration: BoxDecoration(
+              color: isDark ? const Color(0xFF1E293B) : Colors.white,
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(28),
+              ),
+              border: Border(
+                top: BorderSide(
+                  color: isDark
+                      ? Colors.white.withValues(alpha: 0.1)
+                      : Colors.black.withValues(alpha: 0.08),
+                  width: 1,
+                ),
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.3),
+                  blurRadius: 24,
+                  offset: const Offset(0, -4),
+                ),
+              ],
+            ),
+            padding: EdgeInsets.only(
+              left: 20,
+              right: 20,
+              bottom: MediaQuery.of(modalContext).viewInsets.bottom + 24,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Icon(Icons.push_pin_rounded, color: JahatColors.primary),
-                const SizedBox(width: 8),
-                Text(
-                  'پرسش در دقیقه ${formatTime(currentSeconds)}',
-                  style: const TextStyle(
-                    fontFamily: 'IRANYekan',
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
+                // iOS Grabber / Drag handle
+                Center(
+                  child: Container(
+                    width: 36,
+                    height: 5,
+                    margin: const EdgeInsets.only(top: 10, bottom: 14),
+                    decoration: BoxDecoration(
+                      color: isDark ? Colors.white24 : Colors.black26,
+                      borderRadius: BorderRadius.circular(2.5),
+                    ),
+                  ),
+                ),
+                // iOS Header
+                Row(
+                  children: [
+                    Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        color: JahatColors.primary.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Icon(
+                        Icons.help_outline_rounded,
+                        color: JahatColors.primary,
+                        size: 20,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'طرح پرسش در این لحظه',
+                            style: TextStyle(
+                              fontFamily: 'IRANYekan',
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                              color: isDark
+                                  ? Colors.white
+                                  : const Color(0xFF0F172A),
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Row(
+                            children: [
+                              Text(
+                                'ثبت پرسش در دقیقه ',
+                                style: TextStyle(
+                                  fontFamily: 'IRANSans',
+                                  fontSize: 12,
+                                  color: isDark
+                                      ? const Color(0xFF94A3B8)
+                                      : const Color(0xFF64748B),
+                                ),
+                              ),
+                              Directionality(
+                                textDirection: TextDirection.ltr,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 1.5,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: JahatColors.primary.withValues(
+                                      alpha: 0.15,
+                                    ),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Text(
+                                    formatTime(currentSeconds),
+                                    style: const TextStyle(
+                                      fontFamily: 'IRANSans',
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold,
+                                      color: JahatColors.primary,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    Container(
+                      width: 30,
+                      height: 30,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: isDark
+                            ? Colors.white.withValues(alpha: 0.08)
+                            : Colors.black.withValues(alpha: 0.05),
+                      ),
+                      child: IconButton(
+                        padding: EdgeInsets.zero,
+                        icon: Icon(
+                          Icons.close_rounded,
+                          size: 18,
+                          color: isDark ? Colors.white70 : Colors.black54,
+                        ),
+                        onPressed: () => Navigator.of(modalContext).pop(),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 18),
+                // iOS Textarea Input (fills entire box seamlessly)
+                TextField(
+                  controller: textController,
+                  maxLines: 4,
+                  autofocus: true,
+                  style: TextStyle(
+                    fontFamily: 'IRANSans',
+                    fontSize: 14,
+                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                  ),
+                  decoration: InputDecoration(
+                    hintText:
+                        'سؤال یا ابهام خود در این لحظه از درس را بنویسید...',
+                    hintStyle: TextStyle(
+                      fontFamily: 'IRANSans',
+                      fontSize: 13,
+                      color: isDark
+                          ? const Color(0xFF64748B)
+                          : const Color(0xFF94A3B8),
+                    ),
+                    filled: true,
+                    fillColor: isDark
+                        ? const Color(0xFF0F172A)
+                        : const Color(0xFFF8FAFC),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 14,
+                    ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(18),
+                      borderSide: BorderSide(
+                        color: isDark
+                            ? Colors.white.withValues(alpha: 0.08)
+                            : Colors.black.withValues(alpha: 0.06),
+                      ),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(18),
+                      borderSide: BorderSide(
+                        color: isDark
+                            ? Colors.white.withValues(alpha: 0.08)
+                            : Colors.black.withValues(alpha: 0.06),
+                      ),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(18),
+                      borderSide: const BorderSide(
+                        color: JahatColors.primary,
+                        width: 1.5,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 18),
+                // iOS Action Button
+                SizedBox(
+                  height: 48,
+                  child: ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: JahatColors.primary,
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    onPressed: () async {
+                      final text = textController.text.trim();
+                      if (text.isNotEmpty) {
+                        HapticFeedback.lightImpact();
+                        await onSubmit(text, currentSeconds);
+                        if (modalContext.mounted) {
+                          Navigator.of(modalContext).pop();
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('پرسش شما با برچسب زمانی ثبت شد.'),
+                            ),
+                          );
+                        }
+                      }
+                    },
+                    icon: const Icon(Icons.send_rounded, size: 18),
+                    label: const Text(
+                      'ارسال به استاد و پشتیبان',
+                      style: TextStyle(
+                        fontFamily: 'IRANSans',
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 14),
-            TextField(
-              controller: textController,
-              maxLines: 4,
-              decoration: const InputDecoration(
-                hintText: 'سؤال یا ابهام خود در این لحظه از درس را بنویسید...',
-              ),
-            ),
-            const SizedBox(height: 18),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton.icon(
-                onPressed: () async {
-                  final text = textController.text.trim();
-                  if (text.isNotEmpty) {
-                    await onSubmit(text, currentSeconds);
-                    if (context.mounted) {
-                      Navigator.pop(context);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('پرسش شما با برچسب زمانی ثبت شد.'),
-                        ),
-                      );
-                    }
-                  }
-                },
-                icon: const Icon(Icons.send_rounded),
-                label: const Text('ارسال به استاد و پشتیبان'),
-              ),
-            ),
-          ],
+          ),
         ),
       );
     },

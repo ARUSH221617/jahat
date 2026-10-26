@@ -40,9 +40,12 @@ class PetNotifier extends AppNotifier<PetModel> {
       final cached = await (_dbService ?? DatabaseService()).gamificationDao
           .getPet(userId);
       if (cached != null) {
-        state = cached;
+        state = cached.copyWith(isLoaded: true);
+        return;
       }
     } catch (_) {}
+
+    state = state.copyWith(isLoaded: true);
   }
 
   Future<void> loadPet() => fetchPet();

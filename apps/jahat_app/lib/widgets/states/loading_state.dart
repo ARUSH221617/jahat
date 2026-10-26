@@ -8,6 +8,10 @@ enum _LoadingStateType {
   list,
   grid,
   dashboard,
+  gamificationBar,
+  quickResumeCard,
+  petCard,
+  overviewStats,
   profile,
   reports,
   exam,
@@ -63,6 +67,38 @@ class LoadingState extends StatelessWidget {
       showLeading = true,
       crossAxisCount = 2,
       _type = _LoadingStateType.dashboard;
+
+  /// Gamification header bar skeleton (Level, XP, streak, gems).
+  const LoadingState.gamificationBar({super.key, this.padding})
+    : itemCount = 1,
+      itemHeight = 56.0,
+      showLeading = true,
+      crossAxisCount = 1,
+      _type = _LoadingStateType.gamificationBar;
+
+  /// Quick resume hero card skeleton with title, progress, and action button.
+  const LoadingState.quickResumeCard({super.key, this.padding})
+    : itemCount = 1,
+      itemHeight = 150.0,
+      showLeading = true,
+      crossAxisCount = 1,
+      _type = _LoadingStateType.quickResumeCard;
+
+  /// Virtual pet companion card skeleton with avatar and mood text.
+  const LoadingState.petCard({super.key, this.padding})
+    : itemCount = 1,
+      itemHeight = 80.0,
+      showLeading = true,
+      crossAxisCount = 1,
+      _type = _LoadingStateType.petCard;
+
+  /// Weekly overview study statistics skeleton with 3 KPI metric tiles.
+  const LoadingState.overviewStats({super.key, this.padding})
+    : itemCount = 3,
+      itemHeight = 80.0,
+      showLeading = true,
+      crossAxisCount = 3,
+      _type = _LoadingStateType.overviewStats;
 
   /// Profile page skeleton with avatar, stats row, tabs, and activity calendar.
   const LoadingState.profile({super.key, this.padding})
@@ -131,6 +167,14 @@ class LoadingState extends StatelessWidget {
         return _buildGrid(context, isDark);
       case _LoadingStateType.dashboard:
         return _buildDashboard(context, isDark);
+      case _LoadingStateType.gamificationBar:
+        return _buildGamificationBarSkeleton(context, isDark);
+      case _LoadingStateType.quickResumeCard:
+        return _buildQuickResumeCardSkeleton(context, isDark);
+      case _LoadingStateType.petCard:
+        return _buildPetCardSkeleton(context, isDark);
+      case _LoadingStateType.overviewStats:
+        return _buildOverviewStatsSkeleton(context, isDark);
       case _LoadingStateType.profile:
         return _buildProfile(context, isDark);
       case _LoadingStateType.reports:
@@ -329,6 +373,143 @@ class LoadingState extends StatelessWidget {
     );
   }
 
+  Widget _buildGamificationBarSkeleton(BuildContext context, bool isDark) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: isDark ? JahatColors.cardDark : JahatColors.card,
+        borderRadius: BorderRadius.circular(AppDimensions.radiusXl),
+        border: Border.all(
+          color: isDark ? JahatColors.borderDark : JahatColors.border,
+        ),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: const [
+                JahatSkeleton(width: 80, height: 14),
+                SizedBox(height: 8),
+                JahatSkeleton(width: double.infinity, height: 6),
+              ],
+            ),
+          ),
+          const SizedBox(width: 16),
+          const JahatSkeleton.pill(width: 56, height: 26),
+          const SizedBox(width: 8),
+          const JahatSkeleton.pill(width: 56, height: 26),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildQuickResumeCardSkeleton(BuildContext context, bool isDark) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: isDark ? JahatColors.cardDark : JahatColors.card,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: isDark ? JahatColors.borderDark : JahatColors.border,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: const [
+              JahatSkeleton(
+                width: 90,
+                height: 20,
+                borderRadius: BorderRadius.all(Radius.circular(8)),
+              ),
+              JahatSkeleton.circle(size: 22),
+            ],
+          ),
+          const SizedBox(height: 14),
+          const JahatSkeleton(width: 180, height: 20),
+          const SizedBox(height: 8),
+          const JahatSkeleton(width: 240, height: 14),
+          const SizedBox(height: 18),
+          const JahatSkeleton(
+            width: double.infinity,
+            height: 44,
+            borderRadius: BorderRadius.all(Radius.circular(10)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPetCardSkeleton(BuildContext context, bool isDark) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: isDark ? JahatColors.cardDark : JahatColors.card,
+        borderRadius: BorderRadius.circular(AppDimensions.radiusXl),
+        border: Border.all(
+          color: isDark ? JahatColors.borderDark : JahatColors.border,
+        ),
+      ),
+      child: Row(
+        children: [
+          const JahatSkeleton.circle(size: 56),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: const [
+                JahatSkeleton(width: 160, height: 14),
+                SizedBox(height: 8),
+                JahatSkeleton(width: 210, height: 11),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          const JahatSkeleton(width: 14, height: 14),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildOverviewStatsSkeleton(BuildContext context, bool isDark) {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: isDark ? JahatColors.cardDark : JahatColors.card,
+        borderRadius: BorderRadius.circular(AppDimensions.radiusXl),
+        border: Border.all(
+          color: isDark ? JahatColors.borderDark : JahatColors.border,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const JahatSkeleton(width: 120, height: 16),
+          const SizedBox(height: 16),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
+            children: List.generate(
+              3,
+              (_) => Column(
+                children: const [
+                  JahatSkeleton.circle(size: 22),
+                  SizedBox(height: 6),
+                  JahatSkeleton(width: 52, height: 16),
+                  SizedBox(height: 4),
+                  JahatSkeleton(width: 68, height: 11),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildDashboard(BuildContext context, bool isDark) {
     return SingleChildScrollView(
       physics: const NeverScrollableScrollPhysics(),
@@ -337,108 +518,15 @@ class LoadingState extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // 1. Gamification Bar Skeleton
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            decoration: BoxDecoration(
-              color: isDark ? JahatColors.cardDark : JahatColors.card,
-              borderRadius: BorderRadius.circular(AppDimensions.radiusXl),
-              border: Border.all(
-                color: isDark ? JahatColors.borderDark : JahatColors.border,
-              ),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: const [
-                      JahatSkeleton(width: 80, height: 14),
-                      SizedBox(height: 8),
-                      JahatSkeleton(width: double.infinity, height: 6),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 16),
-                const JahatSkeleton.pill(width: 48, height: 26),
-                const SizedBox(width: 8),
-                const JahatSkeleton.pill(width: 48, height: 26),
-              ],
-            ),
-          ),
+          _buildGamificationBarSkeleton(context, isDark),
           const SizedBox(height: 18),
 
           // 2. Hero Quick Resume Card Skeleton
-          Container(
-            height: 130,
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: isDark ? JahatColors.cardDark : JahatColors.card,
-              borderRadius: BorderRadius.circular(AppDimensions.radiusXl),
-              border: Border.all(
-                color: isDark ? JahatColors.borderDark : JahatColors.border,
-              ),
-            ),
-            child: Row(
-              children: [
-                const JahatSkeleton(
-                  width: 90,
-                  height: 90,
-                  borderRadius: BorderRadius.all(Radius.circular(12)),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: const [
-                      JahatSkeleton(width: 140, height: 16),
-                      SizedBox(height: 10),
-                      JahatSkeleton(width: 90, height: 12),
-                      SizedBox(height: 14),
-                      JahatSkeleton(width: double.infinity, height: 6),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
+          _buildQuickResumeCardSkeleton(context, isDark),
           const SizedBox(height: 20),
 
           // 3. Pet Companion Card Skeleton
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: isDark ? JahatColors.cardDark : JahatColors.card,
-              borderRadius: BorderRadius.circular(AppDimensions.radiusXl),
-              border: Border.all(
-                color: isDark ? JahatColors.borderDark : JahatColors.border,
-              ),
-            ),
-            child: Row(
-              children: [
-                const JahatSkeleton.circle(size: 60),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: const [
-                      JahatSkeleton(width: 110, height: 14),
-                      SizedBox(height: 8),
-                      JahatSkeleton(width: 200, height: 11),
-                      SizedBox(height: 12),
-                      Row(
-                        children: [
-                          JahatSkeleton.pill(width: 64, height: 24),
-                          SizedBox(width: 8),
-                          JahatSkeleton.pill(width: 64, height: 24),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
+          _buildPetCardSkeleton(context, isDark),
           const SizedBox(height: 24),
 
           // 4. Quick Actions 4-tile Skeleton
@@ -477,45 +565,7 @@ class LoadingState extends StatelessWidget {
           const SizedBox(height: 24),
 
           // 5. Daily Overview Stats Skeleton
-          GridView.count(
-            crossAxisCount: 2,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            mainAxisSpacing: 12,
-            crossAxisSpacing: 12,
-            childAspectRatio: 2.2,
-            children: List.generate(
-              4,
-              (_) => Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 12,
-                ),
-                decoration: BoxDecoration(
-                  color: isDark ? JahatColors.cardDark : JahatColors.card,
-                  borderRadius: BorderRadius.circular(AppDimensions.radiusLg),
-                  border: Border.all(
-                    color: isDark ? JahatColors.borderDark : JahatColors.border,
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    const JahatSkeleton.circle(size: 32),
-                    const SizedBox(width: 10),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: const [
-                        JahatSkeleton(width: 44, height: 14),
-                        SizedBox(height: 4),
-                        JahatSkeleton(width: 60, height: 10),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
+          _buildOverviewStatsSkeleton(context, isDark),
         ],
       ),
     );

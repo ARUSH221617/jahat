@@ -8,6 +8,7 @@ import 'package:jahat/models/learning_course_progress.dart';
 import 'package:jahat/models/learning_overview.dart';
 import 'package:jahat/models/lesson_action_response.dart';
 import 'package:jahat/models/quiz_attempt.dart';
+import 'package:jahat/models/resume_lesson_model.dart';
 import 'package:jahat/services/auth_service.dart';
 import 'package:jahat/services/cache_service.dart';
 import 'package:jahat/services/logger/logger.dart';
@@ -43,6 +44,7 @@ export 'api/gamification_api.dart';
 export 'api/sync_api.dart';
 export 'ai/ai_speech_service.dart';
 export '../models/ai/ai_speech_model.dart';
+export '../models/resume_lesson_model.dart';
 
 import 'api/core_api_client.dart';
 import 'api/auth_api.dart';
@@ -159,6 +161,7 @@ class ApiService {
     'userAvatar': '/users/me',
     'userStats': '/analytics/dashboard',
     'userProgress': '/analytics/dashboard',
+    'resumeLesson': '/analytics/resume-lesson',
     'userGrades': '/users/me',
     'userActivity': '/users/me',
     'userSchedule': '/users/me',
@@ -532,6 +535,24 @@ class ApiService {
       errorMessage: 'Failed to get user stats',
     );
     return _expectMap(data, 'user stats');
+  }
+
+  /// Fetches the smart resume lesson for active student.
+  Future<ResumeLessonModel?> getResumeLesson() async {
+    try {
+      final data = await _getCachedJson(
+        endpoints['resumeLesson']!,
+        errorMessage: 'Failed to get resume lesson',
+        ttl: const Duration(minutes: 5),
+      );
+      if (data is Map<String, dynamic> && data['hasActiveLesson'] == true) {
+        return ResumeLessonModel.fromJson(data);
+      }
+      return null;
+    } catch (e) {
+      AppLogger.log.w('Failed to get resume lesson: $e');
+      return null;
+    }
   }
 
   /// Fetches the user's progress.

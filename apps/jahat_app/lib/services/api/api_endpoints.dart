@@ -220,6 +220,7 @@ class ApiEndpoints {
   static String progressCourse(String courseId) =>
       '$corePrefix/analytics/progress/course/$courseId';
   static const String analyticsDashboard = '$corePrefix/analytics/dashboard';
+  static const String resumeLesson = '$corePrefix/analytics/resume-lesson';
 
   // ----------------------------------------------------
   // SETTINGS & MCP

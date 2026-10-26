@@ -54,9 +54,12 @@ class GamificationNotifier extends AppNotifier<GamificationSummary> {
     try {
       final cached = await db.gamificationDao.getGamification(userId);
       if (cached != null) {
-        state = cached;
+        state = cached.copyWith(isLoaded: true);
+        return;
       }
     } catch (_) {}
+
+    state = state.copyWith(isLoaded: true);
   }
 
   /// Fetches skill tree for a course: tries API first, caches to local DAO, falls back to local cache.

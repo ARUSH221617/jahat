@@ -1,4 +1,5 @@
 import 'package:jahat/models/gamification/gamification_model.dart';
+import 'package:jahat/models/resume_lesson_model.dart';
 
 import 'api_endpoints.dart';
 import 'core_api_client.dart';
@@ -39,5 +40,19 @@ class AnalyticsApi {
         ? response
         : <String, dynamic>{};
     return GamificationSummary.fromJson(data);
+  }
+
+  /// Retrieves smart resume lesson (in-progress lesson or next in sequence).
+  Future<ResumeLessonModel?> getResumeLesson() async {
+    try {
+      final response = await _client.get(ApiEndpoints.resumeLesson);
+      if (response is Map<String, dynamic> &&
+          response['hasActiveLesson'] == true) {
+        return ResumeLessonModel.fromJson(response);
+      }
+      return null;
+    } catch (_) {
+      return null;
+    }
   }
 }
