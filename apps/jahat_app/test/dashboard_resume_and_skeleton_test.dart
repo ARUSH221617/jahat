@@ -124,5 +124,40 @@ void main() {
         expect(find.byType(LoadingState), findsNWidgets(5));
       },
     );
+
+    testWidgets(
+      'LoadingState skeletons render cleanly on narrow 320px screens without overflow',
+      (tester) async {
+        tester.view.physicalSize = const Size(320, 640);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        await tester.pumpWidget(
+          const MaterialApp(
+            home: Scaffold(
+              body: SingleChildScrollView(
+                child: Column(
+                  children: [
+                    LoadingState.gamificationBar(),
+                    SizedBox(height: 10),
+                    LoadingState.quickResumeCard(),
+                    SizedBox(height: 10),
+                    LoadingState.petCard(),
+                    SizedBox(height: 10),
+                    LoadingState.overviewStats(),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+
+        expect(find.byType(LoadingState), findsNWidgets(4));
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 }

@@ -94,6 +94,43 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
   bool _isSwitchingQuality = false;
   bool _isFullscreen = false;
 
+  /// Visibility state of the player controls overlay and bottom bar.
+  bool _showControls = true;
+  Timer? _controlsAutoHideTimer;
+
+  /// Starts or restarts the auto-hide countdown for the player controls.
+  void _startControlsAutoHideTimer({
+    Duration duration = const Duration(seconds: 4),
+  }) {
+    _controlsAutoHideTimer?.cancel();
+    if (!_isPlaying) return;
+    _controlsAutoHideTimer = Timer(duration, () {
+      if (mounted && _isPlaying) {
+        setState(() => _showControls = false);
+      }
+    });
+  }
+
+  /// Cancels any scheduled controls auto-hide timer.
+  void _cancelControlsAutoHideTimer() {
+    _controlsAutoHideTimer?.cancel();
+    _controlsAutoHideTimer = null;
+  }
+
+  /// Toggles visibility of the video player controls overlay.
+  void _toggleControlsVisibility() {
+    setState(() {
+      _showControls = !_showControls;
+    });
+    if (_showControls) {
+      if (_isPlaying) {
+        _startControlsAutoHideTimer();
+      }
+    } else {
+      _cancelControlsAutoHideTimer();
+    }
+  }
+
   void _triggerPetVoiceChat() {
     if (_petAgentKey.currentState != null) {
       _petAgentKey.currentState?.startVoiceChat();
@@ -105,7 +142,11 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
   void _toggleFullscreen() {
     setState(() {
       _isFullscreen = !_isFullscreen;
+      _showControls = true;
     });
+    if (_isPlaying) {
+      _startControlsAutoHideTimer();
+    }
 
     if (_isFullscreen) {
       SystemChrome.setPreferredOrientations([
@@ -127,6 +168,7 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
   @override
   void initState() {
     super.initState();
+    _startControlsAutoHideTimer();
     _tabController = TabController(length: 2, vsync: this);
     _currentSeconds = widget.startSeconds ?? 0;
 
@@ -465,6 +507,7 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
       await _videoController!.setPlaybackSpeed(_playbackSpeed);
       await _videoController!.play();
       _playbackTimer?.cancel();
+      _startControlsAutoHideTimer();
       if (mounted) {
         setState(() {
           _isLoadingStream = false;
@@ -501,7 +544,17 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
     final isPlaying = _videoController!.value.isPlaying;
 
     if (isPlaying != _isPlaying) {
-      setState(() => _isPlaying = isPlaying);
+      setState(() {
+        _isPlaying = isPlaying;
+        if (!isPlaying) {
+          _showControls = true;
+        }
+      });
+      if (isPlaying) {
+        _startControlsAutoHideTimer();
+      } else {
+        _cancelControlsAutoHideTimer();
+      }
     }
 
     _currentSeconds = position.inSeconds;
@@ -579,7 +632,11 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
       _videoController!.pause();
     }
     if (_isPlaying) {
-      setState(() => _isPlaying = false);
+      setState(() {
+        _isPlaying = false;
+        _showControls = true;
+      });
+      _cancelControlsAutoHideTimer();
       ref.read(interactiveVideoProvider.notifier).pause();
     }
   }
@@ -589,7 +646,11 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
       _videoController!.play();
     }
     if (!_isPlaying) {
-      setState(() => _isPlaying = true);
+      setState(() {
+        _isPlaying = true;
+        _showControls = true;
+      });
+      _startControlsAutoHideTimer();
       ref.read(interactiveVideoProvider.notifier).resume();
     }
   }
@@ -621,6 +682,9 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
       positionMs: _currentSeconds * 1000,
       durationMs: _totalSeconds * 1000,
     );
+    if (_isPlaying) {
+      _startControlsAutoHideTimer();
+    }
   }
 
   void _jumpToChapter(VideoChapter chapter) {
@@ -647,10 +711,12 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
       _currentSeconds = chapter.startSeconds;
     });
     _resumePlayback();
+    _startControlsAutoHideTimer();
   }
 
   @override
   void dispose() {
+    _cancelControlsAutoHideTimer();
     if (_isFullscreen) {
       SystemChrome.setPreferredOrientations([
         DeviceOrientation.portraitUp,
@@ -1080,17 +1146,47 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
               ),
             ),
 
-          // Center Play/Pause Tap Target
+          // Tap to toggle controls & Center Play/Pause button
           Positioned.fill(
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onTap: () {
-                if (_isPlaying) {
-                  _pausePlayback();
-                } else {
-                  _resumePlayback();
-                }
-              },
+              onTap: _toggleControlsVisibility,
+              child: Center(
+                child: AnimatedOpacity(
+                  opacity: _showControls ? 1.0 : 0.0,
+                  duration: const Duration(milliseconds: 200),
+                  child: IgnorePointer(
+                    ignoring: !_showControls,
+                    child: Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        onTap: () {
+                          if (_isPlaying) {
+                            _pausePlayback();
+                          } else {
+                            _resumePlayback();
+                          }
+                        },
+                        borderRadius: BorderRadius.circular(40),
+                        child: Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.5),
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            _isPlaying
+                                ? Icons.pause_rounded
+                                : Icons.play_arrow_rounded,
+                            size: 44,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             ),
           ),
 
@@ -1136,34 +1232,84 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
               ),
             ),
 
-          // Speed Badge overlay
-          if (_playbackSpeed != 1.0)
+          // Fullscreen Top Back button (animated with controls auto-hide)
+          if (_isFullscreen)
             Positioned(
               top: 12,
-              right: 12,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.6),
-                  borderRadius: BorderRadius.circular(JahatColors.radiusSm),
-                ),
-                child: Text(
-                  '${_playbackSpeed}x',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold,
+              left: 12,
+              child: AnimatedOpacity(
+                opacity: _showControls ? 1.0 : 0.0,
+                duration: const Duration(milliseconds: 200),
+                child: IgnorePointer(
+                  ignoring: !_showControls,
+                  child: IconButton(
+                    icon: Container(
+                      padding: const EdgeInsets.all(6),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.55),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.arrow_back_rounded,
+                        color: Colors.white,
+                        size: 20,
+                      ),
+                    ),
+                    tooltip: 'خروج از تمام‌صفحه',
+                    onPressed: _toggleFullscreen,
                   ),
                 ),
               ),
             ),
 
-          // Video Controls Bar
+          // Speed Badge overlay (animated with controls auto-hide)
+          if (_playbackSpeed != 1.0)
+            Positioned(
+              top: 12,
+              right: 12,
+              child: AnimatedOpacity(
+                opacity: _showControls ? 1.0 : 0.0,
+                duration: const Duration(milliseconds: 200),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.6),
+                    borderRadius: BorderRadius.circular(JahatColors.radiusSm),
+                  ),
+                  child: Text(
+                    '${_playbackSpeed}x',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+
+          // Video Controls Bar (Smooth Animated Slide & Fade Auto-Hide)
           Positioned(
             bottom: 0,
             left: 0,
             right: 0,
-            child: _buildVideoControlsBar(),
+            child: AnimatedSlide(
+              offset: _showControls ? Offset.zero : const Offset(0, 1.0),
+              duration: const Duration(milliseconds: 250),
+              curve: Curves.easeInOutCubic,
+              child: AnimatedOpacity(
+                opacity: _showControls ? 1.0 : 0.0,
+                duration: const Duration(milliseconds: 200),
+                curve: Curves.easeInOut,
+                child: IgnorePointer(
+                  ignoring: !_showControls,
+                  child: _buildVideoControlsBar(),
+                ),
+              ),
+            ),
           ),
         ],
       ),
@@ -1192,7 +1338,7 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
     return Directionality(
       textDirection: TextDirection.ltr,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         color: Colors.black.withValues(alpha: 0.75),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -1209,6 +1355,10 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
               ),
               child: Slider(
                 value: progress.clamp(0.0, 1.0),
+                onChangeStart: (_) => _cancelControlsAutoHideTimer(),
+                onChangeEnd: (_) {
+                  if (_isPlaying) _startControlsAutoHideTimer();
+                },
                 onChanged: (val) {
                   _seekTo((val * _totalSeconds).round());
                 },
@@ -1220,6 +1370,7 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
               children: [
                 // Play/Pause, Rewind 10s, Forward 10s
                 Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
                     IconButton(
                       icon: Icon(
@@ -1227,7 +1378,12 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
                             ? Icons.pause_rounded
                             : Icons.play_arrow_rounded,
                         color: Colors.white,
-                        size: 28,
+                        size: 26,
+                      ),
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(
+                        minWidth: 34,
+                        minHeight: 34,
                       ),
                       onPressed: () {
                         if (_isPlaying) {
@@ -1241,85 +1397,101 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
                       icon: const Icon(
                         Icons.replay_10_rounded,
                         color: Colors.white70,
+                        size: 20,
                       ),
                       tooltip: '۱۰ ثانیه به عقب',
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(
+                        minWidth: 30,
+                        minHeight: 30,
+                      ),
                       onPressed: () => _seekTo(_currentSeconds - 10),
                     ),
                     IconButton(
                       icon: const Icon(
                         Icons.forward_10_rounded,
                         color: Colors.white70,
+                        size: 20,
                       ),
                       tooltip: '۱۰ ثانیه به جلو',
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(
+                        minWidth: 30,
+                        minHeight: 30,
+                      ),
                       onPressed: () => _seekTo(_currentSeconds + 10),
                     ),
                   ],
                 ),
 
                 // Formatted LTR time and Fullscreen Toggle Button
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Directionality(
-                      textDirection: TextDirection.ltr,
-                      child: Text(
-                        '${_formatTime(_currentSeconds)} / ${_formatTime(_totalSeconds)}',
-                        style: const TextStyle(
-                          fontFamily: 'IRANSans',
-                          color: Colors.white,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
+                Flexible(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          '${_formatTime(_currentSeconds)} / ${_formatTime(_totalSeconds)}',
+                          style: const TextStyle(
+                            fontFamily: 'IRANSans',
+                            color: Colors.white,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w500,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    IconButton(
-                      icon: const Icon(
-                        Icons.tune_rounded,
-                        color: Colors.white,
-                        size: 20,
+                      const SizedBox(width: 4),
+                      IconButton(
+                        icon: const Icon(
+                          Icons.tune_rounded,
+                          color: Colors.white,
+                          size: 18,
+                        ),
+                        tooltip: 'کیفیت ویدیو',
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: 30,
+                          minHeight: 30,
+                        ),
+                        onPressed: _showQualitySelector,
                       ),
-                      tooltip: 'کیفیت ویدیو',
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(
-                        minWidth: 36,
-                        minHeight: 36,
+                      IconButton(
+                        icon: const Icon(
+                          Icons.speed_rounded,
+                          color: Colors.white,
+                          size: 18,
+                        ),
+                        tooltip: 'سرعت پخش',
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: 30,
+                          minHeight: 30,
+                        ),
+                        onPressed: _showSpeedSelector,
                       ),
-                      onPressed: _showQualitySelector,
-                    ),
-                    IconButton(
-                      icon: const Icon(
-                        Icons.speed_rounded,
-                        color: Colors.white,
-                        size: 20,
+                      IconButton(
+                        icon: Icon(
+                          _isFullscreen
+                              ? Icons.fullscreen_exit_rounded
+                              : Icons.fullscreen_rounded,
+                          color: Colors.white,
+                          size: 22,
+                        ),
+                        tooltip: _isFullscreen
+                            ? 'خروج از تمام‌صفحه'
+                            : 'تمام‌صفحه',
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: 30,
+                          minHeight: 30,
+                        ),
+                        onPressed: _toggleFullscreen,
                       ),
-                      tooltip: 'سرعت پخش',
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(
-                        minWidth: 36,
-                        minHeight: 36,
-                      ),
-                      onPressed: _showSpeedSelector,
-                    ),
-                    IconButton(
-                      icon: Icon(
-                        _isFullscreen
-                            ? Icons.fullscreen_exit_rounded
-                            : Icons.fullscreen_rounded,
-                        color: Colors.white,
-                        size: 24,
-                      ),
-                      tooltip: _isFullscreen
-                          ? 'خروج از تمام‌صفحه'
-                          : 'تمام‌صفحه',
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(
-                        minWidth: 36,
-                        minHeight: 36,
-                      ),
-                      onPressed: _toggleFullscreen,
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -1446,6 +1618,7 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
 
   void _showSpeedSelector() {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    _cancelControlsAutoHideTimer();
 
     showModalBottomSheet(
       context: context,
@@ -1608,7 +1781,11 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
           ),
         );
       },
-    );
+    ).then((_) {
+      if (mounted && _isPlaying) {
+        _startControlsAutoHideTimer();
+      }
+    });
   }
 
   Widget _buildSpeedOptionRow({
@@ -1707,6 +1884,7 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
 
   void _showQualitySelector() {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    _cancelControlsAutoHideTimer();
 
     showModalBottomSheet(
       context: context,
@@ -1920,7 +2098,11 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
           ),
         );
       },
-    );
+    ).then((_) {
+      if (mounted && _isPlaying) {
+        _startControlsAutoHideTimer();
+      }
+    });
   }
 
   Widget _buildQualityOptionRow({

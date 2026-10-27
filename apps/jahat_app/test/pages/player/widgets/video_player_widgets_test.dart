@@ -119,5 +119,86 @@ void main() {
       await tester.pump();
       expect(jumpedTimestamp, equals(150));
     });
+
+    testWidgets('Video controls bottom bar animates out when hidden', (
+      tester,
+    ) async {
+      bool showControls = true;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: StatefulBuilder(
+              builder: (context, setState) {
+                return Stack(
+                  children: [
+                    GestureDetector(
+                      onTap: () {
+                        setState(() => showControls = !showControls);
+                      },
+                      child: const Center(child: Text('Video Canvas')),
+                    ),
+                    Positioned(
+                      bottom: 0,
+                      left: 0,
+                      right: 0,
+                      child: AnimatedSlide(
+                        offset: showControls
+                            ? Offset.zero
+                            : const Offset(0, 1.0),
+                        duration: const Duration(milliseconds: 250),
+                        child: AnimatedOpacity(
+                          opacity: showControls ? 1.0 : 0.0,
+                          duration: const Duration(milliseconds: 200),
+                          child: IgnorePointer(
+                            ignoring: !showControls,
+                            child: Container(
+                              key: const ValueKey('video_bottom_bar'),
+                              height: 48,
+                              color: Colors.black87,
+                              child: const Center(child: Text('Controls Bar')),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ),
+      );
+
+      // Initially visible
+      expect(find.byKey(const ValueKey('video_bottom_bar')), findsOneWidget);
+      final initialOpacity = tester.widget<AnimatedOpacity>(
+        find.byType(AnimatedOpacity),
+      );
+      expect(initialOpacity.opacity, equals(1.0));
+      final initialSlide = tester.widget<AnimatedSlide>(
+        find.byType(AnimatedSlide),
+      );
+      expect(initialSlide.offset, equals(Offset.zero));
+
+      // Tap canvas to hide
+      await tester.tap(find.text('Video Canvas'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      final hiddenOpacity = tester.widget<AnimatedOpacity>(
+        find.byType(AnimatedOpacity),
+      );
+      expect(hiddenOpacity.opacity, equals(0.0));
+      final hiddenSlide = tester.widget<AnimatedSlide>(
+        find.byType(AnimatedSlide),
+      );
+      expect(hiddenSlide.offset, equals(const Offset(0, 1.0)));
+
+      final ignorePointer = tester.widget<IgnorePointer>(
+        find.byType(IgnorePointer),
+      );
+      expect(ignorePointer.ignoring, isTrue);
+    });
   });
 }

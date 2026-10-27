@@ -494,14 +494,16 @@ class LoadingState extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: List.generate(
               3,
-              (_) => Column(
-                children: const [
-                  JahatSkeleton.circle(size: 22),
-                  SizedBox(height: 6),
-                  JahatSkeleton(width: 52, height: 16),
-                  SizedBox(height: 4),
-                  JahatSkeleton(width: 68, height: 11),
-                ],
+              (_) => const Expanded(
+                child: Column(
+                  children: [
+                    JahatSkeleton.circle(size: 22),
+                    SizedBox(height: 6),
+                    JahatSkeleton(width: 52, height: 16),
+                    SizedBox(height: 4),
+                    JahatSkeleton(width: 68, height: 11),
+                  ],
+                ),
               ),
             ),
           ),

@@ -4,7 +4,6 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:jahat/config/theme/app_colors.dart';
 import 'package:jahat/models/gamification/gamification_model.dart';
 import 'package:jahat/models/gamification/pet_model.dart';
-import 'package:jahat/models/resume_lesson_model.dart';
 import 'package:jahat/models/user_stats.dart';
 import 'package:jahat/provider/dashboard_provider.dart';
 import 'package:jahat/provider/gamification_provider.dart';
@@ -140,13 +139,15 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    JahatNumeral.persian(
-                      xp,
-                      suffix: ' XP',
-                      style: const TextStyle(
-                        fontFamily: 'IRANSans',
-                        fontSize: 11,
-                        color: JahatColors.mutedForeground,
+                    Flexible(
+                      child: JahatNumeral.persian(
+                        xp,
+                        suffix: ' XP',
+                        style: const TextStyle(
+                          fontFamily: 'IRANSans',
+                          fontSize: 11,
+                          color: JahatColors.mutedForeground,
+                        ),
                       ),
                     ),
                   ],
@@ -764,16 +765,26 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
-              _buildMetric('زمان مطالعه', studyTimeText, Icons.timer_rounded),
-              _buildMetric(
-                'تست‌های حل‌شده',
-                testsText,
-                Icons.check_circle_outline_rounded,
+              Expanded(
+                child: _buildMetric(
+                  'زمان مطالعه',
+                  studyTimeText,
+                  Icons.timer_rounded,
+                ),
               ),
-              _buildMetric(
-                'دقت پاسخ‌ها',
-                accuracyText,
-                Icons.pie_chart_outline_rounded,
+              Expanded(
+                child: _buildMetric(
+                  'تست‌های حل‌شده',
+                  testsText,
+                  Icons.check_circle_outline_rounded,
+                ),
+              ),
+              Expanded(
+                child: _buildMetric(
+                  'دقت پاسخ‌ها',
+                  accuracyText,
+                  Icons.pie_chart_outline_rounded,
+                ),
               ),
             ],
           ),
