@@ -28,23 +28,34 @@ class _WelcomePageState extends State<WelcomePage> {
   @override
   void initState() {
     super.initState();
+    _speechText = HodhodPose.wave.defaultSpeech;
     _hodhodController = HodhodController(
       initialPose: HodhodPose.wave,
       initialSpeech: _speechText,
-    );
+    )..addListener(_onHodhodControllerChange);
+  }
+
+  void _onHodhodControllerChange() {
+    if (!mounted) return;
+    final currentText = _hodhodController.speechText;
+    if (currentText != null && currentText != _speechText) {
+      setState(() {
+        _speechText = currentText;
+      });
+    }
   }
 
   @override
   void dispose() {
+    _hodhodController.removeListener(_onHodhodControllerChange);
     _hodhodController.dispose();
     super.dispose();
   }
 
   Future<void> _handleRegisterTap() async {
-    setState(() {
-      _speechText = 'ایول! ✨ بریم برای ساختن حساب کاربری جدیدت!';
-    });
-    _hodhodController.tickle(speech: _speechText);
+    _hodhodController.react(
+      speech: 'ایول! ✨ بریم برای ساختن حساب کاربری جدیدت!',
+    );
 
     final String siteUrl = Env.get('MAIN_SITE_URL');
     if (siteUrl.isNotEmpty) {
@@ -90,10 +101,9 @@ class _WelcomePageState extends State<WelcomePage> {
                       enableTapToTickle: true,
                       tooltip: 'هدهد را لمس کنید',
                       onTap: () {
-                        setState(() {
-                          _speechText = HodhodPose.crest.defaultSpeech;
-                        });
-                        _hodhodController.tickle(speech: _speechText);
+                        _hodhodController.react(
+                          speech: 'هورااا! 🎉 به اپلیکیشن آموزشی خوش آمدی!',
+                        );
                       },
                     ),
                     const SizedBox(height: 20),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:jahat/config/providers/auth_state_provider.dart';
 import 'package:jahat/config/providers/mood_provider.dart';
 import 'package:jahat/widgets/roadmap/roadmap_pet_agent.dart';
 
@@ -69,9 +70,15 @@ class _GlobalPetAgentContent extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final currentRoute = ref.watch(currentRoutePathProvider);
+    final authState = ref.watch(authStateProvider);
 
-    // Only skip on standalone OS background overlay page to prevent duplicate instance
-    if (currentRoute == '/voice-overlay') {
+    // Never show global pet overlay on welcome, login, or when unauthenticated,
+    // nor on standalone OS background overlay page.
+    if (!authState.isLoggedIn ||
+        currentRoute == '/' ||
+        currentRoute == '/login' ||
+        currentRoute == '/voice-overlay' ||
+        currentRoute.isEmpty) {
       return const SizedBox.shrink();
     }
 

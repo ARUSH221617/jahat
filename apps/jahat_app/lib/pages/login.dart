@@ -295,7 +295,7 @@ class LoginPageState extends ConsumerState<LoginPage> {
                       enableTapToTickle: true,
                       tooltip: 'هدهد را لمس کنید',
                       onTap: () {
-                        _hodhodController.tickle(speech: 'هههه قلقلکم اومد! ✨');
+                        _hodhodController.react(speech: 'هههه قلقلکم اومد! ✨');
                       },
                     ),
                     const SizedBox(height: 16),

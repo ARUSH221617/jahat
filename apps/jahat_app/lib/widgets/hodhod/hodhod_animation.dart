@@ -91,10 +91,10 @@ class HodhodAnimationWidget extends StatefulWidget {
     this.showGlow = true,
     this.glowColor,
     this.onTap,
-    this.petRevertDuration = const Duration(milliseconds: 1900),
+    this.petRevertDuration = const Duration(milliseconds: 1800),
     this.autoRevertFromCrest = true,
     this.tooltip,
-    this.useRive = true,
+    this.useRive = false,
     this.riveAsset = HodhodPose.defaultRiveAsset,
   });
 
@@ -195,6 +195,9 @@ class _HodhodAnimationWidgetState extends State<HodhodAnimationWidget>
     _rivePoseTriggerInputs[targetPose]?.fire();
   }
 
+  int _lastBurstTrigger = 0;
+  int _lastTickleTrigger = 0;
+
   void _onControllerUpdate() {
     if (!mounted || widget.controller == null) return;
     final ctrl = widget.controller!;
@@ -204,12 +207,9 @@ class _HodhodAnimationWidgetState extends State<HodhodAnimationWidget>
         _currentSpeech = ctrl.speechText;
       });
     }
-    if (ctrl.burstTrigger > 0) {
+    if (ctrl.burstTrigger > _lastBurstTrigger) {
+      _lastBurstTrigger = ctrl.burstTrigger;
       _spawnParticles(customEmojis: ctrl.burstEmojis);
-    }
-    if (ctrl.tickleTrigger > 0 && ctrl.pose == HodhodPose.crest) {
-      _handleTickle();
-      return;
     }
     if (ctrl.pose != _activePose) {
       _setPose(ctrl.pose);
@@ -256,7 +256,9 @@ class _HodhodAnimationWidgetState extends State<HodhodAnimationWidget>
   void _setPose(HodhodPose nextPose) {
     _revertTimer?.cancel();
     setState(() {
-      _previousPose = _activePose;
+      if (_activePose != HodhodPose.crest && _activePose != HodhodPose.jump) {
+        _previousPose = _activePose;
+      }
       _activePose = nextPose;
     });
     _applyLoopForPose(nextPose);
@@ -266,10 +268,16 @@ class _HodhodAnimationWidgetState extends State<HodhodAnimationWidget>
       _spawnParticles();
     }
 
-    if (nextPose == HodhodPose.crest && widget.autoRevertFromCrest) {
+    // When no external controller is attached, manage self-revert internally
+    if (widget.controller == null &&
+        (nextPose == HodhodPose.crest || nextPose == HodhodPose.jump) &&
+        widget.autoRevertFromCrest) {
       _revertTimer = Timer(widget.petRevertDuration, () {
-        if (mounted && _activePose == HodhodPose.crest) {
-          _setPose(_previousPose ?? HodhodPose.wave);
+        if (mounted &&
+            (_activePose == HodhodPose.crest ||
+                _activePose == HodhodPose.jump)) {
+          final target = _previousPose ?? widget.pose;
+          _setPose(target);
         }
       });
     }
@@ -377,7 +385,7 @@ class _HodhodAnimationWidgetState extends State<HodhodAnimationWidget>
             onTapCancel: () => _rivePressedInput?.value = false,
             onTap: () {
               widget.onTap?.call();
-              if (widget.enableTapToTickle) {
+              if (widget.enableTapToTickle && widget.controller == null) {
                 _handleTickle();
               }
             },

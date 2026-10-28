@@ -1,19 +1,33 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:jahat/widgets/hodhod/hodhod_pose.dart';
 
 /// Controller for imperatively controlling [HodhodAnimationWidget].
 class HodhodController extends ChangeNotifier {
+  final HodhodPose _initialPose;
+  final String? _initialSpeech;
+
   HodhodPose _pose;
   String? _speechText;
   int _burstTrigger = 0;
   List<String>? _burstEmojis;
   int _tickleTrigger = 0;
 
+  Timer? _revertTimer;
+  HodhodPose? _revertPose;
+  String? _revertSpeech;
+
   HodhodController({
     HodhodPose initialPose = HodhodPose.wave,
     String? initialSpeech,
-  }) : _pose = initialPose,
+  }) : _initialPose = initialPose,
+       _initialSpeech = initialSpeech,
+       _pose = initialPose,
        _speechText = initialSpeech;
+
+  HodhodPose get initialPose => _initialPose;
+  String? get initialSpeech => _initialSpeech;
 
   HodhodPose get pose => _pose;
   String? get speechText => _speechText;
@@ -23,6 +37,10 @@ class HodhodController extends ChangeNotifier {
 
   /// Changes the active pose of Hodhod.
   void setPose(HodhodPose nextPose, {String? speech}) {
+    _revertTimer?.cancel();
+    _revertPose = null;
+    _revertSpeech = null;
+
     if (_pose != nextPose || (speech != null && _speechText != speech)) {
       _pose = nextPose;
       if (speech != null) {
@@ -48,17 +66,89 @@ class HodhodController extends ChangeNotifier {
     }
   }
 
-  /// Triggers a celebratory pose with particle burst.
-  void celebrate({String? speech}) {
-    setPose(HodhodPose.jump, speech: speech ?? HodhodPose.jump.defaultSpeech);
-    burst(emojis: const ['🎉', '✨', '⭐', '🎓', '🧡', '🔥']);
+  /// Triggers a jumping reaction with celebratory particle burst, automatically resetting after [duration].
+  void react({
+    HodhodPose reactionPose = HodhodPose.jump,
+    String? speech,
+    Duration duration = const Duration(milliseconds: 1800),
+    bool autoRevert = true,
+  }) {
+    _scheduleReaction(
+      targetPose: reactionPose,
+      speech: speech ?? reactionPose.defaultSpeech,
+      burstEmojis: const ['🎉', '✨', '⭐', '🎓', '🧡', '🔥'],
+      duration: duration,
+      autoRevert: autoRevert,
+    );
   }
 
-  /// Triggers the tickle / crest reaction.
-  void tickle({String? speech}) {
+  /// Triggers a celebratory pose with particle burst, automatically resetting after [duration].
+  void celebrate({
+    String? speech,
+    Duration duration = const Duration(milliseconds: 1800),
+    bool autoRevert = true,
+  }) {
+    react(
+      reactionPose: HodhodPose.jump,
+      speech: speech,
+      duration: duration,
+      autoRevert: autoRevert,
+    );
+  }
+
+  /// Triggers the tickle / crest reaction, automatically resetting after [duration].
+  void tickle({
+    String? speech,
+    Duration duration = const Duration(milliseconds: 1800),
+    bool autoRevert = true,
+  }) {
     _tickleTrigger++;
-    setPose(HodhodPose.crest, speech: speech ?? HodhodPose.crest.defaultSpeech);
-    burst(emojis: const ['✨', '🧡', '⭐', '🎓', '💫']);
+    react(
+      reactionPose: HodhodPose.jump,
+      speech: speech ?? 'هههه قلقلکم اومد! ✨',
+      duration: duration,
+      autoRevert: autoRevert,
+    );
+  }
+
+  void _scheduleReaction({
+    required HodhodPose targetPose,
+    required String speech,
+    required List<String> burstEmojis,
+    required Duration duration,
+    required bool autoRevert,
+  }) {
+    _revertTimer?.cancel();
+
+    // Preserve resting pose and speech if not already reacting
+    if (_pose != HodhodPose.crest && _pose != HodhodPose.jump) {
+      _revertPose = _pose;
+      _revertSpeech = _speechText ?? _initialSpeech;
+    }
+
+    _pose = targetPose;
+    _speechText = speech;
+    _burstEmojis = burstEmojis;
+    _burstTrigger++;
+    notifyListeners();
+
+    if (autoRevert) {
+      _revertTimer = Timer(duration, () {
+        resetToInitial();
+      });
+    }
+  }
+
+  /// Resets Hodhod back to its resting / initial pose and speech.
+  void resetToInitial() {
+    _revertTimer?.cancel();
+    final returnPose = _revertPose ?? _initialPose;
+    final returnSpeech = _revertSpeech ?? _initialSpeech;
+    _revertPose = null;
+    _revertSpeech = null;
+    _pose = returnPose;
+    _speechText = returnSpeech;
+    notifyListeners();
   }
 
   /// Triggers a particle burst around Hodhod.
@@ -66,5 +156,11 @@ class HodhodController extends ChangeNotifier {
     _burstEmojis = emojis;
     _burstTrigger++;
     notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _revertTimer?.cancel();
+    super.dispose();
   }
 }

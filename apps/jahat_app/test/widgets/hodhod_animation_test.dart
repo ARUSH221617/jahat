@@ -3,12 +3,15 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:jahat/config/providers/mood_provider.dart';
 import 'package:jahat/pages/login.dart';
 import 'package:jahat/pages/welcome.dart';
 import 'package:jahat/services/mascot/mascot_priority.dart';
 import 'package:jahat/widgets/duo_3d_action_button.dart';
 import 'package:jahat/widgets/hodhod/hodhod.dart';
+import 'package:jahat/widgets/mascot/mascot_dock.dart';
 import 'package:jahat/widgets/mascot/mascot_view.dart';
+import 'package:jahat/widgets/roadmap/global_pet_agent_overlay.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -121,14 +124,34 @@ void main() {
       expect(controller.speechText, 'هورا!');
       expect(notifyCount, 1);
 
-      controller.tickle();
-      expect(controller.pose, HodhodPose.crest);
+      controller.tickle(autoRevert: false);
+      expect(controller.pose, HodhodPose.jump);
       expect(controller.tickleTrigger, 1);
 
-      controller.celebrate();
+      controller.celebrate(autoRevert: false);
       expect(controller.pose, HodhodPose.jump);
       expect(controller.burstTrigger, 2);
     });
+
+    testWidgets(
+      'react and tickle auto-reset pose and speech back after duration',
+      (tester) async {
+        final controller = HodhodController(
+          initialPose: HodhodPose.wave,
+          initialSpeech: 'سلام اولیه',
+        );
+
+        controller.react(speech: 'پاسخ پرش');
+        expect(controller.pose, HodhodPose.jump);
+        expect(controller.speechText, 'پاسخ پرش');
+
+        await tester.pump(const Duration(milliseconds: 2100));
+
+        expect(controller.pose, HodhodPose.wave);
+        expect(controller.speechText, 'سلام اولیه');
+        controller.dispose();
+      },
+    );
   });
 
   group('HodhodAnimationWidget Widget Tests', () {
@@ -217,11 +240,19 @@ void main() {
       expect(find.byType(HodhodAnimationWidget), findsOneWidget);
       expect(find.text('ورود'), findsOneWidget);
       expect(find.text('ثبت نام'), findsOneWidget);
+      expect(find.text(HodhodPose.wave.defaultSpeech), findsOneWidget);
 
-      // Tap mascot to trigger tickle
+      // Tap mascot to trigger jumping/tickle reaction
       await tester.tap(find.byType(HodhodAnimationWidget));
       await tester.pump(const Duration(milliseconds: 100));
-      expect(find.byType(HodhodAnimationWidget), findsOneWidget);
+      expect(
+        find.text('هورااا! 🎉 به اپلیکیشن آموزشی خوش آمدی!'),
+        findsOneWidget,
+      );
+
+      // Verify that after timeout it resets back to the welcome speech
+      await tester.pump(const Duration(milliseconds: 2100));
+      expect(find.text(HodhodPose.wave.defaultSpeech), findsOneWidget);
     });
   });
 
@@ -240,11 +271,54 @@ void main() {
         expect(find.text('ورود به پنل کاربری'), findsOneWidget);
         expect(find.text('ارسال کد'), findsOneWidget);
         expect(find.text('بازگشت'), findsOneWidget);
+        expect(
+          find.text('سلام رفیق! شماره موبایلت رو وارد کن تا وارد بشیم 👋'),
+          findsOneWidget,
+        );
 
         // Tap mascot to tickle
         await tester.tap(find.byType(HodhodAnimationWidget));
         await tester.pump(const Duration(milliseconds: 100));
         expect(find.text('هههه قلقلکم اومد! ✨'), findsOneWidget);
+
+        // Verify that after timeout it resets back to the initial login prompt
+        await tester.pump(const Duration(milliseconds: 2100));
+        expect(
+          find.text('سلام رفیق! شماره موبایلت رو وارد کن تا وارد بشیم 👋'),
+          findsOneWidget,
+        );
+      },
+    );
+  });
+
+  group('GlobalPetAgentOverlay Route Gate Tests', () {
+    testWidgets(
+      'never renders Hodhod mascot on welcome (/) or login (/login)',
+      (tester) async {
+        late WidgetRef capturedRef;
+
+        await tester.pumpWidget(
+          ProviderScope(
+            child: Consumer(
+              builder: (context, ref, _) {
+                capturedRef = ref;
+                return const MaterialApp(
+                  home: Scaffold(body: GlobalPetAgentOverlay()),
+                );
+              },
+            ),
+          ),
+        );
+
+        capturedRef.read(currentRoutePathProvider.notifier).state = '/';
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(find.byType(MascotDock), findsNothing);
+
+        capturedRef.read(currentRoutePathProvider.notifier).state = '/login';
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(find.byType(MascotDock), findsNothing);
       },
     );
   });
