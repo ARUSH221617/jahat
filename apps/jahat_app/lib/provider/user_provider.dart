@@ -60,13 +60,26 @@ class UserProvider extends Notifier<UserState> {
 
     final localUser = await _fetchUserFromDatabase();
     if (localUser != null) {
+      var resolvedUser = localUser;
+      if (resolvedUser.avatar != null &&
+          resolvedUser.avatar!.isNotEmpty &&
+          !kIsWeb) {
+        final localPath = await AvatarService().getLocalAvatarPath(
+          resolvedUser.id.toString(),
+        );
+        if (localPath != null) {
+          resolvedUser = resolvedUser.copyWith(avatar: localPath);
+        } else {
+          resolvedUser = await _handleAvatar(resolvedUser, bustCache: false);
+        }
+      }
       state = state.copyWith(
-        userData: localUser,
-        userRole: localUser.role,
+        userData: resolvedUser,
+        userRole: resolvedUser.role,
         isLoading: false,
       );
       AppLogger.log.i(
-        '[UserProvider] User data loaded from local DB: ${localUser.name}',
+        '[UserProvider] User data loaded from local DB: ${resolvedUser.name}',
       );
     } else {
       AppLogger.log.i(
@@ -160,8 +173,6 @@ class UserProvider extends Notifier<UserState> {
   }
 
   Future<User> _handleAvatar(User user, {bool bustCache = true}) async {
-    await AvatarService().removeLocalAvatar(user.id.toString());
-
     var fullAvatarUrl =
         AvatarService().resolveCanonicalAvatarUrl(user.avatar) ?? user.avatar!;
     if (bustCache) {
@@ -172,9 +183,10 @@ class UserProvider extends Notifier<UserState> {
       );
     }
 
-    final String? localAvatarPath = await AvatarService().downloadAndSaveAvatar(
-      fullAvatarUrl,
-      user.id.toString(),
+    final String? localAvatarPath = await AvatarService().ensureAvatarCached(
+      avatarUrl: fullAvatarUrl,
+      userId: user.id.toString(),
+      forceRefresh: bustCache,
     );
 
     if (localAvatarPath != null) {

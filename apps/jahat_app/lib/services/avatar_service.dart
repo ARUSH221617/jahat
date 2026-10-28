@@ -1,10 +1,13 @@
 import 'dart:io';
 
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:jahat/services/api.dart';
 import 'package:jahat/services/auth_service.dart';
 import 'package:jahat/services/logger/logger.dart';
-import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
 /// A service for managing user avatars.
@@ -192,5 +195,90 @@ class AvatarService {
       await AppLogger.reportError('Error getting local avatar path: $e');
       return null;
     }
+  }
+
+  /// Ensures the avatar for [userId] is cached locally on first load.
+  ///
+  /// If already cached locally and [forceRefresh] is false, returns the local path.
+  /// Otherwise, downloads the avatar from [avatarUrl] and caches it both in the
+  /// local avatars directory and via [DefaultCacheManager].
+  Future<String?> ensureAvatarCached({
+    required String avatarUrl,
+    required String userId,
+    bool forceRefresh = false,
+  }) async {
+    if (avatarUrl.trim().isEmpty) return null;
+
+    final trimmed = avatarUrl.trim();
+
+    // Check if it's already an existing local file
+    if (!kIsWeb &&
+        (trimmed.startsWith('/') ||
+            trimmed.startsWith('file://') ||
+            trimmed.contains('\\')) &&
+        !trimmed.startsWith('/api') &&
+        !trimmed.startsWith('/images')) {
+      final localPath = trimmed.startsWith('file://')
+          ? trimmed.substring(7)
+          : trimmed;
+      if (File(localPath).existsSync()) {
+        return localPath;
+      }
+    }
+
+    if (!kIsWeb && !forceRefresh) {
+      final existingPath = await getLocalAvatarPath(userId);
+      if (existingPath != null && File(existingPath).existsSync()) {
+        return existingPath;
+      }
+    }
+
+    final canonicalUrl = resolveCanonicalAvatarUrl(trimmed) ?? trimmed;
+
+    // Warm DefaultCacheManager for instant rendering across CachedNetworkImage widgets
+    try {
+      await DefaultCacheManager().downloadFile(canonicalUrl);
+    } catch (_) {
+      // Non-blocking fallback if offline or unreachable
+    }
+
+    if (kIsWeb) {
+      return canonicalUrl;
+    }
+
+    if (forceRefresh) {
+      await removeLocalAvatar(userId);
+    }
+
+    final localPath = await downloadAndSaveAvatar(canonicalUrl, userId);
+    return localPath ?? canonicalUrl;
+  }
+
+  /// Returns an [ImageProvider] for user avatar that guarantees caching on first load.
+  ///
+  /// Checks local cached files first, then falls back to [CachedNetworkImageProvider]
+  /// so that network images are automatically cached to disk on first load.
+  ImageProvider? getAvatarImageProvider(String? avatar, {String? userId}) {
+    if (avatar == null || avatar.trim().isEmpty) return null;
+    final trimmed = avatar.trim();
+
+    // 1. Check if avatar string points to a local file
+    if (!kIsWeb &&
+        (trimmed.startsWith('/') ||
+            trimmed.startsWith('file://') ||
+            trimmed.contains('\\')) &&
+        !trimmed.startsWith('/api') &&
+        !trimmed.startsWith('/images')) {
+      final localPath = trimmed.startsWith('file://')
+          ? trimmed.substring(7)
+          : trimmed;
+      final file = File(localPath);
+      if (file.existsSync()) {
+        return FileImage(file);
+      }
+    }
+
+    final resolved = resolveCanonicalAvatarUrl(trimmed) ?? trimmed;
+    return CachedNetworkImageProvider(resolved);
   }
 }

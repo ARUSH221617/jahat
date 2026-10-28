@@ -16,6 +16,7 @@ class GamificationSummary {
   final int totalDefeatedBosses;
   final List<String> unlockedAchievements;
   final DateTime? lastActiveDate;
+  final int? rank;
   final bool isLoaded;
 
   int get level => currentLevel;
@@ -38,6 +39,7 @@ class GamificationSummary {
     List<String>? achievements,
     DateTime? lastActiveDate,
     DateTime? lastStudyDate,
+    this.rank,
     this.isLoaded = false,
   }) : currentLevel = level ?? currentLevel,
        levelMinXp =
@@ -169,6 +171,7 @@ class GamificationSummary {
           : json['lastStudyDate'] != null
           ? DateTime.tryParse(json['lastStudyDate'].toString())
           : null,
+      rank: (json['rank'] is num) ? (json['rank'] as num).toInt() : null,
       isLoaded: true,
     );
   }
@@ -188,6 +191,7 @@ class GamificationSummary {
       'totalDefeatedBosses': totalDefeatedBosses,
       'unlockedAchievements': unlockedAchievements,
       'achievements': unlockedAchievements,
+      if (rank != null) 'rank': rank,
       if (lastActiveDate != null)
         'lastActiveDate': lastActiveDate!.toIso8601String(),
     };
@@ -209,6 +213,7 @@ class GamificationSummary {
     List<String>? achievements,
     DateTime? lastActiveDate,
     DateTime? lastStudyDate,
+    int? rank,
     bool? isLoaded,
   }) {
     final effectiveLevel = level ?? currentLevel ?? this.currentLevel;
@@ -227,6 +232,7 @@ class GamificationSummary {
       unlockedAchievements:
           achievements ?? unlockedAchievements ?? this.unlockedAchievements,
       lastActiveDate: lastStudyDate ?? lastActiveDate ?? this.lastActiveDate,
+      rank: rank ?? this.rank,
       isLoaded: isLoaded ?? this.isLoaded,
     );
   }

@@ -521,7 +521,7 @@ class _TemplateState extends ConsumerState<Template>
       ),
     );
 
-    if (avatarUrl.isEmpty || userMobile == null || userMobile.isEmpty) {
+    if (avatarUrl.isEmpty) {
       return fallbackAvatar;
     }
 
@@ -529,7 +529,9 @@ class _TemplateState extends ConsumerState<Template>
 
     // Check if avatarUrl is an existing local file on the device
     if (!kIsWeb &&
-        (trimmed.startsWith('/') || trimmed.startsWith('file://')) &&
+        (trimmed.startsWith('/') ||
+            trimmed.startsWith('file://') ||
+            trimmed.contains('\\')) &&
         !trimmed.startsWith('/api') &&
         !trimmed.startsWith('/images')) {
       final String localPath = trimmed.startsWith('file://')

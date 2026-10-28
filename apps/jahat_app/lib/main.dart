@@ -25,6 +25,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:jahat/services/notification_service.dart';
+import 'package:jahat/services/avatar_service.dart';
 import 'package:jahat/services/voice/app_lifecycle_tracker.dart';
 import 'package:jahat/services/voice/wake_word_background_task.dart';
 import 'package:jahat/services/screen_guard_service.dart';
@@ -349,6 +350,7 @@ class StartupDependencies {
   final Future<void> Function() initializeScreenGuard;
   final Future<bool> Function() checkServerHealth;
   final Future<void> Function() initializeTerrainCache;
+  final Future<void> Function() initializeAvatarCache;
 
   const StartupDependencies({
     required this.loadEnv,
@@ -358,9 +360,11 @@ class StartupDependencies {
     required this.initializeScreenGuard,
     required this.checkServerHealth,
     this.initializeTerrainCache = _defaultTerrainCache,
+    this.initializeAvatarCache = _defaultAvatarCache,
   });
 
   static Future<void> _defaultTerrainCache() async {}
+  static Future<void> _defaultAvatarCache() async {}
 
   factory StartupDependencies.production({
     WidgetRef? ref,
@@ -399,6 +403,21 @@ class StartupDependencies {
       },
       initializeTerrainCache: () async {
         await TerrainCache.warm(Biome.valley);
+      },
+      initializeAvatarCache: () async {
+        try {
+          await DatabaseService().database;
+          final user = await DatabaseService().userDao.getUser();
+          if (user != null && user.avatar != null && user.avatar!.isNotEmpty) {
+            final userId = user.id?.toString() ?? 'current';
+            await AvatarService().ensureAvatarCached(
+              avatarUrl: user.avatar!,
+              userId: userId,
+            );
+          }
+        } catch (e) {
+          AppLogger.log.d('initializeAvatarCache: non-blocking note: $e');
+        }
       },
       checkServerHealth: () async {
         if (ref != null) {
@@ -505,6 +524,16 @@ Future<StartupResult> initializeApp(
       errors: errors,
       action: () async {
         await startupDependencies.initializeTerrainCache();
+      },
+    ),
+    _safeInit(
+      startupAudit: startupAudit,
+      label: 'Avatar Cache',
+      phase: 'avatar_cache_init',
+      userSafeError: 'بارگذاری کش تصویر پروفایل با خطا مواجه شد.',
+      errors: errors,
+      action: () async {
+        await startupDependencies.initializeAvatarCache();
       },
     ),
   ]);

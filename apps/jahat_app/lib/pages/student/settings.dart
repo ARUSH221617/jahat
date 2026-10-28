@@ -1,5 +1,12 @@
 import 'dart:io';
 
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_cache_manager/flutter_cache_manager.dart';
+import 'package:go_router/go_router.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:jahat/provider/theme_provider.dart';
 import 'package:jahat/provider/user_provider.dart';
 import 'package:jahat/services/api.dart';
@@ -7,14 +14,9 @@ import 'package:jahat/services/avatar_service.dart';
 import 'package:jahat/services/cache_service.dart';
 import 'package:jahat/services/voice/wake_word_service.dart';
 import 'package:jahat/utils/toast.dart';
-import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
+import 'package:jahat/widgets/atoms/jahat_skeleton.dart';
 import 'package:jahat/widgets/states/loading_state.dart';
 import 'package:jahat/widgets/template.dart';
-import 'package:flutter_cache_manager/flutter_cache_manager.dart';
-import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:image_picker/image_picker.dart';
 
 class SettingsPage extends ConsumerStatefulWidget {
   const SettingsPage({super.key});
@@ -143,20 +145,61 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     );
   }
 
-  ImageProvider? _getAvatarImageProvider(String? avatar) {
-    if (avatar == null || avatar.trim().isEmpty) return null;
-    final trimmed = avatar.trim();
+  Widget _buildAvatarImage({
+    required BuildContext context,
+    required String? userAvatar,
+    required String userName,
+    required String? userId,
+  }) {
+    Widget fallback = CircleAvatar(
+      radius: 50,
+      backgroundColor: Theme.of(context).colorScheme.primary.withAlpha(26),
+      child: Text(
+        userName.isNotEmpty ? userName[0].toUpperCase() : 'U',
+        style: Theme.of(context).textTheme.displaySmall!.copyWith(
+          color: Theme.of(context).colorScheme.primary,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+    );
+
+    if (userAvatar == null || userAvatar.trim().isEmpty) {
+      return fallback;
+    }
+
+    final trimmed = userAvatar.trim();
     if (!kIsWeb &&
-        (trimmed.startsWith('/') || trimmed.contains('\\')) &&
-        !trimmed.startsWith('/api')) {
-      final file = File(trimmed);
+        (trimmed.startsWith('/') ||
+            trimmed.startsWith('file://') ||
+            trimmed.contains('\\')) &&
+        !trimmed.startsWith('/api') &&
+        !trimmed.startsWith('/images')) {
+      final localPath = trimmed.startsWith('file://')
+          ? trimmed.substring(7)
+          : trimmed;
+      final file = File(localPath);
       if (file.existsSync()) {
-        return FileImage(file);
+        return Image.file(
+          file,
+          width: 100,
+          height: 100,
+          fit: BoxFit.cover,
+          errorBuilder: (_, _, _) => fallback,
+        );
       }
     }
+
     final resolved =
         AvatarService().resolveCanonicalAvatarUrl(trimmed) ?? trimmed;
-    return NetworkImage(resolved);
+
+    return CachedNetworkImage(
+      imageUrl: resolved,
+      width: 100,
+      height: 100,
+      fit: BoxFit.cover,
+      placeholder: (context, url) => const JahatSkeleton.circle(size: 100),
+      errorWidget: (context, url, error) => fallback,
+    );
   }
 
   Future<void> uploadAvatar() async {
@@ -247,7 +290,6 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
 
     final userName = user?.name ?? 'نام کاربر';
     final userAvatar = user?.avatar;
-    final imageProvider = _getAvatarImageProvider(userAvatar);
 
     return Template(
       pageTitle: 'تنظیمات',
@@ -274,55 +316,12 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                         ),
                       ),
                       child: ClipOval(
-                        child: imageProvider != null
-                            ? Image(
-                                image: imageProvider,
-                                width: 100,
-                                height: 100,
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, _, _) => CircleAvatar(
-                                  radius: 50,
-                                  backgroundColor: Theme.of(context)
-                                      .colorScheme
-                                      .primary
-                                      .withAlpha(26),
-                                  child: Text(
-                                    userName.isNotEmpty
-                                        ? userName[0].toUpperCase()
-                                        : 'U',
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .displaySmall!
-                                        .copyWith(
-                                          color: Theme.of(context)
-                                              .colorScheme
-                                              .primary,
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                  ),
-                                ),
-                              )
-                            : CircleAvatar(
-                                radius: 50,
-                                backgroundColor: Theme.of(context)
-                                    .colorScheme
-                                    .primary
-                                    .withAlpha(26),
-                                child: Text(
-                                  userName.isNotEmpty
-                                      ? userName[0].toUpperCase()
-                                      : 'U',
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .displaySmall!
-                                      .copyWith(
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .primary,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                ),
-                              ),
+                        child: _buildAvatarImage(
+                          context: context,
+                          userAvatar: userAvatar,
+                          userName: userName,
+                          userId: user?.id?.toString(),
+                        ),
                       ),
                     ),
                     if (_isUploadingAvatar)
