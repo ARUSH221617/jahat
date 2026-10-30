@@ -361,6 +361,21 @@ class RoadmapNotifier extends AppNotifier<RoadmapState> {
   }
 }
 
+/// Global active course ID provider synchronized across Roadmap and Skill Tree.
+class ActiveCourseIdNotifier extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  void setCourseId(String courseId) {
+    state = courseId;
+  }
+}
+
+final activeCourseIdProvider =
+    NotifierProvider<ActiveCourseIdNotifier, String?>(
+      ActiveCourseIdNotifier.new,
+    );
+
 final roadmapProvider = NotifierProvider<RoadmapNotifier, RoadmapState>(
   RoadmapNotifier.new,
 );

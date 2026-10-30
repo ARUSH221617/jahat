@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:jahat/config/theme/app_colors.dart';
 import 'package:jahat/config/theme/app_dimensions.dart';
@@ -1145,91 +1147,201 @@ class LoadingState extends StatelessWidget {
   }
 
   Widget _buildRoadmap(BuildContext context, bool isDark) {
-    return SingleChildScrollView(
-      physics: const NeverScrollableScrollPhysics(),
-      padding: padding ?? const EdgeInsets.all(AppDimensions.space16),
-      child: Column(
-        children: [
-          // Top course switcher pill skeleton
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            decoration: BoxDecoration(
-              color: isDark ? JahatColors.cardDark : JahatColors.card,
-              borderRadius: BorderRadius.circular(AppDimensions.radiusLg),
-              border: Border.all(
-                color: isDark ? JahatColors.borderDark : JahatColors.border,
-              ),
-            ),
-            child: Row(
-              children: const [
-                JahatSkeleton(
-                  width: 36,
-                  height: 36,
-                  borderRadius: BorderRadius.all(Radius.circular(8)),
-                ),
-                SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final canvasHeight = constraints.maxHeight;
+        final baselineY = (canvasHeight * 0.42).clamp(160.0, 320.0);
+        const double waveAmplitude = 25.0;
+        const double nodeSpacingX = 100.0;
+        final isRtl = Directionality.of(context) == TextDirection.rtl;
+
+        // Display 6 skeleton nodes along the horizontal winding line
+        const int nodeCount = 6;
+        final double totalWidth = math.max(
+          constraints.maxWidth * 1.35,
+          180.0 + (nodeCount * nodeSpacingX),
+        );
+
+        final List<Offset> positions = [];
+        for (int i = 0; i < nodeCount; i++) {
+          final x = isRtl
+              ? (totalWidth - 100.0 - (i * nodeSpacingX))
+              : (100.0 + (i * nodeSpacingX));
+          final y = baselineY + waveAmplitude * (i % 2 == 0 ? 0.75 : -0.75);
+          positions.add(Offset(x, y));
+        }
+
+        return Stack(
+          children: [
+            // Horizontal scrolling canvas skeleton
+            Positioned.fill(
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                physics: const NeverScrollableScrollPhysics(),
+                child: SizedBox(
+                  width: totalWidth,
+                  height: canvasHeight,
+                  child: Stack(
                     children: [
-                      JahatSkeleton(width: 120, height: 14),
-                      SizedBox(height: 6),
-                      JahatSkeleton(width: 80, height: 10),
+                      // Node Stepping Stone Skeletons
+                      for (int i = 0; i < nodeCount; i++) ...[
+                        Positioned(
+                          left: positions[i].dx - 40,
+                          top: positions[i].dy - 40,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 80,
+                                height: 80,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: isDark
+                                      ? JahatColors.cardDark
+                                      : JahatColors.card,
+                                  border: Border.all(
+                                    color: isDark
+                                        ? JahatColors.borderDark.withValues(
+                                            alpha: 0.5,
+                                          )
+                                        : JahatColors.border.withValues(
+                                            alpha: 0.5,
+                                          ),
+                                    width: 3,
+                                  ),
+                                ),
+                                child: const Center(
+                                  child: JahatSkeleton.circle(size: 60),
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              const JahatSkeleton.pill(width: 72, height: 14),
+                            ],
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
-                JahatSkeleton.circle(size: 20),
-              ],
+              ),
             ),
-          ),
-          const SizedBox(height: 32),
 
-          // Winding Roadmap Milestone Path Skeletons
-          for (int i = 0; i < 5; i++) ...[
-            Align(
-              alignment: i % 3 == 0
-                  ? Alignment.center
-                  : i % 3 == 1
-                  ? const Alignment(-0.6, 0)
-                  : const Alignment(0.6, 0),
-              child: Column(
-                children: [
-                  Container(
-                    width: 76,
-                    height: 76,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: isDark ? JahatColors.cardDark : JahatColors.card,
-                      border: Border.all(
-                        color: isDark
-                            ? JahatColors.borderDark
-                            : JahatColors.border,
-                        width: 3,
+            // Top Header: Course Pill & Session/Chapter Pill Skeletons
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: SafeArea(
+                bottom: false,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 8,
+                  ),
+                  child: Row(
+                    children: [
+                      // Course switcher pill skeleton (flex: 3)
+                      Expanded(
+                        flex: 3,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            color:
+                                (isDark
+                                        ? const Color(0xFF101D24)
+                                        : Colors.white)
+                                    .withValues(alpha: 0.92),
+                            borderRadius: BorderRadius.circular(
+                              AppDimensions.radiusPill,
+                            ),
+                            border: Border.all(
+                              color: isDark ? Colors.white12 : Colors.black12,
+                            ),
+                          ),
+                          child: Row(
+                            children: const [
+                              JahatSkeleton.circle(size: 16),
+                              SizedBox(width: 8),
+                              Expanded(
+                                child: JahatSkeleton(
+                                  width: double.infinity,
+                                  height: 12,
+                                ),
+                              ),
+                              SizedBox(width: 6),
+                              JahatSkeleton.circle(size: 14),
+                            ],
+                          ),
+                        ),
                       ),
-                    ),
-                    child: const Center(child: JahatSkeleton.circle(size: 54)),
+                      const SizedBox(width: 8),
+                      // Chapter/Session switcher pill skeleton (flex: 2)
+                      Expanded(
+                        flex: 2,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            color:
+                                (isDark
+                                        ? const Color(0xFF101D24)
+                                        : Colors.white)
+                                    .withValues(alpha: 0.92),
+                            borderRadius: BorderRadius.circular(
+                              AppDimensions.radiusPill,
+                            ),
+                            border: Border.all(
+                              color: isDark ? Colors.white12 : Colors.black12,
+                            ),
+                          ),
+                          child: Row(
+                            children: const [
+                              JahatSkeleton.circle(size: 16),
+                              SizedBox(width: 8),
+                              Expanded(
+                                child: JahatSkeleton(
+                                  width: double.infinity,
+                                  height: 12,
+                                ),
+                              ),
+                              SizedBox(width: 6),
+                              JahatSkeleton.circle(size: 14),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 8),
-                  JahatSkeleton(
-                    width: 70,
-                    height: 12,
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                ],
+                ),
               ),
             ),
-            if (i < 4) ...[
-              const SizedBox(height: 8),
-              Container(
-                width: 3,
-                height: 36,
-                color: isDark ? JahatColors.borderDark : JahatColors.border,
+
+            // Bottom-left Pet Companion Skeleton (جهت‌یار)
+            Positioned(
+              left: 16,
+              bottom: 84,
+              child: Container(
+                width: 64,
+                height: 64,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: isDark ? JahatColors.cardDark : JahatColors.card,
+                  border: Border.all(
+                    color: isDark ? JahatColors.borderDark : JahatColors.border,
+                    width: 2,
+                  ),
+                ),
+                child: const Center(child: JahatSkeleton.circle(size: 48)),
               ),
-              const SizedBox(height: 8),
-            ],
+            ),
           ],
-        ],
-      ),
+        );
+      },
     );
   }
 }

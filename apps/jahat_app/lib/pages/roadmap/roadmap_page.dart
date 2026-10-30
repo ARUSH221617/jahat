@@ -81,6 +81,13 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
     }
 
     Future.microtask(() {
+      final activeCourse = ref.read(activeCourseIdProvider);
+      if (widget.courseId == null &&
+          activeCourse != null &&
+          activeCourse.isNotEmpty) {
+        _currentCourseId = activeCourse;
+      }
+      ref.read(activeCourseIdProvider.notifier).setCourseId(_currentCourseId);
       ref.read(roadmapProvider.notifier).loadRoadmap(_currentCourseId);
       ref
           .read(petAgentProvider.notifier)
@@ -148,6 +155,7 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
       _activeBiomeIndex = 0;
       _selectedChapterId = null;
     });
+    ref.read(activeCourseIdProvider.notifier).setCourseId(newCourseId);
     ref.read(roadmapProvider.notifier).loadRoadmap(newCourseId);
   }
 
@@ -161,6 +169,7 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
     if (oldWidget.courseId != widget.courseId) {
       _hasAutoScrolled = false;
       _currentCourseId = widget.courseId ?? _defaultCourseId;
+      ref.read(activeCourseIdProvider.notifier).setCourseId(_currentCourseId);
       ref.read(roadmapProvider.notifier).loadRoadmap(_currentCourseId);
     }
   }

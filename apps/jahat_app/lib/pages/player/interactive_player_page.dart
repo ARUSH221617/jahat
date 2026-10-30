@@ -876,6 +876,13 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
                             ],
                           ),
                         ),
+                      IconButton(
+                        icon: const Icon(Icons.support_agent_rounded, size: 20),
+                        tooltip: 'گفتگو با جهت‌یار (معلم همراه)',
+                        onPressed: () {
+                          ref.read(petAgentProvider.notifier).startVoiceChat();
+                        },
+                      ),
                       _buildDownloadActionButton(),
                     ],
                   ),
@@ -2708,8 +2715,8 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
                       ),
                     ),
                     onPressed: () async {
-                      HapticFeedback.mediumImpact();
                       Navigator.of(ctx).pop();
+                      await HapticFeedback.mediumImpact();
                       await ref
                           .read(offlineMediaProvider.notifier)
                           .deleteDownload(widget.lessonId);

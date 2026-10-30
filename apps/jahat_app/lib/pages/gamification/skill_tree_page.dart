@@ -8,6 +8,7 @@ import 'package:jahat/config/theme/app_dimensions.dart';
 import 'package:jahat/config/theme/jahat_mood.dart';
 import 'package:jahat/models/gamification/gamification_model.dart';
 import 'package:jahat/provider/gamification_provider.dart';
+import 'package:jahat/provider/roadmap_provider.dart';
 import 'package:jahat/services/api.dart';
 import 'package:jahat/widgets/mood/mood_scope.dart';
 import 'package:jahat/widgets/states/loading_state.dart';
@@ -36,7 +37,12 @@ class _SkillTreePageState extends ConsumerState<SkillTreePage> {
   @override
   void initState() {
     super.initState();
-    _currentCourseId = widget.courseId ?? 'office-skills-course';
+    final activeCourse = ref.read(activeCourseIdProvider);
+    _currentCourseId =
+        widget.courseId ??
+        (activeCourse != null && activeCourse.isNotEmpty
+            ? activeCourse
+            : 'office-skills-course');
     _fetchCourses();
   }
 
@@ -60,13 +66,18 @@ class _SkillTreePageState extends ConsumerState<SkillTreePage> {
           .toList();
 
       if (parsed.isNotEmpty) {
+        final activeCourse = ref.read(activeCourseIdProvider);
+        final defaultId =
+            widget.courseId ??
+            (activeCourse != null && parsed.any((c) => c['id'] == activeCourse)
+                ? activeCourse
+                : parsed.first['id']!);
         setState(() {
           _availableCourses = parsed;
           _isLoading = false;
-          if (widget.courseId == null) {
-            _currentCourseId = parsed.first['id']!;
-          }
+          _currentCourseId = defaultId;
         });
+        ref.read(activeCourseIdProvider.notifier).setCourseId(_currentCourseId);
         unawaited(
           ref
               .read(skillTreeProvider(_currentCourseId).notifier)
@@ -88,6 +99,15 @@ class _SkillTreePageState extends ConsumerState<SkillTreePage> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<String?>(activeCourseIdProvider, (previous, next) {
+      if (next != null && next.isNotEmpty && next != _currentCourseId) {
+        setState(() {
+          _currentCourseId = next;
+        });
+        ref.read(skillTreeProvider(next).notifier).fetchSkillTree(next);
+      }
+    });
+
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final topics = ref.watch(skillTreeProvider(_currentCourseId));
 
@@ -218,6 +238,7 @@ class _SkillTreePageState extends ConsumerState<SkillTreePage> {
         onSelected: (newId) {
           if (newId != _currentCourseId) {
             setState(() => _currentCourseId = newId);
+            ref.read(activeCourseIdProvider.notifier).setCourseId(newId);
             ref.read(skillTreeProvider(newId).notifier).fetchSkillTree(newId);
           }
         },

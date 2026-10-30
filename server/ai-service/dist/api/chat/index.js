@@ -207,6 +207,18 @@ Keep your answers very concise (1-2 clear, conversational Persian sentences) so 
                 })}\n\n`);
                 reply.raw.end();
             }
+            else if (request.headers.accept?.includes('application/json') ||
+                request.body?.stream === false) {
+                let fullText = '';
+                for await (const chunk of streamResult.textStream) {
+                    fullText += chunk;
+                }
+                return reply.status(200).send({
+                    text: fullText,
+                    message: fullText,
+                    response: fullText,
+                });
+            }
             else {
                 reply.raw.setHeader('Content-Type', 'text/plain; charset=utf-8');
                 reply.raw.setHeader('Transfer-Encoding', 'chunked');

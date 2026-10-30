@@ -118,9 +118,40 @@ export const audioRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) 
       const body = (request.body as Record<string, any>) || {};
       const model = body.model || defaultModel;
 
+      if (body.file || body.audioBase64) {
+        try {
+          const rawBase64 = String(body.file || body.audioBase64).replace(/^data:audio\/\w+;base64,/, '');
+          const buffer = Buffer.from(rawBase64, 'base64');
+          const formData = new FormData();
+          formData.append('file', new Blob([buffer], { type: 'audio/m4a' }), 'voice.m4a');
+          formData.append('model', model);
+          formData.append('language', body.language || 'fa');
+          formData.append('response_format', 'json');
+
+          const upstreamRes = await fetch(sttUrl, {
+            method: 'POST',
+            headers: sttKey ? { Authorization: `Bearer ${sttKey}` } : {},
+            body: formData,
+          });
+
+          if (upstreamRes.ok) {
+            const data: any = await upstreamRes.json();
+            return reply.send({
+              text: data.text || data.transcript || '',
+              transcript: data.text || data.transcript || '',
+              model,
+              language: body.language || 'fa',
+            });
+          }
+        } catch (upstreamErr: any) {
+          fastify.log.warn(`[STT] Upstream forward failed: ${upstreamErr.message}`);
+        }
+      }
+
       // Handle simple JSON request or pass-through
       return reply.status(200).send({
         text: '',
+        transcript: '',
         model,
         language: body.language || 'fa',
         confidence: 1.0,

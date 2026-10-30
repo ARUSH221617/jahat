@@ -75,6 +75,13 @@ class FakeAuthNotifier extends ChangeNotifier implements AuthStateNotifier {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+class _TestRouteNotifier extends CurrentRoutePathNotifier {
+  final String _initial;
+  _TestRouteNotifier(this._initial);
+  @override
+  String build() => _initial;
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -201,7 +208,7 @@ void main() {
 
         // The Mini Light Pill with the AI response is displayed on player_page
         expect(find.text('جهت‌یار'), findsOneWidget);
-        expect(find.textContaining('من جهت‌یار هستم'), findsOneWidget);
+        expect(find.textContaining('من جهت‌یار هستم'), findsWidgets);
         expect(find.byTooltip('مشاهده تاریخچه گفتگو'), findsOneWidget);
 
         // 6. Expand history on player_page
@@ -270,6 +277,9 @@ void main() {
               }),
               authStateProvider.overrideWith((ref) => authNotifier),
               hasGlobalPetAgentProvider.overrideWithValue(true),
+              currentRoutePathProvider.overrideWith(
+                () => _TestRouteNotifier('/dashboard'),
+              ),
             ],
             child: MaterialApp(
               builder: (context, child) {

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -190,14 +191,18 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
     if (recording == null) return;
 
     String? uploadedMediaUrl;
+    String voiceContent =
+        '🎤 پیام صوتی (${_formatSeconds(recording.durationSeconds)})';
+
     try {
       final api = ref.read(apiServiceProvider);
-      // Upload voice recording directly to chat upload API
-      final url = await api.uploadVoiceFile(recording.localPath);
-      if (url.isNotEmpty) {
-        uploadedMediaUrl = url;
-      } else {
-        // Fallback to media presigned PUT uploader
+
+      // Concurrently run media upload and STT speech transcription
+      final uploadFuture = () async {
+        try {
+          final url = await api.uploadVoiceFile(recording.localPath);
+          if (url.isNotEmpty) return url;
+        } catch (_) {}
         final uploader = VoiceMessageUploader(api.media);
         final message = await uploader.uploadVoiceMessage(
           recording: recording,
@@ -205,7 +210,31 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
           currentUserId: 'me',
           currentUserName: 'من',
         );
-        uploadedMediaUrl = message.mediaUrl;
+        return message.mediaUrl;
+      }();
+
+      final transcribeFuture = () async {
+        if (kIsWeb) return null;
+        try {
+          final sttService = ref.read(sttServiceProvider);
+          final res = await sttService.transcribeFile(
+            recording.localPath,
+            options: const SttOptions(language: 'fa'),
+          );
+          if (res.text.trim().isNotEmpty) {
+            return res.text.trim();
+          }
+        } catch (e) {
+          debugPrint('[ChatRoomPage] Voice STT transcription notice: $e');
+        }
+        return null;
+      }();
+
+      final results = await Future.wait([uploadFuture, transcribeFuture]);
+      uploadedMediaUrl = results[0];
+      final transcribedText = results[1];
+      if (transcribedText != null && transcribedText.isNotEmpty) {
+        voiceContent = transcribedText;
       }
     } catch (e) {
       debugPrint('[ChatRoomPage] Voice upload error: $e');
@@ -226,8 +255,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
     await ref
         .read(chatProvider.notifier)
         .sendMessage(
-          content:
-              '🎤 پیام صوتی (${_formatSeconds(recording.durationSeconds)})',
+          content: voiceContent,
           type: MessageType.voice,
           mediaUrl: uploadedMediaUrl,
           audioDurationSec: recording.durationSeconds,

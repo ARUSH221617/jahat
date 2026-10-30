@@ -292,6 +292,18 @@ class _VoiceRecorderWidgetState extends State<VoiceRecorderWidget> {
           IconButton(
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+            icon: Icon(
+              Icons.close_rounded,
+              size: 20,
+              color: Theme.of(context).colorScheme.error,
+            ),
+            tooltip: 'انصراف',
+            onPressed: cancelRecording,
+          ),
+          const SizedBox(width: 4),
+          IconButton(
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
             icon: Container(
               padding: const EdgeInsets.all(6),
               decoration: BoxDecoration(

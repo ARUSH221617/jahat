@@ -548,7 +548,12 @@ class ChatNotifier extends AppNotifier<ChatState> {
 
     if (chatApi != null) {
       try {
-        final freshMessages = await chatApi.getMessages(roomId);
+        final rawFresh = await chatApi.getMessages(roomId);
+        final freshMessages = rawFresh.where((msg) {
+          return !msg.content.contains(
+            'من به عنوان جهت‌یار، دستیار هوشمند شما در مؤسسه جهت در کنار شما هستم!',
+          );
+        }).toList();
         final enrichedMessages = freshMessages.map((msg) {
           if ((msg.replyToMessageSnippet == null ||
                   msg.replyToMessageSnippet!.isEmpty) &&
@@ -590,7 +595,12 @@ class ChatNotifier extends AppNotifier<ChatState> {
 
     if (db != null) {
       try {
-        final cachedMessages = await db.chatDao.getMessages(roomId);
+        final rawCached = await db.chatDao.getMessages(roomId);
+        final cachedMessages = rawCached.where((msg) {
+          return !msg.content.contains(
+            'من به عنوان جهت‌یار، دستیار هوشمند شما در مؤسسه جهت در کنار شما هستم!',
+          );
+        }).toList();
         final enrichedCache = cachedMessages.map((msg) {
           if ((msg.replyToMessageSnippet == null ||
                   msg.replyToMessageSnippet!.isEmpty) &&
@@ -804,7 +814,9 @@ class ChatNotifier extends AppNotifier<ChatState> {
                 currentRoom.title.contains('صوتی') ||
                 currentRoom.title.contains('AI'));
         if (isAiRoom) {
-          Future.delayed(const Duration(milliseconds: 400), () {
+          // Immediately reload messages as server stores the assistant reply during sendMessage
+          await loadMessages(roomId);
+          Future.delayed(const Duration(milliseconds: 600), () {
             if (state.activeRoomId == roomId) {
               loadMessages(roomId);
             }

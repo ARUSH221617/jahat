@@ -196,7 +196,6 @@ class _HodhodAnimationWidgetState extends State<HodhodAnimationWidget>
   }
 
   int _lastBurstTrigger = 0;
-  int _lastTickleTrigger = 0;
 
   void _onControllerUpdate() {
     if (!mounted || widget.controller == null) return;

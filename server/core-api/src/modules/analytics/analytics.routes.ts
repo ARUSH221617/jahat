@@ -291,7 +291,7 @@ export const analyticsRoutes: FastifyPluginAsync = async (fastify: FastifyInstan
         const currentLesson = lastProgress.lesson;
         const currentChapter = currentLesson.chapter;
         const currentCourse = currentChapter?.course;
-        const courseTitle = currentCourse?.title || currentCourse?.product?.title || 'مسیر یادگیری';
+        const courseTitle = (currentCourse as any)?.title || currentCourse?.product?.title || 'مسیر یادگیری';
         const isLessonDone = lastProgress.completed || lastProgress.progress >= 90;
 
         // Case 1: In-progress lesson -> Resume it
@@ -370,7 +370,7 @@ export const analyticsRoutes: FastifyPluginAsync = async (fastify: FastifyInstan
             lessonId: nextLesson.id,
             title: nextLesson.title,
             courseId: nextLesson.chapter?.course?.id || currentCourse?.id || '',
-            courseTitle: nextLesson.chapter?.course?.title || nextLesson.chapter?.course?.product?.title || courseTitle,
+            courseTitle: (nextLesson.chapter?.course as any)?.title || nextLesson.chapter?.course?.product?.title || courseTitle,
             chapterTitle: nextLesson.chapter?.title || '',
             chapterOrder: nextLesson.chapter?.order ?? 1,
             lessonOrder: nextLesson.order ?? 1,
@@ -443,7 +443,7 @@ export const analyticsRoutes: FastifyPluginAsync = async (fastify: FastifyInstan
               lessonId: firstLes.id,
               title: firstLes.title,
               courseId: c.id,
-              courseTitle: c.title || item.product.title,
+              courseTitle: (c as any).title || item.product.title,
               chapterTitle: firstCh.title,
               chapterOrder: firstCh.order ?? 1,
               lessonOrder: firstLes.order ?? 1,

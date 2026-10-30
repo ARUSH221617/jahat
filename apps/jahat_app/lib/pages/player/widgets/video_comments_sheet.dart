@@ -481,7 +481,7 @@ Future<void> showAskQuestionModal({
                     onPressed: () async {
                       final text = textController.text.trim();
                       if (text.isNotEmpty) {
-                        HapticFeedback.lightImpact();
+                        await HapticFeedback.lightImpact();
                         await onSubmit(text, currentSeconds);
                         if (modalContext.mounted) {
                           Navigator.of(modalContext).pop();

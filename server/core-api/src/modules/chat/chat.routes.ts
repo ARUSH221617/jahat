@@ -700,7 +700,10 @@ export const chatRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
       // Filter out any artificial placeholder messages that were previously auto-created
       messages = messages.filter((m) => {
         const c = extractMessageContent(m.parts);
-        return !c.includes('سلام جهت‌یار! من برای یادگیری درس‌ها و حل تمرین‌ها نیاز به راهنمایی دارم.');
+        return (
+          !c.includes('سلام جهت‌یار! من برای یادگیری درس‌ها و حل تمرین‌ها نیاز به راهنمایی دارم.') &&
+          !c.includes('من به عنوان جهت‌یار، دستیار هوشمند شما در مؤسسه جهت در کنار شما هستم!')
+        );
       });
 
       let messageItems: any[] = messages.map((m) => {
@@ -1015,33 +1018,63 @@ export const chatRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
               (chat.lastContext as any).type === 'AI')));
 
       // Auto-reply from pet agent if chat is an AI/companion room
-      if (isPetOrAi && content && chat) {
+      if (isPetOrAi && (content || type === 'VOICE') && chat) {
         let aiReplyText = '';
-        const aiServiceUrl = process.env.AI_SERVICE_URL || 'http://localhost:3002';
+        const aiServiceUrl =
+          process.env.AI_SERVICE_URL || process.env.AI_API_URL || 'http://localhost:3002';
+
+        const isVoicePlaceholder =
+          type === 'VOICE' &&
+          (!content ||
+            content.startsWith('🎤') ||
+            content === 'پیام صوتی' ||
+            !content.trim());
+
+        const userPrompt = isVoicePlaceholder
+          ? 'کاربر یک پیام صوتی برای جهت‌یار ارسال کرده است. به عنوان جهت‌یار، با لحنی گرم، صمیمی و دوستانه پاسخ بده که صدایش را شنیدی و بپرس چطور می‌توانی به او در یادگیری، رفع اشکال یا پیشروی در درس‌هایش کمک کنی.'
+          : content;
+
         try {
           const aiResponse = await fetch(`${aiServiceUrl}/ai/v1/chat/stream`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: {
+              'Content-Type': 'application/json',
+              'Accept': 'application/json, text/plain',
+            },
             body: JSON.stringify({
-              messages: [{ role: 'user', content }],
+              messages: [{ role: 'user', content: userPrompt }],
               stream: false,
             }),
           });
           if (aiResponse.ok) {
-            const data = await aiResponse.json();
-            aiReplyText = data.text || data.message || data.response || '';
+            const contentType = aiResponse.headers.get('content-type') || '';
+            if (contentType.includes('application/json')) {
+              const data = await aiResponse.json();
+              aiReplyText = data.text || data.message || data.response || '';
+            } else {
+              aiReplyText = (await aiResponse.text()).trim();
+            }
           }
-        } catch {}
+        } catch (err) {
+          fastify.log.warn({ err }, '[Chat] Failed to get response from AI service');
+        }
 
         if (!aiReplyText) {
-          if (content.includes('ورد') || content.includes('word') || content.includes('Word')) {
-            aiReplyText = 'در نرم‌افزار مایکروسافت ورد، می‌توانید از زبانه Insert برای افزودن جدول و تصاویر و از تب Layout برای تنظیم حاشیه‌های صفحه استفاده کنید. کلید میانبر ذخیره سریع هم Ctrl + S است.';
+          if (isVoicePlaceholder) {
+            aiReplyText =
+              'سلام دوست من! پیام صوتی‌ات رو با گوش جان شنیدم. 🎙️ آماده‌ام در حل تمرین‌ها و یادگیری درس‌ها کمکت کنم؛ چه سوالی داری؟';
+          } else if (content.includes('ورد') || content.includes('word') || content.includes('Word')) {
+            aiReplyText =
+              'در نرم‌افزار مایکروسافت ورد، می‌توانید از زبانه Insert برای افزودن جدول و تصاویر و از تب Layout برای تنظیم حاشیه‌های صفحه استفاده کنید. کلید میانبر ذخیره سریع هم Ctrl + S است.';
           } else if (content.includes('اکسل') || content.includes('excel') || content.includes('Excel')) {
-            aiReplyText = 'برای فرمول‌نویسی در اکسل همیشه فرمول را با علامت = آغاز کنید. برای نمونه، فرمول =SUM(A1:A10) مجموع مقادیر و =AVERAGE(A1:A10) میانگین را محاسبه می‌کند.';
+            aiReplyText =
+              'برای فرمول‌نویسی در اکسل همیشه فرمول را با علامت = آغاز کنید. برای نمونه، فرمول =SUM(A1:A10) مجموع مقادیر و =AVERAGE(A1:A10) میانگین را محاسبه می‌کند.';
           } else if (content.includes('سلام') || content.includes('درود')) {
-            aiReplyText = 'سلام دوست من! آماده‌ام تا در حل تمرین‌ها، درک مفاهیم درس‌ها و پیشروی در نقشه راه همراهت باشم. چه سوالی داری؟';
+            aiReplyText =
+              'سلام دوست من! آماده‌ام تا در حل تمرین‌ها، درک مفاهیم درس‌ها و پیشروی در نقشه راه همراهت باشم. چه سوالی داری؟';
           } else {
-            aiReplyText = `پیام شما در ارتباط با «${content}» ثبت شد. من به عنوان جهت‌یار، دستیار هوشمند شما در مؤسسه جهت در کنار شما هستم!`;
+            aiReplyText =
+              'سلام دوست خوبم! پیام شما رو دریافت کردم. آماده‌ام تا در یادگیری مفاهیم درسی، حل تمرین‌ها و پیشروی در نقشه راه همراهت باشم. چه سوالی داری؟';
           }
         }
 
@@ -1323,12 +1356,14 @@ export const chatRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
 
       // 0. Audio transcription / STT proxy if file or audio upload is received
       if (body.file) {
-        const aiServiceUrl = process.env.AI_SERVICE_URL || 'http://localhost:3002';
+        const aiServiceUrl =
+          process.env.AI_SERVICE_URL || process.env.AI_API_URL || 'http://localhost:3002';
         try {
           const aiResponse = await fetch(`${aiServiceUrl}/ai/v1/audio/stt`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
+              file: body.file,
               language: body.language || 'fa',
             }),
           });

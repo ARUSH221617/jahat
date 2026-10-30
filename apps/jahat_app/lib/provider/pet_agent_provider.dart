@@ -340,15 +340,19 @@ class PetAgentNotifier extends AppNotifier<PetAgentState> {
     _cleanupRecorderResources();
 
     String? audioPath = overrideAudioPath ?? state.currentRecordingPath;
-    try {
-      if (_audioRecorder != null && await _audioRecorder!.isRecording()) {
-        final recordedPath = await _audioRecorder!.stop();
-        if (recordedPath != null && recordedPath.isNotEmpty) {
-          audioPath = recordedPath;
+    if (overrideAudioPath == null && _audioRecorder != null) {
+      try {
+        if (await _audioRecorder!.isRecording()) {
+          final recordedPath = await _audioRecorder!.stop();
+          if (recordedPath != null && recordedPath.isNotEmpty) {
+            audioPath = recordedPath;
+          }
         }
+      } catch (e) {
+        debugPrint('[PetAgentNotifier] Error stopping audio recorder: $e');
       }
-    } catch (e) {
-      debugPrint('[PetAgentNotifier] Error stopping audio recorder: $e');
+    } else {
+      unawaited(_audioRecorder?.stop().catchError((_) => null));
     }
 
     final durationSec =
@@ -374,16 +378,19 @@ class PetAgentNotifier extends AppNotifier<PetAgentState> {
 
     String userTranscribedText = '';
 
-    // Transcribe user speech if audio path is present
+    // Transcribe user speech if audio path is present and exists on disk
     if (audioPath != null && !kIsWeb) {
       try {
-        final sttService = ref.read(sttServiceProvider);
-        final sttResult = await sttService.transcribeFile(
-          audioPath,
-          options: const SttOptions(language: 'fa'),
-        );
-        if (sttResult.text.trim().isNotEmpty) {
-          userTranscribedText = sttResult.text.trim();
+        final audioFile = File(audioPath);
+        if (audioFile.existsSync()) {
+          final sttService = ref.read(sttServiceProvider);
+          final sttResult = await sttService.transcribeFile(
+            audioPath,
+            options: const SttOptions(language: 'fa'),
+          );
+          if (sttResult.text.trim().isNotEmpty) {
+            userTranscribedText = sttResult.text.trim();
+          }
         }
       } catch (e) {
         debugPrint('[PetAgentNotifier] STT transcription notice: $e');
@@ -439,11 +446,6 @@ class PetAgentNotifier extends AppNotifier<PetAgentState> {
   /// Cancels recording and resumes listening or returns to conversation.
   Future<void> cancelVoiceRecording() async {
     _cleanupRecorderResources();
-    try {
-      if (_audioRecorder != null && await _audioRecorder!.isRecording()) {
-        await _audioRecorder!.stop();
-      }
-    } catch (_) {}
 
     if (state.messages.isNotEmpty) {
       state = state.copyWith(
@@ -469,6 +471,12 @@ class PetAgentNotifier extends AppNotifier<PetAgentState> {
 
     try {
       ref.read(wakeWordProvider.notifier).resumeListening();
+    } catch (_) {}
+
+    try {
+      if (_audioRecorder != null && await _audioRecorder!.isRecording()) {
+        await _audioRecorder!.stop();
+      }
     } catch (_) {}
   }
 
@@ -592,12 +600,12 @@ class PetAgentNotifier extends AppNotifier<PetAgentState> {
       if (audioPath != null && !kIsWeb) {
         try {
           final audioFile = File(audioPath);
-          if (await audioFile.exists()) {
-            fileSizeBytes = await audioFile.length();
-            final bytes = await audioFile.readAsBytes();
+          if (audioFile.existsSync()) {
+            fileSizeBytes = audioFile.lengthSync();
+            final bytes = audioFile.readAsBytesSync();
             audioBase64 = base64Encode(bytes);
+            uploadedAudioUrl = await apiService.uploadVoiceFile(audioPath);
           }
-          uploadedAudioUrl = await apiService.uploadVoiceFile(audioPath);
         } catch (err) {
           debugPrint('[PetAgentNotifier] uploadVoiceFile error: $err');
         }
@@ -607,8 +615,8 @@ class PetAgentNotifier extends AppNotifier<PetAgentState> {
       if (userTurn.attachedImagePath != null && !kIsWeb) {
         try {
           final imgFile = File(userTurn.attachedImagePath!);
-          if (await imgFile.exists()) {
-            final bytes = await imgFile.readAsBytes();
+          if (imgFile.existsSync()) {
+            final bytes = imgFile.readAsBytesSync();
             attachedImageBase64 = base64Encode(bytes);
           }
         } catch (_) {}

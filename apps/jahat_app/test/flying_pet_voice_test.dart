@@ -130,7 +130,7 @@ void main() {
         await tester.pump();
         expect(find.byType(VoiceRecorderWidget), findsOneWidget);
         expect(find.byIcon(Icons.close_rounded), findsOneWidget);
-        expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+        expect(find.byIcon(Icons.mic_rounded), findsOneWidget);
 
         await tester.tap(find.byIcon(Icons.close_rounded));
         await tester.pump();
@@ -163,10 +163,13 @@ void main() {
       expect(find.text('notes.png'), findsOneWidget);
       expect(find.byIcon(Icons.attach_file_rounded), findsOneWidget);
 
-      final removeAttachmentIcon = find.byIcon(Icons.close_rounded);
-      expect(removeAttachmentIcon, findsOneWidget); // remove attachment icon
+      final closeIcons = find.byIcon(Icons.close_rounded);
+      expect(
+        closeIcons,
+        findsNWidgets(2),
+      ); // cancel recording + remove attachment
 
-      await tester.tap(removeAttachmentIcon);
+      await tester.tap(closeIcons.first);
       await tester.pump();
       expect(attachmentRemoved, isTrue);
     });
@@ -196,8 +199,8 @@ void main() {
 
         expect(find.byType(VoiceRecorderWidget), findsOneWidget);
 
-        // Cancel voice recording via pet tap
-        await tester.tap(find.byType(MascotDock));
+        // Cancel voice recording via close button
+        await tester.tap(find.byIcon(Icons.close_rounded));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 200));
 
@@ -210,8 +213,8 @@ void main() {
 
         expect(find.byType(VoiceRecorderWidget), findsOneWidget);
 
-        // Cancel again via pet tap
-        await tester.tap(find.byType(MascotDock));
+        // Cancel again via close button
+        await tester.tap(find.byIcon(Icons.close_rounded));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 200));
 

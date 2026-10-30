@@ -143,14 +143,17 @@ void main() {
                       left: 0,
                       right: 0,
                       child: AnimatedSlide(
+                        key: const ValueKey('video_animated_slide'),
                         offset: showControls
                             ? Offset.zero
                             : const Offset(0, 1.0),
                         duration: const Duration(milliseconds: 250),
                         child: AnimatedOpacity(
+                          key: const ValueKey('video_animated_opacity'),
                           opacity: showControls ? 1.0 : 0.0,
                           duration: const Duration(milliseconds: 200),
                           child: IgnorePointer(
+                            key: const ValueKey('video_ignore_pointer'),
                             ignoring: !showControls,
                             child: Container(
                               key: const ValueKey('video_bottom_bar'),
@@ -173,11 +176,11 @@ void main() {
       // Initially visible
       expect(find.byKey(const ValueKey('video_bottom_bar')), findsOneWidget);
       final initialOpacity = tester.widget<AnimatedOpacity>(
-        find.byType(AnimatedOpacity),
+        find.byKey(const ValueKey('video_animated_opacity')),
       );
       expect(initialOpacity.opacity, equals(1.0));
       final initialSlide = tester.widget<AnimatedSlide>(
-        find.byType(AnimatedSlide),
+        find.byKey(const ValueKey('video_animated_slide')),
       );
       expect(initialSlide.offset, equals(Offset.zero));
 
@@ -187,16 +190,16 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
 
       final hiddenOpacity = tester.widget<AnimatedOpacity>(
-        find.byType(AnimatedOpacity),
+        find.byKey(const ValueKey('video_animated_opacity')),
       );
       expect(hiddenOpacity.opacity, equals(0.0));
       final hiddenSlide = tester.widget<AnimatedSlide>(
-        find.byType(AnimatedSlide),
+        find.byKey(const ValueKey('video_animated_slide')),
       );
       expect(hiddenSlide.offset, equals(const Offset(0, 1.0)));
 
       final ignorePointer = tester.widget<IgnorePointer>(
-        find.byType(IgnorePointer),
+        find.byKey(const ValueKey('video_ignore_pointer')),
       );
       expect(ignorePointer.ignoring, isTrue);
     });

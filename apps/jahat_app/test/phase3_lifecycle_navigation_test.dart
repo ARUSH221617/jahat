@@ -115,7 +115,7 @@ void main() {
   );
 
   group('Phase 3 - Item 21: AppRouteObserver & Navigation Tracking', () {
-    test('AppRouteObserver normalizes and notifies route changes', () {
+    test('AppRouteObserver normalizes and notifies route changes', () async {
       final notifiedRoutes = <String>[];
       final observer = AppRouteObserver((path) {
         notifiedRoutes.add(path);
@@ -135,12 +135,15 @@ void main() {
       );
 
       observer.didPush(route1, null);
+      await Future<void>.delayed(Duration.zero);
       expect(notifiedRoutes.last, equals('/dashboard'));
 
       observer.didPush(route2, route1);
+      await Future<void>.delayed(Duration.zero);
       expect(notifiedRoutes.last, equals('/player'));
 
       observer.didPush(route3, route2);
+      await Future<void>.delayed(Duration.zero);
       expect(notifiedRoutes.last, equals('/roadmap'));
     });
   });
