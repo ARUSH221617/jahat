@@ -143,6 +143,7 @@ final petAgentProvider = NotifierProvider<PetAgentNotifier, PetAgentState>(
 class PetAgentNotifier extends AppNotifier<PetAgentState> {
   AudioRecorder? _audioRecorder;
   StreamSubscription<Amplitude>? _amplitudeSubscription;
+  StreamSubscription<RecordState>? _recorderStateSubscription;
   Timer? _recordingTimer;
 
   bool _hasDetectedSpeech = false;
@@ -152,9 +153,12 @@ class PetAgentNotifier extends AppNotifier<PetAgentState> {
   @override
   PetAgentState build() {
     _audioRecorder = AudioRecorder();
+    _recorderStateSubscription = _audioRecorder?.onStateChanged().listen((_) {});
 
     ref.onDispose(() {
       _cleanupRecorderResources();
+      _recorderStateSubscription?.cancel();
+      _recorderStateSubscription = null;
       _audioRecorder?.dispose();
     });
 
@@ -324,7 +328,12 @@ class PetAgentNotifier extends AppNotifier<PetAgentState> {
                 }
               }
             }
-          });
+          },
+          onError: (e) {
+            debugPrint('[PetAgentNotifier] Amplitude tracking notice: $e');
+          },
+          cancelOnError: true,
+        );
     } catch (e) {
       debugPrint('[PetAgentNotifier] Failed to start background recording: $e');
       unawaited(cancelVoiceRecording());

@@ -27,6 +27,7 @@ class HardwareAudioRecorder {
   final AudioRecorder _recorder;
   final List<double> _liveAmplitudes = [];
   StreamSubscription<Amplitude>? _amplitudeSubscription;
+  StreamSubscription<RecordState>? _stateSubscription;
   DateTime? _recordingStartTime;
   String? _currentRecordingPath;
   bool _isRecording = false;
@@ -34,7 +35,9 @@ class HardwareAudioRecorder {
   final _amplitudeController = StreamController<double>.broadcast();
 
   HardwareAudioRecorder({AudioRecorder? customRecorder})
-    : _recorder = customRecorder ?? AudioRecorder();
+    : _recorder = customRecorder ?? AudioRecorder() {
+    _stateSubscription = _recorder.onStateChanged().listen((_) {});
+  }
 
   bool get isRecording => _isRecording;
   Stream<double> get onLiveAmplitude => _amplitudeController.stream;
@@ -100,13 +103,19 @@ class HardwareAudioRecorder {
     await _amplitudeSubscription?.cancel();
     _amplitudeSubscription = _recorder
         .onAmplitudeChanged(const Duration(milliseconds: 60))
-        .listen((amp) {
-          final normalized = ((amp.current + 60.0) / 60.0).clamp(0.05, 1.0);
-          _liveAmplitudes.add(normalized);
-          if (!_amplitudeController.isClosed) {
-            _amplitudeController.add(normalized);
-          }
-        });
+        .listen(
+          (amp) {
+            final normalized = ((amp.current + 60.0) / 60.0).clamp(0.05, 1.0);
+            _liveAmplitudes.add(normalized);
+            if (!_amplitudeController.isClosed) {
+              _amplitudeController.add(normalized);
+            }
+          },
+          onError: (e) {
+            debugPrint('[HardwareAudioRecorder] Amplitude tracking notice: $e');
+          },
+          cancelOnError: true,
+        );
 
     return path;
   }
@@ -192,6 +201,8 @@ class HardwareAudioRecorder {
   /// Disposes recorder resources and streams.
   Future<void> dispose() async {
     await cancelRecording();
+    await _stateSubscription?.cancel();
+    _stateSubscription = null;
     await _amplitudeController.close();
     await _recorder.dispose();
   }

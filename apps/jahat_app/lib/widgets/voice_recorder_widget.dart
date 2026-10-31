@@ -32,6 +32,7 @@ class VoiceRecorderWidget extends StatefulWidget {
 class _VoiceRecorderWidgetState extends State<VoiceRecorderWidget> {
   final AudioRecorder _audioRecorder = AudioRecorder();
   StreamSubscription<Amplitude>? _amplitudeSubscription;
+  StreamSubscription<RecordState>? _stateSubscription;
   final List<double> _amplitudes = List.filled(32, 0.1, growable: true);
 
   bool isRecording = false;
@@ -46,6 +47,7 @@ class _VoiceRecorderWidgetState extends State<VoiceRecorderWidget> {
   @override
   void initState() {
     super.initState();
+    _stateSubscription = _audioRecorder.onStateChanged().listen((_) {});
     _startRecording();
   }
 
@@ -69,36 +71,42 @@ class _VoiceRecorderWidgetState extends State<VoiceRecorderWidget> {
 
     _amplitudeSubscription = _audioRecorder
         .onAmplitudeChanged(const Duration(milliseconds: 80))
-        .listen((amp) {
-          if (!mounted) return;
-          final normalized = ((amp.current + 60) / 60).clamp(0.08, 1.0);
-          setState(() {
-            _amplitudes.removeAt(0);
-            _amplitudes.add(normalized);
-          });
+        .listen(
+          (amp) {
+            if (!mounted) return;
+            final normalized = ((amp.current + 60) / 60).clamp(0.08, 1.0);
+            setState(() {
+              _amplitudes.removeAt(0);
+              _amplitudes.add(normalized);
+            });
 
-          // Hands-free Voice Activity Detection (VAD)
-          if (widget.enableAutoVad && isRecording && !_isAutoSubmitting) {
-            if (normalized > 0.22) {
-              _speechTicks++;
-              _silenceTicks = 0;
-              if (_speechTicks >= 6) {
-                _hasDetectedSpeech = true;
-              }
-            } else if (_hasDetectedSpeech) {
-              if (normalized < 0.18) {
-                _silenceTicks++;
-                // ~1.6 seconds of continuous silence after user spoke
-                if (_silenceTicks >= 20 && duration.inSeconds >= 1) {
-                  _isAutoSubmitting = true;
-                  _stopRecording();
-                }
-              } else {
+            // Hands-free Voice Activity Detection (VAD)
+            if (widget.enableAutoVad && isRecording && !_isAutoSubmitting) {
+              if (normalized > 0.22) {
+                _speechTicks++;
                 _silenceTicks = 0;
+                if (_speechTicks >= 6) {
+                  _hasDetectedSpeech = true;
+                }
+              } else if (_hasDetectedSpeech) {
+                if (normalized < 0.18) {
+                  _silenceTicks++;
+                  // ~1.6 seconds of continuous silence after user spoke
+                  if (_silenceTicks >= 20 && duration.inSeconds >= 1) {
+                    _isAutoSubmitting = true;
+                    _stopRecording();
+                  }
+                } else {
+                  _silenceTicks = 0;
+                }
               }
             }
-          }
-        });
+          },
+          onError: (e) {
+            debugPrint('[VoiceRecorderWidget] Amplitude tracking notice: $e');
+          },
+          cancelOnError: true,
+        );
   }
 
   Future<void> _startRecording() async {
@@ -145,11 +153,14 @@ class _VoiceRecorderWidgetState extends State<VoiceRecorderWidget> {
 
   Future<void> _stopRecording() async {
     try {
-      final path = await _audioRecorder.stop();
       await _amplitudeSubscription?.cancel();
+      _amplitudeSubscription = null;
+      _timer?.cancel();
+      _timer = null;
+
+      final path = await _audioRecorder.stop();
       if (!mounted) return;
 
-      _timer?.cancel();
       setState(() {
         isRecording = false;
       });
@@ -176,11 +187,15 @@ class _VoiceRecorderWidgetState extends State<VoiceRecorderWidget> {
 
   Future<void> cancelRecording() async {
     await _amplitudeSubscription?.cancel();
+    _amplitudeSubscription = null;
     _timer?.cancel();
+    _timer = null;
     duration = Duration.zero;
     if (mounted) widget.onCancel();
     try {
-      await _audioRecorder.stop();
+      if (await _audioRecorder.isRecording()) {
+        await _audioRecorder.stop();
+      }
     } catch (e) {
       debugPrint('Error cancelling recording: $e');
     }
@@ -189,7 +204,11 @@ class _VoiceRecorderWidgetState extends State<VoiceRecorderWidget> {
   @override
   void dispose() {
     _timer?.cancel();
+    _timer = null;
     _amplitudeSubscription?.cancel();
+    _amplitudeSubscription = null;
+    _stateSubscription?.cancel();
+    _stateSubscription = null;
     _audioRecorder.dispose();
     super.dispose();
   }
