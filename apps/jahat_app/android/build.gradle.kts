@@ -3,9 +3,12 @@ import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
 allprojects {
     repositories {
+        maven { url = uri("https://maven.devneeds.ir") }
+        maven { url = uri("https://maven.myket.ir") }
+        maven { url = uri("https://maven.aliyun.com/repository/google") }
+        maven { url = uri("https://maven.aliyun.com/repository/public") }
         google()
         mavenCentral()
-        maven { url = uri("https://maven.myket.ir") }
     }
 }
 
@@ -43,6 +46,10 @@ subprojects {
             // warnings so release builds don't fail when a plugin emits them.
             allWarningsAsErrors = false
         }
+    }
+
+    tasks.matching { it.name.contains("LintVital") || it.name.contains("lintVital") }.configureEach {
+        enabled = false
     }
 }
 

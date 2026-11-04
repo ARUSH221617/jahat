@@ -153,7 +153,9 @@ class PetAgentNotifier extends AppNotifier<PetAgentState> {
   @override
   PetAgentState build() {
     _audioRecorder = AudioRecorder();
-    _recorderStateSubscription = _audioRecorder?.onStateChanged().listen((_) {});
+    _recorderStateSubscription = _audioRecorder?.onStateChanged().listen(
+      (_) {},
+    );
 
     ref.onDispose(() {
       _cleanupRecorderResources();
@@ -298,42 +300,43 @@ class PetAgentNotifier extends AppNotifier<PetAgentState> {
       // Start amplitude tracking and Hands-free VAD
       _amplitudeSubscription = _audioRecorder!
           .onAmplitudeChanged(const Duration(milliseconds: 80))
-          .listen((amp) {
-            final normalized = ((amp.current + 60) / 60).clamp(0.08, 1.0);
-            final updatedAmps = List<double>.from(state.amplitudes);
-            if (updatedAmps.isNotEmpty) updatedAmps.removeAt(0);
-            updatedAmps.add(normalized);
+          .listen(
+            (amp) {
+              final normalized = ((amp.current + 60) / 60).clamp(0.08, 1.0);
+              final updatedAmps = List<double>.from(state.amplitudes);
+              if (updatedAmps.isNotEmpty) updatedAmps.removeAt(0);
+              updatedAmps.add(normalized);
 
-            state = state.copyWith(amplitudes: updatedAmps);
+              state = state.copyWith(amplitudes: updatedAmps);
 
-            // Hands-free Voice Activity Detection (VAD)
-            if (state.isRecording && !state.isAutoSubmitting) {
-              if (normalized > 0.22) {
-                _speechTicks++;
-                _silenceTicks = 0;
-                if (_speechTicks >= 6) {
-                  _hasDetectedSpeech = true;
-                }
-              } else if (_hasDetectedSpeech) {
-                if (normalized < 0.18) {
-                  _silenceTicks++;
-                  // ~1.6 seconds of continuous silence after user spoke
-                  if (_silenceTicks >= 20 &&
-                      state.recordingDuration.inSeconds >= 1) {
-                    state = state.copyWith(isAutoSubmitting: true);
-                    stopRecordingAndSend();
-                  }
-                } else {
+              // Hands-free Voice Activity Detection (VAD)
+              if (state.isRecording && !state.isAutoSubmitting) {
+                if (normalized > 0.22) {
+                  _speechTicks++;
                   _silenceTicks = 0;
+                  if (_speechTicks >= 6) {
+                    _hasDetectedSpeech = true;
+                  }
+                } else if (_hasDetectedSpeech) {
+                  if (normalized < 0.18) {
+                    _silenceTicks++;
+                    // ~1.6 seconds of continuous silence after user spoke
+                    if (_silenceTicks >= 20 &&
+                        state.recordingDuration.inSeconds >= 1) {
+                      state = state.copyWith(isAutoSubmitting: true);
+                      stopRecordingAndSend();
+                    }
+                  } else {
+                    _silenceTicks = 0;
+                  }
                 }
               }
-            }
-          },
-          onError: (e) {
-            debugPrint('[PetAgentNotifier] Amplitude tracking notice: $e');
-          },
-          cancelOnError: true,
-        );
+            },
+            onError: (e) {
+              debugPrint('[PetAgentNotifier] Amplitude tracking notice: $e');
+            },
+            cancelOnError: true,
+          );
     } catch (e) {
       debugPrint('[PetAgentNotifier] Failed to start background recording: $e');
       unawaited(cancelVoiceRecording());
