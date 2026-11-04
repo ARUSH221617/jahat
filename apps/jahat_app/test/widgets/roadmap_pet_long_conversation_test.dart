@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -25,6 +26,7 @@ class MockApiService extends ApiService {
     int? historyLimit,
     String? systemPrompt,
     List<Map<String, dynamic>>? tools,
+    CancelToken? cancelToken,
   }) async* {
     sendStreamCallCount++;
     lastSentMessages = messages;
@@ -124,7 +126,7 @@ void main() {
         expect(find.textContaining('من جهت‌یار هستم'), findsWidgets);
         expect(find.byTooltip('مشاهده تاریخچه گفتگو'), findsOneWidget);
         // In collapsed voice area, close button functions as new-chat
-        expect(find.byTooltip('گفتگوی جدید'), findsOneWidget);
+        expect(find.byTooltip('بستن'), findsOneWidget);
 
         // 4. Test Expand: Tap the expand button to open the full conversation history
         await tester.tap(find.byTooltip('مشاهده تاریخچه گفتگو'));
@@ -148,7 +150,7 @@ void main() {
 
         // Returns to mini light pill
         expect(find.byTooltip('مشاهده تاریخچه گفتگو'), findsOneWidget);
-        expect(find.byTooltip('گفتگوی جدید'), findsOneWidget);
+        expect(find.byTooltip('بستن'), findsOneWidget);
 
         // 6. Test Turn 2 via Mini Light Pill mic button (or expand)
         // Expand again to test full conversation controls
@@ -213,26 +215,14 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
 
-        // 8. Test New Conversation in collapsed voice area: Close button acts as new-chat
-        await tester.tap(find.byTooltip('گفتگوی جدید'));
+        // 8. Test Close / Reset in collapsed voice area: Close button resets and hides the voice area
+        await tester.tap(find.byTooltip('بستن'));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 200));
 
-        // Conversation history is cleared and starts fresh recording with single mic icon
-        expect(find.byType(VoiceRecorderWidget), findsOneWidget);
-        expect(find.byTooltip('تکمیل ضبط'), findsOneWidget);
-
-        // 9. Cancel fresh recording via close button or MascotDock tap
-        if (find.byTooltip('انصراف').evaluate().isNotEmpty) {
-          await tester.tap(find.byTooltip('انصراف'));
-        } else {
-          await tester.tap(find.byType(MascotDock));
-        }
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 200));
-
-        // Closed back to idle
+        // Conversation history is cleared and voice area is hidden, leaving only idle MascotDock
         expect(find.byType(VoiceRecorderWidget), findsNothing);
+        expect(find.byType(MascotDock), findsOneWidget);
       },
     );
   });

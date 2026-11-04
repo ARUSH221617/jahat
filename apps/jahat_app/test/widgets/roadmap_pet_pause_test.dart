@@ -56,7 +56,7 @@ void main() {
         expect(capturedRef.read(wakeWordProvider).isPaused, isTrue);
 
         // Cancel voice recording via close button
-        await tester.tap(find.byIcon(Icons.close_rounded));
+        await tester.tap(find.byIcon(Icons.stop_rounded));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 200));
 

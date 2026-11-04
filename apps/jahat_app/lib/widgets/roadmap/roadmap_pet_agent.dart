@@ -497,18 +497,32 @@ class RoadmapPetAgentState extends ConsumerState<RoadmapPetAgent> {
                   onPressed: () => notifier.setExpanded(true),
                 ),
 
-                // Close button functioning as new-chat reset in collapsed pill
-                IconButton(
-                  icon: const Icon(Icons.close_rounded, size: 18),
-                  tooltip: 'گفتگوی جدید',
-                  color: isDark ? Colors.white70 : Colors.black54,
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(
-                    minWidth: 32,
-                    minHeight: 32,
+                // If AI is working to send response (streaming), show stop button (square) to cancel AI request;
+                // Otherwise show close button that resets conversation and completely hides the voice area.
+                if (isStreaming)
+                  IconButton(
+                    icon: const Icon(Icons.stop_rounded, size: 20),
+                    tooltip: 'توقف پاسخ',
+                    color: Theme.of(context).colorScheme.error,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(
+                      minWidth: 32,
+                      minHeight: 32,
+                    ),
+                    onPressed: notifier.stopAiRequest,
+                  )
+                else
+                  IconButton(
+                    icon: const Icon(Icons.close_rounded, size: 18),
+                    tooltip: 'بستن',
+                    color: isDark ? Colors.white70 : Colors.black54,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(
+                      minWidth: 32,
+                      minHeight: 32,
+                    ),
+                    onPressed: notifier.closeAndResetVoiceArea,
                   ),
-                  onPressed: isStreaming ? null : notifier.resetConversation,
-                ),
               ],
             ),
           ),
@@ -684,6 +698,16 @@ class RoadmapPetAgentState extends ConsumerState<RoadmapPetAgent> {
               ],
             ),
           ),
+          // Header action buttons
+          if (isStreaming)
+            IconButton(
+              icon: const Icon(Icons.stop_rounded, size: 20),
+              tooltip: 'توقف پاسخ',
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+              color: Theme.of(context).colorScheme.error,
+              onPressed: notifier.stopAiRequest,
+            ),
           // Single close button that functions as a collapse button
           IconButton(
             icon: const Icon(Icons.close_rounded, size: 20),

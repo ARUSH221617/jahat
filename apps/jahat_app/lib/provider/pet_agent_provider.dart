@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -145,6 +146,8 @@ class PetAgentNotifier extends AppNotifier<PetAgentState> {
   StreamSubscription<Amplitude>? _amplitudeSubscription;
   StreamSubscription<RecordState>? _recorderStateSubscription;
   Timer? _recordingTimer;
+  CancelToken? _aiCancelToken;
+  bool _isAiStopped = false;
 
   bool _hasDetectedSpeech = false;
   int _speechTicks = 0;
@@ -159,6 +162,8 @@ class PetAgentNotifier extends AppNotifier<PetAgentState> {
 
     ref.onDispose(() {
       _cleanupRecorderResources();
+      _aiCancelToken?.cancel('Provider disposed');
+      _aiCancelToken = null;
       _recorderStateSubscription?.cancel();
       _recorderStateSubscription = null;
       _audioRecorder?.dispose();
@@ -492,10 +497,48 @@ class PetAgentNotifier extends AppNotifier<PetAgentState> {
     } catch (_) {}
   }
 
-  /// Resets the conversation session, starting a fresh recording.
-  void resetConversation() {
+  /// Immediately stops an active AI streaming request.
+  void stopAiRequest() {
+    if (!state.isStreaming && _aiCancelToken == null) return;
+    unawaited(HapticFeedback.lightImpact());
+    _isAiStopped = true;
+    _aiCancelToken?.cancel('User stopped AI response');
+    _aiCancelToken = null;
+    stopTts();
+
+    // Mark current streaming assistant message as finished
+    final list = List<PetVoiceMessage>.from(state.messages);
+    final idx = list.indexWhere((m) => m.role == 'assistant' && m.isStreaming);
+    if (idx != -1) {
+      final currentText = list[idx].text;
+      list[idx] = list[idx].copyWith(
+        text: currentText.isNotEmpty ? currentText : 'پاسخ متوقف شد.',
+        isStreaming: false,
+      );
+    }
+
+    state = state.copyWith(
+      voiceBarState: VoiceBarState.conversation,
+      messages: list,
+      isTtsPlaying: false,
+      clearPlayingMessageId: true,
+    );
+
+    try {
+      ref.read(mascotControllerProvider.notifier).resetToIdle();
+    } catch (_) {}
+
+    try {
+      ref.read(wakeWordProvider.notifier).resumeListening();
+    } catch (_) {}
+  }
+
+  /// Resets the conversation session. If [startRecording] is true, starts a fresh recording.
+  /// Otherwise, resets state to idle and completely hides the voice area (returning to Hodhod idle).
+  void resetConversation({bool startRecording = false}) {
     unawaited(HapticFeedback.mediumImpact());
     stopTts();
+    stopAiRequest();
     _cleanupRecorderResources();
 
     state = state.copyWith(
@@ -504,20 +547,36 @@ class PetAgentNotifier extends AppNotifier<PetAgentState> {
       clearAttachedFilePath: true,
       clearAttachedFileName: true,
       isExpanded: false,
-      voiceBarState: VoiceBarState.recording,
+      voiceBarState:
+          startRecording ? VoiceBarState.recording : VoiceBarState.idle,
+      isRecording: startRecording,
+      clearRecordingPath: true,
     );
 
-    try {
-      ref
-          .read(mascotControllerProvider.notifier)
-          .react(
-            MascotState.happy,
-            speechText: 'گفتگوی جدید شروع شد! بگو، گوش می‌دم.',
-          );
-    } catch (_) {}
+    if (startRecording) {
+      try {
+        ref
+            .read(mascotControllerProvider.notifier)
+            .react(
+              MascotState.happy,
+              speechText: 'گفتگوی جدید شروع شد! بگو، گوش می‌دم.',
+            );
+      } catch (_) {}
 
-    startRecording();
+      this.startRecording();
+    } else {
+      try {
+        ref.read(mascotControllerProvider.notifier).resetToIdle();
+      } catch (_) {}
+
+      try {
+        ref.read(wakeWordProvider.notifier).resumeListening();
+      } catch (_) {}
+    }
   }
+
+  /// Resets the conversation session and closes/hides the voice area.
+  void closeAndResetVoiceArea() => resetConversation(startRecording: false);
 
   /// Sends a quick prompt chip (e.g. "یک مثال بزن").
   Future<void> sendQuickPrompt(String promptText) async {
@@ -602,6 +661,8 @@ class PetAgentNotifier extends AppNotifier<PetAgentState> {
     ''';
 
     String accumulatedText = '';
+    _isAiStopped = false;
+    _aiCancelToken = CancelToken();
 
     try {
       final apiService = ref.read(apiServiceProvider);
@@ -685,11 +746,13 @@ class PetAgentNotifier extends AppNotifier<PetAgentState> {
         sessionId: state.voiceSessionId,
         systemPrompt: systemPrompt,
         tools: tools,
+        cancelToken: _aiCancelToken,
       );
 
       bool receivedDelta = false;
 
       await for (final event in eventStream) {
+        if (_isAiStopped) break;
         switch (event.type) {
           case AgentEventType.chunk:
             final delta =
@@ -738,11 +801,14 @@ class PetAgentNotifier extends AppNotifier<PetAgentState> {
             }
             break;
           case AgentEventType.error:
+            if (_isAiStopped) break;
             throw Exception(event.data['error'] ?? 'خطا در برقراری ارتباط');
           default:
             break;
         }
       }
+
+      if (_isAiStopped) return;
 
       if (!receivedDelta && accumulatedText.trim().isEmpty) {
         throw Exception('پاسخی از هوش مصنوعی دریافت نشد');
@@ -810,6 +876,7 @@ class PetAgentNotifier extends AppNotifier<PetAgentState> {
         await speakText(accumulatedText.trim(), messageId: assistantMsgId);
       }
     } catch (e) {
+      if (_isAiStopped) return;
       final errorMsg = e.toString().replaceFirst('Exception: ', '');
       _updateAssistantMessage(
         assistantMsgId,
@@ -820,6 +887,8 @@ class PetAgentNotifier extends AppNotifier<PetAgentState> {
       try {
         ref.read(wakeWordProvider.notifier).resumeListening();
       } catch (_) {}
+    } finally {
+      _aiCancelToken = null;
     }
   }
 

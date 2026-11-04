@@ -1,4 +1,3 @@
-import 'dart:async' show unawaited;
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -42,11 +41,12 @@ class _SkillTreePageState extends ConsumerState<SkillTreePage> {
         widget.courseId ??
         (activeCourse != null && activeCourse.isNotEmpty
             ? activeCourse
-            : 'office-skills-course');
-    _fetchCourses();
+            : '');
+    _fetchCoursesAndSkillTree();
   }
 
-  Future<void> _fetchCourses() async {
+  Future<void> _fetchCoursesAndSkillTree() async {
+    setState(() => _isLoading = true);
     try {
       final apiService = ref.read(apiServiceProvider);
       final enrolled = await apiService.getEnrolledCourses();
@@ -74,19 +74,26 @@ class _SkillTreePageState extends ConsumerState<SkillTreePage> {
                 : parsed.first['id']!);
         setState(() {
           _availableCourses = parsed;
-          _isLoading = false;
           _currentCourseId = defaultId;
         });
-        ref.read(activeCourseIdProvider.notifier).setCourseId(_currentCourseId);
-        unawaited(
-          ref
-              .read(skillTreeProvider(_currentCourseId).notifier)
-              .fetchSkillTree(_currentCourseId),
-        );
-      } else {
-        setState(() => _isLoading = false);
+        ref.read(activeCourseIdProvider.notifier).setCourseId(defaultId);
+        await ref
+            .read(skillTreeProvider(defaultId).notifier)
+            .fetchSkillTree(defaultId);
+      } else if (_currentCourseId.isNotEmpty) {
+        await ref
+            .read(skillTreeProvider(_currentCourseId).notifier)
+            .fetchSkillTree(_currentCourseId);
       }
     } catch (_) {
+      if (_currentCourseId.isNotEmpty) {
+        try {
+          await ref
+              .read(skillTreeProvider(_currentCourseId).notifier)
+              .fetchSkillTree(_currentCourseId);
+        } catch (_) {}
+      }
+    } finally {
       if (mounted) setState(() => _isLoading = false);
     }
   }
@@ -99,17 +106,122 @@ class _SkillTreePageState extends ConsumerState<SkillTreePage> {
 
   @override
   Widget build(BuildContext context) {
-    ref.listen<String?>(activeCourseIdProvider, (previous, next) {
+    ref.listen<String?>(activeCourseIdProvider, (previous, next) async {
       if (next != null && next.isNotEmpty && next != _currentCourseId) {
         setState(() {
           _currentCourseId = next;
+          _isLoading = true;
         });
-        ref.read(skillTreeProvider(next).notifier).fetchSkillTree(next);
+        try {
+          await ref.read(skillTreeProvider(next).notifier).fetchSkillTree(next);
+        } finally {
+          if (mounted) setState(() => _isLoading = false);
+        }
       }
     });
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final topics = ref.watch(skillTreeProvider(_currentCourseId));
+    final topics = _currentCourseId.isNotEmpty
+        ? ref.watch(skillTreeProvider(_currentCourseId))
+        : const <SkillTreeTopic>[];
+
+    Widget bodyContent;
+    if (_isLoading && topics.isEmpty) {
+      bodyContent = const LoadingState.skillTree();
+    } else if (topics.isEmpty) {
+      bodyContent = Stack(
+        children: [
+          Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  Icons.account_tree_outlined,
+                  size: 48,
+                  color: JahatColors.mutedForeground,
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'درختی برای این دوره ثبت نشده است',
+                  style: TextStyle(
+                    fontFamily: 'IRANYekan',
+                    fontSize: 14,
+                    color: isDark ? Colors.white70 : Colors.black87,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (_availableCourses.isNotEmpty)
+            Positioned(
+              top: 10,
+              right: 12,
+              left: 12,
+              child: Row(
+                children: [
+                  Expanded(child: _buildCourseDropdown(isDark)),
+                  const SizedBox(width: 8),
+                  _buildZoomHintPill(isDark),
+                ],
+              ),
+            ),
+        ],
+      );
+    } else {
+      bodyContent = Stack(
+        children: [
+          InteractiveViewer(
+            transformationController: _transformController,
+            boundaryMargin: const EdgeInsets.all(200),
+            minScale: 0.6,
+            maxScale: 2.2,
+            child: SizedBox(
+              width: math.max(
+                400.0,
+                topics.fold<double>(
+                  0.0,
+                  (maxVal, n) => math.max(maxVal, n.x + 100),
+                ),
+              ),
+              height: math.max(
+                680.0,
+                topics.fold<double>(
+                  0.0,
+                  (maxVal, n) => math.max(maxVal, n.y + 120),
+                ),
+              ),
+              child: CustomPaint(
+                painter: _SkillTreeBranchesPainter(
+                  skills: topics,
+                  isDark: isDark,
+                ),
+                child: Stack(
+                  children: topics
+                      .map((node) => _buildSkillNode(node, isDark))
+                      .toList(),
+                ),
+              ),
+            ),
+          ),
+
+          // Floating Controls / Legend & Course Selector
+          Positioned(
+            top: 10,
+            right: 12,
+            left: 12,
+            child: Row(
+              children: [
+                if (_availableCourses.isNotEmpty) ...[
+                  Expanded(child: _buildCourseDropdown(isDark)),
+                  const SizedBox(width: 8),
+                ],
+                _buildZoomHintPill(isDark),
+              ],
+            ),
+          ),
+        ],
+      );
+    }
 
     return MoodScope(
       mood: JahatMood.world,
@@ -120,91 +232,7 @@ class _SkillTreePageState extends ConsumerState<SkillTreePage> {
           backgroundColor: isDark
               ? JahatColors.backgroundDark
               : JahatColors.background,
-          body: Column(
-            children: [
-              // Interactive Zoom & Pan Canvas Area
-              Expanded(
-                child: Stack(
-                  children: [
-                    if (_isLoading && topics.isEmpty)
-                      const LoadingState.skillTree()
-                    else if (topics.isEmpty)
-                      Center(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              Icons.account_tree_outlined,
-                              size: 48,
-                              color: JahatColors.mutedForeground,
-                            ),
-                            const SizedBox(height: 12),
-                            Text(
-                              'درختی برای این دوره ثبت نشده است',
-                              style: TextStyle(
-                                fontFamily: 'IRANYekan',
-                                fontSize: 14,
-                                color: isDark ? Colors.white70 : Colors.black87,
-                              ),
-                            ),
-                          ],
-                        ),
-                      )
-                    else
-                      InteractiveViewer(
-                        transformationController: _transformController,
-                        boundaryMargin: const EdgeInsets.all(200),
-                        minScale: 0.6,
-                        maxScale: 2.2,
-                        child: SizedBox(
-                          width: math.max(
-                            400.0,
-                            topics.fold<double>(
-                              0.0,
-                              (maxVal, n) => math.max(maxVal, n.x + 100),
-                            ),
-                          ),
-                          height: math.max(
-                            680.0,
-                            topics.fold<double>(
-                              0.0,
-                              (maxVal, n) => math.max(maxVal, n.y + 120),
-                            ),
-                          ),
-                          child: CustomPaint(
-                            painter: _SkillTreeBranchesPainter(
-                              skills: topics,
-                              isDark: isDark,
-                            ),
-                            child: Stack(
-                              children: topics
-                                  .map((node) => _buildSkillNode(node, isDark))
-                                  .toList(),
-                            ),
-                          ),
-                        ),
-                      ),
-
-                    // Floating Controls / Legend & Course Selector
-                    Positioned(
-                      top: 10,
-                      right: 12,
-                      left: 12,
-                      child: Row(
-                        children: [
-                          if (_availableCourses.isNotEmpty) ...[
-                            Expanded(child: _buildCourseDropdown(isDark)),
-                            const SizedBox(width: 8),
-                          ],
-                          _buildZoomHintPill(isDark),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
+          body: bodyContent,
         ),
       ),
     );
@@ -235,11 +263,20 @@ class _SkillTreePageState extends ConsumerState<SkillTreePage> {
         offset: const Offset(0, 42),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         color: isDark ? const Color(0xFF1E2D36) : Colors.white,
-        onSelected: (newId) {
+        onSelected: (newId) async {
           if (newId != _currentCourseId) {
-            setState(() => _currentCourseId = newId);
+            setState(() {
+              _currentCourseId = newId;
+              _isLoading = true;
+            });
             ref.read(activeCourseIdProvider.notifier).setCourseId(newId);
-            ref.read(skillTreeProvider(newId).notifier).fetchSkillTree(newId);
+            try {
+              await ref
+                  .read(skillTreeProvider(newId).notifier)
+                  .fetchSkillTree(newId);
+            } finally {
+              if (mounted) setState(() => _isLoading = false);
+            }
           }
         },
         itemBuilder: (context) {

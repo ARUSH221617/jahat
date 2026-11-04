@@ -1610,6 +1610,7 @@ class ApiService {
     int? historyLimit,
     String? systemPrompt,
     List<Map<String, dynamic>>? tools,
+    CancelToken? cancelToken,
   }) async* {
     final payload = <String, dynamic>{
       'stream': true,
@@ -1648,6 +1649,24 @@ class ApiService {
         rawResponse = await _dio.post(
           endpoints['aiConversation']!,
           data: payload,
+          cancelToken: cancelToken,
+          options: Options(
+            responseType: ResponseType.stream,
+            headers: {
+              'Accept': 'text/event-stream',
+              'Cache-Control': 'no-cache',
+            },
+          ),
+        );
+      } on DioException catch (dioErr) {
+        if (CancelToken.isCancel(dioErr)) {
+          return;
+        }
+        // Fallback to direct AI service if core API returned error or 404
+        rawResponse = await coreClient.aiDio.post(
+          ApiEndpoints.aiChatStream,
+          data: payload,
+          cancelToken: cancelToken,
           options: Options(
             responseType: ResponseType.stream,
             headers: {
@@ -1661,6 +1680,7 @@ class ApiService {
         rawResponse = await coreClient.aiDio.post(
           ApiEndpoints.aiChatStream,
           data: payload,
+          cancelToken: cancelToken,
           options: Options(
             responseType: ResponseType.stream,
             headers: {
@@ -1692,6 +1712,9 @@ class ApiService {
         }
       }
     } on DioException catch (e) {
+      if (CancelToken.isCancel(e)) {
+        return;
+      }
       yield AgentEvent(
         type: AgentEventType.error,
         data: {'error': 'Connection failed: ${e.message}'},

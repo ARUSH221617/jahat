@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -29,6 +30,7 @@ class MockApiService extends ApiService {
     int? historyLimit,
     String? systemPrompt,
     List<Map<String, dynamic>>? tools,
+    CancelToken? cancelToken,
   }) async* {
     sendStreamCallCount++;
     lastSentMessages = messages;

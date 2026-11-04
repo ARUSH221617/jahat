@@ -10,8 +10,7 @@ class GamificationNotifier extends AppNotifier<GamificationSummary> {
   DatabaseService? _dbService;
   DatabaseService get _db => _dbService ?? DatabaseService();
   GamificationApi? _gamificationApi;
-  List<SkillTreeTopic> _skillTreeTopics =
-      SkillTreeNotifier.defaultSkillTreeTopics;
+  List<SkillTreeTopic> _skillTreeTopics = const [];
 
   GamificationNotifier([
     this._apiService,
@@ -294,13 +293,18 @@ class SkillTreeNotifier extends AppNotifier<List<SkillTreeTopic>> {
   GamificationApi? _gamificationApi;
   DatabaseService? _dbService;
   final String courseId;
+  final List<SkillTreeTopic>? _initialTopics;
+  bool _isLoading = false;
 
   SkillTreeNotifier([
     this._gamificationNotifier,
     this._gamificationApi,
     this._dbService,
-    this.courseId = 'c_math_10',
-  ]);
+    this.courseId = '',
+    List<SkillTreeTopic>? initialTopics,
+  ]) : _initialTopics = initialTopics;
+
+  bool get isLoading => _isLoading;
 
   @override
   List<SkillTreeTopic> build() {
@@ -309,33 +313,49 @@ class SkillTreeNotifier extends AppNotifier<List<SkillTreeTopic>> {
       _gamificationNotifier ??= ref.watch(gamificationProvider.notifier);
       _gamificationApi ??= ref.watch(gamificationApiProvider);
     } catch (_) {}
-    fetchSkillTree(courseId);
-    return defaultSkillTreeTopics;
+    if (courseId.isNotEmpty) {
+      _isLoading = true;
+      fetchSkillTree(courseId);
+      return _initialTopics ?? const [];
+    }
+    return _initialTopics ?? defaultSkillTreeTopics;
   }
 
   Future<void> fetchSkillTree([String? cId]) async {
-    final targetCourseId = cId ?? courseId;
+    final targetCourseId = (cId != null && cId.isNotEmpty) ? cId : courseId;
+    if (targetCourseId.isEmpty) return;
+
+    _isLoading = true;
     final api = _gamificationApi;
     final db = _dbService ?? DatabaseService();
 
-    if (api != null) {
-      try {
-        final nodes = await api.getSkillTree(targetCourseId);
-        if (nodes.isNotEmpty) {
-          setTopics(nodes);
-          await db.gamificationDao.saveSkillTree(targetCourseId, nodes);
-          return;
-        }
-      } catch (_) {}
-    }
-
+    // 1. Try local cache first for fast offline loading
     try {
       final cached = await db.gamificationDao.getSkillTree(targetCourseId);
       if (cached != null && cached.isNotEmpty) {
         setTopics(cached);
-        return;
+        _isLoading = false;
       }
     } catch (_) {}
+
+    // 2. Fetch from remote API
+    if (api != null) {
+      try {
+        final nodes = await api.getSkillTree(targetCourseId);
+        _isLoading = false;
+        if (nodes.isNotEmpty) {
+          setTopics(nodes);
+          await db.gamificationDao.saveSkillTree(targetCourseId, nodes);
+        } else if (state.isEmpty) {
+          state = const [];
+        }
+        return;
+      } catch (_) {
+        _isLoading = false;
+      }
+    } else {
+      _isLoading = false;
+    }
   }
 
   Future<void> unlockNode(String nodeId) async {

@@ -312,7 +312,7 @@ class _VoiceRecorderWidgetState extends State<VoiceRecorderWidget> {
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
             icon: Icon(
-              Icons.close_rounded,
+              Icons.stop_rounded,
               size: 20,
               color: Theme.of(context).colorScheme.error,
             ),
