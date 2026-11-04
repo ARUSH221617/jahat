@@ -14,6 +14,8 @@ import 'package:jahat/models/resume_lesson_model.dart';
 import 'package:jahat/models/user_stats.dart';
 import 'package:jahat/provider/dashboard_provider.dart';
 import 'package:jahat/provider/gamification_provider.dart';
+import 'package:jahat/provider/learn_provider.dart';
+import 'package:jahat/provider/remedial_provider.dart';
 import 'package:jahat/provider/user_provider.dart';
 import 'package:jahat/services/avatar_service.dart';
 import 'package:jahat/utils/numeral_formatter.dart';
@@ -60,6 +62,7 @@ class _StudentProfilePageState extends ConsumerState<StudentProfilePage>
       if (mounted) {
         unawaited(ref.read(gamificationProvider.notifier).fetchProfile());
         unawaited(ref.read(dashboardProviderNotifier.notifier).refreshData());
+        unawaited(ref.read(learnProviderNotifier).refreshData());
       }
     });
   }
@@ -75,6 +78,7 @@ class _StudentProfilePageState extends ConsumerState<StudentProfilePage>
       ref.read(userProviderNotifier.notifier).refreshUserData(),
       ref.read(gamificationProvider.notifier).fetchProfile(),
       ref.read(dashboardProviderNotifier.notifier).refreshData(),
+      ref.read(learnProviderNotifier).refreshData(),
     ]);
   }
 
@@ -1402,90 +1406,17 @@ class _AchievementDef {
 // =============================================================================
 
 /// Displays upcoming events, lessons, and tests chronologically (what comes up and when).
-class _TimelineSection extends StatefulWidget {
+class _TimelineSection extends ConsumerStatefulWidget {
   final ResumeLessonModel? resumeLesson;
 
   const _TimelineSection({this.resumeLesson});
 
   @override
-  State<_TimelineSection> createState() => _TimelineSectionState();
+  ConsumerState<_TimelineSection> createState() => _TimelineSectionState();
 }
 
-class _TimelineSectionState extends State<_TimelineSection> {
+class _TimelineSectionState extends ConsumerState<_TimelineSection> {
   int _selectedFilterIndex = 0; // 0: امروز, 1: فردا, 2: روزهای آینده
-
-  static const List<_TimelineScheduleItem> _allSchedules = [
-    _TimelineScheduleItem(
-      time: '۰۸:۰۰ - ۰۹:۳۰',
-      title: 'ریاضیات دهم - الگو و دنباله',
-      teacher: 'آقای احمدی',
-      category: 'کلاس آنلاین',
-      color: Color(0xFF2D38C8),
-      icon: Icons.calculate_outlined,
-      dayOffset: 0,
-      isUpcoming: false,
-    ),
-    _TimelineScheduleItem(
-      time: '۱۰:۰۰ - ۱۱:۳۰',
-      title: 'فیزیک - اندازه‌گیری و چگالی',
-      teacher: 'خانم رضایی',
-      category: 'حل تمرین تعاملی',
-      color: Color(0xFFF59E0B),
-      icon: Icons.science_outlined,
-      dayOffset: 0,
-      isUpcoming: true,
-    ),
-    _TimelineScheduleItem(
-      time: '۱۲:۰۰ - ۱۳:۳۰',
-      title: 'شیمی - ساختار اتم و جدول دوره‌ای',
-      teacher: 'آقای کریمی',
-      category: 'ویدیوی آموزشی',
-      color: Color(0xFFC53637),
-      icon: Icons.biotech_outlined,
-      dayOffset: 0,
-      isUpcoming: false,
-    ),
-    _TimelineScheduleItem(
-      time: '۰۹:۰۰ - ۱۰:۳۰',
-      title: 'زیست‌شناسی - سلول و بافت',
-      teacher: 'خانم موسوی',
-      category: 'کلاس آنلاین',
-      color: Color(0xFF10B981),
-      icon: Icons.eco_outlined,
-      dayOffset: 1,
-      isUpcoming: false,
-    ),
-    _TimelineScheduleItem(
-      time: '۱۱:۰۰ - ۱۲:۰۰',
-      title: 'آزمون مرحله‌ای ریاضی',
-      teacher: 'جهت‌یار هوشمند',
-      category: 'کوئیز آنلاین',
-      color: Color(0xFF8B5CF6),
-      icon: Icons.quiz_outlined,
-      dayOffset: 1,
-      isUpcoming: true,
-    ),
-    _TimelineScheduleItem(
-      time: '۱۰:۰۰ - ۱۱:۳۰',
-      title: 'هندسه تحلیلی و جبر خطی',
-      teacher: 'آقای احمدی',
-      category: 'مرور هفتگی',
-      color: Color(0xFF06B6D4),
-      icon: Icons.architecture_rounded,
-      dayOffset: 2,
-      isUpcoming: false,
-    ),
-    _TimelineScheduleItem(
-      time: '۱۴:۰۰ - ۱۵:۳۰',
-      title: 'آزمون شبیه‌ساز کنکور',
-      teacher: 'سامانه ارزیابی جهت',
-      category: 'آزمون جامع',
-      color: Color(0xFFEC4899),
-      icon: Icons.emoji_events_outlined,
-      dayOffset: 2,
-      isUpcoming: true,
-    ),
-  ];
 
   @override
   Widget build(BuildContext context) {
@@ -1493,27 +1424,193 @@ class _TimelineSectionState extends State<_TimelineSection> {
     final textTheme = Theme.of(context).textTheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    final liveLesson = widget.resumeLesson;
-    final List<_TimelineScheduleItem> allItems = [
-      if (liveLesson != null && liveLesson.hasActiveLesson)
-        _TimelineScheduleItem(
-          time: 'آموزش بعدی',
-          title: liveLesson.courseTitle.isNotEmpty
-              ? '${liveLesson.courseTitle}: ${liveLesson.title}'
-              : liveLesson.title,
-          teacher: liveLesson.chapterTitle.isNotEmpty
-              ? liveLesson.chapterTitle
-              : 'مسیر یادگیری فعال',
-          category: liveLesson.badgeText.isNotEmpty
-              ? liveLesson.badgeText
-              : 'درس تعاملی',
-          color: colorScheme.primary,
-          icon: Icons.play_circle_filled_rounded,
-          dayOffset: 0,
-          isUpcoming: true,
-        ),
-      ..._allSchedules,
-    ];
+    final List<_TimelineScheduleItem> allItems = [];
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+
+      // 1. Next Active Study Lesson (Today)
+      final liveLesson = widget.resumeLesson;
+      if (liveLesson != null && liveLesson.hasActiveLesson) {
+        final lessonTitle = liveLesson.courseTitle.isNotEmpty
+            ? '${liveLesson.courseTitle}: ${liveLesson.title}'
+            : liveLesson.title;
+        final chapterSubtitle = liveLesson.chapterTitle.isNotEmpty
+            ? liveLesson.chapterTitle
+            : 'مسیر یادگیری فعال';
+        final badge = liveLesson.badgeText.isNotEmpty
+            ? liveLesson.badgeText
+            : 'درس تعاملی';
+
+        allItems.add(
+          _TimelineScheduleItem(
+            time: 'آموزش بعدی',
+            title: lessonTitle,
+            teacher: chapterSubtitle,
+            category: badge,
+            color: colorScheme.primary,
+            icon: Icons.play_circle_filled_rounded,
+            dayOffset: 0,
+            isUpcoming: true,
+            onTap: liveLesson.courseId.isNotEmpty && liveLesson.lessonId.isNotEmpty
+                ? () => context.push(
+                      '/courses/${liveLesson.courseId}/lessons/${liveLesson.lessonId}',
+                    )
+                : null,
+          ),
+        );
+      }
+
+      // 2. Real Upcoming Exams
+      try {
+        final learnState = ref.watch(learnProviderNotifier);
+        final upcomingExams = learnState.overview?.upcomingExams ?? const [];
+        for (final exam in upcomingExams) {
+          if (exam.title.trim().isEmpty) continue;
+          int dayOffset = -1;
+          String timeStr = 'آزمون آنلاین';
+
+          if (exam.startTime.isNotEmpty) {
+            final parsed = DateTime.tryParse(exam.startTime)?.toLocal();
+            if (parsed != null) {
+              final examDay = DateTime(parsed.year, parsed.month, parsed.day);
+              final diff = examDay.difference(today).inDays;
+              if (diff == 0) {
+                dayOffset = 0;
+              } else if (diff == 1) {
+                dayOffset = 1;
+              } else if (diff > 1) {
+                dayOffset = 2;
+              }
+              final h = NumeralFormatter.toPersianDigits(
+                parsed.hour.toString().padLeft(2, '0'),
+              );
+              final m = NumeralFormatter.toPersianDigits(
+                parsed.minute.toString().padLeft(2, '0'),
+              );
+              timeStr = '$h:$m';
+            }
+          } else {
+            // Unscheduled upcoming exam placed in upcoming days
+            dayOffset = 2;
+          }
+
+          if (dayOffset >= 0) {
+            allItems.add(
+              _TimelineScheduleItem(
+                time: timeStr,
+                title: exam.title,
+                teacher: 'سامانه ارزیابی جهت',
+                category: exam.durationMinutes > 0
+                    ? 'آزمون (${NumeralFormatter.format(exam.durationMinutes)} دقیقه)'
+                    : 'آزمون آنلاین',
+                color: const Color(0xFF8B5CF6),
+                icon: Icons.quiz_outlined,
+                dayOffset: dayOffset,
+                isUpcoming: true,
+                onTap: exam.courseId != null
+                    ? () => context.push('/exams?courseId=${exam.courseId}')
+                    : () => context.push('/exams'),
+              ),
+            );
+          }
+        }
+
+        // Fallback to active exams list if overview.upcomingExams is empty
+        if (upcomingExams.isEmpty && learnState.exams.isNotEmpty) {
+          for (final exam in learnState.exams) {
+            if (exam.title.trim().isEmpty) continue;
+            int dayOffset = -1;
+            String timeStr = 'آزمون آنلاین';
+
+            if (exam.startTime.isNotEmpty) {
+              final parsed = DateTime.tryParse(exam.startTime)?.toLocal();
+              if (parsed != null) {
+                final examDay = DateTime(parsed.year, parsed.month, parsed.day);
+                final diff = examDay.difference(today).inDays;
+                if (diff == 0) {
+                  dayOffset = 0;
+                } else if (diff == 1) {
+                  dayOffset = 1;
+                } else if (diff > 1) {
+                  dayOffset = 2;
+                }
+                final h = NumeralFormatter.toPersianDigits(
+                  parsed.hour.toString().padLeft(2, '0'),
+                );
+                final m = NumeralFormatter.toPersianDigits(
+                  parsed.minute.toString().padLeft(2, '0'),
+                );
+                timeStr = '$h:$m';
+              }
+            } else {
+              dayOffset = 2;
+            }
+
+            if (dayOffset >= 0) {
+              allItems.add(
+                _TimelineScheduleItem(
+                  time: timeStr,
+                  title: exam.title,
+                  teacher: 'سامانه ارزیابی جهت',
+                  category: exam.durationMinutes > 0
+                      ? 'آزمون (${NumeralFormatter.format(exam.durationMinutes)} دقیقه)'
+                      : 'آزمون آنلاین',
+                  color: const Color(0xFF8B5CF6),
+                  icon: Icons.quiz_outlined,
+                  dayOffset: dayOffset,
+                  isUpcoming: true,
+                  onTap: () => context.push('/exams'),
+                ),
+              );
+            }
+          }
+        }
+      } catch (_) {
+        // Safe catch if learnProvider is not ready
+      }
+
+      // 3. Real Scheduled Remedial Interventions
+      try {
+        final remedialState = ref.watch(remedialProvider);
+        final actions = remedialState.report?.actions ?? const [];
+        for (final action in actions) {
+          if (action.scheduledAt == null || action.isCompleted) continue;
+          final sched = action.scheduledAt!.toLocal();
+          final schedDay = DateTime(sched.year, sched.month, sched.day);
+          final diff = schedDay.difference(today).inDays;
+          int dayOffset = -1;
+          if (diff == 0) {
+            dayOffset = 0;
+          } else if (diff == 1) {
+            dayOffset = 1;
+          } else if (diff > 1) {
+            dayOffset = 2;
+          }
+          if (dayOffset >= 0) {
+            final h = NumeralFormatter.toPersianDigits(
+              sched.hour.toString().padLeft(2, '0'),
+            );
+            final m = NumeralFormatter.toPersianDigits(
+              sched.minute.toString().padLeft(2, '0'),
+            );
+            allItems.add(
+              _TimelineScheduleItem(
+                time: '$h:$m',
+                title: action.title,
+                teacher: 'جهت‌یار هوشمند',
+                category: 'مرور و تمرین هدفمند',
+                color: const Color(0xFFF59E0B),
+                icon: Icons.psychology_outlined,
+                dayOffset: dayOffset,
+                isUpcoming: true,
+                onTap: () => context.push('/remedial'),
+              ),
+            );
+          }
+        }
+      } catch (_) {
+        // Safe catch if remedialProvider is not ready
+      }
 
     final filteredItems = allItems
         .where((item) => item.dayOffset == _selectedFilterIndex)
@@ -1567,7 +1664,7 @@ class _TimelineSectionState extends State<_TimelineSection> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'رویدادها و کلاس‌های پیش‌رو به ترتیب زمان',
+                      'رویدادها و برنامه‌های پیش‌رو به ترتیب زمان',
                       style: textTheme.labelSmall!.copyWith(
                         color: colorScheme.onSurfaceVariant,
                         fontFamily: 'IRANSans',
@@ -1689,152 +1786,166 @@ class _TimelineSectionState extends State<_TimelineSection> {
               ),
             ),
           ),
-          child: Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: item.color.withAlpha(isDark ? 28 : 14),
+          child: Material(
+            color: Colors.transparent,
+            borderRadius: BorderRadius.circular(AppDimensions.radiusLg),
+            child: InkWell(
+              onTap: item.onTap,
               borderRadius: BorderRadius.circular(AppDimensions.radiusLg),
-              border: Border.all(
-                color: item.color.withAlpha(isDark ? 70 : 40),
-                width: 1.2,
-              ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Time & Category Badges
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              child: Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: item.color.withAlpha(isDark ? 28 : 14),
+                  borderRadius: BorderRadius.circular(AppDimensions.radiusLg),
+                  border: Border.all(
+                    color: item.color.withAlpha(isDark ? 70 : 40),
+                    width: 1.2,
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: item.color.withAlpha(isDark ? 40 : 25),
-                        borderRadius: BorderRadius.circular(
-                          AppDimensions.radiusPill,
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.schedule_rounded,
-                            size: 13,
-                            color: item.color,
+                    // Time & Category Badges
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
                           ),
-                          const SizedBox(width: 4),
-                          Text(
-                            item.time,
-                            style: TextStyle(
-                              fontFamily: 'IRANYekan',
-                              fontSize: 11,
+                          decoration: BoxDecoration(
+                            color: item.color.withAlpha(isDark ? 40 : 25),
+                            borderRadius: BorderRadius.circular(
+                              AppDimensions.radiusPill,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.schedule_rounded,
+                                size: 13,
+                                color: item.color,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                item.time,
+                                style: TextStyle(
+                                  fontFamily: 'IRANYekan',
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                  color: item.color,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2.5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: colorScheme.surfaceContainerHighest.withAlpha(
+                              isDark ? 80 : 160,
+                            ),
+                            borderRadius: BorderRadius.circular(
+                              AppDimensions.radiusPill,
+                            ),
+                          ),
+                          child: Text(
+                            item.category,
+                            style: textTheme.labelSmall!.copyWith(
+                              fontFamily: 'IRANSans',
+                              fontSize: 10,
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+
+                    // Title and Subject Icon
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(
+                            color: item.color.withAlpha(isDark ? 40 : 25),
+                            borderRadius: BorderRadius.circular(
+                              AppDimensions.radiusMd,
+                            ),
+                          ),
+                          child: Icon(item.icon, color: item.color, size: 18),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            item.title,
+                            style: textTheme.bodyMedium!.copyWith(
                               fontWeight: FontWeight.bold,
-                              color: item.color,
+                              fontFamily: 'IRANSans',
+                              color: colorScheme.onSurface,
+                            ),
+                          ),
+                        ),
+                        if (item.onTap != null)
+                          Icon(
+                            Icons.arrow_forward_ios_rounded,
+                            size: 13,
+                            color: item.color.withAlpha(isDark ? 180 : 140),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+
+                    // Teacher / Instructor Name
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.person_outline_rounded,
+                          size: 14,
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: 5),
+                        Text(
+                          item.teacher,
+                          style: textTheme.labelSmall!.copyWith(
+                            fontFamily: 'IRANSans',
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                        if (item.isUpcoming) ...[
+                          const Spacer(),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: JahatWorldColors.streak.withAlpha(
+                                isDark ? 35 : 20,
+                              ),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: const Text(
+                              'به‌زودی',
+                              style: TextStyle(
+                                fontFamily: 'IRANSans',
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.bold,
+                                color: JahatWorldColors.streak,
+                              ),
                             ),
                           ),
                         ],
-                      ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 2.5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: colorScheme.surfaceContainerHighest.withAlpha(
-                          isDark ? 80 : 160,
-                        ),
-                        borderRadius: BorderRadius.circular(
-                          AppDimensions.radiusPill,
-                        ),
-                      ),
-                      child: Text(
-                        item.category,
-                        style: textTheme.labelSmall!.copyWith(
-                          fontFamily: 'IRANSans',
-                          fontSize: 10,
-                          color: colorScheme.onSurfaceVariant,
-                        ),
-                      ),
+                      ],
                     ),
                   ],
                 ),
-                const SizedBox(height: 10),
-
-                // Title and Subject Icon
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(6),
-                      decoration: BoxDecoration(
-                        color: item.color.withAlpha(isDark ? 40 : 25),
-                        borderRadius: BorderRadius.circular(
-                          AppDimensions.radiusMd,
-                        ),
-                      ),
-                      child: Icon(item.icon, color: item.color, size: 18),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        item.title,
-                        style: textTheme.bodyMedium!.copyWith(
-                          fontWeight: FontWeight.bold,
-                          fontFamily: 'IRANSans',
-                          color: colorScheme.onSurface,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-
-                // Teacher / Instructor Name
-                Row(
-                  children: [
-                    Icon(
-                      Icons.person_outline_rounded,
-                      size: 14,
-                      color: colorScheme.onSurfaceVariant,
-                    ),
-                    const SizedBox(width: 5),
-                    Text(
-                      item.teacher,
-                      style: textTheme.labelSmall!.copyWith(
-                        fontFamily: 'IRANSans',
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                    if (item.isUpcoming) ...[
-                      const Spacer(),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: JahatWorldColors.streak.withAlpha(
-                            isDark ? 35 : 20,
-                          ),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: const Text(
-                          'به‌زودی',
-                          style: TextStyle(
-                            fontFamily: 'IRANSans',
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.bold,
-                            color: JahatWorldColors.streak,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ],
+              ),
             ),
           ),
         ),
@@ -1874,6 +1985,7 @@ class _TimelineScheduleItem {
   final IconData icon;
   final int dayOffset;
   final bool isUpcoming;
+  final VoidCallback? onTap;
 
   const _TimelineScheduleItem({
     required this.time,
@@ -1884,5 +1996,6 @@ class _TimelineScheduleItem {
     required this.icon,
     this.dayOffset = 0,
     this.isUpcoming = false,
+    this.onTap,
   });
 }

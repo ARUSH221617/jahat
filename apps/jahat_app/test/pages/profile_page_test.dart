@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:jahat/models/gamification/gamification_model.dart';
 import 'package:jahat/models/user.dart';
+import 'package:jahat/models/resume_lesson_model.dart';
 import 'package:jahat/models/user_stats.dart';
 import 'package:jahat/pages/student/profile.dart';
 import 'package:jahat/provider/dashboard_provider.dart';
@@ -42,12 +43,13 @@ class _MockGamificationNotifier extends GamificationNotifier {
 
 class _MockDashboardNotifier extends DashboardProvider {
   final UserStats? stats;
+  final ResumeLessonModel? resumeLesson;
 
-  _MockDashboardNotifier({this.stats});
+  _MockDashboardNotifier({this.stats, this.resumeLesson});
 
   @override
   DashboardState build() {
-    return DashboardState(stats: stats);
+    return DashboardState(stats: stats, resumeLesson: resumeLesson);
   }
 
   @override
@@ -291,16 +293,71 @@ void main() {
         expect(find.text('فردا'), findsOneWidget);
         expect(find.text('روزهای آینده'), findsOneWidget);
 
-        // Verify today schedule events ("what comes up and when")
-        expect(find.text('ریاضیات دهم - الگو و دنباله'), findsOneWidget);
-        expect(find.text('۰۸:۰۰ - ۰۹:۳۰'), findsOneWidget);
+        // When no active events exist, empty state is displayed (Zero-Mock Policy)
+        expect(find.text('برنامه‌ای برای این روز ثبت نشده است'), findsOneWidget);
 
         // Switch to tomorrow tab
         await tester.tap(find.text('فردا'));
         await tester.pumpAndSettle();
 
-        expect(find.text('زیست‌شناسی - سلول و بافت'), findsOneWidget);
-        expect(find.text('۰۹:۰۰ - ۱۰:۳۰'), findsOneWidget);
+        expect(find.text('برنامه‌ای برای این روز ثبت نشده است'), findsOneWidget);
+
+        // Verify mock items are NEVER shown
+        expect(find.text('ریاضیات دهم - الگو و دنباله'), findsNothing);
+        expect(find.text('زیست‌شناسی - سلول و بافت'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      '6. Timeline Section renders real active resume lesson for today',
+      (tester) async {
+        tester.view.physicalSize = const Size(1080, 2200);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        final router = createTestRouter();
+        const testResume = ResumeLessonModel(
+          hasActiveLesson: true,
+          courseId: 'course_123',
+          lessonId: 'lesson_456',
+          title: 'آشنایی با متغیرها',
+          courseTitle: 'پایتون مقدماتی',
+          chapterTitle: 'فصل اول',
+          badgeText: 'درس فعال',
+          progressPercent: 45.0,
+        );
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              userProviderNotifier.overrideWith(
+                () => _MockUserNotifier(initialUser: testUser),
+              ),
+              gamificationProvider.overrideWith(
+                () => _MockGamificationNotifier(testGamification),
+              ),
+              dashboardProviderNotifier.overrideWith(
+                () => _MockDashboardNotifier(
+                  stats: testUserStats,
+                  resumeLesson: testResume,
+                ),
+              ),
+            ],
+            child: MaterialApp.router(routerConfig: router),
+          ),
+        );
+
+        await tester.pumpAndSettle();
+
+        // Verify real resume lesson is rendered in today tab
+        expect(find.text('پایتون مقدماتی: آشنایی با متغیرها'), findsOneWidget);
+        expect(find.text('آموزش بعدی'), findsOneWidget);
+        expect(find.text('فصل اول'), findsOneWidget);
+        expect(find.text('به‌زودی'), findsOneWidget);
+
+        // Verify mock high school items are NOT rendered
+        expect(find.text('ریاضیات دهم - الگو و دنباله'), findsNothing);
+        expect(find.text('فیزیک - اندازه‌گیری و چگالی'), findsNothing);
       },
     );
   });
