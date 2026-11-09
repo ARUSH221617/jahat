@@ -47,6 +47,7 @@ class RoadmapNode {
   final String id;
   final String roadmapId;
   final String? chapterId;
+  final String? chapterBiome;
   final String? lessonId;
   final String? examId;
   final String title;
@@ -67,6 +68,7 @@ class RoadmapNode {
     required this.id,
     required this.roadmapId,
     this.chapterId,
+    this.chapterBiome,
     this.lessonId,
     this.examId,
     required this.title,
@@ -89,6 +91,8 @@ class RoadmapNode {
       id: json['id']?.toString() ?? '',
       roadmapId: json['roadmapId']?.toString() ?? '',
       chapterId: json['chapterId']?.toString(),
+      chapterBiome: json['chapterBiome']?.toString() ??
+          (json['chapter'] is Map ? json['chapter']['biome']?.toString() : null),
       lessonId: json['lessonId']?.toString(),
       examId: json['examId']?.toString(),
       title: json['title']?.toString() ?? '',
@@ -126,6 +130,7 @@ class RoadmapNode {
       'id': id,
       'roadmapId': roadmapId,
       if (chapterId != null) 'chapterId': chapterId,
+      if (chapterBiome != null) 'chapterBiome': chapterBiome,
       if (lessonId != null) 'lessonId': lessonId,
       if (examId != null) 'examId': examId,
       'title': title,
@@ -148,6 +153,7 @@ class RoadmapNode {
     String? id,
     String? roadmapId,
     String? chapterId,
+    String? chapterBiome,
     String? lessonId,
     String? examId,
     String? title,
@@ -168,6 +174,7 @@ class RoadmapNode {
       id: id ?? this.id,
       roadmapId: roadmapId ?? this.roadmapId,
       chapterId: chapterId ?? this.chapterId,
+      chapterBiome: chapterBiome ?? this.chapterBiome,
       lessonId: lessonId ?? this.lessonId,
       examId: examId ?? this.examId,
       title: title ?? this.title,

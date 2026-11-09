@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="GradleMigrationSettings" migrationVersion="1" />
+  <component name="GradleSettings">
+    <option name="linkedExternalProjectsSettings">
+      <GradleProjectSettings>
+        <compositeConfiguration>
+          <compositeBuild compositeDefinitionSource="SCRIPT">
+            <builds>
+              <build path="$USER_HOME$/develop/flutter/packages/flutter_tools/gradle" name="gradle">
+                <projects>
+                  <project path="$USER_HOME$/develop/flutter/packages/flutter_tools/gradle" />
+                </projects>
+              </build>
+            </builds>
+          </compositeBuild>
+        </compositeConfiguration>
+        <option name="testRunner" value="CHOOSE_PER_TEST" />
+        <option name="externalProjectPath" value="$PROJECT_DIR$/apps/jahat_app/android" />
+        <option name="modules">
+          <set>
+            <option value="$USER_HOME$/develop/flutter/packages/flutter_tools/gradle" />
+            <option value="$PROJECT_DIR$/../.pub-cache/hosted/pub.flutter-io.cn/android_file_picker-2.1.1/android" />
+            <option value="$PROJECT_DIR$/../.pub-cache/hosted/pub.flutter-io.cn/app_links-7.2.2/android" />
+            <option value="$PROJECT_DIR$/../.pub-cache/hosted/pub.flutter-io.cn/device_info_plus-13.3.0/android" />
+            <option value="$PROJECT_DIR$/../.pub-cache/hosted/pub.flutter-io.cn/flutter_foreground_task-11.0.3/android" />
+            <option value="$PROJECT_DIR$/../.pub-cache/hosted/pub.flutter-io.cn/flutter_local_notifications-19.5.0/android" />
+            <option value="$PROJECT_DIR$/../.pub-cache/hosted/pub.flutter-io.cn/flutter_plugin_android_lifecycle-2.0.35/android" />
+            <option value="$PROJECT_DIR$/../.pub-cache/hosted/pub.flutter-io.cn/flutter_secure_storage-10.3.4/android" />
+            <option value="$PROJECT_DIR$/../.pub-cache/hosted/pub.flutter-io.cn/flutter_soloud-5.2.1/android" />
+            <option value="$PROJECT_DIR$/../.pub-cache/hosted/pub.flutter-io.cn/flutter_wake_word-0.0.53/android" />
+            <option value="$PROJECT_DIR$/../.pub-cache/hosted/pub.flutter-io.cn/fluttertoast-10.0.2/android" />
+            <option value="$PROJECT_DIR$/../.pub-cache/hosted/pub.flutter-io.cn/image_picker_android-0.8.13+25/android" />
+            <option value="$PROJECT_DIR$/../.pub-cache/hosted/pub.flutter-io.cn/jni-1.1.0/android" />
+            <option value="$PROJECT_DIR$/../.pub-cache/hosted/pub.flutter-io.cn/jni_flutter-1.0.4+1/android" />
+            <option value="$PROJECT_DIR$/../.pub-cache/hosted/pub.flutter-io.cn/package_info_plus-10.2.2/android" />
+            <option value="$PROJECT_DIR$/../.pub-cache/hosted/pub.flutter-io.cn/permission_handler_android-13.0.1/android" />
+            <option value="$PROJECT_DIR$/../.pub-cache/hosted/pub.flutter-io.cn/record_android-2.2.0/android" />
+            <option value="$PROJECT_DIR$/../.pub-cache/hosted/pub.flutter-io.cn/rive_native-0.1.11/android" />
+            <option value="$PROJECT_DIR$/../.pub-cache/hosted/pub.flutter-io.cn/shared_preferences_android-2.5.1/android" />
+            <option value="$PROJECT_DIR$/../.pub-cache/hosted/pub.flutter-io.cn/speech_to_text-7.5.0/android" />
+            <option value="$PROJECT_DIR$/../.pub-cache/hosted/pub.flutter-io.cn/sqflite_android-2.4.4+1/android" />
+            <option value="$PROJECT_DIR$/../.pub-cache/hosted/pub.flutter-io.cn/u-3.2.0/android" />
+            <option value="$PROJECT_DIR$/../.pub-cache/hosted/pub.flutter-io.cn/url_launcher_android-6.3.33/android" />
+            <option value="$PROJECT_DIR$/../.pub-cache/hosted/pub.flutter-io.cn/video_player_android-2.12.2/android" />
+            <option value="$PROJECT_DIR$/../.pub-cache/hosted/pub.flutter-io.cn/webview_all_android-1.4.4/android" />
+            <option value="$PROJECT_DIR$/apps/jahat_app/android" />
+            <option value="$PROJECT_DIR$/apps/jahat_app/android/app" />
+          </set>
+        </option>
+      </GradleProjectSettings>
+    </option>
+  </component>
+</project>

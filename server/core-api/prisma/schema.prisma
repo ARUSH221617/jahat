@@ -469,6 +469,7 @@ model CourseChapter {
   title       String
   description String?
   order       Int            @default(0)
+  biome       String?        @default("valley")
   courseId    String
   course      Course         @relation(fields: [courseId], references: [id], onDelete: Cascade)
   lessons     CourseLesson[]

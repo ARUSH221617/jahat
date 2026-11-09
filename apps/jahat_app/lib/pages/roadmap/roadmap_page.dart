@@ -206,13 +206,35 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
     RoadmapDetail roadmap,
     double nodeSpacing,
   ) {
-    setState(() {
-      _selectedChapterId = chapterId;
-      _activeBiomeIndex = chapterIndex.clamp(0, Biome.values.length - 1);
-    });
-
     final nodes = roadmap.nodes;
     int targetNodeIndex = nodes.indexWhere((n) => n.chapterId == chapterId);
+    if (targetNodeIndex == -1) {
+      targetNodeIndex = (chapterIndex * 2).clamp(0, nodes.length - 1);
+    }
+
+    int resolvedBiomeIndex = chapterIndex.clamp(0, Biome.values.length - 1);
+    if (targetNodeIndex >= 0 && targetNodeIndex < nodes.length) {
+      final node = nodes[targetNodeIndex];
+      if (node.chapterBiome != null && node.chapterBiome!.isNotEmpty) {
+        final bIndex = Biome.values.indexWhere(
+          (b) => b.name.toLowerCase() == node.chapterBiome!.toLowerCase(),
+        );
+        if (bIndex != -1) {
+          resolvedBiomeIndex = bIndex;
+        }
+      }
+    }
+
+    if (_activeBiomeIndex != resolvedBiomeIndex) {
+      _previousBiomeIndex = _activeBiomeIndex;
+      _activeBiomeIndex = resolvedBiomeIndex;
+      _biomeTransitionController.forward(from: 0.0);
+    }
+
+    setState(() {
+      _selectedChapterId = chapterId;
+      _activeBiomeIndex = resolvedBiomeIndex;
+    });
     if (targetNodeIndex == -1) {
       targetNodeIndex = (chapterIndex * 2).clamp(0, nodes.length - 1);
     }
@@ -267,6 +289,19 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
               s == NodeProgressStatus.inProgress;
         });
         if (idx != -1) targetIndex = idx;
+      }
+
+      if (targetIndex >= 0 && targetIndex < nodes.length) {
+        final activeNode = nodes[targetIndex];
+        if (activeNode.chapterBiome != null && activeNode.chapterBiome!.isNotEmpty) {
+          final bIndex = Biome.values.indexWhere(
+            (b) => b.name.toLowerCase() == activeNode.chapterBiome!.toLowerCase(),
+          );
+          if (bIndex != -1 && bIndex != _activeBiomeIndex) {
+            _activeBiomeIndex = bIndex;
+            _biomeTransitionController.forward(from: 0.0);
+          }
+        }
       }
 
       final resolvedViewport =

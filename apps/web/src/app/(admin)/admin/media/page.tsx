@@ -291,7 +291,16 @@ export default function MediaManagerPage() {
       }
       const data = await res.json();
 
-      setBlobs(data.blobs || []);
+      const rawBlobs: BlobItem[] = data.blobs || [];
+      const seen = new Set<string>();
+      const uniqueBlobs = rawBlobs.filter((b) => {
+        const id = b.url || b.pathname;
+        if (!id || seen.has(id)) return false;
+        seen.add(id);
+        return true;
+      });
+
+      setBlobs(uniqueBlobs);
       setHasMore(data.hasMore || false);
 
       if (data.stats) {
@@ -698,8 +707,15 @@ export default function MediaManagerPage() {
 
   // Filter and Sort Blobs
   const filteredAndSortedBlobs = useMemo(() => {
+    const seen = new Set<string>();
     return blobs
       .filter((blob) => {
+        const id = blob.url || blob.pathname;
+        if (id) {
+          if (seen.has(id)) return false;
+          seen.add(id);
+        }
+
         // Search Filter
         const searchLower = search.toLowerCase();
         const matchesName = blob.pathname.toLowerCase().includes(searchLower);
@@ -1161,7 +1177,7 @@ export default function MediaManagerPage() {
       ) : viewMode === "grid" ? (
         /* GRID VIEW */
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
-          {filteredAndSortedBlobs.map((blob) => {
+          {filteredAndSortedBlobs.map((blob, idx) => {
             const isSelected = selectedUrls.includes(blob.url);
             const isHlsVideo = blob.isHls;
             const posterUrl =
@@ -1169,7 +1185,7 @@ export default function MediaManagerPage() {
 
             return (
               <div
-                key={blob.url}
+                key={blob.url || blob.pathname || `blob-${idx}`}
                 className={`overflow-hidden flex flex-col group relative rounded-[24px] transition-all duration-200 border bg-card hover:shadow-md hover:border-[#0381fe]/60 ${isSelected
                   ? "ring-2 ring-[#0381fe] border-[#0381fe] bg-[#0381fe]/5"
                   : "border-border/70"
@@ -1425,13 +1441,13 @@ export default function MediaManagerPage() {
               </TableRow>
             </TableHeader>
             <TableBody className="divide-y divide-border/30">
-              {filteredAndSortedBlobs.map((blob) => {
+              {filteredAndSortedBlobs.map((blob, idx) => {
                 const isSelected = selectedUrls.includes(blob.url);
                 const isHlsVideo = blob.isHls;
 
                 return (
                   <TableRow
-                    key={blob.url}
+                    key={blob.url || blob.pathname || `blob-${idx}`}
                     className={`hover:bg-muted/10 transition ${isSelected ? "bg-[#0381fe]/5" : ""}`}
                   >
                     <TableCell className="text-center">

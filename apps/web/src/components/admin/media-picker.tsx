@@ -117,7 +117,15 @@ export function MediaPicker(props: MediaPickerProps) {
         throw new Error("Failed to fetch media");
       }
       const data = await response.json();
-      setBlobs(data.blobs);
+      const rawBlobs: MediaBlob[] = data.blobs || [];
+      const seen = new Set<string>();
+      const uniqueBlobs = rawBlobs.filter((b) => {
+        const id = b.url || b.pathname;
+        if (!id || seen.has(id)) return false;
+        seen.add(id);
+        return true;
+      });
+      setBlobs(uniqueBlobs);
       setHasMore(data.hasMore);
       setNextPageCursor(data.nextCursor);
     } catch (error) {
@@ -172,9 +180,9 @@ export function MediaPicker(props: MediaPickerProps) {
       }
 
       onOpenChange(false);
-    } catch (error) {
+    } catch (error: any) {
       console.error(error);
-      toast.error("خطا در آپلود فایل");
+      toast.error(error?.message || "خطا در آپلود فایل");
     } finally {
       setUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
@@ -319,11 +327,11 @@ export function MediaPicker(props: MediaPickerProps) {
                 </div>
               ) : (
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5 sm:gap-4">
-                  {filteredBlobs.map((blob) => {
+                  {filteredBlobs.map((blob, idx) => {
                     const isSelected = selectedUrls.includes(blob.url);
                     return (
                       <div
-                        key={blob.url}
+                        key={blob.url || blob.pathname || `blob-${idx}`}
                         className={`group relative aspect-4/3 rounded-lg border overflow-hidden cursor-pointer transition-all hover:shadow-md ${
                           isSelected
                             ? "ring-2 ring-primary ring-offset-2 border-primary"

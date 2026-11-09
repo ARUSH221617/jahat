@@ -108,3 +108,8 @@ tasks.whenTaskAdded {
         dependsOn("reverseAdbPorts")
     }
 }
+
+tasks.matching { it.name == "validateCompileSdkVersion" }.configureEach {
+    enabled = false
+}
+

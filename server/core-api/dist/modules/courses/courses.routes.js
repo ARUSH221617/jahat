@@ -454,75 +454,25 @@ export const courseRoutes = async (fastify) => {
                 include: {
                     nodes: {
                         orderBy: { order: 'asc' },
+                        include: {
+                            chapter: {
+                                select: {
+                                    id: true,
+                                    title: true,
+                                    order: true,
+                                    biome: true,
+                                },
+                            },
+                        },
                     },
                 },
             })
             : null;
         if (!roadmap) {
             if (course.id !== 'course_default') {
-                roadmap = await prisma.roadmap.create({
-                    data: {
-                        courseId: course.id,
-                        title: `نقشه راه ${course.product?.title || 'دوره'}`,
-                        description: 'مسیر گام‌به‌گام و تعاملی برای تسلط بر مباحث این دوره آموزشی',
-                        isPublished: true,
-                        canvasConfig: { zoom: 1.0, centerX: 250, centerY: 400 },
-                        nodes: {
-                            create: [
-                                {
-                                    title: 'آشنایی و راه‌اندازی اولیه',
-                                    description: 'مفاهیم مقدماتی و پیش‌نیازهای شروع یادگیری',
-                                    type: 'VIDEO_LESSON',
-                                    order: 1,
-                                    positionX: 200,
-                                    positionY: 100,
-                                    xpReward: 50,
-                                    gemsReward: 5,
-                                    isRequired: true,
-                                    unlockType: 'PREVIOUS_COMPLETED',
-                                },
-                                {
-                                    title: 'کوییز ارزیابی درک مفاهیم پایه',
-                                    description: 'تست سریع تسلط بر متغیرها و تعاریف',
-                                    type: 'MINI_EXAM',
-                                    order: 2,
-                                    positionX: 250,
-                                    positionY: 260,
-                                    xpReward: 70,
-                                    gemsReward: 10,
-                                    isRequired: true,
-                                    unlockType: 'PREVIOUS_COMPLETED',
-                                },
-                                {
-                                    title: 'پیاده‌سازی نخستین پروژه عملی',
-                                    description: 'ویدیو آموزشی ساخت پروژه همراه با تمرین',
-                                    type: 'VIDEO_LESSON',
-                                    order: 3,
-                                    positionX: 180,
-                                    positionY: 420,
-                                    xpReward: 100,
-                                    gemsReward: 15,
-                                    isRequired: true,
-                                    unlockType: 'PREVIOUS_COMPLETED',
-                                },
-                                {
-                                    title: 'نبرد نهایی با باس فصل اول',
-                                    description: 'چالش مهارتی نهایی برای بازگشایی نشان قهرمانی',
-                                    type: 'BOSS_BATTLE',
-                                    order: 4,
-                                    positionX: 240,
-                                    positionY: 580,
-                                    xpReward: 250,
-                                    gemsReward: 40,
-                                    isRequired: true,
-                                    unlockType: 'PREVIOUS_COMPLETED',
-                                },
-                            ],
-                        },
-                    },
-                    include: {
-                        nodes: { orderBy: { order: 'asc' } },
-                    },
+                return reply.status(404).send({
+                    error: 'ROADMAP_NOT_FOUND',
+                    message: 'نقشه راهی برای این دوره توسط مربی طراحی نشده است.',
                 });
             }
             else {

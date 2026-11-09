@@ -78,7 +78,7 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
  * POST /api/admin/courses/[id]/curriculum
  * Actions:
  * 1. "create-chapter": Create a new chapter
- * 2. "update-chapter": Update chapter title / description
+ * 2. "update-chapter": Update chapter title / description / biome
  * 3. "delete-chapter": Delete chapter
  * 4. "create-lesson": Create a new lesson under a chapter
  * 5. "update-lesson": Update lesson title, video, duration, attachments, free preview
@@ -99,7 +99,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
 
     // 1. Create Chapter
     if (action === "create-chapter") {
-      const { title, description } = body;
+      const { title, description, biome } = body;
       if (!title?.trim()) {
         return NextResponse.json({ error: "Chapter title is required" }, { status: 400 });
       }
@@ -109,6 +109,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
         data: {
           title: title.trim(),
           description: description?.trim() || null,
+          biome: biome || "valley",
           order: chapterCount,
           courseId,
         },
@@ -119,7 +120,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
 
     // 2. Update Chapter
     if (action === "update-chapter") {
-      const { chapterId, title, description } = body;
+      const { chapterId, title, description, biome } = body;
       if (!chapterId) {
         return NextResponse.json({ error: "chapterId is required" }, { status: 400 });
       }
@@ -129,6 +130,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
         data: {
           title: title?.trim(),
           description: description?.trim() || null,
+          ...(biome ? { biome } : {}),
         },
       });
 

@@ -488,20 +488,28 @@ export async function GET(request: NextRequest) {
       });
 
       // 3.5 Check MediaAsset Encodings
-      if (matchedAsset) {
-        const lessonTitle = matchedAsset.lesson?.title;
-        const courseTitle = matchedAsset.lesson?.chapter?.course?.product?.title;
-        const title = matchedAsset.title || matchedAsset.originalFilename || "ویدیوی انکودشده";
+      const matchingAssets = mediaAssets.filter(
+        (a) =>
+          (matchedAsset && a.id === matchedAsset.id) ||
+          (blobUrl && a.hlsMasterUrl && (a.hlsMasterUrl === blobUrl || blobUrl.includes(a.hlsMasterUrl))) ||
+          (cleanPath && a.rawS3Key && cleanPath === a.rawS3Key) ||
+          (cleanPath && a.hlsMasterUrl && cleanPath.includes(a.id))
+      );
+
+      matchingAssets.forEach((assetItem) => {
+        const lessonTitle = assetItem.lesson?.title;
+        const courseTitle = assetItem.lesson?.chapter?.course?.product?.title;
+        const title = assetItem.title || assetItem.originalFilename || "ویدیوی انکودشده";
         locations.push(`ویدیوی انکودشده HLS: ${lessonTitle ? `${courseTitle} > ${lessonTitle}` : title}`);
         relations.push({
           entityType: "encoding",
-          entityId: matchedAsset.id,
+          entityId: assetItem.id,
           entityTitle: lessonTitle ? `${courseTitle} > ${lessonTitle}` : title,
           field: "پکیج استریم HLS",
           adminUrl: "/admin/media/encoding",
           isDirectMatch: true,
         });
-      }
+      });
 
       // 3.6 Check Products
       products.forEach((product) => {
@@ -650,10 +658,21 @@ export async function GET(request: NextRequest) {
         }
       });
 
+      // Deduplicate relations
+      const uniqueRelations: MediaRelation[] = [];
+      const seenRelKeys = new Set<string>();
+      for (const rel of relations) {
+        const relKey = `${rel.entityType}:${rel.entityId}:${rel.field}`;
+        if (!seenRelKeys.has(relKey)) {
+          seenRelKeys.add(relKey);
+          uniqueRelations.push(rel);
+        }
+      }
+
       return {
-        count: relations.length,
+        count: uniqueRelations.length,
         locations: Array.from(new Set(locations)),
-        relations,
+        relations: uniqueRelations,
       };
     };
 
@@ -813,28 +832,37 @@ export async function GET(request: NextRequest) {
       });
     }
 
-    // If S3 list was empty or S3 failed, include registered media assets from DB
-    if (rawBlobs.length === 0 && mediaAssets.length > 0) {
+    // Include registered media assets from DB that are not already present in consolidatedList
+    if (mediaAssets.length > 0) {
       for (const asset of mediaAssets) {
+        const isHls = Boolean(asset.hlsMasterUrl);
+        const url = asset.hlsMasterUrl || (asset.rawS3Key ? `/api/media/${asset.rawS3Key}` : "");
+        const derivedPath =
+          asset.rawS3Key ||
+          (asset.hlsMasterUrl
+            ? asset.hlsMasterUrl.replace(/^.*?\/api\/media\//, "")
+            : (isHls ? `hls/${asset.id}/master.m3u8` : ""));
+        const pathname = derivedPath;
+        if (!url && !pathname) continue;
+
+        // Enforce user scoping if cannot view all
+        if (!canViewAll && !pathname.startsWith(`${userId}/`)) {
+          continue;
+        }
+
         const alreadyInList = consolidatedList.some(
           (c) =>
+            (url && c.url === url) ||
+            (pathname && c.pathname === pathname) ||
             (c.hlsDetails && c.hlsDetails.assetId === asset.id) ||
             c.mediaAsset?.id === asset.id ||
             (asset.rawS3Key && c.pathname === asset.rawS3Key)
         );
 
         if (!alreadyInList) {
-          const isHls = Boolean(asset.hlsMasterUrl);
-          const url = asset.hlsMasterUrl || (asset.rawS3Key ? `/api/media/${asset.rawS3Key}` : "");
-          const pathname = asset.rawS3Key || (isHls ? `hls/${asset.id}/master.m3u8` : "");
-          if (!url && !pathname) continue;
-
-          // Enforce user scoping if cannot view all
-          if (!canViewAll && !pathname.startsWith(`${userId}/`)) {
-            continue;
-          }
-
           const usage = scanRelationsForBlob(url, pathname, asset);
+          const hlsMatch = pathname.match(hlsRegex);
+          const assetFolderId = hlsMatch ? hlsMatch[1] : asset.id;
 
           consolidatedList.push({
             url,
@@ -844,7 +872,7 @@ export async function GET(request: NextRequest) {
             isHls,
             hlsDetails: isHls
               ? {
-                  assetId: asset.id,
+                  assetId: assetFolderId,
                   masterUrl: url,
                   thumbnailUrl: asset.thumbnailUrl || undefined,
                   resolutions: asset.resolutions || [],
@@ -862,15 +890,27 @@ export async function GET(request: NextRequest) {
       }
     }
 
+    // 6. Guarantee deduplication of consolidatedList by unique url or pathname
+    const seenBlobKeys = new Set<string>();
+    const uniqueConsolidatedList: any[] = [];
+    for (const item of consolidatedList) {
+      const primaryKey = item.url || item.pathname;
+      if (!primaryKey || seenBlobKeys.has(primaryKey)) {
+        continue;
+      }
+      seenBlobKeys.add(primaryKey);
+      uniqueConsolidatedList.push(item);
+    }
+
     // Compute library statistics
-    const totalCount = consolidatedList.length;
-    const totalSize = consolidatedList.reduce((acc, item) => acc + (Number(item.size) || 0), 0);
-    const hlsCount = consolidatedList.filter((item) => item.isHls).length;
-    const webpCount = consolidatedList.filter(
+    const totalCount = uniqueConsolidatedList.length;
+    const totalSize = uniqueConsolidatedList.reduce((acc, item) => acc + (Number(item.size) || 0), 0);
+    const hlsCount = uniqueConsolidatedList.filter((item) => item.isHls).length;
+    const webpCount = uniqueConsolidatedList.filter(
       (item) => typeof item.pathname === "string" && item.pathname.toLowerCase().endsWith(".webp")
     ).length;
     const webpPercentage = totalCount > 0 ? Math.round((webpCount / totalCount) * 100) : 0;
-    const unusedCount = consolidatedList.filter((item) => !item.usage || item.usage.count === 0).length;
+    const unusedCount = uniqueConsolidatedList.filter((item) => !item.usage || item.usage.count === 0).length;
 
     const stats = {
       totalCount,
@@ -881,7 +921,7 @@ export async function GET(request: NextRequest) {
     };
 
     return NextResponse.json({
-      blobs: consolidatedList,
+      blobs: uniqueConsolidatedList,
       hasMore,
       nextCursor,
       mediaAssets,

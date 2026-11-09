@@ -10,6 +10,32 @@
       "args": ["-NoExit", "-ExecutionPolicy", "Bypass"]
     }
   },
-  "dart.flutterHotReloadOnSave": "always",
+  "mcp": {
+    "servers": {
+      "figcraft": {
+        "command": "C:\\Program Files\\FigCraft\\figcraft-cli.exe",
+        "args": [
+          "mcp",
+          "--automation-read-root",
+          "D:\\arush\\jahat",
+          "--automation-write-root",
+          "D:\\arush\\jahat"
+        ]
+      }
+    }
+  },
+  "github.copilot.chat.mcp.servers": {
+    "figcraft": {
+      "command": "C:\\Program Files\\FigCraft\\figcraft-cli.exe",
+      "args": [
+        "mcp",
+        "--automation-read-root",
+        "D:\\arush\\jahat",
+        "--automation-write-root",
+        "D:\\arush\\jahat"
+      ]
+    }
+  },
+  "dart.flutterHotReloadOnSave": "all",
   "dart.openDevTools": "flutter"
 }

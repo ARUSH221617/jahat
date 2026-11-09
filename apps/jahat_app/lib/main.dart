@@ -1,4 +1,10 @@
 import 'dart:async';
+import 'dart:io' show Platform;
+
+import 'package:flutter_native_splash/flutter_native_splash.dart';
+import 'package:jahat/config/theme/app_dimensions.dart';
+import 'package:jahat/services/auth_service.dart';
+import 'package:jahat/provider/user_provider.dart';
 
 import 'package:jahat/provider/theme_provider.dart';
 import 'package:jahat/utils/env.dart';
@@ -42,7 +48,10 @@ Future<void> main(List<String> rawArgs) async {
   startupAudit.phasePassed('logger_init');
 
   await AppLogger.runZoned(() async {
-    WidgetsFlutterBinding.ensureInitialized();
+    final widgetsBinding = WidgetsFlutterBinding.ensureInitialized();
+    try {
+      FlutterNativeSplash.preserve(widgetsBinding: widgetsBinding);
+    } catch (_) {}
     AppLifecycleTracker.instance.init();
     SystemChrome.setSystemUIOverlayStyle(
       const SystemUiOverlayStyle(
@@ -73,8 +82,7 @@ String? parseInitialLink(List<String> args) {
   if (args.isEmpty) return null;
   for (final arg in args) {
     if (arg.startsWith('arush://') ||
-        arg.startsWith('https://jahat.ir') ||
-        arg.startsWith('https://jahat.academy')) {
+        arg.startsWith('https://jahat.ir')) {
       return arg;
     }
   }
@@ -290,6 +298,10 @@ class StartupGate extends HookConsumerWidget {
   })
   initializeAppFn;
   final Widget Function(String? initialLink) appBuilder;
+  final Duration minBootDuration;
+
+  static bool get _isFlutterTest =>
+      !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
 
   const StartupGate({
     super.key,
@@ -297,6 +309,7 @@ class StartupGate extends HookConsumerWidget {
     required this.startupAudit,
     required this.initializeAppFn,
     this.appBuilder = _defaultAppBuilder,
+    this.minBootDuration = const Duration(milliseconds: 1400),
   });
 
   static Widget _defaultAppBuilder(String? initialLink) =>
@@ -306,6 +319,19 @@ class StartupGate extends HookConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final retryKey = useState(0);
     final continueAnyway = useState(false);
+    final isMinDurationPassed = useState(_isFlutterTest);
+    final isManualSkipped = useState(false);
+
+    useEffect(() {
+      if (_isFlutterTest) {
+        isMinDurationPassed.value = true;
+        return null;
+      }
+      final timer = Timer(minBootDuration, () {
+        isMinDurationPassed.value = true;
+      });
+      return timer.cancel;
+    }, [retryKey.value]);
 
     final startupFuture = useMemoized(
       () => initializeAppFn(startupAudit, ref: ref),
@@ -313,32 +339,47 @@ class StartupGate extends HookConsumerWidget {
     );
     final snapshot = useFuture(startupFuture);
 
-    if (continueAnyway.value) {
-      return appBuilder(initialLink);
-    }
+    final isStartupDone = snapshot.connectionState == ConnectionState.done;
+    final isBootWindowDone = isMinDurationPassed.value || isManualSkipped.value;
 
-    if (snapshot.connectionState != ConnectionState.done) {
-      return _StartupScreen(
-        title: 'در حال آماده‌سازی برنامه...',
-        subtitle: 'لطفاً کمی صبر کنید.',
-        showRetry: false,
-        onRetry: null,
-        onContinue: null,
+    if (continueAnyway.value || (isStartupDone && isBootWindowDone)) {
+      final result = snapshot.data ?? const StartupResult(errors: ['Unknown']);
+      if (result.errors.isNotEmpty && !continueAnyway.value) {
+        return _StartupScreen(
+          title: 'خطا در راه‌اندازی برنامه',
+          subtitle: result.errors.join('\n'),
+          showRetry: true,
+          onRetry: () {
+            isMinDurationPassed.value = _isFlutterTest;
+            isManualSkipped.value = false;
+            retryKey.value++;
+          },
+          onContinue: () => continueAnyway.value = true,
+        );
+      }
+
+      return ProviderScope(
+        overrides: [
+          initialAuthProvider.overrideWithValue(result.isAuthenticated),
+          authStateProvider.overrideWith(
+            (ref) => AuthStateNotifier(
+              initialAuthStatus: result.isAuthenticated,
+              ref: ref,
+            ),
+          ),
+        ],
+        child: appBuilder(initialLink),
       );
     }
 
-    final result = snapshot.data ?? const StartupResult(errors: ['Unknown']);
-    if (result.errors.isNotEmpty) {
-      return _StartupScreen(
-        title: 'خطا در راه‌اندازی برنامه',
-        subtitle: result.errors.join('\n'),
-        showRetry: true,
-        onRetry: () => retryKey.value++,
-        onContinue: () => continueAnyway.value = true,
-      );
-    }
-
-    return appBuilder(initialLink);
+    return _StartupScreen(
+      title: 'جهت',
+      subtitle: 'مسیر تسلط بر مفاهیم',
+      showRetry: false,
+      onRetry: null,
+      onContinue: null,
+      onSkip: isStartupDone ? () => isManualSkipped.value = true : null,
+    );
   }
 }
 
@@ -351,6 +392,7 @@ class StartupDependencies {
   final Future<bool> Function() checkServerHealth;
   final Future<void> Function() initializeTerrainCache;
   final Future<void> Function() initializeAvatarCache;
+  final Future<bool> Function() checkAuthStatus;
 
   const StartupDependencies({
     required this.loadEnv,
@@ -361,16 +403,42 @@ class StartupDependencies {
     required this.checkServerHealth,
     this.initializeTerrainCache = _defaultTerrainCache,
     this.initializeAvatarCache = _defaultAvatarCache,
+    this.checkAuthStatus = _defaultAuthStatus,
   });
 
   static Future<void> _defaultTerrainCache() async {}
   static Future<void> _defaultAvatarCache() async {}
+  static Future<bool> _defaultAuthStatus() async => false;
 
   factory StartupDependencies.production({
     WidgetRef? ref,
     ProviderContainer? container,
   }) {
     return StartupDependencies(
+      checkAuthStatus: () async {
+        try {
+          final token = await AuthService.getToken();
+          if (token == null || token.isEmpty) return false;
+          final isTimedOut = await AuthService.checkTokenTimeOut();
+          if (isTimedOut) return false;
+          if (ref != null) {
+            final api = ref.read(apiServiceProvider);
+            await api.verifyToken();
+            await ref.read(userProviderNotifier.notifier).fetchUserData();
+            return true;
+          }
+          if (container != null) {
+            final api = container.read(apiServiceProvider);
+            await api.verifyToken();
+            await container.read(userProviderNotifier.notifier).fetchUserData();
+            return true;
+          }
+          return await AuthService.isAuthenticated();
+        } catch (e) {
+          AppLogger.log.w('checkAuthStatus in startup failed: $e');
+          return false;
+        }
+      },
       loadEnv: () async {
         const preferredFile = String.fromEnvironment(
           'ENV_FILE',
@@ -458,6 +526,7 @@ Future<StartupResult> initializeApp(
   final startupDependencies =
       dependencies ?? StartupDependencies.production(ref: ref);
   final errors = <String>[];
+  bool isAuthenticated = false;
 
   // 1. Sequential prerequisite: Load environment variables
   await _safeInit(
@@ -536,6 +605,16 @@ Future<StartupResult> initializeApp(
         await startupDependencies.initializeAvatarCache();
       },
     ),
+    _safeInit(
+      startupAudit: startupAudit,
+      label: 'Auth Check',
+      phase: 'auth_check_init',
+      userSafeError: 'بررسی نشست کاربری ناموفق بود.',
+      errors: errors,
+      action: () async {
+        isAuthenticated = await startupDependencies.checkAuthStatus();
+      },
+    ),
   ]);
 
   // 3. Server health gate: Non-blocking check with graceful offline degradation
@@ -570,7 +649,7 @@ Future<StartupResult> initializeApp(
     );
   }
 
-  return StartupResult(errors: errors);
+  return StartupResult(errors: errors, isAuthenticated: isAuthenticated);
 }
 
 Future<void> _safeInit({
@@ -600,8 +679,9 @@ Future<void> _safeInit({
 
 class StartupResult {
   final List<String> errors;
+  final bool isAuthenticated;
 
-  const StartupResult({required this.errors});
+  const StartupResult({required this.errors, this.isAuthenticated = false});
 }
 
 class _StartupScreen extends StatelessWidget {
@@ -610,6 +690,7 @@ class _StartupScreen extends StatelessWidget {
   final bool showRetry;
   final VoidCallback? onRetry;
   final VoidCallback? onContinue;
+  final VoidCallback? onSkip;
 
   const _StartupScreen({
     required this.title,
@@ -617,10 +698,17 @@ class _StartupScreen extends StatelessWidget {
     required this.showRetry,
     required this.onRetry,
     required this.onContinue,
+    this.onSkip,
   });
 
   @override
   Widget build(BuildContext context) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      try {
+        FlutterNativeSplash.remove();
+      } catch (_) {}
+    });
+
     return MaterialApp(
       theme: theme_provider.lightTheme,
       darkTheme: theme_provider.darkTheme,
@@ -648,41 +736,112 @@ class _StartupScreen extends StatelessWidget {
         );
       },
       home: Scaffold(
-        body: Center(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                if (!showRetry) ...[
-                  const CircularProgressIndicator(),
-                  const SizedBox(height: 24),
+        backgroundColor: JahatColors.background,
+        body: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onSkip,
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (!showRetry) ...[
+                    Image.asset(
+                      'assets/images/logo-icon-jahat.png',
+                      width: 96,
+                      height: 96,
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, __, ___) => const Icon(
+                        Icons.school_rounded,
+                        size: 72,
+                        color: JahatColors.primary,
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    const Text(
+                      'جهت',
+                      style: TextStyle(
+                        fontFamily: 'IRANYekan',
+                        fontSize: 26,
+                        fontWeight: FontWeight.bold,
+                        color: JahatColors.primary,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'مسیر تسلط بر مفاهیم',
+                      style: TextStyle(
+                        fontFamily: 'IRANSans',
+                        fontSize: 14,
+                        color: JahatColors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 32),
+                    SizedBox(
+                      width: 140,
+                      height: 3.5,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(
+                          AppDimensions.radiusPill,
+                        ),
+                        child: const LinearProgressIndicator(
+                          backgroundColor: JahatColors.border,
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                            JahatColors.primary,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ] else ...[
+                    const Icon(
+                      Icons.error_outline_rounded,
+                      size: 64,
+                      color: JahatColors.destructive,
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      title,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontFamily: 'IRANYekan',
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    if (subtitle.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      Text(
+                        subtitle,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontFamily: 'IRANSans',
+                          color: JahatColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 24),
+                    ElevatedButton(
+                      onPressed: onRetry,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: JahatColors.primary,
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(
+                            AppDimensions.radiusMd,
+                          ),
+                        ),
+                      ),
+                      child: const Text('تلاش مجدد'),
+                    ),
+                    const SizedBox(height: 12),
+                    TextButton(
+                      onPressed: onContinue,
+                      child: const Text('ادامه با محدودیت (حالت آفلاین)'),
+                    ),
+                  ],
                 ],
-                Text(
-                  title,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                if (subtitle.isNotEmpty) ...[
-                  const SizedBox(height: 12),
-                  Text(subtitle, textAlign: TextAlign.center),
-                ],
-                if (showRetry) ...[
-                  const SizedBox(height: 24),
-                  ElevatedButton(
-                    onPressed: onRetry,
-                    child: const Text('تلاش مجدد'),
-                  ),
-                  const SizedBox(height: 12),
-                  TextButton(
-                    onPressed: onContinue,
-                    child: const Text('ادامه با محدودیت'),
-                  ),
-                ],
-              ],
+              ),
             ),
           ),
         ),
