@@ -34,6 +34,9 @@ jobs:
           channel: stable
           cache: true
 
+      - name: Create environment placeholders for CI
+        run: touch .env .env.development .env.production
+
       - name: Install dependencies
         run: flutter pub get
 
