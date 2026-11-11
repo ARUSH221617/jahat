@@ -1,0 +1,487 @@
+@import "tailwindcss";
+@plugin "@tailwindcss/typography";
+@import "tw-animate-css";
+
+@font-face {
+  font-family: "IRANSans";
+  src: url("/fonts/iransans/woff2/IRANSansWeb(FaNum).woff2") format("woff2");
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "IRANSans";
+  src: url("/fonts/iransans/woff2/IRANSansWeb(FaNum)_Bold.woff2")
+    format("woff2");
+  font-weight: bold;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "IRANSans";
+  src: url("/fonts/iransans/woff2/IRANSansWeb(FaNum)_Medium.woff2")
+    format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "IRANSans";
+  src: url("/fonts/iransans/woff2/IRANSansWeb(FaNum)_Light.woff2")
+    format("woff2");
+  font-weight: 300;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "IRANSans";
+  src: url("/fonts/iransans/woff2/IRANSansWeb(FaNum)_UltraLight.woff2")
+    format("woff2");
+  font-weight: 200;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "IRANSans";
+  src: url("/fonts/iransans/woff2/IRANSansWeb(FaNum)_Black.woff2")
+    format("woff2");
+  font-weight: 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Amiri Quran";
+  src: url("/fonts/quran/AmiriQuran.woff2") format("woff2"),
+       url("/fonts/quran/AmiriQuran-Regular.ttf") format("truetype");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Quran";
+  src: url("/fonts/quran/UthmanTN.woff2") format("woff2"),
+       url("/fonts/quran/Hafs.woff2") format("woff2");
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: "IRANSans", sans-serif;
+  --font-quran: "Amiri Quran", "Quran", "Amiri", "Scheherazade New", serif;
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+:root {
+  --radius: 0.625rem;
+  --background: oklch(0.99 0.005 225);
+  --foreground: oklch(0.18 0.03 225);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.18 0.03 225);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.18 0.03 225);
+  --primary: oklch(0.4417 0.2176 270.3);
+  --primary-foreground: oklch(0.99 0.005 225);
+  --secondary: oklch(1 0 0);
+  --secondary-foreground: oklch(0.18 0.03 225);
+  --muted: oklch(0.96 0.015 225);
+  --muted-foreground: oklch(0.5 0.03 225);
+  --accent: oklch(0.8633 0.1764 89.91);
+  --accent-foreground: oklch(0.99 0.005 225);
+  --destructive: oklch(0.55 0.18 25);
+  --border: oklch(0.91 0.015 225);
+  --input: oklch(0.91 0.015 225);
+  --ring: oklch(0.4417 0.2176 270.3 / 50%);
+  --chart-1: oklch(0.4417 0.2176 270.3);
+  --chart-2: oklch(0.8633 0.1764 89.91);
+  --chart-3: oklch(0.65 0.15 142);
+  --chart-4: oklch(0.5 0.15 200);
+  --chart-5: oklch(0.6 0.18 320);
+  --sidebar: oklch(0.98 0.005 225);
+  --sidebar-foreground: oklch(0.18 0.03 225);
+  --sidebar-primary: oklch(0.4417 0.2176 270.3);
+  --sidebar-primary-foreground: oklch(0.99 0.005 225);
+  --sidebar-accent: oklch(0.96 0.015 225);
+  --sidebar-accent-foreground: oklch(0.18 0.03 225);
+  --sidebar-border: oklch(0.91 0.015 225);
+  --sidebar-ring: oklch(0.4417 0.2176 270.3 / 50%);
+}
+
+.dark {
+  --background: oklch(0.12 0.02 225);
+  --foreground: oklch(0.98 0.005 225);
+  --card: oklch(0.16 0.02 225);
+  --card-foreground: oklch(0.98 0.005 225);
+  --popover: oklch(0.16 0.02 225);
+  --popover-foreground: oklch(0.98 0.005 225);
+  --primary: oklch(0.55 0.18 270.3);
+  --primary-foreground: oklch(0.12 0.02 225);
+  --secondary: oklch(1 0 0);
+  --secondary-foreground: oklch(0.12 0.02 225);
+  --muted: oklch(0.18 0.02 225);
+  --muted-foreground: oklch(0.65 0.02 225);
+  --accent: oklch(0.9 0.15 89.91);
+  --accent-foreground: oklch(0.12 0.02 225);
+  --destructive: oklch(0.48 0.15 25);
+  --border: oklch(0.22 0.02 225);
+  --input: oklch(0.22 0.02 225);
+  --ring: oklch(0.55 0.18 270.3 / 50%);
+  --chart-1: oklch(0.55 0.18 270.3);
+  --chart-2: oklch(0.9 0.15 89.91);
+  --chart-3: oklch(0.7 0.12 142);
+  --chart-4: oklch(0.6 0.12 200);
+  --chart-5: oklch(0.7 0.15 320);
+  --sidebar: oklch(0.14 0.018 225);
+  --sidebar-foreground: oklch(0.95 0.005 225);
+  --sidebar-primary: oklch(0.55 0.18 270.3);
+  --sidebar-primary-foreground: oklch(0.12 0.02 225);
+  --sidebar-accent: oklch(0.18 0.02 225);
+  --sidebar-accent-foreground: oklch(0.98 0.005 225);
+  --sidebar-border: oklch(0.2 0.02 225);
+  --sidebar-ring: oklch(0.55 0.18 270.3 / 50%);
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground font-sans;
+  }
+  ::selection {
+    background-color: var(--accent);
+    color: #0f172a;
+  }
+  ::-moz-selection {
+    background-color: var(--accent);
+    color: #0f172a;
+  }
+}
+
+@layer utilities {
+  .animate-fade-in {
+    animation: fadeIn 0.8s ease-in-out forwards;
+  }
+
+  .animate-fade-in-delay {
+    animation: fadeIn 1s ease-in-out 0.3s forwards;
+    opacity: 0;
+  }
+
+  .mask-inverted-corner-tr {
+    mask-image: radial-gradient(
+      circle at 100% 0%,
+      transparent 20px,
+      black 21px
+    );
+  }
+  .mask-inverted-corner-tl {
+    mask-image: radial-gradient(circle at 0% 0%, transparent 20px, black 21px);
+  }
+  .mask-inverted-corner-br {
+    mask-image: radial-gradient(
+      circle at 100% 100%,
+      transparent 20px,
+      black 21px
+    );
+  }
+  .mask-inverted-corner-bl {
+    mask-image: radial-gradient(
+      circle at 0% 100%,
+      transparent 20px,
+      black 21px
+    );
+  }
+
+  .font-quran {
+    font-family: "Amiri Quran", "Quran", "Amiri", "Scheherazade New", serif !important;
+  }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes confettiFall {
+  0% {
+    opacity: 1;
+    transform: translateY(0) rotate(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(100vh) rotate(720deg);
+  }
+}
+
+.animate-confetti-fall {
+  animation: confettiFall 3s ease-in forwards;
+}
+
+/* Custom list styles override for prose editing areas */
+.prose ul, 
+[contenteditable] ul {
+  list-style-type: disc !important;
+  padding-inline-start: 1.5rem !important;
+  margin-block: 0.75rem !important;
+}
+
+.prose ol, 
+[contenteditable] ol {
+  list-style-type: decimal !important;
+  padding-inline-start: 1.5rem !important;
+  margin-block: 0.75rem !important;
+}
+
+.prose li, 
+[contenteditable] li {
+  margin-block: 0.25rem !important;
+  display: list-item !important;
+}
+
+/* Sticky toolbar for MDXEditor */
+.my-editor-container .mdxeditor-toolbar {
+  position: sticky !important;
+  top: 0 !important;
+  z-index: 20 !important;
+  background-color: var(--background) !important;
+  border-bottom: 1px solid var(--border) !important;
+  border-top-left-radius: 0.375rem !important;
+  border-top-right-radius: 0.375rem !important;
+  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05) !important;
+  flex-wrap: wrap !important;
+}
+
+/* Fix z-index for MDXEditor dropdown contents and tooltips */
+.mdxeditor-popup-container,
+[class*="_selectContainer_"],
+[class*="_toolbarNodeKindSelectContainer_"],
+[class*="_toolbarButtonDropdownContainer_"],
+[class*="_toolbarCodeBlockLanguageSelectContent_"],
+[class*="_tooltipContent_"] {
+  z-index: 99999 !important;
+}
+
+.my-editor-container .mdxeditor-root-contenteditable {
+  flex: 1 !important;
+  direction: rtl !important;
+  text-align: right !important;
+}
+
+.my-editor-container .mdxeditor-root-contenteditable[dir="ltr"],
+.my-editor-container .mdxeditor-root-contenteditable pre,
+.my-editor-container .mdxeditor-root-contenteditable code {
+  direction: ltr !important;
+  text-align: left !important;
+}
+
+.my-editor-fullscreen {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 50 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  background-color: var(--background) !important;
+  padding: 1rem !important;
+  border-radius: 0 !important;
+  border: none !important;
+  overflow: hidden !important;
+}
+
+.my-editor-fullscreen .my-editor-container {
+  height: 100% !important;
+  display: flex !important;
+  flex-direction: column !important;
+  min-height: 0 !important;
+}
+
+.my-editor-fullscreen .mdxeditor-root-contenteditable {
+  flex: 1 !important;
+  overflow-y: auto !important;
+  min-height: 0 !important;
+  height: 100% !important;
+}
+
+.my-editor-fullscreen .mdxeditor-diff-source-wrapper {
+  flex: 1 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  min-height: 0 !important;
+  height: 100% !important;
+}
+
+.my-editor-fullscreen .mdxeditor-diff-source-wrapper > div {
+  flex: 1 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  min-height: 0 !important;
+  height: 100% !important;
+}
+
+/* Body lock class when editor is fullscreen */
+body.editor-fullscreen-active {
+  overflow: hidden !important;
+}
+
+/* Ensure all Radix portal overlays (select dropdowns, tooltips, popovers, dialogs) render above the fullscreen editor */
+[data-radix-portal] {
+  z-index: 99999 !important;
+}
+[data-radix-portal] > * {
+  z-index: 99999 !important;
+}
+
+/* Custom Alignment overrides for KaTeX display blocks */
+.katex, .katex-display {
+  direction: ltr !important;
+  unicode-bidi: embed !important;
+}
+
+.text-left .katex-display {
+  text-align: left !important;
+}
+.text-left .katex-display > .katex {
+  text-align: left !important;
+  margin-left: 0 !important;
+  margin-right: auto !important;
+}
+
+.text-center .katex-display {
+  text-align: center !important;
+}
+.text-center .katex-display > .katex {
+  text-align: center !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+}
+
+.text-right .katex-display {
+  text-align: right !important;
+}
+.text-right .katex-display > .katex {
+  text-align: right !important;
+  margin-right: 0 !important;
+  margin-left: auto !important;
+}
+
+/* ─── Automatic Direction Detection (Bidi Auto) ─────────────────────────────── */
+[dir="auto"] {
+  unicode-bidi: plaintext;
+  text-align: start;
+}
+
+[dir="ltr"] {
+  direction: ltr;
+  text-align: left;
+}
+
+[dir="rtl"] {
+  direction: rtl;
+  text-align: right;
+}
+
+.bidi-auto {
+  text-align: start;
+}
+
+.bidi-auto p,
+.bidi-auto h1,
+.bidi-auto h2,
+.bidi-auto h3,
+.bidi-auto h4,
+.bidi-auto h5,
+.bidi-auto h6,
+.bidi-auto li,
+.bidi-auto blockquote {
+  unicode-bidi: plaintext;
+}
+
+/* ─── Learn Dashboard & Shared Custom Scrollbars ────────────────────────────── */
+.custom-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: oklch(0.4417 0.2176 270.3 / 35%) transparent;
+}
+
+.custom-scrollbar::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: oklch(0.4417 0.2176 270.3 / 25%);
+  border-radius: 9999px;
+  transition: background 0.2s ease;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: oklch(0.4417 0.2176 270.3 / 60%);
+}
+
+.dark .custom-scrollbar {
+  scrollbar-color: oklch(0.55 0.18 270.3 / 40%) transparent;
+}
+
+.dark .custom-scrollbar::-webkit-scrollbar-thumb {
+  background: oklch(0.55 0.18 270.3 / 30%);
+}
+
+.dark .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: oklch(0.55 0.18 270.3 / 60%);
+}
+

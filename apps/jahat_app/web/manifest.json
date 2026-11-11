@@ -1,0 +1,35 @@
+{
+    "name": "مؤسسه آموزشی جهت",
+    "short_name": "جهت",
+    "start_url": ".",
+    "display": "standalone",
+    "background_color": "#1E268A",
+    "theme_color": "#1E268A",
+    "description": "سامانه یکپارچه یادگیری و آزمون‌های مؤسسه آموزشی جهت",
+    "orientation": "portrait-primary",
+    "prefer_related_applications": false,
+    "icons": [
+        {
+            "src": "icons/Icon-192.png",
+            "sizes": "192x192",
+            "type": "image/png"
+        },
+        {
+            "src": "icons/Icon-512.png",
+            "sizes": "512x512",
+            "type": "image/png"
+        },
+        {
+            "src": "icons/Icon-maskable-192.png",
+            "sizes": "192x192",
+            "type": "image/png",
+            "purpose": "maskable"
+        },
+        {
+            "src": "icons/Icon-maskable-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "maskable"
+        }
+    ]
+}

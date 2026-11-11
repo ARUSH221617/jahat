@@ -1,0 +1,33 @@
+{
+  "name": "@jahat/ai-service",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/main.ts",
+    "dev:debug": "tsx watch --inspect=0.0.0.0:9230 src/main.ts",
+    "build": "tsc",
+    "start": "node dist/main.js"
+  },
+  "dependencies": {
+    "@ai-sdk/openai": "^2.0.80",
+    "@ai-sdk/xai": "2.0.13",
+    "@jahat/shared-types": "workspace:*",
+    "@openrouter/sdk": "^0.2.9",
+    "ai": "^5.0.108",
+    "bullmq": "^5.80.7",
+    "cockatiel": "^3.2.1",
+    "dotenv": "^16.4.5",
+    "fastify": "^5.12.1",
+    "ioredis": "^5.4.1",
+    "openai": "^7.4.0",
+    "pg": "^8.12.0",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@types/node": "^20.14.10",
+    "@types/pg": "^8.11.6",
+    "tsx": "^4.16.2",
+    "typescript": "^5.4.5"
+  }
+}

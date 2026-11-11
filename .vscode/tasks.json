@@ -1,0 +1,386 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "🚀 Dev: All Services (Parallel)",
+      "type": "shell",
+      "command": "pnpm",
+      "windows": {
+        "command": "pnpm.cmd"
+      },
+      "args": ["run", "dev:all"],
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "group": "servers"
+      }
+    },
+    {
+      "label": "⚡ Dev: Backend Turbo Stream",
+      "type": "shell",
+      "command": "pnpm",
+      "windows": {
+        "command": "pnpm.cmd"
+      },
+      "args": ["run", "dev:turbo"],
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "group": "servers"
+      }
+    },
+    {
+      "label": "⚡ Dev: Core API",
+      "type": "shell",
+      "command": "pnpm",
+      "windows": {
+        "command": "pnpm.cmd"
+      },
+      "args": ["run", "api:dev"],
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "group": "api"
+      }
+    },
+    {
+      "label": "🤖 Dev: AI Service",
+      "type": "shell",
+      "command": "pnpm",
+      "windows": {
+        "command": "pnpm.cmd"
+      },
+      "args": ["run", "ai:dev"],
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "group": "ai"
+      }
+    },
+    {
+      "label": "🎬 Dev: Transcoder Worker",
+      "type": "shell",
+      "command": "pnpm",
+      "windows": {
+        "command": "pnpm.cmd"
+      },
+      "args": ["run", "transcoder:dev"],
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "group": "transcoder"
+      }
+    },
+    {
+      "label": "🌐 Dev: Web (Next.js)",
+      "type": "shell",
+      "command": "pnpm",
+      "windows": {
+        "command": "pnpm.cmd"
+      },
+      "args": ["run", "web:dev"],
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "group": "web"
+      }
+    },
+    {
+      "label": "🐛 Debug: Core API (Port 9229)",
+      "type": "shell",
+      "command": "pnpm",
+      "windows": {
+        "command": "pnpm.cmd"
+      },
+      "args": ["run", "api:debug"],
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "group": "debug"
+      }
+    },
+    {
+      "label": "🐛 Debug: AI Service (Port 9230)",
+      "type": "shell",
+      "command": "pnpm",
+      "windows": {
+        "command": "pnpm.cmd"
+      },
+      "args": ["run", "ai:debug"],
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "group": "debug"
+      }
+    },
+    {
+      "label": "🐛 Debug: Transcoder Worker (Port 9231)",
+      "type": "shell",
+      "command": "pnpm",
+      "windows": {
+        "command": "pnpm.cmd"
+      },
+      "args": ["run", "transcoder:debug"],
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "group": "debug"
+      }
+    },
+    {
+      "label": "🐛 Debug: Web (Next.js Port 9228)",
+      "type": "shell",
+      "command": "pnpm",
+      "windows": {
+        "command": "pnpm.cmd"
+      },
+      "args": ["run", "web:debug"],
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "group": "debug"
+      }
+    },
+    {
+      "label": "🐳 Docker: Start Infra (Postgres, Redis, MinIO)",
+      "type": "shell",
+      "command": "docker",
+      "args": ["compose", "up", "-d", "postgres", "redis", "minio"],
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared"
+      }
+    },
+    {
+      "label": "🐳 Docker: Stop All Containers",
+      "type": "shell",
+      "command": "docker",
+      "args": ["compose", "down"],
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared"
+      }
+    },
+    {
+      "label": "🐳 Docker: View Infra Logs",
+      "type": "shell",
+      "command": "docker",
+      "args": ["compose", "logs", "-f", "postgres", "redis", "minio"],
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared"
+      }
+    },
+    {
+      "label": "🗄️ Prisma: Generate Client",
+      "type": "shell",
+      "command": "pnpm",
+      "windows": {
+        "command": "pnpm.cmd"
+      },
+      "args": ["run", "db:generate"],
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared"
+      }
+    },
+    {
+      "label": "🗄️ Prisma: Migrate Dev",
+      "type": "shell",
+      "command": "pnpm",
+      "windows": {
+        "command": "pnpm.cmd"
+      },
+      "args": ["run", "db:migrate"],
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared"
+      }
+    },
+    {
+      "label": "🗄️ Prisma: DB Push",
+      "type": "shell",
+      "command": "pnpm",
+      "windows": {
+        "command": "pnpm.cmd"
+      },
+      "args": ["run", "db:push"],
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared"
+      }
+    },
+    {
+      "label": "🗄️ Prisma: Seed Database",
+      "type": "shell",
+      "command": "pnpm",
+      "windows": {
+        "command": "pnpm.cmd"
+      },
+      "args": ["run", "db:seed"],
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared"
+      }
+    },
+    {
+      "label": "🗄️ Prisma: Studio",
+      "type": "shell",
+      "command": "pnpm",
+      "windows": {
+        "command": "pnpm.cmd"
+      },
+      "args": ["run", "db:studio"],
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated"
+      }
+    },
+    {
+      "label": "📱 Flutter: Pub Get",
+      "type": "shell",
+      "command": "flutter",
+      "args": ["pub", "get"],
+      "options": {
+        "cwd": "${workspaceFolder}/apps/jahat_app"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "📱 Flutter: Clean",
+      "type": "shell",
+      "command": "flutter",
+      "args": ["clean"],
+      "options": {
+        "cwd": "${workspaceFolder}/apps/jahat_app"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "📱 Flutter: Run Windows Desktop",
+      "type": "shell",
+      "command": "flutter",
+      "args": ["run", "-d", "windows"],
+      "options": {
+        "cwd": "${workspaceFolder}/apps/jahat_app"
+      },
+      "isBackground": true,
+      "problemMatcher": []
+    },
+    {
+      "label": "📱 Flutter: Run Chrome Web",
+      "type": "shell",
+      "command": "flutter",
+      "args": ["run", "-d", "chrome", "--web-port", "3001"],
+      "options": {
+        "cwd": "${workspaceFolder}/apps/jahat_app"
+      },
+      "isBackground": true,
+      "problemMatcher": []
+    },
+    {
+      "label": "📱 Flutter: Run Mobile (Android)",
+      "type": "shell",
+      "command": "flutter",
+      "args": ["run"],
+      "options": {
+        "cwd": "${workspaceFolder}/apps/jahat_app"
+      },
+      "isBackground": true,
+      "problemMatcher": []
+    },
+    {
+      "label": "📱 Flutter: Run Unit & Widget Tests",
+      "type": "shell",
+      "command": "flutter",
+      "args": ["test"],
+      "options": {
+        "cwd": "${workspaceFolder}/apps/jahat_app"
+      },
+      "group": {
+        "kind": "test",
+        "isDefault": false
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "📱 ADB: Reverse Ports for Android",
+      "type": "shell",
+      "command": "pnpm",
+      "windows": {
+        "command": "pnpm.cmd"
+      },
+      "args": ["run", "adb:reverse"],
+      "problemMatcher": []
+    },
+    {
+      "label": "📦 Turbo: Build All",
+      "type": "shell",
+      "command": "pnpm",
+      "windows": {
+        "command": "pnpm.cmd"
+      },
+      "args": ["run", "build"],
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "problemMatcher": ["$tsc"]
+    },
+    {
+      "label": "🧪 Turbo: Run All Tests",
+      "type": "shell",
+      "command": "pnpm",
+      "windows": {
+        "command": "pnpm.cmd"
+      },
+      "args": ["run", "test"],
+      "group": {
+        "kind": "test",
+        "isDefault": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "🧹 Turbo: Lint All",
+      "type": "shell",
+      "command": "pnpm",
+      "windows": {
+        "command": "pnpm.cmd"
+      },
+      "args": ["run", "lint"],
+      "problemMatcher": ["$eslint-compact"]
+    }
+  ]
+}
+

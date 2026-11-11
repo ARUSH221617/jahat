@@ -1,0 +1,48 @@
+FROM node:22-alpine AS base
+WORKDIR /app
+RUN sed -i 's/dl-cdn.alpinelinux.org/mirrors.aliyun.com/g' /etc/apk/repositories && \
+    apk add --no-cache ffmpeg openssl libc6-compat
+ENV PNPM_HOME="/pnpm"
+ENV PATH="$PNPM_HOME:$PATH"
+RUN npm config set registry https://registry.npmmirror.com && \
+    npm install -g pnpm@10.5.2 && \
+    pnpm config set registry https://registry.npmmirror.com && \
+    pnpm config set store-dir /pnpm/store && \
+    pnpm config set fetch-retries 5
+
+FROM base AS builder
+WORKDIR /app
+
+# 1. Copy workspace manifests first to leverage Docker layer cache
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml turbo.json* ./
+COPY packages/config/package.json ./packages/config/
+COPY packages/shared-types/package.json ./packages/shared-types/
+COPY packages/api-contracts/package.json ./packages/api-contracts/
+COPY apps/web/package.json ./apps/web/
+COPY apps/jahat_app/package.json* ./apps/jahat_app/
+COPY server/core-api/package.json ./server/core-api/
+COPY server/ai-service/package.json ./server/ai-service/
+COPY server/transcoder-worker/package.json ./server/transcoder-worker/
+
+# 2. Install dependencies for transcoder-worker and core-api (for prisma) with BuildKit cache mount
+RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
+    pnpm --filter @jahat/transcoder-worker... --filter @jahat/core-api... install --frozen-lockfile
+
+# 3. Generate Prisma client (cached with BuildKit cache mount unless schema changes)
+ENV PRISMA_ENGINES_CACHE_DIR="/prisma/cache"
+COPY server/core-api/prisma ./server/core-api/prisma
+RUN --mount=type=cache,id=prisma,target=/prisma/cache \
+    for i in 1 2 3 4 5; do pnpm --filter @jahat/core-api exec prisma generate && break || (echo "Retrying prisma generate ($i/5)..." && sleep 3); done
+
+# 4. Copy source code and build
+COPY packages ./packages
+COPY server/core-api ./server/core-api
+COPY server/transcoder-worker ./server/transcoder-worker
+RUN pnpm --filter @jahat/transcoder-worker build
+
+FROM base AS runner
+ENV NODE_ENV=production
+WORKDIR /app
+COPY --from=builder /app ./
+
+CMD ["node", "server/transcoder-worker/dist/index.js"]

@@ -1,0 +1,33 @@
+FROM node:22-alpine
+WORKDIR /app
+ENV PNPM_HOME="/pnpm"
+ENV PATH="$PNPM_HOME:$PATH"
+RUN npm config set registry https://registry.npmmirror.com && \
+    npm install -g pnpm@10.5.2 && \
+    pnpm config set registry https://registry.npmmirror.com && \
+    pnpm config set store-dir /pnpm/store && \
+    pnpm config set fetch-retries 5
+
+COPY package.json pnpm-workspace.yaml pnpm-lock.yaml turbo.json* ./
+COPY packages/config/package.json ./packages/config/
+COPY packages/shared-types/package.json ./packages/shared-types/
+COPY packages/api-contracts/package.json ./packages/api-contracts/
+COPY apps/web/package.json ./apps/web/
+COPY apps/jahat_app/package.json* ./apps/jahat_app/
+COPY server/core-api/package.json ./server/core-api/
+COPY server/ai-service/package.json ./server/ai-service/
+COPY server/transcoder-worker/package.json ./server/transcoder-worker/
+
+RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
+    pnpm install --frozen-lockfile
+
+ENV PRISMA_ENGINES_CACHE_DIR="/prisma/cache"
+COPY server/core-api/prisma ./server/core-api/prisma
+RUN --mount=type=cache,id=prisma,target=/prisma/cache \
+    for i in 1 2 3 4 5; do pnpm --filter @jahat/core-api exec prisma generate && break || (echo "Retrying prisma generate ($i/5)..." && sleep 3); done
+
+COPY . .
+
+EXPOSE 3000
+
+CMD ["sh", "-c", "pnpm --filter @jahat/core-api exec prisma db push --accept-data-loss && pnpm run dev"]

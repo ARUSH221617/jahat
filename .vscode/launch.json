@@ -1,0 +1,196 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "⚡ Core API: Fastify (Node Direct)",
+      "type": "node",
+      "request": "launch",
+      "cwd": "${workspaceFolder}/server/core-api",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["--import", "tsx", "--watch"],
+      "args": ["src/main.ts"],
+      "skipFiles": ["<node_internals>/**"],
+      "console": "integratedTerminal",
+      "restart": true,
+      "internalConsoleOptions": "neverOpen"
+    },
+    {
+      "name": "⚡ Core API: Fastify (Terminal)",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "pnpm --filter @jahat/core-api dev",
+      "cwd": "${workspaceFolder}"
+    },
+    {
+      "name": "🤖 AI Service: Fastify (Node Direct)",
+      "type": "node",
+      "request": "launch",
+      "cwd": "${workspaceFolder}/server/ai-service",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["--import", "tsx", "--watch"],
+      "args": ["src/main.ts"],
+      "skipFiles": ["<node_internals>/**"],
+      "console": "integratedTerminal",
+      "restart": true,
+      "internalConsoleOptions": "neverOpen"
+    },
+    {
+      "name": "🤖 AI Service: Fastify (Terminal)",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "pnpm --filter @jahat/ai-service dev",
+      "cwd": "${workspaceFolder}"
+    },
+    {
+      "name": "🎬 Transcoder Worker (Node Direct)",
+      "type": "node",
+      "request": "launch",
+      "cwd": "${workspaceFolder}/server/transcoder-worker",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["--import", "tsx", "--watch"],
+      "args": ["src/index.ts"],
+      "skipFiles": ["<node_internals>/**"],
+      "console": "integratedTerminal",
+      "restart": true,
+      "internalConsoleOptions": "neverOpen"
+    },
+    {
+      "name": "🎬 Transcoder Worker (Terminal)",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "pnpm --filter @jahat/transcoder-worker dev",
+      "cwd": "${workspaceFolder}"
+    },
+    {
+      "name": "🌐 Next.js: Web Server (Terminal)",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "pnpm --filter @jahat/web dev:debug",
+      "cwd": "${workspaceFolder}"
+    },
+    {
+      "name": "🌐 Next.js: Web Browser (Chrome)",
+      "type": "chrome",
+      "request": "launch",
+      "url": "http://localhost:3000",
+      "webRoot": "${workspaceFolder}/apps/web"
+    },
+    {
+      "name": "🌐 Next.js: Web Browser (Edge)",
+      "type": "msedge",
+      "request": "launch",
+      "url": "http://localhost:3000",
+      "webRoot": "${workspaceFolder}/apps/web"
+    },
+    {
+      "name": "📱 Flutter: Jahat App (Windows Desktop)",
+      "type": "dart",
+      "request": "launch",
+      "cwd": "apps/jahat_app",
+      "program": "apps/jahat_app/lib/main.dart",
+      "deviceId": "windows"
+    },
+    {
+      "name": "📱 Flutter: Jahat App (Chrome Web)",
+      "type": "dart",
+      "request": "launch",
+      "cwd": "apps/jahat_app",
+      "program": "apps/jahat_app/lib/main.dart",
+      "deviceId": "chrome",
+      "args": ["--web-port", "3001"]
+    },
+    {
+      "name": "📱 Flutter: Jahat App (Mobile / Default)",
+      "type": "dart",
+      "request": "launch",
+      "cwd": "apps/jahat_app",
+      "program": "apps/jahat_app/lib/main.dart"
+    },
+    {
+      "name": "📱 Flutter: Run All Tests",
+      "type": "dart",
+      "request": "launch",
+      "cwd": "apps/jahat_app",
+      "program": "apps/jahat_app/test"
+    },
+    {
+      "name": "🔗 Attach: Core API (Port 9229)",
+      "type": "node",
+      "request": "attach",
+      "port": 9229,
+      "restart": true,
+      "skipFiles": ["<node_internals>/**"]
+    },
+    {
+      "name": "🔗 Attach: AI Service (Port 9230)",
+      "type": "node",
+      "request": "attach",
+      "port": 9230,
+      "restart": true,
+      "skipFiles": ["<node_internals>/**"]
+    },
+    {
+      "name": "🔗 Attach: Transcoder Worker (Port 9231)",
+      "type": "node",
+      "request": "attach",
+      "port": 9231,
+      "restart": true,
+      "skipFiles": ["<node_internals>/**"]
+    },
+    {
+      "name": "🔗 Attach: Next.js Web (Port 9228)",
+      "type": "node",
+      "request": "attach",
+      "port": 9228,
+      "restart": true,
+      "skipFiles": ["<node_internals>/**"]
+    },
+    {
+      "name": "🔗 Attach: Pick Running Process",
+      "type": "node",
+      "request": "attach",
+      "processId": "${command:PickProcess}",
+      "restart": true,
+      "skipFiles": ["<node_internals>/**"]
+    }
+  ],
+  "compounds": [
+    {
+      "name": "🔥 Next.js: Full Stack (Server + Chrome)",
+      "configurations": [
+        "🌐 Next.js: Web Server (Terminal)",
+        "🌐 Next.js: Web Browser (Chrome)"
+      ],
+      "stopAll": true
+    },
+    {
+      "name": "🚀 Backend Services (Core API + AI Service + Transcoder)",
+      "configurations": [
+        "⚡ Core API: Fastify (Node Direct)",
+        "🤖 AI Service: Fastify (Node Direct)",
+        "🎬 Transcoder Worker (Node Direct)"
+      ],
+      "stopAll": true
+    },
+    {
+      "name": "💎 Full Monorepo (Core API + AI Service + Web Server)",
+      "configurations": [
+        "⚡ Core API: Fastify (Node Direct)",
+        "🤖 AI Service: Fastify (Node Direct)",
+        "🌐 Next.js: Web Server (Terminal)"
+      ],
+      "stopAll": true
+    },
+    {
+      "name": "🌟 Full Monorepo + Web Browser",
+      "configurations": [
+        "⚡ Core API: Fastify (Node Direct)",
+        "🤖 AI Service: Fastify (Node Direct)",
+        "🌐 Next.js: Web Server (Terminal)",
+        "🌐 Next.js: Web Browser (Chrome)"
+      ],
+      "stopAll": true
+    }
+  ]
+}
+

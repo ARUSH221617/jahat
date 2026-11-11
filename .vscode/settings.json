@@ -1,4 +1,41 @@
 {
-    "WillLuke.nextjs.addTypesOnSave": true,
-    "WillLuke.nextjs.hasPrompted": true
+  "WillLuke.nextjs.addTypesOnSave": true,
+  "WillLuke.nextjs.hasPrompted": true,
+  "debug.javascript.autoAttachFilter": "smart",
+  "terminal.integrated.defaultProfile.windows": "PowerShell",
+  "terminal.integrated.profiles.windows": {
+    "PowerShell": {
+      "source": "PowerShell",
+      "icon": "terminal-powershell",
+      "args": ["-NoExit", "-ExecutionPolicy", "Bypass"]
+    }
+  },
+  "mcp": {
+    "servers": {
+      "figcraft": {
+        "command": "C:\\Program Files\\FigCraft\\figcraft-cli.exe",
+        "args": [
+          "mcp",
+          "--automation-read-root",
+          "D:\\arush\\jahat",
+          "--automation-write-root",
+          "D:\\arush\\jahat"
+        ]
+      }
+    }
+  },
+  "github.copilot.chat.mcp.servers": {
+    "figcraft": {
+      "command": "C:\\Program Files\\FigCraft\\figcraft-cli.exe",
+      "args": [
+        "mcp",
+        "--automation-read-root",
+        "D:\\arush\\jahat",
+        "--automation-write-root",
+        "D:\\arush\\jahat"
+      ]
+    }
+  },
+  "dart.flutterHotReloadOnSave": "all",
+  "dart.openDevTools": "flutter"
 }

@@ -1,0 +1,11 @@
+{
+    "schema_version": 2,
+    "commit": "5efb60623d9697053f361f528335a43baa9325dd",
+    "indexed_at": "2026-09-22T22:42:19Z",
+    "project": "jahat",
+    "nodes": 12214,
+    "edges": 38648,
+    "original_size": 18087936,
+    "compressed_size": 2568432,
+    "compression_level": 9
+}

@@ -1,77 +1,209 @@
-# Project Design Architecture
+# 🎨 Jahat Platform Unified Design System & UX Specification (`design.md`)
 
-This document describes the design system, aesthetics, typography, styling configuration, and UX guidelines applied across the Jahat Educational Institute portal and AI agent interface.
+> **مرجع جامع و یکپارچه زبان طراحی، سیستم دیزاین، توکن‌های رنگی، تایپوگرافی، چیدمان واکنش‌گرا، ارگونومی پلیر، الگوهای دسترس‌پذیری و سیاست ۴ وضعیتی سامانه آموزشی «جهت»**  
+> *راهنمای رسمی و مشترک فرانت‌اند وب (`apps/web`)، اپلیکیشن موبایل و دسکتاپ (`apps/jahat_app`) و پنل مدیریت.*
 
 ---
 
-## 1. Design System and Colors
+## ۱. هویت بصری و ستون‌های طراحی (Core Design Pillars)
 
-The project leverages **Tailwind CSS v4** utilizing **OKLCH** color values. The OKLCH color space provides uniform perceptual brightness control and richer colors.
+طراحی سامانه «جهت» حول ۴ ستون اصلی شکل گرفته است:
 
-### 1.1 Color Palette Mapping
-CSS custom variables are defined inside [globals.css](../src/app/globals.css) and exposed under `@theme inline` mapping to standard Tailwind utility classes:
+```
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                           Jahat Core Design Pillars                         │
+├──────────────────────┬──────────────────────┬───────────────────────────────┤
+│ 1. Editorial Paper   │ 2. Living World      │ 3. Samsung One UI 6.x         │
+│    Canvas            │    Arcade            │    Precision                  │
+│    پس‌زمینه آرام کاغذ  │    جهان زنده، نقشه   │    اسکوارکل، پدهای لمسی ارگونومیک│
+│    آبی برای تمرکز     │    زیگزاگی و همراه    │    و کانتینرهای ماژولار ادمین │
+├──────────────────────┴──────────────────────┴───────────────────────────────┤
+│ 4. LMS Cognitive Ergonomics (تمرکز دیداری در تماشای درس و ویدیو)              │
+│    تفکیک صحنه اصلی پخش ویدیو از ابزارهای جانبی بدون تحمیل سربار شناختی      │
+└─────────────────────────────────────────────────────────────────────────────┘
+```
 
-| Color Token | Light Mode Value (OKLCH) | Dark Mode Value (OKLCH) | Description |
+1. **Editorial Paper Canvas (فضای آکادمیک و آرامش‌بخش):** پس‌زمینه کاغذی با تم ملایم آبی در روز (`#F8FDFE`) و اقیانوس شب تیره در شب (`#01070B`)، محیطی علمی، تمیز و متمرکز برای ساعت‌ها مطالعه بدون خستگی چشم پدید می‌آورد.
+2. **Living World Arcade (جهان زنده یادگیری):** «جهت مکانی است که در آن سفر می‌کنی، نه برنامه‌ای که با آن کار می‌کنی». نقشه یادگیری به صورت مسیر کوهستانی عمودی با سنگ‌چین‌های شناور (Stepping Stones)، همراه مجازی (Pet Mascot)، نبردهای Boss Battle و نوار استمرار (`🔥 Streak`) تجسم می‌یابد.
+3. **Samsung One UI 6.x Precision (پنل مدیریت و داشبورد اداری):** رابط‌های مدیریت، سازنده نقشه‌های راه، استودیوی سرفصل‌ها و ماژول‌های هوش مصنوعی با هندسه گوشه‌گرد اسکوارکل (`rounded-[28px]` تا `rounded-[32px]`)، پدهای لمسی ارگونومیک و تفکیک ماژولار طراحی شده‌اند.
+4. **LMS Cognitive Ergonomics (تمرکز دیداری در تماشای درس):** تفکیک بستر پخش ویدیو به عنوان صحنه اصلی یادگیری از ابزارهای جانبی (سرفصل‌ها، یادداشت‌برداری، تالار گفتگو) در پنل‌های کشویی بدون ایجاد حواس‌پرتی شناختی.
+
+---
+
+## ۲. سیستم رنگ و توکن‌های پالت (Color Systems & Palette Tokens)
+
+### ۲.۱. وب‌پورتال: فضای رنگی یکنواخت OKLCH در Tailwind CSS v4
+فرانت‌اند وب بر مبنای فضای نوری یکنواخت **OKLCH** تعریف شده است تا شفافیت و درخشندگی در کلیه نمایشگرها یکسان باقی بماند (`apps/web/src/app/globals.css`):
+
+```css
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-primary: var(--primary);
+  --color-secondary: var(--secondary);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --font-sans: "IRANSans", sans-serif;
+  --radius-sm: calc(var(--radius) - 4px); /* 6px */
+  --radius-md: calc(var(--radius) - 2px); /* 8px */
+  --radius-lg: var(--radius);              /* 10px */
+  --radius-xl: calc(var(--radius) + 4px); /* 14px */
+}
+
+:root {
+  --radius: 0.625rem;
+  --background: oklch(0.99 0.005 225); /* #F8FDFE */
+  --foreground: oklch(0.18 0.03 225);
+  --card: oklch(1 0 0);
+  --primary: oklch(0.4417 0.2176 270.30); /* #2D38C8 - آبی اصلی جهت */
+  --primary-foreground: oklch(0.99 0.005 225);
+  --secondary: oklch(1 0 0);
+  --muted: oklch(0.96 0.015 225);
+  --muted-foreground: oklch(0.5 0.03 225);
+  --accent: oklch(0.8633 0.1764 89.91); /* #FFCB00 - طلایی پاداش و XP */
+  --destructive: oklch(0.55 0.18 25);
+  --border: oklch(0.91 0.015 225);
+}
+
+.dark {
+  --background: oklch(0.12 0.02 225); /* #01070B */
+  --foreground: oklch(0.98 0.005 225);
+  --card: oklch(0.16 0.02 225);
+  --primary: oklch(0.55 0.18 270.30);
+  --accent: oklch(0.90 0.15 89.91);
+  --destructive: oklch(0.48 0.15 25);
+  --border: oklch(0.22 0.02 225);
+}
+```
+
+---
+
+### ۲.۲. اپلیکیشن موبایل: توکن‌های رنگی sRGB و سیستم حالات سه‌گانه
+در اپلیکیشن فلاتر (`apps/jahat_app/lib/config/theme/app_colors.dart`)، مقادیر OKLCH با دقت بصری به کد‌های استاندارد sRGB نگاشت شده‌اند:
+
+| نام توکن Dart | تم روشن (Light Hex) | تم تاریک (Dark Hex) | کاربرد و رفتار در اپلیکیشن موبایل |
 | :--- | :--- | :--- | :--- |
-| `--background` | `oklch(0.99 0.005 225)` | `oklch(0.12 0.02 225)` | Body background color |
-| `--foreground` | `oklch(0.18 0.03 225)` | `oklch(0.98 0.005 225)` | Primary text color |
-| `--primary` | `oklch(0.4417 0.2176 270.30)` (`#2d38c8`) | `oklch(0.55 0.18 270.30)` | Highlight and primary buttons |
-| `--secondary` | `oklch(1 0 0)` (`#ffffff`) | `oklch(1 0 0)` | Secondary elements and pills |
-| `--muted` | `oklch(0.96 0.015 225)` | `oklch(0.18 0.02 225)` | Subtle backdrops / placeholders |
-| `--muted-foreground`| `oklch(0.5 0.03 225)` | `oklch(0.65 0.02 225)` | Inactive states / labels |
-| `--accent` | `oklch(0.8633 0.1764 89.91)` (`#ffcb00`) | `oklch(0.90 0.15 89.91)` | Hover accent backgrounds / awards |
-| `--destructive` | `oklch(0.55 0.18 25)` | `oklch(0.48 0.15 25)` | Errors / Delete actions |
-| `--border` | `oklch(0.91 0.015 225)` | `oklch(0.22 0.02 225)` | Borders with light transparency |
+| `JahatColors.background` | `#F8FDFE` | `#01070B` | پس‌زمینه اصلی صفحات و Scaffold |
+| `JahatColors.foreground` | `#02141B` | `#F5F9FB` | رنگ متون اصلی و عناوین |
+| `JahatColors.card` | `#FFFFFF` | `#101D22` | بدنه کارت‌ها، دیالوگ‌ها و باتم‌شیت |
+| `JahatColors.primary` | `#2D38C8` | `#4B64D9` | رنگ اصلی برند — دکمه‌های اصلی و حلقه فوکوس |
+| `JahatColors.accent` | `#FFCB00` | `#FFD95A` | رنگ طلایی جهت — XP، جوایز، شعله استریک 🔥 |
+| `JahatColors.destructive` | `#C53637` | `#A12F2F` | اقدامات حذف، هشدار اتمام زمان آزمون |
+| `JahatColors.border` | `#D7E4E9` | `#101D22` | خطوط حائل بسیار نازک (Hairline Borders) |
 
-### 1.2 Layout & Borders
-*   **Border Radius**: Controlled via `--radius: 0.625rem`. Responsive modifiers compute:
-    *   `rounded-sm` -> `calc(var(--radius) - 4px)` (6px)
-    *   `rounded-md` -> `calc(var(--radius) - 2px)` (8px)
-    *   `rounded-lg` -> `var(--radius)` (10px)
-    *   `rounded-xl` -> `calc(var(--radius) + 4px)` (14px)
-*   **Shadows and Glows**: Tailwind CSS shadows are layered to offer premium card elevations without adding heavy borders.
+#### سیستم حالات نوری سه‌گانه (`JahatMoodTheme`)
+اپلیکیشن در ۳ اتمسفر نوری مجزا رفتار می‌کند:
+1. **`study` (محیط مطالعه آرام):** پس‌زمینه کاغذی روشن برای مطالعه سرفصل‌ها، چت پشتیبانی و کارنامه‌ها.
+2. **`arena` (محیط هیجان و نبرد):** پس‌زمینه تیره اقیانوسی (`#01070B`) با نئون‌های بنفش/قرمز برای پلیر ویدیو، آزمون‌های زمان‌دار و غول‌های ریاضی.
+3. **`world` (محیط پویا و تعاملی):** گرادیانت‌های زنده اتمسفری برای پناهگاه حیوان خانگی (Pet Sanctuary) و درخت مهارت‌ها.
 
 ---
 
-## 2. Typography
-
-The layout relies on the **IRANSans** font family for all text and Persian typography:
-*   **Sans font**: `'IRANSans'` used for titles, paragraphs, navigation, and regular interface controls.
-*   **Mono font**: uses the system default monospace stack (via Tailwind's `font-mono`) for syntax-highlighted code blocks, spreadsheets, logs, and technical variables.
-
----
-
-## 3. Aesthetic Themes and Animations
-
-The user interface implements several high-end interactive visual styles:
-
-### 3.1 Custom Animations
-Animations are defined natively inside [globals.css](../src/app/globals.css) layer utilities:
-*   **Fade In (`.animate-fade-in`)**: Animates opacity from 0 to 1 and moves content upwards by `20px` over `0.8s`.
-*   **Fade In Delay (`.animate-fade-in-delay`)**: Introduces a `0.3s` staggered delay for multi-step content reveals, providing a smooth entry transition.
-
-### 3.2 Glassmorphism & Micro-Interactions
-*   **Translucent Navigation**: The headers and toolbars employ backing filters (`backdrop-blur-md`) overlaid on semi-transparent background colors.
-*   **Hover states**: UI icons and buttons use swift hover transitions (`transition-all duration-200`) and slight scaling changes.
+### ۲.۳. پنل مدیریت: سیستم رنگ اسکوارکل One UI 6.x
+- **آبی وان یوآی (Primary):** `#0381FE` (Hover: `#006BD1`, Light Tonal: `#E8F2FF`)
+- **بنفش گلکسی (Galaxy Purple):** `#7122FA` (Light: `#F2EBFE`, Dark: `#27144E`)
+- **سبز زمردی (Emerald Success):** `#00C9A7` (Light: `#E6F9F5`)
+- **مرجانی/سرخابی (Warning/Danger):** `#FF647C`
+- **کهربایی (Alerts / Tokens):** `#FFA100`
 
 ---
 
-## 4. Layout Layouts & UX Architecture
+## ۳. هندسه شعاع‌ها و سایه‌ها (Radii & Elevation System)
 
-### 4.1 Split-Screen Canvas (Artifacts)
-The chat interface features an asymmetric layout that adapts in real-time:
-*   **Single-Pane Chat**: By default, the interface is centered, optimized for direct dialogue.
-*   **Split Pane (50/50)**: When a document or script is generated, the layout shifts to host the conversation in the left pane and the **Artifact Viewer** in the right pane.
-*   **Artifact Toolbar**: Includes control utilities (e.g., zoom/fit, copy content, code execution, console output, and diff view).
+### ۳.۱. مقیاس گوشه‌گردی وب و موبایل
+- `radiusSm` (6px): تگ‌های کوچک، چیپ‌های فیلتر، بج‌های زمان ویدیو.
+- `radiusMd` (8px): فیلدهای ورودی متن، دکمه‌های ثانویه، حباب پیام‌ها.
+- `radiusLg` (10px): کانتینرهای پیش‌فرض، دیالوگ‌های هشدار.
+- `radiusXl` (14px): کارت‌های دروس، کارت‌های کارنامه آزمون.
+- `radiusPill` (999px): بج‌های XP، وضعیت استریک و آواتارها.
 
-### 4.2 Admin Panel Layout
-*   **Navigation Shell**: Uses a collapsible grid system consisting of a sticky side sidebar and a responsive top header for mobile access.
-*   **Data Presentation**: Multi-column responsive table interfaces containing custom search query filters, pagination steps, and inline action items.
+### ۳.۲. مقیاس وان یوآی پنل ادمین
+- کانتینرهای اصلی و هدرها: `rounded-[32px]` یا `rounded-[36px]`.
+- کارت‌های ماژول داشبورد: `rounded-[28px]`.
+- دکمه‌های تعاملی: `rounded-[24px]` یا کاملاً گرد (`rounded-full`).
+- بج‌ها و آیکون ماژول‌ها: `rounded-[18px]` تا `rounded-[22px]`.
 
-### 4.3 Public-Facing Landing Page
-*   **Hero Section**: Uses a modern gradient background layout (`bg-linear-to-br from-blue-50 to-indigo-100`) combined with high-contrast text layout hierarchy.
-*   **Course Catalog grid**: Responsive list items using `grid-cols-1 md:grid-cols-2 lg:grid-cols-3` which house custom thumbnail placeholders, level badges, and course parameters.
+---
 
-### 4.4 Right-to-Left (RTL) Support
-*   **Persian (fa) Optimization**: Document directionality is set to `dir="rtl"` and page locale to `lang="fa"` across all root layout definitions.
-*   **Tailwind Logical Properties**: Uses bidirectional logical classes (like `ms-*`, `pe-*`, `start-*`, `end-*`) to automatically mirror padding, margins, borders, and position coordinates based on text direction.
+## ۴. تایپوگرافی، چیدمان راست‌به‌چپ (RTL) و استثناهای LTR
+
+### ۴.۱. فونت‌های استاندارد
+1. **`IRANSansWeb (FaNum)`**: قلم استاندارد متن بدنه، گزینه‌های آزمون، توضیحات دروس و فرم‌ها همراه با ارقام فارسی یکدست.
+2. **`IRANYekan`**: قلم نمایشی هدرها، کارت‌های لول، کارنامه نهایی و اعداد بزرگ XP.
+3. **`System Monospace Stack`**: کدها، شناسه‌های تراکنش، لاگ‌ها و تایم‌کد ویدیو.
+
+### ۴.۲. قواعد راست‌به‌چپ (RTL)
+- کلیه صفحات وب با `dir="rtl"` و `lang="fa"` و در فلاتر با `Directionality(textDirection: TextDirection.rtl)` آغاز می‌شوند.
+- در وب باید منحصراً از ویژگی‌های منطقی CSS (`margin-inline-start`, `padding-inline-end`, `start-0`, `end-0`) استفاده شود.
+- در فلاتر باید از `EdgeInsetsDirectional` و `AlignmentDirectional` استفاده شود.
+
+### ۴.۳. استثناهای قطعی و غیرقابل تغییر: نوار زمان ویدیو و ریاضیات اکیداً چپ‌به‌راست (LTR)
+> [!IMPORTANT]
+> **۱. کنترل‌های ویدیویی و نوار Seekbar تحت هیچ شرایطی نباید آینه‌ای شوند.**  
+> حرکت نوار زمان در مدل ذهنی بین‌المللی از صفر در سمت چپ آغاز شده و به سمت راست پیش می‌رود. آینه‌سازی نوار زمان باعث وارونه شدن فلش پخش (Play) به علامت عقب‌گرد شده و کاربر را سردرگم می‌کند.  
+> **۲. فرمول‌های ریاضی KaTeX و کدهای انگلیسی** باید با تگ `<bdi>` یا ویجت `Directionality(textDirection: TextDirection.ltr)` ایزوله گردند تا از پرش پرانتزها، توان‌ها و علائم نگارشی جلوگیری شود.
+
+---
+
+## ۵. بازطراحی تجربه تماشای درس (LMS Lesson Experience)
+
+### ۵.۱. چیدمان دسکتاپ (تمرکز دو ستونه)
+- **سایدبار سرفصل (سمت راست در RTL):** عرض ۳۲۰ تا ۳۸۰ پیکسل شامل نام دوره، نوار درصد پیشرفت کل، لیست آکاردئونی فصول و جلسات همراه با آیکون‌های وضعیت (تکمیل، جاری، قفل).
+- **بستر پخش و محتوا (سمت چپ در RTL):** پلیر HLS با نسبت تصویر ۱۶:۹، کلید تغییر وضعیت به حالت تئاتر (Cinema Mode)، برگه یادداشت‌های دارای برچسب زمانی و بخش پرسش و پاسخ.
+
+### ۵.۲. ارگونومی موبایل و ناحیه لمسی شست (Thumb Zone)
+- ویدیو در یک‌سوم بالایی صفحه با نسبت ۱۶:۹ لنگر می‌اندازد.
+- سرفصل آموزشی در قالب یک برگه زیرین معلق (Modal Bottom Sheet) قابل باز شدن با دستگیره کششی در دسترس است.
+- کنترل‌های اصلی («تکمیل و درس بعدی» و پیکان بازگشت) درون یک نوار چسبان در پایین صفحه (Sticky Bottom Bar) با رعایت حریم امن `env(safe-area-inset-bottom)` تعبیه می‌شوند.
+
+### ۵.۳. پروتکل هدایت خودکار ۱۰ ثانیه‌ای
+- با اتمام ویدیو، پنجره‌ای نیمه‌شفاف با شمارش معکوس ۱۰ ثانیه‌ای جهت انتقال به درس بعدی ظاهر می‌شود.
+- کاربر در هر لحظه می‌تواند با کلیک روی «لغو» یا فشردن کلید `Escape` شمارش را متوقف سازد.
+
+---
+
+## ۶. جهان زنده و نقشه‌های مفهومی (Living World Architecture)
+
+### ۶.۱. نقشه مفهومی سنگ‌چین (Stepping Stones)
+- نقشه زیگزاگی کوهستانی صعودی.
+- **گره تکمیل‌شده:** زمردی با ۱ تا ۳ ستاره طلایی.
+- **گره جاری:** درخشان همراه با حضور فیزیکی حیوان خانگی (Mascot).
+- **گره قفل‌شده:** طوسی سنگی همراه با قفل.
+- **گره غول (Boss Battle):** سنگ‌چین شش‌ضلعی احاطه‌شده با هاله نئونی.
+
+### ۶.۲. رفتارها و الگوهای ممنوعه در همراه مجازی (Mascot Anti-Patterns)
+- پرتاب کاغذ رنگی (Confetti) برای اقدامات غیردستاورد (مانند باز کردن صفحه یا فرستادن پیام).
+- صحبت کردن کاراکتر با زبان پیام خطای سیستمی سرور.
+- قفل‌های کاذب که با وضعیت دیتابیس همخوانی ندارند.
+- رنگ طلایی برای هر چیزی جز پاداش واقعی، سکه یا XP.
+
+---
+
+## ۷. الزامات دسترس‌پذیری (WCAG 2.2 Level AA)
+
+1. **کنتراست رنگ‌ها:** حداقل نسبت $4.5:1$ برای متون عادی و $3:1$ برای آیکون‌ها و مرزهای گرافیکی.
+2. **ناحیه امن لمسی:** حداقل ابعاد $48 \times 48\,\text{px}$ با $8\,\text{px}$ فاصله برای تمامی کلیدها در تلفن همراه.
+3. **پیمایش کیبورد:** امکان استفاده کامل از سامانه با کلیدهای `Tab`, `Enter`, `Space` و بازگشت از مودال‌ها با `Escape`.
+4. **صفحه‌خوان‌ها:** نوار زمان ویدیو دارای `role="slider"` با اعلام زمان فارسی (`aria-valuetext="۳ دقیقه از ۱۰ دقیقه"`).
+
+---
+
+## ۸. سیاست قطعی حالت‌های چهارگانه (Zero-Mock Policy)
+
+هیچ صفحه‌ای در فرانت‌اند وب یا اپلیکیشن موبایل بدون طراحی و کدنویسی هر ۴ وضعیت زیر تایید و منتشر نمی‌شود:
+
+```mermaid
+flowchart LR
+    State1["۱. Loading (درحال بارگذاری)\nاسکلت خاکستری متحرک Shimmer"] --> State2["۲. Empty (بدون داده)\nتصویرسازی بومی + اکشن اولیه"]
+    State2 --> State3["۳. Error (خطا)\nشرح قابل فهم + کد پیگیری + تلاش مجدد"]
+    State3 --> State4["۴. Offline (آفلاین)\nنشانگر زرد آفلاین + واکشی کش محلی SQLite"]
+```
+
+1. **Loading (درحال بارگذاری):** اسکلت خاکستری متحرک (Shimmer Skeleton) منطبق با فرم دقیق کارت‌ها.
+2. **Empty (بدون داده):** تصویرسازی برداری بومی، پیام دلگرم‌کننده فارسی و دکمه اقدام اولیه.
+3. **Error (خطا):** شرح قابل‌فهم علت خطا، کد خطا برای پشتیبانی و دکمه «تلاش مجدد».
+4. **Offline (آفلاین):** نمایش برچسب زرد حالت آفلاین همراه با واکشی داده‌های کش‌شده محلی SQLite.

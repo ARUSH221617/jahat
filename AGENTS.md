@@ -1,52 +1,84 @@
-# Repository Guidelines
+# 🤖 AI Agent Operational Guidelines & Knowledge Protocols (`AGENTS.md`)
 
-## Overview
+> **Authoritative Operational Manual, Code Discovery Protocols, Knowledge Graph Standards, and Development Guardrails for AI Coding Assistants in the Jahat Repository.**
 
-This is **jahat** (`package.json` name), a Next.js App Router (Next 16, React 19) application written in TypeScript for the "جهت" educational institute. It is a RTL Persian platform: course catalog and sales, blog with a rich text editor (Lexical/ProseMirror), an admin panel, user dashboard, chat with AI agents, and an artifacts system. Styling is Tailwind CSS 4 with shadcn/ui primitives. Data lives in PostgreSQL (Prisma ORM), with Redis (BullMQ) for queues and Vercel Blob for file storage. Use `pnpm` — the repo has `pnpm-lock.yaml` and a `pnpm-workspace.yaml` (pnpm 10; do not run `npm install`).
+---
 
-## Project Structure
+## ۱. مرور کلان و ساختار ریپازیتوری (Repository Overview)
 
-- `src/app/` — App Router route groups `(admin)`, `(agent)`, `(auth)`, `(blog)`, `(dashboard)`, `(default)`, plus `api/` endpoints.
-- `src/components/` — reusable UI, feature, admin, blog, and agent components; primitives live in `src/components/ui/`.
-- `src/lib/` — shared logic (auth, db, redis, queue, s3-storage, validations, settings, zarinpal).
-- `src/services/` — third-party integrations (AuthService, BaleOtp, Melipayamak).
-- `src/hooks/`, `src/types/`, `src/artifacts/` — hooks, type declarations, artifact definitions.
-- `prisma/` — `schema.prisma` plus migrations; `db/` — seed (`db/seed.ts`) and legacy artifacts.
-- `tests/` — Jest tests; `tests/e2e/` and `tests/routes/` are Playwright suites (see `playwright.config.ts`).
-- `docs/` — `design.md` (architecture), `structure.md`, and `v1/`, `v2/`, `v3/` plans, PRDs, and tasks.
+سامانه «جهت» یک پلتفرم یکپارچه آموزشی، گیمیفای‌شده و چندسکویی است که در قالب مونو‌ریپو (`pnpm` نسخه ۱۰ و `Turborepo` نسخه ۲) توسعه یافته است:
+- **`apps/web`**: پورتال وب، داشبورد مدیریت و فراگیران (Next.js 16، React 19، Tailwind CSS v4، shadcn/ui).
+- **`apps/jahat_app`**: اپلیکیشن کلاینت موبایل و دسکتاپ ویندوز (Flutter 3.x، Dart 3.6، hooks_riverpod، SQLite محلی).
+- **`server/core-api`**: سرور بک‌اند اصلی و متولی دیتابیس (Fastify 5، Prisma ORM 6، PostgreSQL 16 + pgvector).
+- **`server/ai-service`**: سرویس هوش مصنوعی، پاسخ‌دهی جریانی و صف‌های RAG (Fastify 5، BullMQ، pgvector).
+- **`server/transcoder-worker`**: پردازشگر ویدیو و تبدیل HLS انکریپت‌شده AES-128 (BullMQ، FFmpeg).
+- **`packages/api-contracts`**: مشخصات OpenAPI 3.0 (`docs/openapi.json`) و کلاینت تایپ‌شده SDK.
+- **`packages/shared-types`**: مدل‌های مشترک دامنه، تایپ‌های DTO و اینام‌های سراسری.
 
-Use `@/` imports for `src/` (mapped in `tsconfig.json` and `jest.config.js`).
+---
 
-## Dev Environment
+## ۲. ارجاع به اسناد مرجع و مستندات پایه (Documentation Ecosystem)
 
-- Node + pnpm are required. The project targets PostgreSQL and expects the `.env` file to hold real secrets: `DATABASE_URL`, `NEXTAUTH_SECRET`, `JWT_SECRET`, `NEXTAUTH_URL`, `NEXT_PUBLIC_BASE_URL`, `OPENROUTER_API_KEY`, `BLOB_STORE_ID`, `BLOB_READ_WRITE_TOKEN`, `ZARINPAL_MERCHANT_ID`, `BALE_GATEWAY_USERNAME`, `BALE_GATEWAY_PASSWORD`, `REDIS_URL`, `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`. The committed `.env.example` only lists a subset — treat `.env` / `.env.local` (both gitignored) as the source of truth.
-- For a local database, `docker-compose.yml` runs `postgres:16-alpine` on port 5432 (`jahat-postgres`, user/pass/db all `postgres`). `.env` (not the compose file) sets `DATABASE_URL`.
+کلیه ایجنت‌های هوش مصنوعی قبل از اعمال هرگونه تغییر باید اسناد مرجع مربوطه در پوشه `docs/` را مطالعه و رعایت نمایند:
 
-## Build, Test, and Development Commands
+| نام سند | مسیر فایل | محتوا و دامنه کاربرد |
+| :--- | :--- | :--- |
+| **معماری کلان** | [`docs/architecture.md`](file:///d:/arush/jahat/docs/architecture.md) | توپولوژی سرویس‌ها، دیاگرام‌های Mermaid، پایپ‌لاین‌های BullMQ و HLS، پورت‌ها و دیتابیس |
+| **هویت برند و پداگوژی** | [`docs/jahat.md`](file:///d:/arush/jahat/docs/jahat.md) | فلسفه آموزشی، چرخه یادگیری ۵ مرحله‌ای، کاراکتر جهت‌یار و استانداردهای لحن کلامی |
+| **سیستم دیزاین و UX** | [`docs/design.md`](file:///d:/arush/jahat/docs/design.md) | توکن‌های OKLCH و sRGB، سیستم حالات سه‌گانه، قوانین RTL/LTR، ارگونومی پلیر و سیاست ۴ وضعیتی |
+| **راهنمای توسعه و کد تمیز**| [`docs/guidline.md`](file:///d:/arush/jahat/docs/guidline.md) | اصول Clean Code، ساختار Conventional Commits، گاردریل‌های امنیتی و راهنمای پیاده‌سازی فیچر جدید |
+| **قراردادهای API** | [`docs/openapi.json`](file:///d:/arush/jahat/docs/openapi.json) | مشخصات رسمی اندپوینت‌های RESTful بر پایه استاندارد OpenAPI 3.0 |
 
-- `pnpm dev` — starts Next.js on port 3000.
-- `pnpm build` — runs `prisma generate` then `next build --webpack` and copies static assets into `.next/standalone` (the app runs as a standalone server).
-- `pnpm start` — runs `.next/standalone/server.js` (only valid after `pnpm build`).
-- `pnpm lint` — runs `next lint`.
-- `pnpm test` — runs Jest, which ignores `tests/e2e/` and `tests/routes/`.
-- `pnpm exec playwright test` — runs the Playwright `e2e` and `routes` projects. `playwright.config.ts` starts `pnpm dev` automatically via `webServer` and reads `.env.local`. Route and page tests use `NEXT_PUBLIC_BASE_URL` for absolute URLs.
-- `pnpm db:generate`, `pnpm db:migrate`, `pnpm db:push`, `pnpm db:seed`, `pnpm db:studio`, `pnpm db:reset` — Prisma operations (`prisma.config.ts` points `seed` at `tsx db/seed.ts`; `db:seed` is run as `prisma db seed`).
+---
 
-## Conventions
+## ۳. پروتکل گراف دانش و کاوش کدبیس (Codebase Memory & Graphify Protocols)
 
-- Two-space indentation; double quotes; semicolons; named exports. PascalCase component files (`CourseCard.tsx`), camelCase functions/variables, `use-*.ts(x)` hooks, Next.js route files (`page.tsx`, `layout.tsx`, `route.ts`).
-- ESLint config disables many rules (`no-explicit-any`, `no-unused-vars`, `react-hooks/exhaustive-deps`, `no-console`, `no-debugger`, …) and `next.config.ts` sets `ignoreBuildErrors: true`, so lint and type errors are not a hard gate.
-- API routes live under `src/app/api/<domain>/route.ts`; database access is centralized in `src/lib/db.ts` (avoid raw Prisma calls elsewhere).
-- Route Authorization: Every new `/admin/*` route and `/api/admin/*` endpoint must be registered in `src/proxy.ts` under the relevant permission key (`hasPerm(...)`).
-- Media Isolation & RBAC: Enforce user-scoped prefixes (`${userId}/`) in S3 queries when `media.viewAll` is false. Direct delete/edit must require `media.deleteDirect`/`media.editDirect`; otherwise route through `MediaAction` requests.
-- Redis Error Handling: All `createClient()` or standalone Redis instances must have an explicit `.on("error", ...)` handler attached to avoid unhandled socket exceptions.
-- Dates and UI copy are Persian/RTL (`date-fns-jalali`, `next-intl`); the README is written in Persian.
-- Commits use the Conventional Commit style seen in git history: `feat(admin): …`, `fix: …`, `docs: …`. Keep them focused; no auto-commit without asking.
+پروژه به ابزار MCP حافظه کدبیس (`codebase-memory-mcp`) و گراف دانش ساختاریافته (`graphify`) مجهز است. ایجنت‌ها **باید** ابزارهای گرافی را به جستجوی خام متنی (grep/file_search) ترجیح دهند.
 
-## Pitfalls
+### ۳.۱. اولویت‌بندی ابزارهای کاوش (Priority Order)
+1. `search_graph`: جستجوی توابع، کلاس‌ها، روت‌ها و متغیرها با استفاده از Regex.
+2. `trace_path`: ردیابی جهت‌دار فراخوانی‌ها (چه کسی این متد را صدا می‌زند یا این متد چه توابعی را فراخوانی می‌کند).
+3. `get_code_snippet`: خواندن دقیق بدنه تابع یا کلاس با نام واجد شرایط (Qualified Name) بدون خواندن فایل‌های حجیم.
+4. `check_index_coverage`: اعتبارسنجی دامنه پوشش نمایه قبل از نتیجه‌گیری قطعی در خصوص عدم وجود کد.
+5. `query_graph`: اجرای کوئری‌های Cypher برای الگوهای پیچیده و وابستگی‌های چندسطحی.
+6. `get_architecture`: دریافت خلاصه معماری، گره‌ها و لایه‌های مونو‌ریپو.
 
-- `.env` and `.env.local` hold real credentials (Redis, Blob, Zarinpal, Bale gateway) — never print or commit them; only the placeholder `.env.example` is tracked.
-- Prisma uses `engineType = "binary"` with a PostgreSQL datasource. Migrations must be created with `pnpm db:migrate`; do not hand-edit migration files, and `db/` SQLite files (`dev.db`) are legacy and gitignored.
-- `next.config.ts` has `watchOptions.ignored = ["**/*"]` in dev, so webpack does not hot-reload changed files or discover newly added route directories (`page.tsx`) — restart `pnpm dev` after creating new routes or components.
-- The root contains untracked local-only files (`IDEA.md`, `-p/`, `scratch/`) that are not part of the project; leave them alone.
-- `pnpm build` is heavy (Prisma generate + webpack + standalone copy); prefer `pnpm dev` for iteration.
+### ۳.۲. سطوح اثبات و اعتبارسنجی (Evidence Tiers)
+- **Scout (سطح ۱):** جستجوی مثبت سریع با فراخوانی‌های محدود؛ نباید ادعای جامعیت منفی مطرح شود.
+- **Verify (سطح ۲ - پیش‌فرض):** شواهد مستقیم گرافی، بررسی مسیرهای فراخوانی و اسنیپت‌های دقیق برای ادعاهای اساسی.
+- **Auditor (سطح ۳):** اعتبارسنجی کامل با بررسی هر دو جهت فراخوانی، صفحه‌بندی کامل و تطبیق با کدهای مرجع.
+
+### ۳.۳. پروتکل Graphify
+- هنگام پاسخ به سؤالات پیرامون معماری یا روابط بین فایل‌ها، در صورت وجود `graphify-out/graph.json`، از ابزار `query_graph` یا `graphify query` و `shortest_path` استفاده کنید.
+- پس از اعمال تغییر در فایل‌های کدهای اصلی، فرمان `graphify update .` را جهت به‌روزرسانی درخت AST اجرا نمایید.
+
+### ۳.۴. موارد مجاز برای بازگشت به Grep و Glob
+- جستجوی رشته‌های تحت‌اللفظی خاص (String Literals)، پیام‌های خطای سرور یا کلیدهای فایل‌های پیکربندی.
+- جستجو در فایل‌های غیرکدی (مانند `Dockerfile`, `docker-compose.yml`, اسکریپت‌های شل).
+- زمانی که خروجی ابزارهای گرافی دارای گپ شناسایی‌شده باشد.
+
+---
+
+## ۴. گاردریل‌ها و قوانین غیرقابل تغییر ریپازیتوری (Repository Guardrails)
+
+1. **مدیریت الزامی خطاهای سوکت ردیس:** تمامی نمونه‌های ایجاد شده از ردیس (`createClient()`) باید دارای یک لیسنر صریح `.on("error", ...)` باشند تا از سقوط غیرمنتظره سرور جلوگیری شود.
+2. **ایزوله‌سازی دسترسی به فایل‌های S3:** کوئری‌ها و عملیات فایل‌های ذخیره‌شده باید با پیشوند `${userId}/` کاربر ایزوله گردند. هرگونه حذف یا ویرایش مستقیم نیازمند پرمیشن‌های صریح `media.deleteDirect`/`media.editDirect` است؛ در غیر این صورت باید از طریق موجودیت `MediaAction` درخواست داده شود.
+3. **ثبت مسیرهای ادمین در پراکسی:** هر مسیر جدید در `/admin/*` و هر اندپوینت `/api/admin/*` باید در فایل `src/proxy.ts` با متد `hasPerm(...)` رجیستر شود.
+4. **استثناهای اکید LTR در طراحی راست‌به‌چپ (RTL):**
+   - کنترل‌ها و نوار Seekbar پخش ویدیو تحت هیچ شرایطی نباید آینه‌ای شوند.
+   - فرمول‌های ریاضی KaTeX و قطعه‌کدهای انگلیسی باید با `<bdi>` یا ویجت `Directionality(textDirection: TextDirection.ltr)` ایزوله گردند.
+5. **سیاست ۴ وضعیتی (Zero-Mock Policy):** هر صفحه و ویجت باید هر ۴ وضعیت (Loading با Shimmer، Empty، Error با دکمه تلاش مجدد، و Offline با پشتیبانی محلی) را پیاده‌سازی کند:
+   - **ممنوعیت اسپینر خام (Never a Bare Spinner):** در بستر صفحات، کارت‌ها و کانتینرهای محتوا استفاده از `CircularProgressIndicator()` به صورت خام یا تمام‌صفحه اکیداً ممنوع است و باید از اسکلت شیمر منطبق با چیدمان (`LoadingState` و متغیرهای `.dashboard()`, `.list()`, `.grid()`, `.roadmap()`, `.leaderboard()`, `.profile()`, `.reports()`, `.exam()`, `.remedial()`, `.skillTree()`) استفاده شود.
+   - **لودینگ تصاویر:** در تمام لودرهای تصویر شبکه (`CachedNetworkImageView`)، پلیس‌هولدر پیش‌فرض باید `JahatSkeleton` با ابعاد و شعاع گوشه یکسان باشد.
+   - **اسپینر دکمه‌ها:** اسپینر درون دکمه‌های عملیاتی باید مقید به ابعاد مشخص (مانند `SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))`) باشد.
+   - **جلوگیری از خطای Unbounded Height:** لیست‌های اسکلت درون صفحات باید از `shrinkWrap: true` و `NeverScrollableScrollPhysics` استفاده کنند.
+6. **لینک‌های کلیک‌پذیر فایل‌ها:** تمامی ارجاعات به فایل‌ها و سمبل‌ها در پاسخ‌های ایجنت باید به صورت لینک مارک‌داون گیت‌هاب با شمای `file:///` و اسلش رو به جلو فرمت شوند.
+7. **پیام‌های کامیت استاندارد:** رعایت فرمت Conventional Commits (`feat:`, `fix:`, `refactor:`, `docs:`) الزامی است؛ ایجاد کامیت خودکار بدون اجازه کاربر ممنوع است.
+
+---
+
+## ۵. قوانین تفویض وظایف و ساب‌ایجنت‌ها (Subagent Delegation Rules)
+
+- قبل از اجرای ساب‌ایجنت، کوئری‌های لازم از گراف دانش و پوشش کد در ایجنت والد انجام شده و محدوده دقیق، سمبل‌ها و وظایف مشخص منتقل شود.
+- فرض نکنید ساب‌ایجنت‌ها به ابزارهای MCP دسترسی دارند؛ ساب‌ایجنت باید بر مبنای منابع و کدهای ارائه‌شده اقدام نماید.
+- نیازی به پولینگ (Polling) مداوم پس از راه‌اندازی ساب‌ایجنت نیست؛ سیستم پیام‌های دریافتی را به صورت خودکار اطلاع‌رسانی می‌کند.
