@@ -1188,8 +1188,9 @@ class LoadingState extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(horizontal: 12),
                       decoration: BoxDecoration(
                         color: isDark ? JahatColors.cardDark : JahatColors.card,
-                        borderRadius:
-                            BorderRadius.circular(AppDimensions.radiusPill),
+                        borderRadius: BorderRadius.circular(
+                          AppDimensions.radiusPill,
+                        ),
                         border: Border.all(
                           color: isDark
                               ? JahatColors.borderDark.withValues(alpha: 0.6)
@@ -1214,8 +1215,9 @@ class LoadingState extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 12),
                     decoration: BoxDecoration(
                       color: isDark ? JahatColors.cardDark : JahatColors.card,
-                      borderRadius:
-                          BorderRadius.circular(AppDimensions.radiusPill),
+                      borderRadius: BorderRadius.circular(
+                        AppDimensions.radiusPill,
+                      ),
                       border: Border.all(
                         color: isDark
                             ? JahatColors.borderDark.withValues(alpha: 0.6)

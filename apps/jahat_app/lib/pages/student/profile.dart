@@ -1428,43 +1428,97 @@ class _TimelineSectionState extends ConsumerState<_TimelineSection> {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
 
-      // 1. Next Active Study Lesson (Today)
-      final liveLesson = widget.resumeLesson;
-      if (liveLesson != null && liveLesson.hasActiveLesson) {
-        final lessonTitle = liveLesson.courseTitle.isNotEmpty
-            ? '${liveLesson.courseTitle}: ${liveLesson.title}'
-            : liveLesson.title;
-        final chapterSubtitle = liveLesson.chapterTitle.isNotEmpty
-            ? liveLesson.chapterTitle
-            : 'مسیر یادگیری فعال';
-        final badge = liveLesson.badgeText.isNotEmpty
-            ? liveLesson.badgeText
-            : 'درس تعاملی';
+    // 1. Next Active Study Lesson (Today)
+    final liveLesson = widget.resumeLesson;
+    if (liveLesson != null && liveLesson.hasActiveLesson) {
+      final lessonTitle = liveLesson.courseTitle.isNotEmpty
+          ? '${liveLesson.courseTitle}: ${liveLesson.title}'
+          : liveLesson.title;
+      final chapterSubtitle = liveLesson.chapterTitle.isNotEmpty
+          ? liveLesson.chapterTitle
+          : 'مسیر یادگیری فعال';
+      final badge = liveLesson.badgeText.isNotEmpty
+          ? liveLesson.badgeText
+          : 'درس تعاملی';
 
-        allItems.add(
-          _TimelineScheduleItem(
-            time: 'آموزش بعدی',
-            title: lessonTitle,
-            teacher: chapterSubtitle,
-            category: badge,
-            color: colorScheme.primary,
-            icon: Icons.play_circle_filled_rounded,
-            dayOffset: 0,
-            isUpcoming: true,
-            onTap: liveLesson.courseId.isNotEmpty && liveLesson.lessonId.isNotEmpty
-                ? () => context.push(
-                      '/courses/${liveLesson.courseId}/lessons/${liveLesson.lessonId}',
-                    )
-                : null,
-          ),
-        );
+      allItems.add(
+        _TimelineScheduleItem(
+          time: 'آموزش بعدی',
+          title: lessonTitle,
+          teacher: chapterSubtitle,
+          category: badge,
+          color: colorScheme.primary,
+          icon: Icons.play_circle_filled_rounded,
+          dayOffset: 0,
+          isUpcoming: true,
+          onTap:
+              liveLesson.courseId.isNotEmpty && liveLesson.lessonId.isNotEmpty
+              ? () => context.push(
+                  '/courses/${liveLesson.courseId}/lessons/${liveLesson.lessonId}',
+                )
+              : null,
+        ),
+      );
+    }
+
+    // 2. Real Upcoming Exams
+    try {
+      final learnState = ref.watch(learnProviderNotifier);
+      final upcomingExams = learnState.overview?.upcomingExams ?? const [];
+      for (final exam in upcomingExams) {
+        if (exam.title.trim().isEmpty) continue;
+        int dayOffset = -1;
+        String timeStr = 'آزمون آنلاین';
+
+        if (exam.startTime.isNotEmpty) {
+          final parsed = DateTime.tryParse(exam.startTime)?.toLocal();
+          if (parsed != null) {
+            final examDay = DateTime(parsed.year, parsed.month, parsed.day);
+            final diff = examDay.difference(today).inDays;
+            if (diff == 0) {
+              dayOffset = 0;
+            } else if (diff == 1) {
+              dayOffset = 1;
+            } else if (diff > 1) {
+              dayOffset = 2;
+            }
+            final h = NumeralFormatter.toPersianDigits(
+              parsed.hour.toString().padLeft(2, '0'),
+            );
+            final m = NumeralFormatter.toPersianDigits(
+              parsed.minute.toString().padLeft(2, '0'),
+            );
+            timeStr = '$h:$m';
+          }
+        } else {
+          // Unscheduled upcoming exam placed in upcoming days
+          dayOffset = 2;
+        }
+
+        if (dayOffset >= 0) {
+          allItems.add(
+            _TimelineScheduleItem(
+              time: timeStr,
+              title: exam.title,
+              teacher: 'سامانه ارزیابی جهت',
+              category: exam.durationMinutes > 0
+                  ? 'آزمون (${NumeralFormatter.format(exam.durationMinutes)} دقیقه)'
+                  : 'آزمون آنلاین',
+              color: const Color(0xFF8B5CF6),
+              icon: Icons.quiz_outlined,
+              dayOffset: dayOffset,
+              isUpcoming: true,
+              onTap: exam.courseId != null
+                  ? () => context.push('/exams?courseId=${exam.courseId}')
+                  : () => context.push('/exams'),
+            ),
+          );
+        }
       }
 
-      // 2. Real Upcoming Exams
-      try {
-        final learnState = ref.watch(learnProviderNotifier);
-        final upcomingExams = learnState.overview?.upcomingExams ?? const [];
-        for (final exam in upcomingExams) {
+      // Fallback to active exams list if overview.upcomingExams is empty
+      if (upcomingExams.isEmpty && learnState.exams.isNotEmpty) {
+        for (final exam in learnState.exams) {
           if (exam.title.trim().isEmpty) continue;
           int dayOffset = -1;
           String timeStr = 'آزمون آنلاین';
@@ -1490,7 +1544,6 @@ class _TimelineSectionState extends ConsumerState<_TimelineSection> {
               timeStr = '$h:$m';
             }
           } else {
-            // Unscheduled upcoming exam placed in upcoming days
             dayOffset = 2;
           }
 
@@ -1507,110 +1560,58 @@ class _TimelineSectionState extends ConsumerState<_TimelineSection> {
                 icon: Icons.quiz_outlined,
                 dayOffset: dayOffset,
                 isUpcoming: true,
-                onTap: exam.courseId != null
-                    ? () => context.push('/exams?courseId=${exam.courseId}')
-                    : () => context.push('/exams'),
+                onTap: () => context.push('/exams'),
               ),
             );
           }
         }
-
-        // Fallback to active exams list if overview.upcomingExams is empty
-        if (upcomingExams.isEmpty && learnState.exams.isNotEmpty) {
-          for (final exam in learnState.exams) {
-            if (exam.title.trim().isEmpty) continue;
-            int dayOffset = -1;
-            String timeStr = 'آزمون آنلاین';
-
-            if (exam.startTime.isNotEmpty) {
-              final parsed = DateTime.tryParse(exam.startTime)?.toLocal();
-              if (parsed != null) {
-                final examDay = DateTime(parsed.year, parsed.month, parsed.day);
-                final diff = examDay.difference(today).inDays;
-                if (diff == 0) {
-                  dayOffset = 0;
-                } else if (diff == 1) {
-                  dayOffset = 1;
-                } else if (diff > 1) {
-                  dayOffset = 2;
-                }
-                final h = NumeralFormatter.toPersianDigits(
-                  parsed.hour.toString().padLeft(2, '0'),
-                );
-                final m = NumeralFormatter.toPersianDigits(
-                  parsed.minute.toString().padLeft(2, '0'),
-                );
-                timeStr = '$h:$m';
-              }
-            } else {
-              dayOffset = 2;
-            }
-
-            if (dayOffset >= 0) {
-              allItems.add(
-                _TimelineScheduleItem(
-                  time: timeStr,
-                  title: exam.title,
-                  teacher: 'سامانه ارزیابی جهت',
-                  category: exam.durationMinutes > 0
-                      ? 'آزمون (${NumeralFormatter.format(exam.durationMinutes)} دقیقه)'
-                      : 'آزمون آنلاین',
-                  color: const Color(0xFF8B5CF6),
-                  icon: Icons.quiz_outlined,
-                  dayOffset: dayOffset,
-                  isUpcoming: true,
-                  onTap: () => context.push('/exams'),
-                ),
-              );
-            }
-          }
-        }
-      } catch (_) {
-        // Safe catch if learnProvider is not ready
       }
+    } catch (_) {
+      // Safe catch if learnProvider is not ready
+    }
 
-      // 3. Real Scheduled Remedial Interventions
-      try {
-        final remedialState = ref.watch(remedialProvider);
-        final actions = remedialState.report?.actions ?? const [];
-        for (final action in actions) {
-          if (action.scheduledAt == null || action.isCompleted) continue;
-          final sched = action.scheduledAt!.toLocal();
-          final schedDay = DateTime(sched.year, sched.month, sched.day);
-          final diff = schedDay.difference(today).inDays;
-          int dayOffset = -1;
-          if (diff == 0) {
-            dayOffset = 0;
-          } else if (diff == 1) {
-            dayOffset = 1;
-          } else if (diff > 1) {
-            dayOffset = 2;
-          }
-          if (dayOffset >= 0) {
-            final h = NumeralFormatter.toPersianDigits(
-              sched.hour.toString().padLeft(2, '0'),
-            );
-            final m = NumeralFormatter.toPersianDigits(
-              sched.minute.toString().padLeft(2, '0'),
-            );
-            allItems.add(
-              _TimelineScheduleItem(
-                time: '$h:$m',
-                title: action.title,
-                teacher: 'جهت‌یار هوشمند',
-                category: 'مرور و تمرین هدفمند',
-                color: const Color(0xFFF59E0B),
-                icon: Icons.psychology_outlined,
-                dayOffset: dayOffset,
-                isUpcoming: true,
-                onTap: () => context.push('/remedial'),
-              ),
-            );
-          }
+    // 3. Real Scheduled Remedial Interventions
+    try {
+      final remedialState = ref.watch(remedialProvider);
+      final actions = remedialState.report?.actions ?? const [];
+      for (final action in actions) {
+        if (action.scheduledAt == null || action.isCompleted) continue;
+        final sched = action.scheduledAt!.toLocal();
+        final schedDay = DateTime(sched.year, sched.month, sched.day);
+        final diff = schedDay.difference(today).inDays;
+        int dayOffset = -1;
+        if (diff == 0) {
+          dayOffset = 0;
+        } else if (diff == 1) {
+          dayOffset = 1;
+        } else if (diff > 1) {
+          dayOffset = 2;
         }
-      } catch (_) {
-        // Safe catch if remedialProvider is not ready
+        if (dayOffset >= 0) {
+          final h = NumeralFormatter.toPersianDigits(
+            sched.hour.toString().padLeft(2, '0'),
+          );
+          final m = NumeralFormatter.toPersianDigits(
+            sched.minute.toString().padLeft(2, '0'),
+          );
+          allItems.add(
+            _TimelineScheduleItem(
+              time: '$h:$m',
+              title: action.title,
+              teacher: 'جهت‌یار هوشمند',
+              category: 'مرور و تمرین هدفمند',
+              color: const Color(0xFFF59E0B),
+              icon: Icons.psychology_outlined,
+              dayOffset: dayOffset,
+              isUpcoming: true,
+              onTap: () => context.push('/remedial'),
+            ),
+          );
+        }
       }
+    } catch (_) {
+      // Safe catch if remedialProvider is not ready
+    }
 
     final filteredItems = allItems
         .where((item) => item.dayOffset == _selectedFilterIndex)
@@ -1847,9 +1848,8 @@ class _TimelineSectionState extends ConsumerState<_TimelineSection> {
                             vertical: 2.5,
                           ),
                           decoration: BoxDecoration(
-                            color: colorScheme.surfaceContainerHighest.withAlpha(
-                              isDark ? 80 : 160,
-                            ),
+                            color: colorScheme.surfaceContainerHighest
+                                .withAlpha(isDark ? 80 : 160),
                             borderRadius: BorderRadius.circular(
                               AppDimensions.radiusPill,
                             ),

@@ -293,9 +293,11 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
 
       if (targetIndex >= 0 && targetIndex < nodes.length) {
         final activeNode = nodes[targetIndex];
-        if (activeNode.chapterBiome != null && activeNode.chapterBiome!.isNotEmpty) {
+        if (activeNode.chapterBiome != null &&
+            activeNode.chapterBiome!.isNotEmpty) {
           final bIndex = Biome.values.indexWhere(
-            (b) => b.name.toLowerCase() == activeNode.chapterBiome!.toLowerCase(),
+            (b) =>
+                b.name.toLowerCase() == activeNode.chapterBiome!.toLowerCase(),
           );
           if (bIndex != -1 && bIndex != _activeBiomeIndex) {
             _activeBiomeIndex = bIndex;

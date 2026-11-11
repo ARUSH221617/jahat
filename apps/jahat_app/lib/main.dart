@@ -81,8 +81,7 @@ Future<void> main(List<String> rawArgs) async {
 String? parseInitialLink(List<String> args) {
   if (args.isEmpty) return null;
   for (final arg in args) {
-    if (arg.startsWith('arush://') ||
-        arg.startsWith('https://jahat.ir')) {
+    if (arg.startsWith('arush://') || arg.startsWith('https://jahat.ir')) {
       return arg;
     }
   }
@@ -752,7 +751,7 @@ class _StartupScreen extends StatelessWidget {
                       width: 96,
                       height: 96,
                       fit: BoxFit.contain,
-                      errorBuilder: (_, __, ___) => const Icon(
+                      errorBuilder: (_, _, _) => const Icon(
                         Icons.school_rounded,
                         size: 72,
                         color: JahatColors.primary,

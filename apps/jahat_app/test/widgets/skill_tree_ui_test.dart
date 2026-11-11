@@ -22,11 +22,8 @@ class _FakeApiService extends ApiService {
 
   @override
   Future<List<dynamic>> getEnrolledCourses() async => [
-        {
-          'id': 'c1',
-          'title': 'آموزش جامع مهارت‌های اداری و آفیس',
-        },
-      ];
+    {'id': 'c1', 'title': 'آموزش جامع مهارت‌های اداری و آفیس'},
+  ];
 }
 
 void main() {
@@ -105,48 +102,47 @@ void main() {
 
   group('SkillTreePage Visual & Interactive UI Tests', () {
     testWidgets(
-        'renders all course nodes with protected pills and boss styling',
-        (tester) async {
-      await tester.binding.setSurfaceSize(const Size(800, 1000));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
+      'renders all course nodes with protected pills and boss styling',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(800, 1000));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
 
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            apiServiceProvider.overrideWith((ref) => _FakeApiService(ref)),
-            gamificationApiProvider.overrideWithValue(
-              _FakeSkillTreeApi(sampleTopics),
-            ),
-          ],
-          child: const MaterialApp(
-            home: SkillTreePage(courseId: 'c1'),
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              apiServiceProvider.overrideWith((ref) => _FakeApiService(ref)),
+              gamificationApiProvider.overrideWithValue(
+                _FakeSkillTreeApi(sampleTopics),
+              ),
+            ],
+            child: const MaterialApp(home: SkillTreePage(courseId: 'c1')),
           ),
-        ),
-      );
+        );
 
-      await tester.pumpAndSettle();
+        await tester.pumpAndSettle();
 
-      // 1. All topic titles rendered
-      expect(find.text('مبانی ورد و قلم‌ها'), findsOneWidget);
-      expect(find.text('جداول و تصاویر'), findsOneWidget);
-      expect(find.text('کوییز ورد'), findsOneWidget);
-      expect(find.text('ورود به اکسل'), findsOneWidget);
-      expect(find.text('نبرد گولم ریاضی اکسل'), findsOneWidget);
+        // 1. All topic titles rendered
+        expect(find.text('مبانی ورد و قلم‌ها'), findsOneWidget);
+        expect(find.text('جداول و تصاویر'), findsOneWidget);
+        expect(find.text('کوییز ورد'), findsOneWidget);
+        expect(find.text('ورود به اکسل'), findsOneWidget);
+        expect(find.text('نبرد گولم ریاضی اکسل'), findsOneWidget);
 
-      // 2. Boss badge rendered on boss battle node
-      expect(find.text('غول'), findsOneWidget);
+        // 2. Boss badge rendered on boss battle node
+        expect(find.text('غول'), findsOneWidget);
 
-      // 3. Recenter view button & course selector
-      expect(find.byIcon(Icons.center_focus_strong_rounded), findsOneWidget);
-      expect(find.text('آموزش جامع مهارت‌های اداری و آفیس'), findsOneWidget);
-      expect(find.text('5/5'), findsOneWidget);
+        // 3. Recenter view button & course selector
+        expect(find.byIcon(Icons.center_focus_strong_rounded), findsOneWidget);
+        expect(find.text('آموزش جامع مهارت‌های اداری و آفیس'), findsOneWidget);
+        expect(find.text('5/5'), findsOneWidget);
 
-      // 4. Interactive bottom sheet opens on node tap
-      await tester.tap(find.text('مبانی ورد و قلم‌ها'));
-      await tester.pumpAndSettle();
+        // 4. Interactive bottom sheet opens on node tap
+        await tester.tap(find.text('مبانی ورد و قلم‌ها'));
+        await tester.pumpAndSettle();
 
-      expect(find.text('مرور دوباره مبحث'), findsOneWidget);
-      expect(find.text('50 XP پاداش'), findsOneWidget);
-    });
+        expect(find.text('مرور دوباره مبحث'), findsOneWidget);
+        expect(find.text('50 XP پاداش'), findsOneWidget);
+      },
+    );
   });
 }

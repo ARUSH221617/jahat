@@ -294,13 +294,19 @@ void main() {
         expect(find.text('روزهای آینده'), findsOneWidget);
 
         // When no active events exist, empty state is displayed (Zero-Mock Policy)
-        expect(find.text('برنامه‌ای برای این روز ثبت نشده است'), findsOneWidget);
+        expect(
+          find.text('برنامه‌ای برای این روز ثبت نشده است'),
+          findsOneWidget,
+        );
 
         // Switch to tomorrow tab
         await tester.tap(find.text('فردا'));
         await tester.pumpAndSettle();
 
-        expect(find.text('برنامه‌ای برای این روز ثبت نشده است'), findsOneWidget);
+        expect(
+          find.text('برنامه‌ای برای این روز ثبت نشده است'),
+          findsOneWidget,
+        );
 
         // Verify mock items are NEVER shown
         expect(find.text('ریاضیات دهم - الگو و دنباله'), findsNothing);

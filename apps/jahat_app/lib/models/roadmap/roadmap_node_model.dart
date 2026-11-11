@@ -91,8 +91,11 @@ class RoadmapNode {
       id: json['id']?.toString() ?? '',
       roadmapId: json['roadmapId']?.toString() ?? '',
       chapterId: json['chapterId']?.toString(),
-      chapterBiome: json['chapterBiome']?.toString() ??
-          (json['chapter'] is Map ? json['chapter']['biome']?.toString() : null),
+      chapterBiome:
+          json['chapterBiome']?.toString() ??
+          (json['chapter'] is Map
+              ? json['chapter']['biome']?.toString()
+              : null),
       lessonId: json['lessonId']?.toString(),
       examId: json['examId']?.toString(),
       title: json['title']?.toString() ?? '',

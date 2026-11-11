@@ -108,9 +108,7 @@ void main() {
             ],
             child: const MaterialApp(
               home: Scaffold(
-                body: Stack(
-                  children: [RoadmapPetAgent(lessonTitle: 'ریاضی')],
-                ),
+                body: Stack(children: [RoadmapPetAgent(lessonTitle: 'ریاضی')]),
               ),
             ),
           ),

@@ -163,8 +163,14 @@ void main() {
       expect(find.text('notes.png'), findsOneWidget);
       expect(find.byIcon(Icons.attach_file_rounded), findsOneWidget);
 
-      expect(find.byIcon(Icons.close_rounded), findsOneWidget); // remove attachment
-      expect(find.byIcon(Icons.stop_rounded), findsOneWidget); // cancel recording
+      expect(
+        find.byIcon(Icons.close_rounded),
+        findsOneWidget,
+      ); // remove attachment
+      expect(
+        find.byIcon(Icons.stop_rounded),
+        findsOneWidget,
+      ); // cancel recording
 
       await tester.tap(find.byIcon(Icons.close_rounded));
       await tester.pump();

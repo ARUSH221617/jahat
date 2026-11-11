@@ -547,8 +547,9 @@ class PetAgentNotifier extends AppNotifier<PetAgentState> {
       clearAttachedFilePath: true,
       clearAttachedFileName: true,
       isExpanded: false,
-      voiceBarState:
-          startRecording ? VoiceBarState.recording : VoiceBarState.idle,
+      voiceBarState: startRecording
+          ? VoiceBarState.recording
+          : VoiceBarState.idle,
       isRecording: startRecording,
       clearRecordingPath: true,
     );

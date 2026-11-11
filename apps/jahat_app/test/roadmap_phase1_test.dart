@@ -593,7 +593,7 @@ void main() {
         expect(find.byType(VoiceRecorderWidget), findsOneWidget);
 
         // Cancel to cleanly dispose timers
-        await tester.tap(find.byIcon(Icons.close_rounded));
+        await tester.tap(find.byIcon(Icons.stop_rounded));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 200));
         expect(find.byType(VoiceRecorderWidget), findsNothing);

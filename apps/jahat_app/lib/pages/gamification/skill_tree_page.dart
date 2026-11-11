@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:jahat/config/theme/app_colors.dart';
-import 'package:jahat/config/theme/app_dimensions.dart';
 import 'package:jahat/config/theme/jahat_mood.dart';
 import 'package:jahat/models/gamification/gamification_model.dart';
 import 'package:jahat/provider/gamification_provider.dart';
@@ -137,8 +136,11 @@ class _SkillTreePageState extends ConsumerState<SkillTreePage>
     final targetDx = (screenWidth / 2) - treeCenterX;
     final targetDy = 90.0 - minY;
 
-    _transformController.value = Matrix4.identity()
-      ..translate(targetDx, math.max(60.0, targetDy));
+    _transformController.value = Matrix4.translationValues(
+      targetDx,
+      math.max(60.0, targetDy),
+      0.0,
+    );
   }
 
   @override
@@ -285,10 +287,7 @@ class _SkillTreePageState extends ConsumerState<SkillTreePage>
 
                   // 3. Stepping Stone Nodes & Protected Label Pills
                   ...topics.map(
-                    (node) => _buildSkillNode(
-                      node: node,
-                      isDark: isDark,
-                    ),
+                    (node) => _buildSkillNode(node: node, isDark: isDark),
                   ),
                 ],
               ),
@@ -388,8 +387,10 @@ class _SkillTreePageState extends ConsumerState<SkillTreePage>
               // Progress Badge (e.g. 5 / 5)
               if (topics.isNotEmpty) ...[
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: completedCount == topics.length
                         ? JahatColors.nodeCompleted.withValues(alpha: 0.15)
@@ -512,8 +513,9 @@ class _SkillTreePageState extends ConsumerState<SkillTreePage>
                     style: TextStyle(
                       fontFamily: 'IRANYekan',
                       fontSize: 12,
-                      fontWeight:
-                          isSelected ? FontWeight.bold : FontWeight.normal,
+                      fontWeight: isSelected
+                          ? FontWeight.bold
+                          : FontWeight.normal,
                       color: isSelected
                           ? JahatColors.primary
                           : (isDark ? Colors.white : Colors.black),
@@ -567,19 +569,18 @@ class _SkillTreePageState extends ConsumerState<SkillTreePage>
     );
   }
 
-  Widget _buildSkillNode({
-    required SkillTreeTopic node,
-    required bool isDark,
-  }) {
+  Widget _buildSkillNode({required SkillTreeTopic node, required bool isDark}) {
     final titleLower = node.title.toLowerCase();
     final catLower = node.category.toLowerCase();
 
-    final isBoss = titleLower.contains('غول') ||
+    final isBoss =
+        titleLower.contains('غول') ||
         titleLower.contains('نبرد') ||
         titleLower.contains('boss') ||
         catLower.contains('boss');
 
-    final isQuiz = !isBoss &&
+    final isQuiz =
+        !isBoss &&
         (titleLower.contains('کوییز') ||
             titleLower.contains('آزمون') ||
             titleLower.contains('quiz') ||
@@ -704,10 +705,7 @@ class _SkillTreePageState extends ConsumerState<SkillTreePage>
               end: Alignment.bottomRight,
               colors: gradientColors,
             ),
-            border: Border.all(
-              color: borderColor,
-              width: isBoss ? 2.5 : 2.0,
-            ),
+            border: Border.all(color: borderColor, width: isBoss ? 2.5 : 2.0),
             boxShadow: [
               // Bottom 3D bevel shadow (Duolingo tactile depth)
               BoxShadow(
@@ -724,11 +722,7 @@ class _SkillTreePageState extends ConsumerState<SkillTreePage>
             ],
           ),
           child: Center(
-            child: Icon(
-              iconData,
-              color: Colors.white,
-              size: isBoss ? 34 : 28,
-            ),
+            child: Icon(iconData, color: Colors.white, size: isBoss ? 34 : 28),
           ),
         ),
 
@@ -820,8 +814,8 @@ class _SkillTreePageState extends ConsumerState<SkillTreePage>
           color: isBoss
               ? const Color(0xFFA855F7).withValues(alpha: 0.5)
               : isDark
-                  ? Colors.white12
-                  : const Color(0xFFE2E8F0),
+              ? Colors.white12
+              : const Color(0xFFE2E8F0),
           width: isBoss ? 1.4 : 1.0,
         ),
         boxShadow: [
@@ -876,11 +870,7 @@ class _SkillTreePageState extends ConsumerState<SkillTreePage>
     );
   }
 
-  IconData _resolveTopicIcon(
-    SkillTreeTopic node,
-    bool isBoss,
-    bool isQuiz,
-  ) {
+  IconData _resolveTopicIcon(SkillTreeTopic node, bool isBoss, bool isQuiz) {
     if (!node.isUnlocked && !node.isCompleted) {
       return Icons.lock_rounded;
     }
@@ -918,9 +908,7 @@ class _SkillTreePageState extends ConsumerState<SkillTreePage>
       return Icons.code_rounded;
     }
 
-    return node.isCompleted
-        ? Icons.check_rounded
-        : Icons.play_lesson_rounded;
+    return node.isCompleted ? Icons.check_rounded : Icons.play_lesson_rounded;
   }
 
   void _showSkillInfo(
@@ -989,16 +977,16 @@ class _SkillTreePageState extends ConsumerState<SkillTreePage>
                         color: node.isCompleted
                             ? JahatColors.nodeCompleted.withValues(alpha: 0.15)
                             : node.isUnlocked
-                                ? JahatColors.primary.withValues(alpha: 0.15)
-                                : Colors.grey.withValues(alpha: 0.15),
+                            ? JahatColors.primary.withValues(alpha: 0.15)
+                            : Colors.grey.withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Text(
                         node.isCompleted
                             ? 'تکمیل شده'
                             : node.isUnlocked
-                                ? 'در دست مطالعه'
-                                : 'قفل',
+                            ? 'در دست مطالعه'
+                            : 'قفل',
                         style: TextStyle(
                           fontFamily: 'IRANSans',
                           fontSize: 12,
@@ -1006,8 +994,8 @@ class _SkillTreePageState extends ConsumerState<SkillTreePage>
                           color: node.isCompleted
                               ? JahatColors.nodeCompleted
                               : node.isUnlocked
-                                  ? JahatColors.primary
-                                  : Colors.grey,
+                              ? JahatColors.primary
+                              : Colors.grey,
                         ),
                       ),
                     ),
@@ -1180,15 +1168,15 @@ class _SkillTreePageState extends ConsumerState<SkillTreePage>
                       node.isCompleted
                           ? Icons.replay_rounded
                           : node.isUnlocked
-                              ? Icons.play_arrow_rounded
-                              : Icons.lock_rounded,
+                          ? Icons.play_arrow_rounded
+                          : Icons.lock_rounded,
                     ),
                     label: Text(
                       node.isCompleted
                           ? 'مرور دوباره مبحث'
                           : node.isUnlocked
-                              ? 'شروع درس و تمرین'
-                              : 'پیش‌نیازها تکمیل نشده است',
+                          ? 'شروع درس و تمرین'
+                          : 'پیش‌نیازها تکمیل نشده است',
                       style: const TextStyle(
                         fontFamily: 'IRANSans',
                         fontWeight: FontWeight.bold,
@@ -1239,7 +1227,8 @@ class _SkillTreeBackgroundPainter extends CustomPainter {
 
     // 2. Soft ambient aura behind active and boss nodes
     for (final node in skills) {
-      final isBoss = node.title.contains('غول') ||
+      final isBoss =
+          node.title.contains('غول') ||
           node.title.contains('نبرد') ||
           node.title.toLowerCase().contains('boss');
 
@@ -1247,21 +1236,22 @@ class _SkillTreeBackgroundPainter extends CustomPainter {
         final auraColor = isBoss
             ? const Color(0xFFA855F7)
             : node.isCompleted
-                ? const Color(0xFF10B981)
-                : const Color(0xFF3B82F6);
+            ? const Color(0xFF10B981)
+            : const Color(0xFF3B82F6);
 
         final auraPaint = Paint()
-          ..shader = RadialGradient(
-            colors: [
-              auraColor.withValues(alpha: isDark ? 0.12 : 0.08),
-              auraColor.withValues(alpha: 0.0),
-            ],
-          ).createShader(
-            Rect.fromCircle(
-              center: Offset(node.x, node.y),
-              radius: isBoss ? 90.0 : 70.0,
-            ),
-          );
+          ..shader =
+              RadialGradient(
+                colors: [
+                  auraColor.withValues(alpha: isDark ? 0.12 : 0.08),
+                  auraColor.withValues(alpha: 0.0),
+                ],
+              ).createShader(
+                Rect.fromCircle(
+                  center: Offset(node.x, node.y),
+                  radius: isBoss ? 90.0 : 70.0,
+                ),
+              );
 
         canvas.drawCircle(
           Offset(node.x, node.y),

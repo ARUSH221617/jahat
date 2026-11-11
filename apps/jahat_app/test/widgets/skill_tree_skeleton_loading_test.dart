@@ -77,10 +77,7 @@ void main() {
 
         // Complete enrolled courses
         mockApiService.enrolledCoursesCompleter.complete([
-          {
-            'id': 'c_flutter',
-            'title': 'دوره فلاتر پیشرفته',
-          },
+          {'id': 'c_flutter', 'title': 'دوره فلاتر پیشرفته'},
         ]);
         await tester.pump();
 
@@ -130,9 +127,7 @@ void main() {
               }),
               gamificationApiProvider.overrideWithValue(mockGamificationApi),
             ],
-            child: const MaterialApp(
-              home: SkillTreePage(courseId: 'c_empty'),
-            ),
+            child: const MaterialApp(home: SkillTreePage(courseId: 'c_empty')),
           ),
         );
 
@@ -144,10 +139,7 @@ void main() {
 
         // Complete enrolled courses
         mockApiService.enrolledCoursesCompleter.complete([
-          {
-            'id': 'c_empty',
-            'title': 'دوره خالی',
-          },
+          {'id': 'c_empty', 'title': 'دوره خالی'},
         ]);
         await tester.pump();
 
