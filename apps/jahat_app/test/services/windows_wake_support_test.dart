@@ -38,7 +38,7 @@ void main() {
         container.read(mascotControllerProvider).currentState,
         equals(MascotState.greeting),
       );
-    });
+    }, skip: !Platform.isWindows ? 'Only runs on Windows host' : false);
 
     test('wakeWordWindowsOverrideProvider explicitly disables background listening when simulated', () async {
       final container = ProviderContainer(
