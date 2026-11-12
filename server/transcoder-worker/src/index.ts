@@ -10,6 +10,7 @@ import { promisify } from "util";
 import fs from "fs";
 import path from "path";
 import os from "os";
+import http from "http";
 
 const execFileAsync = promisify(execFile);
 
@@ -838,8 +839,35 @@ export function startWorker() {
     console.error("Transcoder worker unexpected error:", err);
   });
 
+  const port = parseInt(process.env.PORT || "3005", 10);
+  const server = http.createServer((req, res) => {
+    const url = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
+    if (url.pathname === "/health") {
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({
+        status: "ok",
+        worker: "transcoder-worker",
+        queue: VIDEO_TRANSCODE_QUEUE_NAME,
+      }));
+    } else if (url.pathname === "/" || url.pathname === "") {
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({
+        service: "Jahat Transcoder Worker",
+        status: "running",
+      }));
+    } else {
+      res.writeHead(404, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: "Not Found" }));
+    }
+  });
+
+  server.listen(port, "0.0.0.0", () => {
+    console.log(`📡 Transcoder HTTP server listening on port ${port}`);
+  });
+
   const shutdown = async () => {
     console.log("Shutting down Transcoder Worker gracefully...");
+    server.close();
     clearInterval(gcInterval);
     await worker.close();
     await redisClient.quit().catch(() => {});
