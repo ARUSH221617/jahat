@@ -124,7 +124,7 @@ export async function proxy(request: NextRequest) {
 
       const hasPerm = (key: PermissionKey) => rolePerms[key] === true;
 
-      const allowed = isRouteAllowed(pathname, isOnAdminApi, hasPerm);
+      const allowed = isRouteAllowed(pathname, isOnAdminApi, hasPerm, request.method);
       if (!allowed) {
         return isOnAdminApi
           ? new NextResponse("Unauthorized", { status: 401 })
@@ -162,6 +162,7 @@ function isRouteAllowed(
   pathname: string,
   isApi: boolean,
   hasPerm: (key: PermissionKey) => boolean,
+  method?: string,
 ): boolean {
   // Dashboard page always allowed for any staff role
   if (pathname === "/admin" || pathname === "/admin/") return true;
@@ -292,6 +293,27 @@ function isRouteAllowed(
     pathname.startsWith("/admin/testimonials")
   ) {
     return hasPerm("testimonials.access");
+  }
+
+  // Backups & Disaster Recovery (Samsung One UI 6.x Cockpit)
+  if (
+    pathname.startsWith("/admin/settings/backups") ||
+    pathname.startsWith("/api/admin/backups")
+  ) {
+    if (pathname.includes("/dr-drill")) {
+      return hasPerm("backups.drill") || hasPerm("settings.access");
+    }
+    if (pathname.includes("/restore")) {
+      return hasPerm("backups.restore") || hasPerm("settings.access");
+    }
+    if (pathname.includes("/custom-check") || method === "POST") {
+      return (
+        hasPerm("backups.create") ||
+        hasPerm("backups.view") ||
+        hasPerm("settings.access")
+      );
+    }
+    return hasPerm("backups.view") || hasPerm("settings.access");
   }
 
   // Settings & Permissions

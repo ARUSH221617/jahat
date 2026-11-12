@@ -12,6 +12,7 @@ import {
   CreditCard,
   Save,
   ShieldCheck,
+  ShieldAlert,
   MessageSquare,
   Send,
   Bot,
@@ -291,7 +292,7 @@ export default function AdminSettingsPage() {
       </section>
 
       {/* Quick Access Matrix Links */}
-      <section className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
+      <section className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
         {/* Roles RBAC Squircle Link */}
         <Link href="/admin/settings/roles" className="group">
           <div className="h-full rounded-[28px] bg-card border border-border/70 p-6 shadow-xs hover:shadow-md hover:border-[#0381fe]/60 transition duration-200 flex flex-col justify-between space-y-4">
@@ -344,6 +345,36 @@ export default function AdminSettingsPage() {
             </div>
             <div className="pt-3 border-t border-border/40 flex items-center justify-between text-xs font-bold text-[#7122fa]">
               <span>مدیریت ارائه‌دهندگان و مدل‌ها</span>
+              <ChevronLeft className="w-4 h-4 transform group-hover:-translate-x-1 transition" />
+            </div>
+          </div>
+        </Link>
+
+        {/* Backups & DR Squircle Link */}
+        <Link href="/admin/settings/backups" className="group">
+          <div className="h-full rounded-[28px] bg-card border border-border/70 p-6 shadow-xs hover:shadow-md hover:border-[#00c9a7]/60 transition duration-200 flex flex-col justify-between space-y-4">
+            <div className="flex items-start justify-between">
+              <div className="flex items-center gap-3.5">
+                <div className="p-3.5 rounded-[22px] bg-[#00c9a7]/10 text-[#00c9a7] shadow-xs">
+                  <ShieldAlert className="w-6 h-6" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-base font-bold text-foreground group-hover:text-[#00c9a7] transition">
+                      پشتیبان‌گیری و تاب‌آوری (DR)
+                    </h3>
+                    <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-[#00c9a7]/15 text-[#00c9a7] border border-[#00c9a7]/30">
+                      RPO &lt; 60s
+                    </span>
+                  </div>
+                  <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
+                    بازیابی نقطه در زمان (PITR)، آزمون‌های مهندسی آشوب و بررسی پیشرفته جداول.
+                  </p>
+                </div>
+              </div>
+            </div>
+            <div className="pt-3 border-t border-border/40 flex items-center justify-between text-xs font-bold text-[#00c9a7]">
+              <span>ورود به مرکز DR</span>
               <ChevronLeft className="w-4 h-4 transform group-hover:-translate-x-1 transition" />
             </div>
           </div>

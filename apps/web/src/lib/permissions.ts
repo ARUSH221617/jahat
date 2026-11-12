@@ -32,7 +32,11 @@ export type PermissionKey =
   | "presets.access"
   | "memory.access"
   | "mcp.access"
-  | "settings.access";
+  | "settings.access"
+  | "backups.view"
+  | "backups.create"
+  | "backups.drill"
+  | "backups.restore";
 
 export type RolePermissions = Record<PermissionKey, boolean>;
 export type PermissionMap = Record<string, RolePermissions>;
@@ -77,6 +81,10 @@ const DEFAULT_PERMISSIONS: PermissionMap = {
     "memory.access": true,
     "mcp.access": true,
     "settings.access": true,
+    "backups.view": true,
+    "backups.create": true,
+    "backups.drill": true,
+    "backups.restore": true,
   },
   SUPER_WRITER: {
     "blog.create": true,
@@ -113,6 +121,10 @@ const DEFAULT_PERMISSIONS: PermissionMap = {
     "memory.access": false,
     "mcp.access": false,
     "settings.access": false,
+    "backups.view": false,
+    "backups.create": false,
+    "backups.drill": false,
+    "backups.restore": false,
   },
   WRITER: {
     "blog.create": true,
@@ -149,6 +161,10 @@ const DEFAULT_PERMISSIONS: PermissionMap = {
     "memory.access": false,
     "mcp.access": false,
     "settings.access": false,
+    "backups.view": false,
+    "backups.create": false,
+    "backups.drill": false,
+    "backups.restore": false,
   },
   AGENT: {
     "blog.create": true,
@@ -185,6 +201,10 @@ const DEFAULT_PERMISSIONS: PermissionMap = {
     "memory.access": true,
     "mcp.access": false,
     "settings.access": false,
+    "backups.view": false,
+    "backups.create": false,
+    "backups.drill": false,
+    "backups.restore": false,
   },
 };
 

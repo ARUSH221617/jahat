@@ -90,3 +90,11 @@ uploads/
 
 # Graphify knowledge graph outputs & cache
 graphify-out/
+
+# Database backups
+/backups/
+*.sql.gz
+
+# Python
+__pycache__/
+*.py[cod]

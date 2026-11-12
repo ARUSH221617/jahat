@@ -87,3 +87,22 @@ export function requirePermission(permission) {
         }
     };
 }
+export function requireAnyPermission(...permissions) {
+    return async (request, reply) => {
+        if (!request.authUser) {
+            await authenticate(request, reply);
+        }
+        if (!request.authUser)
+            return;
+        for (const perm of permissions) {
+            if (await hasPermission(request.authUser.role, perm)) {
+                return;
+            }
+        }
+        return reply.status(403).send({
+            success: false,
+            error: 'FORBIDDEN',
+            message: `Missing one of required permissions: ${permissions.join(', ')}`,
+        });
+    };
+}

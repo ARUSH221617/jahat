@@ -28,6 +28,7 @@ import { orderRoutes } from './modules/orders/orders.routes.js';
 import { commentRoutes } from './modules/comments/comments.routes.js';
 import { learningRoutes } from './modules/learning/learning.routes.js';
 import { permissionRoutes } from './modules/permissions/permissions.routes.js';
+import { backupsRoutes } from './modules/backups/backups.routes.js';
 import { startTelegramBot } from './modules/auth/telegram.bot.js';
 
 export async function buildApp() {
@@ -174,6 +175,7 @@ export async function buildApp() {
         { name: 'Comments', description: 'Discussion, lesson Q&A, and review comments' },
         { name: 'Learning', description: 'Interactive checkpoints and student lesson notes' },
         { name: 'Permissions', description: 'Role permission matrix and effective capabilities' },
+        { name: 'Backups', description: 'Enterprise Backup, Disaster Recovery & Chaos Studio' },
       ],
     },
   });
@@ -207,6 +209,7 @@ export async function buildApp() {
   await fastify.register(commentRoutes, { prefix: '/api/v1/comments' });
   await fastify.register(learningRoutes, { prefix: '/api/v1/learning' });
   await fastify.register(permissionRoutes, { prefix: '/api/v1/permissions' });
+  await fastify.register(backupsRoutes, { prefix: '/api/v1/admin/backups' });
 
   // Serve uploaded images and audio under /api/v1/images/*, /images/*, /api/v1/audio/*, /audio/*
   const serveFileHandler = async (request: any, reply: any) => {

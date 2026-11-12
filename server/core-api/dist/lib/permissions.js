@@ -37,6 +37,10 @@ export const DEFAULT_PERMISSIONS = {
         'memory.access': true,
         'mcp.access': true,
         'settings.access': true,
+        'backups.view': true,
+        'backups.create': true,
+        'backups.drill': true,
+        'backups.restore': true,
     },
     SUPER_WRITER: {
         'blog.create': true,
@@ -73,6 +77,10 @@ export const DEFAULT_PERMISSIONS = {
         'memory.access': false,
         'mcp.access': false,
         'settings.access': false,
+        'backups.view': false,
+        'backups.create': false,
+        'backups.drill': false,
+        'backups.restore': false,
     },
     WRITER: {
         'blog.create': true,
@@ -109,6 +117,10 @@ export const DEFAULT_PERMISSIONS = {
         'memory.access': false,
         'mcp.access': false,
         'settings.access': false,
+        'backups.view': false,
+        'backups.create': false,
+        'backups.drill': false,
+        'backups.restore': false,
     },
     AGENT: {
         'blog.create': true,
@@ -145,6 +157,10 @@ export const DEFAULT_PERMISSIONS = {
         'memory.access': true,
         'mcp.access': false,
         'settings.access': false,
+        'backups.view': false,
+        'backups.create': false,
+        'backups.drill': false,
+        'backups.restore': false,
     },
 };
 let cachedPermissions = null;

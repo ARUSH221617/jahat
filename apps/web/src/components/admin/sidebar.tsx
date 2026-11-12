@@ -31,6 +31,7 @@ import {
   Headphones,
   CreditCard,
   ShieldCheck,
+  ShieldAlert,
   Sparkles,
   FileCheck2,
   Search,
@@ -212,6 +213,13 @@ export function Sidebar({ className, isCollapsed = false, toggleCollapse }: Side
             pathname.startsWith("/admin/settings/roles") ||
             pathname.startsWith("/admin/settings/rbac"),
           perm: "settings.access",
+        },
+        {
+          label: "پشتیبان‌گیری و تاب‌آوری (DR)",
+          icon: ShieldAlert,
+          href: "/admin/settings/backups",
+          active: pathname.startsWith("/admin/settings/backups"),
+          perm: "backups.view",
         },
       ],
     },

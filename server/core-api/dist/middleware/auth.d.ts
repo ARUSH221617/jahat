@@ -25,3 +25,4 @@ export declare function authenticate(request: FastifyRequest, reply: FastifyRepl
 export declare function optionalAuthenticate(request: FastifyRequest): Promise<void>;
 export declare function requireRoles(...allowedRoles: string[]): (request: FastifyRequest, reply: FastifyReply) => Promise<undefined>;
 export declare function requirePermission(permission: string): (request: FastifyRequest, reply: FastifyReply) => Promise<undefined>;
+export declare function requireAnyPermission(...permissions: string[]): (request: FastifyRequest, reply: FastifyReply) => Promise<undefined>;

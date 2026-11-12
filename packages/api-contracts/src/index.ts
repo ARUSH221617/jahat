@@ -511,4 +511,24 @@ export class CoreApiClient {
     live: () =>
       this.request<components['schemas']['HealthLiveResponse']>('/api/v1/health/live'),
   };
+
+  // Enterprise Backups, DR & Chaos Studio
+  readonly backups = {
+    getTelemetry: () =>
+      this.request<any>('/api/v1/admin/backups/telemetry'),
+    getTables: () =>
+      this.request<any>('/api/v1/admin/backups/tables'),
+    runCustomCheck: (data: any) =>
+      this.request<any>('/api/v1/admin/backups/custom-check', {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }),
+    runDrDrill: (data?: any) =>
+      this.request<any>('/api/v1/admin/backups/dr-drill', {
+        method: 'POST',
+        body: JSON.stringify(data || {}),
+      }),
+    getStreamUrl: (jobId: string) =>
+      `${this.baseUrl}/api/v1/admin/backups/stream/${jobId}`,
+  };
 }

@@ -130,15 +130,53 @@ services:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres_password
       POSTGRES_DB: jahat
+    command: >
+      postgres
+      -c wal_level=replica
+      -c archive_mode=on
+      -c archive_command='pgbackrest --stanza=jahat archive-push %p || true'
+      -c archive_timeout=60
+      -c max_wal_senders=10
+      -c max_replication_slots=10
     ports:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+      - pgbackrest-spool:/var/spool/pgbackrest
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d jahat"]
       interval: 5s
       timeout: 5s
       retries: 5
+
+  pgbackrest:
+    image: pgbackrest/pgbackrest:latest
+    container_name: jahat-pgbackrest
+    restart: always
+    environment:
+      - PGBACKREST_STANZA=jahat
+      - PGBACKREST_PG1_HOST=postgres
+      - PGBACKREST_PG1_PATH=/var/lib/postgresql/data
+      - PGBACKREST_PG1_USER=postgres
+      - PGBACKREST_REPO1_TYPE=s3
+      - PGBACKREST_REPO1_S3_ENDPOINT=minio:9000
+      - PGBACKREST_REPO1_S3_BUCKET=jahatedu
+      - PGBACKREST_REPO1_S3_KEY=minioadmin
+      - PGBACKREST_REPO1_S3_KEY_SECRET=minioadminpassword
+      - PGBACKREST_REPO1_S3_REGION=us-east-1
+      - PGBACKREST_REPO1_S3_VERIFY_TLS=n
+      - PGBACKREST_REPO1_RETENTION_FULL=4
+      - PGBACKREST_REPO1_RETENTION_DIFF=7
+      - PGBACKREST_REPO1_BUNDLE=y
+    volumes:
+      - pgdata:/var/lib/postgresql/data:ro
+      - pgbackrest-spool:/var/spool/pgbackrest
+      - pgbackrest-repo:/var/lib/pgbackrest
+    depends_on:
+      postgres:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
 
   redis:
     image: redis:7-alpine
@@ -177,3 +215,5 @@ volumes:
   pgdata:
   redisdata:
   miniodata:
+  pgbackrest-spool:
+  pgbackrest-repo:
