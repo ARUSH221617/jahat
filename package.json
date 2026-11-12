@@ -33,7 +33,13 @@
     "infra:up": "docker compose up -d postgres redis minio",
     "infra:down": "docker compose down",
     "infra:logs": "docker compose logs -f postgres redis minio",
-    "runner": "powershell -ExecutionPolicy Bypass -File ./scripts/dev.ps1"
+    "runner": "powershell -ExecutionPolicy Bypass -File ./scripts/dev.ps1",
+    "deploy:server": "python .agents/skills/jahat-server-deploy/scripts/jahat_deploy.py deploy",
+    "deploy:server:quick": "python .agents/skills/jahat-server-deploy/scripts/jahat_deploy.py sync",
+    "deploy:server:check": "python .agents/skills/jahat-server-deploy/scripts/jahat_deploy.py health",
+    "deploy:server:stage": "python .agents/skills/jahat-server-deploy/scripts/jahat_deploy.py stage",
+    "deploy:server:logs": "python .agents/skills/jahat-server-deploy/scripts/jahat_deploy.py logs",
+    "deploy:server:backup": "python .agents/skills/jahat-server-deploy/scripts/jahat_deploy.py backup"
   },
   "devDependencies": {
     "turbo": "^2.10.12"
