@@ -2,6 +2,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  productionBrowserSourceMaps: true,
   serverExternalPackages: ["bullmq", "ioredis"],
   /* config options here */
   turbopack: {},
@@ -48,6 +49,18 @@ const nextConfig: NextConfig = {
         pathname?: string;
         search?: string;
       }> = [
+        {
+          hostname: "jahatedu.ir",
+        },
+        {
+          hostname: "*.jahatedu.ir",
+        },
+        {
+          hostname: "localhost",
+        },
+        {
+          hostname: "127.0.0.1",
+        },
         {
           protocol: "https",
           hostname: "*.blob.vercel-storage.com",

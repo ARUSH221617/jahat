@@ -23,6 +23,7 @@ COPY apps/jahat_app/package.json* ./apps/jahat_app/
 COPY server/core-api/package.json ./server/core-api/
 COPY server/ai-service/package.json ./server/ai-service/
 COPY server/transcoder-worker/package.json ./server/transcoder-worker/
+COPY server/core-api/prisma ./server/core-api/prisma
 
 # 2. Install dependencies for web and core-api (for prisma) with BuildKit cache mount for pnpm store
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
@@ -40,8 +41,9 @@ COPY server/core-api ./server/core-api
 COPY apps/web ./apps/web
 
 # 5. Build Next.js with Next.js build cache mount
-ENV DATABASE_URL="postgresql://postgres:postgres_password@localhost:5432/jahat?schema=public"
+ENV DATABASE_URL="postgresql://postgres.ewhwxiuuqyuqdizvlqit:nSsDHKTxc2S2w6bo@aws-0-eu-central-1.pooler.supabase.com:6543/postgres"
 ENV NEXT_TELEMETRY_DISABLED=1
+ENV NODE_OPTIONS="--max-old-space-size=3584"
 RUN --mount=type=cache,id=next-web,target=/app/apps/web/.next/cache \
     pnpm --filter @jahat/web build
 

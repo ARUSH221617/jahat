@@ -22,18 +22,25 @@ if (connectionString) {
       : "?pgbouncer=true";
   }
 
-  // Prevent connection pool exhaustion on Supavisor/PgBouncer (e.g. EMAXCONNSESSION max clients: 15)
-  // by capping Prisma engine connection limit if not explicitly defined.
+  // Set connection pool limit to prevent exhaustion on Supavisor (e.g. max clients)
   if (!connectionString.includes("connection_limit=")) {
     connectionString += connectionString.includes("?")
       ? "&connection_limit=5"
       : "?connection_limit=5";
   }
 
+  // Set connect_timeout (30s) to allow sufficient time for TLS handshake over high-latency / remote pooler connections
+  if (!connectionString.includes("connect_timeout=")) {
+    connectionString += connectionString.includes("?")
+      ? "&connect_timeout=30"
+      : "?connect_timeout=30";
+  }
+
+  // Set pool_timeout (30s) to allow queued queries sufficient wait time
   if (!connectionString.includes("pool_timeout=")) {
     connectionString += connectionString.includes("?")
-      ? "&pool_timeout=10"
-      : "?pool_timeout=10";
+      ? "&pool_timeout=30"
+      : "?pool_timeout=30";
   }
 }
 

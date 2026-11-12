@@ -14,6 +14,14 @@ export const redis =
   globalForRedis.redisClient ??
   createClient({
     url: redisUrl,
+    socket: {
+      reconnectStrategy: (retries) => {
+        if (retries > 3) {
+          return new Error("Max Redis reconnection attempts reached");
+        }
+        return Math.min(retries * 500, 2000);
+      },
+    },
   });
 
 globalForRedis.redisClient = redis;
