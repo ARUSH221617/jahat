@@ -111,7 +111,7 @@ const Navigation = ({ mode }: NavigationProps) => {
       <div className="container mx-auto px-4 sm:px-6 lg:px-8 relative">
         <div className="flex items-center justify-between">
           {/* Logo */}
-          <Link href="/" className="flex items-center gap-3">
+          <Link href="/" className="flex items-center gap-3" aria-label="صفحه اصلی موسسه آموزشی جهت">
             <svg
               className="h-10 w-10 shrink-0"
               xmlns="http://www.w3.org/2000/svg"
@@ -177,20 +177,22 @@ const Navigation = ({ mode }: NavigationProps) => {
             {/* Notification Bell */}
             {session?.user?.id && <NotificationBell userId={session.user.id} />}
             {/* Cart icon with live badge */}
-            <Link href="/cart" className="relative flex items-center">
-              <Button
-                variant="accent"
-                size="icon"
-                className="drop-shadow-accent/50 drop-shadow-2xl cursor-pointer"
-              >
+            <Button
+              variant="accent"
+              size="icon"
+              asChild
+              className="relative drop-shadow-accent/50 drop-shadow-2xl cursor-pointer"
+            >
+              <Link href="/cart" aria-label="سبد خرید">
                 <ShoppingCart className="h-4 w-4" />
-              </Button>
-              {cartCount > 0 && (
-                <span className="absolute -top-1.5 -right-1.5 min-w-4.5 h-4.5 bg-red-500 text-white text-[10px] font-extrabold rounded-full flex items-center justify-center px-1 shadow-md border-2 border-white">
-                  {cartCount > 99 ? "۹۹+" : cartCount}
-                </span>
-              )}
-            </Link>
+                <span className="sr-only">سبد خرید</span>
+                {cartCount > 0 && (
+                  <span className="absolute -top-1.5 -right-1.5 min-w-4.5 h-4.5 bg-red-500 text-white text-[10px] font-extrabold rounded-full flex items-center justify-center px-1 shadow-md border-2 border-white">
+                    {cartCount > 99 ? "۹۹+" : cartCount}
+                  </span>
+                )}
+              </Link>
+            </Button>
             {session ? (
               <Button
                 variant="default"
@@ -221,39 +223,43 @@ const Navigation = ({ mode }: NavigationProps) => {
           {/* Mobile Hamburger & Actions — visible on mobile, hidden on desktop */}
           <div className="flex md:hidden items-center gap-2">
             {session?.user?.id && (
-              <Link
-                href="/dashboard/notifications"
-                className="relative flex items-center"
+              <Button
+                variant="ghost"
+                size="icon"
+                asChild
+                className="relative cursor-pointer"
               >
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="relative cursor-pointer"
+                <Link
+                  href="/dashboard/notifications"
+                  aria-label="اعلان‌ها"
                 >
                   <Bell className="h-5 w-5 text-slate-700 dark:text-slate-200" />
+                  <span className="sr-only">اعلان‌ها</span>
                   {unreadCount > 0 && (
                     <span className="absolute -top-1.5 -right-1.5 min-w-4.5 h-4.5 bg-red-500 text-white text-[10px] font-extrabold rounded-full flex items-center justify-center px-1 shadow-md border-2 border-white">
                       {unreadCount > 9 ? "10+" : unreadCount}
                     </span>
                   )}
-                </Button>
-              </Link>
+                </Link>
+              </Button>
             )}
             {/* Cart icon with live badge */}
-            <Link href="/cart" className="relative flex items-center">
-              <Button
-                variant="ghost"
-                size="icon"
-                className="relative cursor-pointer"
-              >
+            <Button
+              variant="ghost"
+              size="icon"
+              asChild
+              className="relative cursor-pointer"
+            >
+              <Link href="/cart" aria-label="سبد خرید">
                 <ShoppingCart className="h-5 w-5 text-slate-700 dark:text-slate-200" />
-              </Button>
-              {cartCount > 0 && (
-                <span className="absolute -top-1.5 -right-1.5 min-w-4.5 h-4.5 bg-red-500 text-white text-[10px] font-extrabold rounded-full flex items-center justify-center px-1 shadow-md border-2 border-white">
-                  {cartCount > 9 ? "10+" : cartCount}
-                </span>
-              )}
-            </Link>
+                <span className="sr-only">سبد خرید</span>
+                {cartCount > 0 && (
+                  <span className="absolute -top-1.5 -right-1.5 min-w-4.5 h-4.5 bg-red-500 text-white text-[10px] font-extrabold rounded-full flex items-center justify-center px-1 shadow-md border-2 border-white">
+                    {cartCount > 9 ? "10+" : cartCount}
+                  </span>
+                )}
+              </Link>
+            </Button>
             <Sheet open={isOpen} onOpenChange={setIsOpen}>
               <SheetTrigger asChild>
                 <Button

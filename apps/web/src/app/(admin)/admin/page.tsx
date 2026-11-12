@@ -100,12 +100,12 @@ export default function AdminDashboard() {
             </p>
           </div>
           <div className="flex gap-2.5 shrink-0 flex-wrap">
-            <Link href="/admin/planner">
-              <Button className="px-5 py-2.5 rounded-[24px] bg-[#0381fe] hover:bg-[#006bd1] text-white text-xs font-bold shadow-xs transition flex items-center gap-2">
+            <Button asChild className="px-5 py-2.5 rounded-[24px] bg-[#0381fe] hover:bg-[#006bd1] text-white text-xs font-bold shadow-xs transition flex items-center gap-2">
+              <Link href="/admin/planner">
                 <Sparkles className="w-4 h-4" />
                 <span>پلنر محتوا</span>
-              </Button>
-            </Link>
+              </Link>
+            </Button>
           </div>
         </div>
       </div>
@@ -268,54 +268,54 @@ export default function AdminDashboard() {
           <p className="text-xs text-muted-foreground">ورود مستقیم به بخش‌های پرکاربرد پنل مدیریت</p>
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-          <Link href="/admin/users">
-            <Button variant="outline" className="w-full h-auto py-4 rounded-[22px] border-border/70 hover:border-[#0381fe]/60 flex flex-col items-center gap-2 text-xs font-bold transition duration-200">
+          <Button variant="outline" asChild className="w-full h-auto py-4 rounded-[22px] border-border/70 hover:border-[#0381fe]/60 flex flex-col items-center gap-2 text-xs font-bold transition duration-200">
+            <Link href="/admin/users">
               <div className="p-2.5 rounded-[16px] bg-[#0381fe]/10 text-[#0381fe]">
                 <Users className="h-5 w-5" />
               </div>
               <span>مدیریت کاربران</span>
-            </Button>
-          </Link>
-          <Link href="/admin/courses">
-            <Button variant="outline" className="w-full h-auto py-4 rounded-[22px] border-border/70 hover:border-[#00c9a7]/60 flex flex-col items-center gap-2 text-xs font-bold transition duration-200">
+            </Link>
+          </Button>
+          <Button variant="outline" asChild className="w-full h-auto py-4 rounded-[22px] border-border/70 hover:border-[#00c9a7]/60 flex flex-col items-center gap-2 text-xs font-bold transition duration-200">
+            <Link href="/admin/courses">
               <div className="p-2.5 rounded-[16px] bg-[#00c9a7]/10 text-[#00c9a7]">
                 <GraduationCap className="h-5 w-5" />
               </div>
               <span>مدیریت دوره‌ها</span>
-            </Button>
-          </Link>
-          <Link href="/admin/books">
-            <Button variant="outline" className="w-full h-auto py-4 rounded-[22px] border-border/70 hover:border-[#00c9a7]/60 flex flex-col items-center gap-2 text-xs font-bold transition duration-200">
+            </Link>
+          </Button>
+          <Button variant="outline" asChild className="w-full h-auto py-4 rounded-[22px] border-border/70 hover:border-[#00c9a7]/60 flex flex-col items-center gap-2 text-xs font-bold transition duration-200">
+            <Link href="/admin/books">
               <div className="p-2.5 rounded-[16px] bg-[#00c9a7]/10 text-[#00c9a7]">
                 <BookOpen className="h-5 w-5" />
               </div>
               <span>مدیریت کتاب‌ها</span>
-            </Button>
-          </Link>
-          <Link href="/admin/podcasts">
-            <Button variant="outline" className="w-full h-auto py-4 rounded-[22px] border-border/70 hover:border-[#7122fa]/60 flex flex-col items-center gap-2 text-xs font-bold transition duration-200">
+            </Link>
+          </Button>
+          <Button variant="outline" asChild className="w-full h-auto py-4 rounded-[22px] border-border/70 hover:border-[#7122fa]/60 flex flex-col items-center gap-2 text-xs font-bold transition duration-200">
+            <Link href="/admin/podcasts">
               <div className="p-2.5 rounded-[16px] bg-[#7122fa]/10 text-[#7122fa]">
                 <Headphones className="h-5 w-5" />
               </div>
               <span>مدیریت پادکست‌ها</span>
-            </Button>
-          </Link>
-          <Link href="/admin/content-categories">
-            <Button variant="outline" className="w-full h-auto py-4 rounded-[22px] border-border/70 hover:border-[#7122fa]/60 flex flex-col items-center gap-2 text-xs font-bold transition duration-200">
+            </Link>
+          </Button>
+          <Button variant="outline" asChild className="w-full h-auto py-4 rounded-[22px] border-border/70 hover:border-[#7122fa]/60 flex flex-col items-center gap-2 text-xs font-bold transition duration-200">
+            <Link href="/admin/content-categories">
               <div className="p-2.5 rounded-[16px] bg-[#7122fa]/10 text-[#7122fa]">
                 <Tag className="h-5 w-5" />
               </div>
               <span>دسته‌بندی‌ها</span>
-            </Button>
-          </Link>
-          <Link href="/admin/contacts">
-            <Button variant="outline" className="w-full h-auto py-4 rounded-[22px] border-border/70 hover:border-[#ff647c]/60 flex flex-col items-center gap-2 text-xs font-bold transition duration-200">
+            </Link>
+          </Button>
+          <Button variant="outline" asChild className="w-full h-auto py-4 rounded-[22px] border-border/70 hover:border-[#ff647c]/60 flex flex-col items-center gap-2 text-xs font-bold transition duration-200">
+            <Link href="/admin/contacts">
               <div className="p-2.5 rounded-[16px] bg-[#ff647c]/10 text-[#ff647c]">
                 <Mail className="h-5 w-5" />
               </div>
               <span>پیام‌های تماس</span>
-            </Button>
-          </Link>
+            </Link>
+          </Button>
         </div>
       </div>
     </div>

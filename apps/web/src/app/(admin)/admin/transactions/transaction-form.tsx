@@ -40,7 +40,7 @@ export function TransactionForm({
     handleSubmit,
     formState: { errors },
   } = useForm<TransactionFormValues>({
-    resolver: zodResolver(transactionSchema),
+    resolver: zodResolver(transactionSchema as any),
     defaultValues: {
       status: initialData?.status || "PENDING",
       firstName: initialData?.firstName || "",

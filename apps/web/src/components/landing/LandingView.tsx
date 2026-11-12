@@ -676,25 +676,27 @@ export function LandingView({
               </div>
 
               <div className="flex flex-wrap gap-2 lg:gap-4 justify-center lg:justify-start">
-                <Link href="/courses">
-                  <Button
-                    size="lg"
-                    className="text-white font-bold px-4 py-3 lg:px-8 lg:py-6 rounded-2xl shadow-lg shadow-primary/20 transition-all hover:scale-105"
-                  >
+                <Button
+                  size="lg"
+                  asChild
+                  className="text-white font-bold px-4 py-3 lg:px-8 lg:py-6 rounded-2xl shadow-lg shadow-primary/20 transition-all hover:scale-105"
+                >
+                  <Link href="/courses">
                     <BookOpen className="me-2 h-5 w-5" />
                     مشاهده دوره‌های آموزشی
-                  </Button>
-                </Link>
-                <Link href="/about#contact">
-                  <Button
-                    size="lg"
-                    variant="outline"
-                    className="border-2 border-primary text-primary hover:bg-primary/10 hover:text-primary font-bold px-4 py-3 lg:px-8 lg:py-6 rounded-2xl transition-all hover:scale-105"
-                  >
+                  </Link>
+                </Button>
+                <Button
+                  size="lg"
+                  variant="outline"
+                  asChild
+                  className="border-2 border-primary text-primary hover:bg-primary/10 hover:text-primary font-bold px-4 py-3 lg:px-8 lg:py-6 rounded-2xl transition-all hover:scale-105"
+                >
+                  <Link href="/about#contact">
                     درخواست مشاوره رایگان
                     <ArrowLeft className="ms-2 h-5 w-5 animate-pulse" />
-                  </Button>
-                </Link>
+                  </Link>
+                </Button>
               </div>
 
               {/* Trust Badge / Proof */}
@@ -863,15 +865,16 @@ export function LandingView({
                 </p>
               </div>
 
-              <Link href="/courses" className="mt-6 md:mt-0 self-center">
-                <Button
-                  variant="outline"
-                  className="border-2 border-primary text-primary hover:bg-primary/10 hover:text-primary font-bold px-6 py-5 rounded-xl"
-                >
+              <Button
+                variant="outline"
+                asChild
+                className="border-2 border-primary text-primary hover:bg-primary/10 hover:text-primary font-bold px-6 py-5 rounded-xl mt-6 md:mt-0 self-center"
+              >
+                <Link href="/courses">
                   مشاهده همه دوره‌ها
                   <ArrowLeft className="ms-2 h-4 w-4 rtl:rotate-180" />
-                </Button>
-              </Link>
+                </Link>
+              </Button>
             </div>
 
             <div className="course-card-grid grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
@@ -993,14 +996,14 @@ export function LandingView({
                 )}
 
                 <div className="pt-2">
-                  <Link
-                    href={`/courses/${videoData?.courseSlug || "آموزش-ریاضی-هفتم"}`}
-                  >
-                    <Button className="font-bold rounded-xl shadow-md gap-2">
+                  <Button asChild className="font-bold rounded-xl shadow-md gap-2">
+                    <Link
+                      href={`/courses/${videoData?.courseSlug || "آموزش-ریاضی-هفتم"}`}
+                    >
                       <BookOpen className="w-4 h-4" />
                       مشاهده دوره کامل
-                    </Button>
-                  </Link>
+                    </Link>
+                  </Button>
                 </div>
               </div>
             </div>
@@ -1091,15 +1094,16 @@ export function LandingView({
                 </p>
               </div>
 
-              <Link href="/blog" className="mt-6 md:mt-0 self-center">
-                <Button
-                  variant="outline"
-                  className="border-2 border-primary text-primary hover:bg-primary/10 hover:text-primary font-bold px-6 py-5 rounded-xl"
-                >
+              <Button
+                variant="outline"
+                asChild
+                className="border-2 border-primary text-primary hover:bg-primary/10 hover:text-primary font-bold px-6 py-5 rounded-xl mt-6 md:mt-0 self-center"
+              >
+                <Link href="/blog">
                   مشاهده همه مقالات
                   <ArrowLeft className="ms-2 h-4 w-4 rtl:rotate-180" />
-                </Button>
-              </Link>
+                </Link>
+              </Button>
             </div>
 
             <div className="article-card-grid grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
@@ -1189,22 +1193,24 @@ export function LandingView({
                   شو.
                 </p>
                 <div className="flex flex-col sm:flex-row gap-4 justify-center pt-4">
-                  <Link href="/login">
-                    <Button
-                      size="lg"
-                      className="bg-yellow-400 hover:bg-yellow-300 text-primary font-extrabold px-8 py-6 rounded-2xl transition-transform hover:scale-105 shadow-xl"
-                    >
+                  <Button
+                    size="lg"
+                    asChild
+                    className="bg-yellow-400 hover:bg-yellow-300 text-primary font-extrabold px-8 py-6 rounded-2xl transition-transform hover:scale-105 shadow-xl"
+                  >
+                    <Link href="/login">
                       همین حالا شروع کن
-                    </Button>
-                  </Link>
-                  <Link href="/courses">
-                    <Button
-                      size="lg"
-                      className="bg-transparent border-2 border-white text-white hover:bg-white hover:text-primary font-extrabold px-8 py-6 rounded-2xl transition-transform hover:scale-105"
-                    >
+                    </Link>
+                  </Button>
+                  <Button
+                    size="lg"
+                    asChild
+                    className="bg-transparent border-2 border-white text-white hover:bg-white hover:text-primary font-extrabold px-8 py-6 rounded-2xl transition-transform hover:scale-105"
+                  >
+                    <Link href="/courses">
                       مشاهده آموزش‌های رایگان
-                    </Button>
-                  </Link>
+                    </Link>
+                  </Button>
                 </div>
               </div>
             </div>

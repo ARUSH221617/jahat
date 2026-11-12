@@ -28,8 +28,14 @@ export function NotificationBell({ userId }: NotificationBellProps) {
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="icon" className="relative cursor-pointer">
+        <Button
+          variant="ghost"
+          size="icon"
+          className="relative cursor-pointer"
+          aria-label="اعلان‌ها"
+        >
           <Bell className="h-5 w-5 text-slate-700 dark:text-slate-200" />
+          <span className="sr-only">اعلان‌ها</span>
           {unreadCount > 0 && (
             <span className="absolute -top-1.5 -right-1.5 min-w-4.5 h-4.5 bg-red-500 text-white text-[10px] font-extrabold rounded-full flex items-center justify-center px-1 shadow-md border-2 border-white">
               {unreadCount > 9 ? "10+" : unreadCount}
@@ -105,6 +111,7 @@ export function NotificationBell({ userId }: NotificationBellProps) {
                         onClick={() => markAsRead(notif.id)}
                         className="rounded-full p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
                         title="علامت‌گذاری به عنوان خوانده شده"
+                        aria-label="علامت‌گذاری به عنوان خوانده شده"
                       >
                         <Check className="h-3 w-3" />
                       </button>
