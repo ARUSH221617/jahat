@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import { getSetting } from "@/lib/settings";
+import { swrCache } from "@/lib/cache";
 import { format } from "date-fns-jalali";
 import { calcReadTime } from "@/lib/utils";
 import {
@@ -13,7 +14,7 @@ import {
 } from "@/components/landing/LandingView";
 import { Metadata } from "next";
 
-export const revalidate = 3600; // 1-hour ISR revalidation with on-demand cache tag revalidation
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "مؤسسه آموزشی جهت | شتاب‌دهنده آموزش مفهومی ریاضی و مهارت‌های مطالعه",
@@ -50,17 +51,16 @@ export const metadata: Metadata = {
   },
 };
 
-export default async function HomePage() {
-  // Fetch all sections concurrently from database
+async function fetchLandingData() {
   const [
-    rawCourses,
-    rawPosts,
-    rawTestimonials,
-    rawComments,
-    rawGrades,
-    freePreviewLesson,
-    currencySetting,
-  ] = await Promise.all([
+    coursesRes,
+    postsRes,
+    testimonialsRes,
+    commentsRes,
+    gradesRes,
+    previewRes,
+    currencyRes,
+  ] = await Promise.allSettled([
     // 1. Courses (Products with type COURSE)
     db.product.findMany({
       where: { type: "COURSE" },
@@ -152,6 +152,32 @@ export default async function HomePage() {
     // 7. Settings
     getSetting("currency"),
   ]);
+
+  return {
+    rawCourses: coursesRes.status === "fulfilled" ? coursesRes.value : [],
+    rawPosts: postsRes.status === "fulfilled" ? postsRes.value : [],
+    rawTestimonials: testimonialsRes.status === "fulfilled" ? testimonialsRes.value : [],
+    rawComments: commentsRes.status === "fulfilled" ? commentsRes.value : [],
+    rawGrades: gradesRes.status === "fulfilled" ? gradesRes.value : [],
+    freePreviewLesson: previewRes.status === "fulfilled" ? previewRes.value : null,
+    currencySetting: currencyRes.status === "fulfilled" ? currencyRes.value : null,
+  };
+}
+
+export default async function HomePage() {
+  const {
+    rawCourses,
+    rawPosts,
+    rawTestimonials,
+    rawComments,
+    rawGrades,
+    freePreviewLesson,
+    currencySetting,
+  } = await swrCache("landing:page-data", fetchLandingData, {
+    ttlSeconds: 300, // 5 minutes fresh cache
+    staleTtlSeconds: 3600, // 1 hour stale-while-revalidate grace
+    tags: ["landing", "courses", "posts"],
+  });
 
   const currency = currencySetting || "IRR";
   const isIrt = currency === "IRT";

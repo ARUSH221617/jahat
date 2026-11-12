@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { invalidateCacheTag } from "@/lib/cache";
 import { auth } from "@/lib/auth";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -36,6 +37,9 @@ export async function GET(
     if (!post) {
       return new NextResponse("Not Found", { status: 404 });
     }
+
+    invalidateCacheTag("blog");
+    invalidateCacheTag("landing");
 
     return NextResponse.json(post);
   } catch (error) {
@@ -139,6 +143,9 @@ export async function PUT(
       },
     });
 
+    invalidateCacheTag("blog");
+    invalidateCacheTag("landing");
+
     return NextResponse.json(post);
   } catch (error) {
     if (error instanceof z.ZodError) {
@@ -181,6 +188,9 @@ export async function DELETE(
         where: { id: params.id },
       });
     });
+
+    invalidateCacheTag("blog");
+    invalidateCacheTag("landing");
 
     return NextResponse.json({ message: "نوشته با موفقیت حذف شد" }, { status: 200 });
   } catch (error: any) {

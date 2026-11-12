@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { invalidateCacheTag } from "@/lib/cache";
 import { courseSchema, courseUpdateSchema } from "@/lib/validations";
 import { generateSlug } from "@/lib/utils";
 import { auth } from "@/lib/auth";
@@ -167,6 +168,9 @@ export async function GET(request: NextRequest) {
         updatedAt: c.product?.updatedAt || new Date(),
       };
     });
+
+    invalidateCacheTag("courses");
+    invalidateCacheTag("landing");
 
     return NextResponse.json({
       courses: mappedCourses,
@@ -359,6 +363,9 @@ export async function POST(request: NextRequest) {
       createdAt: course.product.createdAt,
       updatedAt: course.product.updatedAt,
     };
+
+    invalidateCacheTag("courses");
+    invalidateCacheTag("landing");
 
     return new Response(JSON.stringify(mappedCourse), {
       status: 201,
@@ -567,6 +574,9 @@ export async function PUT(request: NextRequest) {
       updatedAt: updatedCourse.product.updatedAt,
     };
 
+    invalidateCacheTag("courses");
+    invalidateCacheTag("landing");
+
     return new Response(JSON.stringify(mappedCourse), {
       status: 200,
       headers: { "Content-Type": "application/json" },
@@ -623,6 +633,9 @@ export async function DELETE(request: NextRequest) {
         await tx.course.delete({ where: { id } });
       }
     });
+
+    invalidateCacheTag("courses");
+    invalidateCacheTag("landing");
 
     return NextResponse.json(
       { message: "دوره با موفقیت حذف شد" },

@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { invalidateCacheTag } from "@/lib/cache";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { generateSlug } from "@/lib/utils";
@@ -133,6 +134,9 @@ export async function POST(request: NextRequest) {
         },
       },
     });
+
+    invalidateCacheTag("blog");
+    invalidateCacheTag("landing");
 
     return NextResponse.json(post);
   } catch (error) {

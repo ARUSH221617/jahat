@@ -1,10 +1,12 @@
 import { Suspense } from "react";
 import { db } from "@/lib/db";
+import { getSetting } from "@/lib/settings";
+import { swrCache } from "@/lib/cache";
 import { Metadata } from "next";
 import CoursesListNew from "@/components/courses/courses-list";
 import { CoursesListSkeleton } from "@/components/courses/courses-list-skeleton";
 
-export const revalidate = 300; // 5-minute ISR cache window to avoid unindexed table-wide aggregations
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "دوره‌های آموزشی | مؤسسه آموزشی جهت",
@@ -39,42 +41,66 @@ export const metadata: Metadata = {
   },
 };
 
-export default async function CoursesPage() {
-  const [products, categories, orderItemCounts, commentAggregates] = await Promise.all([
-    db.product.findMany({
-      orderBy: { createdAt: "desc" },
-      include: {
-        categories: true,
-        courses: {
-          include: {
-            instructor: { select: { name: true } },
-            category: true,
-            grade: true,
+async function fetchCoursesCatalogData() {
+  const [productsRes, categoriesRes, orderItemCountsRes, commentAggregatesRes, currencyRes] =
+    await Promise.allSettled([
+      db.product.findMany({
+        orderBy: { createdAt: "desc" },
+        include: {
+          categories: true,
+          courses: {
+            include: {
+              instructor: { select: { name: true } },
+              category: true,
+              grade: true,
+            },
           },
         },
-      },
-    }),
-    db.contentCategory.findMany({ orderBy: { name: "asc" } }),
-    db.orderItem.groupBy({
-      by: ["productId"],
-      where: {
-        order: {
-          status: { in: ["SUCCESS", "PAID"] },
+      }),
+      db.contentCategory.findMany({ orderBy: { name: "asc" } }),
+      db.orderItem.groupBy({
+        by: ["productId"],
+        where: {
+          order: {
+            status: { in: ["SUCCESS", "PAID"] },
+          },
         },
-      },
-      _count: { id: true },
-    }).catch(() => []),
-    db.comment.groupBy({
-      by: ["connectId"],
-      where: {
-        type: "course",
-        status: "APPROVED",
-        rating: { not: null },
-      },
-      _avg: { rating: true },
-      _count: { id: true },
-    }).catch(() => []),
-  ]);
+        _count: { id: true },
+      }),
+      db.comment.groupBy({
+        by: ["connectId"],
+        where: {
+          type: "course",
+          status: "APPROVED",
+          rating: { not: null },
+        },
+        _avg: { rating: true },
+        _count: { id: true },
+      }),
+      getSetting("currency"),
+    ]);
+
+  return {
+    products: productsRes.status === "fulfilled" ? productsRes.value : [],
+    categories: categoriesRes.status === "fulfilled" ? categoriesRes.value : [],
+    orderItemCounts: orderItemCountsRes.status === "fulfilled" ? orderItemCountsRes.value : [],
+    commentAggregates: commentAggregatesRes.status === "fulfilled" ? commentAggregatesRes.value : [],
+    currencySetting: currencyRes.status === "fulfilled" ? currencyRes.value : undefined,
+  };
+}
+
+export default async function CoursesPage() {
+  const {
+    products,
+    categories,
+    orderItemCounts,
+    commentAggregates,
+    currencySetting,
+  } = await swrCache("courses:catalog", fetchCoursesCatalogData, {
+    ttlSeconds: 180, // 3 minutes fresh cache window
+    staleTtlSeconds: 3600, // 1 hour grace
+    tags: ["courses"],
+  });
 
   const studentCountMap = new Map<string, number>();
   for (const item of orderItemCounts as any[]) {
@@ -91,8 +117,7 @@ export default async function CoursesPage() {
     }
   }
 
-  const currencySetting = await db.setting.findUnique({ where: { key: "currency" } });
-  const currency = currencySetting?.value || "IRR";
+  const currency = currencySetting || "IRR";
 
   const enrichedItems = products.map((product) => {
     const courseExtension = product.courses?.[0] || null;

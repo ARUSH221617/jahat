@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { swrCache } from "@/lib/cache";
 import {
   Card,
   CardContent,
@@ -97,26 +98,48 @@ export default async function BlogPage({
 
   const where = { AND: andFilters };
 
-  // Fetch posts, count, and categories in parallel
-  const [posts, total, categories] = await Promise.all([
-    db.post.findMany({
-      where,
-      include: {
-        author: {
-          select: { name: true },
+  // Fetch posts, count, and categories with SWR caching for public visitors
+  const fetchBlogData = async () => {
+    const [postsRes, totalRes, categoriesRes] = await Promise.allSettled([
+      db.post.findMany({
+        where,
+        include: {
+          author: {
+            select: { name: true },
+          },
+          categories: true,
+          tags: true,
         },
-        categories: true,
-        tags: true,
-      },
-      orderBy: { publishedAt: "desc" },
-      skip,
-      take: limit,
-    }),
-    db.post.count({ where }),
-    db.category.findMany({
-      orderBy: { name: "asc" },
-    }),
-  ]);
+        orderBy: { publishedAt: "desc" },
+        skip,
+        take: limit,
+      }),
+      db.post.count({ where }),
+      db.category.findMany({
+        orderBy: { name: "asc" },
+      }),
+    ]);
+
+    return {
+      posts: postsRes.status === "fulfilled" ? postsRes.value : [],
+      total: totalRes.status === "fulfilled" ? totalRes.value : 0,
+      categories: categoriesRes.status === "fulfilled" ? categoriesRes.value : [],
+    };
+  };
+
+  const cacheKey = canSeePreview
+    ? `blog:preview:${pageNum}:${category || "all"}:${search || "none"}`
+    : `blog:list:${pageNum}:${category || "all"}:${search || "none"}`;
+
+  const { posts, total, categories } = await swrCache(
+    cacheKey,
+    fetchBlogData,
+    {
+      ttlSeconds: canSeePreview ? 5 : 300, // 5 minutes for visitors, 5s for previewers
+      staleTtlSeconds: 3600,
+      tags: ["blog"],
+    }
+  );
 
   const totalPages = Math.ceil(total / limit);
 

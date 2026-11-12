@@ -1,4 +1,6 @@
 import { db } from "@/lib/db";
+import { getSetting } from "@/lib/settings";
+import { swrCache } from "@/lib/cache";
 import { Metadata } from "next";
 import { notFound } from "next/navigation";
 import CourseDetailClient from "./CourseDetailClient";
@@ -14,71 +16,70 @@ export async function generateMetadata({
   const rawSlug = resolvedParams.slug || resolvedParams.id || "";
   const cleanSlug = decodeURIComponent(rawSlug).trim();
 
-  const course = await db.course.findFirst({
-    where: {
-      OR: [
-        { product: { slug: cleanSlug } },
-        { product: { id: cleanSlug } },
-        { id: cleanSlug },
-      ],
-    },
-    include: {
-      product: true,
-    },
-  });
+  try {
+    const course = await db.course.findFirst({
+      where: {
+        OR: [
+          { product: { slug: cleanSlug } },
+          { product: { id: cleanSlug } },
+          { id: cleanSlug },
+        ],
+      },
+      include: {
+        product: true,
+      },
+    });
 
-  if (!course || !course.product) {
+    if (!course || !course.product) {
+      return {
+        title: "دوره آموزشی | مؤسسه آموزشی جهت",
+        description: "دوره آموزشی در مؤسسه جهت",
+      };
+    }
+
+    const title = `${course.product.title} | مؤسسه آموزشی جهت`;
+    const description =
+      course.product.description?.slice(0, 160) ||
+      `دوره آموزشی تخصصی ${course.product.title} در مؤسسه آموزشی جهت`;
+    const image = course.product.thumbnail || "/images/jahat-og.png";
+
+    return {
+      title,
+      description,
+      openGraph: {
+        title,
+        description,
+        images: [
+          {
+            url: image,
+            width: 1200,
+            height: 630,
+            alt: course.product.title,
+          },
+        ],
+        type: "website",
+        locale: "fa_IR",
+      },
+      twitter: {
+        card: "summary_large_image",
+        title,
+        description,
+        images: [image],
+      },
+      alternates: {
+        canonical: `/courses/${course.product.slug || course.id}`,
+      },
+    };
+  } catch {
     return {
       title: "دوره آموزشی | مؤسسه آموزشی جهت",
       description: "دوره آموزشی در مؤسسه جهت",
     };
   }
-
-  const title = `${course.product.title} | مؤسسه آموزشی جهت`;
-  const description =
-    course.product.description?.slice(0, 160) ||
-    `دوره آموزشی تخصصی ${course.product.title} در مؤسسه آموزشی جهت`;
-  const image = course.product.thumbnail || "/images/jahat-og.png";
-
-  return {
-    title,
-    description,
-    openGraph: {
-      title,
-      description,
-      images: [
-        {
-          url: image,
-          width: 1200,
-          height: 630,
-          alt: course.product.title,
-        },
-      ],
-      type: "website",
-      locale: "fa_IR",
-    },
-    twitter: {
-      card: "summary_large_image",
-      title,
-      description,
-      images: [image],
-    },
-    alternates: {
-      canonical: `/courses/${course.product.slug || course.id}`,
-    },
-  };
 }
 
-export default async function CourseDetailPage({
-  params,
-}: {
-  params: Promise<{ id?: string; slug?: string }>;
-}) {
-  const resolvedParams = await params;
-  const rawSlug = resolvedParams.slug || resolvedParams.id || "";
-  const cleanSlug = decodeURIComponent(rawSlug).trim();
-
-  const [course, currencySetting] = await Promise.all([
+async function fetchCourseDetail(cleanSlug: string) {
+  const [courseRes, currencyRes] = await Promise.allSettled([
     db.course.findFirst({
       where: {
         OR: [
@@ -121,11 +122,14 @@ export default async function CourseDetailPage({
         },
       },
     }),
-    db.setting.findUnique({ where: { key: "currency" } }),
+    getSetting("currency"),
   ]);
 
+  const course = courseRes.status === "fulfilled" ? courseRes.value : null;
+  const currencySetting = currencyRes.status === "fulfilled" ? currencyRes.value : undefined;
+
   if (!course || !course.product) {
-    notFound();
+    return null;
   }
 
   // Calculate rating based on ratingMode
@@ -159,9 +163,9 @@ export default async function CourseDetailPage({
     featuresList = obj.items ?? [];
   }
 
-  const currency = currencySetting?.value || "IRR";
+  const currency = currencySetting || "IRR";
 
-  const serializedCourse = {
+  return {
     id: course.id,
     productId: course.productId,
     rating: calculatedRating,
@@ -189,6 +193,30 @@ export default async function CourseDetailPage({
     createdAt: course.product.createdAt ? course.product.createdAt.toISOString() : null,
     updatedAt: course.product.updatedAt ? course.product.updatedAt.toISOString() : null,
   };
+}
+
+export default async function CourseDetailPage({
+  params,
+}: {
+  params: Promise<{ id?: string; slug?: string }>;
+}) {
+  const resolvedParams = await params;
+  const rawSlug = resolvedParams.slug || resolvedParams.id || "";
+  const cleanSlug = decodeURIComponent(rawSlug).trim();
+
+  const serializedCourse = await swrCache(
+    `course:${cleanSlug}`,
+    () => fetchCourseDetail(cleanSlug),
+    {
+      ttlSeconds: 300, // 5 minutes fresh
+      staleTtlSeconds: 3600, // 1 hour grace
+      tags: ["courses", `course-${cleanSlug}`],
+    }
+  );
+
+  if (!serializedCourse) {
+    notFound();
+  }
 
   return <CourseDetailClient initialCourse={serializedCourse as any} />;
 }

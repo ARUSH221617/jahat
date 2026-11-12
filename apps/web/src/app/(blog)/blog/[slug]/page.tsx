@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { swrCache } from "@/lib/cache";
 import { notFound } from "next/navigation";
 import { Metadata } from "next";
 import Link from "next/link";
@@ -25,17 +26,26 @@ function safeDecodeSlug(rawSlug: string): string {
   }
 }
 
-const getCachedPost = cache(async (rawSlug: string) => {
+const getCachedPost = async (rawSlug: string) => {
   const slug = safeDecodeSlug(rawSlug);
-  return db.post.findUnique({
-    where: { slug },
-    include: {
-      author: true,
-      categories: true,
-      tags: true,
-    },
-  });
-});
+  return swrCache(
+    `post:${slug}`,
+    () =>
+      db.post.findUnique({
+        where: { slug },
+        include: {
+          author: true,
+          categories: true,
+          tags: true,
+        },
+      }),
+    {
+      ttlSeconds: 600, // 10 minutes fresh
+      staleTtlSeconds: 86400, // 24 hours stale grace
+      tags: ["blog", `post-${slug}`],
+    }
+  );
+};
 
 async function getPreviewActionPost(actionId?: string, rawSlug?: string) {
   if (actionId) {
