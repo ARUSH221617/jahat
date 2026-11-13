@@ -157,9 +157,9 @@ export const DEFAULT_PERMISSIONS = {
         'memory.access': true,
         'mcp.access': false,
         'settings.access': false,
-        'backups.view': false,
-        'backups.create': false,
-        'backups.drill': false,
+        'backups.view': true,
+        'backups.create': true,
+        'backups.drill': true,
         'backups.restore': false,
     },
 };

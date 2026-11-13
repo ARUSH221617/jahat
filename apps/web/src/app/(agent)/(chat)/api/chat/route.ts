@@ -33,6 +33,7 @@ import * as settingsTools from "@/lib/ai/tools/admin/settings";
 import * as plannerTools from "@/lib/ai/tools/admin/planner";
 import * as operationTools from "@/lib/ai/tools/admin/operations";
 import * as storeMgmtTools from "@/lib/ai/tools/admin/store-mgmt";
+import * as backupTools from "@/lib/ai/tools/admin/backups";
 import { getMcpAiTools } from "@/lib/ai/mcp/ai-sdk-adapter";
 import { isProductionEnvironment } from "@/lib/constants";
 import {
@@ -252,6 +253,13 @@ export async function POST(request: Request) {
           createGrade: storeMgmtTools.createGrade,
           readBrandMemories: storeMgmtTools.readBrandMemories,
           createBrandMemory: storeMgmtTools.createBrandMemory,
+          // Enterprise Backup & Disaster Recovery (DR)
+          readBackupTelemetry: backupTools.readBackupTelemetry,
+          readBackups: backupTools.readBackups,
+          readBackupTables: backupTools.readBackupTables,
+          triggerBackup: backupTools.triggerBackup,
+          runCustomBackupCheck: backupTools.runCustomBackupCheck,
+          runDrDrill: backupTools.runDrDrill,
         };
 
         // Load Dynamic MCP tools from enabled MCP servers
@@ -315,6 +323,13 @@ export async function POST(request: Request) {
             "createGrade",
             "readBrandMemories",
             "createBrandMemory",
+            // Enterprise Backup & Disaster Recovery
+            "readBackupTelemetry",
+            "readBackups",
+            "readBackupTables",
+            "triggerBackup",
+            "runCustomBackupCheck",
+            "runDrDrill",
           );
         }
 

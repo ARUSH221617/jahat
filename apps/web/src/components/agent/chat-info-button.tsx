@@ -15,6 +15,7 @@ import {
   Settings,
   ShieldCheck,
   Zap,
+  Database,
 } from "lucide-react";
 import { Button } from "@/components/agent/ui/button";
 import { Badge } from "@/components/ui/admin/badge";
@@ -171,6 +172,28 @@ export function ChatInfoButton() {
                 <div>
                   <p className="font-bold text-foreground mb-1">تنظیمات سراسری:</p>
                   <p>مشاهده و ویرایش پارامترهای باکت S3/MinIO، ارائه‌دهندگان AI، درگاه پرداخت و متغیرهای سیستم با <code className="font-mono text-[11px] bg-muted/60 px-1 py-0.5 rounded">readSettings</code> و <code className="font-mono text-[11px] bg-muted/60 px-1 py-0.5 rounded">updateSetting</code>.</p>
+                </div>
+              </div>
+            </div>
+
+            {/* 6. Backup & Disaster Recovery (DR) */}
+            <div className="p-4 rounded-2xl bg-card border border-border/60 shadow-xs space-y-2.5 md:col-span-2">
+              <div className="flex items-center gap-2 font-bold text-foreground">
+                <Database className="w-4 h-4 text-emerald-500" />
+                <span>پشتیبان‌گیری سازمانی و بازیابی پس از بحران (DR Cockpit)</span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-muted-foreground">
+                <div>
+                  <p className="font-bold text-foreground mb-1">رادار سلامت و تله‌متری:</p>
+                  <p>بررسی وضعیت زنده RPO، آرشیو WAL و تطابق 3-2-1-1-0 با <code className="font-mono text-[11px] bg-muted/60 px-1 py-0.5 rounded">readBackupTelemetry</code> و مشاهده نسخه‌های پیشین با <code className="font-mono text-[11px] bg-muted/60 px-1 py-0.5 rounded">readBackups</code>.</p>
+                </div>
+                <div>
+                  <p className="font-bold text-foreground mb-1">پشتیبان‌گیری و بررسی پیشرفته:</p>
+                  <p>تهیه نسخه پشتیبان آنی با <code className="font-mono text-[11px] bg-muted/60 px-1 py-0.5 rounded">triggerBackup</code> و بررسی تشخیصی با انتخاب تفکیک‌شده جداول با <code className="font-mono text-[11px] bg-muted/60 px-1 py-0.5 rounded">runCustomBackupCheck</code>.</p>
+                </div>
+                <div>
+                  <p className="font-bold text-foreground mb-1">استودیوی آشوب و مانور DR:</p>
+                  <p>اجرای مانور تست تاب‌آوری در سندباکس ایزوله، سنجش RTO و صدور گواهی سلامت با <code className="font-mono text-[11px] bg-muted/60 px-1 py-0.5 rounded">runDrDrill</code> و بررسی متادیتای جداول با <code className="font-mono text-[11px] bg-muted/60 px-1 py-0.5 rounded">readBackupTables</code>.</p>
                 </div>
               </div>
             </div>

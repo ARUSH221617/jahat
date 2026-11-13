@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { hasPermission } from "@/lib/permissions";
 import { DRDrillResult } from "@/types/backups";
+import { addDrillResult } from "@/app/(admin)/admin/settings/backups/mockData";
 
 export async function POST(request: NextRequest) {
   try {
@@ -51,6 +52,8 @@ export async function POST(request: NextRequest) {
       certificateUrl: `/api/admin/backups/dr-drill/certificates/${drillId}.pdf`,
       hashVerification: `SHA256:${Math.random().toString(36).substring(2, 8).toUpperCase()}-4C2E-88D1`,
     };
+
+    addDrillResult(result);
 
     return NextResponse.json(result);
   } catch (error: any) {

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { hasPermission } from "@/lib/permissions";
 import { CustomAdvancedCheckOptions, BackupJob, PreflightCheckResult } from "@/types/backups";
+import { addBackupJob } from "@/app/(admin)/admin/settings/backups/mockData";
 
 export async function POST(request: NextRequest) {
   try {
@@ -55,6 +56,8 @@ export async function POST(request: NextRequest) {
       s3Key: `backups/prod/selective/${Date.now()}-custom.tar.zst`,
       checksum: `sha256:${Math.random().toString(36).substring(2, 15)}`,
     };
+
+    addBackupJob(job);
 
     return NextResponse.json({
       success: true,

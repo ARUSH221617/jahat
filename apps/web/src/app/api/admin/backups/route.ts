@@ -5,6 +5,7 @@ import {
   INITIAL_TELEMETRY,
   INITIAL_BACKUP_JOBS,
   INITIAL_DRILL_RESULTS,
+  addBackupJob,
 } from "@/app/(admin)/admin/settings/backups/mockData";
 import { BackupJob } from "@/types/backups";
 
@@ -67,6 +68,8 @@ export async function POST(request: NextRequest) {
       s3Key: `backups/prod/${type.toLowerCase()}/${Date.now()}.tar.zst`,
       checksum: `sha256:${Math.random().toString(36).substring(2, 15)}`,
     };
+
+    addBackupJob(newJob);
 
     return NextResponse.json({ success: true, job: newJob }, { status: 201 });
   } catch (error: any) {

@@ -40,6 +40,13 @@ export const TOOL_NAMES_FA: Record<string, string> = {
   readContacts: "مشاهده پیام‌های تماس",
   readSettings: "مشاهده تنظیمات سیستم",
   updateSetting: "ویرایش تنظیمات سیستم",
+  // Backup & Disaster Recovery
+  readBackupTelemetry: "مشاهده وضعیت زنده سلامت پشتیبان‌گیری",
+  readBackups: "مشاهده تاریخچه نسخه‌های پشتیبان",
+  readBackupTables: "مشاهده جداول و متادیتای پشتیبان‌گیری",
+  triggerBackup: "ایجاد نسخه پشتیبان جدید پایگاه‌داده",
+  runCustomBackupCheck: "اجرای بررسی پیشرفته و پشتیبان سفارشی",
+  runDrDrill: "اجرای مانور تست تاب‌آوری و بازیابی (DR Drill)",
 };
 
 export const MUTATING_ADMIN_TOOLS = new Set([
@@ -51,6 +58,9 @@ export const MUTATING_ADMIN_TOOLS = new Set([
   "updatePost",
   "updateSetting",
   "createTestimonial",
+  "triggerBackup",
+  "runCustomBackupCheck",
+  "runDrDrill",
 ]);
 
 export type ToolProps = ComponentProps<typeof Collapsible>;

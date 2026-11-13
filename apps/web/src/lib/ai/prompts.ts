@@ -66,6 +66,14 @@ These administrative tools are available to help you inspect, query, manage, and
 - \`readBrandMemories\` / \`createBrandMemory\`: Manage stored brand guidelines, voice rules, and AI knowledge.
 - \`readUsers\` / \`createUser\` / \`updateUser\`: Manage platform users, mobile credentials, and roles (USER, WRITER, SUPER_WRITER, ADMIN).
 - \`readSettings\` / \`updateSetting\`: Read and configure system-wide settings, S3/MinIO, payments, and AI credentials.
+
+**5. Enterprise Backup & Disaster Recovery (DR Cockpit)**
+- \`readBackupTelemetry\`: Monitor live continuous data protection health, current RPO, projected RTO, WAL archiving status, storage volume breakdowns, and 3-2-1-1-0 compliance indicators.
+- \`readBackups\`: List recent enterprise backup jobs (FULL, DIFF, INCR, CUSTOM_SELECTIVE) with size, Zstandard compression ratio, LSN checkpoints, and S3 keys.
+- \`readBackupTables\`: Inspect database tables categorized by domain (Identity, Curriculum, Exams, Finance, AI Vector, Media, Auditing) with row counts and pgvector flags.
+- \`triggerBackup\`: Execute an immediate on-demand enterprise backup (FULL, DIFF, INCR) archived to immutable S3 storage.
+- \`runCustomBackupCheck\`: Run pre-flight diagnostic assertions (disk free space, WAL backlog, S3 connectivity, pgvector extension) and execute a surgical selective table backup.
+- \`runDrDrill\`: Execute a non-destructive Chaos Engineering / Disaster Recovery drill (Synthetic Restore, Key Continuity, Table Drop PITR) in an isolated sandbox container to measure real RTO and verify cryptographic health certificates.
 `;
 
 export const regularPrompt =

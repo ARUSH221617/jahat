@@ -454,3 +454,21 @@ export const INITIAL_PREFLIGHT: PreflightCheckResult = {
   overallStatus: "READY",
   message: "تمامی آزمون‌های پیش‌پرواز با موفقیت پاس شدند. سیستم در وضعیت بهینه برای اجرای پشتیبان‌گیری انتخابی است.",
 };
+
+export function getBackupJobs(): BackupJob[] {
+  return INITIAL_BACKUP_JOBS;
+}
+
+export function addBackupJob(job: BackupJob): BackupJob {
+  INITIAL_BACKUP_JOBS.unshift(job);
+  return job;
+}
+
+export function getDrillResults(): DRDrillResult[] {
+  return INITIAL_DRILL_RESULTS;
+}
+
+export function addDrillResult(result: DRDrillResult): DRDrillResult {
+  INITIAL_DRILL_RESULTS.unshift(result);
+  return result;
+}
