@@ -18,6 +18,11 @@ import {
   DialogTitle,
 } from "@/components/ui/admin/dialog";
 import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/admin/popover";
+import {
   Select,
   SelectContent,
   SelectItem,
@@ -79,6 +84,7 @@ export function AchievementForm({
       ? initialData.icon
       : ""
   );
+  const [iconAiPrompt, setIconAiPrompt] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [isGeneratingIcon, setIsGeneratingIcon] = useState(false);
   const [isFormAiOpen, setIsFormAiOpen] = useState(false);
@@ -193,10 +199,7 @@ export function AchievementForm({
   };
 
   const handleGenerateIcon = async () => {
-    const prompt = window.prompt(
-      "توضیح آیکون مورد نظر برای تولید توسط هوش مصنوعی:"
-    );
-    if (!prompt || !prompt.trim()) return;
+    if (!iconAiPrompt.trim()) return;
 
     setIsGeneratingIcon(true);
     try {
@@ -204,7 +207,7 @@ export function AchievementForm({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          prompt: `A clean, modern, flat vector icon for an achievement badge: ${prompt.trim()}. Centered, simple, minimal detail, single dominant color, no text, no background.`,
+          prompt: `A clean, modern, flat vector icon for an achievement badge: ${iconAiPrompt.trim()}. Centered, simple, minimal detail, single dominant color, no text, no background.`,
           title: form.title || "achievement icon",
         }),
       });
@@ -215,6 +218,7 @@ export function AchievementForm({
       }
 
       setCustomIcon(String(result.url));
+      setIconAiPrompt("");
       toast.success("آیکون با هوش مصنوعی تولید شد.");
     } catch (generationError: any) {
       toast.error(generationError?.message || "تولید آیکون ناموفق بود.");
@@ -435,20 +439,51 @@ export function AchievementForm({
               dir="ltr"
               className="font-mono text-xs flex-1"
             />
-            <Button
-              type="button"
-              variant="outline"
-              className="rounded-full h-10 px-4 text-xs shrink-0"
-              disabled={isGeneratingIcon}
-              onClick={handleGenerateIcon}
-            >
-              {isGeneratingIcon ? (
-                <Loader2 className="w-4 h-4 ml-1.5 animate-spin" />
-              ) : (
-                <Sparkles className="w-4 h-4 ml-1.5 text-[#7122fa]" />
-              )}
-              {isGeneratingIcon ? "در حال تولید..." : "تولید با AI"}
-            </Button>
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="rounded-full h-10 px-4 text-xs shrink-0"
+                  disabled={isGeneratingIcon}
+                >
+                  {isGeneratingIcon ? (
+                    <Loader2 className="w-4 h-4 ml-1.5 animate-spin" />
+                  ) : (
+                    <Sparkles className="w-4 h-4 ml-1.5 text-[#7122fa]" />
+                  )}
+                  {isGeneratingIcon ? "در حال تولید..." : "تولید با AI"}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-80 rounded-[18px] p-3 space-y-2" align="end">
+                <p className="text-[11px] text-muted-foreground">
+                  توضیح آیکون مورد نظر را بنویسید؛ هوش مصنوعی آن را تولید
+                  می‌کند.
+                </p>
+                <textarea
+                  value={iconAiPrompt}
+                  onChange={(event) => setIconAiPrompt(event.target.value)}
+                  placeholder="مثلاً: جام طلایی با شعله آبی"
+                  className="w-full min-h-[70px] rounded-[12px] border border-border/70 bg-background px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-[#0381fe]/30"
+                />
+                <Button
+                  type="button"
+                  className="w-full text-xs h-8"
+                  size="sm"
+                  onClick={handleGenerateIcon}
+                  disabled={isGeneratingIcon || !iconAiPrompt.trim()}
+                >
+                  {isGeneratingIcon ? (
+                    <>
+                      <Loader2 className="h-3 w-3 animate-spin ml-1" />
+                      در حال تولید...
+                    </>
+                  ) : (
+                    "تولید"
+                  )}
+                </Button>
+              </PopoverContent>
+            </Popover>
           </div>
           <p className="text-[11px] text-muted-foreground leading-relaxed">
             اگر این فیلد پر شود، بر آیکون انتخاب‌شده از لیست بالا اولویت دارد. برای
