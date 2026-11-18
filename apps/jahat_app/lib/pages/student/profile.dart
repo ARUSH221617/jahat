@@ -1,4 +1,5 @@
 import 'dart:async' show unawaited;
+import 'dart:convert';
 import 'dart:io';
 import 'dart:ui';
 
@@ -864,12 +865,14 @@ class _AchievementsSection extends StatelessWidget {
     if (catalog.isEmpty) return _allAchievements;
 
     return catalog.map((item) {
+      final isUrl = item.icon.startsWith('http') || item.icon.startsWith('data:');
       return _AchievementDef(
         id: item.code.isNotEmpty ? item.code : item.id,
         aliases: const [],
         title: item.title,
         description: item.description,
-        icon: _iconFor(item.icon),
+        icon: isUrl ? Icons.emoji_events_rounded : _iconFor(item.icon),
+        iconUrl: isUrl ? item.icon : null,
         color: _colorFor(item.color),
         xpReward: item.xpReward,
         gemsReward: item.gemsReward,
@@ -923,6 +926,38 @@ class _AchievementsSection extends StatelessWidget {
     if (hex.length == 6) hex = 'FF$hex';
     final parsed = int.tryParse(hex, radix: 16);
     return parsed == null ? const Color(0xFF3B82F6) : Color(parsed);
+  }
+
+  Widget _buildAchievementIcon(
+    _AchievementDef def, {
+    required double size,
+    required Color color,
+    required bool isUnlocked,
+    required bool isDark,
+  }) {
+    if (!isUnlocked) {
+      return Icon(Icons.lock_rounded, size: size, color: Colors.white);
+    }
+    final url = def.iconUrl;
+    if (url != null && url.isNotEmpty) {
+      if (url.startsWith('data:image')) {
+        final comma = url.indexOf(',');
+        if (comma >= 0) {
+          try {
+            final bytes = base64Decode(url.substring(comma + 1));
+            return Image.memory(bytes, width: size, height: size, fit: BoxFit.contain);
+          } catch (_) {}
+        }
+      }
+      return Image.network(
+        url,
+        width: size,
+        height: size,
+        fit: BoxFit.contain,
+        errorBuilder: (_, _, _) => Icon(def.icon, size: size, color: color),
+      );
+    }
+    return Icon(def.icon, size: size, color: color);
   }
 
   bool _isUnlocked(_AchievementDef def) {
@@ -1023,10 +1058,12 @@ class _AchievementsSection extends StatelessWidget {
                           ]
                         : null,
                   ),
-                  child: Icon(
-                    isUnlocked ? def.icon : Icons.lock_rounded,
+                  child: _buildAchievementIcon(
+                    def,
                     size: 46,
                     color: Colors.white,
+                    isUnlocked: isUnlocked,
+                    isDark: isDark,
                   ),
                 ),
                 const SizedBox(height: 18),
@@ -1371,15 +1408,21 @@ class _AchievementsSection extends StatelessWidget {
                           : null,
                     ),
                     child: Center(
-                      child: Icon(
-                        item.icon,
-                        size: 30,
-                        color: isUnlocked
-                            ? item.color
-                            : (isDark
+                      child: isUnlocked
+                          ? _buildAchievementIcon(
+                              item,
+                              size: 30,
+                              color: item.color,
+                              isUnlocked: true,
+                              isDark: isDark,
+                            )
+                          : Icon(
+                              item.icon,
+                              size: 30,
+                              color: isDark
                                   ? Colors.white.withAlpha(70)
-                                  : Colors.black.withAlpha(70)),
-                      ),
+                                  : Colors.black.withAlpha(70),
+                            ),
                     ),
                   ),
 
@@ -1456,6 +1499,7 @@ class _AchievementDef {
   final String title;
   final String description;
   final IconData icon;
+  final String? iconUrl;
   final Color color;
   final int xpReward;
   final int gemsReward;
@@ -1468,7 +1512,8 @@ class _AchievementDef {
     this.aliases = const [],
     required this.title,
     required this.description,
-    required this.icon,
+    this.icon = Icons.emoji_events_rounded,
+    this.iconUrl,
     required this.color,
     this.xpReward = 50,
     this.gemsReward = 5,

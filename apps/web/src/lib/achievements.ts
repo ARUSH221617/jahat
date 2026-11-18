@@ -106,7 +106,7 @@ export const achievementSchema = z.object({
     ),
   title: z.string().min(2, "عنوان الزامی است").max(120),
   description: z.string().min(2, "توضیحات الزامی است").max(600),
-  icon: z.string().min(1, "انتخاب آیکون الزامی است").max(80),
+  icon: z.string().min(1, "انتخاب آیکون الزامی است").max(2000),
   color: z
     .string()
     .regex(/^#([0-9a-fA-F]{6})$/, "رنگ باید در قالب هگز شش‌رقمی مانند #3B82F6 باشد"),

@@ -82,7 +82,6 @@ export const gamificationRoutes: FastifyPluginAsync = async (fastify: FastifyIns
             orderBy: { unlockedAt: 'asc' },
           }),
           prisma.achievement.findMany({
-            where: { isActive: true },
             orderBy: [{ order: 'asc' }, { createdAt: 'asc' }],
           }),
         ]);
@@ -125,8 +124,13 @@ export const gamificationRoutes: FastifyPluginAsync = async (fastify: FastifyIns
       const unlockedAtByAchievementId = new Map<string, Date>(
         userAchievements.map((item) => [item.achievementId, item.unlockedAt])
       );
+      const visibleAchievements = activeAchievements.filter(
+        (achievement) =>
+          achievement.isActive ||
+          unlockedAtByAchievementId.has(achievement.id)
+      );
       const achievementCatalog = buildAchievementCatalog(
-        activeAchievements,
+        visibleAchievements,
         unlockedAtByAchievementId
       );
       const unlockedAchievements = userAchievements.map((item) => item.achievement.code);
@@ -165,9 +169,8 @@ export const gamificationRoutes: FastifyPluginAsync = async (fastify: FastifyIns
     async (request) => {
       const userId = request.authUser!.id;
 
-      const [activeAchievements, userAchievements] = await Promise.all([
+      const [allAchievements, userAchievements] = await Promise.all([
         prisma.achievement.findMany({
-          where: { isActive: true },
           orderBy: [{ order: 'asc' }, { createdAt: 'asc' }],
         }),
         prisma.userAchievement.findMany({
@@ -180,9 +183,14 @@ export const gamificationRoutes: FastifyPluginAsync = async (fastify: FastifyIns
         userAchievements.map((item) => [item.achievementId, item.unlockedAt])
       );
 
+      const visibleAchievements = allAchievements.filter(
+        (achievement) =>
+          achievement.isActive || unlockedAtByAchievementId.has(achievement.id)
+      );
+
       return {
         achievements: buildAchievementCatalog(
-          activeAchievements,
+          visibleAchievements,
           unlockedAtByAchievementId
         ),
       };

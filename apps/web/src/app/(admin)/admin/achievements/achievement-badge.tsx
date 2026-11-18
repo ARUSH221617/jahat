@@ -67,11 +67,14 @@ export function AchievementBadge({
   const Icon = getAchievementIcon(icon);
   const dimensions = sizeMap[size];
   const safeColor = /^#[0-9a-fA-F]{6}$/.test(color) ? color : "#3B82F6";
+  const isImageIcon =
+    typeof icon === "string" &&
+    (icon.startsWith("http") || icon.startsWith("data:image"));
 
   return (
     <div
       className={cn(
-        "rounded-full flex items-center justify-center shrink-0 border transition",
+        "rounded-full flex items-center justify-center shrink-0 border transition overflow-hidden",
         dimensions.box,
         className
       )}
@@ -90,7 +93,17 @@ export function AchievementBadge({
             }
       }
     >
-      <Icon className={dimensions.icon} />
+      {isImageIcon ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={icon}
+          alt="achievement icon"
+          className={cn(dimensions.icon, "object-contain")}
+          style={{ width: "100%", height: "100%", padding: "18%" }}
+        />
+      ) : (
+        <Icon className={dimensions.icon} />
+      )}
     </div>
   );
 }

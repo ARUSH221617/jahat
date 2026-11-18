@@ -66,7 +66,13 @@ export function AchievementForm({
     ...DEFAULT_FORM,
     ...(initialData || {}),
   });
+  const [customIcon, setCustomIcon] = useState<string>(
+    initialData?.icon && /^https?:|^data:image/.test(initialData.icon)
+      ? initialData.icon
+      : ""
+  );
   const [isSaving, setIsSaving] = useState(false);
+  const [isGeneratingIcon, setIsGeneratingIcon] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const selectedCondition = useMemo(
@@ -84,6 +90,37 @@ export function AchievementForm({
     setForm((prev) => ({ ...prev, [key]: value }));
   };
 
+  const handleGenerateIcon = async () => {
+    const prompt = window.prompt(
+      "توضیح آیکون مورد نظر برای تولید توسط هوش مصنوعی:"
+    );
+    if (!prompt || !prompt.trim()) return;
+
+    setIsGeneratingIcon(true);
+    try {
+      const response = await fetch("/api/admin/generate-svg", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          prompt: `A clean, modern, flat vector icon for an achievement badge: ${prompt.trim()}. Centered, simple, minimal detail, single dominant color, no text, no background.`,
+          title: form.title || "achievement icon",
+        }),
+      });
+
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !result?.success || !result?.url) {
+        throw new Error(result?.error || "تولید آیکون با خطا مواجه شد.");
+      }
+
+      setCustomIcon(String(result.url));
+      toast.success("آیکون با هوش مصنوعی تولید شد.");
+    } catch (generationError: any) {
+      toast.error(generationError?.message || "تولید آیکون ناموفق بود.");
+    } finally {
+      setIsGeneratingIcon(false);
+    }
+  };
+
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     setError(null);
@@ -99,7 +136,7 @@ export function AchievementForm({
         code: form.code.trim().toUpperCase(),
         title: form.title.trim(),
         description: form.description.trim(),
-        icon: form.icon,
+        icon: customIcon.trim() || form.icon,
         color: form.color,
         xpReward: Number(form.xpReward) || 0,
         gemsReward: Number(form.gemsReward) || 0,
@@ -274,6 +311,38 @@ export function AchievementForm({
           </div>
         </div>
 
+        <div className="space-y-2">
+          <Label htmlFor="customIcon">آیکون سفارشی یا تولیدشده با هوش مصنوعی (URL)</Label>
+          <div className="flex items-center gap-2">
+            <Input
+              id="customIcon"
+              value={customIcon}
+              onChange={(event) => setCustomIcon(event.target.value)}
+              placeholder="https://... یا data:image/svg+xml;base64,..."
+              dir="ltr"
+              className="font-mono text-xs flex-1"
+            />
+            <Button
+              type="button"
+              variant="outline"
+              className="rounded-full h-10 px-4 text-xs shrink-0"
+              disabled={isGeneratingIcon}
+              onClick={handleGenerateIcon}
+            >
+              {isGeneratingIcon ? (
+                <Loader2 className="w-4 h-4 ml-1.5 animate-spin" />
+              ) : (
+                <Sparkles className="w-4 h-4 ml-1.5 text-[#7122fa]" />
+              )}
+              {isGeneratingIcon ? "در حال تولید..." : "تولید با AI"}
+            </Button>
+          </div>
+          <p className="text-[11px] text-muted-foreground leading-relaxed">
+            اگر این فیلد پر شود، بر آیکون انتخاب‌شده از لیست بالا اولویت دارد. برای
+            پاک‌سازی، فیلد را خالی کنید تا از آیکون‌های پیش‌فرض استفاده شود.
+          </p>
+        </div>
+
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="space-y-2">
             <Label htmlFor="xpReward">پاداش XP</Label>
@@ -405,7 +474,7 @@ export function AchievementForm({
 
           <div className="flex justify-center">
             <AchievementBadge
-              icon={form.icon}
+              icon={customIcon.trim() || form.icon}
               color={form.color}
               size="lg"
               locked={!form.isActive}

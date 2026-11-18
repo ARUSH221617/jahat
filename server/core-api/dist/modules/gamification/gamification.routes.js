@@ -47,7 +47,6 @@ export const gamificationRoutes = async (fastify) => {
                 orderBy: { unlockedAt: 'asc' },
             }),
             prisma.achievement.findMany({
-                where: { isActive: true },
                 orderBy: [{ order: 'asc' }, { createdAt: 'asc' }],
             }),
         ]);
@@ -86,7 +85,9 @@ export const gamificationRoutes = async (fastify) => {
             rank = ahead + 1;
         }
         const unlockedAtByAchievementId = new Map(userAchievements.map((item) => [item.achievementId, item.unlockedAt]));
-        const achievementCatalog = buildAchievementCatalog(activeAchievements, unlockedAtByAchievementId);
+        const visibleAchievements = activeAchievements.filter((achievement) => achievement.isActive ||
+            unlockedAtByAchievementId.has(achievement.id));
+        const achievementCatalog = buildAchievementCatalog(visibleAchievements, unlockedAtByAchievementId);
         const unlockedAchievements = userAchievements.map((item) => item.achievement.code);
         return {
             totalXp,
@@ -116,9 +117,8 @@ export const gamificationRoutes = async (fastify) => {
         },
     }, async (request) => {
         const userId = request.authUser.id;
-        const [activeAchievements, userAchievements] = await Promise.all([
+        const [allAchievements, userAchievements] = await Promise.all([
             prisma.achievement.findMany({
-                where: { isActive: true },
                 orderBy: [{ order: 'asc' }, { createdAt: 'asc' }],
             }),
             prisma.userAchievement.findMany({
@@ -127,8 +127,9 @@ export const gamificationRoutes = async (fastify) => {
             }),
         ]);
         const unlockedAtByAchievementId = new Map(userAchievements.map((item) => [item.achievementId, item.unlockedAt]));
+        const visibleAchievements = allAchievements.filter((achievement) => achievement.isActive || unlockedAtByAchievementId.has(achievement.id));
         return {
-            achievements: buildAchievementCatalog(activeAchievements, unlockedAtByAchievementId),
+            achievements: buildAchievementCatalog(visibleAchievements, unlockedAtByAchievementId),
         };
     });
     // Evaluate achievement conditions, unlock newly earned badges and award rewards
