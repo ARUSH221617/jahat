@@ -10,6 +10,14 @@ import { Label } from "@/components/ui/admin/label";
 import { Textarea } from "@/components/ui/admin/textarea";
 import { Switch } from "@/components/ui/admin/switch";
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/admin/dialog";
+import {
   Select,
   SelectContent,
   SelectItem,
@@ -73,6 +81,9 @@ export function AchievementForm({
   );
   const [isSaving, setIsSaving] = useState(false);
   const [isGeneratingIcon, setIsGeneratingIcon] = useState(false);
+  const [isFormAiOpen, setIsFormAiOpen] = useState(false);
+  const [formAiPrompt, setFormAiPrompt] = useState("");
+  const [isGeneratingForm, setIsGeneratingForm] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const selectedCondition = useMemo(
@@ -88,6 +99,97 @@ export function AchievementForm({
     value: AchievementFormData[K]
   ) => {
     setForm((prev) => ({ ...prev, [key]: value }));
+  };
+
+  const handleFormAiFill = async () => {
+    if (!formAiPrompt.trim()) return;
+    setIsGeneratingForm(true);
+    try {
+      const fields = [
+        { name: "code", label: "کد یکتا", type: "text" },
+        { name: "title", label: "عنوان", type: "text" },
+        { name: "description", label: "توضیحات", type: "textarea" },
+        { name: "icon", label: "آیکون (نام یا URL)", type: "text" },
+        { name: "color", label: "رنگ هگز", type: "text" },
+        { name: "xpReward", label: "پاداش XP", type: "number" },
+        { name: "gemsReward", label: "پاداش الماس", type: "number" },
+        {
+          name: "conditionType",
+          label: "نوع شرط",
+          type: "select",
+          options: ACHIEVEMENT_CONDITION_TYPES.map((condition) => ({
+            label: condition.label,
+            value: condition.value,
+          })),
+        },
+        { name: "conditionValue", label: "آستانه", type: "number" },
+        { name: "order", label: "ترتیب", type: "number" },
+        { name: "isActive", label: "فعال", type: "switch" },
+      ];
+
+      const response = await fetch("/api/admin/ai-fill", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type: "form",
+          formTitle: "Achievement",
+          fields,
+          prompt: formAiPrompt.trim(),
+          currentValues: form,
+        }),
+      });
+
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(result?.error || "پر کردن فرم با هوش مصنوعی ناموفق بود.");
+      }
+
+      const data = result?.data || {};
+      setForm((prev) => ({
+        ...prev,
+        code: data.code ? String(data.code).toUpperCase() : prev.code,
+        title: data.title ? String(data.title) : prev.title,
+        description: data.description ? String(data.description) : prev.description,
+        color: data.color ? String(data.color) : prev.color,
+        xpReward:
+          data.xpReward !== undefined
+            ? Number(data.xpReward) || prev.xpReward
+            : prev.xpReward,
+        gemsReward:
+          data.gemsReward !== undefined
+            ? Number(data.gemsReward) || prev.gemsReward
+            : prev.gemsReward,
+        conditionType: data.conditionType
+          ? String(data.conditionType)
+          : prev.conditionType,
+        conditionValue:
+          data.conditionValue !== undefined
+            ? Number(data.conditionValue) || prev.conditionValue
+            : prev.conditionValue,
+        order: data.order !== undefined ? Number(data.order) || prev.order : prev.order,
+        isActive:
+          data.isActive !== undefined ? Boolean(data.isActive) : prev.isActive,
+      }));
+
+      if (data.icon) {
+        const value = String(data.icon);
+        if (/^https?:|^data:image/.test(value)) {
+          setCustomIcon(value);
+        } else {
+          setForm((prev) => ({ ...prev, icon: value }));
+        }
+      }
+
+      toast.success("فیلدها با هوش مصنوعی تکمیل شدند.");
+      setIsFormAiOpen(false);
+      setFormAiPrompt("");
+    } catch (generationError: any) {
+      toast.error(
+        generationError?.message || "پر کردن فرم با هوش مصنوعی ناموفق بود."
+      );
+    } finally {
+      setIsGeneratingForm(false);
+    }
   };
 
   const handleGenerateIcon = async () => {
@@ -188,18 +290,29 @@ export function AchievementForm({
       className="grid grid-cols-1 lg:grid-cols-[1fr_360px] gap-6 items-start"
     >
       <div className="rounded-[28px] bg-card border border-border/70 p-5 sm:p-7 shadow-xs space-y-6">
-        <div className="flex items-center gap-3 pb-4 border-b border-border/60">
-          <div className="w-11 h-11 rounded-[16px] bg-[#0381fe]/10 text-[#0381fe] flex items-center justify-center">
-            <Award className="w-5 h-5" />
+        <div className="flex items-center justify-between gap-3 pb-4 border-b border-border/60">
+          <div className="flex items-center gap-3">
+            <div className="w-11 h-11 rounded-[16px] bg-[#0381fe]/10 text-[#0381fe] flex items-center justify-center">
+              <Award className="w-5 h-5" />
+            </div>
+            <div>
+              <h1 className="text-lg font-extrabold text-foreground">
+                {isEditing ? "ویرایش دستاورد" : "ایجاد دستاورد جدید"}
+              </h1>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                تنظیم شرط آزادسازی، آیکون، رنگ و پاداش نشان گیمیفیکیشن
+              </p>
+            </div>
           </div>
-          <div>
-            <h1 className="text-lg font-extrabold text-foreground">
-              {isEditing ? "ویرایش دستاورد" : "ایجاد دستاورد جدید"}
-            </h1>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              تنظیم شرط آزادسازی، آیکون، رنگ و پاداش نشان گیمیفیکیشن
-            </p>
-          </div>
+          <Button
+            type="button"
+            variant="outline"
+            className="rounded-full h-10 px-4 text-xs shrink-0"
+            onClick={() => setIsFormAiOpen(true)}
+          >
+            <Sparkles className="w-4 h-4 ml-1.5 text-[#7122fa]" />
+            پر کردن با هوش مصنوعی
+          </Button>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -514,6 +627,52 @@ export function AchievementForm({
           نشان‌های دستی، از گزینه «دستی (اعطای مدیر)» استفاده کنید.
         </div>
       </aside>
+
+      <Dialog open={isFormAiOpen} onOpenChange={setIsFormAiOpen}>
+        <DialogContent className="max-w-lg rounded-[24px]">
+          <DialogHeader>
+            <DialogTitle className="text-base font-bold">
+              پر کردن فرم با هوش مصنوعی
+            </DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground">
+              توضیح دهید چه نوع دستاوردی می‌خواهید؛ هوش مصنوعی فیلدها را تکمیل
+              می‌کند.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <textarea
+              value={formAiPrompt}
+              onChange={(event) => setFormAiPrompt(event.target.value)}
+              placeholder="مثلاً: یک نشان برای دانش‌آموزانی که ۱۰ آزمون کامل داده‌اند با رنگ طلایی و آیکون جام..."
+              className="w-full min-h-[120px] rounded-[18px] border border-border/70 bg-card px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#0381fe]/30"
+            />
+          </div>
+          <DialogFooter className="gap-2 sm:justify-start">
+            <Button
+              type="button"
+              variant="outline"
+              className="rounded-full h-9 px-4 text-xs"
+              onClick={() => setIsFormAiOpen(false)}
+              disabled={isGeneratingForm}
+            >
+              انصراف
+            </Button>
+            <Button
+              type="button"
+              className="rounded-full h-9 px-5 text-xs bg-[#0381fe] hover:bg-[#006bd1]"
+              onClick={handleFormAiFill}
+              disabled={isGeneratingForm || !formAiPrompt.trim()}
+            >
+              {isGeneratingForm ? (
+                <Loader2 className="w-4 h-4 ml-1.5 animate-spin" />
+              ) : (
+                <Sparkles className="w-4 h-4 ml-1.5" />
+              )}
+              {isGeneratingForm ? "در حال تولید..." : "تولید و اعمال"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </form>
   );
 }
