@@ -30,6 +30,8 @@ export type SendChatMessageRequest = components['schemas']['SendChatMessageReque
 export type ChatMessagesResponse = components['schemas']['ChatMessagesResponse'];
 export type MarkMessageReadResponse = components['schemas']['MarkMessageReadResponse'];
 export type GamificationProfileResponse = components['schemas']['GamificationProfileResponse'];
+export type AchievementDefinition = components['schemas']['AchievementDefinition'];
+export type AchievementsListResponse = components['schemas']['AchievementsListResponse'];
 export type PetCompanionState = components['schemas']['PetCompanionState'];
 export type PetInteractRequest = components['schemas']['PetInteractRequest'];
 export type PetInteractResponse = components['schemas']['PetInteractResponse'];
@@ -471,6 +473,12 @@ export class CoreApiClient {
   readonly gamification = {
     getProfile: () =>
       this.request<components['schemas']['GamificationProfileResponse']>('/api/v1/gamification/profile'),
+    getAchievements: () =>
+      this.request<components['schemas']['AchievementsListResponse']>('/api/v1/gamification/achievements'),
+    checkAchievements: () =>
+      this.request<any>('/api/v1/gamification/achievements/check', {
+        method: 'POST',
+      }),
     getPet: () =>
       this.request<components['schemas']['PetCompanionState']>('/api/v1/gamification/pet'),
     interactPet: (data: components['schemas']['PetInteractRequest']) =>

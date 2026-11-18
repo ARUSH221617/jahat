@@ -14,6 +14,7 @@ class GamificationSummary {
   final int totalCompletedLessons;
   final int totalDefeatedBosses;
   final List<String> unlockedAchievements;
+  final List<AchievementItem> achievementCatalog;
   final DateTime? lastActiveDate;
   final int? rank;
   final bool isLoaded;
@@ -35,6 +36,7 @@ class GamificationSummary {
     this.totalCompletedLessons = 0,
     this.totalDefeatedBosses = 0,
     List<String> unlockedAchievements = const [],
+    this.achievementCatalog = const [],
     List<String>? achievements,
     DateTime? lastActiveDate,
     DateTime? lastStudyDate,
@@ -165,6 +167,17 @@ class GamificationSummary {
                 .map((e) => e.toString())
                 .toList()
           : const [],
+      achievementCatalog: (json['achievementCatalog'] is List)
+          ? (json['achievementCatalog'] as List)
+                .map(
+                  (e) => AchievementItem.fromJson(
+                    e is Map<String, dynamic>
+                        ? e
+                        : Map<String, dynamic>.from(e as Map),
+                  ),
+                )
+                .toList()
+          : const [],
       lastActiveDate: json['lastActiveDate'] != null
           ? DateTime.tryParse(json['lastActiveDate'].toString())
           : json['lastStudyDate'] != null
@@ -190,6 +203,7 @@ class GamificationSummary {
       'totalDefeatedBosses': totalDefeatedBosses,
       'unlockedAchievements': unlockedAchievements,
       'achievements': unlockedAchievements,
+      'achievementCatalog': achievementCatalog.map((e) => e.toJson()).toList(),
       if (rank != null) 'rank': rank,
       if (lastActiveDate != null)
         'lastActiveDate': lastActiveDate!.toIso8601String(),
@@ -209,6 +223,7 @@ class GamificationSummary {
     int? totalCompletedLessons,
     int? totalDefeatedBosses,
     List<String>? unlockedAchievements,
+    List<AchievementItem>? achievementCatalog,
     List<String>? achievements,
     DateTime? lastActiveDate,
     DateTime? lastStudyDate,
@@ -230,6 +245,7 @@ class GamificationSummary {
       totalDefeatedBosses: totalDefeatedBosses ?? this.totalDefeatedBosses,
       unlockedAchievements:
           achievements ?? unlockedAchievements ?? this.unlockedAchievements,
+      achievementCatalog: achievementCatalog ?? this.achievementCatalog,
       lastActiveDate: lastStudyDate ?? lastActiveDate ?? this.lastActiveDate,
       rank: rank ?? this.rank,
       isLoaded: isLoaded ?? this.isLoaded,
@@ -331,4 +347,113 @@ class LeaderboardEntry implements Comparable<LeaderboardEntry> {
       xp.hashCode ^
       streak.hashCode ^
       isMe.hashCode;
+}
+
+/// Achievement definition returned by the Core API achievements catalog.
+@immutable
+class AchievementItem {
+  final String id;
+  final String code;
+  final String title;
+  final String description;
+  final String icon;
+  final String color;
+  final int xpReward;
+  final int gemsReward;
+  final bool isUnlocked;
+  final DateTime? unlockedAt;
+
+  const AchievementItem({
+    required this.id,
+    required this.code,
+    required this.title,
+    required this.description,
+    this.icon = 'emoji_events_rounded',
+    this.color = '#3B82F6',
+    this.xpReward = 50,
+    this.gemsReward = 5,
+    this.isUnlocked = false,
+    this.unlockedAt,
+  });
+
+  factory AchievementItem.fromJson(Map<String, dynamic> json) {
+    DateTime? unlockedAt;
+    final rawUnlockedAt = json['unlockedAt'] ?? json['unlocked_at'];
+    if (rawUnlockedAt != null) {
+      unlockedAt = DateTime.tryParse(rawUnlockedAt.toString());
+    }
+
+    return AchievementItem(
+      id: json['id']?.toString() ?? '',
+      code: json['code']?.toString() ?? '',
+      title: json['title']?.toString() ?? '',
+      description: json['description']?.toString() ?? '',
+      icon: json['icon']?.toString() ?? 'emoji_events_rounded',
+      color: json['color']?.toString() ?? '#3B82F6',
+      xpReward: (json['xpReward'] is num)
+          ? (json['xpReward'] as num).toInt()
+          : (json['xp_reward'] is num
+              ? (json['xp_reward'] as num).toInt()
+              : 50),
+      gemsReward: (json['gemsReward'] is num)
+          ? (json['gemsReward'] as num).toInt()
+          : (json['gems_reward'] is num
+              ? (json['gems_reward'] as num).toInt()
+              : 5),
+      isUnlocked: json['isUnlocked'] == true || json['is_unlocked'] == true,
+      unlockedAt: unlockedAt,
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'code': code,
+      'title': title,
+      'description': description,
+      'icon': icon,
+      'color': color,
+      'xpReward': xpReward,
+      'gemsReward': gemsReward,
+      'isUnlocked': isUnlocked,
+      if (unlockedAt != null) 'unlockedAt': unlockedAt!.toIso8601String(),
+    };
+  }
+
+  AchievementItem copyWith({
+    String? id,
+    String? code,
+    String? title,
+    String? description,
+    String? icon,
+    String? color,
+    int? xpReward,
+    int? gemsReward,
+    bool? isUnlocked,
+    DateTime? unlockedAt,
+  }) {
+    return AchievementItem(
+      id: id ?? this.id,
+      code: code ?? this.code,
+      title: title ?? this.title,
+      description: description ?? this.description,
+      icon: icon ?? this.icon,
+      color: color ?? this.color,
+      xpReward: xpReward ?? this.xpReward,
+      gemsReward: gemsReward ?? this.gemsReward,
+      isUnlocked: isUnlocked ?? this.isUnlocked,
+      unlockedAt: unlockedAt ?? this.unlockedAt,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is AchievementItem &&
+          runtimeType == other.runtimeType &&
+          code == other.code &&
+          isUnlocked == other.isUnlocked;
+
+  @override
+  int get hashCode => code.hashCode ^ isUnlocked.hashCode;
 }

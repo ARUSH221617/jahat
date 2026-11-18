@@ -5410,6 +5410,102 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/gamification/achievements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List active achievements with unlock status
+         * @description Returns all active achievement definitions for the authenticated student with unlock status.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Achievements list */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AchievementsListResponse"];
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/gamification/achievements/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Evaluate and unlock newly earned achievements
+         * @description Evaluates achievement conditions and unlocks newly earned badges, awarding XP and gems.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Achievement evaluation result */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SuccessResponse"];
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/gamification/pet": {
         parameters: {
             query?: never;
@@ -8434,6 +8530,40 @@ export interface components {
             unlockedAchievements: string[];
             /** Format: date-time */
             lastActiveDate?: string | null;
+            achievementCatalog?: components["schemas"]["AchievementDefinition"][];
+        };
+        AchievementDefinition: {
+            /** @example clx123 */
+            id: string;
+            /** @example FIRST_EXAM */
+            code: string;
+            /** @example اولین آزمون */
+            title: string;
+            /** @example شرکت در اولین آزمون */
+            description: string;
+            /** @example quiz_rounded */
+            icon: string;
+            /** @example #3B82F6 */
+            color: string;
+            /** @example 50 */
+            xpReward: number;
+            /** @example 5 */
+            gemsReward: number;
+            /** @example EXAMS_COMPLETED */
+            conditionType: string;
+            /** @example 1 */
+            conditionValue: number;
+            /** @example true */
+            isActive: boolean;
+            /** @example 1 */
+            order: number;
+            /** @example false */
+            isUnlocked: boolean;
+            /** Format: date-time */
+            unlockedAt?: string | null;
+        };
+        AchievementsListResponse: {
+            achievements: components["schemas"]["AchievementDefinition"][];
         };
         PetCompanionState: {
             /** @example pet_user_456 */

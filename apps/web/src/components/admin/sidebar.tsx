@@ -128,6 +128,13 @@ export function Sidebar({ className, isCollapsed = false, toggleCollapse }: Side
           perm: "exams.access",
         },
         {
+          label: "دستاوردها و نشان‌ها",
+          icon: Award,
+          href: "/admin/achievements",
+          active: pathname.startsWith("/admin/achievements"),
+          perm: "achievements.access",
+        },
+        {
           label: "وبلاگ و مقالات",
           icon: BookOpen,
           href: "/admin/blog",

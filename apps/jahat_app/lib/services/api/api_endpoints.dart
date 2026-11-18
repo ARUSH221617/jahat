@@ -258,6 +258,10 @@ class ApiEndpoints {
   // GAMIFICATION & PET COMPANION
   // ----------------------------------------------------
   static const String gamificationProfile = '$corePrefix/gamification/profile';
+  static const String gamificationAchievements =
+      '$corePrefix/gamification/achievements';
+  static const String gamificationAchievementsCheck =
+      '$corePrefix/gamification/achievements/check';
   static const String gamificationPet = '$corePrefix/gamification/pet';
   static const String gamificationPetInteract =
       '$corePrefix/gamification/pet/interact';

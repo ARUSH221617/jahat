@@ -11,6 +11,7 @@ import {
   SubmissionStatus,
   RoadmapNodeType,
   NodeUnlockType,
+  AchievementConditionType,
 } from '@prisma/client';
 
 const prisma = new PrismaClient();
@@ -2005,7 +2006,116 @@ async function main() {
     },
   });
 
-  // 18. Seed default Settings
+  // 18. Seed Achievements & Badges catalog (idempotent by stable code)
+  console.log('?? Seeding achievements catalog...');
+  const achievementSeed = [
+    {
+      code: 'FIRST_EXAM',
+      title: 'اولین آزمون',
+      description: 'شرکت در اولین آزمون و ثبت نمره اولیه در سامانه جهت',
+      icon: 'quiz_rounded',
+      color: '#3B82F6',
+      xpReward: 50,
+      gemsReward: 5,
+      conditionType: AchievementConditionType.EXAMS_COMPLETED,
+      conditionValue: 1,
+      order: 1,
+    },
+    {
+      code: 'STREAK_7_DAYS',
+      title: 'استمرار طلایی',
+      description: '۷ روز مطالعه مداوم و حفظ استمرار یادگیری روزانه',
+      icon: 'local_fire_department_rounded',
+      color: '#F97316',
+      xpReward: 100,
+      gemsReward: 10,
+      conditionType: AchievementConditionType.STREAK_DAYS,
+      conditionValue: 7,
+      order: 2,
+    },
+    {
+      code: 'BOSS_SLAYER',
+      title: 'شکارچی غول',
+      description: 'شکست دادن اولین غول مرحله و پیروزی در باس‌بتل درسی',
+      icon: 'shield_rounded',
+      color: '#8B5CF6',
+      xpReward: 150,
+      gemsReward: 15,
+      conditionType: AchievementConditionType.BOSSES_DEFEATED,
+      conditionValue: 1,
+      order: 3,
+    },
+    {
+      code: 'FAST_LEARNER',
+      title: 'یادگیرنده سریع',
+      description: 'پایان موفق ۵ درس در مسیر آموزشی جهش تحصیلی',
+      icon: 'bolt_rounded',
+      color: '#EAB308',
+      xpReward: 75,
+      gemsReward: 5,
+      conditionType: AchievementConditionType.LESSONS_COMPLETED,
+      conditionValue: 5,
+      order: 4,
+    },
+    {
+      code: 'BOOKWORM',
+      title: 'کتاب‌خوان',
+      description: 'ثبت بیش از ۱۰ ساعت زمان مفید مطالعه در سامانه',
+      icon: 'auto_stories_rounded',
+      color: '#10B981',
+      xpReward: 120,
+      gemsReward: 10,
+      conditionType: AchievementConditionType.STUDY_MINUTES,
+      conditionValue: 600,
+      order: 5,
+    },
+    {
+      code: 'TOP_RANK',
+      title: 'رتبه برتر',
+      description: 'قرار گرفتن در میان ۵ نفر برتر جدول امتیازات هفتگی',
+      icon: 'emoji_events_rounded',
+      color: '#FFB703',
+      xpReward: 200,
+      gemsReward: 20,
+      conditionType: AchievementConditionType.LEADERBOARD_RANK,
+      conditionValue: 5,
+      order: 6,
+    },
+    {
+      code: 'PERFECT_SCORE',
+      title: 'نمره کامل',
+      description: 'کسب نمره ۱۰۰٪ و پاسخ درست به تمام سوالات یک آزمون',
+      icon: 'star_rounded',
+      color: '#EC4899',
+      xpReward: 100,
+      gemsReward: 10,
+      conditionType: AchievementConditionType.PERFECT_SCORE,
+      conditionValue: 1,
+      order: 7,
+    },
+    {
+      code: 'STREAK_30_DAYS',
+      title: 'قهرمان استمرار',
+      description: 'یک ماه (۳۰ روز) مطالعه روزانه پیوسته و بدون وقفه',
+      icon: 'military_tech_rounded',
+      color: '#6366F1',
+      xpReward: 300,
+      gemsReward: 30,
+      conditionType: AchievementConditionType.STREAK_DAYS,
+      conditionValue: 30,
+      order: 8,
+    },
+  ];
+
+  for (const achievement of achievementSeed) {
+    await prisma.achievement.upsert({
+      where: { code: achievement.code },
+      update: achievement,
+      create: achievement,
+    });
+  }
+
+  // 19. Seed default Settings
   await prisma.setting.upsert({
     where: { key: 'site_title' },
     update: { value: 'مؤسسه آموزشی جهش استعدادها (جهت)' },

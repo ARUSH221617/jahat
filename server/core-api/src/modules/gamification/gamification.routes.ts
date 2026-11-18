@@ -1,6 +1,61 @@
 import { FastifyInstance, FastifyPluginAsync } from 'fastify';
+import { Achievement } from '@prisma/client';
 import { prisma } from '../../database/index.js';
 import { authenticate } from '../../middleware/auth.js';
+import {
+  evaluateAndUnlockForUser,
+  grantAchievementToUser,
+} from './achievement.service.js';
+
+interface AchievementCatalogItem {
+  id: string;
+  code: string;
+  title: string;
+  description: string;
+  icon: string;
+  color: string;
+  xpReward: number;
+  gemsReward: number;
+  conditionType: Achievement['conditionType'];
+  conditionValue: number;
+  order: number;
+  isActive: boolean;
+  isUnlocked: boolean;
+  unlockedAt: string | null;
+}
+
+function buildAchievementCatalog(
+  achievements: Achievement[],
+  unlockedAtByAchievementId: Map<string, Date>
+): AchievementCatalogItem[] {
+  return achievements.map((achievement) => {
+    const unlockedAt = unlockedAtByAchievementId.get(achievement.id) ?? null;
+    return {
+      id: achievement.id,
+      code: achievement.code,
+      title: achievement.title,
+      description: achievement.description,
+      icon: achievement.icon,
+      color: achievement.color,
+      xpReward: achievement.xpReward,
+      gemsReward: achievement.gemsReward,
+      conditionType: achievement.conditionType,
+      conditionValue: achievement.conditionValue,
+      order: achievement.order,
+      isActive: achievement.isActive,
+      isUnlocked: unlockedAt !== null,
+      unlockedAt: unlockedAt ? unlockedAt.toISOString() : null,
+    };
+  });
+}
+
+function isSameCalendarDay(a: Date, b: Date): boolean {
+  return (
+    a.getFullYear() === b.getFullYear() &&
+    a.getMonth() === b.getMonth() &&
+    a.getDate() === b.getDate()
+  );
+}
 
 export const gamificationRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) => {
   // Get student gamification profile
@@ -16,24 +71,41 @@ export const gamificationRoutes: FastifyPluginAsync = async (fastify: FastifyIns
     async (request) => {
       const userId = request.authUser!.id;
 
-      const [completedLessons, submissions] = await Promise.all([
-        prisma.lessonProgress.count({ where: { userId, completed: true } }),
-        prisma.examSubmission.findMany({ where: { userId } }),
-      ]);
+      const [completedLessons, submissions, petState, userAchievements, activeAchievements] =
+        await Promise.all([
+          prisma.lessonProgress.count({ where: { userId, completed: true } }),
+          prisma.examSubmission.findMany({ where: { userId } }),
+          prisma.petState.findUnique({ where: { userId } }),
+          prisma.userAchievement.findMany({
+            where: { userId },
+            include: { achievement: true },
+            orderBy: { unlockedAt: 'asc' },
+          }),
+          prisma.achievement.findMany({
+            where: { isActive: true },
+            orderBy: [{ order: 'asc' }, { createdAt: 'asc' }],
+          }),
+        ]);
 
       const totalDefeatedBosses = submissions.filter((s) => s.bossDefeated).length;
       const examScoreSum = submissions.reduce((acc, s) => acc + (s.totalScore || 0), 0);
+      const achievementXp = petState?.currentXp ?? 0;
       const totalXp = Math.max(
         350,
-        completedLessons * 50 + Math.round(examScoreSum) + totalDefeatedBosses * 150
+        completedLessons * 50 +
+          Math.round(examScoreSum) +
+          totalDefeatedBosses * 150 +
+          achievementXp
       );
       const currentLevel = Math.max(1, Math.floor(totalXp / 200) + 1);
       const levelMinXp = (currentLevel - 1) * 200;
       const levelMaxXp = currentLevel * 200;
       const coins = 200 + completedLessons * 15 + totalDefeatedBosses * 30;
-      const gems = 20 + totalDefeatedBosses * 10;
-      const streakDays = 7;
-      const isStreakActiveToday = true;
+      const gems = 20 + totalDefeatedBosses * 10 + (petState?.gems ?? 0);
+      const streakDays = petState?.streakDays ?? 0;
+      const isStreakActiveToday = petState?.lastActiveDate
+        ? isSameCalendarDay(new Date(petState.lastActiveDate), new Date())
+        : false;
 
       let leagueTier: 'BRONZE' | 'SILVER' | 'GOLD' | 'PLATINUM' | 'DIAMOND' | 'MASTER' = 'BRONZE';
       if (totalXp >= 3000) leagueTier = 'MASTER';
@@ -42,7 +114,22 @@ export const gamificationRoutes: FastifyPluginAsync = async (fastify: FastifyIns
       else if (totalXp >= 700) leagueTier = 'GOLD';
       else if (totalXp >= 300) leagueTier = 'SILVER';
 
-      const unlockedAchievements = ['FIRST_EXAM', 'STREAK_7_DAYS', 'BOSS_SLAYER'];
+      let rank: number | null = null;
+      if (petState) {
+        const ahead = await prisma.petState.count({
+          where: { currentXp: { gt: petState.currentXp } },
+        });
+        rank = ahead + 1;
+      }
+
+      const unlockedAtByAchievementId = new Map<string, Date>(
+        userAchievements.map((item) => [item.achievementId, item.unlockedAt])
+      );
+      const achievementCatalog = buildAchievementCatalog(
+        activeAchievements,
+        unlockedAtByAchievementId
+      );
+      const unlockedAchievements = userAchievements.map((item) => item.achievement.code);
 
       return {
         totalXp,
@@ -54,13 +141,129 @@ export const gamificationRoutes: FastifyPluginAsync = async (fastify: FastifyIns
         gems,
         coins,
         leagueTier,
-        rank: 5,
+        rank,
         totalCompletedLessons: completedLessons,
         totalDefeatedBosses,
         unlockedAchievements,
         achievements: unlockedAchievements,
-        lastActiveDate: new Date().toISOString(),
+        achievementCatalog,
+        lastActiveDate: (petState?.lastActiveDate ?? new Date()).toISOString(),
       };
+    }
+  );
+
+  // Get the achievements catalog with the current student's unlock status
+  fastify.get(
+    '/achievements',
+    {
+      preHandler: [authenticate],
+      schema: {
+        tags: ['Gamification'],
+        summary: 'List active achievements and unlock status for the student',
+      },
+    },
+    async (request) => {
+      const userId = request.authUser!.id;
+
+      const [activeAchievements, userAchievements] = await Promise.all([
+        prisma.achievement.findMany({
+          where: { isActive: true },
+          orderBy: [{ order: 'asc' }, { createdAt: 'asc' }],
+        }),
+        prisma.userAchievement.findMany({
+          where: { userId },
+          select: { achievementId: true, unlockedAt: true },
+        }),
+      ]);
+
+      const unlockedAtByAchievementId = new Map<string, Date>(
+        userAchievements.map((item) => [item.achievementId, item.unlockedAt])
+      );
+
+      return {
+        achievements: buildAchievementCatalog(
+          activeAchievements,
+          unlockedAtByAchievementId
+        ),
+      };
+    }
+  );
+
+  // Evaluate achievement conditions, unlock newly earned badges and award rewards
+  fastify.post(
+    '/achievements/check',
+    {
+      preHandler: [authenticate],
+      schema: {
+        tags: ['Gamification'],
+        summary: 'Evaluate and unlock newly earned achievements',
+      },
+    },
+    async (request) => {
+      const userId = request.authUser!.id;
+      const result = await evaluateAndUnlockForUser(userId);
+
+      return {
+        success: true,
+        metrics: result.metrics,
+        newlyUnlocked: result.newlyUnlocked.map((item) => ({
+          id: item.achievement.id,
+          code: item.achievement.code,
+          title: item.achievement.title,
+          description: item.achievement.description,
+          icon: item.achievement.icon,
+          color: item.achievement.color,
+          xpReward: item.achievement.xpReward,
+          gemsReward: item.achievement.gemsReward,
+          unlockedAt: item.unlockedAt.toISOString(),
+        })),
+        unlockedAchievements: result.unlockedAchievements,
+        totalXpAwarded: result.totalXpAwarded,
+        totalGemsAwarded: result.totalGemsAwarded,
+      };
+    }
+  );
+
+  // Manually grant an achievement to a user (admin / support tooling)
+  fastify.post(
+    '/achievements/grant',
+    {
+      preHandler: [authenticate],
+      schema: {
+        tags: ['Gamification'],
+        summary: 'Grant an achievement to a user manually',
+        body: {
+          type: 'object',
+          required: ['userId', 'achievement'],
+          properties: {
+            userId: { type: 'string' },
+            achievement: { type: 'string' },
+          },
+        },
+      },
+    },
+    async (request, reply) => {
+      const { userId, achievement } = (request.body as any) || {};
+
+      try {
+        const result = await grantAchievementToUser(userId, achievement);
+        return {
+          success: true,
+          alreadyUnlocked: result.alreadyUnlocked,
+          achievement: {
+            id: result.achievement.id,
+            code: result.achievement.code,
+            title: result.achievement.title,
+          },
+          totalXpAwarded: result.totalXpAwarded,
+          totalGemsAwarded: result.totalGemsAwarded,
+        };
+      } catch (error) {
+        if (error instanceof Error && error.message === 'ACHIEVEMENT_NOT_FOUND') {
+          return reply.status(404).send({ error: 'Achievement not found' });
+        }
+        throw error;
+      }
     }
   );
 

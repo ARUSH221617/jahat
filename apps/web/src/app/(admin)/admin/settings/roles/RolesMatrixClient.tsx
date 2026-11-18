@@ -173,6 +173,12 @@ const CATEGORIES: PermissionCategory[] = [
         riskLevel: "medium",
       },
       {
+        key: "achievements.access",
+        label: "مدیریت دستاوردها و نشان‌ها",
+        description: "ایجاد، ویرایش و پاداش‌دهی نشان‌های گیمیفیکیشن و دستاوردهای دانش‌آموزان",
+        riskLevel: "medium",
+      },
+      {
         key: "books.access",
         label: "مدیریت کتاب‌ها و جزوات",
         description: "آپلود فایل‌های PDF، تصاویر جلد و مدیریت کتاب‌های آموزشی",

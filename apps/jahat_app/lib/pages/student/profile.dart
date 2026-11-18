@@ -859,7 +859,77 @@ class _AchievementsSection extends StatelessWidget {
     ),
   ];
 
+  List<_AchievementDef> _resolveAchievements() {
+    final catalog = gamification.achievementCatalog;
+    if (catalog.isEmpty) return _allAchievements;
+
+    return catalog.map((item) {
+      return _AchievementDef(
+        id: item.code.isNotEmpty ? item.code : item.id,
+        aliases: const [],
+        title: item.title,
+        description: item.description,
+        icon: _iconFor(item.icon),
+        color: _colorFor(item.color),
+        xpReward: item.xpReward,
+        gemsReward: item.gemsReward,
+        fromServer: true,
+        isUnlockedFromServer: item.isUnlocked,
+        unlockedAt: item.unlockedAt,
+      );
+    }).toList();
+  }
+
+  IconData _iconFor(String value) {
+    switch (value) {
+      case 'quiz_rounded':
+        return Icons.quiz_rounded;
+      case 'local_fire_department_rounded':
+        return Icons.local_fire_department_rounded;
+      case 'shield_rounded':
+        return Icons.shield_rounded;
+      case 'bolt_rounded':
+        return Icons.bolt_rounded;
+      case 'auto_stories_rounded':
+        return Icons.auto_stories_rounded;
+      case 'emoji_events_rounded':
+        return Icons.emoji_events_rounded;
+      case 'star_rounded':
+        return Icons.star_rounded;
+      case 'military_tech_rounded':
+        return Icons.military_tech_rounded;
+      case 'workspace_premium_rounded':
+        return Icons.workspace_premium_rounded;
+      case 'psychology_rounded':
+        return Icons.psychology_rounded;
+      case 'rocket_launch_rounded':
+        return Icons.rocket_launch_rounded;
+      case 'diamond_rounded':
+        return Icons.diamond_rounded;
+      case 'school_rounded':
+        return Icons.school_rounded;
+      case 'timer_rounded':
+        return Icons.timer_rounded;
+      case 'favorite_rounded':
+        return Icons.favorite_rounded;
+      default:
+        return Icons.emoji_events_rounded;
+    }
+  }
+
+  Color _colorFor(String value) {
+    var hex = value.trim();
+    if (hex.startsWith('#')) hex = hex.substring(1);
+    if (hex.length == 6) hex = 'FF$hex';
+    final parsed = int.tryParse(hex, radix: 16);
+    return parsed == null ? const Color(0xFF3B82F6) : Color(parsed);
+  }
+
   bool _isUnlocked(_AchievementDef def) {
+    if (def.fromServer) {
+      return def.isUnlockedFromServer;
+    }
+
     final unlockedSet = gamification.unlockedAchievements
         .map((e) => e.toUpperCase().trim())
         .toSet();
@@ -1136,7 +1206,8 @@ class _AchievementsSection extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    final unlockedCount = _allAchievements.where(_isUnlocked).length;
+    final achievements = _resolveAchievements();
+    final unlockedCount = achievements.where(_isUnlocked).length;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 20),
@@ -1198,7 +1269,7 @@ class _AchievementsSection extends StatelessWidget {
                   border: Border.all(color: colorScheme.primary.withAlpha(60)),
                 ),
                 child: Text(
-                  '${_formatPersianDigits(unlockedCount)} از ${_formatPersianDigits(_allAchievements.length)} آزاد شده',
+                  '${_formatPersianDigits(unlockedCount)} از ${_formatPersianDigits(achievements.length)} آزاد شده',
                   style: textTheme.labelSmall!.copyWith(
                     color: colorScheme.primary,
                     fontWeight: FontWeight.bold,
@@ -1216,10 +1287,10 @@ class _AchievementsSection extends StatelessWidget {
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               physics: const BouncingScrollPhysics(),
-              itemCount: _allAchievements.length,
+              itemCount: achievements.length,
               separatorBuilder: (context, index) => const SizedBox(width: 16),
               itemBuilder: (context, index) {
-                final item = _allAchievements[index];
+                final item = achievements[index];
                 final isUnlocked = _isUnlocked(item);
                 return _buildCircleAchievement(
                   context,
@@ -1388,6 +1459,9 @@ class _AchievementDef {
   final Color color;
   final int xpReward;
   final int gemsReward;
+  final bool fromServer;
+  final bool isUnlockedFromServer;
+  final DateTime? unlockedAt;
 
   const _AchievementDef({
     required this.id,
@@ -1398,6 +1472,9 @@ class _AchievementDef {
     required this.color,
     this.xpReward = 50,
     this.gemsReward = 5,
+    this.fromServer = false,
+    this.isUnlockedFromServer = false,
+    this.unlockedAt,
   });
 }
 

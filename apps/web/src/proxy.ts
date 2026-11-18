@@ -219,6 +219,14 @@ function isRouteAllowed(
     return hasPerm("courses.access");
   }
 
+  // Achievements & badges
+  if (
+    pathname.startsWith("/api/admin/achievements") ||
+    pathname.startsWith("/admin/achievements")
+  ) {
+    return hasPerm("achievements.access");
+  }
+
   // Books
   if (
     pathname.startsWith("/api/admin/books") ||

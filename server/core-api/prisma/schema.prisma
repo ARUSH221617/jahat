@@ -105,6 +105,7 @@ model User {
   userNodeProgress     UserNodeProgress[]
   petState             PetState?
   lessonNotes          LessonNote[]
+  achievements         UserAchievement[]
 }
 
 model Otp {
@@ -1231,5 +1232,53 @@ model PetState {
   updatedAt      DateTime  @updatedAt
 
   @@index([userId])
+}
+
+// ==========================================
+// Achievements & Badges Models
+// ==========================================
+
+enum AchievementConditionType {
+  MANUAL
+  LESSONS_COMPLETED
+  EXAMS_COMPLETED
+  BOSSES_DEFEATED
+  STREAK_DAYS
+  STUDY_MINUTES
+  PERFECT_SCORE
+  LEADERBOARD_RANK
+}
+
+model Achievement {
+  id                String                     @id @default(cuid())
+  code              String                     @unique
+  title             String
+  description       String
+  icon              String
+  color             String
+  xpReward          Int                        @default(50)
+  gemsReward        Int                        @default(5)
+  conditionType     AchievementConditionType   @default(MANUAL)
+  conditionValue    Int                        @default(1)
+  isActive          Boolean                    @default(true)
+  order             Int                        @default(0)
+  createdAt         DateTime                   @default(now())
+  updatedAt         DateTime                   @updatedAt
+  userAchievements  UserAchievement[]
+
+  @@index([isActive, order])
+}
+
+model UserAchievement {
+  id            String      @id @default(cuid())
+  userId        String
+  achievementId String
+  unlockedAt    DateTime    @default(now())
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  achievement   Achievement @relation(fields: [achievementId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, achievementId])
+  @@index([userId])
+  @@index([achievementId])
 }
 

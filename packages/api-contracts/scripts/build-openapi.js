@@ -2142,6 +2142,40 @@ export const openApiSpec = {
             example: ['FIRST_EXAM', 'STREAK_7_DAYS', 'BOSS_SLAYER'],
           },
           lastActiveDate: { type: 'string', format: 'date-time', nullable: true },
+          achievementCatalog: {
+            type: 'array',
+            items: { $ref: '#/components/schemas/AchievementDefinition' },
+          },
+        },
+      },
+      AchievementDefinition: {
+        type: 'object',
+        required: ['id', 'code', 'title', 'description', 'icon', 'color', 'xpReward', 'gemsReward', 'conditionType', 'conditionValue', 'isActive', 'order', 'isUnlocked'],
+        properties: {
+          id: { type: 'string', example: 'clx123' },
+          code: { type: 'string', example: 'FIRST_EXAM' },
+          title: { type: 'string', example: 'اولین آزمون' },
+          description: { type: 'string', example: 'شرکت در اولین آزمون' },
+          icon: { type: 'string', example: 'quiz_rounded' },
+          color: { type: 'string', example: '#3B82F6' },
+          xpReward: { type: 'integer', example: 50 },
+          gemsReward: { type: 'integer', example: 5 },
+          conditionType: { type: 'string', example: 'EXAMS_COMPLETED' },
+          conditionValue: { type: 'integer', example: 1 },
+          isActive: { type: 'boolean', example: true },
+          order: { type: 'integer', example: 1 },
+          isUnlocked: { type: 'boolean', example: false },
+          unlockedAt: { type: 'string', format: 'date-time', nullable: true },
+        },
+      },
+      AchievementsListResponse: {
+        type: 'object',
+        required: ['achievements'],
+        properties: {
+          achievements: {
+            type: 'array',
+            items: { $ref: '#/components/schemas/AchievementDefinition' },
+          },
         },
       },
       PetCompanionState: {
@@ -4532,6 +4566,36 @@ export const openApiSpec = {
           200: {
             description: 'Gamification profile data',
             content: jsonContent('#/components/schemas/GamificationProfileResponse'),
+          },
+          401: errorResponses[401],
+        },
+      },
+    },
+    '/api/v1/gamification/achievements': {
+      get: {
+        tags: ['Gamification'],
+        summary: 'List active achievements with unlock status',
+        description: 'Returns all active achievement definitions for the authenticated student with unlock status.',
+        security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+        responses: {
+          200: {
+            description: 'Achievements list',
+            content: jsonContent('#/components/schemas/AchievementsListResponse'),
+          },
+          401: errorResponses[401],
+        },
+      },
+    },
+    '/api/v1/gamification/achievements/check': {
+      post: {
+        tags: ['Gamification'],
+        summary: 'Evaluate and unlock newly earned achievements',
+        description: 'Evaluates achievement conditions and unlocks newly earned badges, awarding XP and gems.',
+        security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+        responses: {
+          200: {
+            description: 'Achievement evaluation result',
+            content: jsonContent('#/components/schemas/SuccessResponse'),
           },
           401: errorResponses[401],
         },

@@ -40,9 +40,33 @@ class GamificationNotifier extends AppNotifier<GamificationSummary> {
 
     if (api != null) {
       try {
-        final profile = await api.getProfile();
+        var profile = await api.getProfile();
+
+        if (profile.achievementCatalog.isEmpty) {
+          try {
+            final catalog = await api.getAchievements();
+            if (catalog.isNotEmpty) {
+              profile = profile.copyWith(achievementCatalog: catalog);
+            }
+          } catch (_) {}
+        }
+
         state = profile;
         await db.gamificationDao.saveGamification(userId, profile);
+
+        // Sync newly unlocked achievements through the backend evaluation engine.
+        try {
+          final check = await api.checkAchievements();
+          final newly = (check['newlyUnlocked'] is List)
+              ? (check['newlyUnlocked'] as List)
+              : const <dynamic>[];
+          if (newly.isNotEmpty) {
+            final refreshed = await api.getProfile();
+            state = refreshed;
+            await db.gamificationDao.saveGamification(userId, refreshed);
+          }
+        } catch (_) {}
+
         return;
       } catch (_) {}
     }

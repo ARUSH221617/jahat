@@ -19,6 +19,40 @@ class GamificationApi {
     return GamificationSummary.fromJson(data);
   }
 
+  /// Retrieves the achievements catalog with the student's unlock status.
+  Future<List<AchievementItem>> getAchievements() async {
+    final response = await _client.get(ApiEndpoints.gamificationAchievements);
+    final data = response is Map<String, dynamic>
+        ? response
+        : (response is Map
+              ? Map<String, dynamic>.from(response)
+              : <String, dynamic>{});
+    final rawList = data['achievements'] is List
+        ? data['achievements'] as List
+        : (data['data'] is List ? data['data'] as List : const <dynamic>[]);
+    return rawList
+        .map(
+          (e) => AchievementItem.fromJson(
+            e is Map<String, dynamic>
+                ? e
+                : Map<String, dynamic>.from(e as Map),
+          ),
+        )
+        .toList();
+  }
+
+  /// Evaluates and unlocks newly earned achievements on the backend.
+  Future<Map<String, dynamic>> checkAchievements() async {
+    final response = await _client.post(
+      ApiEndpoints.gamificationAchievementsCheck,
+    );
+    return response is Map<String, dynamic>
+        ? response
+        : (response is Map
+              ? Map<String, dynamic>.from(response)
+              : <String, dynamic>{});
+  }
+
   /// Retrieves student virtual pet companion state.
   Future<PetModel> getPet() async {
     final response = await _client.get(ApiEndpoints.gamificationPet);

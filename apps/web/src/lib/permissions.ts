@@ -15,6 +15,7 @@ export type PermissionKey =
   | "podcasts.access"
   | "contentCategories.access"
   | "exams.access"
+  | "achievements.access"
   | "products.access"
   | "coupons.access"
   | "transactions.access"
@@ -63,6 +64,7 @@ const DEFAULT_PERMISSIONS: PermissionMap = {
     "podcasts.access": true,
     "contentCategories.access": true,
     "exams.access": true,
+    "achievements.access": true,
     "products.access": true,
     "coupons.access": true,
     "transactions.access": true,
@@ -103,6 +105,7 @@ const DEFAULT_PERMISSIONS: PermissionMap = {
     "podcasts.access": true,
     "contentCategories.access": true,
     "exams.access": true,
+    "achievements.access": true,
     "products.access": true,
     "coupons.access": false,
     "transactions.access": false,
@@ -143,6 +146,7 @@ const DEFAULT_PERMISSIONS: PermissionMap = {
     "podcasts.access": true,
     "contentCategories.access": false,
     "exams.access": false,
+    "achievements.access": false,
     "products.access": false,
     "coupons.access": false,
     "transactions.access": false,
@@ -183,6 +187,7 @@ const DEFAULT_PERMISSIONS: PermissionMap = {
     "podcasts.access": true,
     "contentCategories.access": true,
     "exams.access": false,
+    "achievements.access": false,
     "products.access": false,
     "coupons.access": false,
     "transactions.access": false,
