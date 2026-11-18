@@ -2120,62 +2120,6 @@ export const openApiSpec = {
       // ----------------------------------------------------
       // GAMIFICATION & PET COMPANION SCHEMAS
       // ----------------------------------------------------
-      SkillTreeNode: {
-        type: 'object',
-        required: ['id', 'title', 'category', 'isUnlocked', 'isCompleted', 'dependencies', 'x', 'y', 'xpReward', 'completedLessons', 'totalLessons'],
-        properties: {
-          id: { type: 'string', example: 'node_limits_basics' },
-          title: { type: 'string', example: 'مبانی حد و همسایگی' },
-          category: { type: 'string', example: 'حسابان' },
-          description: { type: 'string', nullable: true, example: 'مفاهیم پایه حد راست و چپ' },
-          isUnlocked: { type: 'boolean', example: true },
-          isCompleted: { type: 'boolean', example: true },
-          dependencies: {
-            type: 'array',
-            items: { type: 'string' },
-            example: ['node_functions_domain'],
-          },
-          x: { type: 'number', example: 120.0 },
-          y: { type: 'number', example: 80.0 },
-          xpReward: { type: 'integer', example: 100 },
-          completedLessons: { type: 'integer', example: 3 },
-          totalLessons: { type: 'integer', example: 3 },
-          icon: { type: 'string', nullable: true, example: 'functions' },
-          costCoins: { type: 'integer', nullable: true, example: 50 },
-        },
-      },
-      SkillTreeResponse: {
-        type: 'object',
-        required: ['courseId', 'nodes'],
-        properties: {
-          courseId: { type: 'string', example: 'course_calc_1' },
-          nodes: {
-            type: 'array',
-            items: { $ref: '#/components/schemas/SkillTreeNode' },
-          },
-          totalXpAvailable: { type: 'integer', nullable: true, example: 1200 },
-          unlockedNodesCount: { type: 'integer', nullable: true, example: 8 },
-        },
-      },
-      UnlockSkillNodeRequest: {
-        type: 'object',
-        required: ['nodeId'],
-        properties: {
-          nodeId: { type: 'string', example: 'node_limits_basics' },
-          courseId: { type: 'string', nullable: true, example: 'course_calc_1' },
-        },
-      },
-      UnlockSkillNodeResponse: {
-        type: 'object',
-        required: ['success', 'nodeId', 'isUnlocked', 'unlockedAt'],
-        properties: {
-          success: { type: 'boolean', example: true },
-          nodeId: { type: 'string', example: 'node_limits_basics' },
-          isUnlocked: { type: 'boolean', example: true },
-          remainingCoins: { type: 'integer', nullable: true, example: 270 },
-          unlockedAt: { type: 'string', format: 'date-time' },
-        },
-      },
       GamificationProfileResponse: {
         type: 'object',
         required: ['totalXp', 'currentLevel', 'levelMinXp', 'levelMaxXp', 'streakDays', 'isStreakActiveToday', 'gems', 'coins', 'leagueTier', 'totalCompletedLessons', 'totalDefeatedBosses', 'unlockedAchievements'],
@@ -4590,46 +4534,6 @@ export const openApiSpec = {
             content: jsonContent('#/components/schemas/GamificationProfileResponse'),
           },
           401: errorResponses[401],
-        },
-      },
-    },
-    '/api/v1/gamification/skill-tree/{courseId}': {
-      get: {
-        tags: ['Gamification'],
-        summary: 'Get skill tree curriculum graph for course',
-        description: 'Returns topic skill tree nodes with prerequisites, coordinate positions, and unlock status.',
-        security: [{ bearerAuth: [] }, { cookieAuth: [] }],
-        parameters: [
-          { name: 'courseId', in: 'path', required: true, schema: { type: 'string' } },
-        ],
-        responses: {
-          200: {
-            description: 'Skill tree returned',
-            content: jsonContent('#/components/schemas/SkillTreeResponse'),
-          },
-          401: errorResponses[401],
-          404: errorResponses[404],
-        },
-      },
-    },
-    '/api/v1/gamification/skill-tree/unlock': {
-      post: {
-        tags: ['Gamification'],
-        summary: 'Unlock skill tree topic node',
-        description: 'Unlocks a skill tree node using earned coins or prerequisite completion.',
-        security: [{ bearerAuth: [] }, { cookieAuth: [] }],
-        requestBody: {
-          required: true,
-          content: jsonContent('#/components/schemas/UnlockSkillNodeRequest'),
-        },
-        responses: {
-          200: {
-            description: 'Node unlocked successfully',
-            content: jsonContent('#/components/schemas/UnlockSkillNodeResponse'),
-          },
-          400: errorResponses[400],
-          401: errorResponses[401],
-          404: errorResponses[404],
         },
       },
     },

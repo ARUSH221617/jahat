@@ -622,13 +622,6 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
         route: '/chat',
       ),
       _ActionItem(
-        title: 'درخت مهارت',
-        subtitle: 'نمودار رشد',
-        icon: Icons.account_tree_rounded,
-        color: Colors.purple,
-        route: '/gamification/skill-tree',
-      ),
-      _ActionItem(
         title: 'برترین‌ها',
         subtitle: 'جدول رتبه‌ها',
         icon: Icons.emoji_events_rounded,

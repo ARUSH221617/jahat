@@ -14,7 +14,6 @@ import 'package:jahat/pages/exam/exam_result_report_page.dart';
 import 'package:jahat/pages/exams.dart';
 import 'package:jahat/pages/gamification/leaderboard_page.dart';
 import 'package:jahat/pages/gamification/pet_sanctuary_page.dart';
-import 'package:jahat/pages/gamification/skill_tree_page.dart';
 import 'package:jahat/pages/login.dart';
 import 'package:jahat/pages/notifications.dart';
 import 'package:jahat/pages/player/interactive_player_page.dart';
@@ -365,18 +364,12 @@ List<GoRoute> get routes => [
     },
   ),
 
-  // Gamification Hub (Skill Tree, Leaderboard, Pet Sanctuary)
+  // Gamification Hub (Pet Sanctuary, Leaderboard)
   GoRoute(
     path: '/gamification',
     name: 'gamification',
     pageBuilder: (context, state) =>
-        _buildPage(const SkillTreePage(), state.matchedLocation),
-  ),
-  GoRoute(
-    path: '/gamification/skill-tree',
-    name: 'skill-tree',
-    pageBuilder: (context, state) =>
-        _buildPage(const SkillTreePage(), state.matchedLocation),
+        _buildPage(const PetSanctuaryPage(), state.matchedLocation),
   ),
   GoRoute(
     path: '/gamification/leaderboard',

@@ -11,7 +11,6 @@ class GamificationDao {
 
   static const String gamificationTable = 'gamification_state';
   static const String petTable = 'pet_state';
-  static const String skillTreeTable = 'skill_tree_state';
 
   static Future<void> createTables(DatabaseExecutor db) async {
     await db.execute('''
@@ -29,44 +28,6 @@ class GamificationDao {
         updated_at TEXT NOT NULL
       )
     ''');
-
-    await db.execute('''
-      CREATE TABLE IF NOT EXISTS $skillTreeTable (
-        course_id TEXT PRIMARY KEY,
-        topics_json TEXT NOT NULL,
-        updated_at TEXT NOT NULL
-      )
-    ''');
-  }
-
-  Future<void> saveSkillTree(
-    String courseId,
-    List<SkillTreeTopic> topics,
-  ) async {
-    await _db.insert(skillTreeTable, {
-      'course_id': courseId,
-      'topics_json': jsonEncode(topics.map((t) => t.toJson()).toList()),
-      'updated_at': DateTime.now().toIso8601String(),
-    }, conflictAlgorithm: ConflictAlgorithm.replace);
-  }
-
-  Future<List<SkillTreeTopic>?> getSkillTree(String courseId) async {
-    try {
-      final rows = await _db.query(
-        skillTreeTable,
-        where: 'course_id = ?',
-        whereArgs: [courseId],
-        limit: 1,
-      );
-      if (rows.isEmpty) return null;
-      final jsonStr = rows.first['topics_json'] as String;
-      final list = jsonDecode(jsonStr) as List;
-      return list
-          .map((e) => SkillTreeTopic.fromJson(e as Map<String, dynamic>))
-          .toList();
-    } catch (_) {
-      return null;
-    }
   }
 
   Future<void> saveGamification(

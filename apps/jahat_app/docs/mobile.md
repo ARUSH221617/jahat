@@ -140,7 +140,7 @@ lib/
 │   ├── chat/                # ChatRoom, ChatMessage, Member models
 │   │   ├── chat_room_model.dart
 │   │   └── chat_message_model.dart
-│   └── gamification/        # GamificationSummary, PetModel, SkillTree, Achievement
+│   └── gamification/        # GamificationSummary, PetModel, Achievement
 │       ├── gamification_model.dart
 │       └── pet_model.dart
 ├── pages/
@@ -160,7 +160,6 @@ lib/
 │   │   ├── chat_room_page.dart
 │   │   └── widgets/         # Voice recorder, media preview, message bubble
 │   ├── gamification/        # Gamification views
-│   │   ├── skill_tree_page.dart
 │   │   ├── leaderboard_page.dart
 │   │   └── pet_sanctuary_page.dart
 │   └── dashboard/           # Home dashboard with Pet and quick resume
@@ -229,9 +228,8 @@ lib/
 - [ ] پیاده‌سازی انتخاب‌گر و ارسال فایل‌های رسانه‌ای (عکس، ویدیو، PDF).
 - [ ] اتصال لیسنر ریل‌تایم SSE / WebSocket برای دریافت فوری پیام‌های ورودی و همگام‌سازی با دیتابیس Sqflite محلی.
 
-### 🎮 فاز ۶: سیستم گیمیفیکیشن، درخت مهارت و همراه مجازی (Pet Sanctuary)
+### 🎮 فاز ۶: سیستم گیمیفیکیشن و همراه مجازی (Pet Sanctuary)
 - [ ] پیاده‌سازی هدر گیمیفیکیشن سراسری (نمایش XP، لول، استریک روزانه با شعله آتش انیمیشنی).
-- [ ] ساخت صفحه بصری درخت مهارت (`SkillTreePage`) با قابلیت زوم و پن (Interactive Viewer) برای مشاهده پیشرفت موضوعی دروس.
 - [ ] توسعه صفحه جدول رتبه‌بندی دانش‌آموزان (`LeaderboardPage`) با تب‌های هفتگی و کلی.
 - [ ] طراحی و انیمیشن‌سازی کاراکتر پت (جهت‌یار) در صفحه داشبورد و صفحه اختصاصی نگهداری پت:
   - نمایش حالات مختلف روحی (خوشحال، نیاز به تمرین، پرانرژی).

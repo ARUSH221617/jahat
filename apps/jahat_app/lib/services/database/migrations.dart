@@ -24,6 +24,7 @@ class Migrations {
     _migrateFrom11To12,
     _migrateFrom12To13,
     _migrateFrom13To14,
+    _migrateFrom14To15,
   ];
 
   static Future<void> run(Database db, int oldVersion, int newVersion) async {
@@ -407,5 +408,12 @@ class Migrations {
     final d = db as DatabaseExecutor;
     await RoadmapDao.createTables(d);
     await createIndexes(db);
+  }
+
+  static Future<void> _migrateFrom14To15(dynamic db) async {
+    // Drop the retired Skill Tree cache table; /roadmap covers node progression.
+    try {
+      await db.execute('DROP TABLE IF EXISTS skill_tree_state');
+    } catch (_) {}
   }
 }

@@ -593,7 +593,6 @@ model UserPet {
 
 ### ۳.۸. لایه گیمیفیکیشن و پیشرفت (Gamification & Pet APIs)
 - `GET /api/v1/gamification/summary`: وضعیت امتیازات، XP جاری، تراز Level، تعداد روزهای استمرار (Streak)، تعداد محافظ Streak (Freeze) و دستاوردها.
-- `GET /api/v1/gamification/skill-tree/:courseId`: درخت مهارت بصری کاربر (Skill Tree) با وضعیت شاخه‌های بازشده بر اساس دروس و Boss Battles.
 - `GET /api/v1/gamification/leaderboard`: جدول رتبه‌بندی دانش‌آموزان بر اساس XP هفتگی، ماهانه و Streak.
 - `GET /api/v1/gamification/pet`: دریافت وضعیت پت کاربر، نژاد، مرحله رشد (Egg/Baby/Teen/Master)، روحیه (Mood) و آیتم‌های تزئینی.
 - `POST /api/v1/gamification/pet/interact`: تعامل با پت (غذا دادن، نوازش، تغییر پوسته) با استفاده از XP به دست آمده.
@@ -713,7 +712,6 @@ flowchart TD
   - متد `awardXp(userId, amount, reason)` به همراه لاگ تاریخچه.
   - متد `updateDailyStreak(userId)` برای محاسبه روزهای متوالی و اعمال Freeze در صورت غیبت مجاز.
   - متد `checkAndUnlockAchievements(userId)`.
-- [ ] پیاده‌سازی تولید ساختار درختی مهارت‌ها `src/app/api/v1/gamification/skill-tree/[courseId]/route.ts`.
 - [ ] پیاده‌سازی Leaderboard سراسری و دوره‌ای بر اساس پارامترهای XP و آزمون‌ها.
 - [ ] پیاده‌سازی سیستم مدیریت پت (Pet Lifecycle & Mood Engine) و API تعامل با پت.
 

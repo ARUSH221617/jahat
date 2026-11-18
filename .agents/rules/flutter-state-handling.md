@@ -18,7 +18,6 @@ Never render a bare `CircularProgressIndicator()` in screen bodies, cards, or vi
   * Reports & Charts: `LoadingState.reports()`
   * Exam questions & Boss battles: `LoadingState.exam()`
   * Remedial & Exam Reports: `LoadingState.remedial()`
-  * Skill Tree: `LoadingState.skillTree()`
 
 ## 2. Network Image Loading Placeholders
 

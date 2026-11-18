@@ -76,7 +76,7 @@ class DatabaseService {
 
     final db = await openDatabase(
       path,
-      version: 14, // Incremented to version 14 for node_progress creation, legacy progress migration & self-healing
+      version: 15, // Incremented to version 15 to drop the retired skill_tree_state cache
       onConfigure: (db) async {
         if (!kIsWeb) {
           await db.execute('PRAGMA foreign_keys = ON');

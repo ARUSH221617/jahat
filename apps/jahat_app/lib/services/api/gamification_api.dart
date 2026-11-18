@@ -19,46 +19,6 @@ class GamificationApi {
     return GamificationSummary.fromJson(data);
   }
 
-  /// Retrieves skill tree curriculum graph for a specific course.
-  Future<List<SkillTreeTopic>> getSkillTree(String courseId) async {
-    final response = await _client.get(
-      ApiEndpoints.gamificationSkillTree(courseId),
-    );
-    List<dynamic> items = [];
-    if (response is Map && response['nodes'] is List) {
-      items = response['nodes'] as List<dynamic>;
-    } else if (response is Map && response['topics'] is List) {
-      items = response['topics'] as List<dynamic>;
-    } else if (response is Map && response['data'] is List) {
-      items = response['data'] as List<dynamic>;
-    } else if (response is List) {
-      items = response;
-    }
-    return items
-        .map(
-          (e) => e is SkillTreeTopic
-              ? e
-              : SkillTreeTopic.fromJson(e as Map<String, dynamic>),
-        )
-        .toList();
-  }
-
-  /// Unlocks a skill tree node using earned coins or prerequisite completion.
-  Future<Map<String, dynamic>> unlockSkillNode({
-    required String courseId,
-    required String nodeId,
-  }) async {
-    final response = await _client.post(
-      ApiEndpoints.gamificationSkillTreeUnlock,
-      data: {'courseId': courseId, 'nodeId': nodeId},
-    );
-    return response is Map<String, dynamic>
-        ? response
-        : (response is Map
-              ? Map<String, dynamic>.from(response)
-              : <String, dynamic>{});
-  }
-
   /// Retrieves student virtual pet companion state.
   Future<PetModel> getPet() async {
     final response = await _client.get(ApiEndpoints.gamificationPet);

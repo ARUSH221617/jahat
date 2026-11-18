@@ -31,7 +31,6 @@ final routeMoodProvider = Provider<JahatMood>((ref) {
 
   if (path.startsWith('/pet') ||
       path.startsWith('/gamification') ||
-      path.startsWith('/skill-tree') ||
       path.startsWith('/leaderboard')) {
     return JahatMood.world;
   }

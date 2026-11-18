@@ -52,7 +52,7 @@ void main() {
       expect(paths, contains('/chat'));
       expect(paths, contains('/exam/boss/:examId'));
       expect(paths, contains('/exam/result/:submissionId'));
-      expect(paths, contains('/gamification/skill-tree'));
+      expect(paths, contains('/gamification'));
       expect(paths, contains('/gamification/leaderboard'));
       expect(paths, contains('/gamification/pet'));
     });

@@ -36,12 +36,11 @@ const List<NavigationItem> bottomNavigationItems = [
     childRoutes: ['/chat', '/chat/'],
   ),
   NavigationItem(
-    icon: Icons.auto_awesome_rounded,
+    icon: Icons.pets_rounded,
     routePath: '/gamification',
-    label: 'مهارت‌ها',
+    label: 'جهت‌یار',
     childRoutes: [
       '/gamification',
-      '/gamification/skill-tree',
       '/gamification/leaderboard',
       '/gamification/pet',
     ],

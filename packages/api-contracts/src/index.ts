@@ -30,10 +30,6 @@ export type SendChatMessageRequest = components['schemas']['SendChatMessageReque
 export type ChatMessagesResponse = components['schemas']['ChatMessagesResponse'];
 export type MarkMessageReadResponse = components['schemas']['MarkMessageReadResponse'];
 export type GamificationProfileResponse = components['schemas']['GamificationProfileResponse'];
-export type SkillTreeNode = components['schemas']['SkillTreeNode'];
-export type SkillTreeResponse = components['schemas']['SkillTreeResponse'];
-export type UnlockSkillNodeRequest = components['schemas']['UnlockSkillNodeRequest'];
-export type UnlockSkillNodeResponse = components['schemas']['UnlockSkillNodeResponse'];
 export type PetCompanionState = components['schemas']['PetCompanionState'];
 export type PetInteractRequest = components['schemas']['PetInteractRequest'];
 export type PetInteractResponse = components['schemas']['PetInteractResponse'];
@@ -475,13 +471,6 @@ export class CoreApiClient {
   readonly gamification = {
     getProfile: () =>
       this.request<components['schemas']['GamificationProfileResponse']>('/api/v1/gamification/profile'),
-    getSkillTree: (courseId: string) =>
-      this.request<components['schemas']['SkillTreeResponse']>(`/api/v1/gamification/skill-tree/${courseId}`),
-    unlockSkillNode: (data: components['schemas']['UnlockSkillNodeRequest']) =>
-      this.request<components['schemas']['UnlockSkillNodeResponse']>('/api/v1/gamification/skill-tree/unlock', {
-        method: 'POST',
-        body: JSON.stringify(data),
-      }),
     getPet: () =>
       this.request<components['schemas']['PetCompanionState']>('/api/v1/gamification/pet'),
     interactPet: (data: components['schemas']['PetInteractRequest']) =>

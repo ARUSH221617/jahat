@@ -19,7 +19,6 @@ enum _LoadingStateType {
   exam,
   leaderboard,
   remedial,
-  skillTree,
   roadmap,
 }
 
@@ -142,14 +141,6 @@ class LoadingState extends StatelessWidget {
       crossAxisCount = 1,
       _type = _LoadingStateType.remedial;
 
-  /// Skill tree canvas skeleton with branching nodes.
-  const LoadingState.skillTree({super.key, this.padding})
-    : itemCount = 4,
-      itemHeight = 80.0,
-      showLeading = true,
-      crossAxisCount = 1,
-      _type = _LoadingStateType.skillTree;
-
   /// Duolingo-style learning roadmap skeleton with winding milestone nodes.
   const LoadingState.roadmap({super.key, this.padding})
     : itemCount = 5,
@@ -187,8 +178,6 @@ class LoadingState extends StatelessWidget {
         return _buildLeaderboard(context, isDark);
       case _LoadingStateType.remedial:
         return _buildRemedial(context, isDark);
-      case _LoadingStateType.skillTree:
-        return _buildSkillTree(context, isDark);
       case _LoadingStateType.roadmap:
         return _buildRoadmap(context, isDark);
       case _LoadingStateType.defaultLayout:
@@ -1103,141 +1092,6 @@ class LoadingState extends StatelessWidget {
           ],
         ],
       ),
-    );
-  }
-
-  Widget _buildSkillTree(BuildContext context, bool isDark) {
-    return Stack(
-      children: [
-        // Tree Canvas Skeleton
-        Positioned.fill(
-          child: Center(
-            child: SingleChildScrollView(
-              physics: const NeverScrollableScrollPhysics(),
-              padding: padding ?? const EdgeInsets.all(AppDimensions.space24),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const SizedBox(height: 56),
-                  // Root node skeleton
-                  const JahatSkeleton.circle(size: 72),
-                  const SizedBox(height: 8),
-                  const JahatSkeleton.pill(width: 84, height: 14),
-                  const SizedBox(height: 12),
-                  Container(
-                    width: 3,
-                    height: 36,
-                    color: isDark ? JahatColors.borderDark : JahatColors.border,
-                  ),
-                  const SizedBox(height: 12),
-                  // Middle Tier 2-node branching skeleton
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Column(
-                        children: const [
-                          JahatSkeleton.circle(size: 56),
-                          SizedBox(height: 6),
-                          JahatSkeleton.pill(width: 68, height: 12),
-                        ],
-                      ),
-                      const SizedBox(width: 48),
-                      Column(
-                        children: const [
-                          JahatSkeleton.circle(size: 56),
-                          SizedBox(height: 6),
-                          JahatSkeleton.pill(width: 68, height: 12),
-                        ],
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  Container(
-                    width: 3,
-                    height: 36,
-                    color: isDark ? JahatColors.borderDark : JahatColors.border,
-                  ),
-                  const SizedBox(height: 12),
-                  // Leaf tier node skeleton
-                  const JahatSkeleton.circle(size: 64),
-                  const SizedBox(height: 6),
-                  const JahatSkeleton.pill(width: 76, height: 12),
-                  const SizedBox(height: 20),
-                  const JahatSkeleton(width: 140, height: 14),
-                ],
-              ),
-            ),
-          ),
-        ),
-
-        // Top Header: Course selector pill & Zoom hint pill skeletons (like Roadmap)
-        Positioned(
-          top: 0,
-          left: 0,
-          right: 0,
-          child: SafeArea(
-            bottom: false,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              child: Row(
-                children: [
-                  // Course switcher dropdown skeleton
-                  Expanded(
-                    child: Container(
-                      height: 38,
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      decoration: BoxDecoration(
-                        color: isDark ? JahatColors.cardDark : JahatColors.card,
-                        borderRadius: BorderRadius.circular(
-                          AppDimensions.radiusPill,
-                        ),
-                        border: Border.all(
-                          color: isDark
-                              ? JahatColors.borderDark.withValues(alpha: 0.6)
-                              : JahatColors.border.withValues(alpha: 0.6),
-                        ),
-                      ),
-                      child: Row(
-                        children: const [
-                          JahatSkeleton.circle(size: 18),
-                          SizedBox(width: 10),
-                          JahatSkeleton(width: 110, height: 12),
-                          Spacer(),
-                          JahatSkeleton.circle(size: 14),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  // Zoom hint pill skeleton
-                  Container(
-                    height: 38,
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    decoration: BoxDecoration(
-                      color: isDark ? JahatColors.cardDark : JahatColors.card,
-                      borderRadius: BorderRadius.circular(
-                        AppDimensions.radiusPill,
-                      ),
-                      border: Border.all(
-                        color: isDark
-                            ? JahatColors.borderDark.withValues(alpha: 0.6)
-                            : JahatColors.border.withValues(alpha: 0.6),
-                      ),
-                    ),
-                    child: Row(
-                      children: const [
-                        JahatSkeleton.circle(size: 16),
-                        SizedBox(width: 6),
-                        JahatSkeleton(width: 54, height: 10),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ],
     );
   }
 
