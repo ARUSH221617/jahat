@@ -24,6 +24,7 @@ import {
   Play,
 } from "lucide-react";
 import { VideoPlayer } from "@/components/ui/video-player";
+import { resolveImageSrc } from "@/lib/utils";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 
@@ -254,7 +255,7 @@ function CourseCard({ course }: { course: LandingCourse }) {
       >
         <div className="relative aspect-video w-full overflow-hidden bg-slate-100">
           <Image
-            src={course.thumbnail || "/placeholder.svg"}
+            src={resolveImageSrc(course.thumbnail)}
             alt={course.title}
             fill
             sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"

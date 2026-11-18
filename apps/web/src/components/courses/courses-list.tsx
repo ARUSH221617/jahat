@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { isValidImageSrc } from "@/lib/utils";
 
 const COURSES_PER_PAGE = 9;
 
@@ -408,7 +409,7 @@ export default function CoursesList({
                       >
                         {/* Thumbnail */}
                         <div className="relative aspect-video overflow-hidden bg-slate-100">
-                          {item.thumbnail ? (
+                          {isValidImageSrc(item.thumbnail) ? (
                             <Image
                               src={item.thumbnail}
                               alt={item.title}

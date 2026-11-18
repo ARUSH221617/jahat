@@ -71,6 +71,37 @@ export function calcReadTime(content: string): string {
   return `مطالعه ${fa} دقیقه‌ای`;
 }
 
+/**
+ * Checks whether a string is a renderable image source for `next/image`
+ * (absolute URL, root-relative path, or inline/data blob).
+ *
+ * Guards against malformed values that crash the renderer — e.g. an AI image
+ * prompt accidentally stored in a thumbnail field.
+ */
+export function isValidImageSrc(src?: string | null): src is string {
+  if (!src) return false;
+  const value = src.trim();
+  if (!value || /\s/.test(value)) return false;
+  return (
+    value.startsWith("/") ||
+    value.startsWith("http://") ||
+    value.startsWith("https://") ||
+    value.startsWith("data:image/") ||
+    value.startsWith("blob:")
+  );
+}
+
+/**
+ * Returns a renderable image source, falling back to `fallback` when the
+ * stored value is empty or not a valid image src.
+ */
+export function resolveImageSrc(
+  src?: string | null,
+  fallback: string = "/placeholder.svg"
+): string {
+  return isValidImageSrc(src) ? src.trim() : fallback;
+}
+
 export const fetcher = async (url: string) => {
   const response = await fetch(url);
   if (!response.ok) {
