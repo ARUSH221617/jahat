@@ -865,7 +865,8 @@ class _AchievementsSection extends StatelessWidget {
     if (catalog.isEmpty) return _allAchievements;
 
     return catalog.map((item) {
-      final isUrl = item.icon.startsWith('http') || item.icon.startsWith('data:');
+      final isUrl =
+          item.icon.startsWith('http') || item.icon.startsWith('data:');
       return _AchievementDef(
         id: item.code.isNotEmpty ? item.code : item.id,
         aliases: const [],
@@ -945,7 +946,12 @@ class _AchievementsSection extends StatelessWidget {
         if (comma >= 0) {
           try {
             final bytes = base64Decode(url.substring(comma + 1));
-            return Image.memory(bytes, width: size, height: size, fit: BoxFit.contain);
+            return Image.memory(
+              bytes,
+              width: size,
+              height: size,
+              fit: BoxFit.contain,
+            );
           } catch (_) {}
         }
       }

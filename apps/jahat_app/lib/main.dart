@@ -81,7 +81,7 @@ Future<void> main(List<String> rawArgs) async {
 String? parseInitialLink(List<String> args) {
   if (args.isEmpty) return null;
   for (final arg in args) {
-    if (arg.startsWith('arush://') || arg.startsWith('https://jahat.ir')) {
+    if (arg.startsWith('jahat://') || arg.startsWith('https://jahat.ir')) {
       return arg;
     }
   }

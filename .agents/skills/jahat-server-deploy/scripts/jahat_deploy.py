@@ -48,11 +48,11 @@ LOCAL_BACKUP_DIR = ROOT_DIR / "backups"
 EXCLUDE_DIRS = {
     "node_modules", ".next", ".git", ".idea", ".vscode", "build", "dist",
     ".turbo", ".swc", "pgdata", "pgdb", "uploads", ".temp-transcode", "temp",
-    ".dart_tool", "windows", "linux", "macos", "android", "ios", "web"
+    ".dart_tool", "windows", "linux", "macos", "android", "ios"
 }
 
 EXCLUDE_EXTENSIONS = {
-    ".tar.gz", ".zip", ".mp4", ".ts", ".m4a", ".wav", ".log", ".tmp"
+    ".tar.gz", ".zip", ".mp4", ".m4a", ".wav", ".log", ".tmp"
 }
 
 def get_ssh_client(host=DEFAULT_HOST, port=DEFAULT_PORT, user=DEFAULT_USER, password=DEFAULT_PASS, retries=3):

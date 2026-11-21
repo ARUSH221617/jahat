@@ -17,10 +17,12 @@ import { cn, getTextDirection } from "@/lib/utils";
 import { SvgViewer } from "./svg-viewer";
 import { ChartViewer } from "./chart-viewer";
 import { MathRenderer } from "./math-renderer";
+import { remarkNormalizeMathDigits } from "@/lib/markdown/normalize-math";
 
 const defaultRemarkPlugins = [
   remarkGfm,
   [remarkMath, { singleDollarTextMath: true }],
+  remarkNormalizeMathDigits,
 ];
 const defaultMathRehypePlugins = [
   [

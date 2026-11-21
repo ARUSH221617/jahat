@@ -3,6 +3,7 @@
 import React from "react";
 import katex from "katex";
 import "katex/dist/katex.min.css";
+import { normalizeMathDigits } from "@/lib/markdown/normalize-math";
 
 export interface MathRendererProps {
   code: string;
@@ -30,7 +31,7 @@ export function MathRenderer({
     } else if (text.startsWith("$") && text.endsWith("$") && text.length >= 2) {
       text = text.slice(1, -1).trim();
     }
-    return text.trim();
+    return normalizeMathDigits(text.trim());
   }, [code]);
 
   const html = React.useMemo(() => {

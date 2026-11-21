@@ -33,9 +33,7 @@ class GamificationApi {
     return rawList
         .map(
           (e) => AchievementItem.fromJson(
-            e is Map<String, dynamic>
-                ? e
-                : Map<String, dynamic>.from(e as Map),
+            e is Map<String, dynamic> ? e : Map<String, dynamic>.from(e as Map),
           ),
         )
         .toList();

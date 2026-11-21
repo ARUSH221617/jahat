@@ -393,13 +393,13 @@ class AchievementItem {
       xpReward: (json['xpReward'] is num)
           ? (json['xpReward'] as num).toInt()
           : (json['xp_reward'] is num
-              ? (json['xp_reward'] as num).toInt()
-              : 50),
+                ? (json['xp_reward'] as num).toInt()
+                : 50),
       gemsReward: (json['gemsReward'] is num)
           ? (json['gemsReward'] as num).toInt()
           : (json['gems_reward'] is num
-              ? (json['gems_reward'] as num).toInt()
-              : 5),
+                ? (json['gems_reward'] as num).toInt()
+                : 5),
       isUnlocked: json['isUnlocked'] == true || json['is_unlocked'] == true,
       unlockedAt: unlockedAt,
     );

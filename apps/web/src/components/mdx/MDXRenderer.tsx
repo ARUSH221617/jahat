@@ -11,6 +11,7 @@ import sanitizeHtml from 'sanitize-html';
 import Mermaid from './Mermaid';
 import AdmonitionCallout from './AdmonitionCallout';
 import { normalizeMarkdown } from '@/lib/markdown/normalize-markdown';
+import { normalizeMathDigits, remarkNormalizeMathDigits } from '@/lib/markdown/normalize-math';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import {
   oneDark,
@@ -93,7 +94,7 @@ const parseMeta = (metaStr: string) => {
 const MathRenderer = ({ code, inline, align }: { code: string; inline?: boolean; align?: 'left' | 'center' | 'right' }) => {
   const cn = (...classes: any[]) => classes.filter(Boolean).join(' ');
   try {
-    const html = katex.renderToString(code, { displayMode: !inline, throwOnError: false });
+    const html = katex.renderToString(normalizeMathDigits(code), { displayMode: !inline, throwOnError: false });
     if (inline) {
       const alignClass = align === 'left' ? 'text-left justify-start' : align === 'right' ? 'text-right justify-end' : 'text-center justify-center';
       return <span dir="ltr" dangerouslySetInnerHTML={{ __html: html }} className={cn("inline-flex items-center my-1 mx-1", alignClass)} />;
@@ -402,7 +403,7 @@ export function MDXRenderer({ content }: MDXRendererProps) {
 
     return (
       <ReactMarkdown
-        remarkPlugins={[remarkMath, remarkGfm]}
+        remarkPlugins={[remarkMath, remarkGfm, remarkNormalizeMathDigits]}
         rehypePlugins={[rehypeKatex, rehypeRaw]}
         components={markdownComponents}
       >
