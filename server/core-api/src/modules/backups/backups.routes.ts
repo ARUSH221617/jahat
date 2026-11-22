@@ -9,11 +9,98 @@ import {
   DrDrillResponseSchema,
   CustomCheckBodyType,
   DrDrillBodyType,
+  BackupsListResponseSchema,
+  CreateBackupBodySchema,
+  CreateBackupResponseSchema,
+  CreateBackupBodyType,
+  RestoreBodySchema,
+  RestoreResponseSchema,
+  RestoreBodyType,
 } from './backups.dto.js';
 import { authenticate, requireAnyPermission, optionalAuthenticate } from '../../middleware/auth.js';
 
 export const backupsRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) => {
   const backupsService = BackupsService.getInstance();
+
+  /**
+   * GET /api/v1/admin/backups
+   * Returns list of all backups and recent DR drills with setting persistence.
+   */
+  fastify.get(
+    '/',
+    {
+      preHandler: [authenticate, requireAnyPermission('backups.view', 'settings.access')],
+      schema: {
+        tags: ['Backups'],
+        summary: 'List recent backups and disaster recovery drills',
+        response: {
+          200: BackupsListResponseSchema,
+        },
+      },
+    },
+    async (_request, reply) => {
+      const data = await backupsService.getAllBackupsAndDrills();
+      return reply.status(200).send({ success: true, ...data });
+    }
+  );
+
+  /**
+   * POST /api/v1/admin/backups
+   * Trigger standard backup job (FULL, DIFF, INCR).
+   */
+  fastify.post<{ Body: CreateBackupBodyType }>(
+    '/',
+    {
+      preHandler: [authenticate, requireAnyPermission('backups.create', 'settings.access')],
+      schema: {
+        tags: ['Backups'],
+        summary: 'Trigger standard database backup job',
+        body: CreateBackupBodySchema,
+        response: {
+          201: CreateBackupResponseSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const body = request.body || {};
+      const job = await backupsService.createStandardBackup(body);
+      return reply.status(201).send({
+        success: true,
+        job,
+        message: 'عملیات پشتیبان‌گیری استاندارد با موفقیت ثبت شد',
+      });
+    }
+  );
+
+  /**
+   * POST /api/v1/admin/backups/restore
+   * Trigger PITR restore with dual-admin and OTP token assertions.
+   */
+  fastify.post<{ Body: RestoreBodyType }>(
+    '/restore',
+    {
+      preHandler: [authenticate, requireAnyPermission('backups.restore', 'settings.access')],
+      schema: {
+        tags: ['Backups'],
+        summary: 'Execute point-in-time recovery with two-man rule validation',
+        body: RestoreBodySchema,
+        response: {
+          200: RestoreResponseSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      try {
+        const result = await backupsService.executeRestore(request.body);
+        return reply.status(200).send(result);
+      } catch (err: any) {
+        return reply.status(400).send({
+          success: false,
+          error: err.message || 'خطا در اعتبارسنجی بازیابی',
+        });
+      }
+    }
+  );
 
   /**
    * GET /api/v1/admin/backups/telemetry

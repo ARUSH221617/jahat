@@ -103,3 +103,67 @@ export const DrDrillResponseSchema = Type.Object({
     logs: Type.Optional(Type.Array(Type.String())),
     certificateUrl: Type.Optional(Type.String()),
 });
+export const BackupJobSchema = Type.Object({
+    id: Type.String(),
+    type: Type.Union([
+        Type.Literal('FULL'),
+        Type.Literal('DIFF'),
+        Type.Literal('INCR'),
+        Type.Literal('CUSTOM_SELECTIVE'),
+    ]),
+    status: Type.Union([
+        Type.Literal('PENDING'),
+        Type.Literal('RUNNING'),
+        Type.Literal('COMPLETED'),
+        Type.Literal('FAILED'),
+    ]),
+    startedAt: Type.String(),
+    completedAt: Type.Optional(Type.String()),
+    sizeBytes: Type.Number(),
+    compressedBytes: Type.Number(),
+    compressionRatio: Type.Number(),
+    tablesIncluded: Type.Array(Type.String()),
+    walStartLsn: Type.String(),
+    walStopLsn: Type.String(),
+    s3Key: Type.String(),
+    checksum: Type.String(),
+    error: Type.Optional(Type.String()),
+});
+export const BackupsListResponseSchema = Type.Object({
+    success: Type.Boolean(),
+    backups: Type.Array(BackupJobSchema),
+    drills: Type.Array(DrDrillResponseSchema),
+});
+export const CreateBackupBodySchema = Type.Object({
+    type: Type.Optional(Type.Union([
+        Type.Literal('FULL'),
+        Type.Literal('DIFF'),
+        Type.Literal('INCR'),
+    ], { default: 'FULL' })),
+    tablesIncluded: Type.Optional(Type.Array(Type.String())),
+    note: Type.Optional(Type.String()),
+});
+export const CreateBackupResponseSchema = Type.Object({
+    success: Type.Boolean(),
+    job: BackupJobSchema,
+    message: Type.Optional(Type.String()),
+});
+export const RestoreBodySchema = Type.Object({
+    targetTimestamp: Type.String(),
+    targetLsn: Type.Optional(Type.String()),
+    targetEnvironment: Type.Union([
+        Type.Literal('STAGING_SANDBOX'),
+        Type.Literal('PRODUCTION_ROLLBACK'),
+    ], { default: 'STAGING_SANDBOX' }),
+    confirmationPhrase: Type.String(),
+    dualAdminApprovalCode: Type.String(),
+    otpToken: Type.String(),
+});
+export const RestoreResponseSchema = Type.Object({
+    success: Type.Boolean(),
+    message: Type.String(),
+    jobId: Type.String(),
+    targetTimestamp: Type.String(),
+    targetLsn: Type.Optional(Type.String()),
+    environment: Type.String(),
+});

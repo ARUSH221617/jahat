@@ -238,3 +238,100 @@ export declare const DrDrillResponseSchema: import("@sinclair/typebox").TObject<
     certificateUrl: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TString>;
 }>;
 export type DrDrillResponseType = Static<typeof DrDrillResponseSchema>;
+export declare const BackupJobSchema: import("@sinclair/typebox").TObject<{
+    id: import("@sinclair/typebox").TString;
+    type: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TLiteral<"FULL">, import("@sinclair/typebox").TLiteral<"DIFF">, import("@sinclair/typebox").TLiteral<"INCR">, import("@sinclair/typebox").TLiteral<"CUSTOM_SELECTIVE">]>;
+    status: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TLiteral<"PENDING">, import("@sinclair/typebox").TLiteral<"RUNNING">, import("@sinclair/typebox").TLiteral<"COMPLETED">, import("@sinclair/typebox").TLiteral<"FAILED">]>;
+    startedAt: import("@sinclair/typebox").TString;
+    completedAt: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TString>;
+    sizeBytes: import("@sinclair/typebox").TNumber;
+    compressedBytes: import("@sinclair/typebox").TNumber;
+    compressionRatio: import("@sinclair/typebox").TNumber;
+    tablesIncluded: import("@sinclair/typebox").TArray<import("@sinclair/typebox").TString>;
+    walStartLsn: import("@sinclair/typebox").TString;
+    walStopLsn: import("@sinclair/typebox").TString;
+    s3Key: import("@sinclair/typebox").TString;
+    checksum: import("@sinclair/typebox").TString;
+    error: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TString>;
+}>;
+export type BackupJobType = Static<typeof BackupJobSchema>;
+export declare const BackupsListResponseSchema: import("@sinclair/typebox").TObject<{
+    success: import("@sinclair/typebox").TBoolean;
+    backups: import("@sinclair/typebox").TArray<import("@sinclair/typebox").TObject<{
+        id: import("@sinclair/typebox").TString;
+        type: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TLiteral<"FULL">, import("@sinclair/typebox").TLiteral<"DIFF">, import("@sinclair/typebox").TLiteral<"INCR">, import("@sinclair/typebox").TLiteral<"CUSTOM_SELECTIVE">]>;
+        status: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TLiteral<"PENDING">, import("@sinclair/typebox").TLiteral<"RUNNING">, import("@sinclair/typebox").TLiteral<"COMPLETED">, import("@sinclair/typebox").TLiteral<"FAILED">]>;
+        startedAt: import("@sinclair/typebox").TString;
+        completedAt: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TString>;
+        sizeBytes: import("@sinclair/typebox").TNumber;
+        compressedBytes: import("@sinclair/typebox").TNumber;
+        compressionRatio: import("@sinclair/typebox").TNumber;
+        tablesIncluded: import("@sinclair/typebox").TArray<import("@sinclair/typebox").TString>;
+        walStartLsn: import("@sinclair/typebox").TString;
+        walStopLsn: import("@sinclair/typebox").TString;
+        s3Key: import("@sinclair/typebox").TString;
+        checksum: import("@sinclair/typebox").TString;
+        error: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TString>;
+    }>>;
+    drills: import("@sinclair/typebox").TArray<import("@sinclair/typebox").TObject<{
+        drillId: import("@sinclair/typebox").TString;
+        status: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TLiteral<"PASSED">, import("@sinclair/typebox").TLiteral<"FAILED">]>;
+        rtoDurationSeconds: import("@sinclair/typebox").TNumber;
+        assertionsPassed: import("@sinclair/typebox").TNumber;
+        totalAssertions: import("@sinclair/typebox").TNumber;
+        verifiedCounts: import("@sinclair/typebox").TObject<{
+            users: import("@sinclair/typebox").TNumber;
+            courses: import("@sinclair/typebox").TNumber;
+            exams: import("@sinclair/typebox").TNumber;
+            pgvectorSimilarityTest: import("@sinclair/typebox").TBoolean;
+        }>;
+        logs: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TArray<import("@sinclair/typebox").TString>>;
+        certificateUrl: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TString>;
+    }>>;
+}>;
+export type BackupsListResponseType = Static<typeof BackupsListResponseSchema>;
+export declare const CreateBackupBodySchema: import("@sinclair/typebox").TObject<{
+    type: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TLiteral<"FULL">, import("@sinclair/typebox").TLiteral<"DIFF">, import("@sinclair/typebox").TLiteral<"INCR">]>>;
+    tablesIncluded: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TArray<import("@sinclair/typebox").TString>>;
+    note: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TString>;
+}>;
+export type CreateBackupBodyType = Static<typeof CreateBackupBodySchema>;
+export declare const CreateBackupResponseSchema: import("@sinclair/typebox").TObject<{
+    success: import("@sinclair/typebox").TBoolean;
+    job: import("@sinclair/typebox").TObject<{
+        id: import("@sinclair/typebox").TString;
+        type: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TLiteral<"FULL">, import("@sinclair/typebox").TLiteral<"DIFF">, import("@sinclair/typebox").TLiteral<"INCR">, import("@sinclair/typebox").TLiteral<"CUSTOM_SELECTIVE">]>;
+        status: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TLiteral<"PENDING">, import("@sinclair/typebox").TLiteral<"RUNNING">, import("@sinclair/typebox").TLiteral<"COMPLETED">, import("@sinclair/typebox").TLiteral<"FAILED">]>;
+        startedAt: import("@sinclair/typebox").TString;
+        completedAt: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TString>;
+        sizeBytes: import("@sinclair/typebox").TNumber;
+        compressedBytes: import("@sinclair/typebox").TNumber;
+        compressionRatio: import("@sinclair/typebox").TNumber;
+        tablesIncluded: import("@sinclair/typebox").TArray<import("@sinclair/typebox").TString>;
+        walStartLsn: import("@sinclair/typebox").TString;
+        walStopLsn: import("@sinclair/typebox").TString;
+        s3Key: import("@sinclair/typebox").TString;
+        checksum: import("@sinclair/typebox").TString;
+        error: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TString>;
+    }>;
+    message: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TString>;
+}>;
+export type CreateBackupResponseType = Static<typeof CreateBackupResponseSchema>;
+export declare const RestoreBodySchema: import("@sinclair/typebox").TObject<{
+    targetTimestamp: import("@sinclair/typebox").TString;
+    targetLsn: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TString>;
+    targetEnvironment: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TLiteral<"STAGING_SANDBOX">, import("@sinclair/typebox").TLiteral<"PRODUCTION_ROLLBACK">]>;
+    confirmationPhrase: import("@sinclair/typebox").TString;
+    dualAdminApprovalCode: import("@sinclair/typebox").TString;
+    otpToken: import("@sinclair/typebox").TString;
+}>;
+export type RestoreBodyType = Static<typeof RestoreBodySchema>;
+export declare const RestoreResponseSchema: import("@sinclair/typebox").TObject<{
+    success: import("@sinclair/typebox").TBoolean;
+    message: import("@sinclair/typebox").TString;
+    jobId: import("@sinclair/typebox").TString;
+    targetTimestamp: import("@sinclair/typebox").TString;
+    targetLsn: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TString>;
+    environment: import("@sinclair/typebox").TString;
+}>;
+export type RestoreResponseType = Static<typeof RestoreResponseSchema>;
