@@ -70,9 +70,12 @@ export const authRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
           { expiresIn: '30d' }
         );
 
-        if (fingerprint) {
-          await AuthService.registerDeviceSession(user.id, fingerprint, token);
-        }
+        const deviceFingerprint =
+          fingerprint ||
+          (request.headers['user-agent'] as string) ||
+          `generic_${user.id}_${Date.now()}`;
+
+        await AuthService.registerDeviceSession(user.id, deviceFingerprint, token);
 
         reply.setCookie('token', token, {
           path: '/',
@@ -111,7 +114,10 @@ export const authRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
       },
     },
     async (request, reply) => {
-      const token = request.headers.authorization?.replace('Bearer ', '') || request.cookies.token;
+      const authHeader = request.headers.authorization;
+      const token =
+        (authHeader && authHeader.startsWith('Bearer ') ? authHeader.substring(7) : null) ||
+        request.cookies.token;
       if (token) {
         await AuthService.revokeSession(token);
       }

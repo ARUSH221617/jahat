@@ -128,7 +128,7 @@ export const backupsRoutes: FastifyPluginAsync = async (fastify: FastifyInstance
   fastify.get<{ Params: { jobId: string } }>(
     '/stream/:jobId',
     {
-      preHandler: [optionalAuthenticate],
+      preHandler: [authenticate, requireAnyPermission('backups.view', 'settings.access')],
       schema: {
         tags: ['Backups'],
         summary: 'Server-Sent Events (SSE) progress stream for backup or drill job',

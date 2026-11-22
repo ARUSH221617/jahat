@@ -1,4 +1,4 @@
-﻿import fs from 'fs';
+import fs from 'fs';
 import path from 'path';
 import { FastifyInstance, FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import { prisma } from '../../database/index.js';
@@ -83,7 +83,15 @@ export const userRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
       if (rawFile.startsWith('data:image/')) {
         const matches = rawFile.match(/^data:image\/([a-zA-Z0-9]+);base64,(.+)$/);
         if (matches) {
-          const ext = matches[1] === 'jpeg' ? 'jpg' : matches[1];
+          const format = matches[1].toLowerCase();
+          const allowedFormats = ['jpg', 'jpeg', 'png', 'webp', 'gif'];
+          if (!allowedFormats.includes(format)) {
+            return reply.status(400).send({
+              error: 'INVALID_IMAGE_FORMAT',
+              message: 'فقط فرمت‌های تصویری jpg, png, webp, gif برای آواتار مجاز هستند',
+            });
+          }
+          const ext = format === 'jpeg' ? 'jpg' : format;
           filename = `avatar_${userId}_${Date.now()}.${ext}`;
           buffer = Buffer.from(matches[2], 'base64');
         }

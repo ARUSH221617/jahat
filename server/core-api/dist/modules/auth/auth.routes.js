@@ -51,9 +51,10 @@ export const authRoutes = async (fastify) => {
         try {
             const { user, isNewUser } = await AuthService.verifyOtp(mobile, code);
             const token = fastify.jwt.sign({ id: user.id, mobile: user.mobile, role: user.role, name: user.name }, { expiresIn: '30d' });
-            if (fingerprint) {
-                await AuthService.registerDeviceSession(user.id, fingerprint, token);
-            }
+            const deviceFingerprint = fingerprint ||
+                request.headers['user-agent'] ||
+                `generic_${user.id}_${Date.now()}`;
+            await AuthService.registerDeviceSession(user.id, deviceFingerprint, token);
             reply.setCookie('token', token, {
                 path: '/',
                 httpOnly: true,
@@ -86,7 +87,9 @@ export const authRoutes = async (fastify) => {
             summary: 'Logout user and revoke session',
         },
     }, async (request, reply) => {
-        const token = request.headers.authorization?.replace('Bearer ', '') || request.cookies.token;
+        const authHeader = request.headers.authorization;
+        const token = (authHeader && authHeader.startsWith('Bearer ') ? authHeader.substring(7) : null) ||
+            request.cookies.token;
         if (token) {
             await AuthService.revokeSession(token);
         }

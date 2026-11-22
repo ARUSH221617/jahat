@@ -1,5 +1,6 @@
 import { prisma } from '../../database/index.js';
 import { requirePermission, requireRoles } from '../../middleware/auth.js';
+import { verifyPayment } from '../orders/orders.service.js';
 export const settingsRoutes = async (fastify) => {
     // Public Get General Settings (Site title, currency, etc.)
     fastify.get('/public', {
@@ -123,50 +124,32 @@ export const settingsRoutes = async (fastify) => {
             summary: 'Verify ZarinPal transaction callback',
             body: {
                 type: 'object',
-                required: ['authority', 'amount'],
+                required: ['authority'],
                 properties: {
-                    authority: { type: 'string' },
-                    amount: { type: 'number' },
-                    merchantId: { type: 'string' },
+                    authority: { type: 'string', minLength: 1 },
                 },
             },
         },
     }, async (request, reply) => {
-        const { authority, amount, merchantId } = request.body;
-        const merchant = merchantId ||
-            (await prisma.setting.findUnique({ where: { key: 'zarinpalMerchantId' } }))?.value ||
-            process.env.ZARINPAL_MERCHANT_ID ||
-            '';
+        const { authority } = request.body;
+        if (!authority || typeof authority !== 'string' || authority.trim().length === 0) {
+            return reply.status(400).send({ success: false, error: 'INVALID_AUTHORITY', message: 'کد پیگیری معتبر نیست' });
+        }
         try {
-            const res = await fetch('https://api.zarinpal.com/pg/v4/payment/verify.json', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    merchant_id: merchant,
-                    amount,
-                    authority,
-                }),
-            });
-            const data = (await res.json());
-            if (data.data?.code === 100 || data.data?.code === 101) {
-                // Update order if found
-                await prisma.order.updateMany({
-                    where: { authority },
-                    data: {
-                        status: 'COMPLETED',
-                        paymentRefId: String(data.data.ref_id),
-                    },
-                });
-                return { success: true, refId: data.data.ref_id, code: data.data.code };
-            }
-            return reply.status(400).send({
-                success: false,
-                error: data.errors?.message || 'Payment verification failed',
-                code: data.errors?.code,
-            });
+            const result = await verifyPayment(authority.trim());
+            return {
+                success: true,
+                refId: result.refId,
+                orderId: result.orderId,
+                paid: result.paid,
+                code: 100,
+            };
         }
         catch (err) {
-            return reply.status(500).send({ success: false, error: err.message });
+            return reply.status(400).send({
+                success: false,
+                error: err.message || 'Payment verification failed',
+            });
         }
     });
 };

@@ -36,8 +36,12 @@ export async function authenticate(request: FastifyRequest, reply: FastifyReply)
       token = authHeader.substring(7);
     } else if (request.cookies && request.cookies.token) {
       token = request.cookies.token;
-    } else if ((request.query as any)?.token || (request.query as any)?.bearer) {
-      token = ((request.query as any)?.token || (request.query as any)?.bearer) as string;
+    } else if (request.headers.accept?.includes('text/event-stream')) {
+      // Query token strictly permitted for Server-Sent Events (SSE) connections
+      const qToken = (request.query as any)?.token || (request.query as any)?.bearer;
+      if (typeof qToken === 'string') {
+        token = qToken;
+      }
     }
 
     if (!token) {
@@ -45,6 +49,16 @@ export async function authenticate(request: FastifyRequest, reply: FastifyReply)
     }
 
     const decoded = request.server.jwt.verify<AuthUser>(token);
+
+    // Validate that session has not been revoked
+    const session = await prisma.deviceSession.findUnique({
+      where: { sessionToken: token },
+    });
+
+    if (!session || session.expiresAt < new Date()) {
+      return reply.status(401).send({ error: 'Session has been revoked or expired' });
+    }
+
     const user = await prisma.user.findUnique({
       where: { id: decoded.id },
       select: { id: true, mobile: true, role: true, name: true },
@@ -69,13 +83,25 @@ export async function optionalAuthenticate(request: FastifyRequest) {
       token = authHeader.substring(7);
     } else if (request.cookies && request.cookies.token) {
       token = request.cookies.token;
-    } else if ((request.query as any)?.token || (request.query as any)?.bearer) {
-      token = ((request.query as any)?.token || (request.query as any)?.bearer) as string;
+    } else if (request.headers.accept?.includes('text/event-stream')) {
+      const qToken = (request.query as any)?.token || (request.query as any)?.bearer;
+      if (typeof qToken === 'string') {
+        token = qToken;
+      }
     }
 
     if (!token) return;
 
     const decoded = request.server.jwt.verify<AuthUser>(token);
+
+    const session = await prisma.deviceSession.findUnique({
+      where: { sessionToken: token },
+    });
+
+    if (!session || session.expiresAt < new Date()) {
+      return;
+    }
+
     const user = await prisma.user.findUnique({
       where: { id: decoded.id },
       select: { id: true, mobile: true, role: true, name: true },

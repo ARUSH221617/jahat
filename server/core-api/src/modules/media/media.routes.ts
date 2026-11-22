@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 import { FastifyInstance, FastifyPluginAsync } from 'fastify';
 import { prisma } from '../../database/index.js';
 import { isAdminRole, userHasCourseAccess } from '../../lib/course-access.js';
-import { authenticate, optionalAuthenticate, requirePermission, requireRoles } from '../../middleware/auth.js';
+import { authenticate, optionalAuthenticate, requirePermission, requireRoles, hasPermission } from '../../middleware/auth.js';
 
 export const mediaRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) => {
   // Generate upload signature / metadata
@@ -37,6 +37,13 @@ export const mediaRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) 
         lessonId?: string;
       };
 
+      if (lessonId && request.authUser!.role !== 'ADMIN') {
+        const canAttach = await hasPermission(request.authUser!.role, 'courses.access');
+        if (!canAttach) {
+          return reply.status(403).send({ error: 'FORBIDDEN', message: 'شما دسترسی اتصال مدیا به درس را ندارید' });
+        }
+      }
+
       const { resolveUserScopedMediaKey } = await import('./media.service.js');
       const s3Bucket = process.env.S3_BUCKET || 'jahat-media';
       const rawKey = resolveUserScopedMediaKey(request.authUser!.id, request.authUser!.role, filename);
@@ -55,7 +62,7 @@ export const mediaRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) 
       const cleanName = path.basename(filename);
       const ext = path.extname(cleanName).toLowerCase();
       const isAudio = ['.m4a', '.mp3', '.wav', '.aac', '.ogg'].includes(ext);
-      const isImage = ['.jpg', '.jpeg', '.png', '.webp', '.gif', '.svg'].includes(ext);
+      const isImage = ['.jpg', '.jpeg', '.png', '.webp', '.gif'].includes(ext);
       const routePrefix = isAudio ? '/api/v1/audio' : isImage ? '/api/v1/images' : '/api/v1/media';
       const fileUrl = `${routePrefix}/${mediaAsset.id}_${cleanName}`;
 
@@ -122,7 +129,7 @@ export const mediaRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) 
     const safeBaseName = path.basename(mediaAsset.originalFilename) || `${cleanId}.bin`;
     const ext = path.extname(safeBaseName).toLowerCase();
     const isAudio = ['.m4a', '.mp3', '.wav', '.aac', '.ogg'].includes(ext);
-    const isImage = ['.jpg', '.jpeg', '.png', '.webp', '.gif', '.svg'].includes(ext);
+    const isImage = ['.jpg', '.jpeg', '.png', '.webp', '.gif'].includes(ext);
     const subfolder = isAudio ? 'audio' : isImage ? 'avatars' : 'uploads';
     const routePrefix = isAudio ? '/api/v1/audio' : isImage ? '/api/v1/images' : '/api/v1/media';
 

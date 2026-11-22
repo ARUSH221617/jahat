@@ -1,7 +1,7 @@
 import { FastifyInstance, FastifyPluginAsync } from 'fastify';
 import { Achievement } from '@prisma/client';
 import { prisma } from '../../database/index.js';
-import { authenticate } from '../../middleware/auth.js';
+import { authenticate, requireRoles } from '../../middleware/auth.js';
 import {
   evaluateAndUnlockForUser,
   grantAchievementToUser,
@@ -236,7 +236,7 @@ export const gamificationRoutes: FastifyPluginAsync = async (fastify: FastifyIns
   fastify.post(
     '/achievements/grant',
     {
-      preHandler: [authenticate],
+      preHandler: [authenticate, requireRoles('ADMIN')],
       schema: {
         tags: ['Gamification'],
         summary: 'Grant an achievement to a user manually',

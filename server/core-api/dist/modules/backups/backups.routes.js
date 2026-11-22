@@ -1,6 +1,6 @@
 import { BackupsService } from './backups.service.js';
 import { TelemetryResponseSchema, TablesResponseSchema, CustomCheckBodySchema, CustomCheckResponseSchema, DrDrillBodySchema, DrDrillResponseSchema, } from './backups.dto.js';
-import { authenticate, requireAnyPermission, optionalAuthenticate } from '../../middleware/auth.js';
+import { authenticate, requireAnyPermission } from '../../middleware/auth.js';
 export const backupsRoutes = async (fastify) => {
     const backupsService = BackupsService.getInstance();
     /**
@@ -93,7 +93,7 @@ export const backupsRoutes = async (fastify) => {
      * SSE stream for live backup or drill execution progress.
      */
     fastify.get('/stream/:jobId', {
-        preHandler: [optionalAuthenticate],
+        preHandler: [authenticate, requireAnyPermission('backups.view', 'settings.access')],
         schema: {
             tags: ['Backups'],
             summary: 'Server-Sent Events (SSE) progress stream for backup or drill job',

@@ -36,8 +36,37 @@ export async function buildApp() {
     logger: process.env.NODE_ENV !== 'test',
   });
 
+  const allowedOrigins = (process.env.CORS_ALLOWED_ORIGINS || '')
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean);
+
   await fastify.register(cors, {
-    origin: true,
+    origin: (origin, cb) => {
+      // Allow requests with no origin (mobile app, curl, server-to-server)
+      if (!origin) {
+        cb(null, true);
+        return;
+      }
+
+      if (allowedOrigins.includes(origin)) {
+        cb(null, true);
+        return;
+      }
+
+      // In non-production, permit localhost and loopback origins
+      if (process.env.NODE_ENV !== 'production') {
+        if (
+          /^https?:\/\/localhost(:\d+)?$/.test(origin) ||
+          /^https?:\/\/127\.0\.0\.1(:\d+)?$/.test(origin)
+        ) {
+          cb(null, true);
+          return;
+        }
+      }
+
+      cb(new Error('CORS origin not allowed'), false);
+    },
     credentials: true,
   });
 
@@ -258,6 +287,11 @@ export async function buildApp() {
         const fileSize = stat.size;
         const contentType = mimeMap[ext] || 'application/octet-stream';
         reply.header('Accept-Ranges', 'bytes');
+        reply.header('X-Content-Type-Options', 'nosniff');
+
+        if (ext === '.svg') {
+          reply.header('Content-Security-Policy', "default-src 'none'; sandbox");
+        }
 
         const range = request.headers.range;
         if (range && typeof range === 'string' && range.startsWith('bytes=')) {
@@ -265,7 +299,7 @@ export async function buildApp() {
           const start = parseInt(parts[0], 10);
           const end = parts[1] ? parseInt(parts[1], 10) : fileSize - 1;
 
-          if (isNaN(start) || start >= fileSize || end >= fileSize || start > end) {
+          if (isNaN(start) || isNaN(end) || start < 0 || end < 0 || start >= fileSize || end >= fileSize || start > end) {
             reply.status(416).header('Content-Range', `bytes */${fileSize}`);
             return reply.send('');
           }

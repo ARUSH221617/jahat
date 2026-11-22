@@ -1,5 +1,5 @@
 import { prisma } from '../../database/index.js';
-import { authenticate } from '../../middleware/auth.js';
+import { authenticate, requireRoles } from '../../middleware/auth.js';
 import { evaluateAndUnlockForUser, grantAchievementToUser, } from './achievement.service.js';
 function buildAchievementCatalog(achievements, unlockedAtByAchievementId) {
     return achievements.map((achievement) => {
@@ -163,7 +163,7 @@ export const gamificationRoutes = async (fastify) => {
     });
     // Manually grant an achievement to a user (admin / support tooling)
     fastify.post('/achievements/grant', {
-        preHandler: [authenticate],
+        preHandler: [authenticate, requireRoles('ADMIN')],
         schema: {
             tags: ['Gamification'],
             summary: 'Grant an achievement to a user manually',
