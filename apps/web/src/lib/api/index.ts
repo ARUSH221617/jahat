@@ -22,6 +22,12 @@ export async function coreApiFetch<T = any>(
     requestHeaders.set("Content-Type", "application/json");
   }
 
+  // Forward internal service key for server-to-server calls
+  const serviceKey = process.env.INTERNAL_SERVICE_KEY;
+  if (serviceKey && !requestHeaders.has("X-Internal-Service-Key")) {
+    requestHeaders.set("X-Internal-Service-Key", serviceKey);
+  }
+
   // Token forwarding for SSR Server Components / Actions
   if (token) {
     requestHeaders.set("Authorization", `Bearer ${token}`);
@@ -33,11 +39,25 @@ export async function coreApiFetch<T = any>(
 
       if (cookieToken) {
         requestHeaders.set("Authorization", `Bearer ${cookieToken}`);
-      } else {
-        // 2. Check NextAuth session
-        const session = await auth();
-        if (session?.user && (session as any).token) {
+      }
+
+      // 2. Extract and forward NextAuth session user metadata if available
+      const session = await auth();
+      if (session?.user) {
+        if (!cookieToken && (session as any).token) {
           requestHeaders.set("Authorization", `Bearer ${(session as any).token}`);
+        }
+        if (session.user.id) {
+          requestHeaders.set("x-user-id", session.user.id);
+        }
+        if (session.user.role) {
+          requestHeaders.set("x-user-role", session.user.role);
+        }
+        if (session.user.name) {
+          requestHeaders.set("x-user-name", encodeURIComponent(session.user.name));
+        }
+        if ((session.user as any).mobile) {
+          requestHeaders.set("x-user-mobile", (session.user as any).mobile);
         }
       }
 

@@ -45,6 +45,7 @@ export interface BackupTelemetry {
     standbyReplica: boolean;
     offsiteS3: boolean;
     immutableWorm: boolean;
+    zeroErrorsDrill?: boolean;
   };
   storageBreakdown: {
     relationalDbBytes: number;
@@ -155,6 +156,7 @@ export const TelemetryResponseSchema = Type.Object({
     standbyReplica: Type.Boolean(),
     offsiteS3: Type.Boolean(),
     immutableWorm: Type.Boolean(),
+    zeroErrorsDrill: Type.Optional(Type.Boolean()),
   }),
   storageBreakdown: Type.Object({
     relationalDbBytes: Type.Number(),
@@ -338,4 +340,27 @@ export const RestoreResponseSchema = Type.Object({
 });
 
 export type RestoreResponseType = Static<typeof RestoreResponseSchema>;
+
+export const AcademicMarkerSchema = Type.Object({
+  id: Type.String(),
+  titleFa: Type.String(),
+  type: Type.Union([
+    Type.Literal('EXAM'),
+    Type.Literal('VIDEO_ENCODE'),
+    Type.Literal('MIGRATION'),
+    Type.Literal('BACKUP'),
+  ]),
+  offsetHours: Type.Number(),
+  lsn: Type.String(),
+});
+
+export type AcademicMarkerType = Static<typeof AcademicMarkerSchema>;
+
+export const MilestonesResponseSchema = Type.Object({
+  markers: Type.Array(AcademicMarkerSchema),
+  currentLsn: Type.String(),
+});
+
+export type MilestonesResponseType = Static<typeof MilestonesResponseSchema>;
+
 

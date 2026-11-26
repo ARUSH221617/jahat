@@ -41,6 +41,7 @@ export interface BackupTelemetry {
         standbyReplica: boolean;
         offsiteS3: boolean;
         immutableWorm: boolean;
+        zeroErrorsDrill?: boolean;
     };
     storageBreakdown: {
         relationalDbBytes: number;
@@ -133,6 +134,7 @@ export declare const TelemetryResponseSchema: import("@sinclair/typebox").TObjec
         standbyReplica: import("@sinclair/typebox").TBoolean;
         offsiteS3: import("@sinclair/typebox").TBoolean;
         immutableWorm: import("@sinclair/typebox").TBoolean;
+        zeroErrorsDrill: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TBoolean>;
     }>;
     storageBreakdown: import("@sinclair/typebox").TObject<{
         relationalDbBytes: import("@sinclair/typebox").TNumber;
@@ -335,3 +337,22 @@ export declare const RestoreResponseSchema: import("@sinclair/typebox").TObject<
     environment: import("@sinclair/typebox").TString;
 }>;
 export type RestoreResponseType = Static<typeof RestoreResponseSchema>;
+export declare const AcademicMarkerSchema: import("@sinclair/typebox").TObject<{
+    id: import("@sinclair/typebox").TString;
+    titleFa: import("@sinclair/typebox").TString;
+    type: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TLiteral<"EXAM">, import("@sinclair/typebox").TLiteral<"VIDEO_ENCODE">, import("@sinclair/typebox").TLiteral<"MIGRATION">, import("@sinclair/typebox").TLiteral<"BACKUP">]>;
+    offsetHours: import("@sinclair/typebox").TNumber;
+    lsn: import("@sinclair/typebox").TString;
+}>;
+export type AcademicMarkerType = Static<typeof AcademicMarkerSchema>;
+export declare const MilestonesResponseSchema: import("@sinclair/typebox").TObject<{
+    markers: import("@sinclair/typebox").TArray<import("@sinclair/typebox").TObject<{
+        id: import("@sinclair/typebox").TString;
+        titleFa: import("@sinclair/typebox").TString;
+        type: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TLiteral<"EXAM">, import("@sinclair/typebox").TLiteral<"VIDEO_ENCODE">, import("@sinclair/typebox").TLiteral<"MIGRATION">, import("@sinclair/typebox").TLiteral<"BACKUP">]>;
+        offsetHours: import("@sinclair/typebox").TNumber;
+        lsn: import("@sinclair/typebox").TString;
+    }>>;
+    currentLsn: import("@sinclair/typebox").TString;
+}>;
+export type MilestonesResponseType = Static<typeof MilestonesResponseSchema>;

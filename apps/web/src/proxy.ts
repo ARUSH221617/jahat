@@ -317,7 +317,6 @@ function isRouteAllowed(
     if (pathname.includes("/custom-check") || method === "POST") {
       return (
         hasPerm("backups.create") ||
-        hasPerm("backups.view") ||
         hasPerm("settings.access")
       );
     }

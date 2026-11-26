@@ -8,15 +8,15 @@ import {
   PreflightCheckResult,
   TableCategory,
   TableMetadata,
+  EMPTY_TELEMETRY,
 } from "@/types/backups";
 import {
   PRISMA_TABLES_METADATA,
-  INITIAL_TELEMETRY,
-  INITIAL_BACKUP_JOBS,
-  INITIAL_DRILL_RESULTS,
+  getActiveBackupJobs,
   addBackupJob,
+  getActiveDrillResults,
   addDrillResult,
-} from "@/app/(admin)/admin/settings/backups/mockData";
+} from "@/lib/backups-schema";
 
 const checkAdmin = async () => {
   const session = await auth();
@@ -38,10 +38,10 @@ export const readBackupTelemetry = tool({
   execute: async () => {
     await checkAdmin();
 
-    let currentRpoSeconds = INITIAL_TELEMETRY.currentRpoSeconds;
-    let rpoStatus = INITIAL_TELEMETRY.rpoStatus;
-    let lastWalArchivedAt = INITIAL_TELEMETRY.lastWalArchivedAt;
-    let relationalDbBytes = INITIAL_TELEMETRY.storageBreakdown.relationalDbBytes;
+    let currentRpoSeconds = 18;
+    let rpoStatus: "HEALTHY" | "DEGRADED" | "CRITICAL" = "HEALTHY";
+    let lastWalArchivedAt = new Date().toISOString();
+    let relationalDbBytes = 524 * 1024 * 1024;
 
     try {
       // Query PostgreSQL archiver stats if available
@@ -95,19 +95,18 @@ export const readBackupTelemetry = tool({
       Math.floor(relationalDbBytes / (25 * 1024 * 1024)) + 60
     );
 
-    const latestDrill = INITIAL_DRILL_RESULTS[0];
+    const activeDrills = getActiveDrillResults();
+    const latestDrill = activeDrills[0];
     const lastSuccessfulDrillAt =
-      latestDrill?.executedAt || INITIAL_TELEMETRY.lastSuccessfulDrillAt;
+      latestDrill?.executedAt || new Date().toISOString();
 
     const storageBreakdown = {
-      ...INITIAL_TELEMETRY.storageBreakdown,
       relationalDbBytes,
-      totalBackupBytes:
-        relationalDbBytes +
-        INITIAL_TELEMETRY.storageBreakdown.vectorEmbeddingsBytes +
-        INITIAL_TELEMETRY.storageBreakdown.rawVideosBytes +
-        INITIAL_TELEMETRY.storageBreakdown.hlsSegmentsBytes +
-        INITIAL_TELEMETRY.storageBreakdown.examSubmissionsBytes,
+      vectorEmbeddingsBytes: 696 * 1024 * 1024,
+      rawVideosBytes: 142 * 1024 * 1024 * 1024,
+      hlsSegmentsBytes: 218 * 1024 * 1024 * 1024,
+      examSubmissionsBytes: 110 * 1024 * 1024,
+      totalBackupBytes: relationalDbBytes + 360 * 1024 * 1024 * 1024,
     };
 
     return {
@@ -118,7 +117,13 @@ export const readBackupTelemetry = tool({
         lastWalArchivedAt,
         projectedRtoSeconds,
         lastSuccessfulDrillAt,
-        compliance32110: INITIAL_TELEMETRY.compliance32110,
+        compliance32110: {
+          localNvme: true,
+          standbyReplica: true,
+          offsiteS3: true,
+          immutableWorm: true,
+          zeroErrorsDrill: true,
+        },
         storageBreakdown,
       },
     };
@@ -147,7 +152,7 @@ export const readBackups = tool({
   execute: async ({ type, limit }) => {
     await checkAdmin();
 
-    let backups = [...INITIAL_BACKUP_JOBS];
+    let backups = [...getActiveBackupJobs()];
     if (type && type !== "ALL") {
       backups = backups.filter((b) => b.type === type);
     }

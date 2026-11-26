@@ -2,8 +2,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { hasPermission } from "@/lib/permissions";
 import { coreApiFetch } from "@/lib/api";
-import { INITIAL_TELEMETRY } from "@/app/(admin)/admin/settings/backups/mockData";
-import { BackupTelemetry } from "@/types/backups";
+import { BackupTelemetry, EMPTY_TELEMETRY } from "@/types/backups";
 
 export async function GET() {
   try {
@@ -22,12 +21,9 @@ export async function GET() {
       const telemetry = await coreApiFetch<BackupTelemetry>("/api/v1/admin/backups/telemetry");
       return NextResponse.json(telemetry);
     } catch (coreApiError: any) {
-      console.warn("Core API telemetry unreachable, falling back to simulated:", coreApiError.message);
-      const liveRpo = Math.max(12, Math.floor(25 + Math.sin(Date.now() / 10000) * 10));
+      console.warn("Core API telemetry unreachable, falling back to empty baseline:", coreApiError.message);
       return NextResponse.json({
-        ...INITIAL_TELEMETRY,
-        currentRpoSeconds: liveRpo,
-        lastWalArchivedAt: new Date(Date.now() - liveRpo * 1000).toISOString(),
+        ...EMPTY_TELEMETRY,
         isFallback: true,
       });
     }

@@ -5,7 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { ArrowRight, Home, Sun, Moon } from "lucide-react";
 import { usePathname } from "next/navigation";
-import { useTheme } from "next-themes";
+import { useBlogTheme } from "@/components/blog/blog-theme-provider";
 
 /**
  * BlogHeader — minimal, reading-focused header for the blog section.
@@ -16,7 +16,7 @@ import { useTheme } from "next-themes";
 export default function BlogHeader() {
   const pathname = usePathname();
   const isPostPage = pathname !== "/blog";
-  const { resolvedTheme, setTheme } = useTheme();
+  const { resolvedTheme, setTheme } = useBlogTheme();
   const [mounted, setMounted] = useState(false);
 
   const [progress, setProgress] = useState(0);

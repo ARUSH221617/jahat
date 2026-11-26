@@ -3,6 +3,15 @@ import { hasPermission } from '../lib/permissions.js';
 export { hasPermission };
 export async function authenticate(request, reply) {
     try {
+        const internalKey = request.headers['x-internal-service-key'];
+        const configuredServiceKey = process.env.INTERNAL_SERVICE_KEY;
+        const isInternalService = Boolean(internalKey && configuredServiceKey && internalKey === configuredServiceKey);
+        if (isInternalService) {
+            request.internalService = {
+                name: 'master-internal-service',
+                scopes: ['*'],
+            };
+        }
         const authHeader = request.headers.authorization;
         let token;
         if (authHeader && authHeader.startsWith('Bearer ')) {
@@ -18,25 +27,60 @@ export async function authenticate(request, reply) {
                 token = qToken;
             }
         }
-        if (!token) {
-            return reply.status(401).send({ error: 'Authentication token required' });
+        // 1. If a user token is provided, always verify the token and authenticate the specific user
+        if (token) {
+            const decoded = request.server.jwt.verify(token);
+            // Validate that session has not been revoked
+            const session = await prisma.deviceSession.findUnique({
+                where: { sessionToken: token },
+            });
+            if (!session || session.expiresAt < new Date()) {
+                return reply.status(401).send({ error: 'Session has been revoked or expired' });
+            }
+            const user = await prisma.user.findUnique({
+                where: { id: decoded.id },
+                select: { id: true, mobile: true, role: true, name: true },
+            });
+            if (!user) {
+                return reply.status(401).send({ error: 'User not found or inactive' });
+            }
+            request.authUser = user;
+            return;
         }
-        const decoded = request.server.jwt.verify(token);
-        // Validate that session has not been revoked
-        const session = await prisma.deviceSession.findUnique({
-            where: { sessionToken: token },
-        });
-        if (!session || session.expiresAt < new Date()) {
-            return reply.status(401).send({ error: 'Session has been revoked or expired' });
+        // 2. If no user token, but authenticated via valid internal service key
+        if (isInternalService) {
+            const forwardedUserId = request.headers['x-user-id'];
+            const forwardedRole = request.headers['x-user-role'];
+            const forwardedMobile = request.headers['x-user-mobile'] || '09000000000';
+            const forwardedName = request.headers['x-user-name'];
+            let decodedName = undefined;
+            if (forwardedName) {
+                try {
+                    decodedName = decodeURIComponent(forwardedName);
+                }
+                catch {
+                    decodedName = forwardedName;
+                }
+            }
+            if (forwardedUserId) {
+                const existingUser = await prisma.user.findUnique({
+                    where: { id: forwardedUserId },
+                    select: { id: true, mobile: true, role: true, name: true },
+                });
+                if (existingUser) {
+                    request.authUser = existingUser;
+                    return;
+                }
+            }
+            request.authUser = {
+                id: forwardedUserId || 'internal-service',
+                mobile: forwardedMobile,
+                role: forwardedRole || 'ADMIN',
+                name: decodedName || 'Internal System Service',
+            };
+            return;
         }
-        const user = await prisma.user.findUnique({
-            where: { id: decoded.id },
-            select: { id: true, mobile: true, role: true, name: true },
-        });
-        if (!user) {
-            return reply.status(401).send({ error: 'User not found or inactive' });
-        }
-        request.authUser = user;
+        return reply.status(401).send({ error: 'Authentication token required' });
     }
     catch (err) {
         return reply.status(401).send({ error: 'Invalid or expired authentication token' });
@@ -44,6 +88,15 @@ export async function authenticate(request, reply) {
 }
 export async function optionalAuthenticate(request) {
     try {
+        const internalKey = request.headers['x-internal-service-key'];
+        const configuredServiceKey = process.env.INTERNAL_SERVICE_KEY;
+        const isInternalService = Boolean(internalKey && configuredServiceKey && internalKey === configuredServiceKey);
+        if (isInternalService) {
+            request.internalService = {
+                name: 'master-internal-service',
+                scopes: ['*'],
+            };
+        }
         const authHeader = request.headers.authorization;
         let token;
         if (authHeader && authHeader.startsWith('Bearer ')) {
@@ -58,21 +111,56 @@ export async function optionalAuthenticate(request) {
                 token = qToken;
             }
         }
-        if (!token)
-            return;
-        const decoded = request.server.jwt.verify(token);
-        const session = await prisma.deviceSession.findUnique({
-            where: { sessionToken: token },
-        });
-        if (!session || session.expiresAt < new Date()) {
+        // 1. If user token provided, verify it
+        if (token) {
+            const decoded = request.server.jwt.verify(token);
+            const session = await prisma.deviceSession.findUnique({
+                where: { sessionToken: token },
+            });
+            if (!session || session.expiresAt < new Date()) {
+                return;
+            }
+            const user = await prisma.user.findUnique({
+                where: { id: decoded.id },
+                select: { id: true, mobile: true, role: true, name: true },
+            });
+            if (user) {
+                request.authUser = user;
+            }
             return;
         }
-        const user = await prisma.user.findUnique({
-            where: { id: decoded.id },
-            select: { id: true, mobile: true, role: true, name: true },
-        });
-        if (user) {
-            request.authUser = user;
+        // 2. If no user token, but authenticated via valid internal service key
+        if (isInternalService) {
+            const forwardedUserId = request.headers['x-user-id'];
+            const forwardedRole = request.headers['x-user-role'];
+            const forwardedMobile = request.headers['x-user-mobile'] || '09000000000';
+            const forwardedName = request.headers['x-user-name'];
+            let decodedName = undefined;
+            if (forwardedName) {
+                try {
+                    decodedName = decodeURIComponent(forwardedName);
+                }
+                catch {
+                    decodedName = forwardedName;
+                }
+            }
+            if (forwardedUserId) {
+                const existingUser = await prisma.user.findUnique({
+                    where: { id: forwardedUserId },
+                    select: { id: true, mobile: true, role: true, name: true },
+                });
+                if (existingUser) {
+                    request.authUser = existingUser;
+                    return;
+                }
+            }
+            request.authUser = {
+                id: forwardedUserId || 'internal-service',
+                mobile: forwardedMobile,
+                role: forwardedRole || 'ADMIN',
+                name: decodedName || 'Internal System Service',
+            };
+            return;
         }
     }
     catch { }

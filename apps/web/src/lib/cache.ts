@@ -110,8 +110,8 @@ class CacheManager {
         });
 
         // Store in L2 Redis asynchronously
-        if ((options.useRedis ?? true) && redis && redis.isOpen) {
-          redis.setEx(`cache:${key}`, ttlSeconds, JSON.stringify(data)).catch(() => {});
+        if (options.useRedis ?? true) {
+          this.writeToRedis(key, ttlSeconds, data);
         }
 
         return data;
@@ -149,9 +149,9 @@ class CacheManager {
           tags,
         });
 
-        if (useRedis && redis && redis.isOpen) {
+        if (useRedis) {
           const ttlSec = Math.floor(ttlMs / 1000);
-          redis.setEx(`cache:${key}`, ttlSec, JSON.stringify(data)).catch(() => {});
+          this.writeToRedis(key, ttlSec, data);
         }
       } catch (err) {
         console.warn(`[CacheManager] Background revalidation failed for ${key}:`, err);
@@ -162,6 +162,22 @@ class CacheManager {
     })();
 
     this.inFlight.set(key, promise);
+  }
+
+  /**
+   * Serialize and write cache data to L2 Redis asynchronously without throwing.
+   */
+  private writeToRedis(key: string, ttlSeconds: number, data: unknown) {
+    if (!redis || !redis.isOpen || ttlSeconds <= 0) return;
+
+    try {
+      const serialized = JSON.stringify(data, (_k, v) =>
+        typeof v === "bigint" ? v.toString() : v
+      );
+      redis.setEx(`cache:${key}`, ttlSeconds, serialized).catch(() => {});
+    } catch {
+      // Ignore serialization errors for L2 cache so L1 and the caller are unaffected
+    }
   }
 
   /**

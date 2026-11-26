@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import {
   Clock,
   History,
@@ -12,59 +12,57 @@ import {
   Play,
   RotateCcw,
   Sparkles,
+  Archive,
 } from "lucide-react";
+import { AcademicMarker, MilestonesResponse } from "@/types/backups";
 
 interface TimeTravelSliderProps {
   onInitiateRestore: (targetTimestamp: string, lsn: string) => void;
+  initialMarkers?: AcademicMarker[];
+  initialLsn?: string;
 }
 
-interface AcademicMarker {
-  id: string;
-  titleFa: string;
-  type: "EXAM" | "VIDEO_ENCODE" | "MIGRATION";
-  offsetHours: number; // hours ago
-  lsn: string;
-}
+export function TimeTravelSlider({
+  onInitiateRestore,
+  initialMarkers = [],
+  initialLsn = "0/195F9E00",
+}: TimeTravelSliderProps) {
+  // State for dynamic milestones and LSN
+  const [markers, setMarkers] = useState<AcademicMarker[]>(initialMarkers);
+  const [currentLsn, setCurrentLsn] = useState<string>(initialLsn);
+  const [isLoadingMarkers, setIsLoadingMarkers] = useState(
+    !initialMarkers || initialMarkers.length === 0
+  );
 
-const ACADEMIC_MARKERS: AcademicMarker[] = [
-  {
-    id: "m1",
-    titleFa: "پایان آزمون جامع زیست‌شناسی (۴,۲۰۰ کارنامه ثبت شد)",
-    type: "EXAM",
-    offsetHours: 4,
-    lsn: "0/195F9E00",
-  },
-  {
-    id: "m2",
-    titleFa: "تکمیل انکود HLS ویدیوهای فصل ۳ ریاضی فیزیک (۲۴ درس)",
-    type: "VIDEO_ENCODE",
-    offsetHours: 18,
-    lsn: "0/19225F80",
-  },
-  {
-    id: "m3",
-    titleFa: "آزمون مرحله‌ای شیمی کنکور (آغاز ارسال پاسخ‌برگ‌ها)",
-    type: "EXAM",
-    offsetHours: 42,
-    lsn: "0/18E3AC10",
-  },
-  {
-    id: "m4",
-    titleFa: "اعمال مایگریشن پایگاه داده Prisma: Schema v2.4 (شاخص pgvector HNSW)",
-    type: "MIGRATION",
-    offsetHours: 96,
-    lsn: "0/18A3BC40",
-  },
-  {
-    id: "m5",
-    titleFa: "ثبت‌نام گروهی المپیاد کامپیوتر (تراکنش‌های بالا)",
-    type: "EXAM",
-    offsetHours: 180,
-    lsn: "0/17F01A90",
-  },
-];
+  // Fetch milestones dynamically if not provided
+  useEffect(() => {
+    if (markers.length > 0) return;
 
-export function TimeTravelSlider({ onInitiateRestore }: TimeTravelSliderProps) {
+    let isMounted = true;
+    setIsLoadingMarkers(true);
+    fetch("/api/admin/backups/milestones")
+      .then((res) => {
+        if (!res.ok) throw new Error("Failed to load milestones");
+        return res.json();
+      })
+      .then((data: MilestonesResponse) => {
+        if (isMounted && data?.markers) {
+          setMarkers(data.markers);
+          if (data.currentLsn) setCurrentLsn(data.currentLsn);
+        }
+      })
+      .catch((err) => {
+        console.warn("Could not load backup milestones from API:", err);
+      })
+      .finally(() => {
+        if (isMounted) setIsLoadingMarkers(false);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [markers.length]);
+
   // Slider range: 0 to 336 hours (14 days * 24 hours), in seconds (336 * 3600)
   const maxSeconds = 14 * 24 * 3600; // 14 days
   const [offsetSeconds, setOffsetSeconds] = useState(3600 * 2); // default 2 hours ago
@@ -75,10 +73,19 @@ export function TimeTravelSlider({ onInitiateRestore }: TimeTravelSliderProps) {
 
   // Derived LSN
   const targetLsn = useMemo(() => {
-    // Generate approximate plausible LSN for display
-    const hex = Math.floor(0x195f9e00 - offsetSeconds * 12).toString(16).toUpperCase();
+    // If offset is near a marker, use that marker's exact LSN
+    const match = markers.find(
+      (m) => Math.abs(offsetSeconds - m.offsetHours * 3600) < 600
+    );
+    if (match?.lsn) return match.lsn;
+
+    // Otherwise calculate relative plausible LSN from current live head
+    const baseLsnNum = parseInt(currentLsn.replace(/^0\//, ""), 16) || 0x195f9e00;
+    const hex = Math.max(0, Math.floor(baseLsnNum - offsetSeconds * 12))
+      .toString(16)
+      .toUpperCase();
     return `0/${hex.padStart(8, "0")}`;
-  }, [offsetSeconds]);
+  }, [currentLsn, offsetSeconds, markers]);
 
   const targetDateFa = useMemo(() => {
     return targetDate.toLocaleDateString("fa-IR", {
@@ -194,52 +201,69 @@ export function TimeTravelSlider({ onInitiateRestore }: TimeTravelSliderProps) {
           <span className="text-[11px] text-muted-foreground">جهش سریع به ثانیه قبل از رخداد</span>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-          {ACADEMIC_MARKERS.map((marker) => {
-            const isSelected = Math.abs(offsetSeconds - marker.offsetHours * 3600) < 1800;
-            return (
-              <div
-                key={marker.id}
-                onClick={() => setOffsetSeconds(marker.offsetHours * 3600)}
-                className={`p-3.5 rounded-[20px] border cursor-pointer transition space-y-1.5 select-none ${
-                  isSelected
-                    ? "bg-[#0381fe]/10 border-[#0381fe] shadow-xs"
-                    : "bg-card border-border/70 hover:border-border hover:bg-muted/40"
-                }`}
-              >
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    {marker.type === "EXAM" && (
-                      <span className="p-1 rounded-[10px] bg-[#7122fa]/10 text-[#7122fa]">
-                        <GraduationCap className="w-3.5 h-3.5" />
+        {isLoadingMarkers ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 animate-pulse">
+            {[1, 2, 3].map((i) => (
+              <div key={i} className="h-20 rounded-[20px] bg-muted/60 border border-border/60" />
+            ))}
+          </div>
+        ) : markers.length === 0 ? (
+          <div className="p-6 rounded-[20px] bg-muted/30 border border-border/60 text-center text-xs text-muted-foreground">
+            هیچ نقطه عطف یا آزمون شاخصی در بازه زمانی اخیر ثبت نشده است.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            {markers.map((marker) => {
+              const isSelected = Math.abs(offsetSeconds - marker.offsetHours * 3600) < 1800;
+              return (
+                <div
+                  key={marker.id}
+                  onClick={() => setOffsetSeconds(marker.offsetHours * 3600)}
+                  className={`p-3.5 rounded-[20px] border cursor-pointer transition space-y-1.5 select-none ${
+                    isSelected
+                      ? "bg-[#0381fe]/10 border-[#0381fe] shadow-xs"
+                      : "bg-card border-border/70 hover:border-border hover:bg-muted/40"
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      {marker.type === "EXAM" && (
+                        <span className="p-1 rounded-[10px] bg-[#7122fa]/10 text-[#7122fa]">
+                          <GraduationCap className="w-3.5 h-3.5" />
+                        </span>
+                      )}
+                      {marker.type === "VIDEO_ENCODE" && (
+                        <span className="p-1 rounded-[10px] bg-[#00c9a7]/10 text-[#00c9a7]">
+                          <Video className="w-3.5 h-3.5" />
+                        </span>
+                      )}
+                      {marker.type === "MIGRATION" && (
+                        <span className="p-1 rounded-[10px] bg-[#ffa100]/10 text-[#ffa100]">
+                          <FileCode2 className="w-3.5 h-3.5" />
+                        </span>
+                      )}
+                      {marker.type === "BACKUP" && (
+                        <span className="p-1 rounded-[10px] bg-[#0381fe]/10 text-[#0381fe]">
+                          <Archive className="w-3.5 h-3.5" />
+                        </span>
+                      )}
+                      <span className="text-xs font-bold text-foreground truncate max-w-[180px]">
+                        {marker.titleFa}
                       </span>
-                    )}
-                    {marker.type === "VIDEO_ENCODE" && (
-                      <span className="p-1 rounded-[10px] bg-[#00c9a7]/10 text-[#00c9a7]">
-                        <Video className="w-3.5 h-3.5" />
-                      </span>
-                    )}
-                    {marker.type === "MIGRATION" && (
-                      <span className="p-1 rounded-[10px] bg-[#ffa100]/10 text-[#ffa100]">
-                        <FileCode2 className="w-3.5 h-3.5" />
-                      </span>
-                    )}
-                    <span className="text-xs font-bold text-foreground truncate max-w-[180px]">
-                      {marker.titleFa}
+                    </div>
+                    <span className="text-[10px] text-muted-foreground font-mono">
+                      {marker.offsetHours}h قبل
                     </span>
                   </div>
-                  <span className="text-[10px] text-muted-foreground font-mono">
-                    {marker.offsetHours}h قبل
-                  </span>
+                  <div className="text-[10px] font-mono text-muted-foreground flex items-center justify-between">
+                    <span>LSN: {marker.lsn}</span>
+                    <span className="text-[#0381fe] font-bold">جهش به این زمان &larr;</span>
+                  </div>
                 </div>
-                <div className="text-[10px] font-mono text-muted-foreground flex items-center justify-between">
-                  <span>LSN: {marker.lsn}</span>
-                  <span className="text-[#0381fe] font-bold">جهش به این زمان &larr;</span>
-                </div>
-              </div>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
+        )}
       </div>
     </div>
   );

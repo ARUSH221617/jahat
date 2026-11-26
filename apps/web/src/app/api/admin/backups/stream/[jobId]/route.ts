@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { cookies } from "next/headers";
 import { auth } from "@/lib/auth";
 import { hasPermission } from "@/lib/permissions";
 
@@ -21,12 +22,18 @@ export async function GET(
       return new NextResponse("Unauthorized", { status: 401 });
     }
 
-    const token = (session as any)?.token;
+    const cookieStore = await cookies();
+    const token = cookieStore.get("token")?.value || (session as any)?.token;
     const targetUrl = `${CORE_API_URL.replace(/\/$/, "")}/api/v1/admin/backups/stream/${jobId}`;
+    const serviceKey = process.env.INTERNAL_SERVICE_KEY || "";
 
     const upstream = await fetch(targetUrl, {
+      signal: request.signal,
       headers: {
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(serviceKey ? { "X-Internal-Service-Key": serviceKey } : {}),
+        ...(session?.user?.id ? { "x-user-id": session.user.id } : {}),
+        ...(session?.user?.role ? { "x-user-role": session.user.role } : {}),
       },
     });
 

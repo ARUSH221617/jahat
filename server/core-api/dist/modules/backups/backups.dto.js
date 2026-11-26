@@ -27,6 +27,7 @@ export const TelemetryResponseSchema = Type.Object({
         standbyReplica: Type.Boolean(),
         offsiteS3: Type.Boolean(),
         immutableWorm: Type.Boolean(),
+        zeroErrorsDrill: Type.Optional(Type.Boolean()),
     }),
     storageBreakdown: Type.Object({
         relationalDbBytes: Type.Number(),
@@ -166,4 +167,20 @@ export const RestoreResponseSchema = Type.Object({
     targetTimestamp: Type.String(),
     targetLsn: Type.Optional(Type.String()),
     environment: Type.String(),
+});
+export const AcademicMarkerSchema = Type.Object({
+    id: Type.String(),
+    titleFa: Type.String(),
+    type: Type.Union([
+        Type.Literal('EXAM'),
+        Type.Literal('VIDEO_ENCODE'),
+        Type.Literal('MIGRATION'),
+        Type.Literal('BACKUP'),
+    ]),
+    offsetHours: Type.Number(),
+    lsn: Type.String(),
+});
+export const MilestonesResponseSchema = Type.Object({
+    markers: Type.Array(AcademicMarkerSchema),
+    currentLsn: Type.String(),
 });

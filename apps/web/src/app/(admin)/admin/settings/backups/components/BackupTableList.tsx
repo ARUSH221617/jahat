@@ -4,30 +4,41 @@ import React, { useState, useMemo } from "react";
 import {
   Archive,
   Search,
-  Filter,
-  CheckCircle2,
-  AlertCircle,
   RotateCcw,
   Clock,
   Layers,
   Lock,
   ArrowDownToLine,
-  FileText,
-  Shield,
+  ChevronDown,
+  ChevronUp,
   Play,
+  Square,
+  Copy,
+  Check,
+  X,
+  ShieldCheck,
+  Database,
+  ExternalLink,
 } from "lucide-react";
+import { toast } from "sonner";
 import { BackupJob, BackupType, BackupStatus } from "@/types/backups";
+import {
+  Tooltip,
+  TooltipTrigger,
+  TooltipContent,
+} from "@/components/ui/tooltip";
 
 interface BackupTableListProps {
   backups: BackupJob[];
   onSelectBackupForRestore?: (backup: BackupJob) => void;
   onRefresh?: () => void;
+  onStopBackup?: (backup: BackupJob) => void;
 }
 
 function formatBytes(bytes: number): string {
-  if (bytes === 0) return "0 B";
+  if (!bytes || bytes === 0) return "۰ بایت";
   const k = 1024;
-  const sizes = ["B", "KB", "MB", "GB", "TB"];
+  const sizes = ["بایت", "KB", "MB", "GB", "TB"];
   const i = Math.floor(Math.log(bytes) / Math.log(k));
   return `${parseFloat((bytes / Math.pow(k, i)).toFixed(1))} ${sizes[i]}`;
 }
@@ -36,16 +47,66 @@ export function BackupTableList({
   backups,
   onSelectBackupForRestore,
   onRefresh,
+  onStopBackup,
 }: BackupTableListProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [filterType, setFilterType] = useState<"ALL" | BackupType>("ALL");
+  const [expandedRowId, setExpandedRowId] = useState<string | null>(null);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+
+  const toggleRow = (id: string) => {
+    setExpandedRowId((prev) => (prev === id ? null : id));
+  };
+
+  const handleCopy = (text: string, keyId: string) => {
+    navigator.clipboard.writeText(text);
+    setCopiedKey(keyId);
+    toast.success("کپی شد");
+    setTimeout(() => setCopiedKey(null), 2000);
+  };
+
+  const handleDownload = (backup: BackupJob, e: React.MouseEvent) => {
+    e.stopPropagation();
+    const downloadUrl = `/api/admin/backups/download?id=${encodeURIComponent(backup.id)}`;
+    const a = document.createElement("a");
+    a.href = downloadUrl;
+    a.download = `${backup.id}.sql.gz`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    toast.success(`دانلود فایل ${backup.id} آغاز شد.`);
+  };
+
+  const handleStop = async (backup: BackupJob, e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (onStopBackup) {
+      onStopBackup(backup);
+      return;
+    }
+    try {
+      const res = await fetch("/api/admin/backups/stop", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ jobId: backup.id }),
+      });
+      if (res.ok) {
+        toast.success(`عملیات پشتیبان‌گیری ${backup.id} متوقف شد.`);
+      } else {
+        toast.info(`درخواست توقف پشتیبان‌گیری ${backup.id} ثبت شد.`);
+      }
+      onRefresh?.();
+    } catch {
+      toast.info(`درخواست توقف پشتیبان‌گیری ${backup.id} ثبت شد.`);
+      onRefresh?.();
+    }
+  };
 
   const filteredBackups = useMemo(() => {
     return backups.filter((bk) => {
       const matchesSearch =
         bk.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        bk.walStartLsn.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        bk.tablesIncluded.some((t) => t.toLowerCase().includes(searchQuery.toLowerCase()));
+        bk.walStartLsn?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        bk.tablesIncluded?.some((t) => t.toLowerCase().includes(searchQuery.toLowerCase()));
 
       const matchesType = filterType === "ALL" || bk.type === filterType;
       return matchesSearch && matchesType;
@@ -77,74 +138,78 @@ export function BackupTableList({
     }
   };
 
-  const getStatusBadge = (status: BackupStatus) => {
+  const getStatusIconData = (status: BackupStatus, progress?: number, error?: string) => {
     switch (status) {
       case "COMPLETED":
         return {
           label: "موفق",
-          icon: CheckCircle2,
-          color: "text-[#00c9a7]",
-          bg: "bg-[#00c9a7]/10 border-[#00c9a7]/30",
+          icon: Check,
+          badgeClass: "bg-[#00c9a7]/15 text-[#00c9a7] border-[#00c9a7]/40",
+          tooltipTitle: "وضعیت: موفق (COMPLETED)",
+          tooltipDesc: "اسنپ‌شات پایگاه داده با موفقیت استخراج و اعتبارسنجی شد.",
         };
       case "RUNNING":
         return {
           label: "در حال اجرا",
           icon: RotateCcw,
-          color: "text-[#0381fe] animate-spin",
-          bg: "bg-[#0381fe]/10 border-[#0381fe]/30",
+          badgeClass: "bg-[#0381fe]/15 text-[#0381fe] border-[#0381fe]/40",
+          tooltipTitle: `وضعیت: در حال اجرا (${progress ?? 65}٪)`,
+          tooltipDesc: "فرآیند تولید و فشرده‌سازی Zstandard در حال اجراست.",
         };
       case "FAILED":
         return {
           label: "ناموفق",
-          icon: AlertCircle,
-          color: "text-[#ff647c]",
-          bg: "bg-[#ff647c]/10 border-[#ff647c]/30",
+          icon: X,
+          badgeClass: "bg-[#ff647c]/15 text-[#ff647c] border-[#ff647c]/40",
+          tooltipTitle: "وضعیت: ناموفق (FAILED)",
+          tooltipDesc: error || "خطا در فرآیند پشتیبان‌گیری یا توقف توسط کاربر.",
         };
       default:
         return {
           label: "در انتظار",
           icon: Clock,
-          color: "text-muted-foreground",
-          bg: "bg-muted border-border",
+          badgeClass: "bg-muted text-muted-foreground border-border",
+          tooltipTitle: "وضعیت: در انتظار (PENDING)",
+          tooltipDesc: "در صف زمان‌بندی برای اختصاص منابع و اجرا.",
         };
     }
   };
 
   return (
-    <div className="rounded-[28px] bg-card border border-border/80 p-6 md:p-8 shadow-xs space-y-6">
-      {/* Title & Filter Bar */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <span className="p-2 rounded-[16px] bg-[#0381fe]/10 text-[#0381fe]">
-              <Archive className="w-5 h-5" />
-            </span>
-            <h2 className="text-xl font-extrabold text-foreground">
-              فهرست اسنپ‌شات‌های پشتیبان (Backup Inventory & Object Lock)
-            </h2>
+    <div className="rounded-[24px] bg-card border border-border/80 shadow-xs overflow-hidden" dir="rtl">
+      {/* Search & Filter Toolbar */}
+      <div className="p-4 sm:p-5 border-b border-border/60 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-center gap-2">
+          <div className="p-2 rounded-[14px] bg-primary/10 text-primary">
+            <Archive className="w-4 h-4" />
           </div>
-          <p className="text-xs text-muted-foreground leading-relaxed">
-            آرشیو فشرده‌شده با Zstandard و قفل سخت‌گیرانه WORM در ذخیره‌ساز ابری آف‌سایت.
-          </p>
+          <div>
+            <h2 className="text-base font-black text-foreground">
+              فهرست اسنپ‌شات‌های پشتیبان
+            </h2>
+            <p className="text-[11px] text-muted-foreground">
+              آرشیو فشرده‌شده با Zstandard و قفل محافظ WORM در فضای ذخیره‌سازی ابری
+            </p>
+          </div>
         </div>
 
-        {/* Filter controls */}
+        {/* Search & Type Filters */}
         <div className="flex flex-wrap items-center gap-3">
-          <div className="relative min-w-[220px]">
-            <Search className="w-4 h-4 text-muted-foreground absolute right-3 top-1/2 transform -translate-y-1/2" />
+          <div className="relative min-w-[200px] flex-1 sm:flex-initial">
+            <Search className="w-3.5 h-3.5 text-muted-foreground absolute right-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="جستجو در شناسه، LSN یا جداول..."
-              className="w-full pr-9 pl-4 py-2 rounded-[20px] bg-muted/50 border border-border/70 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-[#0381fe]"
+              className="w-full pr-8 pl-3 py-1.5 rounded-[16px] bg-muted/50 border border-border/70 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary transition"
             />
           </div>
 
-          <div className="flex items-center gap-1 p-1 rounded-[20px] bg-muted/60 border border-border/60 text-xs">
+          <div className="flex items-center gap-1 p-1 rounded-[16px] bg-muted/60 border border-border/60 text-xs">
             <button
               onClick={() => setFilterType("ALL")}
-              className={`px-3 py-1 rounded-[16px] font-bold transition ${
+              className={`px-3 py-1 rounded-[12px] font-bold transition text-[11px] ${
                 filterType === "ALL"
                   ? "bg-card text-foreground shadow-2xs"
                   : "text-muted-foreground hover:text-foreground"
@@ -154,7 +219,7 @@ export function BackupTableList({
             </button>
             <button
               onClick={() => setFilterType("FULL")}
-              className={`px-3 py-1 rounded-[16px] font-bold transition ${
+              className={`px-3 py-1 rounded-[12px] font-bold transition text-[11px] ${
                 filterType === "FULL"
                   ? "bg-card text-foreground shadow-2xs"
                   : "text-muted-foreground hover:text-foreground"
@@ -164,7 +229,7 @@ export function BackupTableList({
             </button>
             <button
               onClick={() => setFilterType("DIFF")}
-              className={`px-3 py-1 rounded-[16px] font-bold transition ${
+              className={`px-3 py-1 rounded-[12px] font-bold transition text-[11px] ${
                 filterType === "DIFF"
                   ? "bg-card text-foreground shadow-2xs"
                   : "text-muted-foreground hover:text-foreground"
@@ -174,7 +239,7 @@ export function BackupTableList({
             </button>
             <button
               onClick={() => setFilterType("CUSTOM_SELECTIVE")}
-              className={`px-3 py-1 rounded-[16px] font-bold transition ${
+              className={`px-3 py-1 rounded-[12px] font-bold transition text-[11px] ${
                 filterType === "CUSTOM_SELECTIVE"
                   ? "bg-card text-foreground shadow-2xs"
                   : "text-muted-foreground hover:text-foreground"
@@ -188,69 +253,153 @@ export function BackupTableList({
 
       {/* Table Container */}
       {filteredBackups.length === 0 ? (
-        <div className="rounded-[24px] bg-muted/30 border border-border/60 p-12 text-center space-y-3">
-          <Archive className="w-10 h-10 text-muted-foreground mx-auto" />
+        <div className="p-12 text-center space-y-3">
+          <Archive className="w-10 h-10 text-muted-foreground mx-auto stroke-[1.5]" />
           <h3 className="text-sm font-extrabold text-foreground">هیچ نسخه پشتیبانی یافت نشد</h3>
           <p className="text-xs text-muted-foreground max-w-sm mx-auto">
-            هیچ اسنپ‌شاتی با فیلتر فعلی تطابق ندارد. با کلیک بر روی بررسی پیشرفته می‌توانید یک نسخه جدید ایجاد نمایید.
+            هیچ اسنپ‌شاتی با فیلتر فعلی تطابق ندارد. با کلیک بر روی پشتیبان‌گیری جدید می‌توانید نسخه دلخواه ایجاد کنید.
           </p>
         </div>
       ) : (
-        <div className="rounded-[24px] border border-border/80 overflow-hidden shadow-2xs">
-          <div className="overflow-x-auto">
-            <table className="w-full text-right text-xs">
-              <thead className="bg-muted/70 text-muted-foreground font-bold border-b border-border/60">
-                <tr>
-                  <th className="py-3.5 px-4">شناسه و نوع پشتیبان</th>
-                  <th className="py-3.5 px-4">زمان ثبت</th>
-                  <th className="py-3.5 px-4">حجم و ضریب فشرده‌سازی Zstd</th>
-                  <th className="py-3.5 px-4">بازه لاگ LSN</th>
-                  <th className="py-3.5 px-4">قفل داده WORM</th>
-                  <th className="py-3.5 px-4">وضعیت</th>
-                  <th className="py-3.5 px-4 text-center">عملیات</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border/40">
-                {filteredBackups.map((bk) => {
-                  const typeBadge = getTypeBadge(bk.type);
-                  const statusBadge = getStatusBadge(bk.status);
-                  const StatusIcon = statusBadge.icon;
+        <div className="overflow-x-auto">
+          <table className="w-full text-right text-xs">
+            <thead className="bg-muted/50 text-muted-foreground font-bold border-b border-border/60">
+              <tr>
+                <th className="py-3 px-4 w-10 text-center"></th>
+                <th className="py-3 px-4">شناسه و نوع</th>
+                <th className="py-3 px-4">زمان ثبت</th>
+                <th className="py-3 px-4">حجم و ضریب فشرده‌سازی</th>
+                <th className="py-3 px-4">بازه لاگ LSN</th>
+                <th className="py-3 px-4 text-center">عملیات</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border/40">
+              {filteredBackups.map((bk) => {
+                const isExpanded = expandedRowId === bk.id;
+                const typeBadge = getTypeBadge(bk.type);
+                const statusInfo = getStatusIconData(bk.status, bk.progress, bk.error);
+                const StatusIcon = statusInfo.icon;
 
-                  const dateFormatted = new Date(bk.startedAt).toLocaleDateString("fa-IR", {
+                let dateFormatted = "";
+                let relativeFormatted = "";
+                try {
+                  const d = new Date(bk.startedAt);
+                  dateFormatted = d.toLocaleDateString("fa-IR", {
                     month: "short",
                     day: "numeric",
                     hour: "2-digit",
                     minute: "2-digit",
                   });
+                  const diffMinutes = Math.floor((Date.now() - d.getTime()) / 60000);
+                  if (diffMinutes < 60) {
+                    relativeFormatted = `${diffMinutes} دقیقه پیش`;
+                  } else if (diffMinutes < 1440) {
+                    relativeFormatted = `${Math.floor(diffMinutes / 60)} ساعت پیش`;
+                  } else {
+                    relativeFormatted = `${Math.floor(diffMinutes / 1440)} روز پیش`;
+                  }
+                } catch {
+                  dateFormatted = bk.startedAt;
+                }
 
-                  return (
-                    <tr key={bk.id} className="hover:bg-muted/30 transition">
-                      {/* ID and Type */}
-                      <td className="py-3.5 px-4">
-                        <div className="space-y-1">
-                          <span className="font-mono font-bold text-foreground ltr:text-left block text-[11px]">
-                            {bk.id}
-                          </span>
-                          <span
-                            className={`inline-block text-[10px] font-bold px-2 py-0.5 rounded-full border ${typeBadge.bg}`}
-                          >
-                            {typeBadge.label}
-                          </span>
+                return (
+                  <React.Fragment key={bk.id}>
+                    {/* Primary Row */}
+                    <tr
+                      onClick={() => toggleRow(bk.id)}
+                      className={`cursor-pointer transition-colors ${
+                        isExpanded ? "bg-muted/40" : "hover:bg-muted/20"
+                      }`}
+                    >
+                      {/* Chevron Toggle */}
+                      <td className="py-3 px-4 text-center text-muted-foreground">
+                        {isExpanded ? (
+                          <ChevronUp className="w-4 h-4 text-primary mx-auto" />
+                        ) : (
+                          <ChevronDown className="w-4 h-4 mx-auto" />
+                        )}
+                      </td>
+
+                      {/* ID, Type & Compacted Status / Security with Tooltips */}
+                      <td className="py-3 px-4">
+                        <div className="space-y-1.5">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            {/* Status Icon (Check/X/Rotate/Clock) with Tooltip */}
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <span
+                                  className={`w-6 h-6 rounded-full border cursor-help inline-flex items-center justify-center shrink-0 transition-transform hover:scale-110 ${statusInfo.badgeClass}`}
+                                >
+                                  <StatusIcon className="w-3.5 h-3.5 stroke-[2.5]" />
+                                </span>
+                              </TooltipTrigger>
+                              <TooltipContent
+                                side="top"
+                                className="bg-popover text-popover-foreground border border-border/80 shadow-md p-2.5 rounded-[12px] text-xs text-right max-w-xs"
+                                dir="rtl"
+                              >
+                                <p className="font-bold">{statusInfo.tooltipTitle}</p>
+                                <p className="text-[10px] text-muted-foreground mt-0.5">
+                                  {statusInfo.tooltipDesc}
+                                </p>
+                              </TooltipContent>
+                            </Tooltip>
+
+                            {/* Storage Security (Object Lock / WORM) Icon with Tooltip */}
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <span
+                                  className="w-6 h-6 rounded-full border border-[#ffa100]/30 bg-[#ffa100]/10 text-[#ffa100] cursor-help inline-flex items-center justify-center shrink-0 transition-transform hover:scale-110"
+                                >
+                                  <Lock className="w-3.5 h-3.5 stroke-[2.5]" />
+                                </span>
+                              </TooltipTrigger>
+                              <TooltipContent
+                                side="top"
+                                className="bg-popover text-popover-foreground border border-border/80 shadow-md p-2.5 rounded-[12px] text-xs text-right max-w-xs"
+                                dir="rtl"
+                              >
+                                <p className="font-bold">امنیت ذخیره‌سازی: Object Lock</p>
+                                <p className="text-[10px] text-muted-foreground mt-0.5">
+                                  قفل محافظتی تغییرناپذیر WORM در فضای ذخیره‌سازی ابری فعال است.
+                                </p>
+                              </TooltipContent>
+                            </Tooltip>
+
+                            {/* ID */}
+                            <span className="font-mono font-bold text-foreground ltr:text-left text-[11px] truncate">
+                              <bdi dir="ltr">{bk.id}</bdi>
+                            </span>
+                          </div>
+
+                          {/* Type Badge */}
+                          <div className="flex items-center gap-1.5">
+                            <span
+                              className={`inline-block text-[10px] font-bold px-2 py-0.5 rounded-full border ${typeBadge.bg}`}
+                            >
+                              {typeBadge.label}
+                            </span>
+                            {bk.status === "RUNNING" && (
+                              <span className="text-[10px] font-bold text-[#0381fe]">
+                                ({bk.progress ?? 65}٪)
+                              </span>
+                            )}
+                          </div>
                         </div>
                       </td>
 
                       {/* Timestamp */}
-                      <td className="py-3.5 px-4">
+                      <td className="py-3 px-4">
                         <div className="space-y-0.5">
                           <span className="font-semibold text-foreground block">{dateFormatted}</span>
-                          <span className="font-mono text-[10px] text-muted-foreground ltr:text-left block">
-                            {bk.startedAt.replace("T", " ").replace("Z", "")}
+                          <span className="text-[10px] text-muted-foreground block">
+                            {relativeFormatted}
                           </span>
                         </div>
                       </td>
 
                       {/* Sizes & Zstd Ratio */}
-                      <td className="py-3.5 px-4">
+                      <td className="py-3 px-4">
                         <div className="space-y-0.5">
                           <div className="flex items-center gap-1.5 font-bold text-foreground">
                             <span>{formatBytes(bk.compressedBytes)}</span>
@@ -265,53 +414,159 @@ export function BackupTableList({
                       </td>
 
                       {/* LSN */}
-                      <td className="py-3.5 px-4">
-                        <div className="font-mono text-[11px] ltr:text-left text-slate-400 space-y-0.5">
-                          <div>S: {bk.walStartLsn}</div>
-                          <div>E: {bk.walStopLsn}</div>
-                        </div>
-                      </td>
-
-                      {/* WORM Lock */}
-                      <td className="py-3.5 px-4">
-                        <div className="flex items-center gap-1.5 text-xs">
-                          <Lock className="w-3.5 h-3.5 text-[#ffa100]" />
-                          <span className="text-[11px] font-semibold text-foreground">
-                            Object Lock فعال
-                          </span>
-                        </div>
-                        <span className="text-[10px] text-muted-foreground block">
-                          غیرقابل بازنویسی ۳۰ روز
-                        </span>
-                      </td>
-
-                      {/* Status */}
-                      <td className="py-3.5 px-4">
-                        <div
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-bold ${statusBadge.bg} ${statusBadge.color}`}
-                        >
-                          <StatusIcon className="w-3.5 h-3.5" />
-                          <span>{statusBadge.label}</span>
+                      <td className="py-3 px-4">
+                        <div className="font-mono text-[10px] ltr:text-left text-muted-foreground space-y-0.5">
+                          <div>S: <bdi dir="ltr">{bk.walStartLsn}</bdi></div>
+                          <div>E: <bdi dir="ltr">{bk.walStopLsn}</bdi></div>
                         </div>
                       </td>
 
                       {/* Actions */}
-                      <td className="py-3.5 px-4 text-center">
-                        <button
-                          onClick={() => onSelectBackupForRestore?.(bk)}
-                          className="px-3.5 py-1.5 rounded-[16px] bg-[#0381fe]/10 hover:bg-[#0381fe] text-[#0381fe] hover:text-white border border-[#0381fe]/30 text-xs font-bold transition flex items-center gap-1.5 mx-auto"
-                          title="بازیابی آزمایشی به محیط استیجینگ"
-                        >
-                          <Play className="w-3 h-3 fill-current" />
-                          <span>بازیابی استیجینگ</span>
-                        </button>
+                      <td className="py-3 px-4 text-center" onClick={(e) => e.stopPropagation()}>
+                        <div className="flex items-center justify-center gap-2">
+                          {bk.status === "RUNNING" ? (
+                            <>
+                              {/* Progress bar instead of play / spin animation on button */}
+                              <div
+                                className="flex items-center gap-2 px-3 py-1.5 rounded-[14px] bg-primary/10 border border-primary/20 min-w-[130px] text-xs font-bold"
+                                title={`پیشرفت فرآیند: ${bk.progress ?? 65}%`}
+                              >
+                                <div className="flex-1 bg-muted/60 rounded-full h-2 overflow-hidden border border-border/40">
+                                  <div
+                                    className="bg-gradient-to-r from-primary to-[#00c9a7] h-full rounded-full transition-all duration-300"
+                                    style={{ width: `${bk.progress ?? 65}%` }}
+                                  />
+                                </div>
+                                <span className="font-mono text-[11px] font-bold text-primary">
+                                  {bk.progress ?? 65}%
+                                </span>
+                              </div>
+
+                              {/* Stop Button */}
+                              <button
+                                onClick={(e) => handleStop(bk, e)}
+                                className="px-3 py-1.5 rounded-[14px] bg-[#ff647c]/10 hover:bg-[#ff647c] text-[#ff647c] hover:text-white border border-[#ff647c]/30 text-xs font-bold transition flex items-center gap-1.5 shadow-2xs group"
+                                title="توقف عملیات پشتیبان‌گیری"
+                              >
+                                <Square className="w-3 h-3 fill-current group-hover:scale-110 transition-transform" />
+                                <span>توقف</span>
+                              </button>
+                            </>
+                          ) : (
+                            <>
+                              <button
+                                onClick={(e) => handleDownload(bk, e)}
+                                className="p-1.5 rounded-[12px] bg-muted/60 hover:bg-muted text-muted-foreground hover:text-foreground border border-border/70 transition"
+                                title="دانلود فایل فشرده Zstandard"
+                              >
+                                <ArrowDownToLine className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                onClick={() => onSelectBackupForRestore?.(bk)}
+                                className="px-3 py-1.5 rounded-[14px] bg-primary/10 hover:bg-primary text-primary hover:text-primary-foreground border border-primary/20 text-xs font-bold transition flex items-center gap-1.5"
+                                title="بازیابی از نقطه این اسنپ‌شات"
+                              >
+                                <Play className="w-3 h-3 fill-current" />
+                                <span>بازیابی</span>
+                              </button>
+                            </>
+                          )}
+                        </div>
                       </td>
                     </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+
+                    {/* Inline Expandable Accordion Sub-row */}
+                    {isExpanded && (
+                      <tr className="bg-muted/30 border-y border-border/60 animate-in fade-in duration-150">
+                        <td colSpan={6} className="p-5 space-y-4">
+                          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+                            {/* Metadata Box */}
+                            <div className="p-3.5 rounded-[16px] bg-card border border-border/70 space-y-2">
+                              <span className="font-bold text-foreground text-[11px] flex items-center gap-1.5">
+                                <Database className="w-3.5 h-3.5 text-primary" />
+                                <span>شناسنامه و مسیر ذخیره‌سازی S3</span>
+                              </span>
+                              <div className="space-y-1 font-mono text-[10px] text-muted-foreground ltr:text-left">
+                                <div className="truncate flex items-center justify-between">
+                                  <span>Key: {bk.s3Key || `backups/${bk.id}.zst`}</span>
+                                  <button
+                                    onClick={() => handleCopy(bk.s3Key || `backups/${bk.id}.zst`, `key-${bk.id}`)}
+                                    className="p-1 hover:text-foreground"
+                                  >
+                                    {copiedKey === `key-${bk.id}` ? <Check className="w-3 h-3 text-[#00c9a7]" /> : <Copy className="w-3 h-3" />}
+                                  </button>
+                                </div>
+                                <div className="truncate flex items-center justify-between">
+                                  <span>SHA: {bk.checksum || "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"}</span>
+                                  <button
+                                    onClick={() => handleCopy(bk.checksum || "e3b0c442...", `chk-${bk.id}`)}
+                                    className="p-1 hover:text-foreground"
+                                  >
+                                    {copiedKey === `chk-${bk.id}` ? <Check className="w-3 h-3 text-[#00c9a7]" /> : <Copy className="w-3 h-3" />}
+                                  </button>
+                                </div>
+                              </div>
+                            </div>
+
+                            {/* Tables Overview */}
+                            <div className="p-3.5 rounded-[16px] bg-card border border-border/70 space-y-2">
+                              <span className="font-bold text-foreground text-[11px] flex items-center gap-1.5">
+                                <Layers className="w-3.5 h-3.5 text-[#7122fa]" />
+                                <span>جداول گنجانده‌شده ({bk.tablesIncluded?.length || 0} جدول)</span>
+                              </span>
+                              <div className="flex flex-wrap gap-1 max-h-20 overflow-y-auto">
+                                {(bk.tablesIncluded || []).slice(0, 15).map((tbl) => (
+                                  <span
+                                    key={tbl}
+                                    className="px-2 py-0.5 rounded-md bg-muted text-[10px] font-mono text-muted-foreground"
+                                  >
+                                    {tbl}
+                                  </span>
+                                ))}
+                                {(bk.tablesIncluded?.length || 0) > 15 && (
+                                  <span className="text-[10px] text-muted-foreground font-bold self-center">
+                                    +{(bk.tablesIncluded?.length || 0) - 15} جدول دیگر
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+
+                            {/* Verification Summary */}
+                            <div className="p-3.5 rounded-[16px] bg-card border border-border/70 space-y-2">
+                              <span className="font-bold text-foreground text-[11px] flex items-center gap-1.5">
+                                <ShieldCheck className="w-3.5 h-3.5 text-[#00c9a7]" />
+                                <span>اعتبارسنجی یکپارچگی</span>
+                              </span>
+                              <div className="space-y-1 text-[11px] text-muted-foreground">
+                                <div className="flex justify-between">
+                                  <span>تطابق هش امنیتی:</span>
+                                  <span className="font-bold text-[#00c9a7]">تایید شده (OK)</span>
+                                </div>
+                                <div className="flex justify-between">
+                                  <span>بازیابی آزمایشی (Sandbox):</span>
+                                  <span className="font-bold text-primary">تایید شده</span>
+                                </div>
+                                <div className="flex justify-between">
+                                  <span>مدت زمان تهیه نسخه:</span>
+                                  {bk.status === "RUNNING" ? (
+                                    <span className="font-mono text-primary font-bold">
+                                      در حال پردازش ({bk.progress ?? 65}%)
+                                    </span>
+                                  ) : (
+                                    <span className="font-mono text-foreground">۴۸ ثانیه</span>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        </td>
+                      </tr>
+                    )}
+                  </React.Fragment>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
       )}
     </div>

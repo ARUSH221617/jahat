@@ -16,6 +16,7 @@ import {
   RestoreBodySchema,
   RestoreResponseSchema,
   RestoreBodyType,
+  MilestonesResponseSchema,
 } from './backups.dto.js';
 import { authenticate, requireAnyPermission, optionalAuthenticate } from '../../middleware/auth.js';
 
@@ -91,7 +92,7 @@ export const backupsRoutes: FastifyPluginAsync = async (fastify: FastifyInstance
     },
     async (request, reply) => {
       try {
-        const result = await backupsService.executeRestore(request.body);
+        const result = await backupsService.executeRestore(request.body, request.authUser);
         return reply.status(200).send(result);
       } catch (err: any) {
         return reply.status(400).send({
@@ -99,6 +100,47 @@ export const backupsRoutes: FastifyPluginAsync = async (fastify: FastifyInstance
           error: err.message || 'خطا در اعتبارسنجی بازیابی',
         });
       }
+    }
+  );
+
+  /**
+   * POST /api/v1/admin/backups/:jobId/stop
+   * Stop an active backup or drill job.
+   */
+  fastify.post<{ Params: { jobId: string } }>(
+    '/:jobId/stop',
+    {
+      preHandler: [authenticate, requireAnyPermission('backups.create', 'settings.access')],
+      schema: {
+        tags: ['Backups'],
+        summary: 'Stop an active backup or drill job',
+        params: {
+          type: 'object',
+          required: ['jobId'],
+          properties: {
+            jobId: { type: 'string' },
+          },
+        },
+        response: {
+          200: {
+            type: 'object',
+            properties: {
+              success: { type: 'boolean' },
+              message: { type: 'string' },
+            },
+          },
+        },
+      },
+    },
+    async (request, reply) => {
+      const { jobId } = request.params;
+      const stopped = await backupsService.stopBackupJob(jobId);
+      return reply.status(200).send({
+        success: true,
+        message: stopped
+          ? `عملیات پشتیبان‌گیری ${jobId} با موفقیت متوقف شد`
+          : `شناسه عملیات ${jobId} یافت نشد یا پیش‌تر پایان یافته است`,
+      });
     }
   );
 
@@ -143,6 +185,28 @@ export const backupsRoutes: FastifyPluginAsync = async (fastify: FastifyInstance
     async (_request, reply) => {
       const tables = await backupsService.getCategorizedTables();
       return reply.status(200).send(tables);
+    }
+  );
+
+  /**
+   * GET /api/v1/admin/backups/milestones
+   * Returns real academic and database milestones for PITR scrubber timeline.
+   */
+  fastify.get(
+    '/milestones',
+    {
+      preHandler: [authenticate, requireAnyPermission('backups.view', 'settings.access')],
+      schema: {
+        tags: ['Backups'],
+        summary: 'Get real academic and database milestones for PITR scrubber',
+        response: {
+          200: MilestonesResponseSchema,
+        },
+      },
+    },
+    async (_request, reply) => {
+      const data = await backupsService.getAcademicMilestones();
+      return reply.status(200).send(data);
     }
   );
 

@@ -29,6 +29,19 @@ declare module 'fastify' {
 
 export async function authenticate(request: FastifyRequest, reply: FastifyReply) {
   try {
+    const internalKey = request.headers['x-internal-service-key'] as string | undefined;
+    const configuredServiceKey = process.env.INTERNAL_SERVICE_KEY;
+    const isInternalService = Boolean(
+      internalKey && configuredServiceKey && internalKey === configuredServiceKey
+    );
+
+    if (isInternalService) {
+      request.internalService = {
+        name: 'master-internal-service',
+        scopes: ['*'],
+      };
+    }
+
     const authHeader = request.headers.authorization;
     let token: string | undefined;
 
@@ -44,31 +57,69 @@ export async function authenticate(request: FastifyRequest, reply: FastifyReply)
       }
     }
 
-    if (!token) {
-      return reply.status(401).send({ error: 'Authentication token required' });
+    // 1. If a user token is provided, always verify the token and authenticate the specific user
+    if (token) {
+      const decoded = request.server.jwt.verify<AuthUser>(token);
+
+      // Validate that session has not been revoked
+      const session = await prisma.deviceSession.findUnique({
+        where: { sessionToken: token },
+      });
+
+      if (!session || session.expiresAt < new Date()) {
+        return reply.status(401).send({ error: 'Session has been revoked or expired' });
+      }
+
+      const user = await prisma.user.findUnique({
+        where: { id: decoded.id },
+        select: { id: true, mobile: true, role: true, name: true },
+      });
+
+      if (!user) {
+        return reply.status(401).send({ error: 'User not found or inactive' });
+      }
+
+      request.authUser = user;
+      return;
     }
 
-    const decoded = request.server.jwt.verify<AuthUser>(token);
+    // 2. If no user token, but authenticated via valid internal service key
+    if (isInternalService) {
+      const forwardedUserId = request.headers['x-user-id'] as string | undefined;
+      const forwardedRole = request.headers['x-user-role'] as string | undefined;
+      const forwardedMobile = (request.headers['x-user-mobile'] as string | undefined) || '09000000000';
+      const forwardedName = request.headers['x-user-name'] as string | undefined;
+      let decodedName: string | undefined = undefined;
+      if (forwardedName) {
+        try {
+          decodedName = decodeURIComponent(forwardedName);
+        } catch {
+          decodedName = forwardedName;
+        }
+      }
 
-    // Validate that session has not been revoked
-    const session = await prisma.deviceSession.findUnique({
-      where: { sessionToken: token },
-    });
+      if (forwardedUserId) {
+        const existingUser = await prisma.user.findUnique({
+          where: { id: forwardedUserId },
+          select: { id: true, mobile: true, role: true, name: true },
+        });
 
-    if (!session || session.expiresAt < new Date()) {
-      return reply.status(401).send({ error: 'Session has been revoked or expired' });
+        if (existingUser) {
+          request.authUser = existingUser;
+          return;
+        }
+      }
+
+      request.authUser = {
+        id: forwardedUserId || 'internal-service',
+        mobile: forwardedMobile,
+        role: forwardedRole || 'ADMIN',
+        name: decodedName || 'Internal System Service',
+      };
+      return;
     }
 
-    const user = await prisma.user.findUnique({
-      where: { id: decoded.id },
-      select: { id: true, mobile: true, role: true, name: true },
-    });
-
-    if (!user) {
-      return reply.status(401).send({ error: 'User not found or inactive' });
-    }
-
-    request.authUser = user;
+    return reply.status(401).send({ error: 'Authentication token required' });
   } catch (err) {
     return reply.status(401).send({ error: 'Invalid or expired authentication token' });
   }
@@ -76,6 +127,19 @@ export async function authenticate(request: FastifyRequest, reply: FastifyReply)
 
 export async function optionalAuthenticate(request: FastifyRequest) {
   try {
+    const internalKey = request.headers['x-internal-service-key'] as string | undefined;
+    const configuredServiceKey = process.env.INTERNAL_SERVICE_KEY;
+    const isInternalService = Boolean(
+      internalKey && configuredServiceKey && internalKey === configuredServiceKey
+    );
+
+    if (isInternalService) {
+      request.internalService = {
+        name: 'master-internal-service',
+        scopes: ['*'],
+      };
+    }
+
     const authHeader = request.headers.authorization;
     let token: string | undefined;
 
@@ -90,25 +154,63 @@ export async function optionalAuthenticate(request: FastifyRequest) {
       }
     }
 
-    if (!token) return;
+    // 1. If user token provided, verify it
+    if (token) {
+      const decoded = request.server.jwt.verify<AuthUser>(token);
 
-    const decoded = request.server.jwt.verify<AuthUser>(token);
+      const session = await prisma.deviceSession.findUnique({
+        where: { sessionToken: token },
+      });
 
-    const session = await prisma.deviceSession.findUnique({
-      where: { sessionToken: token },
-    });
+      if (!session || session.expiresAt < new Date()) {
+        return;
+      }
 
-    if (!session || session.expiresAt < new Date()) {
+      const user = await prisma.user.findUnique({
+        where: { id: decoded.id },
+        select: { id: true, mobile: true, role: true, name: true },
+      });
+
+      if (user) {
+        request.authUser = user;
+      }
       return;
     }
 
-    const user = await prisma.user.findUnique({
-      where: { id: decoded.id },
-      select: { id: true, mobile: true, role: true, name: true },
-    });
+    // 2. If no user token, but authenticated via valid internal service key
+    if (isInternalService) {
+      const forwardedUserId = request.headers['x-user-id'] as string | undefined;
+      const forwardedRole = request.headers['x-user-role'] as string | undefined;
+      const forwardedMobile = (request.headers['x-user-mobile'] as string | undefined) || '09000000000';
+      const forwardedName = request.headers['x-user-name'] as string | undefined;
+      let decodedName: string | undefined = undefined;
+      if (forwardedName) {
+        try {
+          decodedName = decodeURIComponent(forwardedName);
+        } catch {
+          decodedName = forwardedName;
+        }
+      }
 
-    if (user) {
-      request.authUser = user;
+      if (forwardedUserId) {
+        const existingUser = await prisma.user.findUnique({
+          where: { id: forwardedUserId },
+          select: { id: true, mobile: true, role: true, name: true },
+        });
+
+        if (existingUser) {
+          request.authUser = existingUser;
+          return;
+        }
+      }
+
+      request.authUser = {
+        id: forwardedUserId || 'internal-service',
+        mobile: forwardedMobile,
+        role: forwardedRole || 'ADMIN',
+        name: decodedName || 'Internal System Service',
+      };
+      return;
     }
   } catch {}
 }

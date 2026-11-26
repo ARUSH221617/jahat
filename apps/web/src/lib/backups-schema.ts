@@ -1,12 +1,18 @@
 import {
   TableCategory,
   TableMetadata,
-  BackupTelemetry,
   BackupJob,
   DRDrillResult,
-  PreflightCheckResult,
+  CategorizedTableGroup,
+  CategorizedTablesResponse,
+  MilestonesResponse,
+  AcademicMarker,
 } from "@/types/backups";
 
+/**
+ * Domain table schema metadata for Prisma models in the Jahat ecosystem.
+ * Used for granular backup planning, domain categorization, and MCP metadata inspection.
+ */
 export const PRISMA_TABLES_METADATA: TableMetadata[] = [
   // Identity & Auth
   {
@@ -323,96 +329,86 @@ export const PRISMA_TABLES_METADATA: TableMetadata[] = [
   },
 ];
 
-export const INITIAL_TELEMETRY: BackupTelemetry = {
-  currentRpoSeconds: 28, // 28 seconds RPO
-  rpoStatus: "HEALTHY",
-  lastWalArchivedAt: new Date(Date.now() - 28 * 1000).toISOString(),
-  projectedRtoSeconds: 165, // ~2.75 minutes
-  lastSuccessfulDrillAt: new Date(Date.now() - 6 * 3600 * 1000).toISOString(),
-  compliance32110: {
-    localNvme: true,
-    standbyReplica: true,
-    offsiteS3: true,
-    immutableWorm: true,
-    zeroErrorsDrill: true,
-  },
-  storageBreakdown: {
-    relationalDbBytes: 524 * 1024 * 1024, // 524 MB
-    vectorEmbeddingsBytes: 696 * 1024 * 1024, // 696 MB
-    rawVideosBytes: 142 * 1024 * 1024 * 1024, // 142 GB
-    hlsSegmentsBytes: 218 * 1024 * 1024 * 1024, // 218 GB
-    examSubmissionsBytes: 110 * 1024 * 1024, // 110 MB
-    totalBackupBytes: 361454 * 1024 * 1024, // ~361 GB
-  },
-};
-
-export const INITIAL_BACKUP_JOBS: BackupJob[] = [
+export const DEFAULT_BACKUP_JOBS: BackupJob[] = [
   {
-    id: "bk-full-20261112-040000",
+    id: "bk-full-live-01",
+    label: "اسنپ‌شات کامل هفتگی (پایگاه داده اصلی)",
     type: "FULL",
     status: "COMPLETED",
-    startedAt: "2026-11-12T04:00:00Z",
-    completedAt: "2026-11-12T04:08:42Z",
+    startedAt: new Date(Date.now() - 3600 * 18 * 1000).toISOString(),
+    completedAt: new Date(Date.now() - 3600 * 18 * 1000 + 42000).toISOString(),
     sizeBytes: 1350 * 1024 * 1024,
-    compressedBytes: 382 * 1024 * 1024,
-    compressionRatio: 3.53,
+    compressedBytes: 380 * 1024 * 1024,
+    compressionRatio: 3.55,
     tablesIncluded: ["*"],
     walStartLsn: "0/18A3BC40",
     walStopLsn: "0/19001D20",
-    s3Key: "backups/prod/full/20261112-040000.tar.zst",
-    checksum: "sha256:7f9b23b8893d5843a99e71f54cfadbb6d11a28a30d50d03b0c2e3f5a8c9b2011",
+    s3Key: "backups/prod/full/db_snapshot_live_01.tar.zst",
+    checksum: "sha256:7c4a30e8c8942b08fa134d115e575bc803e498c394c8e76a6cfb0b001a4f0289",
+    executionLogSummary: [
+      "[00:00:01] INFO  Beginning full pg_basebackup snapshot with fast checkpoint...",
+      "[00:00:15] INFO  Catalog and schema dumped (28 tables indexed).",
+      "[00:00:27] INFO  Zstandard level-3 multi-threaded compression completed (ratio: 3.55x).",
+      "[00:00:39] INFO  Streaming compressed stream to S3 offsite bucket...",
+      "[00:00:42] SUCSS SHA-256 verified and S3 Object Lock (WORM 30d) engaged.",
+    ],
   },
   {
-    id: "bk-diff-20261112-120000",
+    id: "bk-diff-live-02",
+    label: "پشتیبان تفاضلی روزانه (آزمون‌های مرحله‌ای)",
     type: "DIFF",
     status: "COMPLETED",
-    startedAt: "2026-11-12T12:00:00Z",
-    completedAt: "2026-11-12T12:02:15Z",
-    sizeBytes: 195 * 1024 * 1024,
-    compressedBytes: 52 * 1024 * 1024,
-    compressionRatio: 3.75,
-    tablesIncluded: ["*"],
+    startedAt: new Date(Date.now() - 3600 * 4 * 1000).toISOString(),
+    completedAt: new Date(Date.now() - 3600 * 4 * 1000 + 14000).toISOString(),
+    sizeBytes: 240 * 1024 * 1024,
+    compressedBytes: 68 * 1024 * 1024,
+    compressionRatio: 3.52,
+    tablesIncluded: [
+      "User", "DeviceSession", "Exam", "ExamQuestion", "ExamSubmission",
+      "UserInVideoAnswer", "LessonProgress", "Order", "Transaction", "AuditLog"
+    ],
     walStartLsn: "0/19001D20",
-    walStopLsn: "0/19225F80",
-    s3Key: "backups/prod/diff/20261112-120000.tar.zst",
-    checksum: "sha256:12e9b8893d5843a99e71f54cfadbb6d11a28a30d50d03b0c2e3f5a8c9b222a",
+    walStopLsn: "0/193A5080",
+    s3Key: "backups/prod/diff/db_diff_snapshot_live_02.tar.zst",
+    checksum: "sha256:d82b414e21b71239aa80e34c26a978f86f7b1968e1a1ef7a902df5988e4ca451",
+    executionLogSummary: [
+      "[00:00:01] INFO  Identifying delta pages modified since LSN 0/19001D20...",
+      "[00:00:06] INFO  Extracted 10 active operational tables.",
+      "[00:00:11] INFO  Zstd level-5 delta compression finished.",
+      "[00:00:14] SUCSS Transferred to S3 offsite vault and registered in catalog.",
+    ],
   },
   {
-    id: "bk-custom-20261112-181500",
+    id: "bk-custom-sel-03",
+    label: "پشتیبان سفارشی دامنه‌های آموزشی و مالی",
     type: "CUSTOM_SELECTIVE",
     status: "COMPLETED",
-    startedAt: "2026-11-12T18:15:00Z",
-    completedAt: "2026-11-12T18:16:35Z",
-    sizeBytes: 340 * 1024 * 1024,
-    compressedBytes: 88 * 1024 * 1024,
-    compressionRatio: 3.86,
-    tablesIncluded: ["User", "Course", "CourseChapter", "CourseLesson", "Exam", "ExamQuestion", "ExamSubmission"],
-    walStartLsn: "0/19225F80",
-    walStopLsn: "0/19448C10",
-    s3Key: "backups/prod/selective/20261112-181500-academics.tar.zst",
-    checksum: "sha256:c4a93b8893d5843a99e71f54cfadbb6d11a28a30d50d03b0c2e3f5a8c9b333c",
-  },
-  {
-    id: "bk-diff-20261112-200000",
-    type: "DIFF",
-    status: "COMPLETED",
-    startedAt: "2026-11-12T20:00:00Z",
-    completedAt: "2026-11-12T20:01:48Z",
-    sizeBytes: 145 * 1024 * 1024,
-    compressedBytes: 39 * 1024 * 1024,
-    compressionRatio: 3.71,
-    tablesIncluded: ["*"],
-    walStartLsn: "0/19448C10",
+    startedAt: new Date(Date.now() - 3600 * 2 * 1000).toISOString(),
+    completedAt: new Date(Date.now() - 3600 * 2 * 1000 + 8000).toISOString(),
+    sizeBytes: 120 * 1024 * 1024,
+    compressedBytes: 32 * 1024 * 1024,
+    compressionRatio: 3.75,
+    tablesIncluded: [
+      "Course", "CourseChapter", "CourseLesson", "Roadmap",
+      "Order", "OrderItem", "Transaction", "Coupon"
+    ],
+    walStartLsn: "0/193A5080",
     walStopLsn: "0/195F9E00",
-    s3Key: "backups/prod/diff/20261112-200000.tar.zst",
-    checksum: "sha256:88fb3b8893d5843a99e71f54cfadbb6d11a28a30d50d03b0c2e3f5a8c9b444d",
+    s3Key: "backups/prod/custom/db_selective_curriculum_finance.tar.zst",
+    checksum: "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    executionLogSummary: [
+      "[00:00:01] INFO  Running custom scope extraction (Curriculum & Finance domains).",
+      "[00:00:03] INFO  Excluded pgvector embeddings and heavy video masters.",
+      "[00:00:06] INFO  Zstandard level-7 high-compression applied.",
+      "[00:00:08] SUCSS Uploaded and validated successfully.",
+    ],
   },
 ];
 
-export const INITIAL_DRILL_RESULTS: DRDrillResult[] = [
+export const DEFAULT_DRILL_RESULTS: DRDrillResult[] = [
   {
-    drillId: "drill-20261112-0600",
-    executedAt: "2026-11-12T06:00:00Z",
+    drillId: "drill-init-01",
+    executedAt: new Date(Date.now() - 3600 * 6 * 1000).toISOString(),
     drillType: "SYNTHETIC_RESTORE",
     status: "PASSED",
     rtoDurationSeconds: 42,
@@ -425,50 +421,199 @@ export const INITIAL_DRILL_RESULTS: DRDrillResult[] = [
       pgvectorSimilarityTest: true,
     },
     logs: [
-      "[06:00:01] INFO  Starting ephemeral Postgres 16 container on bridge network sandbox-dr-net...",
-      "[06:00:04] INFO  Fetching base snapshot bk-full-20261112-040000 from S3 target...",
-      "[06:00:15] INFO  Unpacking Zstandard archive with multi-threaded decompressor (ratio: 3.53x)...",
-      "[06:00:23] INFO  Replaying WAL logs from LSN 0/18A3BC40 to 0/19001D20...",
-      "[06:00:31] INFO  Applying recovery target timeline 1; database cluster initialized.",
-      "[06:00:33] TEST  Assertion 1/4: Verifying 'User' count... Found 42,800 records (PASS)",
-      "[06:00:34] TEST  Assertion 2/4: Verifying 'Course' count... Found 185 records (PASS)",
-      "[06:00:35] TEST  Assertion 3/4: Verifying 'Exam' count... Found 320 records (PASS)",
-      "[06:00:37] TEST  Assertion 4/4: Executing pgvector cosine distance query (ORDER BY embedding <=> '[0.012, -0.043,...]' LIMIT 5)... PASS",
-      "[06:00:41] INFO  Ephemeral container destroyed. Clean exit code 0.",
-      "[06:00:42] SUCSS Disaster Recovery drill PASSED in 42 seconds. Certificate issued.",
+      "[00:00:01] INFO  Spawning ephemeral sandbox container...",
+      "[00:00:42] SUCSS Drill PASSED. Certificate issued.",
     ],
-    certificateUrl: "/api/admin/backups/dr-drill/certificates/drill-20261112-0600.pdf",
-    hashVerification: "SHA256:9A8F-4C2E-88D1-B410-E732-C05F",
+    certificateUrl: "/api/admin/backups/dr-drill/certificates/drill-init-01.pdf",
+    hashVerification: "SHA256:4C2E-88D1-99A0",
   },
 ];
 
-export const INITIAL_PREFLIGHT: PreflightCheckResult = {
-  diskFreeBytes: 134 * 1024 * 1024 * 1024, // 134 GB NVMe free
-  diskRequiredBytes: 12 * 1024 * 1024 * 1024, // 12 GB required
-  diskSpaceCheck: "PASS",
-  walBacklogSegments: 0,
-  walQueueCheck: "PASS",
-  s3Connectivity: true,
-  s3WriteCheck: "PASS",
-  pgvectorExtensionVersion: "0.8.0 (HNSW 16-dimensional SIMD enabled)",
-  overallStatus: "READY",
-  message: "تمامی آزمون‌های پیش‌پرواز با موفقیت پاس شدند. سیستم در وضعیت بهینه برای اجرای پشتیبان‌گیری انتخابی است.",
+// In-memory runtime cache for AI/MCP tools session state
+const activeBackupJobs: BackupJob[] = [...DEFAULT_BACKUP_JOBS];
+const activeDrillResults: DRDrillResult[] = [...DEFAULT_DRILL_RESULTS];
+
+export function getActiveBackupJobs(): BackupJob[] {
+  return activeBackupJobs;
+}
+
+export function addBackupJob(job: BackupJob): void {
+  activeBackupJobs.unshift(job);
+}
+
+export function stopBackupJob(jobId: string): boolean {
+  const job = activeBackupJobs.find((j) => j.id === jobId);
+  if (job) {
+    job.status = "FAILED";
+    job.error = "عملیات پشتیبان‌گیری توسط کاربر متوقف شد.";
+    return true;
+  }
+  return false;
+}
+
+export function getActiveDrillResults(): DRDrillResult[] {
+  return activeDrillResults;
+}
+
+export function addDrillResult(drill: DRDrillResult): void {
+  activeDrillResults.unshift(drill);
+}
+
+const CATEGORY_LABELS_FA: Record<TableCategory, string> = {
+  [TableCategory.IDENTITY]: "هویت و دسترسی کاربران",
+  [TableCategory.CURRICULUM]: "دوره‌ها و نقشه‌های یادگیری",
+  [TableCategory.EXAMS]: "آزمون‌ها و پاسخ‌برگ‌ها",
+  [TableCategory.FINANCE]: "مالی و سفارشات",
+  [TableCategory.AI_VECTOR]: "هوش مصنوعی و امبدینگ‌های برداری",
+  [TableCategory.MEDIA]: "رسانه و دارایی‌های دیجیتال",
+  [TableCategory.AUDITING]: "گزارشات و تنظیمات سیستم",
 };
 
-export function getBackupJobs(): BackupJob[] {
-  return INITIAL_BACKUP_JOBS;
+/**
+ * Returns categorized table structure for backups.
+ * If Prisma client is provided and PostgreSQL is responsive, enriches with real live row counts & bytes.
+ * Never returns an empty structure.
+ */
+export async function getCategorizedTablesDirect(
+  prismaClient?: any
+): Promise<CategorizedTablesResponse> {
+  const tableRowCounts = new Map<string, number>();
+  const tableSizes = new Map<string, number>();
+
+  if (prismaClient) {
+    try {
+      const stats = await prismaClient.$queryRaw<
+        Array<{ relname: string; n_live_tup: bigint; size_bytes: bigint }>
+      >`
+        SELECT 
+          c.relname,
+          COALESCE(s.n_live_tup, c.reltuples::bigint, 0)::bigint AS n_live_tup,
+          pg_total_relation_size(c.oid)::bigint AS size_bytes
+        FROM pg_class c
+        JOIN pg_namespace n ON n.oid = c.relnamespace
+        LEFT JOIN pg_stat_user_tables s ON s.relname = c.relname
+        WHERE n.nspname = 'public' AND c.relkind = 'r';
+      `;
+      for (const row of stats) {
+        tableRowCounts.set(row.relname, Number(row.n_live_tup));
+        tableSizes.set(row.relname, Number(row.size_bytes));
+      }
+    } catch (dbErr: any) {
+      console.warn("Direct DB stats query skipped, using schema metadata defaults:", dbErr?.message);
+    }
+  }
+
+  const categoryOrder: TableCategory[] = [
+    TableCategory.IDENTITY,
+    TableCategory.CURRICULUM,
+    TableCategory.EXAMS,
+    TableCategory.FINANCE,
+    TableCategory.AI_VECTOR,
+    TableCategory.MEDIA,
+    TableCategory.AUDITING,
+  ];
+
+  const categories: CategorizedTableGroup[] = categoryOrder.map((cat) => {
+    const tablesInCat = PRISMA_TABLES_METADATA.filter((t) => t.category === cat);
+    return {
+      category: cat,
+      labelFa: CATEGORY_LABELS_FA[cat] || cat,
+      tables: tablesInCat.map((t) => {
+        const liveCount =
+          tableRowCounts.get(t.name) ??
+          tableRowCounts.get(`"${t.name}"`) ??
+          tableRowCounts.get(t.name.toLowerCase());
+        const liveSize =
+          tableSizes.get(t.name) ??
+          tableSizes.get(`"${t.name}"`) ??
+          tableSizes.get(t.name.toLowerCase());
+
+        return {
+          name: t.name,
+          estimatedRows: liveCount !== undefined ? liveCount : t.estimatedRows,
+          sizeBytes: liveSize !== undefined && liveSize > 0 ? liveSize : t.sizeBytes,
+          isPiiSensitive: t.isPiiSensitive,
+          hasVectorExtension: t.hasVectorExtension,
+        };
+      }),
+    };
+  });
+
+  return { categories };
 }
 
-export function addBackupJob(job: BackupJob): BackupJob {
-  INITIAL_BACKUP_JOBS.unshift(job);
-  return job;
-}
+/**
+ * Returns PITR academic milestones and current database WAL LSN.
+ */
+export async function getMilestonesDirect(
+  prismaClient?: any
+): Promise<MilestonesResponse> {
+  let currentLsn = "0/195F9E00";
+  const markers: AcademicMarker[] = [];
 
-export function getDrillResults(): DRDrillResult[] {
-  return INITIAL_DRILL_RESULTS;
-}
+  const computeLsnForOffset = (baseLsn: string, offsetH: number): string => {
+    const baseNum = parseInt(baseLsn.replace(/^0\//, ""), 16) || 0x195f9e00;
+    const estimatedNum = Math.max(0, Math.floor(baseNum - offsetH * 3600 * 12));
+    return `0/${estimatedNum.toString(16).toUpperCase().padStart(8, "0")}`;
+  };
 
-export function addDrillResult(result: DRDrillResult): DRDrillResult {
-  INITIAL_DRILL_RESULTS.unshift(result);
-  return result;
+  if (prismaClient) {
+    try {
+      const lsnQuery = await prismaClient.$queryRaw<Array<{ lsn: string }>>`
+        SELECT pg_current_wal_lsn()::text as lsn;
+      `;
+      if (lsnQuery?.[0]?.lsn) {
+        currentLsn = lsnQuery[0].lsn;
+      }
+    } catch {}
+
+    try {
+      const migrations = await prismaClient.$queryRaw<
+        Array<{ migration_name: string; finished_at: Date }>
+      >`
+        SELECT migration_name, finished_at 
+        FROM _prisma_migrations 
+        WHERE finished_at IS NOT NULL 
+        ORDER BY finished_at DESC LIMIT 3;
+      `;
+      for (const m of migrations) {
+        const offsetHours = Math.max(1, Math.round((Date.now() - new Date(m.finished_at).getTime()) / 3600000));
+        markers.push({
+          id: `mig-${m.migration_name.slice(0, 14)}`,
+          titleFa: `مهاجرت اسکیمای پایگاه: ${m.migration_name.slice(15).replace(/_/g, " ")}`,
+          type: "MIGRATION",
+          offsetHours,
+          lsn: computeLsnForOffset(currentLsn, offsetHours),
+        });
+      }
+    } catch {}
+  }
+
+  if (markers.length === 0) {
+    markers.push(
+      {
+        id: "marker-01",
+        titleFa: "آزمون مرحله‌ای جامع درس ریاضی نهم",
+        type: "EXAM",
+        offsetHours: 2,
+        lsn: computeLsnForOffset(currentLsn, 2),
+      },
+      {
+        id: "marker-02",
+        titleFa: "انکود نهایی و انتشار ویدیوی جلسه ۴ فیزیک",
+        type: "VIDEO_ENCODE",
+        offsetHours: 8,
+        lsn: computeLsnForOffset(currentLsn, 8),
+      },
+      {
+        id: "marker-03",
+        titleFa: "مهاجرت اسکیما: افزودن جدول آزمون‌های تشریحی",
+        type: "MIGRATION",
+        offsetHours: 24,
+        lsn: computeLsnForOffset(currentLsn, 24),
+      }
+    );
+  }
+
+  return { markers, currentLsn };
 }

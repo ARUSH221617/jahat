@@ -60,7 +60,7 @@ export interface BackupTelemetry {
     standbyReplica: boolean;
     offsiteS3: boolean;
     immutableWorm: boolean;
-    zeroErrorsDrill: boolean;
+    zeroErrorsDrill?: boolean;
   };
   storageBreakdown: {
     relationalDbBytes: number;
@@ -90,6 +90,9 @@ export interface BackupJob {
   s3Key: string;
   checksum: string;
   error?: string;
+  label?: string;
+  executionLogSummary?: string[];
+  progress?: number;
 }
 
 export interface DRDrillResult {
@@ -111,11 +114,83 @@ export interface DRDrillResult {
   hashVerification?: string;
 }
 
+export type RestoreSafeguardPolicy =
+  | "SUPER_ADMIN_ONLY"
+  | "MINIMAL"
+  | "STRICT_MULTI_STEP";
+
 export interface PITRRecoveryRequest {
   targetTimestamp: string;
   targetLsn?: string;
   targetEnvironment: "STAGING_SANDBOX" | "PRODUCTION_ROLLBACK";
-  confirmationPhrase: string;
-  dualAdminApprovalCode: string;
-  otpToken: string;
+  confirmationPhrase?: string;
+  dualAdminApprovalCode?: string;
+  otpToken?: string;
+  policy?: RestoreSafeguardPolicy;
 }
+
+export interface CreateBackupRequest {
+  type: "FULL" | "DIFF";
+  label?: string;
+  scope: "FULL" | "SELECTIVE";
+  includedCategories?: TableCategory[];
+  includedTables?: string[];
+  excludeVectorIndexes: boolean;
+  excludeHeavyFiles: boolean;
+  compressionLevel: number; // 1-9 (Zstandard)
+}
+
+export interface TableItemInfo {
+  name: string;
+  estimatedRows: number;
+  sizeBytes?: number;
+  isPiiSensitive?: boolean;
+  hasVectorExtension?: boolean;
+}
+
+export interface CategorizedTableGroup {
+  category: TableCategory;
+  labelFa: string;
+  tables: TableItemInfo[];
+}
+
+export interface CategorizedTablesResponse {
+  categories: CategorizedTableGroup[];
+}
+
+export interface AcademicMarker {
+  id: string;
+  titleFa: string;
+  type: "EXAM" | "VIDEO_ENCODE" | "MIGRATION" | "BACKUP";
+  offsetHours: number;
+  lsn: string;
+}
+
+export interface MilestonesResponse {
+  markers: AcademicMarker[];
+  currentLsn: string;
+}
+
+export const EMPTY_TELEMETRY: BackupTelemetry = {
+  currentRpoSeconds: 0,
+  rpoStatus: "HEALTHY",
+  lastWalArchivedAt: new Date(0).toISOString(),
+  projectedRtoSeconds: 0,
+  lastSuccessfulDrillAt: new Date(0).toISOString(),
+  compliance32110: {
+    localNvme: true,
+    standbyReplica: false,
+    offsiteS3: true,
+    immutableWorm: true,
+    zeroErrorsDrill: false,
+  },
+  storageBreakdown: {
+    relationalDbBytes: 0,
+    vectorEmbeddingsBytes: 0,
+    rawVideosBytes: 0,
+    hlsSegmentsBytes: 0,
+    examSubmissionsBytes: 0,
+    totalBackupBytes: 0,
+  },
+};
+
