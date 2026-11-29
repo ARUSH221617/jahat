@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { hasPermission } from "@/lib/permissions";
 import { coreApiFetch } from "@/lib/api";
+import { db } from "@/lib/db";
+import { getBackupsAndTelemetryDirect } from "@/lib/backups-schema";
 import {
   BackupJob,
   BackupTelemetry,
@@ -39,20 +41,34 @@ export async function GET() {
         drills: backupsData?.drills ?? [],
       });
     } catch (coreApiError: any) {
-      console.error(
-        "Core API unreachable for backups telemetry/list:",
+      console.warn(
+        "Core API unreachable for backups telemetry/list, trying direct PostgreSQL:",
         coreApiError.message,
       );
-      return NextResponse.json(
-        {
-          success: false,
-          error: coreApiError.message || "خطا در ارتباط با سرویس پشتیبان‌گیری",
-          telemetry: EMPTY_TELEMETRY,
-          backups: [],
-          drills: [],
-        },
-        { status: coreApiError.status || 502 },
-      );
+
+      try {
+        const directData = await getBackupsAndTelemetryDirect(db);
+        return NextResponse.json({
+          success: true,
+          ...directData,
+          isDirectDb: true,
+        });
+      } catch (dbError: any) {
+        console.error(
+          "Direct PostgreSQL fallback also failed for backups:",
+          dbError?.message || dbError,
+        );
+        return NextResponse.json(
+          {
+            success: false,
+            error: coreApiError.message || "خطا در ارتباط با سرویس پشتیبان‌گیری",
+            telemetry: EMPTY_TELEMETRY,
+            backups: [],
+            drills: [],
+          },
+          { status: coreApiError.status || 502 },
+        );
+      }
     }
   } catch (error: any) {
     console.error("Error fetching backups data:", error);

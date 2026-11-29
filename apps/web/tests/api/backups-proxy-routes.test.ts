@@ -192,6 +192,83 @@ describe("Backups Core API Proxy Routes (/api/admin/backups/*)", () => {
       expect(data.jobId).toBe("job-custom-123");
       expect(data.preflight.overallStatus).toBe("READY");
     });
+
+    it("returns 503 with diagnostic code when CORE_API_URL is unset and Core API fails", async () => {
+      const originalCoreApiUrl = process.env.CORE_API_URL;
+      delete process.env.CORE_API_URL;
+      (coreApiFetch as jest.Mock).mockRejectedValueOnce(new TypeError("fetch failed"));
+
+      try {
+        const req = new NextRequest("http://localhost:3000/api/admin/backups/custom-check", {
+          method: "POST",
+          body: JSON.stringify({
+            scope: "SELECTIVE",
+            includedTables: ["User"],
+            compressionLevel: 6,
+          }),
+        });
+
+        const res = await postCustomCheck(req);
+        expect(res.status).toBe(503);
+        const data = await res.json();
+        expect(data.success).toBe(false);
+        expect(data.code).toBe("CORE_API_NOT_CONFIGURED");
+      } finally {
+        if (originalCoreApiUrl === undefined) {
+          delete process.env.CORE_API_URL;
+        } else {
+          process.env.CORE_API_URL = originalCoreApiUrl;
+        }
+      }
+    });
+
+    it("returns 502 with CORE_API_UNREACHABLE when CORE_API_URL is set but unreachable", async () => {
+      const originalCoreApiUrl = process.env.CORE_API_URL;
+      process.env.CORE_API_URL = "https://api.example.com";
+      (coreApiFetch as jest.Mock).mockRejectedValueOnce(new TypeError("fetch failed"));
+
+      try {
+        const req = new NextRequest("http://localhost:3000/api/admin/backups/custom-check", {
+          method: "POST",
+          body: JSON.stringify({
+            scope: "SELECTIVE",
+            includedTables: ["User"],
+            compressionLevel: 6,
+          }),
+        });
+
+        const res = await postCustomCheck(req);
+        expect(res.status).toBe(502);
+        const data = await res.json();
+        expect(data.success).toBe(false);
+        expect(data.code).toBe("CORE_API_UNREACHABLE");
+      } finally {
+        if (originalCoreApiUrl === undefined) {
+          delete process.env.CORE_API_URL;
+        } else {
+          process.env.CORE_API_URL = originalCoreApiUrl;
+        }
+      }
+    });
+
+    it("propagates upstream HTTP status when Core API returns an error status", async () => {
+      const err = Object.assign(new Error("Invalid backup options"), { status: 400 });
+      (coreApiFetch as jest.Mock).mockRejectedValueOnce(err);
+
+      const req = new NextRequest("http://localhost:3000/api/admin/backups/custom-check", {
+        method: "POST",
+        body: JSON.stringify({
+          scope: "SELECTIVE",
+          includedTables: [],
+          compressionLevel: 6,
+        }),
+      });
+
+      const res = await postCustomCheck(req);
+      expect(res.status).toBe(400);
+      const data = await res.json();
+      expect(data.success).toBe(false);
+    });
   });
 
   describe("POST /api/admin/backups/dr-drill", () => {

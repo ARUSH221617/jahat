@@ -2,11 +2,15 @@ import {
   TableCategory,
   TableMetadata,
   BackupJob,
+  BackupTelemetry,
   DRDrillResult,
   CategorizedTableGroup,
   CategorizedTablesResponse,
   MilestonesResponse,
   AcademicMarker,
+  CustomAdvancedCheckOptions,
+  PreflightCheckResult,
+  EMPTY_TELEMETRY,
 } from "@/types/backups";
 
 /**
@@ -616,4 +620,144 @@ export async function getMilestonesDirect(
   }
 
   return { markers, currentLsn };
+}
+
+/**
+ * Fetches real backup jobs, DR drill history, and database telemetry directly from PostgreSQL
+ * when Core API is not reachable (e.g. serverless Vercel deployment without CORE_API_URL).
+ * Throws if PostgreSQL itself is unreachable.
+ */
+export async function getBackupsAndTelemetryDirect(prismaClient: any): Promise<{
+  telemetry: BackupTelemetry;
+  backups: BackupJob[];
+  drills: DRDrillResult[];
+}> {
+  if (!prismaClient) {
+    throw new Error("Prisma client is not available");
+  }
+
+  // Verify database connectivity first so unreachable DB fails loudly
+  const dbSizeRows = await prismaClient.$queryRaw<Array<{ db_bytes: bigint }>>`
+    SELECT pg_database_size(current_database())::bigint AS db_bytes;
+  `;
+  const relationalDbBytes = Number(dbSizeRows?.[0]?.db_bytes ?? 0);
+
+  let backups: BackupJob[] = [];
+  try {
+    const rows = await prismaClient.backupJob.findMany({
+      orderBy: { startedAt: "desc" },
+      take: 100,
+    });
+    backups = rows.map((row: any) => ({
+      id: row.id,
+      type: row.type,
+      status: row.status,
+      startedAt: row.startedAt instanceof Date ? row.startedAt.toISOString() : String(row.startedAt),
+      completedAt:
+        row.completedAt instanceof Date
+          ? row.completedAt.toISOString()
+          : row.completedAt ?? undefined,
+      sizeBytes: Number(row.sizeBytes ?? 0),
+      compressedBytes: Number(row.compressedBytes ?? 0),
+      compressionRatio: Number(row.compressionRatio ?? 1),
+      tablesIncluded: Array.isArray(row.tablesIncluded) ? row.tablesIncluded : [],
+      walStartLsn: row.walStartLsn || "",
+      walStopLsn: row.walStopLsn || "",
+      s3Key: row.s3Key || "",
+      checksum: row.checksum || "",
+      error: row.error ?? undefined,
+      label: row.label ?? undefined,
+      executionLogSummary: Array.isArray(row.executionLogSummary) ? row.executionLogSummary : [],
+      progress: typeof row.progress === "number" ? row.progress : undefined,
+    }));
+  } catch (err: any) {
+    console.warn("Direct BackupJob query skipped:", err?.message);
+  }
+
+  let drills: DRDrillResult[] = [];
+  try {
+    const setting = await prismaClient.setting.findUnique({
+      where: { key: "admin_dr_drills_history" },
+    });
+    if (setting?.value) {
+      const parsed = JSON.parse(setting.value);
+      if (Array.isArray(parsed)) drills = parsed;
+    }
+  } catch (err: any) {
+    console.warn("Direct DR drills query skipped:", err?.message);
+  }
+
+  const totalBackupBytes = backups.reduce(
+    (sum, b) => sum + (b.status === "COMPLETED" ? b.compressedBytes : 0),
+    0
+  );
+  const lastCompleted = backups.find((b) => b.status === "COMPLETED");
+  const lastPassedDrill = drills.find((d) => d.status === "PASSED");
+
+  const telemetry: BackupTelemetry = {
+    ...EMPTY_TELEMETRY,
+    lastWalArchivedAt: lastCompleted?.completedAt || lastCompleted?.startedAt || "",
+    lastSuccessfulDrillAt: lastPassedDrill?.executedAt || "",
+    storageBreakdown: {
+      ...EMPTY_TELEMETRY.storageBreakdown,
+      relationalDbBytes,
+      totalBackupBytes,
+    },
+  };
+
+  return { telemetry, backups, drills };
+}
+
+/**
+ * Runs a real PostgreSQL preflight diagnostic check directly via Prisma
+ * when Core API is unreachable.
+ */
+export async function runPreflightCheckDirect(
+  prismaClient: any,
+  options: Partial<CustomAdvancedCheckOptions>
+): Promise<PreflightCheckResult | null> {
+  if (!prismaClient) return null;
+
+  try {
+    const [tablesData, pgvectorRows] = await Promise.all([
+      getCategorizedTablesDirect(prismaClient),
+      prismaClient
+        .$queryRaw<Array<{ extversion: string }>>`
+          SELECT extversion FROM pg_extension WHERE extname = 'vector' LIMIT 1;
+        `
+        .catch(() => []),
+    ]);
+
+    const allTables = tablesData.categories.flatMap((c) => c.tables);
+    const selectedSet = new Set(options.includedTables || []);
+    const excludedSet = new Set(options.excludedTables || []);
+
+    const targetTables =
+      options.scope === "FULL" || selectedSet.size === 0
+        ? allTables.filter((t) => !excludedSet.has(t.name))
+        : allTables.filter((t) => selectedSet.has(t.name) && !excludedSet.has(t.name));
+
+    const diskRequiredBytes = targetTables.reduce((sum, t) => sum + (t.sizeBytes || 0), 0);
+    const s3Configured = Boolean(
+      process.env.S3_BUCKET_NAME && process.env.S3_ACCESS_KEY_ID && process.env.S3_SECRET_ACCESS_KEY
+    );
+    const pgvectorVersion = pgvectorRows?.[0]?.extversion;
+
+    return {
+      diskFreeBytes: 0,
+      diskRequiredBytes,
+      diskSpaceCheck: "WARN",
+      walBacklogSegments: 0,
+      walQueueCheck: "WARN",
+      s3Connectivity: s3Configured,
+      s3WriteCheck: s3Configured ? "PASS" : "FAIL",
+      pgvectorExtensionVersion: pgvectorVersion,
+      overallStatus: "BLOCKED",
+      message:
+        "سرویس Core API (اجراکننده پشتیبان‌گیری فیزیکی و صف BullMQ) در این استقرار در دسترس نیست؛ بررسی پیش‌نیاز پایگاه‌داده انجام شد.",
+    };
+  } catch (err: any) {
+    console.warn("Direct preflight check failed:", err?.message);
+    return null;
+  }
 }
