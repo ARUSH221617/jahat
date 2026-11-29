@@ -425,33 +425,67 @@ export function BackupTableList({
                       <td className="py-3 px-4 text-center" onClick={(e) => e.stopPropagation()}>
                         <div className="flex items-center justify-center gap-2">
                           {bk.status === "RUNNING" ? (
-                            <>
-                              {/* Progress bar instead of play / spin animation on button */}
-                              <div
-                                className="flex items-center gap-2 px-3 py-1.5 rounded-[14px] bg-primary/10 border border-primary/20 min-w-[130px] text-xs font-bold"
-                                title={`پیشرفت فرآیند: ${bk.progress ?? 65}%`}
-                              >
-                                <div className="flex-1 bg-muted/60 rounded-full h-2 overflow-hidden border border-border/40">
-                                  <div
-                                    className="bg-gradient-to-r from-primary to-[#00c9a7] h-full rounded-full transition-all duration-300"
-                                    style={{ width: `${bk.progress ?? 65}%` }}
-                                  />
-                                </div>
-                                <span className="font-mono text-[11px] font-bold text-primary">
-                                  {bk.progress ?? 65}%
-                                </span>
-                              </div>
+                            (() => {
+                              const pct = Math.min(100, Math.max(0, bk.progress ?? 65));
+                              const radius = 9;
+                              const circumference = 2 * Math.PI * radius;
+                              const strokeDashoffset = circumference - (pct / 100) * circumference;
 
-                              {/* Stop Button */}
-                              <button
-                                onClick={(e) => handleStop(bk, e)}
-                                className="px-3 py-1.5 rounded-[14px] bg-[#ff647c]/10 hover:bg-[#ff647c] text-[#ff647c] hover:text-white border border-[#ff647c]/30 text-xs font-bold transition flex items-center gap-1.5 shadow-2xs group"
-                                title="توقف عملیات پشتیبان‌گیری"
-                              >
-                                <Square className="w-3 h-3 fill-current group-hover:scale-110 transition-transform" />
-                                <span>توقف</span>
-                              </button>
-                            </>
+                              return (
+                                <>
+                                  {/* Circular progress indicator */}
+                                  <div
+                                    role="progressbar"
+                                    aria-valuenow={pct}
+                                    aria-valuemin={0}
+                                    aria-valuemax={100}
+                                    className="flex items-center gap-2 px-3 py-1.5 rounded-[14px] bg-primary/10 border border-primary/20 text-xs font-bold"
+                                    title={`پیشرفت فرآیند: ${pct}%`}
+                                  >
+                                    <svg
+                                      className="w-5 h-5 -rotate-90 shrink-0"
+                                      viewBox="0 0 24 24"
+                                      aria-hidden="true"
+                                    >
+                                      <circle
+                                        cx="12"
+                                        cy="12"
+                                        r={radius}
+                                        fill="none"
+                                        stroke="currentColor"
+                                        strokeWidth="2.5"
+                                        className="text-muted/60"
+                                      />
+                                      <circle
+                                        cx="12"
+                                        cy="12"
+                                        r={radius}
+                                        fill="none"
+                                        stroke="currentColor"
+                                        strokeWidth="2.5"
+                                        strokeLinecap="round"
+                                        strokeDasharray={circumference}
+                                        strokeDashoffset={strokeDashoffset}
+                                        className="text-primary transition-all duration-300"
+                                      />
+                                    </svg>
+                                    <span className="font-mono text-[11px] font-bold text-primary">
+                                      {pct}%
+                                    </span>
+                                  </div>
+
+                                  {/* Stop Button */}
+                                  <button
+                                    onClick={(e) => handleStop(bk, e)}
+                                    className="px-3 py-1.5 rounded-[14px] bg-[#ff647c]/10 hover:bg-[#ff647c] text-[#ff647c] hover:text-white border border-[#ff647c]/30 text-xs font-bold transition flex items-center gap-1.5 shadow-2xs group"
+                                    title="توقف عملیات پشتیبان‌گیری"
+                                  >
+                                    <Square className="w-3 h-3 fill-current group-hover:scale-110 transition-transform" />
+                                    <span>توقف</span>
+                                  </button>
+                                </>
+                              );
+                            })()
                           ) : (
                             <>
                               <button
