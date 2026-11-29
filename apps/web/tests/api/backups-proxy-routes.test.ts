@@ -14,7 +14,9 @@ import { GET as getStream } from "@/app/api/admin/backups/stream/[jobId]/route";
 import { GET as getDownload } from "@/app/api/admin/backups/download/route";
 import { POST as postStop } from "@/app/api/admin/backups/stop/route";
 import { coreApiFetch } from "@/lib/api";
+import { getCoreApiUrl } from "@/lib/api/config";
 import { auth } from "@/lib/auth";
+import { hasPermission } from "@/lib/permissions";
 
 jest.mock("next/headers", () => ({
   cookies: jest.fn().mockResolvedValue({
@@ -33,6 +35,7 @@ jest.mock("@/lib/permissions", () => ({
 }));
 
 jest.mock("@/lib/api", () => ({
+  ...jest.requireActual("@/lib/api/config"),
   coreApiFetch: jest.fn(),
 }));
 
@@ -90,16 +93,16 @@ describe("Backups Core API Proxy Routes (/api/admin/backups/*)", () => {
       expect(data.backups[0].id).toBe("bk-live-1");
     });
 
-    it("falls back gracefully when Core API is unreachable", async () => {
+    it("fails loudly with 502 when Core API is unreachable", async () => {
       (coreApiFetch as jest.Mock).mockRejectedValue(new Error("Connection refused"));
 
       const res = await getBackups();
-      expect(res.status).toBe(200);
+      expect(res.status).toBe(502);
       const data = await res.json();
-      expect(data.success).toBe(true);
-      expect(data.isFallback).toBe(true);
+      expect(data.success).toBe(false);
+      expect(data.error).toBeDefined();
       expect(data.telemetry).toBeDefined();
-      expect(data.backups).toBeDefined();
+      expect(data.backups).toEqual([]);
     });
   });
 
@@ -300,6 +303,211 @@ describe("Backups Core API Proxy Routes (/api/admin/backups/*)", () => {
       const data = await res.json();
       expect(data.error).toContain("عملیات بازیابی پایگاه‌داده انجام نشد");
     });
+
+    it("enforces Two-Man Rule by rejecting dualAdminApprovalCode matching session.user.id with 400", async () => {
+      const selfApproveReq = new NextRequest("http://localhost:3000/api/admin/backups/restore", {
+        method: "POST",
+        body: JSON.stringify({
+          targetTimestamp: "2026-11-20T12:00:00Z",
+          targetEnvironment: "PRODUCTION_ROLLBACK",
+          confirmationPhrase: "CONFIRM-RESTORE-POINT-IN-TIME",
+          dualAdminApprovalCode: "admin-1",
+          otpToken: "654321",
+        }),
+      });
+
+      const res = await postRestore(selfApproveReq);
+      expect(res.status).toBe(400);
+      const data = await res.json();
+      expect(data.error).toContain("Two-Man Rule");
+      expect(coreApiFetch).not.toHaveBeenCalled();
+    });
+
+    it("rejects production blocklist dummy approval code with 400", async () => {
+      const dummyCodeReq = new NextRequest("http://localhost:3000/api/admin/backups/restore", {
+        method: "POST",
+        body: JSON.stringify({
+          targetTimestamp: "2026-11-20T12:00:00Z",
+          targetEnvironment: "PRODUCTION_ROLLBACK",
+          confirmationPhrase: "CONFIRM-RESTORE-POINT-IN-TIME",
+          dualAdminApprovalCode: "SUPER-ADMIN-DIRECT-KEY",
+          otpToken: "654321",
+        }),
+      });
+
+      const res = await postRestore(dummyCodeReq);
+      expect(res.status).toBe(400);
+      expect(coreApiFetch).not.toHaveBeenCalled();
+    });
+
+    it("rejects production blocklist dummy OTP 999888 with 400", async () => {
+      const dummyOtpReq = new NextRequest("http://localhost:3000/api/admin/backups/restore", {
+        method: "POST",
+        body: JSON.stringify({
+          targetTimestamp: "2026-11-20T12:00:00Z",
+          targetEnvironment: "PRODUCTION_ROLLBACK",
+          confirmationPhrase: "CONFIRM-RESTORE-POINT-IN-TIME",
+          dualAdminApprovalCode: "ADM-9941",
+          otpToken: "999888",
+        }),
+      });
+
+      const res = await postRestore(dummyOtpReq);
+      expect(res.status).toBe(400);
+      expect(coreApiFetch).not.toHaveBeenCalled();
+    });
+
+    it("accepts valid PRODUCTION_ROLLBACK with CONFIRM-RESTORE-POINT-IN-TIME", async () => {
+      (coreApiFetch as jest.Mock).mockResolvedValueOnce({
+        success: true,
+        message: "بازیابی عملیاتی آغاز شد",
+        jobId: "restore-prod-1",
+        targetTimestamp: "2026-11-20T12:00:00Z",
+        environment: "PRODUCTION_ROLLBACK",
+      });
+
+      const prodReq = new NextRequest("http://localhost:3000/api/admin/backups/restore", {
+        method: "POST",
+        body: JSON.stringify({
+          targetTimestamp: "2026-11-20T12:00:00Z",
+          targetEnvironment: "PRODUCTION_ROLLBACK",
+          confirmationPhrase: "CONFIRM-RESTORE-POINT-IN-TIME",
+          dualAdminApprovalCode: "ADM-9941",
+          otpToken: "654321",
+        }),
+      });
+
+      const res = await postRestore(prodReq);
+      expect(res.status).toBe(200);
+      const data = await res.json();
+      expect(data.success).toBe(true);
+      expect(data.jobId).toBe("restore-prod-1");
+    });
+
+    it.each(["super-admin-direct-key", "Minimal-Dev-Approval", "test-key"])(
+      "rejects lowercase/mixed-case production dummy approval code %s with 400 before coreApiFetch",
+      async (dummyCode) => {
+        const req = new NextRequest("http://localhost:3000/api/admin/backups/restore", {
+          method: "POST",
+          body: JSON.stringify({
+            targetTimestamp: "2026-11-20T12:00:00Z",
+            targetEnvironment: "PRODUCTION_ROLLBACK",
+            confirmationPhrase: "CONFIRM-RESTORE-POINT-IN-TIME",
+            dualAdminApprovalCode: dummyCode,
+            otpToken: "654321",
+          }),
+        });
+
+        const res = await postRestore(req);
+        expect(res.status).toBe(400);
+        expect(coreApiFetch).not.toHaveBeenCalled();
+      }
+    );
+
+    it("rejects STAGING_SANDBOX with policy MINIMAL when dualAdminApprovalCode is missing or < 4 chars with 400 before coreApiFetch", async () => {
+      for (const dualAdminApprovalCode of [undefined, "abc"]) {
+        const req = new NextRequest("http://localhost:3000/api/admin/backups/restore", {
+          method: "POST",
+          body: JSON.stringify({
+            targetTimestamp: "2026-11-20T12:00:00Z",
+            targetEnvironment: "STAGING_SANDBOX",
+            policy: "MINIMAL",
+            confirmationPhrase: "CONFIRM",
+            dualAdminApprovalCode,
+            otpToken: "123456",
+          }),
+        });
+
+        const res = await postRestore(req);
+        expect(res.status).toBe(400);
+        expect(coreApiFetch).not.toHaveBeenCalled();
+      }
+    });
+
+    it("rejects STAGING_SANDBOX with policy MINIMAL when otpToken is missing or not 6 digits with 400 before coreApiFetch", async () => {
+      for (const otpToken of [undefined, "12345", "12345a"]) {
+        const req = new NextRequest("http://localhost:3000/api/admin/backups/restore", {
+          method: "POST",
+          body: JSON.stringify({
+            targetTimestamp: "2026-11-20T12:00:00Z",
+            targetEnvironment: "STAGING_SANDBOX",
+            policy: "MINIMAL",
+            confirmationPhrase: "CONFIRM",
+            dualAdminApprovalCode: "ADM-9941",
+            otpToken,
+          }),
+        });
+
+        const res = await postRestore(req);
+        expect(res.status).toBe(400);
+        expect(coreApiFetch).not.toHaveBeenCalled();
+      }
+    });
+
+    it("accepts STAGING_SANDBOX with policy MINIMAL, CONFIRM phrase, valid dualAdminApprovalCode, and 6-digit otpToken", async () => {
+      (coreApiFetch as jest.Mock).mockResolvedValueOnce({
+        success: true,
+        message: "بازیابی آزمایشی آغاز شد",
+        jobId: "restore-staging-minimal-1",
+        targetTimestamp: "2026-11-20T12:00:00Z",
+        environment: "STAGING_SANDBOX",
+      });
+
+      const req = new NextRequest("http://localhost:3000/api/admin/backups/restore", {
+        method: "POST",
+        body: JSON.stringify({
+          targetTimestamp: "2026-11-20T12:00:00Z",
+          targetEnvironment: "STAGING_SANDBOX",
+          policy: "MINIMAL",
+          confirmationPhrase: "CONFIRM",
+          dualAdminApprovalCode: "ADM-9941",
+          otpToken: "123456",
+        }),
+      });
+
+      const res = await postRestore(req);
+      expect(res.status).toBe(200);
+      const data = await res.json();
+      expect(data.success).toBe(true);
+      expect(data.jobId).toBe("restore-staging-minimal-1");
+      expect(coreApiFetch).toHaveBeenCalledTimes(1);
+    });
+
+    it("rejects STAGING_SANDBOX with policy SUPER_ADMIN_ONLY when phrase, dualAdminApprovalCode, or otpToken is invalid", async () => {
+      const invalidCases = [
+        {
+          confirmationPhrase: "CONFIRM",
+          dualAdminApprovalCode: "ADM-9941",
+          otpToken: "123456",
+        },
+        {
+          confirmationPhrase: "CONFIRM-RESTORE-TO-STAGING",
+          dualAdminApprovalCode: "",
+          otpToken: "123456",
+        },
+        {
+          confirmationPhrase: "CONFIRM-RESTORE-TO-STAGING",
+          dualAdminApprovalCode: "ADM-9941",
+          otpToken: "12345",
+        },
+      ];
+
+      for (const payload of invalidCases) {
+        const req = new NextRequest("http://localhost:3000/api/admin/backups/restore", {
+          method: "POST",
+          body: JSON.stringify({
+            targetTimestamp: "2026-11-20T12:00:00Z",
+            targetEnvironment: "STAGING_SANDBOX",
+            policy: "SUPER_ADMIN_ONLY",
+            ...payload,
+          }),
+        });
+
+        const res = await postRestore(req);
+        expect(res.status).toBe(400);
+        expect(coreApiFetch).not.toHaveBeenCalled();
+      }
+    });
   });
 
   describe("POST /api/admin/backups/stop", () => {
@@ -322,18 +530,68 @@ describe("Backups Core API Proxy Routes (/api/admin/backups/*)", () => {
   });
 
   describe("GET /api/admin/backups/download", () => {
+    it("returns 401 when unauthenticated", async () => {
+      (auth as jest.Mock).mockResolvedValueOnce(null);
+
+      const req = new NextRequest("http://localhost:3000/api/admin/backups/download?id=bk-test-1");
+      const res = await getDownload(req);
+      expect(res.status).toBe(401);
+    });
+
+    it("returns 403 when authenticated user lacks download permissions", async () => {
+      (auth as jest.Mock).mockResolvedValueOnce({
+        user: { id: "viewer-1", role: "VIEWER" },
+      });
+      (hasPermission as jest.Mock).mockResolvedValue(false);
+
+      try {
+        const req = new NextRequest("http://localhost:3000/api/admin/backups/download?id=bk-test-1");
+        const res = await getDownload(req);
+        expect(res.status).toBe(403);
+      } finally {
+        (hasPermission as jest.Mock).mockResolvedValue(true);
+      }
+    });
+
     it("rejects download without backup id with 400", async () => {
       const req = new NextRequest("http://localhost:3000/api/admin/backups/download");
       const res = await getDownload(req);
       expect(res.status).toBe(400);
     });
 
-    it("serves backup archive with attachment headers", async () => {
-      const req = new NextRequest("http://localhost:3000/api/admin/backups/download?id=bk-test-1");
-      const res = await getDownload(req);
-      expect(res.status).toBe(200);
-      expect(res.headers.get("Content-Type")).toContain("application/gzip");
-      expect(res.headers.get("Content-Disposition")).toContain("attachment");
+    it("serves backup archive with attachment headers from Core API port 3001", async () => {
+      const mockStream = new ReadableStream({
+        start(controller) {
+          controller.enqueue(new Uint8Array([0x1f, 0x8b, 0x08, 0x00]));
+          controller.close();
+        },
+      });
+
+      const originalFetch = global.fetch;
+      const fetchMock = jest.fn().mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        body: mockStream,
+        headers: new Headers({
+          "content-type": "application/gzip",
+          "content-disposition": 'attachment; filename="bk-test-1.sql.gz"',
+        }),
+      } as any);
+      global.fetch = fetchMock;
+
+      try {
+        const req = new NextRequest("http://localhost:3000/api/admin/backups/download?id=bk-test-1");
+        const res = await getDownload(req);
+        expect(res.status).toBe(200);
+        expect(res.headers.get("Content-Type")).toContain("application/gzip");
+        expect(res.headers.get("Content-Disposition")).toContain("attachment");
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        expect(fetchMock.mock.calls[0][0]).toBe(
+          "http://localhost:3001/api/v1/admin/backups/bk-test-1/download"
+        );
+      } finally {
+        global.fetch = originalFetch;
+      }
     });
   });
 
@@ -417,20 +675,53 @@ describe("Backups Core API Proxy Routes (/api/admin/backups/*)", () => {
       });
 
       const originalFetch = global.fetch;
-      global.fetch = jest.fn().mockResolvedValueOnce({
+      const fetchMock = jest.fn().mockResolvedValueOnce({
         ok: true,
         status: 200,
         body: mockStream,
       } as any);
+      global.fetch = fetchMock;
 
       try {
         const req = new NextRequest("http://localhost:3000/api/admin/backups/stream/job-123");
         const res = await getStream(req, { params: Promise.resolve({ jobId: "job-123" }) });
         expect(res.status).toBe(200);
         expect(res.headers.get("Content-Type")).toBe("text/event-stream");
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        expect(fetchMock.mock.calls[0][0]).toBe(
+          "http://localhost:3001/api/v1/admin/backups/stream/job-123"
+        );
       } finally {
         global.fetch = originalFetch;
       }
+    });
+  });
+
+  describe("getCoreApiUrl()", () => {
+    const originalCoreApiUrl = process.env.CORE_API_URL;
+
+    afterEach(() => {
+      if (originalCoreApiUrl === undefined) {
+        delete process.env.CORE_API_URL;
+      } else {
+        process.env.CORE_API_URL = originalCoreApiUrl;
+      }
+    });
+
+    it("strips single and multiple trailing slashes from CORE_API_URL", () => {
+      process.env.CORE_API_URL = "http://localhost:3001/";
+      expect(getCoreApiUrl()).toBe("http://localhost:3001");
+
+      process.env.CORE_API_URL = "http://localhost:3001//";
+      expect(getCoreApiUrl()).toBe("http://localhost:3001");
+
+      process.env.CORE_API_URL = "http://localhost:3001///";
+      expect(getCoreApiUrl()).toBe("http://localhost:3001");
+    });
+
+    it("falls back to http://localhost:3001 when CORE_API_URL is unset", () => {
+      delete process.env.CORE_API_URL;
+      expect(getCoreApiUrl()).toBe("http://localhost:3001");
     });
   });
 });

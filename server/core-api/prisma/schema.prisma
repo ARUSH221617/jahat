@@ -1282,3 +1282,30 @@ model UserAchievement {
   @@index([achievementId])
 }
 
+model BackupJob {
+  id                  String    @id
+  type                String    // FULL | DIFF | INCR | CUSTOM_SELECTIVE
+  status              String    @default("PENDING") // PENDING | RUNNING | COMPLETED | FAILED
+  startedAt           DateTime  @default(now())
+  completedAt         DateTime?
+  sizeBytes           BigInt    @default(0)
+  compressedBytes     BigInt    @default(0)
+  compressionRatio    Float     @default(1.0)
+  tablesIncluded      String[]  @default([])
+  walStartLsn         String    @default("")
+  walStopLsn          String    @default("")
+  s3Key               String    @default("")
+  checksum            String    @default("")
+  error               String?
+  createdBy           String?
+  note                String?
+  label               String?
+  progress            Int       @default(0)
+  executionLogSummary String[]  @default([])
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  @@index([status])
+  @@index([startedAt])
+}
+

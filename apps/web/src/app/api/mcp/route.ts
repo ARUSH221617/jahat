@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { verifyMcpAgentAuth } from "@/lib/mcp/auth";
-import { MCP_ADMIN_TOOLS, getPermittedMcpTools } from "@/lib/mcp/server-tools";
+import { MCP_ADMIN_TOOLS, getPermittedMcpTools, isMcpToolPermitted } from "@/lib/mcp/server-tools";
 import { hasPermission } from "@/lib/permissions";
 
 export const dynamic = "force-dynamic";
@@ -160,7 +160,7 @@ export async function POST(req: NextRequest) {
       }
 
       // Enforce dynamic RBAC check at execution time
-      const isAllowed = await hasPermission("AGENT", tool.permissionKey);
+      const isAllowed = await isMcpToolPermitted("AGENT", tool);
       if (!isAllowed) {
         return NextResponse.json(
           {

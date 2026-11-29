@@ -19,57 +19,28 @@ export async function POST(request: NextRequest) {
 
     const body: PITRRecoveryRequest = await request.json();
 
-    // 1. Strict validation of confirmation credentials
+    // 1. Strict validation of confirmation credentials (aligned with BackupsService.executeRestore)
     const isProd = body.targetEnvironment === "PRODUCTION_ROLLBACK";
     const policy = body.policy || "STRICT_MULTI_STEP";
+    const rawPhrase = typeof body.confirmationPhrase === "string" ? body.confirmationPhrase : "";
+    const dualCode =
+      typeof body.dualAdminApprovalCode === "string" ? body.dualAdminApprovalCode.trim() : "";
+    const otpToken = typeof body.otpToken === "string" ? body.otpToken.trim() : "";
 
-    // For production rollback, strictly enforce two-man rule and real credentials
-    if (isProd || policy === "STRICT_MULTI_STEP") {
-      const expectedPhrase = isProd
-        ? "CONFIRM-RESTORE-POINT-IN-TIME"
-        : "CONFIRM-RESTORE-TO-STAGING";
-
-      if (body.confirmationPhrase !== expectedPhrase) {
+    if (isProd) {
+      if (rawPhrase !== "CONFIRM-RESTORE-POINT-IN-TIME") {
         return NextResponse.json(
           { error: "عبارت تاییدیه امنیتی نادرست است" },
           { status: 400 }
         );
       }
-
-      if (!body.dualAdminApprovalCode || body.dualAdminApprovalCode.trim().length < 4) {
-        return NextResponse.json(
-          { error: "کد تایید ادمین دوم معتبر نیست" },
-          { status: 400 }
-        );
-      }
-
-      const forbiddenDummyCodes = ["SUPER-ADMIN-DIRECT-KEY", "MINIMAL-DEV-APPROVAL", "TEST-KEY"];
-      if (isProd && forbiddenDummyCodes.includes(body.dualAdminApprovalCode.trim())) {
-        return NextResponse.json(
-          { error: "استفاده از کلیدهای موقت برای بازنشانی محیط عملیاتی مجاز نیست" },
-          { status: 400 }
-        );
-      }
-
-      if (!body.otpToken || body.otpToken.trim().length !== 6) {
-        return NextResponse.json(
-          { error: "کد احراز هویت دو مرحله‌ای (OTP) نامعتبر است" },
-          { status: 400 }
-        );
-      }
-
-      if (isProd && body.otpToken.trim() === "999888") {
-        return NextResponse.json(
-          { error: "کد OTP تست برای بازنشانی محیط عملیاتی غیرمجاز است" },
-          { status: 400 }
-        );
-      }
     } else if (policy === "MINIMAL") {
-      const minimalPhrase = (body.confirmationPhrase || "").trim().toUpperCase();
+      const normalizedPhrase = rawPhrase.trim().toUpperCase();
       const valid =
-        minimalPhrase === "CONFIRM" ||
-        minimalPhrase === body.targetEnvironment ||
-        minimalPhrase === "CONFIRM-RESTORE";
+        rawPhrase === "CONFIRM-RESTORE-TO-STAGING" ||
+        normalizedPhrase === "CONFIRM" ||
+        normalizedPhrase === "STAGING_SANDBOX" ||
+        normalizedPhrase === "CONFIRM-RESTORE";
 
       if (!valid) {
         return NextResponse.json(
@@ -77,6 +48,49 @@ export async function POST(request: NextRequest) {
           { status: 400 }
         );
       }
+    } else if (rawPhrase !== "CONFIRM-RESTORE-TO-STAGING") {
+      return NextResponse.json(
+        { error: "عبارت تاییدیه امنیتی نادرست است" },
+        { status: 400 }
+      );
+    }
+
+    if (dualCode.length < 4) {
+      return NextResponse.json(
+        { error: "کد تایید ادمین دوم معتبر نیست" },
+        { status: 400 }
+      );
+    }
+
+    if (session.user.id && dualCode === String(session.user.id).trim()) {
+      return NextResponse.json(
+        { error: "کد تایید ادمین دوم نمی‌تواند برابر با شناسه کاربر جاری باشد (Two-Man Rule)" },
+        { status: 400 }
+      );
+    }
+
+    if (isProd) {
+      const forbiddenDummyCodes = ["SUPER-ADMIN-DIRECT-KEY", "MINIMAL-DEV-APPROVAL", "TEST-KEY"];
+      if (forbiddenDummyCodes.includes(dualCode.toUpperCase())) {
+        return NextResponse.json(
+          { error: "استفاده از کلیدهای موقت برای بازنشانی محیط عملیاتی مجاز نیست" },
+          { status: 400 }
+        );
+      }
+    }
+
+    if (!/^\d{6}$/.test(otpToken)) {
+      return NextResponse.json(
+        { error: "کد احراز هویت دو مرحله‌ای (OTP) نامعتبر است" },
+        { status: 400 }
+      );
+    }
+
+    if (isProd && otpToken === "999888") {
+      return NextResponse.json(
+        { error: "کد OTP تست برای بازنشانی محیط عملیاتی غیرمجاز است" },
+        { status: 400 }
+      );
     }
 
     // 2. Delegate to Core API - must fail loudly on Core API error (never mock success)

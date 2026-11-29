@@ -29,6 +29,7 @@ import { commentRoutes } from './modules/comments/comments.routes.js';
 import { learningRoutes } from './modules/learning/learning.routes.js';
 import { permissionRoutes } from './modules/permissions/permissions.routes.js';
 import { backupsRoutes } from './modules/backups/backups.routes.js';
+import { BackupsService } from './modules/backups/backups.service.js';
 import { startTelegramBot } from './modules/auth/telegram.bot.js';
 
 export async function buildApp() {
@@ -416,6 +417,9 @@ const start = async () => {
     await app.listen({ port, host });
     app.log.info(`Core API server listening at http://${host}:${port}`);
     app.log.info(`Swagger UI available at http://${host}:${port}/docs`);
+
+    // Initialize BullMQ physical backup worker
+    BackupsService.getInstance().initializeWorker();
 
     // Start Telegram bot instance in background if token is set
     if (process.env.TELEGRAM_BOT_TOKEN) {

@@ -3,7 +3,6 @@ import { auth } from "@/lib/auth";
 import { hasPermission } from "@/lib/permissions";
 import { coreApiFetch } from "@/lib/api";
 import { DRDrillResult } from "@/types/backups";
-import { addDrillResult } from "@/lib/backups-schema";
 
 export async function POST(request: NextRequest) {
   try {

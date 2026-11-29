@@ -1,18 +1,66 @@
 import { db } from "@/lib/db";
 import { hasPermission, PermissionKey } from "@/lib/permissions";
-import {
-  PRISMA_TABLES_METADATA,
-  getActiveBackupJobs,
-  addBackupJob,
-  getActiveDrillResults,
-  addDrillResult,
-} from "@/lib/backups-schema";
-import { BackupJob, DRDrillResult, PreflightCheckResult, TableMetadata, EMPTY_TELEMETRY } from "@/types/backups";
+import { getCoreApiUrl } from "@/lib/api/config";
+
+const INTERNAL_SERVICE_KEY = process.env.INTERNAL_SERVICE_KEY || "";
+
+async function mcpCoreApiFetch<T>(
+  endpoint: string,
+  agentUser: any,
+  init: RequestInit = {}
+): Promise<T> {
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    ...(init.headers as Record<string, string> | undefined),
+  };
+
+  if (INTERNAL_SERVICE_KEY) {
+    headers["X-Internal-Service-Key"] = INTERNAL_SERVICE_KEY;
+  }
+  if (agentUser?.id) {
+    headers["x-user-id"] = String(agentUser.id);
+  }
+  headers["x-user-role"] = String(agentUser?.role || "AGENT").toUpperCase();
+  if (agentUser?.mobile) {
+    headers["x-user-mobile"] = String(agentUser.mobile);
+  }
+  if (agentUser?.name) {
+    headers["x-user-name"] = encodeURIComponent(String(agentUser.name));
+  }
+
+  const normalizedEndpoint = endpoint.startsWith("/") ? endpoint : `/${endpoint}`;
+  const res = await fetch(`${getCoreApiUrl()}${normalizedEndpoint}`, {
+    ...init,
+    headers,
+    cache: "no-store",
+  });
+
+  const text = await res.text();
+  let parsed: any = {};
+  if (text) {
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      parsed = { message: text };
+    }
+  }
+
+  if (!res.ok) {
+    const errMsg = parsed?.error || parsed?.message || `Core API HTTP ${res.status}`;
+    const err = new Error(errMsg) as Error & { status?: number; data?: unknown };
+    err.status = res.status;
+    err.data = parsed;
+    throw err;
+  }
+
+  return parsed as T;
+}
 
 export interface McpServerTool {
   name: string;
   description: string;
   permissionKey: PermissionKey;
+  anyPermissionKeys?: PermissionKey[];
   inputSchema: {
     type: "object";
     properties: Record<string, any>;
@@ -833,100 +881,20 @@ export const MCP_ADMIN_TOOLS: McpServerTool[] = [
   // --- ENTERPRISE BACKUP & DISASTER RECOVERY (DR) TOOLS ---
   {
     name: "get_backup_telemetry",
-    description: "دریافت وضعیت زنده سلامت پشتیبان‌گیری، شاخص RPO، پیش‌بینی RTO، وضعیت WAL و تطابق با استاندارد 3-2-1-1-0",
+    description: "دریافت وضعیت زنده سلامت پشتیبان‌گیری، شاخص RPO، پیش‌بینی RTO، وضعیت WAL و تطابق با استاندارد 3-2-1-1-0 از Core API",
     permissionKey: "backups.view",
     inputSchema: {
       type: "object",
       properties: {},
     },
-    handler: async () => {
-      let currentRpoSeconds = 18;
-      let rpoStatus: "HEALTHY" | "DEGRADED" | "CRITICAL" = "HEALTHY";
-      let lastWalArchivedAt = new Date().toISOString();
-      let relationalDbBytes = 524 * 1024 * 1024;
-
-      try {
-        const archiverStats = await db.$queryRaw<
-          Array<{
-            archived_count: bigint;
-            last_archived_wal: string | null;
-            last_archived_time: Date | null;
-            failed_count: bigint;
-          }>
-        >`
-          SELECT archived_count, last_archived_wal, last_archived_time, failed_count
-          FROM pg_stat_archiver;
-        `;
-
-        if (archiverStats?.length > 0 && archiverStats[0].last_archived_time) {
-          const diffSeconds = Math.max(
-            1,
-            Math.floor(
-              (Date.now() - new Date(archiverStats[0].last_archived_time).getTime()) / 1000
-            )
-          );
-          currentRpoSeconds = diffSeconds;
-          lastWalArchivedAt = new Date(archiverStats[0].last_archived_time).toISOString();
-        }
-
-        const dbSizeRes = await db.$queryRaw<Array<{ dbsize: bigint }>>`
-          SELECT pg_database_size(current_database()) as dbsize;
-        `;
-        if (dbSizeRes?.length > 0 && dbSizeRes[0].dbsize) {
-          relationalDbBytes = Number(dbSizeRes[0].dbsize);
-        }
-      } catch {
-        // Fallback to baseline database metrics
-      }
-
-      if (currentRpoSeconds < 60) {
-        rpoStatus = "HEALTHY";
-      } else if (currentRpoSeconds < 300) {
-        rpoStatus = "DEGRADED";
-      } else {
-        rpoStatus = "CRITICAL";
-      }
-
-      const projectedRtoSeconds = Math.max(
-        120,
-        Math.floor(relationalDbBytes / (25 * 1024 * 1024)) + 60
-      );
-
-      const activeDrills = getActiveDrillResults();
-      const latestDrill = activeDrills[0];
-      const lastSuccessfulDrillAt =
-        latestDrill?.executedAt || new Date().toISOString();
-
-      const storageBreakdown = {
-        relationalDbBytes,
-        vectorEmbeddingsBytes: 696 * 1024 * 1024,
-        rawVideosBytes: 142 * 1024 * 1024 * 1024,
-        hlsSegmentsBytes: 218 * 1024 * 1024 * 1024,
-        examSubmissionsBytes: 110 * 1024 * 1024,
-        totalBackupBytes: relationalDbBytes + 360 * 1024 * 1024 * 1024,
-      };
-
-      return {
-        currentRpoSeconds,
-        rpoStatus,
-        lastWalArchivedAt,
-        projectedRtoSeconds,
-        lastSuccessfulDrillAt,
-        compliance32110: {
-          localNvme: true,
-          standbyReplica: true,
-          offsiteS3: true,
-          immutableWorm: true,
-          zeroErrorsDrill: true,
-        },
-        storageBreakdown,
-      };
+    handler: async (_args, { agentUser }) => {
+      return mcpCoreApiFetch("/api/v1/admin/backups/telemetry", agentUser);
     },
   },
 
   {
     name: "list_backups",
-    description: "دریافت فهرست نسخه‌های پشتیبان تهیه‌شده (کامل، دیفرانسیل، افزایشی، سفارشی) به همراه حجم، نرخ فشرده‌سازی Zstandard و LSN",
+    description: "دریافت فهرست واقعی نسخه‌های پشتیبان ذخیره‌شده در PostgreSQL (کامل، دیفرانسیل، افزایشی، سفارشی) به همراه حجم واقعی، چک‌سام SHA-256، کلید S3 و LSN",
     permissionKey: "backups.view",
     inputSchema: {
       type: "object",
@@ -941,20 +909,31 @@ export const MCP_ADMIN_TOOLS: McpServerTool[] = [
         },
       },
     },
-    handler: async (args) => {
-      const limit = Math.min(Math.max(Number(args.limit) || 10, 1), 50);
-      let backups = [...getActiveBackupJobs()];
-      if (args.type && args.type !== "ALL") {
+    handler: async (args, { agentUser }) => {
+      const limit = Math.min(Math.max(Number(args?.limit) || 10, 1), 50);
+      const data = await mcpCoreApiFetch<{
+        success: boolean;
+        backups: Array<Record<string, any>>;
+        drills: Array<Record<string, any>>;
+      }>("/api/v1/admin/backups", agentUser);
+
+      let backups = Array.isArray(data?.backups) ? data.backups : [];
+      if (args?.type && args.type !== "ALL") {
         backups = backups.filter((b) => b.type === args.type);
       }
       const sliced = backups.slice(0, limit);
-      return { total: backups.length, count: sliced.length, backups: sliced };
+      return {
+        total: backups.length,
+        count: sliced.length,
+        backups: sliced,
+        drills: Array.isArray(data?.drills) ? data.drills : [],
+      };
     },
   },
 
   {
     name: "get_backup_tables_metadata",
-    description: "دریافت لیست و دسته‌بندی تمام جداول پایگاه داده به تفکیک دسته‌های هویتی، دوره‌ها، آزمون‌ها، بردارها (pgvector) و لاگ‌ها به همراه تعداد تخمینی سطرها",
+    description: "دریافت لیست و آمار زنده جداول پایگاه داده PostgreSQL به تفکیک دسته‌بندی (هویتی، دوره‌ها، آزمون‌ها، مالی، بردارهای pgvector، رسانه و ممیزی)",
     permissionKey: "backups.view",
     inputSchema: {
       type: "object",
@@ -965,18 +944,38 @@ export const MCP_ADMIN_TOOLS: McpServerTool[] = [
         },
       },
     },
-    handler: async (args) => {
-      let tables: TableMetadata[] = [...PRISMA_TABLES_METADATA];
-      if (args.category) {
-        tables = tables.filter((t) => t.category === args.category);
+    handler: async (args, { agentUser }) => {
+      const data = await mcpCoreApiFetch<{
+        categories: Array<{
+          category: string;
+          labelFa: string;
+          tables: Array<Record<string, any>>;
+        }>;
+      }>("/api/v1/admin/backups/tables", agentUser);
+
+      let categories = Array.isArray(data?.categories) ? data.categories : [];
+      if (args?.category) {
+        categories = categories.filter((c) => c.category === args.category);
       }
-      return { total: tables.length, count: tables.length, tables };
+      const flatTables = categories.flatMap((cat) =>
+        (cat.tables || []).map((t) => ({
+          ...t,
+          category: cat.category,
+          categoryLabelFa: cat.labelFa,
+        }))
+      );
+      return {
+        total: flatTables.length,
+        count: flatTables.length,
+        categories,
+        tables: flatTables,
+      };
     },
   },
 
   {
     name: "create_backup",
-    description: "ایجاد نسخه پشتیبان جدید از پایگاه‌داده (کامل، تفاضلی یا افزایشی) و ذخیره‌سازی در آرشیو S3 WORM با فشرده‌سازی Zstandard",
+    description: "ثبت و اجرای غیرهمگام عملیات واقعی pg_dump و آپلود فایل .sql.gz به S3/MinIO به همراه محاسبه چک‌سام SHA-256 و ثبت در PostgreSQL",
     permissionKey: "backups.create",
     inputSchema: {
       type: "object",
@@ -994,51 +993,34 @@ export const MCP_ADMIN_TOOLS: McpServerTool[] = [
           type: "string",
           description: "توضیحات یا برچسب اختیاری برای نسخه پشتیبان",
         },
+        compressionLevel: {
+          type: "number",
+          description: "سطح فشرده‌سازی gzip بین ۱ تا ۹ (پیش‌فرض ۶)",
+        },
       },
     },
-    handler: async (args) => {
-      const type = args.type || "FULL";
-      const timestamp = Date.now();
-      const typeLower = String(type).toLowerCase();
-      const tables = args.tablesIncluded && args.tablesIncluded.length > 0 ? args.tablesIncluded : ["*"];
+    handler: async (args, { agentUser }) => {
+      const type = args?.type || "FULL";
+      const tablesIncluded =
+        Array.isArray(args?.tablesIncluded) && args.tablesIncluded.length > 0
+          ? args.tablesIncluded
+          : undefined;
 
-      const rawSize =
-        type === "FULL"
-          ? 1350 * 1024 * 1024
-          : type === "DIFF"
-          ? 210 * 1024 * 1024
-          : 65 * 1024 * 1024;
-      const compressionRatio = type === "FULL" ? 3.55 : 3.75;
-      const compressedBytes = Math.floor(rawSize / compressionRatio);
-
-      const job: BackupJob = {
-        id: `bk-${typeLower}-${timestamp.toString().slice(-8)}`,
-        type: type as any,
-        status: "COMPLETED",
-        startedAt: new Date(timestamp - 8000).toISOString(),
-        completedAt: new Date(timestamp).toISOString(),
-        sizeBytes: rawSize,
-        compressedBytes,
-        compressionRatio: parseFloat(compressionRatio.toFixed(2)),
-        tablesIncluded: tables,
-        walStartLsn: "0/195F9E00",
-        walStopLsn: "0/19602A40",
-        s3Key: `backups/prod/${typeLower}/${timestamp}.tar.zst`,
-        checksum: `sha256:${Math.random().toString(36).substring(2, 15)}${Math.random().toString(36).substring(2, 15)}`,
-      };
-
-      addBackupJob(job);
-      return {
-        success: true,
-        message: `نسخه پشتیبان ${type} با موفقیت در مخزن S3 WORM ذخیره شد.`,
-        job,
-      };
+      return mcpCoreApiFetch("/api/v1/admin/backups", agentUser, {
+        method: "POST",
+        body: JSON.stringify({
+          type,
+          tablesIncluded,
+          note: args?.note,
+          compressionLevel: args?.compressionLevel ? Number(args.compressionLevel) : undefined,
+        }),
+      });
     },
   },
 
   {
     name: "run_custom_backup_check",
-    description: "اجرای بررسی تشخیصی پیش از پرواز (Pre-flight Diagnostic) و تهیه نسخه پشتیبان سفارشی با انتخاب تفکیک‌شده جداول، فایل‌های رسانه و فیلتر اندیس‌های برداری pgvector",
+    description: "اجرای بررسی پیش‌پرواز واقعی (PostgreSQL، pg_dump، S3/MinIO) و صف‌گذاری عملیات پشتیبان‌گیری سفارشی بر روی جداول منتخب",
     permissionKey: "backups.create",
     inputSchema: {
       type: "object",
@@ -1048,13 +1030,18 @@ export const MCP_ADMIN_TOOLS: McpServerTool[] = [
           items: { type: "string" },
           description: "لیست نام جداول منتخب جهت پشتیبان‌گیری (مثلاً ['User', 'Course', 'Exam'])",
         },
+        excludedTables: {
+          type: "array",
+          items: { type: "string" },
+          description: "لیست جداول مستثنی‌شده (اختیاری)",
+        },
         excludeVectorIndexes: {
           type: "boolean",
-          description: "عدم لحاظ اندیس‌های سنگین pgvector جهت تسریع فرآیند",
+          description: "عدم لحاظ اندیس‌های سنگین pgvector",
         },
         compressionLevel: {
           type: "number",
-          description: "سطح فشرده‌سازی Zstandard بین ۱ تا ۹ (پیش‌فرض ۳)",
+          description: "سطح فشرده‌سازی gzip بین ۱ تا ۹ (پیش‌فرض ۶)",
         },
         includeRawMasters: { type: "boolean", description: "لحاظ فایل‌های ویدیویی خام مستر" },
         includeHlsSegments: { type: "boolean", description: "لحاظ سگمنت‌های تقطیع‌شده HLS" },
@@ -1063,70 +1050,69 @@ export const MCP_ADMIN_TOOLS: McpServerTool[] = [
       },
       required: ["includedTables"],
     },
-    handler: async (args) => {
-      const includedTables: string[] = args.includedTables || [];
+    handler: async (args, { agentUser }) => {
+      const includedTables: string[] = Array.isArray(args?.includedTables)
+        ? args.includedTables
+        : [];
       if (!includedTables.length) {
         throw new Error("حداقل یک جدول برای پشتیبان‌گیری گزینشی الزامی است.");
       }
 
-      let pgvectorVersion = "0.8.0 (HNSW 16-dimensional SIMD enabled)";
-      try {
-        const extRes = await db.$queryRaw<Array<{ extversion: string }>>`
-          SELECT extversion FROM pg_extension WHERE extname = 'vector';
-        `;
-        if (extRes?.length > 0 && extRes[0].extversion) {
-          pgvectorVersion = `${extRes[0].extversion} (AVX-512 SIMD)`;
-        }
-      } catch {}
+      return mcpCoreApiFetch("/api/v1/admin/backups/custom-check", agentUser, {
+        method: "POST",
+        body: JSON.stringify({
+          scope: "SELECTIVE",
+          includedTables,
+          excludedTables: Array.isArray(args?.excludedTables) ? args.excludedTables : [],
+          excludeVectorIndexes: args?.excludeVectorIndexes ?? true,
+          mediaPaths: {
+            includeRawMasters: Boolean(args?.includeRawMasters),
+            includeHlsSegments: Boolean(args?.includeHlsSegments),
+            includeExamSubmissions: args?.includeExamSubmissions ?? true,
+            includeAvatars: args?.includeAvatars ?? true,
+          },
+          compressionLevel: Number(args?.compressionLevel) || 6,
+          runPreflightCheck: true,
+        }),
+      });
+    },
+  },
 
-      const preflight: PreflightCheckResult = {
-        diskFreeBytes: 134 * 1024 * 1024 * 1024,
-        diskRequiredBytes: includedTables.length * 15 * 1024 * 1024,
-        diskSpaceCheck: "PASS",
-        walBacklogSegments: 0,
-        walQueueCheck: "PASS",
-        s3Connectivity: true,
-        s3WriteCheck: "PASS",
-        pgvectorExtensionVersion: pgvectorVersion,
-        overallStatus: "READY",
-        message: "کلیه پارامترهای پایگاه داده، ظرفیت دیسک و دسترسی مخزن آبجکت S3 با موفقیت ارزیابی شدند.",
-      };
-
-      const tableCount = includedTables.length;
-      const rawSize = tableCount * 28 * 1024 * 1024;
-      const ratio = 3.2 + (Number(args.compressionLevel) || 3) * 0.15;
-      const compressedSize = Math.floor(rawSize / ratio);
-      const timestamp = Date.now();
-
-      const job: BackupJob = {
-        id: `bk-custom-${timestamp.toString().slice(-8)}`,
-        type: "CUSTOM_SELECTIVE",
-        status: "COMPLETED",
-        startedAt: new Date(timestamp - 5000).toISOString(),
-        completedAt: new Date(timestamp).toISOString(),
-        sizeBytes: rawSize,
-        compressedBytes: compressedSize,
-        compressionRatio: parseFloat(ratio.toFixed(2)),
-        tablesIncluded: includedTables,
-        walStartLsn: "0/195F9E00",
-        walStopLsn: "0/19612C20",
-        s3Key: `backups/prod/selective/${timestamp}-custom.tar.zst`,
-        checksum: `sha256:${Math.random().toString(36).substring(2, 15)}${Math.random().toString(36).substring(2, 15)}`,
-      };
-
-      addBackupJob(job);
-      return {
-        success: true,
-        message: `بررسی پیش‌پرواز و پشتیبان‌گیری گزینشی از ${includedTables.length} جدول با موفقیت انجام شد.`,
-        preflight,
-        job,
-      };
+  {
+    name: "get_backup_download_url",
+    description: "دریافت لینک دانلود موقت امضاشده (Presigned S3 URL) برای یک نسخه پشتیبان تکمیل‌شده",
+    permissionKey: "backups.restore",
+    anyPermissionKeys: ["backups.restore", "backups.create"],
+    inputSchema: {
+      type: "object",
+      properties: {
+        id: {
+          type: "string",
+          description: "شناسه یکتای عملیات پشتیبان‌گیری (BackupJob id)",
+        },
+        expiresInSeconds: {
+          type: "number",
+          description: "مدت اعتبار لینک امضاشده به ثانیه (بین ۶۰ تا ۹۰۰، پیش‌فرض ۳۰۰)",
+        },
+      },
+      required: ["id"],
+    },
+    handler: async (args, { agentUser }) => {
+      const rawId = String(args?.id || "").trim();
+      if (!rawId) {
+        throw new Error("شناسه نسخه پشتیبان (id) الزامی است.");
+      }
+      const expiresIn = Math.min(900, Math.max(60, Number(args?.expiresInSeconds) || 300));
+      return mcpCoreApiFetch(
+        `/api/v1/admin/backups/${encodeURIComponent(rawId)}/download-url?expiresIn=${expiresIn}`,
+        agentUser
+      );
     },
   },
 
   {
     name: "run_dr_drill",
-    description: "اجرای مانور تست بازیابی پس از بحران (Disaster Recovery Drill / Chaos Simulation) در محیط ایزوله سندباکس و صدور گواهی تاب‌آوری",
+    description: "اجرای مانور راستی‌آزمایی بازیابی بحران (DR Drill) با بررسی وجود فیزیکی آخرین فایل پشتیبان در S3/MinIO و سلامت پایگاه‌داده",
     permissionKey: "backups.drill",
     inputSchema: {
       type: "object",
@@ -1137,62 +1123,43 @@ export const MCP_ADMIN_TOOLS: McpServerTool[] = [
         },
       },
     },
-    handler: async (args) => {
-      const drillType = args.drillType || "SYNTHETIC_RESTORE";
-      const timestamp = Date.now();
-      const drillId = `drill-${timestamp.toString().slice(-6)}`;
-      const rtoDurationSeconds = Math.floor(Math.random() * 12) + 36;
-
-      const result: DRDrillResult = {
-        drillId,
-        executedAt: new Date(timestamp).toISOString(),
-        drillType,
-        status: "PASSED",
-        rtoDurationSeconds,
-        assertionsPassed: 4,
-        totalAssertions: 4,
-        verifiedCounts: {
-          users: 42800,
-          courses: 185,
-          exams: 320,
-          pgvectorSimilarityTest: true,
-        },
-        logs: [
-          `[00:00:01] INFO  Spawning ephemeral PostgreSQL 16 sandbox container on isolated network bridge...`,
-          `[00:00:04] INFO  Fetching latest base backup archive from S3 WORM repository...`,
-          `[00:00:12] INFO  Unpacking Zstandard archive with multi-core decompression...`,
-          `[00:00:19] INFO  Replaying WAL transaction stream from archive to point-in-time...`,
-          `[00:00:26] TEST  Assertion 1/4: Verifying 'User' table count -> 42,800 records found (PASS)`,
-          `[00:00:28] TEST  Assertion 2/4: Verifying 'Course' table count -> 185 records found (PASS)`,
-          `[00:00:30] TEST  Assertion 3/4: Verifying 'Exam' table count -> 320 records found (PASS)`,
-          `[00:00:32] TEST  Assertion 4/4: pgvector cosine distance query -> PASS (no index corruption)`,
-          `[00:00:35] INFO  Destroying ephemeral container and purging test volumes...`,
-          `[00:00:${rtoDurationSeconds}] SUCSS DR Drill PASSED in ${rtoDurationSeconds}s. Cryptographic certificate issued.`,
-        ],
-        certificateUrl: `/api/admin/backups/dr-drill/certificates/${drillId}.pdf`,
-        hashVerification: `SHA256:${Math.random().toString(36).substring(2, 8).toUpperCase()}-4C2E-88D1`,
-      };
-
-      addDrillResult(result);
-      return {
-        success: true,
-        message: `مانور بازیابی بحران (${drillType}) با موفقیت در ${rtoDurationSeconds} ثانیه پاس شد و گواهی صادر گردید.`,
-        result,
-      };
+    handler: async (args, { agentUser }) => {
+      return mcpCoreApiFetch("/api/v1/admin/backups/dr-drill", agentUser, {
+        method: "POST",
+        body: JSON.stringify({
+          drillType: args?.drillType || "SYNTHETIC_RESTORE",
+        }),
+      });
     },
   },
 ];
 
+export async function isMcpToolPermitted(
+  role: string = "AGENT",
+  tool: Pick<McpServerTool, "permissionKey" | "anyPermissionKeys">
+): Promise<boolean> {
+  const keys =
+    tool.anyPermissionKeys && tool.anyPermissionKeys.length > 0
+      ? tool.anyPermissionKeys
+      : [tool.permissionKey];
+
+  for (const key of keys) {
+    if (await hasPermission(role, key)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /**
  * Filter the tools exposed to an AI agent based on current RBAC settings.
- * Only tools whose permissionKey is true for the AGENT role will be returned.
+ * Only tools whose permissionKey (or anyPermissionKeys) is true for the AGENT role will be returned.
  */
 export async function getPermittedMcpTools(role: string = "AGENT"): Promise<McpServerTool[]> {
   const allowedTools: McpServerTool[] = [];
 
   for (const tool of MCP_ADMIN_TOOLS) {
-    const isAllowed = await hasPermission(role, tool.permissionKey);
-    if (isAllowed) {
+    if (await isMcpToolPermitted(role, tool)) {
       allowedTools.push(tool);
     }
   }

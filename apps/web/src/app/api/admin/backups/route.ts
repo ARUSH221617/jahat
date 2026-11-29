@@ -8,11 +8,6 @@ import {
   DRDrillResult,
   EMPTY_TELEMETRY,
 } from "@/types/backups";
-import {
-  getActiveBackupJobs,
-  addBackupJob,
-  getActiveDrillResults,
-} from "@/lib/backups-schema";
 
 export async function GET() {
   try {
@@ -40,27 +35,24 @@ export async function GET() {
       return NextResponse.json({
         success: true,
         telemetry: telemetry || EMPTY_TELEMETRY,
-        backups:
-          backupsData?.backups && backupsData.backups.length > 0
-            ? backupsData.backups
-            : getActiveBackupJobs(),
-        drills:
-          backupsData?.drills && backupsData.drills.length > 0
-            ? backupsData.drills
-            : getActiveDrillResults(),
+        backups: backupsData?.backups ?? [],
+        drills: backupsData?.drills ?? [],
       });
     } catch (coreApiError: any) {
-      console.warn(
-        "Core API unreachable, falling back to local resilient backup data:",
+      console.error(
+        "Core API unreachable for backups telemetry/list:",
         coreApiError.message,
       );
-      return NextResponse.json({
-        success: true,
-        telemetry: EMPTY_TELEMETRY,
-        backups: getActiveBackupJobs(),
-        drills: getActiveDrillResults(),
-        isFallback: true,
-      });
+      return NextResponse.json(
+        {
+          success: false,
+          error: coreApiError.message || "خطا در ارتباط با سرویس پشتیبان‌گیری",
+          telemetry: EMPTY_TELEMETRY,
+          backups: [],
+          drills: [],
+        },
+        { status: coreApiError.status || 502 },
+      );
     }
   } catch (error: any) {
     console.error("Error fetching backups data:", error);

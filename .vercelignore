@@ -1,0 +1,52 @@
+# Dependencies & build caches
+**/node_modules
+**/.next
+**/.turbo
+**/.swc
+**/dist
+*.tsbuildinfo
+
+# Flutter app (not needed for @jahat/web)
+apps/jahat_app/build
+apps/jahat_app/.dart_tool
+apps/jahat_app/android
+apps/jahat_app/ios
+apps/jahat_app/windows
+apps/jahat_app/assets
+apps/jahat_app/lib
+apps/jahat_app/test
+apps/jahat_app/web
+apps/jahat_app/docs
+
+# Local data, backups, logs, and media (anchored to repo root so app routes like src/app/**/backups are not ignored)
+/pgdata
+/pgdb
+/backups
+/uploads
+/apps/web/uploads
+**/.temp-transcode*
+*.log
+*.sql.gz
+/db/dev.db
+/dev.db
+
+# Env files (configured in Vercel project settings)
+.env*
+!.env.example
+
+# Agent/IDE/tooling caches & docs
+.kilo
+.agents
+.codebase-memory
+.claude
+.idea
+.vscode
+.github
+.specify
+.jules
+.junie
+graphify-out
+playwright-report
+test-results
+docs
+specs

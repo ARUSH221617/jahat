@@ -1,5 +1,5 @@
 import { FastifyInstance, FastifyPluginAsync } from 'fastify';
-import { BackupsService } from './backups.service.js';
+import { BackupsService, BackupHttpError } from './backups.service.js';
 import {
   TelemetryResponseSchema,
   TablesResponseSchema,
@@ -10,6 +10,8 @@ import {
   CustomCheckBodyType,
   DrDrillBodyType,
   BackupsListResponseSchema,
+  BackupJobResponseSchema,
+  BackupDownloadUrlResponseSchema,
   CreateBackupBodySchema,
   CreateBackupResponseSchema,
   CreateBackupBodyType,
@@ -64,7 +66,7 @@ export const backupsRoutes: FastifyPluginAsync = async (fastify: FastifyInstance
     },
     async (request, reply) => {
       const body = request.body || {};
-      const job = await backupsService.createStandardBackup(body);
+      const job = await backupsService.createStandardBackup(body, request.authUser?.id);
       return reply.status(201).send({
         success: true,
         job,
@@ -133,14 +135,29 @@ export const backupsRoutes: FastifyPluginAsync = async (fastify: FastifyInstance
       },
     },
     async (request, reply) => {
-      const { jobId } = request.params;
-      const stopped = await backupsService.stopBackupJob(jobId);
-      return reply.status(200).send({
-        success: true,
-        message: stopped
-          ? `عملیات پشتیبان‌گیری ${jobId} با موفقیت متوقف شد`
-          : `شناسه عملیات ${jobId} یافت نشد یا پیش‌تر پایان یافته است`,
-      });
+      try {
+        const { jobId } = request.params;
+        const result = await backupsService.stopBackupJob(jobId);
+        if (!result.success) {
+          return reply.status(409).send({
+            success: false,
+            error: result.message,
+            message: result.message,
+          });
+        }
+        return reply.status(200).send({
+          success: true,
+          message: result.message,
+        });
+      } catch (err: any) {
+        if (err instanceof BackupHttpError) {
+          return reply.status(err.statusCode).send({
+            success: false,
+            error: err.message,
+          });
+        }
+        throw err;
+      }
     }
   );
 
@@ -229,20 +246,25 @@ export const backupsRoutes: FastifyPluginAsync = async (fastify: FastifyInstance
     },
     async (request, reply) => {
       const body = request.body || {};
-      const result = await backupsService.startCustomBackupJob({
-        scope: body.scope || 'SELECTIVE',
-        includedTables: body.includedTables || [],
-        excludedTables: body.excludedTables || [],
-        excludeVectorIndexes: body.excludeVectorIndexes ?? true,
-        mediaPaths: {
-          includeRawMasters: body.mediaPaths?.includeRawMasters ?? false,
-          includeHlsSegments: body.mediaPaths?.includeHlsSegments ?? false,
-          includeExamSubmissions: body.mediaPaths?.includeExamSubmissions ?? true,
-          includeAvatars: body.mediaPaths?.includeAvatars ?? true,
+      const result = await backupsService.startCustomBackupJob(
+        {
+          scope: body.scope || 'SELECTIVE',
+          includedTables: body.includedTables || [],
+          excludedTables: body.excludedTables || [],
+          excludeVectorIndexes: body.excludeVectorIndexes ?? true,
+          mediaPaths: {
+            includeRawMasters: body.mediaPaths?.includeRawMasters ?? false,
+            includeHlsSegments: body.mediaPaths?.includeHlsSegments ?? false,
+            includeExamSubmissions: body.mediaPaths?.includeExamSubmissions ?? true,
+            includeAvatars: body.mediaPaths?.includeAvatars ?? true,
+          },
+          compressionLevel: body.compressionLevel || 6,
+          runPreflightCheck: body.runPreflightCheck ?? true,
+          label: body.label,
+          note: body.note,
         },
-        compressionLevel: body.compressionLevel || 6,
-        runPreflightCheck: body.runPreflightCheck ?? true,
-      });
+        request.authUser?.id
+      );
 
       return reply.status(202).send(result);
     }
@@ -325,6 +347,145 @@ export const backupsRoutes: FastifyPluginAsync = async (fastify: FastifyInstance
       request.raw.on('close', () => {
         unsubscribe();
       });
+    }
+  );
+
+  /**
+   * GET /api/v1/admin/backups/:id
+   * Fetch persisted BackupJob status & metadata from PostgreSQL.
+   */
+  fastify.get<{ Params: { id: string } }>(
+    '/:id',
+    {
+      preHandler: [authenticate, requireAnyPermission('backups.view', 'settings.access')],
+      schema: {
+        tags: ['Backups'],
+        summary: 'Get persisted backup job details by ID',
+        params: {
+          type: 'object',
+          required: ['id'],
+          properties: {
+            id: { type: 'string' },
+          },
+        },
+        response: {
+          200: BackupJobResponseSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      try {
+        const job = await backupsService.getJob(request.params.id);
+        return reply.status(200).send({
+          success: true,
+          job,
+        });
+      } catch (err: any) {
+        if (err instanceof BackupHttpError) {
+          return reply.status(err.statusCode).send({
+            success: false,
+            error: err.message,
+          });
+        }
+        throw err;
+      }
+    }
+  );
+
+  /**
+   * GET /api/v1/admin/backups/:id/download-url
+   * Generates a short-lived presigned S3/MinIO URL for a COMPLETED physical backup.
+   */
+  fastify.get<{ Params: { id: string }; Querystring: { expiresIn?: number } }>(
+    '/:id/download-url',
+    {
+      preHandler: [
+        authenticate,
+        requireAnyPermission('backups.restore', 'backups.create', 'settings.access'),
+      ],
+      schema: {
+        tags: ['Backups'],
+        summary: 'Generate presigned S3/MinIO download URL for a completed backup',
+        params: {
+          type: 'object',
+          required: ['id'],
+          properties: {
+            id: { type: 'string' },
+          },
+        },
+        response: {
+          200: BackupDownloadUrlResponseSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      try {
+        const clientHost =
+          (request.headers['x-forwarded-host'] as string) || request.headers.host || null;
+        const expiresIn = Math.min(900, Math.max(60, Number(request.query?.expiresIn) || 300));
+        const result = await backupsService.getBackupDownloadUrl(
+          request.params.id,
+          clientHost,
+          expiresIn
+        );
+        return reply.status(200).send(result);
+      } catch (err: any) {
+        if (err instanceof BackupHttpError) {
+          return reply.status(err.statusCode).send({
+            success: false,
+            error: err.message,
+          });
+        }
+        throw err;
+      }
+    }
+  );
+
+  /**
+   * GET /api/v1/admin/backups/:id/download
+   * Streams the physical `.sql.gz` archive directly from S3/MinIO with explicit 404/409 errors.
+   */
+  fastify.get<{ Params: { id: string } }>(
+    '/:id/download',
+    {
+      preHandler: [
+        authenticate,
+        requireAnyPermission('backups.restore', 'backups.create', 'settings.access'),
+      ],
+      schema: {
+        tags: ['Backups'],
+        summary: 'Stream physical .sql.gz backup archive from S3/MinIO',
+        params: {
+          type: 'object',
+          required: ['id'],
+          properties: {
+            id: { type: 'string' },
+          },
+        },
+      },
+    },
+    async (request, reply) => {
+      try {
+        const result = await backupsService.getBackupDownloadStream(request.params.id);
+        reply.header('Content-Type', result.contentType || 'application/gzip');
+        reply.header(
+          'Content-Disposition',
+          `attachment; filename="${result.filename}"`
+        );
+        if (result.contentLength) {
+          reply.header('Content-Length', String(result.contentLength));
+        }
+        reply.header('Cache-Control', 'no-store, no-cache, must-revalidate');
+        return reply.send(result.stream);
+      } catch (err: any) {
+        if (err instanceof BackupHttpError) {
+          return reply.status(err.statusCode).send({
+            success: false,
+            error: err.message,
+          });
+        }
+        throw err;
+      }
     }
   );
 };

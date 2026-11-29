@@ -2,8 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { auth } from "@/lib/auth";
 import { hasPermission } from "@/lib/permissions";
-
-const CORE_API_URL = process.env.CORE_API_URL || "http://localhost:3001";
+import { getCoreApiUrl } from "@/lib/api";
 
 export async function GET(
   request: NextRequest,
@@ -24,7 +23,7 @@ export async function GET(
 
     const cookieStore = await cookies();
     const token = cookieStore.get("token")?.value || (session as any)?.token;
-    const targetUrl = `${CORE_API_URL.replace(/\/$/, "")}/api/v1/admin/backups/stream/${jobId}`;
+    const targetUrl = `${getCoreApiUrl()}/api/v1/admin/backups/stream/${encodeURIComponent(jobId)}`;
     const serviceKey = process.env.INTERNAL_SERVICE_KEY || "";
 
     const upstream = await fetch(targetUrl, {

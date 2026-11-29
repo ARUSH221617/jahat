@@ -1,7 +1,7 @@
 FROM node:22-alpine AS base
 WORKDIR /app
 RUN sed -i 's/dl-cdn.alpinelinux.org/mirrors.aliyun.com/g' /etc/apk/repositories && \
-    apk add --no-cache openssl libc6-compat
+    apk add --no-cache openssl libc6-compat postgresql16-client gzip
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
 RUN npm config set registry https://registry.npmmirror.com && \

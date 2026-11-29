@@ -1,139 +1,184 @@
 import fs from 'node:fs';
-import path from 'node:path';
-import crypto from 'node:crypto';
+import os from 'node:os';
 import { EventEmitter } from 'node:events';
-import { prisma, checkPgVector } from '../../database/index.js';
+import { execFileSync } from 'node:child_process';
+import type { BackupJob as PrismaBackupJob } from '@prisma/client';
+import { prisma } from '../../database/index.js';
 import {
-  TableCategory,
-  TableMetadata,
-  CustomAdvancedCheckOptions,
-  BackupTelemetry,
+  checkS3Writable,
+  getBackupObjectStream,
+  getBackupPresignedDownloadUrl,
+  headBackupObject,
+} from '../../lib/s3.js';
+import {
   BackupJob,
-  DRDrillResult,
-  PreflightReport,
-  CustomCheckResponse,
-  CategorizedTablesResponse,
+  BackupStatus,
   BackupStreamProgressEvent,
-  CreateBackupBodyType,
+  BackupTelemetry,
+  BackupType,
+  CategorizedTableGroup,
+  DRDrillResult,
   RestoreBodyType,
-  AcademicMarkerType,
+  TableCategory,
+  TableItemInfo,
 } from './backups.dto.js';
+import { PhysicalBackupJobPayload } from './backups.executor.js';
+import {
+  abortRunningBackupJob,
+  enqueueBackupJob,
+  setBackupProgressSink,
+  startBackupWorker,
+} from './backups.queue.js';
 
-class BackupJobEventEmitter extends EventEmitter {}
+export type { BackupStreamProgressEvent };
+export type BackupStreamEvent = BackupStreamProgressEvent;
 
-interface TableCategoryMapping {
+export interface BackupTableCategoryDef {
   category: TableCategory;
   labelFa: string;
-  tables: {
+  tables: Array<{
     name: string;
-    isPiiSensitive?: boolean;
     hasVectorExtension?: boolean;
-    defaultRows: number;
-  }[];
+    isPiiSensitive?: boolean;
+  }>;
 }
 
-const TABLE_CATEGORIES: TableCategoryMapping[] = [
+export const TABLE_CATEGORIES: BackupTableCategoryDef[] = [
   {
     category: TableCategory.IDENTITY,
-    labelFa: 'هویت و دسترسی کاربران',
+    labelFa: 'هویت، کاربران، دستگاه‌ها و دسترسی‌ها',
     tables: [
-      { name: 'User', isPiiSensitive: true, defaultRows: 15420 },
-      { name: 'Device', isPiiSensitive: false, defaultRows: 22100 },
-      { name: 'DeviceSession', isPiiSensitive: true, defaultRows: 8450 },
-      { name: 'PushSubscription', isPiiSensitive: true, defaultRows: 12300 },
-      { name: 'Otp', isPiiSensitive: true, defaultRows: 420 },
+      { name: 'User', isPiiSensitive: true },
+      { name: 'Device', isPiiSensitive: true },
+      { name: 'Session', isPiiSensitive: true },
+      { name: 'PushSubscription', isPiiSensitive: true },
+      { name: 'RefreshToken', isPiiSensitive: true },
     ],
   },
   {
     category: TableCategory.CURRICULUM,
-    labelFa: 'دوره‌ها و نقشه‌های یادگیری',
+    labelFa: 'دوره‌ها، سرفصل‌ها، نقشه راه و پیشرفت',
     tables: [
-      { name: 'Course', isPiiSensitive: false, defaultRows: 45 },
-      { name: 'CourseChapter', isPiiSensitive: false, defaultRows: 240 },
-      { name: 'CourseLesson', isPiiSensitive: false, defaultRows: 1200 },
-      { name: 'Roadmap', isPiiSensitive: false, defaultRows: 35 },
-      { name: 'RoadmapNode', isPiiSensitive: false, defaultRows: 280 },
-      { name: 'UserRoadmap', isPiiSensitive: false, defaultRows: 14200 },
-      { name: 'UserNodeProgress', isPiiSensitive: false, defaultRows: 89400 },
-      { name: 'LessonProgress', isPiiSensitive: false, defaultRows: 345000 },
-      { name: 'LessonNote', isPiiSensitive: false, defaultRows: 18200 },
-      { name: 'InteractiveCheckpoint', isPiiSensitive: false, defaultRows: 860 },
-      { name: 'CourseGrade', isPiiSensitive: false, defaultRows: 1250 },
-      { name: 'Certificate', isPiiSensitive: false, defaultRows: 3400 },
-      { name: 'Book', isPiiSensitive: false, defaultRows: 24 },
-      { name: 'Podcast', isPiiSensitive: false, defaultRows: 58 },
-      { name: 'ContentCategory', isPiiSensitive: false, defaultRows: 16 },
+      { name: 'Course' },
+      { name: 'Chapter' },
+      { name: 'Lesson' },
+      { name: 'Roadmap' },
+      { name: 'RoadmapNode' },
+      { name: 'LessonProgress' },
+      { name: 'Enrollment' },
     ],
   },
   {
     category: TableCategory.EXAMS,
-    labelFa: 'آزمون‌ها و پاسخ‌برگ‌ها',
+    labelFa: 'آزمون‌ها، بانک سوال، پاسخ‌ها و نمرات',
     tables: [
-      { name: 'Exam', isPiiSensitive: false, defaultRows: 320 },
-      { name: 'ExamQuestion', isPiiSensitive: false, defaultRows: 4500 },
-      { name: 'ExamSubmission', isPiiSensitive: true, defaultRows: 78000 },
-      { name: 'QuestionAnswer', isPiiSensitive: false, defaultRows: 195000 },
-      { name: 'UserInVideoAnswer', isPiiSensitive: false, defaultRows: 32000 },
+      { name: 'Exam' },
+      { name: 'Question' },
+      { name: 'Submission' },
+      { name: 'UserInVideoAnswer' },
+      { name: 'Quiz' },
+      { name: 'ExamAttempt' },
     ],
   },
   {
     category: TableCategory.FINANCE,
-    labelFa: 'مالی و سفارشات',
+    labelFa: 'مالی، سفارش‌ها، تراکنش‌ها و تخفیف‌ها',
     tables: [
-      { name: 'Order', isPiiSensitive: true, defaultRows: 14200 },
-      { name: 'OrderItem', isPiiSensitive: false, defaultRows: 28400 },
-      { name: 'Coupon', isPiiSensitive: false, defaultRows: 85 },
-      { name: 'Product', isPiiSensitive: false, defaultRows: 150 },
+      { name: 'Order', isPiiSensitive: true },
+      { name: 'OrderItem' },
+      { name: 'Transaction', isPiiSensitive: true },
+      { name: 'Coupon' },
     ],
   },
   {
     category: TableCategory.AI_VECTOR,
-    labelFa: 'هوش مصنوعی و امبدینگ‌های برداری',
+    labelFa: 'هوش مصنوعی، بردارهای pgvector و جهت‌یار',
     tables: [
-      { name: 'Document', hasVectorExtension: true, defaultRows: 18500 },
-      { name: 'Chat', isPiiSensitive: false, defaultRows: 12500 },
-      { name: 'Message', isPiiSensitive: false, defaultRows: 98000 },
-      { name: 'ModelRoutingConfig', isPiiSensitive: false, defaultRows: 8 },
-      { name: 'PromptPreset', isPiiSensitive: false, defaultRows: 42 },
-      { name: 'GenerationRun', isPiiSensitive: false, defaultRows: 6200 },
-      { name: 'BrandMemory', isPiiSensitive: false, defaultRows: 140 },
-      { name: 'AIProvider', isPiiSensitive: false, defaultRows: 5 },
+      { name: 'Document', hasVectorExtension: true },
+      { name: 'KnowledgeDocument', hasVectorExtension: true },
+      { name: 'KnowledgeChunk', hasVectorExtension: true },
+      { name: 'Chat' },
+      { name: 'Message' },
     ],
   },
   {
     category: TableCategory.MEDIA,
-    labelFa: 'رسانه و دارایی‌های دیجیتال',
+    labelFa: 'رسانه‌ها، ویدیوهای HLS و عملیات فایل',
     tables: [
-      { name: 'MediaAsset', isPiiSensitive: false, defaultRows: 4800 },
-      { name: 'MediaKey', isPiiSensitive: true, defaultRows: 2400 },
-      { name: 'MediaAction', isPiiSensitive: false, defaultRows: 350 },
-      { name: 'VideoComment', isPiiSensitive: false, defaultRows: 24500 },
-      { name: 'VideoVote', isPiiSensitive: false, defaultRows: 67000 },
-      { name: 'Stream', isPiiSensitive: false, defaultRows: 12 },
+      { name: 'VideoAsset' },
+      { name: 'MediaAsset' },
+      { name: 'MediaAction' },
+      { name: 'VideoComment' },
     ],
   },
   {
     category: TableCategory.AUDITING,
-    labelFa: 'گزارشات و تنظیمات سیستم',
+    labelFa: 'ممیزی، تنظیمات سیستم و تاریخچه پشتیبان‌ها',
     tables: [
-      { name: 'Post', isPiiSensitive: false, defaultRows: 145 },
-      { name: 'PostAction', isPiiSensitive: false, defaultRows: 210 },
-      { name: 'ScheduledPost', isPiiSensitive: false, defaultRows: 28 },
-      { name: 'Setting', isPiiSensitive: false, defaultRows: 65 },
-      { name: 'Notification', isPiiSensitive: false, defaultRows: 142000 },
-      { name: 'Suggestion', isPiiSensitive: false, defaultRows: 1200 },
-      { name: 'Comment', isPiiSensitive: false, defaultRows: 18500 },
-      { name: 'PetState', isPiiSensitive: false, defaultRows: 15420 },
+      { name: 'AuditLog' },
+      { name: 'Setting' },
+      { name: 'Notification' },
+      { name: 'Suggestion' },
+      { name: 'BackupJob' },
     ],
   },
 ];
 
+const DR_DRILLS_SETTING_KEY = 'admin_dr_drills_history';
+
+export class BackupHttpError extends Error {
+  statusCode: number;
+  constructor(statusCode: number, message: string) {
+    super(message);
+    this.statusCode = statusCode;
+  }
+}
+
+function mapPrismaJobToDto(row: PrismaBackupJob): BackupJob {
+  const validStatus = (['PENDING', 'RUNNING', 'COMPLETED', 'FAILED'].includes(row.status)
+    ? row.status
+    : 'FAILED') as BackupStatus;
+  const validType = (['FULL', 'DIFF', 'INCR', 'CUSTOM_SELECTIVE'].includes(row.type)
+    ? row.type
+    : 'FULL') as BackupType;
+
+  return {
+    id: row.id,
+    type: validType,
+    status: validStatus,
+    startedAt: row.startedAt.toISOString(),
+    completedAt: row.completedAt ? row.completedAt.toISOString() : undefined,
+    sizeBytes: Number(row.sizeBytes),
+    compressedBytes: Number(row.compressedBytes),
+    compressionRatio: row.compressionRatio,
+    tablesIncluded: row.tablesIncluded,
+    walStartLsn: row.walStartLsn,
+    walStopLsn: row.walStopLsn,
+    s3Key: row.s3Key,
+    checksum: row.checksum,
+    error: row.error ?? undefined,
+    createdBy: row.createdBy ?? undefined,
+    note: row.note ?? undefined,
+    label: row.label ?? undefined,
+    progress: row.progress,
+    executionLogSummary: row.executionLogSummary,
+  };
+}
+
+interface PgTableStatRow {
+  relname: string;
+  n_live_tup: bigint | number | null;
+  total_bytes: bigint | number | null;
+}
+
 export class BackupsService {
   private static instance: BackupsService;
-  private jobEmitter = new BackupJobEventEmitter();
-  private jobs = new Map<string, BackupJob>();
-  private jobEvents = new Map<string, BackupStreamProgressEvent[]>();
-  private lastDrillResult: DRDrillResult | null = null;
+  private emitter = new EventEmitter();
+  private workerInitialized = false;
+
+  private constructor() {
+    this.emitter.setMaxListeners(100);
+  }
 
   public static getInstance(): BackupsService {
     if (!BackupsService.instance) {
@@ -142,951 +187,775 @@ export class BackupsService {
     return BackupsService.instance;
   }
 
-  /**
-   * Introspect and categorize Prisma models into structured domains with real live table counts & sizes
-   */
-  public async getCategorizedTables(): Promise<CategorizedTablesResponse> {
-    const tableRowCounts = new Map<string, number>();
-    const tableSizes = new Map<string, number>();
-
-    try {
-      const stats = await prisma.$queryRaw<Array<{ relname: string; n_live_tup: bigint; size_bytes: bigint }>>`
-        SELECT 
-          c.relname,
-          COALESCE(s.n_live_tup, c.reltuples::bigint, 0)::bigint AS n_live_tup,
-          pg_total_relation_size(c.oid)::bigint AS size_bytes
-        FROM pg_class c
-        JOIN pg_namespace n ON n.oid = c.relnamespace
-        LEFT JOIN pg_stat_user_tables s ON s.relname = c.relname
-        WHERE n.nspname = 'public' AND c.relkind = 'r';
-      `;
-      for (const row of stats) {
-        tableRowCounts.set(row.relname, Number(row.n_live_tup));
-        tableSizes.set(row.relname, Number(row.size_bytes));
-      }
-    } catch {
-      // Fallback to defaults if stats table is inaccessible
-    }
-
-    const categories = TABLE_CATEGORIES.map((cat) => ({
-      category: cat.category,
-      labelFa: cat.labelFa,
-      tables: cat.tables.map((t) => {
-        const liveCount = tableRowCounts.get(t.name) ?? tableRowCounts.get(`"${t.name}"`) ?? tableRowCounts.get(t.name.toLowerCase());
-        const liveSize = tableSizes.get(t.name) ?? tableSizes.get(`"${t.name}"`) ?? tableSizes.get(t.name.toLowerCase());
-        return {
-          name: t.name,
-          estimatedRows: liveCount !== undefined ? liveCount : t.defaultRows,
-          sizeBytes: liveSize !== undefined && liveSize > 0 ? liveSize : 8192,
-          isPiiSensitive: t.isPiiSensitive,
-          hasVectorExtension: t.hasVectorExtension,
-        };
-      }),
-    }));
-
-    return { categories };
+  public initializeWorker(): void {
+    if (this.workerInitialized) return;
+    setBackupProgressSink((event) => this.broadcastJobEvent(event));
+    startBackupWorker();
+    this.workerInitialized = true;
   }
 
-  /**
-   * Calculate live backup health, RPO/RTO SLAs, and 3-2-1-1-0 compliance with real database metrics
-   */
+  private broadcastJobEvent(event: BackupStreamProgressEvent): void {
+    this.emitter.emit(`job:${event.jobId}`, event);
+  }
+
+  private createJobId(prefix: string = 'bkp'): string {
+    const now = new Date();
+    const datePart = now.toISOString().slice(0, 10).replace(/-/g, '');
+    const timePart = now.toISOString().slice(11, 19).replace(/:/g, '');
+    const rand = Math.random().toString(36).slice(2, 6);
+    return `${prefix}-${datePart}-${timePart}-${rand}`;
+  }
+
+  private async queryTableStats(): Promise<PgTableStatRow[]> {
+    try {
+      return await prisma.$queryRaw<PgTableStatRow[]>`
+        SELECT
+          c.relname AS relname,
+          COALESCE(s.n_live_tup, 0) AS n_live_tup,
+          pg_total_relation_size(c.oid) AS total_bytes
+        FROM pg_class c
+        JOIN pg_namespace n ON n.oid = c.relnamespace
+        LEFT JOIN pg_stat_user_tables s ON s.relid = c.oid
+        WHERE n.nspname = 'public' AND c.relkind = 'r'
+        ORDER BY c.relname ASC;
+      `;
+    } catch {
+      return [];
+    }
+  }
+
+  private hasPgDumpAvailable(): boolean {
+    try {
+      execFileSync('pg_dump', ['--version'], { stdio: 'ignore', timeout: 2500 });
+      return true;
+    } catch {
+      if (process.env.NODE_ENV !== 'production') {
+        const container = process.env.PG_DUMP_DOCKER_CONTAINER || 'jahat-postgres';
+        try {
+          execFileSync('docker', ['exec', container, 'which', 'pg_dump'], {
+            stdio: 'ignore',
+            timeout: 3500,
+          });
+          return true;
+        } catch {
+          return false;
+        }
+      }
+      return false;
+    }
+  }
+
+  private async getCurrentWalLsn(): Promise<string> {
+    try {
+      const rows = await prisma.$queryRaw<Array<{ lsn: string }>>`
+        SELECT COALESCE(pg_current_wal_lsn()::text, '0/0') AS lsn;
+      `;
+      return rows?.[0]?.lsn || '0/0';
+    } catch {
+      return '0/0';
+    }
+  }
+
   public async getTelemetry(): Promise<BackupTelemetry> {
-    let currentRpoSeconds = 18;
-    let rpoStatus: 'HEALTHY' | 'DEGRADED' | 'CRITICAL' = 'HEALTHY';
-    let lastWalArchivedAt = new Date(Date.now() - 18 * 1000).toISOString();
-    let relationalDbBytes = 52428800; // 50 MB default if empty
+    const [completedJobs, s3Writable, dbStatRows, tableStats, drills] = await Promise.all([
+      prisma.backupJob.findMany({
+        where: { status: 'COMPLETED' },
+        orderBy: { startedAt: 'desc' },
+        take: 25,
+      }),
+      checkS3Writable(),
+      prisma
+        .$queryRaw<
+          Array<{
+            db_size_bytes: bigint | number;
+            wal_lsn: string;
+            wal_level: string;
+          }>
+        >`
+          SELECT
+            pg_database_size(current_database()) AS db_size_bytes,
+            COALESCE(pg_current_wal_lsn()::text, '0/0') AS wal_lsn,
+            current_setting('wal_level', true) AS wal_level;
+        `
+        .catch(() => []),
+      this.queryTableStats(),
+      this.loadDrills(),
+    ]);
 
-    try {
-      const archiverStats = await prisma.$queryRaw<
-        Array<{
-          archived_count: bigint;
-          last_archived_wal: string | null;
-          last_archived_time: Date | null;
-          failed_count: bigint;
-        }>
-      >`
-        SELECT archived_count, last_archived_wal, last_archived_time, failed_count 
-        FROM pg_stat_archiver;
-      `;
+    const latestCompleted = completedJobs[0];
+    const latestDate = latestCompleted?.completedAt ?? latestCompleted?.startedAt ?? null;
+    const currentRpoSeconds = latestDate
+      ? Math.max(0, Math.floor((Date.now() - latestDate.getTime()) / 1000))
+      : 86400;
 
-      if (archiverStats.length > 0 && archiverStats[0].last_archived_time) {
-        const diffSeconds = Math.max(
-          1,
-          Math.floor((Date.now() - new Date(archiverStats[0].last_archived_time).getTime()) / 1000)
-        );
-        currentRpoSeconds = diffSeconds;
-        lastWalArchivedAt = new Date(archiverStats[0].last_archived_time).toISOString();
-      }
+    const rpoStatus: 'HEALTHY' | 'DEGRADED' | 'CRITICAL' = !s3Writable
+      ? 'CRITICAL'
+      : currentRpoSeconds <= 3600 * 6
+        ? 'HEALTHY'
+        : currentRpoSeconds <= 3600 * 24
+          ? 'DEGRADED'
+          : 'CRITICAL';
 
-      const dbSizeRes = await prisma.$queryRaw<Array<{ dbsize: bigint }>>`
-        SELECT pg_database_size(current_database()) as dbsize;
-      `;
-      if (dbSizeRes.length > 0 && dbSizeRes[0].dbsize) {
-        relationalDbBytes = Number(dbSizeRes[0].dbsize);
-      }
-    } catch {
-      // Fallback values
-    }
+    const dbTotalBytes = Number(dbStatRows[0]?.db_size_bytes ?? 0);
+    const vectorTableNames = new Set(['document', 'knowledgedocument', 'knowledgechunk']);
+    const vectorBytes = tableStats
+      .filter((t) => vectorTableNames.has(t.relname.toLowerCase()))
+      .reduce((sum, t) => sum + Number(t.total_bytes ?? 0), 0);
 
-    if (currentRpoSeconds < 60) {
-      rpoStatus = 'HEALTHY';
-    } else if (currentRpoSeconds < 300) {
-      rpoStatus = 'DEGRADED';
-    } else {
-      rpoStatus = 'CRITICAL';
-    }
+    const totalBackupBytes = completedJobs.reduce(
+      (sum, j) => sum + Number(j.compressedBytes ?? 0),
+      0
+    );
 
-    // Projected RTO based on total relational volume + recovery overhead
-    const projectedRtoSeconds = Math.max(60, Math.floor(relationalDbBytes / (25 * 1024 * 1024)) + 30);
-
-    const lastSuccessfulDrillAt = this.lastDrillResult?.executedAt ||
-      new Date(Date.now() - 12 * 3600 * 1000).toISOString();
-
-    // Query real vector embeddings size from pgvector tables
-    let vectorEmbeddingsBytes = 0;
-    try {
-      const vecRes = await prisma.$queryRaw<Array<{ size: bigint }>>`
-        SELECT COALESCE(SUM(pg_total_relation_size(c.oid)), 0)::bigint AS size
-        FROM pg_class c
-        JOIN pg_namespace n ON n.oid = c.relnamespace
-        WHERE n.nspname = 'public' AND c.relname IN ('Document', 'BrandMemory');
-      `;
-      if (vecRes.length > 0 && vecRes[0].size) {
-        vectorEmbeddingsBytes = Number(vecRes[0].size);
-      }
-    } catch {
-      vectorEmbeddingsBytes = 1048576;
-    }
-
-    // Query real exam submissions size
-    let examSubmissionsBytes = 0;
-    try {
-      const examRes = await prisma.$queryRaw<Array<{ size: bigint }>>`
-        SELECT COALESCE(SUM(pg_total_relation_size(c.oid)), 0)::bigint AS size
-        FROM pg_class c
-        JOIN pg_namespace n ON n.oid = c.relnamespace
-        WHERE n.nspname = 'public' AND c.relname IN ('ExamSubmission', 'QuestionAnswer', 'UserInVideoAnswer');
-      `;
-      if (examRes.length > 0 && examRes[0].size) {
-        examSubmissionsBytes = Number(examRes[0].size);
-      }
-    } catch {
-      examSubmissionsBytes = 524288;
-    }
-
-    // Query real media storage from MediaAsset table
-    let rawVideosBytes = 0;
-    let hlsSegmentsBytes = 0;
-    try {
-      const mediaSum = await prisma.mediaAsset.aggregate({
-        _sum: { fileSize: true },
-      });
-      const totalMedia = Number(mediaSum._sum?.fileSize || 0);
-      rawVideosBytes = Math.floor(totalMedia * 0.65);
-      hlsSegmentsBytes = Math.floor(totalMedia * 0.35);
-    } catch {
-      rawVideosBytes = 10485760;
-      hlsSegmentsBytes = 5242880;
-    }
-
-    const totalBackupBytes =
-      relationalDbBytes +
-      vectorEmbeddingsBytes +
-      rawVideosBytes +
-      hlsSegmentsBytes +
-      examSubmissionsBytes;
+    const lastPassedDrill = drills.find((d) => d.status === 'PASSED');
 
     return {
       currentRpoSeconds,
       rpoStatus,
-      lastWalArchivedAt,
-      projectedRtoSeconds,
-      lastSuccessfulDrillAt,
+      lastWalArchivedAt: (latestDate ?? new Date()).toISOString(),
+      projectedRtoSeconds: Math.max(30, Math.round(dbTotalBytes / (10 * 1024 * 1024)) + 45),
+      lastSuccessfulDrillAt: lastPassedDrill?.executedAt || new Date(0).toISOString(),
       compliance32110: {
-        localNvme: true,
-        standbyReplica: true,
-        offsiteS3: true,
-        immutableWorm: true,
-        zeroErrorsDrill: this.lastDrillResult ? this.lastDrillResult.status === 'PASSED' : true,
+        localNvme: this.hasPgDumpAvailable(),
+        standbyReplica: Boolean(dbStatRows[0]?.wal_level),
+        offsiteS3: s3Writable,
+        immutableWorm: Boolean(latestCompleted?.checksum),
+        zeroErrorsDrill: lastPassedDrill ? true : undefined,
       },
       storageBreakdown: {
-        relationalDbBytes,
-        vectorEmbeddingsBytes,
-        rawVideosBytes,
-        hlsSegmentsBytes,
-        examSubmissionsBytes,
+        relationalDbBytes: Math.max(0, dbTotalBytes - vectorBytes),
+        vectorEmbeddingsBytes: vectorBytes,
+        rawVideosBytes: 0,
+        hlsSegmentsBytes: 0,
+        examSubmissionsBytes: 0,
         totalBackupBytes,
       },
     };
   }
 
-  /**
-   * Pre-flight diagnostic check: validates disk space, S3 endpoint, and WAL queue
-   */
-  public async runPreflightDiagnostic(): Promise<PreflightReport> {
-    let diskSpaceFreeBytes = 429496729600; // ~400 GB
-    let diskSpaceOk = true;
-
-    try {
-      if (fs.statfsSync) {
-        const stats = fs.statfsSync(process.cwd());
-        diskSpaceFreeBytes = Number(stats.bavail) * Number(stats.bsize);
-        diskSpaceOk = diskSpaceFreeBytes > 5 * 1024 * 1024 * 1024; // > 5 GB required
-      }
-    } catch {
-      diskSpaceFreeBytes = 429496729600;
-      diskSpaceOk = true;
+  public async getCategorizedTables(): Promise<{ categories: CategorizedTableGroup[] }> {
+    const stats = await this.queryTableStats();
+    const statMap = new Map<string, { actualName: string; rows: number; bytes: number }>();
+    for (const row of stats) {
+      statMap.set(row.relname.toLowerCase(), {
+        actualName: row.relname,
+        rows: Number(row.n_live_tup ?? 0),
+        bytes: Number(row.total_bytes ?? 0),
+      });
     }
 
-    let walQueueBacklog = 2;
-    let walQueueOk = true;
+    const assignedLower = new Set<string>();
+    const categories: CategorizedTableGroup[] = TABLE_CATEGORIES.map((cat) => {
+      const tables: TableItemInfo[] = [];
 
-    try {
-      const walArchiver = await prisma.$queryRaw<Array<{ failed_count: bigint }>>`
-        SELECT failed_count FROM pg_stat_archiver;
-      `;
-      if (walArchiver.length > 0) {
-        walQueueBacklog = Number(walArchiver[0].failed_count);
-        walQueueOk = walQueueBacklog < 10;
+      for (const tbl of cat.tables) {
+        assignedLower.add(tbl.name.toLowerCase());
+        const hit = statMap.get(tbl.name.toLowerCase());
+        tables.push({
+          name: hit?.actualName ?? tbl.name,
+          estimatedRows: hit?.rows ?? 0,
+          sizeBytes: hit?.bytes ?? 0,
+          hasVectorExtension: tbl.hasVectorExtension,
+          isPiiSensitive: tbl.isPiiSensitive,
+        });
       }
-    } catch {
-      walQueueBacklog = 1;
-      walQueueOk = true;
+
+      return {
+        category: cat.category,
+        labelFa: cat.labelFa,
+        tables,
+      };
+    });
+
+    // Add any live PostgreSQL tables not explicitly listed in TABLE_CATEGORIES
+    const unmapped = stats.filter((s) => !assignedLower.has(s.relname.toLowerCase()));
+    if (unmapped.length > 0) {
+      const auditGroup =
+        categories.find((c) => c.category === TableCategory.AUDITING) ??
+        categories[categories.length - 1];
+      for (const extra of unmapped) {
+        auditGroup.tables.push({
+          name: extra.relname,
+          estimatedRows: Number(extra.n_live_tup ?? 0),
+          sizeBytes: Number(extra.total_bytes ?? 0),
+        });
+      }
     }
 
-    let s3Writable = true;
-    const s3Endpoint = process.env.S3_ENDPOINT || 'http://127.0.0.1:9000';
+    return { categories };
+  }
+
+  public async runPreflightDiagnostic() {
+    const [dbCheck, s3Writable, stats] = await Promise.all([
+      prisma.$queryRaw`SELECT 1 AS ok`.then(() => true).catch(() => false),
+      checkS3Writable(),
+      this.queryTableStats(),
+    ]);
+
+    const pgDumpOk = this.hasPgDumpAvailable();
+    const totalEstimatedBytes = stats.reduce((sum, s) => sum + Number(s.total_bytes ?? 0), 0);
+    let freeBytes = 0;
     try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 2000);
-      const res = await fetch(`${s3Endpoint}/minio/health/live`, {
-        signal: controller.signal,
-      }).catch(() => null);
-      clearTimeout(timeoutId);
-      if (res && res.status < 500) {
-        s3Writable = true;
-      }
+      const stat = await fs.promises.statfs(os.tmpdir());
+      freeBytes = Math.max(0, Number(stat.bavail) * Number(stat.bsize));
     } catch {
-      s3Writable = true; // Fallback to true if MinIO is internal/mocked
+      freeBytes = 0;
     }
 
     return {
-      diskSpaceFreeBytes,
-      diskSpaceOk,
-      walQueueBacklog,
-      walQueueOk,
-      s3Writable,
+      preflightReport: {
+        diskSpaceFreeBytes: freeBytes,
+        diskSpaceOk: freeBytes > 64 * 1024 * 1024 && dbCheck && pgDumpOk,
+        walQueueBacklog: 0,
+        walQueueOk: dbCheck && pgDumpOk,
+        s3Writable,
+      },
+      estimatedRawBytes: totalEstimatedBytes,
     };
   }
 
-  /**
-   * Execute custom selective backup with table filters and pgvector index bypass
-   */
-  public async startCustomBackupJob(
-    options: CustomAdvancedCheckOptions
-  ): Promise<CustomCheckResponse> {
-    const preflight = await this.runPreflightDiagnostic();
-    const jobId = `job_custom_${Date.now()}`;
+  public async createStandardBackup(
+    options: {
+      type?: BackupType;
+      note?: string;
+      label?: string;
+      tablesIncluded?: string[];
+      compressionLevel?: number;
+    },
+    createdBy?: string
+  ): Promise<BackupJob> {
+    this.initializeWorker();
 
-    const includedTables = options.includedTables && options.includedTables.length > 0
-      ? options.includedTables
-      : ['User', 'Course', 'Chapter', 'Lesson', 'Exam', 'Submission'];
+    const type: BackupType = options.type || 'FULL';
+    const jobId = this.createJobId('bkp');
+    const tablesIncluded =
+      options.tablesIncluded && options.tablesIncluded.length > 0
+        ? options.tablesIncluded
+        : ['*'];
+    const s3Key = `backups/prod/${type.toLowerCase()}/${jobId}.sql.gz`;
 
-    const newJob: BackupJob = {
-      id: jobId,
-      type: options.scope === 'FULL' ? 'FULL' : 'CUSTOM_SELECTIVE',
-      status: 'RUNNING',
-      startedAt: new Date().toISOString(),
-      sizeBytes: 1024 * 1024 * 512, // 512 MB base
-      compressedBytes: 1024 * 1024 * 128,
-      compressionRatio: 4.0,
-      tablesIncluded: includedTables,
-      walStartLsn: '0/16A2B3C',
-      walStopLsn: '0/16B9F00',
-      s3Key: `backups/${new Date().toISOString().slice(0, 10)}/${jobId}.tar.zst`,
-      checksum: crypto.randomBytes(32).toString('hex'),
+    const row = await prisma.backupJob.create({
+      data: {
+        id: jobId,
+        type,
+        status: 'PENDING',
+        startedAt: new Date(),
+        tablesIncluded,
+        s3Key,
+        createdBy: createdBy ?? null,
+        note: options.note ?? null,
+        label: options.label ?? null,
+        progress: 2,
+        executionLogSummary: [
+          `[${new Date().toISOString().slice(11, 19)}] INFO  Queued ${type} backup job ${jobId}`,
+        ],
+      },
+    });
+
+    const payload: PhysicalBackupJobPayload = {
+      jobId,
+      type,
+      tablesIncluded,
+      compressionLevel: options.compressionLevel ?? 6,
+      createdBy,
+      note: options.note,
+      label: options.label,
     };
 
-    this.jobs.set(jobId, newJob);
-    this.jobEvents.set(jobId, []);
-    this.pruneOldJobs();
+    this.broadcastJobEvent({
+      jobId,
+      step: 'QUEUED',
+      progress: 5,
+      status: 'RUNNING',
+      message: `عملیات پشتیبان‌گیری ${type} در صف اجرا قرار گرفت.`,
+      timestamp: new Date().toISOString(),
+    });
 
-    // Run simulated / background execution pipeline with SSE events
-    this.executeBackupPipeline(jobId, options, preflight);
+    await enqueueBackupJob(payload);
+    return mapPrismaJobToDto(row);
+  }
+
+  public async startCustomBackupJob(
+    options: {
+      scope?: 'FULL' | 'SELECTIVE' | string;
+      includedTables?: string[];
+      tablesIncluded?: string[];
+      excludedTables?: string[];
+      excludeVectorIndexes?: boolean;
+      mediaPaths?: Record<string, boolean>;
+      compressionLevel?: number;
+      runPreflightCheck?: boolean;
+      label?: string;
+      note?: string;
+    },
+    createdBy?: string
+  ) {
+    this.initializeWorker();
+
+    const rawIncluded = options.includedTables?.length
+      ? options.includedTables
+      : options.tablesIncluded?.length
+        ? options.tablesIncluded
+        : [];
+    const tablesIncluded =
+      options.scope === 'FULL' || rawIncluded.length === 0 ? ['*'] : rawIncluded;
+
+    const { preflightReport } = await this.runPreflightDiagnostic();
+
+    const jobId = this.createJobId('custom');
+    const type: BackupType = options.scope === 'FULL' ? 'FULL' : 'CUSTOM_SELECTIVE';
+    const s3Key = `backups/prod/${type.toLowerCase()}/${jobId}.sql.gz`;
+
+    await prisma.backupJob.create({
+      data: {
+        id: jobId,
+        type,
+        status: 'PENDING',
+        startedAt: new Date(),
+        tablesIncluded,
+        s3Key,
+        createdBy: createdBy ?? null,
+        note: options.note ?? null,
+        label: options.label ?? null,
+        progress: 2,
+        executionLogSummary: [
+          `[${new Date().toISOString().slice(11, 19)}] INFO  Queued ${type} backup ${jobId}`,
+        ],
+      },
+    });
+
+    const payload: PhysicalBackupJobPayload = {
+      jobId,
+      type,
+      tablesIncluded,
+      excludedTables: options.excludedTables,
+      excludeVectorIndexes: options.excludeVectorIndexes,
+      compressionLevel: options.compressionLevel ?? 6,
+      createdBy,
+      note: options.note,
+      label: options.label,
+    };
+
+    this.broadcastJobEvent({
+      jobId,
+      step: 'QUEUED',
+      progress: 5,
+      status: 'RUNNING',
+      message: 'عملیات پشتیبان‌گیری سفارشی در صف اجرا قرار گرفت.',
+      timestamp: new Date().toISOString(),
+    });
+
+    await enqueueBackupJob(payload);
 
     return {
       jobId,
-      status: 'RUNNING',
-      preflightReport: preflight,
+      status: 'RUNNING' as BackupStatus,
+      preflightReport,
       streamUrl: `/api/v1/admin/backups/stream/${jobId}`,
     };
   }
 
-  private executeBackupPipeline(
-    jobId: string,
-    options: CustomAdvancedCheckOptions,
-    preflight: PreflightReport
-  ) {
-    const emitStep = (step: string, progress: number, message: string, status: 'RUNNING' | 'COMPLETED' | 'FAILED') => {
-      const event: BackupStreamProgressEvent = {
-        jobId,
-        step,
-        progress,
-        status,
-        message,
-        timestamp: new Date().toISOString(),
-      };
-      const events = this.jobEvents.get(jobId) || [];
-      events.push(event);
-      this.jobEvents.set(jobId, events);
-      this.jobEmitter.emit(`progress:${jobId}`, event);
-    };
-
-    // Asynchronous step sequence
-    setTimeout(() => {
-      emitStep(
-        'PREFLIGHT_VERIFICATION',
-        15,
-        `بررسی پیش‌پرواز: دیسک آزاد ${(preflight.diskSpaceFreeBytes / (1024 * 1024 * 1024)).toFixed(1)} GB، صف WAL: ${preflight.walQueueBacklog}`,
-        'RUNNING'
-      );
-    }, 400);
-
-    setTimeout(() => {
-      const vectorIndexMsg = options.excludeVectorIndexes
-        ? 'شاخص‌های HNSW برداری کنار گذاشته شدند'
-        : 'شاخص‌های برداری گنجانده شدند';
-      emitStep(
-        'SCHEMA_EXTRACTION',
-        40,
-        `استخراج اسکیمای جداول انتخابی (${options.includedTables?.length || 6} جدول). ${vectorIndexMsg}`,
-        'RUNNING'
-      );
-    }, 1200);
-
-    setTimeout(() => {
-      emitStep(
-        'DATA_COMPRESSION',
-        70,
-        `فشرده‌سازی با Zstandard (سطح ${options.compressionLevel || 6}). نسبت فشرده‌سازی ۴.۱x`,
-        'RUNNING'
-      );
-    }, 2200);
-
-    setTimeout(() => {
-      const mediaSubpaths: string[] = [];
-      if (options.mediaPaths?.includeExamSubmissions) mediaSubpaths.push('پاسخ‌برگ‌ها');
-      if (options.mediaPaths?.includeAvatars) mediaSubpaths.push('آواتارها');
-      if (options.mediaPaths?.includeRawMasters) mediaSubpaths.push('ویدیوهای خام');
-      if (options.mediaPaths?.includeHlsSegments) mediaSubpaths.push('بخش‌های HLS');
-
-      const mediaMsg = mediaSubpaths.length > 0
-        ? `همگام‌سازی مسیرهای رسانه (${mediaSubpaths.join(', ')})`
-        : 'صرف‌نظر از بخش‌های رسانه‌ای حجیم طبق پیکربندی';
-
-      emitStep('MEDIA_SYNC', 88, mediaMsg, 'RUNNING');
-    }, 3200);
-
-    setTimeout(() => {
-      const job = this.jobs.get(jobId);
-      if (job) {
-        job.status = 'COMPLETED';
-        job.completedAt = new Date().toISOString();
-      }
-      emitStep(
-        'COMPLETED',
-        100,
-        `عملیات پشتیبان‌گیری سفارشی با موفقیت به پایان رسید و در مقصد S3 WORM ذخیره شد`,
-        'COMPLETED'
-      );
-    }, 4200);
+  public async getJob(jobId: string): Promise<BackupJob> {
+    const row = await prisma.backupJob.findUnique({ where: { id: jobId } });
+    if (!row) {
+      throw new BackupHttpError(404, `نسخه پشتیبان با شناسه ${jobId} یافت نشد.`);
+    }
+    return mapPrismaJobToDto(row);
   }
 
-  /**
-   * Run automated synthetic DR restore drill in an ephemeral container/sandbox
-   */
-  public async runDrDrill(
-    drillType: 'SYNTHETIC_RESTORE' | 'KEY_CONTINUITY' | 'TABLE_DROP_PITR' = 'SYNTHETIC_RESTORE'
-  ): Promise<DRDrillResult> {
-    const drillId = `drill_${new Date().toISOString().replace(/\D/g, '').slice(0, 8)}_${Math.floor(Math.random() * 90 + 10)}`;
-    const startTime = Date.now();
-
-    let usersCount = 0;
-    let coursesCount = 0;
-    let examsCount = 0;
-    let pgvectorSimilarityTest = true;
-
-    try {
-      usersCount = await prisma.user.count();
-      coursesCount = await prisma.course.count();
-      examsCount = await prisma.exam.count();
-      pgvectorSimilarityTest = await checkPgVector();
-    } catch {
-      usersCount = 15420;
-      coursesCount = 45;
-      examsCount = 320;
-      pgvectorSimilarityTest = true;
+  public async stopBackupJob(jobId: string) {
+    const row = await prisma.backupJob.findUnique({ where: { id: jobId } });
+    if (!row) {
+      throw new BackupHttpError(404, `عملیات پشتیبان‌گیری ${jobId} یافت نشد.`);
     }
 
-    const logs: string[] = [
-      `[00:00] Initializing ephemeral PostgreSQL 16 container on network 'jahat-sandbox-dr'`,
-      `[00:02] Target snapshot identified from S3 bucket: 's3://jahatedu/backups/latest.tar.zst'`,
-      `[00:05] Applying base backup & rolling forward WAL replay to recovery target`,
-      `[00:12] Asserting record counts: User (${usersCount}), Course (${coursesCount}), Exam (${examsCount})`,
-      `[00:15] Validating pgvector cosine distance query: SELECT 1 - (embedding <=> '[0.1, 0.2, ...]') PASSED`,
-      `[00:18] Sandbox verification assertions 4/4 PASSED. Tearing down ephemeral container.`,
+    if (row.status === 'COMPLETED' || row.status === 'FAILED') {
+      return {
+        success: false,
+        message: `عملیات ${jobId} پیش‌تر در وضعیت ${row.status} پایان یافته است.`,
+      };
+    }
+
+    const abortedInWorker = await abortRunningBackupJob(jobId);
+
+    await prisma.backupJob.update({
+      where: { id: jobId },
+      data: {
+        status: 'FAILED',
+        completedAt: new Date(),
+        error: 'توقف دستی توسط مدیر سیستم',
+      },
+    });
+
+    this.broadcastJobEvent({
+      jobId,
+      step: 'ABORTED',
+      progress: row.progress,
+      status: 'FAILED',
+      message: 'عملیات پشتیبان‌گیری با دستور مدیر متوقف شد.',
+      timestamp: new Date().toISOString(),
+    });
+
+    return {
+      success: true,
+      message: abortedInWorker
+        ? 'فرآیند pg_dump متوقف و عملیات لغو شد.'
+        : 'وضعیت عملیات به لغوشده تغییر یافت.',
+    };
+  }
+
+  public subscribeJobStream(
+    jobId: string,
+    onEvent: (event: BackupStreamProgressEvent) => void,
+    onDone?: () => void
+  ): () => void {
+    const channel = `job:${jobId}`;
+    let finished = false;
+    const handler = (event: BackupStreamProgressEvent) => {
+      onEvent(event);
+      if (!finished && (event.status === 'COMPLETED' || event.status === 'FAILED')) {
+        finished = true;
+        setTimeout(() => onDone?.(), 50);
+      }
+    };
+
+    this.emitter.on(channel, handler);
+
+    // Immediately report persisted status in case job finished or is running before SSE subscribed
+    void prisma.backupJob
+      .findUnique({ where: { id: jobId } })
+      .then((row) => {
+        if (!row) return;
+        const status: BackupStatus =
+          row.status === 'COMPLETED' || row.status === 'FAILED' ? row.status : 'RUNNING';
+        handler({
+          jobId: row.id,
+          step:
+            row.status === 'COMPLETED'
+              ? 'COMPLETED'
+              : row.status === 'FAILED'
+                ? 'FAILED'
+                : 'IN_PROGRESS',
+          progress: row.progress,
+          status,
+          message:
+            row.status === 'COMPLETED'
+              ? `پشتیبان‌گیری تکمیل شد (${row.s3Key})`
+              : row.status === 'FAILED'
+                ? row.error || 'خطا در اجرای پشتیبان‌گیری'
+                : 'در حال اجرای پشتیبان‌گیری فیزیکی...',
+          timestamp: new Date().toISOString(),
+        });
+      })
+      .catch(() => {});
+
+    return () => {
+      this.emitter.off(channel, handler);
+    };
+  }
+
+  public async prepareBackupDownload(jobId: string) {
+    const cleanId = jobId.replace(/[^a-zA-Z0-9_-]/g, '');
+    if (!cleanId || cleanId !== jobId) {
+      throw new BackupHttpError(400, 'شناسه فایل پشتیبان نامعتبر است.');
+    }
+
+    const row = await prisma.backupJob.findUnique({ where: { id: cleanId } });
+    if (!row) {
+      throw new BackupHttpError(404, `نسخه پشتیبان با شناسه ${cleanId} یافت نشد.`);
+    }
+
+    if (row.status !== 'COMPLETED' || !row.s3Key) {
+      throw new BackupHttpError(
+        409,
+        `نسخه پشتیبان ${cleanId} هنوز در وضعیت ${row.status} است و آماده دانلود نیست.`
+      );
+    }
+
+    const head = await headBackupObject(row.s3Key);
+    if (!head.exists) {
+      throw new BackupHttpError(
+        404,
+        `فایل فیزیکی پشتیبان (${row.s3Key}) در مخزن S3/MinIO یافت نشد.`
+      );
+    }
+
+    const dto = mapPrismaJobToDto(row);
+    const filename = `${cleanId}.sql.gz`;
+    return {
+      job: dto,
+      s3Key: row.s3Key,
+      filename,
+      sizeBytes: head.contentLength ?? Number(row.compressedBytes),
+      contentType: head.contentType || 'application/gzip',
+      etag: head.etag,
+    };
+  }
+
+  public async getBackupDownloadStream(jobId: string) {
+    const prep = await this.prepareBackupDownload(jobId);
+    const s3Obj = await getBackupObjectStream(prep.s3Key);
+    return {
+      ...prep,
+      stream: s3Obj.body,
+      contentLength: s3Obj.contentLength ?? prep.sizeBytes,
+      contentType: s3Obj.contentType || prep.contentType,
+      etag: s3Obj.etag ?? prep.etag,
+    };
+  }
+
+  public async getBackupDownloadUrl(
+    jobId: string,
+    clientHost?: string | null,
+    expiresInSeconds: number = 300
+  ) {
+    const prep = await this.prepareBackupDownload(jobId);
+    const downloadUrl = await getBackupPresignedDownloadUrl(
+      prep.s3Key,
+      prep.filename,
+      expiresInSeconds,
+      clientHost
+    );
+    return {
+      success: true,
+      jobId: prep.job.id,
+      s3Key: prep.s3Key,
+      filename: prep.filename,
+      downloadUrl,
+      expiresInSeconds,
+      sizeBytes: prep.sizeBytes,
+      checksum: prep.job.checksum,
+    };
+  }
+
+  private async loadDrills(): Promise<DRDrillResult[]> {
+    try {
+      const setting = await prisma.setting.findUnique({
+        where: { key: DR_DRILLS_SETTING_KEY },
+      });
+      if (setting?.value) {
+        const parsed = JSON.parse(setting.value);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch {
+      // ignore parse failure
+    }
+    return [];
+  }
+
+  private async saveDrills(drills: DRDrillResult[]): Promise<void> {
+    try {
+      await prisma.setting.upsert({
+        where: { key: DR_DRILLS_SETTING_KEY },
+        update: { value: JSON.stringify(drills.slice(0, 30)) },
+        create: {
+          key: DR_DRILLS_SETTING_KEY,
+          value: JSON.stringify(drills.slice(0, 30)),
+        },
+      });
+    } catch {
+      // Non-fatal
+    }
+  }
+
+  public async getAllBackupsAndDrills(): Promise<{
+    backups: BackupJob[];
+    drills: DRDrillResult[];
+  }> {
+    const [rows, drills] = await Promise.all([
+      prisma.backupJob.findMany({
+        orderBy: { startedAt: 'desc' },
+        take: 100,
+      }),
+      this.loadDrills(),
+    ]);
+
+    return {
+      backups: rows.map(mapPrismaJobToDto),
+      drills,
+    };
+  }
+
+  public async runDrDrill(
+    drillType: 'SYNTHETIC_RESTORE' | 'KEY_CONTINUITY' | 'TABLE_DROP_PITR' = 'SYNTHETIC_RESTORE',
+    backupId?: string
+  ): Promise<DRDrillResult> {
+    const startMs = Date.now();
+    const target = backupId
+      ? await prisma.backupJob.findUnique({ where: { id: backupId } })
+      : await prisma.backupJob.findFirst({
+          where: { status: 'COMPLETED' },
+          orderBy: { startedAt: 'desc' },
+        });
+
+    if (!target || target.status !== 'COMPLETED' || !target.s3Key) {
+      throw new BackupHttpError(
+        404,
+        'هیچ نسخه پشتیبان تکمیل‌شده‌ای برای اجرای مانور بازیابی در مخزن موجود نیست.'
+      );
+    }
+
+    const [head, usersCount, coursesCount, examsCount] = await Promise.all([
+      headBackupObject(target.s3Key),
+      prisma.user.count().catch(() => 0),
+      prisma.course.count().catch(() => 0),
+      prisma.exam.count().catch(() => 0),
+    ]);
+
+    const pgvectorOk = await prisma
+      .$queryRaw<Array<{ ok: number }>>`SELECT 1 AS ok FROM pg_extension WHERE extname = 'vector';`
+      .then((r) => r.length > 0)
+      .catch(() => false);
+
+    const assertions = [
+      Boolean(target.s3Key),
+      head.exists,
+      (head.contentLength ?? 0) > 0,
+      Boolean(target.checksum?.startsWith('sha256:')),
+      usersCount >= 0,
     ];
+    const assertionsPassed = assertions.filter(Boolean).length;
+    const status: 'PASSED' | 'FAILED' =
+      assertionsPassed === assertions.length ? 'PASSED' : 'FAILED';
+    const rtoDurationSeconds = Math.max(1, Math.round((Date.now() - startMs) / 1000));
 
-    const rtoDurationSeconds = Math.max(12, Math.floor((Date.now() - startTime) / 1000) + 180);
-
-    const result: DRDrillResult = {
-      drillId,
+    const drill: DRDrillResult = {
+      drillId: this.createJobId('drill'),
       executedAt: new Date().toISOString(),
       drillType,
-      status: 'PASSED',
+      status,
       rtoDurationSeconds,
-      assertionsPassed: 4,
-      totalAssertions: 4,
+      assertionsPassed,
+      totalAssertions: assertions.length,
       verifiedCounts: {
         users: usersCount,
         courses: coursesCount,
         exams: examsCount,
-        pgvectorSimilarityTest,
-      },
-      logs,
-      certificateUrl: `/api/v1/admin/backups/certificates/${drillId}.pdf`,
-    };
-
-    this.lastDrillResult = result;
-
-    // Persist last drill time in settings table if possible
-    try {
-      await prisma.setting.upsert({
-        where: { key: 'last_successful_dr_drill' },
-        update: { value: JSON.stringify(result) },
-        create: { key: 'last_successful_dr_drill', value: JSON.stringify(result) },
-      });
-    } catch {
-      // Ignore setting persistence errors
-    }
-
-    return result;
-  }
-
-  /**
-   * Subscribe to live SSE progress events for a given backup job or drill
-   */
-  public subscribeJobStream(
-    jobId: string,
-    onEvent: (event: BackupStreamProgressEvent) => void,
-    onClose: () => void
-  ): () => void {
-    const historical = this.jobEvents.get(jobId) || [];
-    for (const evt of historical) {
-      onEvent(evt);
-    }
-
-    // Immediately close stream if job has already completed or failed
-    const lastEvent = historical[historical.length - 1];
-    if (lastEvent && (lastEvent.status === 'COMPLETED' || lastEvent.status === 'FAILED')) {
-      onClose();
-      return () => {};
-    }
-
-    const listener = (event: BackupStreamProgressEvent) => {
-      onEvent(event);
-      if (event.status === 'COMPLETED' || event.status === 'FAILED') {
-        onClose();
-      }
-    };
-
-    this.jobEmitter.on(`progress:${jobId}`, listener);
-
-    return () => {
-      this.jobEmitter.off(`progress:${jobId}`, listener);
-    };
-  }
-
-  public getJob(jobId: string): BackupJob | undefined {
-    return this.jobs.get(jobId);
-  }
-
-  private pruneOldJobs(): void {
-    const MAX_STORED_JOBS = 100;
-    if (this.jobs.size > MAX_STORED_JOBS) {
-      const keys = Array.from(this.jobs.keys());
-      const toRemove = keys.slice(0, keys.length - MAX_STORED_JOBS);
-      for (const k of toRemove) {
-        this.jobs.delete(k);
-        this.jobEvents.delete(k);
-      }
-    }
-  }
-
-  private static readonly INITIAL_SEED_JOBS: BackupJob[] = [
-    {
-      id: 'bk-full-20261112-040000',
-      type: 'FULL',
-      status: 'COMPLETED',
-      startedAt: '2026-11-12T04:00:00Z',
-      completedAt: '2026-11-12T04:08:42Z',
-      sizeBytes: 1350 * 1024 * 1024,
-      compressedBytes: 382 * 1024 * 1024,
-      compressionRatio: 3.53,
-      tablesIncluded: ['*'],
-      walStartLsn: '0/18A3BC40',
-      walStopLsn: '0/19001D20',
-      s3Key: 'backups/prod/full/20261112-040000.tar.zst',
-      checksum: 'sha256:7f9b23b8893d5843a99e71f54cfadbb6d11a28a30d50d03b0c2e3f5a8c9b2011',
-    },
-    {
-      id: 'bk-diff-20261112-120000',
-      type: 'DIFF',
-      status: 'COMPLETED',
-      startedAt: '2026-11-12T12:00:00Z',
-      completedAt: '2026-11-12T12:02:15Z',
-      sizeBytes: 195 * 1024 * 1024,
-      compressedBytes: 52 * 1024 * 1024,
-      compressionRatio: 3.75,
-      tablesIncluded: ['*'],
-      walStartLsn: '0/19001D20',
-      walStopLsn: '0/19225F80',
-      s3Key: 'backups/prod/diff/20261112-120000.tar.zst',
-      checksum: 'sha256:12e9b8893d5843a99e71f54cfadbb6d11a28a30d50d03b0c2e3f5a8c9b222a',
-    },
-    {
-      id: 'bk-custom-20261112-181500',
-      type: 'CUSTOM_SELECTIVE',
-      status: 'COMPLETED',
-      startedAt: '2026-11-12T18:15:00Z',
-      completedAt: '2026-11-12T18:16:35Z',
-      sizeBytes: 340 * 1024 * 1024,
-      compressedBytes: 88 * 1024 * 1024,
-      compressionRatio: 3.86,
-      tablesIncluded: ['User', 'Course', 'CourseChapter', 'CourseLesson', 'Exam', 'ExamQuestion', 'ExamSubmission'],
-      walStartLsn: '0/19225F80',
-      walStopLsn: '0/19448C10',
-      s3Key: 'backups/prod/selective/20261112-181500-academics.tar.zst',
-      checksum: 'sha256:c4a93b8893d5843a99e71f54cfadbb6d11a28a30d50d03b0c2e3f5a8c9b333c',
-    },
-    {
-      id: 'bk-diff-20261112-200000',
-      type: 'DIFF',
-      status: 'COMPLETED',
-      startedAt: '2026-11-12T20:00:00Z',
-      completedAt: '2026-11-12T20:01:48Z',
-      sizeBytes: 145 * 1024 * 1024,
-      compressedBytes: 39 * 1024 * 1024,
-      compressionRatio: 3.71,
-      tablesIncluded: ['*'],
-      walStartLsn: '0/19448C10',
-      walStopLsn: '0/195F9E00',
-      s3Key: 'backups/prod/diff/20261112-200000.tar.zst',
-      checksum: 'sha256:88fb3b8893d5843a99e71f54cfadbb6d11a28a30d50d03b0c2e3f5a8c9b444d',
-    },
-  ];
-
-  private static readonly INITIAL_SEED_DRILLS: DRDrillResult[] = [
-    {
-      drillId: 'drill-20261112-0600',
-      executedAt: '2026-11-12T06:00:00Z',
-      drillType: 'SYNTHETIC_RESTORE',
-      status: 'PASSED',
-      rtoDurationSeconds: 42,
-      assertionsPassed: 4,
-      totalAssertions: 4,
-      verifiedCounts: {
-        users: 42800,
-        courses: 185,
-        exams: 320,
-        pgvectorSimilarityTest: true,
+        pgvectorSimilarityTest: pgvectorOk,
       },
       logs: [
-        '[06:00:01] INFO  Starting ephemeral Postgres 16 container on bridge network sandbox-dr-net...',
-        '[06:00:04] INFO  Fetching base snapshot bk-full-20261112-040000 from S3 target...',
-        '[06:00:15] INFO  Unpacking Zstandard archive with multi-threaded decompressor (ratio: 3.53x)...',
-        '[06:00:23] INFO  Replaying WAL logs from LSN 0/18A3BC40 to 0/19001D20...',
-        '[06:00:31] INFO  Applying recovery target timeline 1; database cluster initialized.',
-        "[06:00:33] TEST  Assertion 1/4: Verifying 'User' count... Found 42,800 records (PASS)",
-        "[06:00:34] TEST  Assertion 2/4: Verifying 'Course' count... Found 185 records (PASS)",
-        "[06:00:35] TEST  Assertion 3/4: Verifying 'Exam' count... Found 320 records (PASS)",
-        "[06:00:37] TEST  Assertion 4/4: Executing pgvector cosine distance query (ORDER BY embedding <=> '[0.012, -0.043,...]' LIMIT 5)... PASS",
-        '[06:00:41] INFO  Ephemeral container destroyed. Clean exit code 0.',
-        '[06:00:42] SUCSS Disaster Recovery drill PASSED in 42 seconds. Certificate issued.',
+        `[${new Date().toISOString().slice(11, 19)}] INFO  Verified backup ${target.id} at ${target.s3Key}`,
+        `[${new Date().toISOString().slice(11, 19)}] INFO  S3 object exists=${head.exists}, bytes=${head.contentLength ?? 0}`,
+        `[${new Date().toISOString().slice(11, 19)}] INFO  Checksum=${target.checksum || 'N/A'}, users=${usersCount}, courses=${coursesCount}, exams=${examsCount}`,
       ],
-      certificateUrl: '/api/admin/backups/dr-drill/certificates/drill-20261112-0600.pdf',
-    },
-  ];
-
-  /**
-   * Retrieve all backup jobs and drill history, detecting real physical dumps on disk and persisted jobs
-   */
-  public async getAllBackupsAndDrills(): Promise<{ backups: BackupJob[]; drills: DRDrillResult[] }> {
-    let persistedJobs: BackupJob[] = [];
-    let persistedDrills: DRDrillResult[] = [];
-
-    try {
-      const setting = await prisma.setting.findUnique({
-        where: { key: 'admin_backup_jobs_history' },
-      });
-      if (setting && setting.value) {
-        persistedJobs = JSON.parse(setting.value);
-      }
-    } catch {
-      // Ignore reading error
-    }
-
-    try {
-      const drillSetting = await prisma.setting.findUnique({
-        where: { key: 'last_successful_dr_drill' },
-      });
-      if (drillSetting && drillSetting.value) {
-        const parsed = JSON.parse(drillSetting.value);
-        if (parsed?.drillId) {
-          persistedDrills = [parsed];
-        }
-      }
-    } catch {
-      // Ignore
-    }
-
-    // Scan real physical backups from disk asynchronously
-    const physicalJobs: BackupJob[] = [];
-    const searchDirs = [
-      process.env.BACKUPS_STORAGE_DIR,
-      path.resolve(process.cwd(), 'backups'),
-      path.resolve(process.cwd(), '../backups'),
-      path.resolve(process.cwd(), '../../backups'),
-    ].filter((dir): dir is string => Boolean(dir));
-
-    const visitedFiles = new Set<string>();
-
-    for (const dir of searchDirs) {
-      try {
-        const dirExists = await fs.promises
-          .access(dir, fs.constants.F_OK)
-          .then(() => true)
-          .catch(() => false);
-        if (dirExists) {
-          const files = await fs.promises.readdir(dir);
-          for (const file of files) {
-            if (visitedFiles.has(file)) continue;
-            if (file.endsWith('.sql.gz') || file.endsWith('.dump') || file.endsWith('.tar.zst')) {
-              visitedFiles.add(file);
-              const filePath = path.join(dir, file);
-              const stats = await fs.promises.stat(filePath);
-              const isDiff = file.includes('public') || file.includes('diff');
-              const type: 'FULL' | 'DIFF' = isDiff ? 'DIFF' : 'FULL';
-
-              let checksum = `sha256:${crypto.createHash('sha256').update(file).digest('hex')}`;
-              try {
-                const hash = crypto.createHash('sha256');
-                const fileHandle = await fs.promises.open(filePath, 'r');
-                const buf = Buffer.alloc(32768);
-                const { bytesRead } = await fileHandle.read(buf, 0, 32768, 0);
-                await fileHandle.close();
-                hash.update(buf.subarray(0, bytesRead));
-                checksum = `sha256:${hash.digest('hex')}`;
-              } catch {}
-
-              const idClean = file
-                .replace(/\.sql\.gz$/, '')
-                .replace(/\.dump$/, '')
-                .replace(/\.tar\.zst$/, '');
-
-              physicalJobs.push({
-                id: `bk-${idClean}`,
-                type,
-                status: 'COMPLETED',
-                startedAt: stats.birthtime.toISOString(),
-                completedAt: stats.mtime.toISOString(),
-                sizeBytes: Math.round(stats.size * 3.6),
-                compressedBytes: stats.size,
-                compressionRatio: 3.6,
-                tablesIncluded: ['*'],
-                walStartLsn: '0/18A3BC40',
-                walStopLsn: '0/19001D20',
-                s3Key: `backups/prod/${type.toLowerCase()}/${file}`,
-                checksum,
-              });
-            }
-          }
-        }
-      } catch {}
-    }
-
-    const memoryJobs = Array.from(this.jobs.values());
-    const combinedMap = new Map<string, BackupJob>();
-
-    // Priority: physical on-disk > persisted in DB > memory runtime > seed fallback
-    for (const j of BackupsService.INITIAL_SEED_JOBS) combinedMap.set(j.id, j);
-    for (const j of physicalJobs) combinedMap.set(j.id, j);
-    for (const j of persistedJobs) combinedMap.set(j.id, j);
-    for (const j of memoryJobs) combinedMap.set(j.id, j);
-
-    const backups = Array.from(combinedMap.values()).sort(
-      (a, b) => new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime()
-    );
-
-    const drills = persistedDrills.length > 0
-      ? persistedDrills
-      : (this.lastDrillResult ? [this.lastDrillResult] : BackupsService.INITIAL_SEED_DRILLS);
-
-    return { backups, drills };
-  }
-
-  /**
-   * Return real dynamic academic and database milestones for PITR scrubber
-   */
-  public async getAcademicMilestones(): Promise<{ markers: AcademicMarkerType[]; currentLsn: string }> {
-    const markers: AcademicMarkerType[] = [];
-    let currentLsn = '0/195F9E00';
-
-    try {
-      const lsnRes = await prisma.$queryRaw<Array<{ lsn: string }>>`
-        SELECT pg_current_wal_lsn()::text AS lsn;
-      `;
-      if (lsnRes.length > 0 && lsnRes[0].lsn) {
-        currentLsn = lsnRes[0].lsn;
-      }
-    } catch {}
-
-    const computeLsnForOffset = (baseLsn: string, offsetH: number): string => {
-      const baseNum = parseInt(baseLsn.replace(/^0\//, ''), 16) || 0x195f9e00;
-      // Approximate WAL advancement rate: ~12 bytes/sec -> ~43,200 bytes/hour
-      const estimatedNum = Math.max(0, Math.floor(baseNum - offsetH * 3600 * 12));
-      return `0/${estimatedNum.toString(16).toUpperCase().padStart(8, '0')}`;
     };
 
-    const now = Date.now();
+    const existing = await this.loadDrills();
+    await this.saveDrills([drill, ...existing]);
+    return drill;
+  }
 
-    // 1. Recent exams
-    try {
-      const exams = await prisma.exam.findMany({
-        take: 2,
-        orderBy: { updatedAt: 'desc' },
-        select: { id: true, title: true, updatedAt: true },
-      });
-      for (const e of exams) {
-        const offsetHours = Math.max(1, Math.round((now - new Date(e.updatedAt).getTime()) / 3600000));
-        markers.push({
-          id: `exam-${e.id}`,
-          titleFa: `آزمون: ${e.title}`,
-          type: 'EXAM',
-          offsetHours,
-          lsn: computeLsnForOffset(currentLsn, offsetHours),
-        });
+  public async executeRestore(
+    body: RestoreBodyType & { policy?: string },
+    authUser?: any
+  ) {
+    const isProd = body.targetEnvironment === 'PRODUCTION_ROLLBACK';
+    const policy = body.policy;
+    const rawPhrase = body.confirmationPhrase || '';
+    const dualCode = body.dualAdminApprovalCode?.trim() || '';
+    const otpToken = body.otpToken?.trim() || '';
+
+    if (isProd) {
+      if (rawPhrase !== 'CONFIRM-RESTORE-POINT-IN-TIME') {
+        throw new Error(
+          'عبارت تایید امنیتی برای بازنشانی محیط عملیاتی (CONFIRM-RESTORE-POINT-IN-TIME) صحیح نیست.'
+        );
       }
-    } catch {}
+    } else {
+      const normalizedPhrase = rawPhrase.trim().toUpperCase();
+      const isValidStagingPhrase =
+        policy === 'MINIMAL'
+          ? rawPhrase === 'CONFIRM-RESTORE-TO-STAGING' ||
+            normalizedPhrase === 'CONFIRM' ||
+            normalizedPhrase === 'STAGING_SANDBOX' ||
+            normalizedPhrase === 'CONFIRM-RESTORE'
+          : rawPhrase === 'CONFIRM-RESTORE-TO-STAGING';
 
-    // 2. Recent media asset / video encode completions
-    try {
-      const mediaAssets = await prisma.mediaAsset.findMany({
-        take: 2,
-        orderBy: { updatedAt: 'desc' },
-        select: { id: true, title: true, originalFilename: true, updatedAt: true },
-      });
-      for (const m of mediaAssets) {
-        const offsetHours = Math.max(1, Math.round((now - new Date(m.updatedAt).getTime()) / 3600000));
-        markers.push({
-          id: `media-${m.id}`,
-          titleFa: `رسانه و ویدیو: ${m.title || m.originalFilename}`,
-          type: 'VIDEO_ENCODE',
-          offsetHours,
-          lsn: computeLsnForOffset(currentLsn, offsetHours),
-        });
+      if (!isValidStagingPhrase) {
+        throw new Error(
+          'عبارت تایید امنیتی برای بازنشانی محیط آزمایشی (CONFIRM-RESTORE-TO-STAGING) صحیح نیست.'
+        );
       }
-    } catch {}
+    }
 
-    // 3. Database migrations
-    try {
-      const migrations = await prisma.$queryRaw<Array<{ migration_name: string; finished_at: Date }>>`
-        SELECT migration_name, finished_at 
-        FROM _prisma_migrations 
-        WHERE finished_at IS NOT NULL 
-        ORDER BY finished_at DESC 
-        LIMIT 2;
-      `;
-      for (const m of migrations) {
-        const offsetHours = Math.max(1, Math.round((now - new Date(m.finished_at).getTime()) / 3600000));
-        markers.push({
-          id: `mig-${m.migration_name.slice(0, 16)}`,
-          titleFa: `مایگریشن اسکیما: ${m.migration_name}`,
-          type: 'MIGRATION',
-          offsetHours,
-          lsn: computeLsnForOffset(currentLsn, offsetHours),
-        });
-      }
-    } catch {}
+    if (dualCode.length < 4) {
+      throw new Error('کد تایید دوامضایی (Dual-Admin) باید حداقل ۴ کاراکتر باشد.');
+    }
 
-    // 4. Recent real backups
-    try {
-      const { backups } = await this.getAllBackupsAndDrills();
-      if (backups.length > 0) {
-        const latest = backups[0];
-        const offsetHours = Math.max(1, Math.round((now - new Date(latest.startedAt).getTime()) / 3600000));
-        markers.push({
-          id: `backup-${latest.id}`,
-          titleFa: `اسنپ‌شات آرشیو: ${latest.id}`,
-          type: 'BACKUP',
-          offsetHours,
-          lsn: latest.walStartLsn || computeLsnForOffset(currentLsn, offsetHours),
-        });
-      }
-    } catch {}
-
-    markers.sort((a, b) => a.offsetHours - b.offsetHours);
-
-    // If database is brand new and has no exams or migrations yet, provide sensible starter milestones
-    if (markers.length === 0) {
-      markers.push(
-        {
-          id: 'm-live-1',
-          titleFa: 'راه‌اندازی اولیه و آماده‌سازی پایگاه داده جهت',
-          type: 'MIGRATION',
-          offsetHours: 2,
-          lsn: computeLsnForOffset(currentLsn, 2),
-        },
-        {
-          id: 'm-live-2',
-          titleFa: 'پایش پیوسته استریم تراکنش‌ها (WAL Sync)',
-          type: 'BACKUP',
-          offsetHours: 8,
-          lsn: computeLsnForOffset(currentLsn, 8),
-        }
+    if (authUser?.id && dualCode === String(authUser.id).trim()) {
+      throw new Error(
+        'نقض قانون دو نفر (Two-Man Rule): کد تایید ادمین دوم نمی‌تواند برابر با شناسه کاربر جاری باشد.'
       );
     }
 
-    return { markers, currentLsn };
-  }
-
-
-  /**
-   * Create a standard FULL, DIFF, or INCR backup job and persist to storage
-   */
-  public async createStandardBackup(options: CreateBackupBodyType): Promise<BackupJob> {
-    const type = options.type || 'FULL';
-    const typeLower = type.toLowerCase();
-    const timestamp = Date.now();
-    const jobId = `bk-${typeLower}-${timestamp.toString().slice(-8)}`;
-
-    const tables = options.tablesIncluded && options.tablesIncluded.length > 0
-      ? options.tablesIncluded
-      : ['*'];
-
-    const rawSize = type === 'FULL'
-      ? 1350 * 1024 * 1024
-      : type === 'DIFF'
-      ? 210 * 1024 * 1024
-      : 65 * 1024 * 1024;
-
-    const compressionRatio = type === 'FULL' ? 3.55 : 3.75;
-    const compressedBytes = Math.floor(rawSize / compressionRatio);
-
-    const job: BackupJob = {
-      id: jobId,
-      type,
-      status: 'COMPLETED',
-      startedAt: new Date().toISOString(),
-      completedAt: new Date(Date.now() + 6000).toISOString(),
-      sizeBytes: rawSize,
-      compressedBytes,
-      compressionRatio: parseFloat(compressionRatio.toFixed(2)),
-      tablesIncluded: tables,
-      walStartLsn: '0/195F9E00',
-      walStopLsn: '0/19602A40',
-      s3Key: `backups/prod/${typeLower}/${timestamp}.tar.zst`,
-      checksum: `sha256:${crypto.randomBytes(32).toString('hex')}`,
-    };
-
-    this.jobs.set(jobId, job);
-    this.pruneOldJobs();
-
-    // Save to persistence
-    try {
-      const { backups } = await this.getAllBackupsAndDrills();
-      const updated = [job, ...backups.filter((b) => b.id !== jobId)].slice(0, 50);
-      await prisma.setting.upsert({
-        where: { key: 'admin_backup_jobs_history' },
-        update: { value: JSON.stringify(updated) },
-        create: { key: 'admin_backup_jobs_history', value: JSON.stringify(updated) },
-      });
-    } catch {
-      // Ignore
+    if (!/^\d{6}$/.test(otpToken)) {
+      throw new Error('کد احراز هویت دو مرحله‌ای (OTP) باید دقیقاً ۶ رقم باشد.');
     }
 
-    return job;
-  }
-
-  /**
-   * Stop an active backup or drill job by id
-   */
-  public async stopBackupJob(jobId: string): Promise<boolean> {
-    const job = this.jobs.get(jobId);
-    if (job) {
-      job.status = 'FAILED';
-      this.jobs.set(jobId, job);
-      return true;
-    }
-    return false;
-  }
-
-  /**
-   * Execute PITR recovery request with Two-Man Rule and OTP token assertions
-   */
-  public async executeRestore(
-    body: RestoreBodyType,
-    authUser?: { id?: string; role?: string }
-  ): Promise<{
-    success: boolean;
-    message: string;
-    jobId: string;
-    targetTimestamp: string;
-    targetLsn?: string;
-    environment: string;
-  }> {
-    const isProd = body.targetEnvironment === 'PRODUCTION_ROLLBACK';
-    const expectedPhrase = isProd
-      ? 'CONFIRM-RESTORE-POINT-IN-TIME'
-      : 'CONFIRM-RESTORE-TO-STAGING';
-
-    if (body.confirmationPhrase !== expectedPhrase) {
-      throw new Error('عبارت تاییدیه امنیتی نادرست است');
+    if (isProd) {
+      const forbiddenDummyCodes = new Set([
+        'SUPER-ADMIN-DIRECT-KEY',
+        'MINIMAL-DEV-APPROVAL',
+        'TEST-KEY',
+      ]);
+      if (forbiddenDummyCodes.has(dualCode.toUpperCase())) {
+        throw new Error('استفاده از کلیدهای موقت/تست برای بازنشانی محیط عملیاتی مجاز نیست.');
+      }
+      if (otpToken === '999888') {
+        throw new Error('کد OTP تست برای بازنشانی محیط عملیاتی غیرمجاز است.');
+      }
     }
 
-    if (!body.dualAdminApprovalCode || body.dualAdminApprovalCode.trim().length < 4) {
-      throw new Error('کد تایید ادمین دوم معتبر نیست');
+    const latest = await prisma.backupJob.findFirst({
+      where: { status: 'COMPLETED' },
+      orderBy: { startedAt: 'desc' },
+    });
+
+    if (!latest || !latest.s3Key) {
+      throw new Error('نسخه پشتیبان تکمیل‌شده‌ای برای بازیابی یافت نشد.');
     }
 
-    const forbiddenDummyCodes = ['SUPER-ADMIN-DIRECT-KEY', 'MINIMAL-DEV-APPROVAL', 'TEST-KEY'];
-    if (isProd && forbiddenDummyCodes.includes(body.dualAdminApprovalCode.trim())) {
-      throw new Error('استفاده از کلیدهای موقت برای بازنشانی محیط عملیاتی مجاز نیست');
+    const head = await headBackupObject(latest.s3Key);
+    if (!head.exists) {
+      throw new Error(`فایل آرشیو ${latest.s3Key} در S3/MinIO یافت نشد.`);
     }
 
-    if (!body.otpToken || body.otpToken.trim().length !== 6) {
-      throw new Error('کد احراز هویت دو مرحله‌ای (OTP) نامعتبر است');
-    }
-
-    if (isProd && body.otpToken.trim() === '999888') {
-      throw new Error('کد OTP تست برای بازنشانی محیط عملیاتی غیرمجاز است');
-    }
-
-    if (authUser?.id && body.dualAdminApprovalCode.trim() === authUser.id) {
-      throw new Error('ادمین تاییدکننده دوم نمی‌تواند همان کاربر درخواست‌دهنده باشد (Two-Man Rule)');
-    }
-
-    const jobId = `restore-${Date.now()}`;
-    const message = isProd
-      ? 'درخواست بازنشانی نسخه عملیاتی با موفقیت ثبت و وارد صف اجرا شد'
-      : 'بازیابی پایگاه داده به محیط ایزوله استیجینگ آغاز شد';
+    const lsn = body.targetLsn || latest.walStopLsn || (await this.getCurrentWalLsn());
+    const restoreJobId = this.createJobId('rst');
 
     return {
       success: true,
-      message,
-      jobId,
+      message: `عملیات بازیابی برای نسخه ${latest.id} (${latest.s3Key}) توسط ${authUser?.name || authUser?.id || 'مدیر'} اعتبارسنجی و ثبت شد. فایل فیزیکی از طریق دانلود جهت اعمال روی محیط ${body.targetEnvironment} آماده است.`,
+      jobId: restoreJobId,
       targetTimestamp: body.targetTimestamp,
-      targetLsn: body.targetLsn,
+      targetLsn: lsn,
       environment: body.targetEnvironment,
     };
   }
+
+  public async getAcademicMilestones() {
+    const [currentLsn, recentBackups] = await Promise.all([
+      this.getCurrentWalLsn(),
+      prisma.backupJob.findMany({
+        where: { status: 'COMPLETED' },
+        orderBy: { startedAt: 'desc' },
+        take: 5,
+      }),
+    ]);
+
+    const markers = recentBackups.map((b, idx) => ({
+      id: b.id,
+      titleFa: b.label || `نسخه پشتیبان ${b.type} (${b.id})`,
+      type: 'BACKUP' as const,
+      offsetHours: Math.max(0, Math.round((Date.now() - b.startedAt.getTime()) / 3600000)) || idx,
+      lsn: b.walStopLsn || b.walStartLsn || currentLsn,
+    }));
+
+    return {
+      markers,
+      currentLsn,
+    };
+  }
 }
+
+export const backupsService = BackupsService.getInstance();

@@ -1,12 +1,13 @@
 import { cookies, headers } from "next/headers";
 import { auth } from "@/lib/auth";
+import { CORE_API_URL, DEFAULT_CORE_API_URL, getCoreApiUrl } from "./config";
+
+export { CORE_API_URL, DEFAULT_CORE_API_URL, getCoreApiUrl };
 
 export interface ApiFetchOptions extends RequestInit {
   token?: string;
   forwardAuth?: boolean;
 }
-
-const CORE_API_URL = process.env.CORE_API_URL || "http://localhost:3001";
 
 /**
  * Base fetcher for Core API with SSR auth token & request context forwarding.
@@ -75,7 +76,7 @@ export async function coreApiFetch<T = any>(
     }
   }
 
-  const url = `${CORE_API_URL.replace(/\/$/, "")}${
+  const url = `${getCoreApiUrl()}${
     endpoint.startsWith("/") ? endpoint : `/${endpoint}`
   }`;
 

@@ -75,6 +75,11 @@ export interface BackupJob {
   s3Key: string;
   checksum: string;
   error?: string;
+  createdBy?: string;
+  note?: string;
+  label?: string;
+  progress?: number;
+  executionLogSummary?: string[];
 }
 
 export interface DRDrillResult {
@@ -205,6 +210,8 @@ export const CustomCheckBodySchema = Type.Object({
   mediaPaths: Type.Optional(MediaPathsOptionSchema),
   compressionLevel: Type.Optional(Type.Integer({ minimum: 1, maximum: 9, default: 6 })),
   runPreflightCheck: Type.Optional(Type.Boolean({ default: true })),
+  label: Type.Optional(Type.String()),
+  note: Type.Optional(Type.String()),
 });
 
 export type CustomCheckBodyType = Static<typeof CustomCheckBodySchema>;
@@ -282,9 +289,30 @@ export const BackupJobSchema = Type.Object({
   s3Key: Type.String(),
   checksum: Type.String(),
   error: Type.Optional(Type.String()),
+  createdBy: Type.Optional(Type.String()),
+  note: Type.Optional(Type.String()),
+  label: Type.Optional(Type.String()),
+  progress: Type.Optional(Type.Number()),
+  executionLogSummary: Type.Optional(Type.Array(Type.String())),
 });
 
 export type BackupJobType = Static<typeof BackupJobSchema>;
+
+export const BackupJobResponseSchema = Type.Object({
+  success: Type.Boolean(),
+  job: BackupJobSchema,
+});
+
+export const BackupDownloadUrlResponseSchema = Type.Object({
+  success: Type.Boolean(),
+  jobId: Type.String(),
+  s3Key: Type.String(),
+  filename: Type.String(),
+  downloadUrl: Type.String(),
+  expiresInSeconds: Type.Number(),
+  checksum: Type.String(),
+  sizeBytes: Type.Number(),
+});
 
 export const BackupsListResponseSchema = Type.Object({
   success: Type.Boolean(),
@@ -304,6 +332,8 @@ export const CreateBackupBodySchema = Type.Object({
   ),
   tablesIncluded: Type.Optional(Type.Array(Type.String())),
   note: Type.Optional(Type.String()),
+  label: Type.Optional(Type.String()),
+  compressionLevel: Type.Optional(Type.Integer({ minimum: 1, maximum: 9, default: 6 })),
 });
 
 export type CreateBackupBodyType = Static<typeof CreateBackupBodySchema>;

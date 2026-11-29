@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { hasPermission } from "@/lib/permissions";
 import { getOrCreateMcpAgentKey, regenerateMcpAgentKey } from "@/lib/mcp/auth";
-import { MCP_ADMIN_TOOLS } from "@/lib/mcp/server-tools";
+import { MCP_ADMIN_TOOLS, isMcpToolPermitted } from "@/lib/mcp/server-tools";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +21,7 @@ export async function GET(req: NextRequest) {
 
   const toolsStatus = await Promise.all(
     MCP_ADMIN_TOOLS.map(async (tool) => {
-      const isAllowed = await hasPermission("AGENT", tool.permissionKey);
+      const isAllowed = await isMcpToolPermitted("AGENT", tool);
       return {
         name: tool.name,
         description: tool.description,
