@@ -1,11 +1,10 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import {
   RotateCcw,
   AlertCircle,
   WifiOff,
-  Archive,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -59,6 +58,15 @@ export function BackupsDashboardClient({
   // Restore Target Selection
   const [restoreTargetTime, setRestoreTargetTime] = useState<string | undefined>(undefined);
   const [restoreTargetLsn, setRestoreTargetLsn] = useState<string | undefined>(undefined);
+  const activeStreamsRef = useRef<Map<string, EventSource>>(new Map());
+
+  useEffect(() => {
+    const streams = activeStreamsRef.current;
+    return () => {
+      streams.forEach((es) => es.close());
+      streams.clear();
+    };
+  }, []);
 
   // Offline detection listener
   useEffect(() => {
@@ -84,9 +92,12 @@ export function BackupsDashboardClient({
   }, []);
 
   // Fetch telemetry & backups from API
-  const fetchData = useCallback(async () => {
-    setIsRefreshing(true);
-    setError(null);
+  const fetchData = useCallback(async (options?: { silent?: boolean }) => {
+    const silent = options?.silent ?? false;
+    if (!silent) {
+      setIsRefreshing(true);
+      setError(null);
+    }
     try {
       const res = await fetch("/api/admin/backups");
       if (!res.ok) {
@@ -94,15 +105,52 @@ export function BackupsDashboardClient({
       }
       const data = await res.json();
       if (data.telemetry) setTelemetry(data.telemetry);
-      if (data.backups) setBackups(data.backups);
-      toast.success("اطلاعات مرکز پشتیبان‌گیری به‌روزرسانی شد");
+      if (data.backups) {
+        setBackups((prev) => {
+          const prevMap = new Map(prev.map((b) => [b.id, b]));
+          return (data.backups as BackupJob[]).map((incoming) => {
+            const existing = prevMap.get(incoming.id);
+            if (
+              existing &&
+              (incoming.status === "RUNNING" || incoming.status === "PENDING") &&
+              (existing.status === "RUNNING" || existing.status === "PENDING")
+            ) {
+              return {
+                ...incoming,
+                progress: Math.max(existing.progress ?? 0, incoming.progress ?? 0),
+              };
+            }
+            return incoming;
+          });
+        });
+      }
+      if (!silent) {
+        toast.success("اطلاعات مرکز پشتیبان‌گیری به‌روزرسانی شد");
+      }
     } catch (err: any) {
       console.warn("Using local resilient state:", err);
-      toast.info("داده‌های پایش محلی بارگیری شدند");
+      if (!silent) {
+        toast.info("داده‌های پایش محلی بارگیری شدند");
+      }
     } finally {
-      setIsRefreshing(false);
+      if (!silent) {
+        setIsRefreshing(false);
+      }
     }
   }, []);
+
+  // Poll silently while any backup job is PENDING or RUNNING so progress, sizes, and LSNs stay live
+  const hasActiveBackup = backups.some(
+    (b) => b.status === "RUNNING" || b.status === "PENDING"
+  );
+
+  useEffect(() => {
+    if (!hasActiveBackup || isOffline) return;
+    const timer = setInterval(() => {
+      void fetchData({ silent: true });
+    }, 2500);
+    return () => clearInterval(timer);
+  }, [hasActiveBackup, isOffline, fetchData]);
 
   // Run Custom Check & Backup from Wizard
   const handleRunBackup = async (options: CustomAdvancedCheckOptions) => {
@@ -123,7 +171,44 @@ export function BackupsDashboardClient({
       if (data.job) {
         setBackups((prev) => [data.job, ...prev]);
       } else {
-        await fetchData();
+        await fetchData({ silent: true });
+      }
+
+      // Subscribe to real-time SSE stream for this job if available
+      if (data.jobId && typeof EventSource !== "undefined") {
+        const jobId: string = data.jobId;
+        activeStreamsRef.current.get(jobId)?.close();
+        const es = new EventSource(`/api/admin/backups/stream/${encodeURIComponent(jobId)}`);
+        activeStreamsRef.current.set(jobId, es);
+        es.onmessage = (event) => {
+          try {
+            const payload = JSON.parse(event.data);
+            if (typeof payload.progress === "number" || payload.status) {
+              setBackups((prev) =>
+                prev.map((b) =>
+                  b.id === jobId
+                    ? {
+                        ...b,
+                        ...(typeof payload.progress === "number" ? { progress: payload.progress } : {}),
+                        ...(payload.status ? { status: payload.status } : {}),
+                      }
+                    : b
+                )
+              );
+            }
+            if (payload.status === "COMPLETED" || payload.status === "FAILED") {
+              es.close();
+              activeStreamsRef.current.delete(jobId);
+              void fetchData({ silent: true });
+            }
+          } catch {
+            // Ignore malformed SSE keepalive frames
+          }
+        };
+        es.onerror = () => {
+          es.close();
+          activeStreamsRef.current.delete(jobId);
+        };
       }
 
       toast.success(
@@ -176,6 +261,8 @@ export function BackupsDashboardClient({
 
   // Stop / Cancel Running Backup
   const handleStopBackup = async (backup: BackupJob) => {
+    activeStreamsRef.current.get(backup.id)?.close();
+    activeStreamsRef.current.delete(backup.id);
     try {
       const res = await fetch("/api/admin/backups/stop", {
         method: "POST",
@@ -244,7 +331,7 @@ export function BackupsDashboardClient({
           {error}
         </p>
         <button
-          onClick={fetchData}
+          onClick={() => void fetchData()}
           className="px-6 py-2.5 rounded-[18px] bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-bold transition flex items-center gap-2 mx-auto shadow-xs"
         >
           <RotateCcw className="w-4 h-4" />
@@ -266,7 +353,7 @@ export function BackupsDashboardClient({
             </span>
           </div>
           <button
-            onClick={fetchData}
+            onClick={() => void fetchData()}
             className="px-3 py-1 rounded-[12px] bg-card border border-border text-xs font-semibold hover:bg-muted transition"
           >
             بررسی اتصال
@@ -274,21 +361,21 @@ export function BackupsDashboardClient({
         </div>
       )}
 
-      {/* 1. Sleek Enterprise Header & 4 Supabase-style Stat Cards */}
+      {/* 1. Compact Header & 4 Stat Cards */}
       <BackupHeaderStats
         telemetry={telemetry}
         lastSnapshot={backups[0]}
         onOpenPITR={() => handleOpenPITR()}
         onOpenCreateBackup={() => setIsCreateBackupOpen(true)}
         isRefreshing={isRefreshing}
-        onRefresh={fetchData}
+        onRefresh={() => void fetchData()}
       />
 
       {/* 2. Inventory Table with Inline Expandable Accordions */}
       <BackupTableList
         backups={backups}
         onSelectBackupForRestore={(bk) => handleOpenPITR(bk.startedAt, bk.walStartLsn)}
-        onRefresh={fetchData}
+        onRefresh={() => void fetchData()}
         onStopBackup={handleStopBackup}
       />
 

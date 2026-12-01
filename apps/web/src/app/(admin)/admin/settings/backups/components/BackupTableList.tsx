@@ -16,9 +16,7 @@ import {
   Copy,
   Check,
   X,
-  ShieldCheck,
   Database,
-  ExternalLink,
 } from "lucide-react";
 import { toast } from "sonner";
 import { BackupJob, BackupType, BackupStatus } from "@/types/backups";
@@ -41,6 +39,12 @@ function formatBytes(bytes: number): string {
   const sizes = ["بایت", "KB", "MB", "GB", "TB"];
   const i = Math.floor(Math.log(bytes) / Math.log(k));
   return `${parseFloat((bytes / Math.pow(k, i)).toFixed(1))} ${sizes[i]}`;
+}
+
+function normalizeProgress(progress?: number): number {
+  const raw =
+    typeof progress === "number" && Number.isFinite(progress) ? progress : 0;
+  return Math.min(100, Math.max(0, Math.round(raw)));
 }
 
 export function BackupTableList({
@@ -153,7 +157,7 @@ export function BackupTableList({
           label: "در حال اجرا",
           icon: RotateCcw,
           badgeClass: "bg-[#0381fe]/15 text-[#0381fe] border-[#0381fe]/40",
-          tooltipTitle: `وضعیت: در حال اجرا (${progress ?? 65}٪)`,
+          tooltipTitle: `وضعیت: در حال اجرا (${normalizeProgress(progress)}%)`,
           tooltipDesc: "فرآیند تولید و فشرده‌سازی Zstandard در حال اجراست.",
         };
       case "FAILED":
@@ -176,21 +180,14 @@ export function BackupTableList({
   };
 
   return (
-    <div className="rounded-[24px] bg-card border border-border/80 shadow-xs overflow-hidden" dir="rtl">
+    <div className="rounded-[20px] bg-card border border-border/80 shadow-xs overflow-hidden" dir="rtl">
       {/* Search & Filter Toolbar */}
-      <div className="p-4 sm:p-5 border-b border-border/60 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="p-3.5 sm:p-4 border-b border-border/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <div className="p-2 rounded-[14px] bg-primary/10 text-primary">
-            <Archive className="w-4 h-4" />
-          </div>
-          <div>
-            <h2 className="text-base font-black text-foreground">
-              فهرست اسنپ‌شات‌های پشتیبان
-            </h2>
-            <p className="text-[11px] text-muted-foreground">
-              آرشیو فشرده‌شده با Zstandard و قفل محافظ WORM در فضای ذخیره‌سازی ابری
-            </p>
-          </div>
+          <Archive className="w-4 h-4 text-primary" />
+          <h2 className="text-sm font-black text-foreground">
+            فهرست اسنپ‌شات‌ها
+          </h2>
         </div>
 
         {/* Search & Type Filters */}
@@ -379,9 +376,9 @@ export function BackupTableList({
                             >
                               {typeBadge.label}
                             </span>
-                            {bk.status === "RUNNING" && (
-                              <span className="text-[10px] font-bold text-[#0381fe]">
-                                ({bk.progress ?? 65}٪)
+                            {(bk.status === "RUNNING" || bk.status === "PENDING") && (
+                              <span className="text-[10px] font-bold text-[#0381fe] font-mono">
+                                ({normalizeProgress(bk.progress)}%)
                               </span>
                             )}
                           </div>
@@ -400,33 +397,41 @@ export function BackupTableList({
 
                       {/* Sizes & Zstd Ratio */}
                       <td className="py-3 px-4">
-                        <div className="space-y-0.5">
-                          <div className="flex items-center gap-1.5 font-bold text-foreground">
-                            <span>{formatBytes(bk.compressedBytes)}</span>
-                            <span className="text-[10px] text-muted-foreground font-normal">
-                              (خام: {formatBytes(bk.sizeBytes)})
+                        {bk.compressedBytes > 0 || bk.sizeBytes > 0 ? (
+                          <div className="space-y-0.5">
+                            <div className="flex items-center gap-1.5 font-bold text-foreground">
+                              <span>{formatBytes(bk.compressedBytes)}</span>
+                              <span className="text-[10px] text-muted-foreground font-normal">
+                                (خام: {formatBytes(bk.sizeBytes)})
+                              </span>
+                            </div>
+                            <span className="text-[10px] font-extrabold text-[#00c9a7]">
+                              ضریب: {bk.compressionRatio}x کاهش حجم
                             </span>
                           </div>
-                          <span className="text-[10px] font-extrabold text-[#00c9a7]">
-                            ضریب: {bk.compressionRatio}x کاهش حجم
+                        ) : (
+                          <span className="text-[11px] text-muted-foreground">
+                            {bk.status === "RUNNING" || bk.status === "PENDING"
+                              ? "در حال محاسبه..."
+                              : "—"}
                           </span>
-                        </div>
+                        )}
                       </td>
 
                       {/* LSN */}
                       <td className="py-3 px-4">
-                        <div className="font-mono text-[10px] ltr:text-left text-muted-foreground space-y-0.5">
-                          <div>S: <bdi dir="ltr">{bk.walStartLsn}</bdi></div>
-                          <div>E: <bdi dir="ltr">{bk.walStopLsn}</bdi></div>
+                        <div className="font-mono text-[10px] text-muted-foreground space-y-0.5">
+                          <div dir="ltr" className="text-right">S: {bk.walStartLsn || "—"}</div>
+                          <div dir="ltr" className="text-right">E: {bk.walStopLsn || "—"}</div>
                         </div>
                       </td>
 
                       {/* Actions */}
                       <td className="py-3 px-4 text-center" onClick={(e) => e.stopPropagation()}>
                         <div className="flex items-center justify-center gap-2">
-                          {bk.status === "RUNNING" ? (
+                          {bk.status === "RUNNING" || bk.status === "PENDING" ? (
                             (() => {
-                              const pct = Math.min(100, Math.max(0, bk.progress ?? 65));
+                              const pct = normalizeProgress(bk.progress);
                               const radius = 9;
                               const circumference = 2 * Math.PI * radius;
                               const strokeDashoffset = circumference - (pct / 100) * circumference;
@@ -436,6 +441,7 @@ export function BackupTableList({
                                   {/* Circular progress indicator */}
                                   <div
                                     role="progressbar"
+                                    aria-label="پیشرفت عملیات پشتیبان‌گیری"
                                     aria-valuenow={pct}
                                     aria-valuemin={0}
                                     aria-valuemax={100}
@@ -490,14 +496,16 @@ export function BackupTableList({
                             <>
                               <button
                                 onClick={(e) => handleDownload(bk, e)}
-                                className="p-1.5 rounded-[12px] bg-muted/60 hover:bg-muted text-muted-foreground hover:text-foreground border border-border/70 transition"
+                                disabled={bk.status !== "COMPLETED"}
+                                className="p-1.5 rounded-[12px] bg-muted/60 hover:bg-muted text-muted-foreground hover:text-foreground border border-border/70 transition disabled:opacity-40 disabled:cursor-not-allowed"
                                 title="دانلود فایل فشرده Zstandard"
                               >
                                 <ArrowDownToLine className="w-3.5 h-3.5" />
                               </button>
                               <button
                                 onClick={() => onSelectBackupForRestore?.(bk)}
-                                className="px-3 py-1.5 rounded-[14px] bg-primary/10 hover:bg-primary text-primary hover:text-primary-foreground border border-primary/20 text-xs font-bold transition flex items-center gap-1.5"
+                                disabled={bk.status !== "COMPLETED"}
+                                className="px-3 py-1.5 rounded-[14px] bg-primary/10 hover:bg-primary text-primary hover:text-primary-foreground border border-primary/20 text-xs font-bold transition flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed"
                                 title="بازیابی از نقطه این اسنپ‌شات"
                               >
                                 <Play className="w-3 h-3 fill-current" />
@@ -512,84 +520,60 @@ export function BackupTableList({
                     {/* Inline Expandable Accordion Sub-row */}
                     {isExpanded && (
                       <tr className="bg-muted/30 border-y border-border/60 animate-in fade-in duration-150">
-                        <td colSpan={6} className="p-5 space-y-4">
-                          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+                        <td colSpan={6} className="p-3.5 sm:p-4">
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
                             {/* Metadata Box */}
-                            <div className="p-3.5 rounded-[16px] bg-card border border-border/70 space-y-2">
+                            <div className="p-3 rounded-[14px] bg-card border border-border/70 space-y-1.5">
                               <span className="font-bold text-foreground text-[11px] flex items-center gap-1.5">
                                 <Database className="w-3.5 h-3.5 text-primary" />
-                                <span>شناسنامه و مسیر ذخیره‌سازی S3</span>
+                                <span>مسیر S3 و امضای SHA-256</span>
                               </span>
-                              <div className="space-y-1 font-mono text-[10px] text-muted-foreground ltr:text-left">
-                                <div className="truncate flex items-center justify-between">
-                                  <span>Key: {bk.s3Key || `backups/${bk.id}.zst`}</span>
-                                  <button
-                                    onClick={() => handleCopy(bk.s3Key || `backups/${bk.id}.zst`, `key-${bk.id}`)}
-                                    className="p-1 hover:text-foreground"
-                                  >
-                                    {copiedKey === `key-${bk.id}` ? <Check className="w-3 h-3 text-[#00c9a7]" /> : <Copy className="w-3 h-3" />}
-                                  </button>
+                              <div className="space-y-1 font-mono text-[10px] text-muted-foreground">
+                                <div className="truncate flex items-center justify-between gap-2">
+                                  <span dir="ltr" className="truncate text-left">Key: {bk.s3Key || "—"}</span>
+                                  {bk.s3Key && (
+                                    <button
+                                      onClick={() => handleCopy(bk.s3Key, `key-${bk.id}`)}
+                                      className="p-1 hover:text-foreground shrink-0"
+                                    >
+                                      {copiedKey === `key-${bk.id}` ? <Check className="w-3 h-3 text-[#00c9a7]" /> : <Copy className="w-3 h-3" />}
+                                    </button>
+                                  )}
                                 </div>
-                                <div className="truncate flex items-center justify-between">
-                                  <span>SHA: {bk.checksum || "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"}</span>
-                                  <button
-                                    onClick={() => handleCopy(bk.checksum || "e3b0c442...", `chk-${bk.id}`)}
-                                    className="p-1 hover:text-foreground"
-                                  >
-                                    {copiedKey === `chk-${bk.id}` ? <Check className="w-3 h-3 text-[#00c9a7]" /> : <Copy className="w-3 h-3" />}
-                                  </button>
+                                <div className="truncate flex items-center justify-between gap-2">
+                                  <span dir="ltr" className="truncate text-left">SHA: {bk.checksum || "—"}</span>
+                                  {bk.checksum && (
+                                    <button
+                                      onClick={() => handleCopy(bk.checksum, `chk-${bk.id}`)}
+                                      className="p-1 hover:text-foreground shrink-0"
+                                    >
+                                      {copiedKey === `chk-${bk.id}` ? <Check className="w-3 h-3 text-[#00c9a7]" /> : <Copy className="w-3 h-3" />}
+                                    </button>
+                                  )}
                                 </div>
                               </div>
                             </div>
 
                             {/* Tables Overview */}
-                            <div className="p-3.5 rounded-[16px] bg-card border border-border/70 space-y-2">
+                            <div className="p-3 rounded-[14px] bg-card border border-border/70 space-y-1.5">
                               <span className="font-bold text-foreground text-[11px] flex items-center gap-1.5">
                                 <Layers className="w-3.5 h-3.5 text-[#7122fa]" />
-                                <span>جداول گنجانده‌شده ({bk.tablesIncluded?.length || 0} جدول)</span>
+                                <span>جداول ({bk.tablesIncluded?.length || 0})</span>
                               </span>
-                              <div className="flex flex-wrap gap-1 max-h-20 overflow-y-auto">
+                              <div className="flex flex-wrap gap-1 max-h-16 overflow-y-auto">
                                 {(bk.tablesIncluded || []).slice(0, 15).map((tbl) => (
                                   <span
                                     key={tbl}
                                     className="px-2 py-0.5 rounded-md bg-muted text-[10px] font-mono text-muted-foreground"
                                   >
-                                    {tbl}
+                                    <bdi dir="ltr">{tbl}</bdi>
                                   </span>
                                 ))}
                                 {(bk.tablesIncluded?.length || 0) > 15 && (
                                   <span className="text-[10px] text-muted-foreground font-bold self-center">
-                                    +{(bk.tablesIncluded?.length || 0) - 15} جدول دیگر
+                                    +{(bk.tablesIncluded?.length || 0) - 15} دیگر
                                   </span>
                                 )}
-                              </div>
-                            </div>
-
-                            {/* Verification Summary */}
-                            <div className="p-3.5 rounded-[16px] bg-card border border-border/70 space-y-2">
-                              <span className="font-bold text-foreground text-[11px] flex items-center gap-1.5">
-                                <ShieldCheck className="w-3.5 h-3.5 text-[#00c9a7]" />
-                                <span>اعتبارسنجی یکپارچگی</span>
-                              </span>
-                              <div className="space-y-1 text-[11px] text-muted-foreground">
-                                <div className="flex justify-between">
-                                  <span>تطابق هش امنیتی:</span>
-                                  <span className="font-bold text-[#00c9a7]">تایید شده (OK)</span>
-                                </div>
-                                <div className="flex justify-between">
-                                  <span>بازیابی آزمایشی (Sandbox):</span>
-                                  <span className="font-bold text-primary">تایید شده</span>
-                                </div>
-                                <div className="flex justify-between">
-                                  <span>مدت زمان تهیه نسخه:</span>
-                                  {bk.status === "RUNNING" ? (
-                                    <span className="font-mono text-primary font-bold">
-                                      در حال پردازش ({bk.progress ?? 65}%)
-                                    </span>
-                                  ) : (
-                                    <span className="font-mono text-foreground">۴۸ ثانیه</span>
-                                  )}
-                                </div>
                               </div>
                             </div>
                           </div>
