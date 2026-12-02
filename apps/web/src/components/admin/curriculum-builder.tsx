@@ -78,6 +78,46 @@ export interface CurriculumLesson {
     durationSec?: number;
     resolutions?: string[];
   } | null;
+  _count?: {
+    inVideoQuizzes?: number;
+    interactiveCheckpoints?: number;
+  };
+}
+
+const INTERACTIVE_ITEM_DURATION_SEC = 60; // 1 minute per in-video quiz / interactive checkpoint
+
+function calculateAutoDuration(
+  mediaAsset?: { durationSec?: number } | null,
+  counts?: { inVideoQuizzes?: number; interactiveCheckpoints?: number } | null
+) {
+  const videoSec = mediaAsset?.durationSec || 0;
+  const interactiveCount =
+    (counts?.inVideoQuizzes || 0) + (counts?.interactiveCheckpoints || 0);
+  const totalSec = videoSec + interactiveCount * INTERACTIVE_ITEM_DURATION_SEC;
+  const minutes = totalSec > 0 ? Math.ceil(totalSec / 60) : 0;
+
+  return {
+    minutes,
+    videoSec,
+    interactiveCount,
+  };
+}
+
+function getDurationPlaceholder(autoDuration: {
+  minutes: number;
+  videoSec: number;
+  interactiveCount: number;
+}): string {
+  if (autoDuration.minutes > 0) {
+    if (autoDuration.videoSec > 0 && autoDuration.interactiveCount > 0) {
+      return `خودکار: ${autoDuration.minutes} دقیقه (ویدیو + ${autoDuration.interactiveCount} تعاملی)`;
+    }
+    if (autoDuration.videoSec > 0) {
+      return `خودکار: ${autoDuration.minutes} دقیقه (بر اساس ویدیو)`;
+    }
+    return `خودکار: ${autoDuration.minutes} دقیقه (${autoDuration.interactiveCount} مورد تعاملی)`;
+  }
+  return "خودکار (مدت ویدیو + بخش‌های تعاملی)";
 }
 
 export interface BiomePreset {
@@ -301,7 +341,7 @@ export function CurriculumBuilder({
   const [editingLesson, setEditingLesson] = useState<CurriculumLesson | null>(null);
   const [lessonTitle, setLessonTitle] = useState("");
   const [lessonDescription, setLessonDescription] = useState("");
-  const [lessonDuration, setLessonDuration] = useState<number>(10);
+  const [lessonDuration, setLessonDuration] = useState<string>("");
   const [lessonIsFree, setLessonIsFree] = useState(false);
   const [lessonAttachmentUrl, setLessonAttachmentUrl] = useState("");
   const [lessonMediaAsset, setLessonMediaAsset] = useState<any>(null);
@@ -408,7 +448,7 @@ export function CurriculumBuilder({
     setEditingLesson(null);
     setLessonTitle("");
     setLessonDescription("");
-    setLessonDuration(10);
+    setLessonDuration("");
     setLessonIsFree(false);
     setLessonAttachmentUrl("");
     setLessonMediaAsset(null);
@@ -421,7 +461,7 @@ export function CurriculumBuilder({
     setEditingLesson(lesson);
     setLessonTitle(lesson.title);
     setLessonDescription(lesson.description || "");
-    setLessonDuration(lesson.duration);
+    setLessonDuration(lesson.duration > 0 ? String(lesson.duration) : "");
     setLessonIsFree(lesson.isFreePreview);
     setLessonAttachmentUrl(lesson.attachmentUrl || "");
     setLessonMediaAsset(lesson.mediaAsset || null);
@@ -429,12 +469,21 @@ export function CurriculumBuilder({
     setLessonModalOpen(true);
   };
 
+  const autoDuration = calculateAutoDuration(lessonMediaAsset, editingLesson?._count);
+  const durationPlaceholder = getDurationPlaceholder(autoDuration);
+
   const handleSaveLesson = async () => {
     if (!lessonTitle.trim()) {
       toast.error("عنوان جلسه الزامی است.");
       return;
     }
     if (!activeChapterId) return;
+
+    const trimmedDuration = lessonDuration.trim();
+    const resolvedDuration =
+      trimmedDuration === ""
+        ? autoDuration.minutes
+        : Math.max(0, Math.round(Number(trimmedDuration) || 0));
 
     try {
       if (editingLesson) {
@@ -446,7 +495,7 @@ export function CurriculumBuilder({
             lessonId: editingLesson.id,
             title: lessonTitle,
             description: lessonDescription,
-            duration: lessonDuration,
+            duration: trimmedDuration === "" ? null : resolvedDuration,
             isFreePreview: lessonIsFree,
             attachmentUrl: lessonAttachmentUrl,
             mediaAssetId: lessonMediaAsset?.id,
@@ -479,7 +528,7 @@ export function CurriculumBuilder({
             chapterId: activeChapterId,
             title: lessonTitle,
             description: lessonDescription,
-            duration: lessonDuration,
+            duration: trimmedDuration === "" ? null : resolvedDuration,
             isFreePreview: lessonIsFree,
             attachmentUrl: lessonAttachmentUrl,
             mediaAssetId: lessonMediaAsset?.id,
@@ -843,8 +892,9 @@ export function CurriculumBuilder({
                 <Input
                   type="number"
                   min="0"
+                  placeholder={durationPlaceholder}
                   value={lessonDuration}
-                  onChange={(e) => setLessonDuration(Number(e.target.value))}
+                  onChange={(e) => setLessonDuration(e.target.value)}
                 />
               </div>
             </div>

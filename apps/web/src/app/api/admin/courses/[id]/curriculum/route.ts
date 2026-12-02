@@ -44,6 +44,12 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
                     errorMessage: true,
                   },
                 },
+                _count: {
+                  select: {
+                    inVideoQuizzes: true,
+                    interactiveCheckpoints: true,
+                  },
+                },
               },
             },
           },
@@ -158,17 +164,42 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
         return NextResponse.json({ error: "chapterId and title are required" }, { status: 400 });
       }
 
+      let resolvedDuration =
+        duration !== undefined && duration !== null && duration !== ""
+          ? Number(duration)
+          : NaN;
+
+      if (Number.isNaN(resolvedDuration)) {
+        let videoDurationSec = 0;
+        if (mediaAssetId) {
+          const asset = await db.mediaAsset.findUnique({
+            where: { id: mediaAssetId },
+            select: { durationSec: true },
+          });
+          videoDurationSec = asset?.durationSec || 0;
+        }
+        resolvedDuration = videoDurationSec > 0 ? Math.ceil(videoDurationSec / 60) : 0;
+      }
+
       const lessonCount = await db.courseLesson.count({ where: { chapterId } });
       const lesson = await db.courseLesson.create({
         data: {
           title: title.trim(),
           description: description?.trim() || null,
           isFreePreview: !!isFreePreview,
-          duration: Number(duration) || 0,
+          duration: resolvedDuration,
           attachmentUrl: attachmentUrl || null,
           videoUrl: videoUrl || null,
           order: lessonCount,
           chapterId,
+        },
+        include: {
+          _count: {
+            select: {
+              inVideoQuizzes: true,
+              interactiveCheckpoints: true,
+            },
+          },
         },
       });
 
@@ -190,15 +221,60 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
         return NextResponse.json({ error: "lessonId is required" }, { status: 400 });
       }
 
+      let resolvedDuration: number | undefined =
+        duration !== undefined && duration !== null && duration !== ""
+          ? Number(duration)
+          : undefined;
+
+      if (resolvedDuration === undefined || Number.isNaN(resolvedDuration)) {
+        const existingLesson = await db.courseLesson.findUnique({
+          where: { id: lessonId },
+          select: {
+            mediaAsset: { select: { durationSec: true } },
+            _count: {
+              select: {
+                inVideoQuizzes: true,
+                interactiveCheckpoints: true,
+              },
+            },
+          },
+        });
+
+        let videoDurationSec = existingLesson?.mediaAsset?.durationSec || 0;
+        if (mediaAssetId) {
+          const asset = await db.mediaAsset.findUnique({
+            where: { id: mediaAssetId },
+            select: { durationSec: true },
+          });
+          if (asset) {
+            videoDurationSec = asset.durationSec || 0;
+          }
+        }
+
+        const interactiveCount =
+          (existingLesson?._count?.inVideoQuizzes || 0) +
+          (existingLesson?._count?.interactiveCheckpoints || 0);
+        const totalSec = videoDurationSec + interactiveCount * 60;
+        resolvedDuration = totalSec > 0 ? Math.ceil(totalSec / 60) : 0;
+      }
+
       const lesson = await db.courseLesson.update({
         where: { id: lessonId },
         data: {
           title: title?.trim(),
           description: description?.trim() || null,
           isFreePreview: typeof isFreePreview === "boolean" ? isFreePreview : undefined,
-          duration: duration !== undefined ? Number(duration) : undefined,
+          duration: resolvedDuration,
           attachmentUrl: attachmentUrl !== undefined ? attachmentUrl : undefined,
           videoUrl: videoUrl !== undefined ? videoUrl : undefined,
+        },
+        include: {
+          _count: {
+            select: {
+              inVideoQuizzes: true,
+              interactiveCheckpoints: true,
+            },
+          },
         },
       });
 
