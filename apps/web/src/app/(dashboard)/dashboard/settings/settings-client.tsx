@@ -163,7 +163,7 @@ export default function SettingsClient({ initialData }: { initialData: InitialPr
           </div>
         </div>
 
-        <Button type="submit" disabled={isUpdating} className="bg-[#219ebc] hover:bg-[#1a8da9] text-white font-extrabold px-6 py-5 rounded-xl transition-all">
+        <Button type="submit" disabled={isUpdating} className="bg-[#219ebc] hover:bg-[#1a8da9] text-white font-extrabold px-6 py-5 rounded-xl transition-all cursor-pointer">
           {isUpdating ? "در حال ثبت تغییرات..." : "ثبت و بروزرسانی تغییرات"}
         </Button>
       </form>
