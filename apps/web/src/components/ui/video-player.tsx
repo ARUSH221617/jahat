@@ -474,7 +474,16 @@ export function VideoPlayer({
     };
 
     const handleLoadedMetadata = () => {
-      if (video.duration && !isNaN(video.duration)) {
+      // The media's own length can refine slightly after a load (PTS
+      // rounding, MSE duration settling). Adopting every refinement
+      // rebuilds the pipeline — `duration` is a dependency of the setup
+      // effect above — and a rebuild throws away any seek, so like
+      // `handleTimeUpdate` only real corrections (over a second) land.
+      if (
+        video.duration &&
+        !isNaN(video.duration) &&
+        Math.abs(video.duration - duration) > 1
+      ) {
         setDuration(video.duration);
       }
     };
