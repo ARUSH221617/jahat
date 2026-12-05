@@ -96,6 +96,9 @@ graphify-out/
 /backups/
 *.sql.gz
 
+# Playwright MCP session artifacts (snapshots, screenshots, logs)
+.playwright-mcp/
+
 # Python
 __pycache__/
 *.py[cod]
