@@ -219,6 +219,27 @@ function isRouteAllowed(
     return hasPerm("courses.access");
   }
 
+  // Exams & Grading Studio
+  if (
+    pathname.startsWith("/api/admin/exams") ||
+    pathname.startsWith("/admin/exams")
+  ) {
+    return hasPerm("exams.access");
+  }
+
+  // Admin Global Search
+  if (pathname.startsWith("/api/admin/search")) {
+    return (
+      hasPerm("blog.create") ||
+      hasPerm("blog.edit") ||
+      hasPerm("courses.access") ||
+      hasPerm("exams.access") ||
+      hasPerm("users.access") ||
+      hasPerm("products.access") ||
+      hasPerm("settings.access")
+    );
+  }
+
   // Achievements & badges
   if (
     pathname.startsWith("/api/admin/achievements") ||

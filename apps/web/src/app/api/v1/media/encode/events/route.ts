@@ -18,6 +18,9 @@ export async function GET(request: NextRequest) {
   const configuredRedisUrl = await getRedisUrl();
   const redisUrl = configuredRedisUrl || process.env.REDIS_URL || "redis://127.0.0.1:6379";
   const subClient = createClient({ url: redisUrl });
+  subClient.on("error", (err) => {
+    console.warn("[Media Encode SSE Redis Error]:", err?.message || err);
+  });
 
   try {
     await subClient.connect();

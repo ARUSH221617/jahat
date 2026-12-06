@@ -107,11 +107,101 @@ export interface DRDrillResult {
   certificateUrl?: string;
 }
 
+export type RestoreSafeguardPolicy =
+  | "SUPER_ADMIN_ONLY"
+  | "MINIMAL"
+  | "STRICT_MULTI_STEP";
+
 export interface PITRRecoveryRequest {
   targetTimestamp: string;
   targetLsn?: string;
   targetEnvironment: "STAGING_SANDBOX" | "PRODUCTION_ROLLBACK";
-  confirmationPhrase: string;
-  dualAdminApprovalCode: string;
-  otpToken: string;
+  confirmationPhrase?: string;
+  dualAdminApprovalCode?: string;
+  otpToken?: string;
+  policy?: RestoreSafeguardPolicy;
+}
+
+export interface PreflightReport {
+  diskSpaceFreeBytes: number;
+  diskSpaceOk: boolean;
+  walQueueBacklog: number;
+  walQueueOk: boolean;
+  s3Writable: boolean;
+}
+
+export interface CustomCheckResponse {
+  jobId: string;
+  status: BackupStatus;
+  preflightReport: PreflightReport;
+  streamUrl: string;
+  job?: BackupJob;
+}
+
+export interface TableItemInfo {
+  name: string;
+  estimatedRows: number;
+  sizeBytes?: number;
+  isPiiSensitive?: boolean;
+  hasVectorExtension?: boolean;
+}
+
+export interface CategorizedTableGroup {
+  category: TableCategory;
+  labelFa: string;
+  tables: TableItemInfo[];
+}
+
+export interface CategorizedTablesResponse {
+  categories: CategorizedTableGroup[];
+}
+
+export interface AcademicMarker {
+  id: string;
+  label: string;
+  time: string;
+  type: "EXAM" | "COURSE" | "WAL";
+  lsn?: string;
+}
+
+export interface MilestonesResponse {
+  markers: AcademicMarker[];
+  currentLsn?: string;
+}
+
+export interface CreateBackupRequest {
+  type?: "FULL" | "DIFF" | "INCR";
+  label?: string;
+  note?: string;
+  scope?: "FULL" | "SELECTIVE";
+  includedCategories?: TableCategory[];
+  includedTables?: string[];
+  excludeVectorIndexes?: boolean;
+  excludeHeavyFiles?: boolean;
+  compressionLevel?: number;
+}
+
+export interface BackupStreamProgressEvent {
+  jobId: string;
+  step: string;
+  progress: number;
+  status: BackupStatus;
+  message: string;
+  timestamp: string;
+}
+
+export interface BackupsListResponse {
+  success: boolean;
+  backups: BackupJob[];
+  drills: DRDrillResult[];
+  telemetry?: BackupTelemetry;
+}
+
+export interface RestoreResponse {
+  success: boolean;
+  restoreId?: string;
+  status: string;
+  targetEnvironment: "STAGING_SANDBOX" | "PRODUCTION_ROLLBACK";
+  targetTimestamp: string;
+  message: string;
 }

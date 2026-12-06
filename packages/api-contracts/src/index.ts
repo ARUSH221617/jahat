@@ -1,6 +1,8 @@
 import type { components, paths } from './schema.js';
+import { createBackupsContract } from './contracts/backups.js';
 
 export * from './schema.js';
+export * from './contracts/backups.js';
 
 export type Schemas = components['schemas'];
 export type UserSummary = components['schemas']['UserSummary'];
@@ -510,22 +512,8 @@ export class CoreApiClient {
   };
 
   // Enterprise Backups, DR & Chaos Studio
-  readonly backups = {
-    getTelemetry: () =>
-      this.request<any>('/api/v1/admin/backups/telemetry'),
-    getTables: () =>
-      this.request<any>('/api/v1/admin/backups/tables'),
-    runCustomCheck: (data: any) =>
-      this.request<any>('/api/v1/admin/backups/custom-check', {
-        method: 'POST',
-        body: JSON.stringify(data),
-      }),
-    runDrDrill: (data?: any) =>
-      this.request<any>('/api/v1/admin/backups/dr-drill', {
-        method: 'POST',
-        body: JSON.stringify(data || {}),
-      }),
-    getStreamUrl: (jobId: string) =>
-      `${this.baseUrl}/api/v1/admin/backups/stream/${jobId}`,
-  };
+  readonly backups = createBackupsContract(
+    () => this.baseUrl,
+    (endpoint, options) => this.request(endpoint, options)
+  );
 }
