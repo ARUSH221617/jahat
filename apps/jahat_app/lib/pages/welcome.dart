@@ -192,12 +192,10 @@ class _WelcomePageState extends State<WelcomePage> {
                       size: 280,
                       showSpeechBubble: true,
                       enableEyeTracking: true,
-                      enableTapToTickle: true,
+                      enableTapToTickle: false,
                       tooltip: 'هدهد را لمس کنید',
                       onTap: () {
-                        _hodhodController.react(
-                          speech: 'هورااا! 🎉 به اپلیکیشن آموزشی خوش آمدی!',
-                        );
+                        _hodhodController.guard();
                       },
                     ),
                     const SizedBox(height: 20),

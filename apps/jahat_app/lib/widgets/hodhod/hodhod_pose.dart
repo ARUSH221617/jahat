@@ -78,6 +78,14 @@ enum HodhodPose {
     defaultSpeech: 'من هدهد، دستیار هوشمند یادگیری تو هستم! 🎓',
     durationMs: 2000,
     isReverseLoop: true,
+  ),
+  guard(
+    id: 'guard',
+    emoji: '🙅',
+    label: 'گارد و محافظت',
+    defaultSpeech: 'هی! لطفاً بهم دست نزن! 🙅‍♂️',
+    durationMs: 900,
+    isReverseLoop: true,
   );
 
   /// Semantic aliases for common mascot states.
@@ -129,7 +137,7 @@ enum HodhodPose {
     HodhodPose.reading => 'assets/images/hodhod-reading.svg',
     HodhodPose.point => 'assets/images/hodhod-pointing.svg',
     HodhodPose.thumbsup => 'assets/images/hodhod-thumbsup.svg',
-    HodhodPose.neutral => 'assets/images/hodhod.svg',
+    HodhodPose.neutral || HodhodPose.guard => 'assets/images/hodhod.svg',
   };
 
   /// Resolves a pose by id or semantic alias (`idle`, `happy`, `thinking`, `celebrating`, etc.).
@@ -145,6 +153,7 @@ enum HodhodPose {
       'reading' || 'study' || 'studying' => HodhodPose.reading,
       'point' || 'pointing' || 'guide' => HodhodPose.point,
       'crest' || 'tickle' || 'surprised' || 'worried' => HodhodPose.crest,
+      'guard' || 'defend' || 'shy' || 'donttouch' => HodhodPose.guard,
       _ => HodhodPose.wave,
     };
   }

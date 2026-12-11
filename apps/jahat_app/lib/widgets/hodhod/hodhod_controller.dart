@@ -112,6 +112,23 @@ class HodhodController extends ChangeNotifier {
     );
   }
 
+  /// Triggers a defensive guard reaction ("don't touch me!"), automatically resetting after [duration].
+  ///
+  /// When [speech] is null, the current speech bubble text is preserved.
+  void guard({
+    String? speech,
+    Duration duration = const Duration(milliseconds: 1800),
+    bool autoRevert = true,
+  }) {
+    _scheduleReaction(
+      targetPose: HodhodPose.guard,
+      speech: speech,
+      burstEmojis: const ['🙅', '✋', '🛡️', '💢', '😤'],
+      duration: duration,
+      autoRevert: autoRevert,
+    );
+  }
+
   void _scheduleReaction({
     required HodhodPose targetPose,
     String? speech,
@@ -122,7 +139,9 @@ class HodhodController extends ChangeNotifier {
     _revertTimer?.cancel();
 
     // Preserve resting pose and speech if not already reacting
-    if (_pose != HodhodPose.crest && _pose != HodhodPose.jump) {
+    if (_pose != HodhodPose.crest &&
+        _pose != HodhodPose.jump &&
+        _pose != HodhodPose.guard) {
       _revertPose = _pose;
       _revertSpeech = _speechText ?? _initialSpeech;
     }

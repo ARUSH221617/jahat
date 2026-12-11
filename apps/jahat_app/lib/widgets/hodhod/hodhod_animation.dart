@@ -123,6 +123,7 @@ class _HodhodAnimationWidgetState extends State<HodhodAnimationWidget>
   late final AnimationController _loopController;
   late final AnimationController _blinkController;
   late final AnimationController _particleController;
+  late final AnimationController _guardBlendController;
 
   Timer? _blinkTimer;
   Timer? _revertTimer;
@@ -171,6 +172,15 @@ class _HodhodAnimationWidgetState extends State<HodhodAnimationWidget>
       vsync: this,
       duration: const Duration(milliseconds: 950),
     );
+
+    // 5. Smooth guard pose blend controller (260ms)
+    _guardBlendController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 260),
+    );
+    if (_activePose == HodhodPose.guard) {
+      _guardBlendController.value = 1.0;
+    }
   }
 
   void _bindRiveStateMachine(rive.RiveLoaded state) {
@@ -262,13 +272,21 @@ class _HodhodAnimationWidgetState extends State<HodhodAnimationWidget>
   void _setPose(HodhodPose nextPose, {bool spawnParticles = true}) {
     _revertTimer?.cancel();
     setState(() {
-      if (_activePose != HodhodPose.crest && _activePose != HodhodPose.jump) {
+      if (_activePose != HodhodPose.crest &&
+          _activePose != HodhodPose.jump &&
+          _activePose != HodhodPose.guard) {
         _previousPose = _activePose;
       }
       _activePose = nextPose;
     });
     _applyLoopForPose(nextPose);
     _syncRivePose(nextPose);
+
+    if (nextPose == HodhodPose.guard) {
+      _guardBlendController.forward(from: 0.0);
+    } else {
+      _guardBlendController.reset();
+    }
 
     if (spawnParticles &&
         (nextPose == HodhodPose.jump || nextPose == HodhodPose.crest)) {
@@ -277,12 +295,15 @@ class _HodhodAnimationWidgetState extends State<HodhodAnimationWidget>
 
     // When no external controller is attached, manage self-revert internally
     if (widget.controller == null &&
-        (nextPose == HodhodPose.crest || nextPose == HodhodPose.jump) &&
+        (nextPose == HodhodPose.crest ||
+            nextPose == HodhodPose.jump ||
+            nextPose == HodhodPose.guard) &&
         widget.autoRevertFromCrest) {
       _revertTimer = Timer(widget.petRevertDuration, () {
         if (mounted &&
             (_activePose == HodhodPose.crest ||
-                _activePose == HodhodPose.jump)) {
+                _activePose == HodhodPose.jump ||
+                _activePose == HodhodPose.guard)) {
           final target = _previousPose ?? widget.pose;
           _setPose(target);
         }
@@ -354,6 +375,7 @@ class _HodhodAnimationWidgetState extends State<HodhodAnimationWidget>
     _loopController.dispose();
     _blinkController.dispose();
     _particleController.dispose();
+    _guardBlendController.dispose();
     super.dispose();
   }
 
@@ -573,6 +595,7 @@ class _HodhodAnimationWidgetState extends State<HodhodAnimationWidget>
         _entranceController,
         _loopController,
         _blinkController,
+        _guardBlendController,
       ]),
       builder: (context, _) {
         final metrics = _computeRigMetrics(
@@ -580,6 +603,7 @@ class _HodhodAnimationWidgetState extends State<HodhodAnimationWidget>
           loopT: _loopController.value,
           entranceT: _entranceController.value,
           blinkT: _blinkController.value,
+          guardT: _guardBlendController.value,
         );
 
         final pupilOffset =
@@ -629,6 +653,7 @@ class _HodhodAnimationWidgetState extends State<HodhodAnimationWidget>
                 // 3. Root Character Group
                 _OriginTransform(
                   origin: const Offset(520, 890),
+                  translateX: metrics.rootTranslateX,
                   translateY: metrics.rootTranslateY,
                   scaleX: metrics.rootScaleX,
                   scaleY: metrics.rootScaleY,
@@ -702,6 +727,7 @@ class _HodhodAnimationWidgetState extends State<HodhodAnimationWidget>
                             _OriginTransform(
                               origin: const Offset(415, 405),
                               translateY: metrics.leftBrowTranslateY,
+                              rotationRad: metrics.leftBrowRotationRad,
                               child: SvgPicture.string(
                                 metrics.useLoweredLeftBrow
                                     ? HodhodSvgLayers.leftEyebrowThinking
@@ -713,6 +739,7 @@ class _HodhodAnimationWidgetState extends State<HodhodAnimationWidget>
                             _OriginTransform(
                               origin: const Offset(635, 405),
                               translateY: metrics.rightBrowTranslateY,
+                              rotationRad: metrics.rightBrowRotationRad,
                               child: SvgPicture.string(
                                 HodhodSvgLayers.rightEyebrow,
                                 width: 1000,
@@ -886,6 +913,32 @@ class _HodhodAnimationWidgetState extends State<HodhodAnimationWidget>
           ),
         ];
 
+      case HodhodPose.guard:
+        return [
+          // Right Guard Wing (raised across chest)
+          _OriginTransform(
+            origin: const Offset(722, 600),
+            translateY: metrics.rightWingTranslateY,
+            rotationRad: metrics.rightWingRotationRad,
+            child: SvgPicture.string(
+              HodhodSvgLayers.rightWingGuard,
+              width: 1000,
+              height: 1000,
+            ),
+          ),
+          // Left Guard Wing (crossed in front of right wing)
+          _OriginTransform(
+            origin: const Offset(322, 608),
+            translateY: metrics.leftWingTranslateY,
+            rotationRad: metrics.leftWingRotationRad,
+            child: SvgPicture.string(
+              HodhodSvgLayers.leftWingGuard,
+              width: 1000,
+              height: 1000,
+            ),
+          ),
+        ];
+
       default:
         return [
           // Right Wing
@@ -995,6 +1048,7 @@ class _HodhodAnimationWidgetState extends State<HodhodAnimationWidget>
     required double loopT,
     required double entranceT,
     required double blinkT,
+    required double guardT,
   }) {
     final m = _RigFrameMetrics();
     const deg = math.pi / 180.0;
@@ -1175,6 +1229,36 @@ class _HodhodAnimationWidgetState extends State<HodhodAnimationWidget>
         m.beakType = _BeakVariant.longNatural;
         m.cheekOpacity = 0.25;
         break;
+
+      case HodhodPose.guard:
+        final blend = Curves.easeOutCubic.transform(guardT);
+        final shake = math.sin(loopT * math.pi * 2);
+        m.rootTranslateY = 14.0 * blend + 3.0 * smoothT;
+        m.rootTranslateX = 5.0 * blend * shake;
+        m.rootScaleX = 1.0 + 0.04 * blend;
+        m.rootScaleY = 1.0 - 0.05 * blend;
+        m.upperBodyTiltRad = (-4.0 * blend + 2.5 * shake * blend) * deg;
+        m.leftWingRotationRad =
+            (-34.0 * (1.0 - blend) + 3.5 * smoothT * blend) * deg;
+        m.rightWingRotationRad =
+            (34.0 * (1.0 - blend) - 3.5 * smoothT * blend) * deg;
+        m.leftWingTranslateY = -12.0 * blend - 4.0 * smoothT * blend;
+        m.rightWingTranslateY = -12.0 * blend - 4.0 * smoothT * blend;
+        m.leftBrowTranslateY = 10.0 * blend;
+        m.rightBrowTranslateY = 10.0 * blend;
+        m.leftBrowRotationRad = 14.0 * blend * deg;
+        m.rightBrowRotationRad = -14.0 * blend * deg;
+        m.leftEyeBlinkScaleY = math.min(blinkScale, 1.0 - 0.30 * blend);
+        m.rightEyeBlinkScaleY = math.min(blinkScale, 1.0 - 0.30 * blend);
+        m.defaultLookOffset = Offset(-8.0 * blend, -4.0 * blend);
+        m.crestScale = 1.0 - 0.05 * blend;
+        m.crestBobRad = (-5.0 * blend + 2.0 * shake * blend) * deg;
+        m.crestFanned = false;
+        m.beakType = _BeakVariant.closed;
+        m.cheekOpacity = 0.55 * blend + 0.35 * (1.0 - blend);
+        m.shadowScale = 1.0 + 0.06 * blend;
+        m.shadowOpacity = 0.24;
+        break;
     }
 
     // Apply initial entrance spring pop
@@ -1205,6 +1289,7 @@ class _HodhodAnimationWidgetState extends State<HodhodAnimationWidget>
 enum _BeakVariant { smile, closed, side, longNatural }
 
 class _RigFrameMetrics {
+  double rootTranslateX = 0.0;
   double rootTranslateY = 0.0;
   double rootScaleX = 1.0;
   double rootScaleY = 1.0;
@@ -1220,11 +1305,14 @@ class _RigFrameMetrics {
   bool crestFanned = true;
 
   double leftWingRotationRad = 108.0 * math.pi / 180.0;
+  double leftWingTranslateY = 0.0;
   double rightWingRotationRad = 0.0;
   double rightWingTranslateY = 0.0;
 
   double leftBrowTranslateY = 0.0;
   double rightBrowTranslateY = 0.0;
+  double leftBrowRotationRad = 0.0;
+  double rightBrowRotationRad = 0.0;
   bool useLoweredLeftBrow = false;
 
   double leftEyeBlinkScaleY = 1.0;
@@ -1263,6 +1351,7 @@ class _BurstParticle {
 /// inside the 1000x1000 vector artboard space.
 class _OriginTransform extends StatelessWidget {
   final Offset origin;
+  final double translateX;
   final double translateY;
   final double rotationRad;
   final double scaleX;
@@ -1271,6 +1360,7 @@ class _OriginTransform extends StatelessWidget {
 
   const _OriginTransform({
     required this.origin,
+    this.translateX = 0.0,
     this.translateY = 0.0,
     this.rotationRad = 0.0,
     this.scaleX = 1.0,
@@ -1283,7 +1373,7 @@ class _OriginTransform extends StatelessWidget {
     // ignore: deprecated_member_use
     final matrix = Matrix4.identity()
       // ignore: deprecated_member_use
-      ..translate(origin.dx, origin.dy + translateY)
+      ..translate(origin.dx + translateX, origin.dy + translateY)
       ..rotateZ(rotationRad)
       // ignore: deprecated_member_use
       ..scale(scaleX, scaleY)

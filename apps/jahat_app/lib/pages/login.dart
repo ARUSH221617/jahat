@@ -292,10 +292,10 @@ class LoginPageState extends ConsumerState<LoginPage> {
                       size: 210,
                       showSpeechBubble: true,
                       enableEyeTracking: true,
-                      enableTapToTickle: true,
+                      enableTapToTickle: false,
                       tooltip: 'هدهد را لمس کنید',
                       onTap: () {
-                        _hodhodController.tickle();
+                        _hodhodController.guard();
                       },
                     ),
                     const SizedBox(height: 16),

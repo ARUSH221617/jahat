@@ -264,6 +264,40 @@ class HodhodSvgLayers {
     <path d="M322 608 C294 592 268 564 256 516 C250 486 232 478 220 498 C210 516 212 544 218 562 C188 552 166 572 178 598 C162 608 164 634 184 646 C176 662 186 684 208 692 C248 708 292 710 324 696 Z" fill="none" stroke="#8c4304" stroke-opacity="0.45" stroke-width="2.5"/>
   ''');
 
+  /// Guarding Left Wing: raised across chest/lower face to block touch (Pose: guard)
+  static final String leftWingGuard = _wrap('''
+    <defs>
+      <clipPath id="cwgl">
+        <path d="M322 608 C288 642 292 722 346 756 C398 788 492 746 544 676 C568 644 584 598 566 574 C554 558 532 562 522 582 C512 568 492 574 486 594 C474 584 456 594 456 614 C424 646 386 654 364 630 C350 614 338 602 322 608 Z"/>
+      </clipPath>
+    </defs>
+    <g clip-path="url(#cwgl)">
+      <rect x="285" y="555" width="305" height="230" fill="#181a1b"/>
+      <path d="M364 560 C350 605 352 648 370 684 C352 716 352 752 370 792 L420 792 L420 560 Z" fill="#ffe5bc"/>
+      <path d="M412 560 C398 605 400 648 418 684 C400 716 400 752 418 792 L470 792 L470 560 Z" fill="#181a1b"/>
+      <path d="M460 560 C446 605 448 648 466 684 C448 716 448 752 466 792 L518 792 L518 560 Z" fill="#ffe5bc"/>
+      <path d="M506 560 C494 600 494 640 510 676 C494 708 494 744 510 792 L590 792 L590 560 Z" fill="#181a1b"/>
+    </g>
+    <path d="M322 608 C288 642 292 722 346 756 C398 788 492 746 544 676 C568 644 584 598 566 574 C554 558 532 562 522 582 C512 568 492 574 486 594 C474 584 456 594 456 614 C424 646 386 654 364 630 C350 614 338 602 322 608 Z" fill="none" stroke="#8c4304" stroke-opacity="0.45" stroke-width="2.5"/>
+  ''');
+
+  /// Guarding Right Wing: raised across chest/lower face to block touch (Pose: guard)
+  static final String rightWingGuard = _wrap('''
+    <defs>
+      <clipPath id="cwgr">
+        <path d="M722 600 C756 634 752 714 698 748 C646 780 552 738 500 668 C476 636 460 590 478 566 C490 550 512 554 522 574 C532 560 552 566 558 586 C570 576 588 586 588 606 C620 638 658 646 680 622 C694 606 706 594 722 600 Z"/>
+      </clipPath>
+    </defs>
+    <g clip-path="url(#cwgr)">
+      <rect x="455" y="548" width="305" height="230" fill="#181a1b"/>
+      <path d="M680 552 C694 597 692 640 674 676 C692 708 692 744 674 784 L624 784 L624 552 Z" fill="#ffe5bc"/>
+      <path d="M632 552 C646 597 644 640 626 676 C644 708 644 744 626 784 L574 784 L574 552 Z" fill="#181a1b"/>
+      <path d="M584 552 C598 597 596 640 578 676 C596 708 596 744 578 784 L526 784 L526 552 Z" fill="#ffe5bc"/>
+      <path d="M538 552 C550 592 550 632 534 668 C550 700 550 736 534 784 L455 784 L455 552 Z" fill="#181a1b"/>
+    </g>
+    <path d="M722 600 C756 634 752 714 698 748 C646 780 552 738 500 668 C476 636 460 590 478 566 C490 550 512 554 522 574 C532 560 552 566 558 586 C570 576 588 586 588 606 C620 638 658 646 680 622 C694 606 706 594 722 600 Z" fill="none" stroke="#8c4304" stroke-opacity="0.45" stroke-width="2.5"/>
+  ''');
+
   /// Tablet device and both wings holding it (Pose: reading)
   static final String tabletAndWings = _wrap('''
     <defs>
