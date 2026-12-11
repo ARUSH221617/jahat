@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 import 'dart:ui';
 
@@ -12,9 +14,14 @@ import 'package:jahat/pages/roadmap/widgets/roadmap_node_button.dart';
 import 'package:jahat/pages/roadmap/widgets/roadmap_path_painter.dart';
 import 'package:jahat/provider/roadmap_provider.dart';
 import 'package:jahat/services/api.dart';
+import 'package:jahat/services/cache_service.dart';
+import 'package:jahat/services/database/migrations.dart';
+import 'package:jahat/services/database/roadmap_dao.dart';
+import 'package:jahat/services/database_service.dart';
 import 'package:jahat/widgets/mascot/mascot_dock.dart';
-import 'package:jahat/widgets/roadmap/vertical_roadmap_canvas.dart';
 import 'package:jahat/widgets/voice_recorder_widget.dart';
+// ignore: depend_on_referenced_packages
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 class _MockApiAdapter implements HttpClientAdapter {
   @override
@@ -498,12 +505,15 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 700));
 
-      // Check header course dropdown and mock nodes
+      // Check header course dropdown, InteractiveViewer, and mock nodes
       expect(find.text('مسیر آموزشی ریاضی دهم'), findsOneWidget);
       expect(find.text('درس اول'), findsOneWidget);
       expect(find.text('آزمونک اول'), findsOneWidget);
+      expect(find.byType(InteractiveViewer), findsOneWidget);
       expect(find.byType(RefreshIndicator), findsOneWidget);
       expect(find.byType(CustomPaint), findsWidgets);
+      final roadmapPage = tester.widget<RoadmapPage>(find.byType(RoadmapPage));
+      expect(roadmapPage.bgOffset, equals(Offset.zero));
     });
 
     testWidgets('RoadmapPage renders error view with retry button on failure', (
@@ -540,7 +550,7 @@ void main() {
     });
 
     testWidgets(
-      'Tapping MascotDock on RoadmapPage toggles voice recorder bar',
+      'Tapping MascotDock on RoadmapPage opens conversation sheet and explicit mic opens voice recorder',
       (tester) async {
         final dio = Dio(BaseOptions(baseUrl: 'http://localhost:3000'));
         dio.httpClientAdapter = _MockApiAdapter();
@@ -584,12 +594,20 @@ void main() {
         await tester.pump(const Duration(milliseconds: 700));
 
         expect(find.byType(VoiceRecorderWidget), findsNothing);
+        expect(find.byKey(const Key('pet_agent_text_input')), findsNothing);
 
-        // Tap companion pet to open voice chat bar
+        // Tap companion pet to open interactive conversation sheet
         await tester.tap(find.byType(MascotDock));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 200));
 
+        expect(find.byKey(const Key('pet_agent_text_input')), findsOneWidget);
+        expect(find.byIcon(Icons.mic_rounded), findsOneWidget);
+
+        // Tap explicit mic button to start voice recording
+        await tester.tap(find.byIcon(Icons.mic_rounded));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
         expect(find.byType(VoiceRecorderWidget), findsOneWidget);
 
         // Cancel to cleanly dispose timers
@@ -600,50 +618,108 @@ void main() {
       },
     );
 
-    testWidgets(
-      'VerticalRoadmapCanvas renders stepping stone nodes correctly',
-      (tester) async {
-        const nodes = [
-          RoadmapNode(
-            id: 'n1',
-            roadmapId: 'rm1',
-            title: 'درس اول',
-            type: RoadmapNodeType.videoLesson,
-            order: 1,
-            positionX: 0,
-            positionY: 0,
-          ),
-          RoadmapNode(
-            id: 'n2',
-            roadmapId: 'rm1',
-            title: 'غول پایانی',
-            type: RoadmapNodeType.bossBattle,
-            order: 2,
-            positionX: 0,
-            positionY: 0,
-          ),
-        ];
+    test('RoadmapNotifier cancels superseded loadRoadmap calls without setting error', () async {
+      sqfliteFfiInit();
+      final db = await databaseFactoryFfi.openDatabase(inMemoryDatabasePath);
+      await Migrations.createTables(db);
+      await RoadmapDao.createTables(db);
+      final dbService = DatabaseService.forTesting(db);
 
-        await tester.pumpWidget(
-          MaterialApp(
-            home: Scaffold(
-              body: VerticalRoadmapCanvas(
-                nodes: nodes,
-                nodeStatuses: const [
-                  NodeProgressStatus.completed,
-                  NodeProgressStatus.available,
-                ],
-                onNodeTapped: (_) {},
-              ),
-            ),
-          ),
-        );
+      final firstCancelCompleter = Completer<void>();
+      bool firstCancelled = false;
 
-        await tester.pump();
-        expect(find.byType(VerticalRoadmapCanvas), findsOneWidget);
-        expect(find.byIcon(Icons.check_rounded), findsOneWidget);
-        expect(find.byIcon(Icons.flash_on_rounded), findsOneWidget);
+      final dio = Dio(BaseOptions(baseUrl: 'http://localhost:3001/api/v1'));
+      dio.httpClientAdapter = _CancelAwareAdapter(
+        onFetch: (options, cancelFuture) async {
+          if (options.path.contains('course_1')) {
+            if (cancelFuture != null) {
+              unawaited(
+                cancelFuture.then((_) {
+                  firstCancelled = true;
+                  if (!firstCancelCompleter.isCompleted) {
+                    firstCancelCompleter.complete();
+                  }
+                }),
+              );
+            }
+            await firstCancelCompleter.future.timeout(
+              const Duration(seconds: 2),
+              onTimeout: () {},
+            );
+            throw DioException(
+              requestOptions: options,
+              type: DioExceptionType.cancel,
+            );
+          }
+
+          if (options.path.endsWith('/progress')) {
+            return {
+              'progress': {
+                'roadmapId': 'rm_2',
+                'status': 'IN_PROGRESS',
+                'currentOrder': 1,
+                'nodesProgress': <dynamic>[],
+              },
+            };
+          }
+          return {
+            'roadmap': {
+              'id': 'rm_2',
+              'courseId': 'course_2',
+              'title': 'دوره دوم',
+              'isPublished': true,
+              'nodes': <dynamic>[],
+            },
+          };
+        },
+      );
+
+      final roadmapApi = RoadmapApi(
+        CoreApiClient(
+          customCoreDio: dio,
+          customCacheService: CacheService(cacheDao: dbService.cacheDao),
+        ),
+      );
+      final notifier = RoadmapNotifier(null, dbService, roadmapApi);
+
+      final firstLoad = notifier.loadRoadmap('course_1', forceRefresh: true);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      final secondLoad = notifier.loadRoadmap('course_2', forceRefresh: true);
+
+      await Future.wait([firstLoad, secondLoad]);
+      expect(firstCancelled, isTrue);
+      expect(notifier.state.error, isNull);
+      expect(notifier.state.roadmap?.courseId, equals('course_2'));
+      expect(notifier.state.isLoading, isFalse);
+      await db.close();
+    });
+  });
+}
+
+class _CancelAwareAdapter implements HttpClientAdapter {
+  final Future<Map<String, dynamic>> Function(
+    RequestOptions options,
+    Future<void>? cancelFuture,
+  ) onFetch;
+
+  _CancelAwareAdapter({required this.onFetch});
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    final payload = await onFetch(options, cancelFuture);
+    return ResponseBody.fromString(
+      jsonEncode(payload),
+      200,
+      headers: {
+        Headers.contentTypeHeader: [Headers.jsonContentType],
       },
     );
-  });
+  }
+
+  @override
+  void close({bool force = false}) {}
 }

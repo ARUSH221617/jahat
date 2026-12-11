@@ -109,16 +109,18 @@ class WorldMapPainter extends CustomPainter {
     final int tilesNeeded = tileW > 0 ? (size.width / tileW).ceil() + 2 : 1;
 
     final double dstY = bgOffset.dy > 0 ? 0.0 : bgOffset.dy;
+    final double srcTrim = image.width > 2 ? 0.5 : 0.0;
+    final src = Rect.fromLTWH(
+      srcTrim,
+      0,
+      image.width.toDouble() - (srcTrim * 2),
+      image.height.toDouble(),
+    );
 
     for (int i = -1; i < tilesNeeded; i++) {
-      final double dx = (i * tileW) - shift;
-      final src = Rect.fromLTWH(
-        0,
-        0,
-        image.width.toDouble(),
-        image.height.toDouble(),
-      );
-      final dst = Rect.fromLTWH(dx, dstY, tileW, terrainH);
+      final double dx = ((i * tileW) - shift).floorToDouble();
+      final double dstW = tileW.ceilToDouble() + 1.0;
+      final dst = Rect.fromLTWH(dx, dstY, dstW, terrainH);
       canvas.drawImageRect(image, src, dst, _terrainPaint);
     }
   }

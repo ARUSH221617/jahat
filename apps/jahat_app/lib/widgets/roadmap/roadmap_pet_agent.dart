@@ -51,11 +51,13 @@ class RoadmapPetAgent extends ConsumerStatefulWidget {
 
 class RoadmapPetAgentState extends ConsumerState<RoadmapPetAgent> {
   late final ScrollController _chatScrollController;
+  late final TextEditingController _textInputController;
 
   @override
   void initState() {
     super.initState();
     _chatScrollController = ScrollController();
+    _textInputController = TextEditingController();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
 
@@ -108,7 +110,16 @@ class RoadmapPetAgentState extends ConsumerState<RoadmapPetAgent> {
   @override
   void dispose() {
     _chatScrollController.dispose();
+    _textInputController.dispose();
     super.dispose();
+  }
+
+  void _sendTextInput(PetAgentNotifier notifier) {
+    final text = _textInputController.text.trim();
+    if (text.isEmpty) return;
+    _textInputController.clear();
+    notifier.clearVoiceFallbackNotice();
+    notifier.sendQuickPrompt(text);
   }
 
   void startVoiceChat() => ref.read(petAgentProvider.notifier).startVoiceChat();
@@ -333,6 +344,7 @@ class RoadmapPetAgentState extends ConsumerState<RoadmapPetAgent> {
               notifier.cancelVoiceRecording();
               widget.onDismiss?.call();
             },
+            onFallbackToText: notifier.fallbackToTextConversation,
             onAdd: _handleAttachFile,
             attachedFileName: agentState.attachedFileName,
             onRemoveAttachment: notifier.removeAttachment,
@@ -579,8 +591,59 @@ class RoadmapPetAgentState extends ConsumerState<RoadmapPetAgent> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 // Header with Hodhod mascot at full size 64
-                _buildPopupHeader(context, isDark, isStreaming, notifier),
+                _buildPopupHeader(
+                  context,
+                  isDark,
+                  isStreaming,
+                  agentState,
+                  notifier,
+                ),
                 const Divider(height: 1, thickness: 1, color: Colors.black12),
+
+                if (agentState.voiceFallbackNotice != null)
+                  Container(
+                    width: double.infinity,
+                    margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: JahatColors.primary.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: JahatColors.primary.withValues(alpha: 0.2),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.info_outline_rounded,
+                          size: 16,
+                          color: JahatColors.primary,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            agentState.voiceFallbackNotice!,
+                            style: TextStyle(
+                              fontFamily: 'IRANSans',
+                              fontSize: 11.5,
+                              color: isDark ? Colors.white70 : Colors.black87,
+                            ),
+                          ),
+                        ),
+                        InkWell(
+                          onTap: notifier.clearVoiceFallbackNotice,
+                          child: const Icon(
+                            Icons.close_rounded,
+                            size: 15,
+                            color: JahatColors.mutedForeground,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
 
                 // Message bubbles scrollable list
                 Flexible(
@@ -633,6 +696,7 @@ class RoadmapPetAgentState extends ConsumerState<RoadmapPetAgent> {
                           waveforms: waves,
                         ),
                     onCancel: notifier.cancelVoiceRecording,
+                    onFallbackToText: notifier.fallbackToTextConversation,
                     onAdd: _handleAttachFile,
                     attachedFileName: agentState.attachedFileName,
                     onRemoveAttachment: notifier.removeAttachment,
@@ -657,6 +721,7 @@ class RoadmapPetAgentState extends ConsumerState<RoadmapPetAgent> {
     BuildContext context,
     bool isDark,
     bool isStreaming,
+    PetAgentState agentState,
     PetAgentNotifier notifier,
   ) {
     return Container(
@@ -708,14 +773,20 @@ class RoadmapPetAgentState extends ConsumerState<RoadmapPetAgent> {
               color: Theme.of(context).colorScheme.error,
               onPressed: notifier.stopAiRequest,
             ),
-          // Single close button that functions as a collapse button
+          // Close / collapse button
           IconButton(
             icon: const Icon(Icons.close_rounded, size: 20),
             tooltip: 'بستن',
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
             color: isDark ? Colors.white70 : Colors.black54,
-            onPressed: () => notifier.setExpanded(false),
+            onPressed: () {
+              if (agentState.messages.isEmpty && !isStreaming) {
+                notifier.closeAndResetVoiceArea();
+              } else {
+                notifier.setExpanded(false);
+              }
+            },
           ),
         ],
       ),
@@ -988,38 +1059,69 @@ class RoadmapPetAgentState extends ConsumerState<RoadmapPetAgent> {
               }).toList(),
             ),
           ),
-          const SizedBox(height: 6),
-          // Prominent mic action button to record follow-up voice turn
+          const SizedBox(height: 8),
+          // Inline text input + send + explicit mic button
           Row(
             children: [
               Expanded(
-                child: ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: JahatColors.primary,
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 8,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(18),
-                    ),
+                child: TextField(
+                  key: const Key('pet_agent_text_input'),
+                  controller: _textInputController,
+                  enabled: !isStreaming,
+                  textInputAction: TextInputAction.send,
+                  onSubmitted: (_) => _sendTextInput(notifier),
+                  style: TextStyle(
+                    fontFamily: 'IRANSans',
+                    fontSize: 12.5,
+                    color: isDark ? Colors.white : Colors.black87,
                   ),
-                  icon: const Icon(Icons.mic_rounded, size: 18),
-                  label: const Text(
-                    'صحبت مجدد (بگو، گوش می‌دم)',
-                    style: TextStyle(
-                      fontFamily: 'IRANYekan',
+                  decoration: InputDecoration(
+                    hintText: 'سوال خود را از جهت‌یار بپرسید...',
+                    hintStyle: TextStyle(
+                      fontFamily: 'IRANSans',
                       fontSize: 12,
-                      fontWeight: FontWeight.bold,
+                      color: isDark ? Colors.white54 : Colors.black45,
+                    ),
+                    isDense: true,
+                    filled: true,
+                    fillColor: isDark
+                        ? const Color(0xFF1E293B)
+                        : const Color(0xFFF1F5F9),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 9,
+                    ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(18),
+                      borderSide: BorderSide.none,
                     ),
                   ),
-                  onPressed: isStreaming ? null : notifier.startNextVoiceTurn,
                 ),
               ),
+              const SizedBox(width: 6),
+              IconButton.filled(
+                style: IconButton.styleFrom(
+                  backgroundColor: JahatColors.primary,
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size(36, 36),
+                  padding: EdgeInsets.zero,
+                ),
+                icon: const Icon(Icons.send_rounded, size: 17),
+                tooltip: 'ارسال پیام',
+                onPressed: isStreaming ? null : () => _sendTextInput(notifier),
+              ),
+              const SizedBox(width: 4),
+              IconButton.filledTonal(
+                style: IconButton.styleFrom(
+                  minimumSize: const Size(36, 36),
+                  padding: EdgeInsets.zero,
+                ),
+                icon: const Icon(Icons.mic_rounded, size: 18),
+                tooltip: 'گفتگوی صوتی',
+                onPressed: isStreaming ? null : notifier.startNextVoiceTurn,
+              ),
               if (agentState.isTtsPlaying) ...[
-                const SizedBox(width: 8),
+                const SizedBox(width: 4),
                 IconButton.filledTonal(
                   icon: const Icon(Icons.stop_rounded, size: 18),
                   tooltip: 'توقف صدا',

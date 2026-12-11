@@ -1,7 +1,7 @@
 /// Represents an overview of an exam.
 class ExamOverview {
   /// The unique ID of the exam.
-  final int id;
+  final String id;
 
   /// The title of the exam.
   final String title;

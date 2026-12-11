@@ -58,7 +58,10 @@ class PetNotifier extends AppNotifier<PetModel> {
   }) async {
     final nextXp = state.currentXp + bonusXp;
 
-    final stage = PetEvolutionStage.stageForXp(nextXp);
+    final computedStage = PetEvolutionStage.stageForXp(nextXp);
+    final stage = computedStage.index < state.stage.index
+        ? state.stage
+        : computedStage;
     final nextReq = PetEvolutionStage.requiredXpForStage(stage);
     final nextLevel = (nextXp ~/ 150) + 1;
 
@@ -83,10 +86,44 @@ class PetNotifier extends AppNotifier<PetModel> {
 
     if (_gamificationApi != null) {
       try {
-        await _gamificationApi!.interactWithPet(
+        final response = await _gamificationApi!.interactWithPet(
           action: action,
           intensity: bonusXp > 0 ? (bonusXp ~/ 10).clamp(1, 5) : 1,
         );
+        final petRaw = response['pet'];
+        if (petRaw is Map) {
+          final serverPet = PetModel.fromJson(
+            petRaw is Map<String, dynamic>
+                ? petRaw
+                : Map<String, dynamic>.from(petRaw),
+          );
+          final safeStage = serverPet.stage.index < state.stage.index
+              ? state.stage
+              : serverPet.stage;
+          final safeXp = serverPet.currentXp < state.currentXp
+              ? state.currentXp
+              : serverPet.currentXp;
+          final safeReq = safeStage != serverPet.stage
+              ? PetEvolutionStage.requiredXpForStage(safeStage)
+              : serverPet.requiredXpForNextStage;
+          final reconciled = serverPet.copyWith(
+            stage: safeStage,
+            currentXp: safeXp,
+            requiredXpForNextStage: safeReq,
+            level: serverPet.level > state.level
+                ? serverPet.level
+                : state.level,
+            mood: newMood ?? serverPet.mood,
+            activeSkin: state.activeSkin,
+            activeHat: state.activeHat,
+            isLoaded: true,
+          );
+          state = reconciled;
+          await (_dbService ?? DatabaseService()).gamificationDao.savePet(
+            userId,
+            reconciled,
+          );
+        }
       } catch (_) {}
     }
   }

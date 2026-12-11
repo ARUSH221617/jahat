@@ -668,13 +668,69 @@ class ApiService {
     }
   }
 
+  static const String _quizzesCacheEndpoint = '/exams#quizzes';
+
+  List<dynamic> _extractNamedList(dynamic data, String primaryKey, String context) {
+    if (data is List) return data;
+    if (data is Map) {
+      final primary = data[primaryKey];
+      if (primary is List) return primary;
+      return const [];
+    }
+    return _expectList(data, context);
+  }
+
+  /// Fetches both exams and quizzes in a single GET /exams request and caches each separately.
+  Future<Map<String, List<dynamic>>> refreshExamsAndQuizzes() async {
+    final data = await _fetchJson(
+      endpoints['exams']!,
+      errorMessage: 'Failed to get exams and quizzes',
+    );
+    final examsList = _extractNamedList(data, 'exams', 'exams');
+    final quizzesList = (data is Map && data['quizzes'] is List)
+        ? data['quizzes'] as List<dynamic>
+        : const <dynamic>[];
+
+    final userId = await AuthService.getCurrentUserId();
+    final examsCacheKey = CacheService.buildCacheKey(
+      endpoints['exams']!,
+      method: 'GET',
+      baseUrl: baseUrl,
+      userId: userId,
+    );
+    final quizzesCacheKey = CacheService.buildCacheKey(
+      _quizzesCacheEndpoint,
+      method: 'GET',
+      baseUrl: baseUrl,
+      userId: userId,
+    );
+    await Future.wait([
+      _cacheService.upsertJson(
+        cacheKey: examsCacheKey,
+        endpoint: endpoints['exams']!,
+        method: 'GET',
+        data: examsList,
+        userId: userId,
+      ),
+      _cacheService.upsertJson(
+        cacheKey: quizzesCacheKey,
+        endpoint: _quizzesCacheEndpoint,
+        method: 'GET',
+        data: quizzesList,
+        userId: userId,
+      ),
+    ]);
+
+    return {'exams': examsList, 'quizzes': quizzesList};
+  }
+
   /// Fetches a list of exams.
   Future<List<dynamic>> getExams() async {
     final data = await _getCachedJson(
       endpoints['exams']!,
       errorMessage: 'Failed to get exams',
     );
-    return _expectList(data, 'exams');
+    return _extractNamedList(data, 'exams', 'exams');
   }
 
   /// Reads cached exams list if available.
@@ -684,10 +740,8 @@ class ApiService {
 
   /// Fetches exams from network and refreshes cache.
   Future<List<dynamic>> refreshExams() async {
-    return _refreshListForEndpoint(
-      endpoints['exams']!,
-      errorMessage: 'Failed to get exams',
-    );
+    final result = await refreshExamsAndQuizzes();
+    return result['exams'] ?? const [];
   }
 
   /// Fetches a list of quizzes.
@@ -696,20 +750,18 @@ class ApiService {
       endpoints['quizzes']!,
       errorMessage: 'Failed to get quizzes',
     );
-    return _expectList(data, 'quizzes');
+    return _extractNamedList(data, 'quizzes', 'quizzes');
   }
 
   /// Reads cached quizzes list if available.
   Future<List<dynamic>?> getCachedQuizzes() async {
-    return _getCachedListForEndpoint(endpoints['quizzes']!);
+    return _getCachedListForEndpoint(_quizzesCacheEndpoint);
   }
 
   /// Fetches quizzes from network and refreshes cache.
   Future<List<dynamic>> refreshQuizzes() async {
-    return _refreshListForEndpoint(
-      endpoints['quizzes']!,
-      errorMessage: 'Failed to get quizzes',
-    );
+    final result = await refreshExamsAndQuizzes();
+    return result['quizzes'] ?? const [];
   }
 
   // AVATAR - New methods for avatar management
@@ -1135,7 +1187,7 @@ class ApiService {
   }
 
   /// Starts a quiz attempt.
-  Future<QuizAttempt> startQuizAttempt(int quizId) async {
+  Future<QuizAttempt> startQuizAttempt(Object quizId) async {
     try {
       final endpoint = endpoints['learningQuizAttempts']!.replaceAll(
         '{quizId}',
@@ -1153,7 +1205,7 @@ class ApiService {
 
   /// Submits a quiz attempt.
   Future<QuizAttempt> submitQuizAttempt(
-    int quizId,
+    Object quizId,
     String attemptToken,
     List<QuizAnswerInput> answers,
   ) async {
@@ -1180,7 +1232,7 @@ class ApiService {
   }
 
   /// Fetches the latest quiz attempt.
-  Future<QuizAttempt?> getLatestQuizAttempt(int quizId) async {
+  Future<QuizAttempt?> getLatestQuizAttempt(Object quizId) async {
     final endpoint = endpoints['learningLatestQuizAttempt']!.replaceAll(
       '{quizId}',
       quizId.toString(),

@@ -498,7 +498,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   backgroundColor: Theme.of(context).colorScheme.error,
                 ),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 96),
             ],
           ),
         ),

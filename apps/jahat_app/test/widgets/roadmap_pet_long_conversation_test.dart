@@ -104,8 +104,16 @@ void main() {
         expect(find.byType(MascotDock), findsOneWidget);
         expect(find.byType(VoiceRecorderWidget), findsNothing);
 
-        // 2. Tap MascotDock to trigger initial voice recording
+        // 2. Tap MascotDock to open interactive conversation sheet, then tap mic button for voice recording
         await tester.tap(find.byType(MascotDock));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
+
+        expect(find.byKey(const Key('pet_agent_text_input')), findsOneWidget);
+        expect(find.byTooltip('گفتگوی صوتی'), findsOneWidget);
+        expect(find.byType(VoiceRecorderWidget), findsNothing);
+
+        await tester.tap(find.byTooltip('گفتگوی صوتی'));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 200));
 
@@ -138,7 +146,9 @@ void main() {
         // In expanded box, only the close button is shown, functioning as collapse button
         expect(find.byTooltip('حالت کپسولی'), findsNothing);
         expect(find.byTooltip('بستن'), findsOneWidget);
-        expect(find.text('صحبت مجدد (بگو، گوش می‌دم)'), findsOneWidget);
+        expect(find.byKey(const Key('pet_agent_text_input')), findsOneWidget);
+        expect(find.byTooltip('ارسال پیام'), findsOneWidget);
+        expect(find.byTooltip('گفتگوی صوتی'), findsOneWidget);
         expect(find.text('بیشتر توضیح بده'), findsOneWidget);
         expect(find.text('یک مثال بزن'), findsOneWidget);
         expect(find.text('گام بعدی چیه؟'), findsOneWidget);
@@ -158,8 +168,8 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
 
-        // Tap "صحبت مجدد" to start recording next turn
-        await tester.tap(find.text('صحبت مجدد (بگو، گوش می‌دم)'));
+        // Tap explicit mic button to start recording next turn
+        await tester.tap(find.byTooltip('گفتگوی صوتی'));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 200));
 

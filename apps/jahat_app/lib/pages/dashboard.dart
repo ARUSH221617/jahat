@@ -90,7 +90,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
               dashboardState.isLoading,
               isDark,
             ),
-            const SizedBox(height: 80),
+            const SizedBox(height: 96),
           ],
         ),
       ),
@@ -628,6 +628,13 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
         color: JahatColors.accent,
         route: '/gamification/leaderboard',
       ),
+      _ActionItem(
+        title: 'آزمون‌ها',
+        subtitle: 'ارزیابی و نمره',
+        icon: Icons.quiz_rounded,
+        color: Colors.deepPurple,
+        route: '/exams',
+      ),
     ];
 
     return Column(
@@ -649,7 +656,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
             crossAxisCount: 2,
             crossAxisSpacing: 12,
             mainAxisSpacing: 12,
-            childAspectRatio: 2.2,
+            childAspectRatio: 2.6,
           ),
           itemCount: actions.length,
           itemBuilder: (context, index) {

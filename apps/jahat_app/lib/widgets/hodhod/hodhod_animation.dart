@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:jahat/config/theme/app_typography.dart';
 import 'package:jahat/widgets/hodhod/hodhod_controller.dart';
 import 'package:jahat/widgets/hodhod/hodhod_pose.dart';
 import 'package:jahat/widgets/hodhod/hodhod_svg_layers.dart';
@@ -91,7 +92,7 @@ class HodhodAnimationWidget extends StatefulWidget {
     this.showGlow = true,
     this.glowColor,
     this.onTap,
-    this.petRevertDuration = const Duration(milliseconds: 1800),
+    this.petRevertDuration = const Duration(milliseconds: 1350),
     this.autoRevertFromCrest = true,
     this.tooltip,
     this.useRive = false,
@@ -201,6 +202,7 @@ class _HodhodAnimationWidgetState extends State<HodhodAnimationWidget>
     if (!mounted || widget.controller == null) return;
     final ctrl = widget.controller!;
 
+    bool spawnedParticles = false;
     if (ctrl.speechText != _currentSpeech) {
       setState(() {
         _currentSpeech = ctrl.speechText;
@@ -209,9 +211,10 @@ class _HodhodAnimationWidgetState extends State<HodhodAnimationWidget>
     if (ctrl.burstTrigger > _lastBurstTrigger) {
       _lastBurstTrigger = ctrl.burstTrigger;
       _spawnParticles(customEmojis: ctrl.burstEmojis);
+      spawnedParticles = true;
     }
     if (ctrl.pose != _activePose) {
-      _setPose(ctrl.pose);
+      _setPose(ctrl.pose, spawnParticles: !spawnedParticles);
     }
   }
 
@@ -228,7 +231,9 @@ class _HodhodAnimationWidgetState extends State<HodhodAnimationWidget>
       _setPose(widget.pose);
     }
 
-    if (widget.speechText != oldWidget.speechText) {
+    if (widget.controller == null &&
+        widget.speechText != oldWidget.speechText &&
+        widget.speechText != _currentSpeech) {
       setState(() {
         _currentSpeech = widget.speechText;
       });
@@ -245,14 +250,16 @@ class _HodhodAnimationWidgetState extends State<HodhodAnimationWidget>
 
   void _applyLoopForPose(HodhodPose pose) {
     _loopController.duration = pose.duration;
-    if (pose.isReverseLoop) {
+    if (pose == HodhodPose.jump || pose == HodhodPose.crest) {
+      _loopController.forward(from: 0.0);
+    } else if (pose.isReverseLoop) {
       _loopController.repeat(reverse: true);
     } else {
       _loopController.repeat(reverse: false);
     }
   }
 
-  void _setPose(HodhodPose nextPose) {
+  void _setPose(HodhodPose nextPose, {bool spawnParticles = true}) {
     _revertTimer?.cancel();
     setState(() {
       if (_activePose != HodhodPose.crest && _activePose != HodhodPose.jump) {
@@ -263,7 +270,8 @@ class _HodhodAnimationWidgetState extends State<HodhodAnimationWidget>
     _applyLoopForPose(nextPose);
     _syncRivePose(nextPose);
 
-    if (nextPose == HodhodPose.jump || nextPose == HodhodPose.crest) {
+    if (spawnParticles &&
+        (nextPose == HodhodPose.jump || nextPose == HodhodPose.crest)) {
       _spawnParticles();
     }
 
@@ -439,7 +447,7 @@ class _HodhodAnimationWidgetState extends State<HodhodAnimationWidget>
   static rive.FileLoader _getFileLoader(String asset) {
     return _fileLoaderCache.putIfAbsent(
       asset,
-      () => rive.FileLoader.fromAsset(asset, riveFactory: rive.Factory.rive),
+      () => rive.FileLoader.fromAsset(asset, riveFactory: rive.Factory.flutter),
     );
   }
 
@@ -463,6 +471,7 @@ class _HodhodAnimationWidgetState extends State<HodhodAnimationWidget>
             return rive.RiveWidget(
               controller: state.controller,
               fit: rive.Fit.contain,
+              hitTestBehavior: rive.RiveHitTestBehavior.none,
             );
           }
           return _buildRigStage();
@@ -527,6 +536,7 @@ class _HodhodAnimationWidgetState extends State<HodhodAnimationWidget>
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   fontFamily: 'IRANSans',
+                  fontFamilyFallback: jahatEmojiFontFallback,
                   fontSize: 13.5,
                   fontWeight: FontWeight.w700,
                   color: Color(0xFF1E293B),
@@ -946,10 +956,7 @@ class _HodhodAnimationWidgetState extends State<HodhodAnimationWidget>
                     scale: scale,
                     child: Opacity(
                       opacity: opacity.clamp(0.0, 1.0),
-                      child: Text(
-                        p.emoji,
-                        style: const TextStyle(fontSize: 22),
-                      ),
+                      child: _buildParticleGlyph(p.emoji),
                     ),
                   ),
                 ),
@@ -958,6 +965,28 @@ class _HodhodAnimationWidgetState extends State<HodhodAnimationWidget>
           ),
         );
       },
+    );
+  }
+
+  Widget _buildParticleGlyph(String emoji) {
+    final (IconData icon, Color color)? mapped = switch (emoji) {
+      '✨' || '💫' => (Icons.auto_awesome_rounded, const Color(0xFFF59E0B)),
+      '🧡' => (Icons.favorite_rounded, const Color(0xFFFA8100)),
+      '⭐' => (Icons.star_rounded, const Color(0xFFFFCB00)),
+      '🎓' => (Icons.school_rounded, const Color(0xFF2D38C8)),
+      '🎉' => (Icons.celebration_rounded, const Color(0xFF10B981)),
+      '🔥' => (Icons.local_fire_department_rounded, const Color(0xFFEF4444)),
+      _ => null,
+    };
+    if (mapped != null) {
+      return Icon(mapped.$1, size: 22, color: mapped.$2);
+    }
+    return Text(
+      emoji,
+      style: const TextStyle(
+        fontSize: 22,
+        fontFamilyFallback: jahatEmojiFontFallback,
+      ),
     );
   }
 

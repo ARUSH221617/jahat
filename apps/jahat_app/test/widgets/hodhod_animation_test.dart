@@ -253,6 +253,16 @@ void main() {
       // Verify that after timeout it resets back to the welcome speech
       await tester.pump(const Duration(milliseconds: 2100));
       expect(find.text(HodhodPose.wave.defaultSpeech), findsOneWidget);
+
+      // Tap register button to open in-app OTP registration sheet
+      await tester.ensureVisible(find.text('ثبت نام'));
+      await tester.pump();
+      await tester.tap(find.text('ثبت نام'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('ساخت حساب کاربری جدید'), findsOneWidget);
+      expect(find.text('ثبت‌نام سریع با شماره موبایل'), findsOneWidget);
+      expect(find.text('ثبت‌نام در وب‌سایت'), findsOneWidget);
     });
   });
 

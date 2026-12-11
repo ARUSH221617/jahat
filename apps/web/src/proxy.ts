@@ -210,6 +210,8 @@ function isRouteAllowed(
   if (
     pathname.startsWith("/api/admin/courses") ||
     pathname.startsWith("/admin/courses") ||
+    pathname.startsWith("/api/admin/roadmaps") ||
+    pathname.startsWith("/admin/roadmaps") ||
     pathname.startsWith("/api/admin/lessons") ||
     pathname.startsWith("/admin/lessons") ||
     pathname.startsWith("/api/admin/content-categories") ||

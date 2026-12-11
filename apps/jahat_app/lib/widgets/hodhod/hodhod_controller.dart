@@ -70,7 +70,7 @@ class HodhodController extends ChangeNotifier {
   void react({
     HodhodPose reactionPose = HodhodPose.jump,
     String? speech,
-    Duration duration = const Duration(milliseconds: 1800),
+    Duration duration = const Duration(milliseconds: 1350),
     bool autoRevert = true,
   }) {
     _scheduleReaction(
@@ -85,7 +85,7 @@ class HodhodController extends ChangeNotifier {
   /// Triggers a celebratory pose with particle burst, automatically resetting after [duration].
   void celebrate({
     String? speech,
-    Duration duration = const Duration(milliseconds: 1800),
+    Duration duration = const Duration(milliseconds: 1350),
     bool autoRevert = true,
   }) {
     react(
@@ -99,7 +99,7 @@ class HodhodController extends ChangeNotifier {
   /// Triggers the tickle / crest reaction, automatically resetting after [duration].
   void tickle({
     String? speech,
-    Duration duration = const Duration(milliseconds: 1800),
+    Duration duration = const Duration(milliseconds: 1350),
     bool autoRevert = true,
   }) {
     _tickleTrigger++;

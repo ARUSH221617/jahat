@@ -8,7 +8,7 @@ import 'package:jahat/utils/numeral_formatter.dart';
 import 'package:jahat/widgets/states/loading_state.dart';
 
 class ExamPage extends ConsumerStatefulWidget {
-  final int examId;
+  final String examId;
 
   const ExamPage({super.key, required this.examId});
 
@@ -17,7 +17,7 @@ class ExamPage extends ConsumerStatefulWidget {
 }
 
 class _ExamPageState extends ConsumerState<ExamPage> {
-  final Map<int, TextEditingController> _controllers = {};
+  final Map<String, TextEditingController> _controllers = {};
 
   @override
   void initState() {
@@ -170,9 +170,17 @@ class _ExamPageState extends ConsumerState<ExamPage> {
     bool isDark,
   ) {
     final selected = state.selectedAnswers[question.id] ?? '';
+    final normalizedType = question.type.trim().toUpperCase();
 
-    switch (question.type) {
-      case 'multiple_choice':
+    switch (normalizedType) {
+      case 'MULTIPLE_CHOICE':
+      case 'TRUE_FALSE':
+        final options =
+            question.options.isNotEmpty
+                ? question.options
+                : (normalizedType == 'TRUE_FALSE'
+                      ? const ['صحیح', 'غلط']
+                      : const <String>[]);
         return Card(
           elevation: 0,
           color: isDark ? JahatColors.cardDark : JahatColors.card,
@@ -205,7 +213,7 @@ class _ExamPageState extends ConsumerState<ExamPage> {
                   },
                   child: Column(
                     children: [
-                      ...question.options.map((option) {
+                      ...options.map((option) {
                         return ListTile(
                           key: Key('q-${question.id}-opt-$option'),
                           title: Text(
@@ -230,7 +238,8 @@ class _ExamPageState extends ConsumerState<ExamPage> {
             ),
           ),
         );
-      case 'short_answer':
+      case 'SHORT_ANSWER':
+      case 'DESCRIPTIVE':
       default:
         final controller = _controllers.putIfAbsent(
           question.id,

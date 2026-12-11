@@ -40,7 +40,7 @@ class DownloadsPage extends ConsumerWidget {
         onRefresh: () =>
             ref.read(offlineMediaProvider.notifier).refreshDownloads(),
         child: ListView(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
           children: [
             // Storage Statistics Card
             _buildStorageCard(context, offlineState, isDark),

@@ -739,8 +739,8 @@ void main() {
       // Verify legacy row was migrated
       final migratedRows = await db.query(
         'node_progress',
-        where: 'node_id = ?',
-        whereArgs: ['legacy_node_1'],
+        where: 'user_id = ? AND node_id = ?',
+        whereArgs: ['user_123', 'legacy_node_1'],
       );
       expect(migratedRows.length, 1);
       expect(migratedRows.first['score'], 95.0);
@@ -755,7 +755,7 @@ void main() {
           score: 100.0,
         ),
       );
-      final readNode = await dao.getNodeProgress('new_node_2');
+      final readNode = await dao.getNodeProgress('user_123', 'new_node_2');
       expect(readNode?.score, 100.0);
 
       await db.close();

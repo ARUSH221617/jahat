@@ -32,7 +32,7 @@ function getSystemTheme(): ResolvedTheme {
  */
 export function BlogThemeProvider({
   children,
-  defaultTheme = "system",
+  defaultTheme = "light",
 }: {
   children: React.ReactNode;
   defaultTheme?: Theme;

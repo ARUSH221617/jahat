@@ -12,6 +12,7 @@ import swaggerUi from '@fastify/swagger-ui';
 import { authRoutes } from './modules/auth/auth.routes.js';
 import { userRoutes } from './modules/users/users.routes.js';
 import { courseRoutes } from './modules/courses/courses.routes.js';
+import { roadmapRoutes } from './modules/roadmaps/roadmaps.routes.js';
 import { examRoutes } from './modules/exams/exams.routes.js';
 import { postRoutes } from './modules/posts/posts.routes.js';
 import { mediaRoutes } from './modules/media/media.routes.js';
@@ -222,6 +223,7 @@ export async function buildApp() {
   await fastify.register(authRoutes, { prefix: '/api/v1/auth' });
   await fastify.register(userRoutes, { prefix: '/api/v1/users' });
   await fastify.register(courseRoutes, { prefix: '/api/v1/courses' });
+  await fastify.register(roadmapRoutes, { prefix: '/api/v1/roadmaps' });
   await fastify.register(examRoutes, { prefix: '/api/v1/exams' });
   await fastify.register(postRoutes, { prefix: '/api/v1/posts' });
   await fastify.register(mediaRoutes, { prefix: '/api/v1/media' });

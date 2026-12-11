@@ -262,7 +262,7 @@ export const openApiSpec = {
       },
       PetAction: {
         type: 'string',
-        enum: ['FEED', 'TRAIN', 'SLEEP', 'CUSTOMIZE', 'PET', 'INTERACT'],
+        enum: ['FEED', 'TRAIN', 'SLEEP', 'MOOD', 'CUSTOMIZE', 'PET', 'INTERACT'],
         description: 'Interaction action performed on student pet companion',
       },
       LeagueTier: {
@@ -658,7 +658,7 @@ export const openApiSpec = {
           unlockType: { $ref: '#/components/schemas/NodeUnlockType' },
           unlockScore: { type: 'number', nullable: true, example: 70 },
           requiredNodeId: { type: 'string', nullable: true },
-          config: { type: 'object', nullable: true },
+          config: { type: 'object', nullable: true, additionalProperties: true },
         },
       },
       RoadmapDetail: {
@@ -670,7 +670,7 @@ export const openApiSpec = {
           title: { type: 'string', example: 'مسیر یادگیری جامع فرانت‌اند' },
           description: { type: 'string', nullable: true },
           isPublished: { type: 'boolean', example: true },
-          canvasConfig: { type: 'object', nullable: true },
+          canvasConfig: { type: 'object', nullable: true, additionalProperties: true },
           nodes: {
             type: 'array',
             items: { $ref: '#/components/schemas/RoadmapNode' },
@@ -697,7 +697,7 @@ export const openApiSpec = {
           unlockType: { $ref: '#/components/schemas/NodeUnlockType', default: 'PREVIOUS_COMPLETED' },
           unlockScore: { type: 'number' },
           requiredNodeId: { type: 'string', nullable: true },
-          config: { type: 'object' },
+          config: { type: 'object', additionalProperties: true },
         },
       },
       RoadmapBatchUpsertRequest: {
@@ -706,8 +706,9 @@ export const openApiSpec = {
         properties: {
           title: { type: 'string' },
           description: { type: 'string' },
-          isPublished: { type: 'boolean' },
-          canvasConfig: { type: 'object' },
+          // `additionalProperties: true` is what makes openapi-typescript emit a
+          // usable object type; a bare `{ type: 'object' }` becomes Record<string, never>.
+          canvasConfig: { type: 'object', additionalProperties: true },
           nodes: {
             type: 'array',
             items: { $ref: '#/components/schemas/RoadmapNodeInput' },
@@ -717,12 +718,20 @@ export const openApiSpec = {
       RoadmapAutoGenerateRequest: {
         type: 'object',
         properties: {
-          strategy: { type: 'string', enum: ['linear', 'branching', 'adaptive'], default: 'linear' },
+          // Only `linear` is implemented (DP3 / B4); the other values were accepted and ignored.
+          strategy: { type: 'string', enum: ['linear'], default: 'linear' },
           insertExams: { type: 'boolean', default: true },
           insertBossBattles: { type: 'boolean', default: true },
           startX: { type: 'number', default: 100 },
           startY: { type: 'number', default: 100 },
           spacingY: { type: 'number', default: 150 },
+        },
+      },
+      RoadmapNodeUnlockRequest: {
+        type: 'object',
+        required: ['userId'],
+        properties: {
+          userId: { type: 'string', minLength: 1, description: 'The learner the node is unlocked for' },
         },
       },
       RoadmapPublishRequest: {
@@ -763,6 +772,23 @@ export const openApiSpec = {
           nodesProgress: {
             type: 'array',
             items: { $ref: '#/components/schemas/UserNodeProgress' },
+          },
+        },
+      },
+      CompleteRoadmapNodeResponse: {
+        type: 'object',
+        required: ['userRoadmap', 'progress', 'rewards'],
+        properties: {
+          userRoadmap: { $ref: '#/components/schemas/UserRoadmapProgress' },
+          progress: { $ref: '#/components/schemas/UserRoadmapProgress' },
+          rewards: {
+            type: 'object',
+            required: ['xp', 'gems'],
+            description: 'Granted on this call. Zero when the node was already COMPLETED.',
+            properties: {
+              xp: { type: 'integer', minimum: 0, example: 50 },
+              gems: { type: 'integer', minimum: 0, example: 5 },
+            },
           },
         },
       },
@@ -809,8 +835,13 @@ export const openApiSpec = {
           difficulty: { $ref: '#/components/schemas/ExamDifficulty' },
           bossType: { $ref: '#/components/schemas/PredefinedBossType', nullable: true },
           durationMin: { type: 'integer', example: 45 },
+          durationMinutes: { type: 'integer', example: 45 },
           passScore: { type: 'number', example: 60.0 },
           xpReward: { type: 'integer', example: 250 },
+          startTime: { type: 'string', format: 'date-time' },
+          endTime: { type: 'string', format: 'date-time' },
+          createdAt: { type: 'string', format: 'date-time' },
+          updatedAt: { type: 'string', format: 'date-time' },
           _count: {
             type: 'object',
             properties: {
@@ -901,9 +932,13 @@ export const openApiSpec = {
       },
       SubmitExamRequest: {
         type: 'object',
-        required: ['submissionId', 'answers'],
+        required: ['answers'],
         properties: {
           submissionId: { type: 'string' },
+          examSessionId: { type: 'string' },
+          submissionToken: { type: 'string' },
+          paperAttachmentUrl: { type: 'string' },
+          timeSpentSeconds: { type: 'integer' },
           answers: {
             type: 'array',
             items: { $ref: '#/components/schemas/QuestionAnswerInput' },
@@ -1005,11 +1040,29 @@ export const openApiSpec = {
           explanation: { type: 'string', nullable: true },
         },
       },
+      InVideoQuizSummary: {
+        type: 'object',
+        required: ['id', 'courseId', 'lessonId', 'title', 'question', 'timestampSec', 'createdAt', 'updatedAt'],
+        properties: {
+          id: { type: 'string' },
+          courseId: { type: 'string' },
+          lessonId: { type: 'string' },
+          title: { type: 'string' },
+          question: { type: 'string' },
+          description: { type: 'string', nullable: true },
+          type: { type: 'string', example: 'MULTIPLE_CHOICE' },
+          timestampSec: { type: 'integer' },
+          xpReward: { type: 'integer' },
+          createdAt: { type: 'string', format: 'date-time' },
+          updatedAt: { type: 'string', format: 'date-time' },
+        },
+      },
       ExamListResponse: {
         type: 'object',
-        required: ['exams', 'totalCount', 'page', 'limit'],
+        required: ['exams', 'quizzes', 'totalCount', 'page', 'limit'],
         properties: {
           exams: { type: 'array', items: { $ref: '#/components/schemas/ExamSummary' } },
+          quizzes: { type: 'array', items: { $ref: '#/components/schemas/InVideoQuizSummary' } },
           totalCount: { type: 'integer' },
           page: { type: 'integer' },
           limit: { type: 'integer' },
@@ -2201,6 +2254,7 @@ export const openApiSpec = {
         required: ['action'],
         properties: {
           action: { $ref: '#/components/schemas/PetAction' },
+          intensity: { type: 'integer', nullable: true, example: 1 },
           newMood: { $ref: '#/components/schemas/PetMood', nullable: true },
           bonusXp: { type: 'integer', nullable: true, example: 15 },
           skin: { type: 'string', nullable: true, example: 'cyber_gold' },
@@ -2214,6 +2268,31 @@ export const openApiSpec = {
           pet: { $ref: '#/components/schemas/PetCompanionState' },
           xpEarned: { type: 'integer', example: 15 },
           message: { type: 'string', nullable: true, example: 'جهت‌یار از تعامل با شما انرژی گرفت!' },
+        },
+      },
+      LeaderboardEntry: {
+        type: 'object',
+        required: ['rank', 'userId', 'name', 'xp', 'streak', 'isMe'],
+        properties: {
+          rank: { type: 'integer', example: 1 },
+          userId: { type: 'string' },
+          name: { type: 'string', example: 'آروش (دانش‌آموز)' },
+          avatarUrl: { type: 'string', nullable: true },
+          xp: { type: 'integer', example: 680 },
+          streak: { type: 'integer', example: 14 },
+          isMe: { type: 'boolean', example: true },
+        },
+      },
+      LeaderboardResponse: {
+        type: 'object',
+        required: ['period', 'entries', 'myRank'],
+        properties: {
+          period: { type: 'string', enum: ['weekly', 'all_time'], example: 'weekly' },
+          entries: {
+            type: 'array',
+            items: { $ref: '#/components/schemas/LeaderboardEntry' },
+          },
+          myRank: { type: 'integer', nullable: true, example: 2 },
         },
       },
 
@@ -2693,7 +2772,8 @@ export const openApiSpec = {
       get: {
         tags: ['Roadmap'],
         summary: 'Get course visual roadmap with all nodes',
-        description: 'Returns the 2D canvas coordinates, unlock conditions, connected lessons, and boss battles for the course roadmap.',
+        description:
+          'Returns the 2D canvas coordinates, unlock conditions, connected lessons, and boss battles for the course roadmap. An unpublished roadmap is returned only to ADMIN / SUPER_WRITER (preview); every other caller gets 404 ROADMAP_NOT_FOUND.',
         parameters: [
           { name: 'courseId', in: 'path', required: true, schema: { type: 'string' } },
         ],
@@ -2702,7 +2782,18 @@ export const openApiSpec = {
             description: 'Roadmap graph returned',
             content: jsonContent('#/components/schemas/RoadmapResponse'),
           },
-          404: errorResponses[404],
+          404: {
+            description: 'ROADMAP_NOT_FOUND - no roadmap, or unpublished and the caller is not ADMIN / SUPER_WRITER',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['error'],
+                  properties: { error: { type: 'string', enum: ['ROADMAP_NOT_FOUND'] }, message: { type: 'string' } },
+                },
+              },
+            },
+          },
         },
       },
       post: {
@@ -2758,7 +2849,8 @@ export const openApiSpec = {
       post: {
         tags: ['Roadmap'],
         summary: 'Publish or unpublish roadmap for students',
-        description: 'Toggles public visibility of the course learning roadmap.',
+        description:
+          'Toggles public visibility of the course learning roadmap. This is the only way a roadmap becomes published: batch save and auto-generate always produce a draft. Publishing a roadmap with zero nodes is rejected with 400 EMPTY_ROADMAP.',
         security: [{ bearerAuth: [] }],
         parameters: [
           { name: 'courseId', in: 'path', required: true, schema: { type: 'string' } },
@@ -2786,14 +2878,31 @@ export const openApiSpec = {
           401: errorResponses[401],
           403: errorResponses[403],
           404: errorResponses[404],
+          400: {
+            description: 'EMPTY_ROADMAP - publishing a roadmap with zero nodes is rejected',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['success', 'error'],
+                  properties: {
+                    success: { type: 'boolean', enum: [false] },
+                    error: { type: 'string', enum: ['EMPTY_ROADMAP'] },
+                    message: { type: 'string' },
+                  },
+                },
+              },
+            },
+          },
         },
       },
     },
-    '/api/v1/courses/{courseId}/roadmap/nodes/{nodeId}': {
-      put: {
+    '/api/v1/courses/{courseId}/roadmap/nodes/{nodeId}/unlock': {
+      post: {
         tags: ['Roadmap'],
-        summary: 'Update single roadmap node metadata and coordinates',
-        description: 'Updates node coordinates (positionX, positionY), XP rewards, title, or prerequisite links.',
+        summary: 'Unlock a MANUAL_BY_ADMIN roadmap node for a learner',
+        description:
+          'The only way a MANUAL_BY_ADMIN node opens. ADMIN or SUPER_WRITER with courses.access. The node must belong to the course roadmap. An unlock only opens a node: one the learner already completed keeps its completion.',
         security: [{ bearerAuth: [] }],
         parameters: [
           { name: 'courseId', in: 'path', required: true, schema: { type: 'string' } },
@@ -2801,44 +2910,108 @@ export const openApiSpec = {
         ],
         requestBody: {
           required: true,
-          content: jsonContent('#/components/schemas/RoadmapNodeInput'),
+          content: jsonContent('#/components/schemas/RoadmapNodeUnlockRequest'),
         },
         responses: {
           200: {
-            description: 'Node updated successfully',
+            description: 'Node unlocked for the learner',
             content: {
               'application/json': {
                 schema: {
                   type: 'object',
-                  required: ['node'],
-                  properties: { node: { $ref: '#/components/schemas/RoadmapNode' } },
+                  required: ['success', 'progress'],
+                  properties: {
+                    success: { type: 'boolean', example: true },
+                    progress: { $ref: '#/components/schemas/UserRoadmapProgress' },
+                  },
                 },
               },
             },
           },
-          400: errorResponses[400],
+          400: {
+            description: 'NODE_NOT_MANUALLY_UNLOCKABLE - the node unlockType is not MANUAL_BY_ADMIN (or userId is missing)',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['success', 'error'],
+                  properties: {
+                    success: { type: 'boolean', enum: [false] },
+                    error: { type: 'string', enum: ['NODE_NOT_MANUALLY_UNLOCKABLE'] },
+                  },
+                },
+              },
+            },
+          },
           401: errorResponses[401],
           403: errorResponses[403],
-          404: errorResponses[404],
+          404: {
+            description: 'NODE_NOT_FOUND - no such node in this course roadmap',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['success', 'error'],
+                  properties: {
+                    success: { type: 'boolean', enum: [false] },
+                    error: { type: 'string', enum: ['NODE_NOT_FOUND'] },
+                  },
+                },
+              },
+            },
+          },
         },
       },
-      delete: {
+    },
+    '/api/v1/courses/{courseId}/roadmap/nodes/{nodeId}/complete': {
+      post: {
         tags: ['Roadmap'],
-        summary: 'Delete single roadmap node',
-        description: 'Removes node from canvas and re-links dependent nodes.',
+        summary: 'Mark a roadmap node completed for the current user, verified server-side',
+        description:
+          'Verifies the node is AVAILABLE or IN_PROGRESS for the caller and, for exam nodes, that a passing ExamSubmission exists. score and stars are derived from that evidence; body values are accepted for compatibility and ignored. Rewards are granted only on the transition into COMPLETED.',
         security: [{ bearerAuth: [] }],
         parameters: [
           { name: 'courseId', in: 'path', required: true, schema: { type: 'string' } },
           { name: 'nodeId', in: 'path', required: true, schema: { type: 'string' } },
         ],
+        requestBody: {
+          required: false,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: {
+                  score: { type: 'number', minimum: 0, maximum: 100, description: 'Ignored; derived from evidence' },
+                  stars: { type: 'number', minimum: 0, maximum: 3, description: 'Ignored; derived from evidence' },
+                },
+              },
+            },
+          },
+        },
         responses: {
           200: {
-            description: 'Node deleted successfully',
-            content: jsonContent('#/components/schemas/SuccessResponse'),
+            description: 'Node completed (or already completed: rewards are zero)',
+            content: jsonContent('#/components/schemas/CompleteRoadmapNodeResponse'),
           },
           401: errorResponses[401],
-          403: errorResponses[403],
           404: errorResponses[404],
+          409: {
+            description:
+              'NODE_LOCKED (node not unlocked) or NODE_NOT_PASSED (exam node without a passing submission). Nothing is written and no reward is granted.',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['success', 'error'],
+                  properties: {
+                    success: { type: 'boolean', enum: [false] },
+                    error: { type: 'string', enum: ['NODE_LOCKED', 'NODE_NOT_PASSED'] },
+                    message: { type: 'string' },
+                  },
+                },
+              },
+            },
+          },
         },
       },
     },
@@ -2846,7 +3019,8 @@ export const openApiSpec = {
       get: {
         tags: ['Roadmap'],
         summary: 'Get authenticated user roadmap progression',
-        description: 'Returns unlocked/completed states, star ratings, and XP scores for each node on the roadmap for the logged in student.',
+        description:
+          'Returns unlocked/completed states, star ratings, and XP scores for each node on the roadmap for the logged in student. An unpublished roadmap is 404 ROADMAP_NOT_FOUND unless the caller is ADMIN / SUPER_WRITER.',
         security: [{ bearerAuth: [] }, { cookieAuth: [] }],
         parameters: [
           { name: 'courseId', in: 'path', required: true, schema: { type: 'string' } },
@@ -2865,7 +3039,18 @@ export const openApiSpec = {
             },
           },
           401: errorResponses[401],
-          404: errorResponses[404],
+          404: {
+            description: 'ROADMAP_NOT_FOUND - no roadmap, or unpublished and the caller is not ADMIN / SUPER_WRITER',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['error'],
+                  properties: { error: { type: 'string', enum: ['ROADMAP_NOT_FOUND'] }, message: { type: 'string' } },
+                },
+              },
+            },
+          },
         },
       },
     },
@@ -3011,11 +3196,13 @@ export const openApiSpec = {
               'application/json': {
                 schema: {
                   type: 'object',
-                  required: ['submissionId', 'startedAt'],
+                  required: ['submissionId', 'examId', 'startedAt', 'durationMin'],
                   properties: {
                     submissionId: { type: 'string' },
-                    assignedBoss: { $ref: '#/components/schemas/PredefinedBossType' },
-                    assignedDiff: { $ref: '#/components/schemas/ExamDifficulty' },
+                    examId: { type: 'string' },
+                    durationMin: { type: 'integer' },
+                    assignedBoss: { $ref: '#/components/schemas/PredefinedBossType', nullable: true },
+                    assignedDiff: { $ref: '#/components/schemas/ExamDifficulty', nullable: true },
                     startedAt: { type: 'string', format: 'date-time' },
                   },
                 },
@@ -3047,9 +3234,10 @@ export const openApiSpec = {
               'application/json': {
                 schema: {
                   type: 'object',
-                  required: ['submission', 'totalScore', 'isPassed'],
+                  required: ['submission', 'result', 'totalScore', 'isPassed'],
                   properties: {
                     submission: { $ref: '#/components/schemas/ExamSubmissionDetail' },
+                    result: { type: 'object', additionalProperties: true },
                     totalScore: { type: 'number' },
                     isPassed: { type: 'boolean' },
                     bossDefeated: { type: 'boolean' },
@@ -3118,7 +3306,10 @@ export const openApiSpec = {
                 schema: {
                   type: 'object',
                   required: ['submission'],
-                  properties: { submission: { $ref: '#/components/schemas/ExamSubmissionDetail' } },
+                  properties: {
+                    submission: { $ref: '#/components/schemas/ExamSubmissionDetail' },
+                    result: { type: 'object', additionalProperties: true },
+                  },
                 },
               },
             },
@@ -4596,6 +4787,25 @@ export const openApiSpec = {
           200: {
             description: 'Achievement evaluation result',
             content: jsonContent('#/components/schemas/SuccessResponse'),
+          },
+          401: errorResponses[401],
+        },
+      },
+    },
+    '/api/v1/gamification/leaderboard': {
+      get: {
+        tags: ['Gamification'],
+        summary: 'Get student gamification leaderboard',
+        description: 'Returns ranked students ordered by XP and streak for weekly or all-time periods.',
+        security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+        parameters: [
+          { name: 'period', in: 'query', schema: { type: 'string', enum: ['weekly', 'all_time'], default: 'weekly' } },
+          { name: 'limit', in: 'query', schema: { type: 'integer', default: 20 } },
+        ],
+        responses: {
+          200: {
+            description: 'Leaderboard rankings',
+            content: jsonContent('#/components/schemas/LeaderboardResponse'),
           },
           401: errorResponses[401],
         },

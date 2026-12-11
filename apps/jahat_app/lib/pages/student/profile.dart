@@ -5,21 +5,24 @@ import 'dart:ui';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:jahat/config/theme/app_colors.dart';
 import 'package:jahat/config/theme/app_dimensions.dart';
 import 'package:jahat/models/gamification/gamification_model.dart';
-import 'package:jahat/models/resume_lesson_model.dart';
 import 'package:jahat/models/user_stats.dart';
 import 'package:jahat/provider/dashboard_provider.dart';
 import 'package:jahat/provider/gamification_provider.dart';
 import 'package:jahat/provider/learn_provider.dart';
 import 'package:jahat/provider/remedial_provider.dart';
 import 'package:jahat/provider/user_provider.dart';
+import 'package:jahat/services/api.dart';
 import 'package:jahat/services/avatar_service.dart';
 import 'package:jahat/utils/numeral_formatter.dart';
+import 'package:jahat/utils/toast.dart';
 import 'package:jahat/widgets/atoms/jahat_skeleton.dart';
 import 'package:jahat/widgets/states/loading_state.dart';
 import 'package:jahat/widgets/template.dart';
@@ -49,6 +52,7 @@ class StudentProfilePage extends ConsumerStatefulWidget {
 class _StudentProfilePageState extends ConsumerState<StudentProfilePage>
     with SingleTickerProviderStateMixin {
   late AnimationController _animationController;
+  bool _isUploadingAvatar = false;
 
   @override
   void initState() {
@@ -81,6 +85,134 @@ class _StudentProfilePageState extends ConsumerState<StudentProfilePage>
       ref.read(dashboardProviderNotifier.notifier).refreshData(),
       ref.read(learnProviderNotifier).refreshData(),
     ]);
+  }
+
+  Future<void> _handleEditAvatar() async {
+    if (_isUploadingAvatar || !mounted) return;
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        final isDark = Theme.of(ctx).brightness == Brightness.dark;
+        return Directionality(
+          textDirection: TextDirection.rtl,
+          child: Material(
+            color: isDark ? const Color(0xFF1E293B) : Colors.white,
+            borderRadius: BorderRadius.circular(24),
+            clipBehavior: Clip.antiAlias,
+            child: Container(
+              margin: const EdgeInsets.all(16),
+              child: SafeArea(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const SizedBox(height: 8),
+                    Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: isDark ? Colors.white24 : Colors.black12,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'ویرایش تصویر پروفایل',
+                      style: TextStyle(
+                        fontFamily: 'IRANYekan',
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    ListTile(
+                      leading: Icon(
+                        Icons.photo_library_rounded,
+                        color: Theme.of(ctx).colorScheme.primary,
+                      ),
+                      title: const Text(
+                        'انتخاب تصویر از گالری',
+                        style: TextStyle(fontFamily: 'IRANYekan'),
+                      ),
+                      onTap: () => Navigator.of(ctx).pop('gallery'),
+                    ),
+                    if (!kIsWeb)
+                      ListTile(
+                        leading: Icon(
+                          Icons.camera_alt_rounded,
+                          color: Theme.of(ctx).colorScheme.primary,
+                        ),
+                        title: const Text(
+                          'گرفتن عکس با دوربین',
+                          style: TextStyle(fontFamily: 'IRANYekan'),
+                        ),
+                        onTap: () => Navigator.of(ctx).pop('camera'),
+                      ),
+                    ListTile(
+                      leading: Icon(
+                        Icons.settings_outlined,
+                        color: Theme.of(ctx).colorScheme.onSurfaceVariant,
+                      ),
+                      title: const Text(
+                        'رفتن به تنظیمات حساب',
+                        style: TextStyle(fontFamily: 'IRANYekan'),
+                      ),
+                      onTap: () => Navigator.of(ctx).pop('settings'),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+
+    if (!mounted || action == null) return;
+    if (action == 'settings') {
+      unawaited(context.push('/settings'));
+      return;
+    }
+
+    final source =
+        action == 'camera' ? ImageSource.camera : ImageSource.gallery;
+    final picker = ImagePicker();
+    try {
+      final picked = await picker.pickImage(source: source, imageQuality: 70);
+      if (picked == null || !mounted) return;
+      final dynamic fileData = kIsWeb ? await picked.readAsBytes() : picked.path;
+      setState(() => _isUploadingAvatar = true);
+      final apiService = ref.read(apiServiceProvider);
+      final response = await apiService.uploadAvatar(fileData);
+      final uploadedUrl = AvatarService().extractAvatarFromUploadResponse(
+        response,
+      );
+      final userNotifier = ref.read(userProviderNotifier.notifier);
+      if (uploadedUrl != null) {
+        await userNotifier.applyUploadedAvatar(uploadedUrl);
+      } else {
+        await userNotifier.refreshUserData();
+      }
+      await DefaultCacheManager().emptyCache();
+      if (!mounted) return;
+      await AppNotifier.showToastFancy(
+        context,
+        message: 'تصویر پروفایل با موفقیت به‌روزرسانی شد',
+        type: NoticeType.success,
+      );
+    } catch (_) {
+      if (!mounted) return;
+      await AppNotifier.showToastFancy(
+        context,
+        message: 'آپلود تصویر ناموفق بود. لطفاً دوباره تلاش کنید.',
+        type: NoticeType.error,
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isUploadingAvatar = false);
+      }
+    }
   }
 
   @override
@@ -204,6 +336,8 @@ class _StudentProfilePageState extends ConsumerState<StudentProfilePage>
                                 userAvatar: userAvatar,
                                 currentLevel: gamification.currentLevel,
                                 totalXp: gamification.totalXp,
+                                isUploadingAvatar: _isUploadingAvatar,
+                                onEditAvatar: _handleEditAvatar,
                               ),
                               const SizedBox(height: 14),
                               _InfoBadgesRow(
@@ -275,6 +409,12 @@ class _ProfileHeader extends StatelessWidget {
   /// The total XP of the user.
   final int totalXp;
 
+  /// Whether an avatar upload is in progress.
+  final bool isUploadingAvatar;
+
+  /// Callback when the avatar edit button is tapped.
+  final VoidCallback? onEditAvatar;
+
   /// Creates a [_ProfileHeader].
   const _ProfileHeader({
     this.userID = '',
@@ -284,6 +424,8 @@ class _ProfileHeader extends StatelessWidget {
     this.userAvatar,
     this.currentLevel = 1,
     this.totalXp = 0,
+    this.isUploadingAvatar = false,
+    this.onEditAvatar,
   });
 
   Widget _buildAvatar(BuildContext context) {
@@ -336,9 +478,14 @@ class _ProfileHeader extends StatelessWidget {
     );
   }
 
-  String _formatPersianDigits(dynamic input) {
-    if (input == null) return '۰';
-    return NumeralFormatter.toPersianDigits(input.toString());
+  String _maskAndFormatMobile(String input) {
+    final trimmed = input.trim();
+    if (trimmed.length >= 11) {
+      final masked =
+          '${trimmed.substring(0, 4)}***${trimmed.substring(trimmed.length - 4)}';
+      return NumeralFormatter.toPersianDigits(masked);
+    }
+    return NumeralFormatter.toPersianDigits(trimmed);
   }
 
   @override
@@ -393,7 +540,7 @@ class _ProfileHeader extends StatelessWidget {
                   Directionality(
                     textDirection: TextDirection.ltr,
                     child: Text(
-                      _formatPersianDigits(userMobile!),
+                      _maskAndFormatMobile(userMobile!),
                       style: textTheme.bodyMedium,
                     ),
                   ),
@@ -430,7 +577,9 @@ class _ProfileHeader extends StatelessWidget {
                   child: Material(
                     color: Colors.transparent,
                     child: InkWell(
-                      onTap: () => context.go('/documents/edit'),
+                      onTap: isUploadingAvatar
+                          ? null
+                          : (onEditAvatar ?? () => context.push('/settings')),
                       borderRadius: BorderRadius.circular(20),
                       child: Container(
                         padding: const EdgeInsets.all(6),
@@ -445,11 +594,20 @@ class _ProfileHeader extends StatelessWidget {
                             ),
                           ],
                         ),
-                        child: const Icon(
-                          Icons.edit,
-                          size: 14,
-                          color: Colors.white,
-                        ),
+                        child: isUploadingAvatar
+                            ? const SizedBox(
+                                width: 14,
+                                height: 14,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Icon(
+                                Icons.edit,
+                                size: 14,
+                                color: Colors.white,
+                              ),
                       ),
                     ),
                   ),

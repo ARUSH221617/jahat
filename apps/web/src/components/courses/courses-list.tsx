@@ -17,9 +17,29 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { isValidImageSrc } from "@/lib/utils";
+import { resolveImageSrc } from "@/lib/utils";
 
 const COURSES_PER_PAGE = 9;
+
+function localizeCourseGradeLabel(grade?: string | null): string | null {
+  if (!grade) return null;
+  const normalized = grade.trim().toLowerCase();
+  const map: Record<string, string> = {
+    "grade-7": "پایه هفتم",
+    "grade 7": "پایه هفتم",
+    "grade-8": "پایه هشتم",
+    "grade 8": "پایه هشتم",
+    "grade-9": "پایه نهم",
+    "grade 9": "پایه نهم",
+    "grade-10": "پایه دهم",
+    "grade 10": "پایه دهم",
+    "grade-11": "پایه یازدهم",
+    "grade 11": "پایه یازدهم",
+    "grade-12": "پایه دوازدهم",
+    "grade 12": "پایه دوازدهم",
+  };
+  return map[normalized] || grade;
+}
 
 interface Course {
   id: string;
@@ -316,7 +336,7 @@ export default function CoursesList({
             <div className="flex items-center justify-between mb-5">
               <p className="text-sm text-slate-500">
                 <span className="font-bold text-slate-800">
-                  {filtered.length}
+                  {filtered.length.toLocaleString("fa-IR")}
                 </span>{" "}
                 دوره یافت شد
               </p>
@@ -409,32 +429,28 @@ export default function CoursesList({
                       >
                         {/* Thumbnail */}
                         <div className="relative aspect-video overflow-hidden bg-slate-100">
-                          {isValidImageSrc(item.thumbnail) ? (
-                            <Image
-                              src={item.thumbnail}
-                              alt={item.title}
-                              fill
-                              sizes="(max-width: 640px) 100vw, (max-width: 1280px) 50vw, 33vw"
-                              className="object-cover group-hover:scale-105 transition-transform duration-500"
-                            />
-                          ) : (
-                            <div className="w-full h-full flex items-center justify-center bg-linear-to-br from-violet-50 to-blue-50">
-                              <GraduationCap className="h-12 w-12 text-violet-200" />
-                            </div>
-                          )}
+                          {(() => {
+                            const thumbnailSrc = resolveImageSrc(
+                              item.thumbnail,
+                              "/images/math_course_card.jpg",
+                            );
+                            return (
+                              <Image
+                                src={thumbnailSrc}
+                                alt={item.title || "دوره آموزشی"}
+                                fill
+                                unoptimized={thumbnailSrc.startsWith("/images/")}
+                                sizes="(max-width: 640px) 100vw, (max-width: 1280px) 50vw, 33vw"
+                                className="object-cover group-hover:scale-105 transition-transform duration-500"
+                              />
+                            );
+                          })()}
 
                           {/* Type / Grade badge */}
                           <div className="absolute top-3 right-3">
                             <span className="inline-flex items-center text-[11px] font-bold px-2.5 py-1 rounded-full bg-blue-600 text-white shadow-sm">
                               {item.type === "COURSE"
-                                ? {
-                                    "grade-7": "پایه هفتم",
-                                    "grade-8": "پایه هشتم",
-                                    "grade-9": "پایه نهم",
-                                    "grade-10": "پایه دهم",
-                                    "grade-11": "پایه یازدهم",
-                                    "grade-12": "پایه دوازدهم",
-                                  }[item.grade || ""] || typeLabel
+                                ? localizeCourseGradeLabel(item.grade) || typeLabel
                                 : typeLabel}
                             </span>
                           </div>
@@ -561,7 +577,7 @@ export default function CoursesList({
                       variant="outline"
                       className="rounded-2xl px-8 border-primary text-primary hover:bg-primary hover:text-white transition-all"
                     >
-                      دوره‌های بیشتر ({filtered.length - visibleCount} مورد)
+                      دوره‌های بیشتر ({(filtered.length - visibleCount).toLocaleString("fa-IR")} مورد)
                     </Button>
                   </div>
                 )}

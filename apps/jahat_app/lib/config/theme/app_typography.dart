@@ -1,10 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:jahat/config/theme/app_colors.dart';
 
+/// Cross-platform emoji font fallbacks so CanvasKit on Web does not render missing-glyph boxes.
+const List<String> jahatEmojiFontFallback = [
+  'Segoe UI Emoji',
+  'Noto Color Emoji',
+  'Apple Color Emoji',
+  'sans-serif',
+];
+
 /// Design system typography tokens with Persian IRANSans / IRANYekan font pairings.
 class AppTypography {
   static const TextStyle headlineLarge = TextStyle(
     fontFamily: 'IRANYekan',
+    fontFamilyFallback: jahatEmojiFontFallback,
     fontSize: 28,
     fontWeight: FontWeight.bold,
     color: JahatColors.foreground,
@@ -12,6 +21,7 @@ class AppTypography {
 
   static const TextStyle headlineMedium = TextStyle(
     fontFamily: 'IRANYekan',
+    fontFamilyFallback: jahatEmojiFontFallback,
     fontSize: 24,
     fontWeight: FontWeight.w600,
     color: JahatColors.foreground,
@@ -20,6 +30,7 @@ class AppTypography {
 
   static const TextStyle titleLarge = TextStyle(
     fontFamily: 'IRANYekan',
+    fontFamilyFallback: jahatEmojiFontFallback,
     fontSize: 20,
     fontWeight: FontWeight.w600,
     color: JahatColors.foreground,
@@ -27,6 +38,7 @@ class AppTypography {
 
   static const TextStyle titleMedium = TextStyle(
     fontFamily: 'IRANSans',
+    fontFamilyFallback: jahatEmojiFontFallback,
     fontSize: 16,
     fontWeight: FontWeight.w600,
     color: JahatColors.foreground,
@@ -34,6 +46,7 @@ class AppTypography {
 
   static const TextStyle h3 = TextStyle(
     fontFamily: 'IRANYekan',
+    fontFamilyFallback: jahatEmojiFontFallback,
     fontSize: 16,
     fontWeight: FontWeight.bold,
     color: JahatColors.foreground,
@@ -41,6 +54,7 @@ class AppTypography {
 
   static const TextStyle bodyLarge = TextStyle(
     fontFamily: 'IRANSans',
+    fontFamilyFallback: jahatEmojiFontFallback,
     fontSize: 15,
     fontWeight: FontWeight.w400,
     color: JahatColors.foreground,
@@ -49,6 +63,7 @@ class AppTypography {
 
   static const TextStyle bodyMedium = TextStyle(
     fontFamily: 'IRANSans',
+    fontFamilyFallback: jahatEmojiFontFallback,
     fontSize: 13.5,
     fontWeight: FontWeight.w400,
     color: JahatColors.mutedForeground,
@@ -57,6 +72,7 @@ class AppTypography {
 
   static const TextStyle bodySmall = TextStyle(
     fontFamily: 'IRANSans',
+    fontFamilyFallback: jahatEmojiFontFallback,
     fontSize: 12,
     fontWeight: FontWeight.w400,
     color: JahatColors.mutedForeground,
@@ -64,6 +80,7 @@ class AppTypography {
 
   static const TextStyle labelLarge = TextStyle(
     fontFamily: 'IRANSans',
+    fontFamilyFallback: jahatEmojiFontFallback,
     fontSize: 13,
     fontWeight: FontWeight.w600,
     color: JahatColors.foreground,
@@ -71,6 +88,7 @@ class AppTypography {
 
   static const TextStyle labelMedium = TextStyle(
     fontFamily: 'IRANSans',
+    fontFamilyFallback: jahatEmojiFontFallback,
     fontSize: 12,
     fontWeight: FontWeight.w500,
     color: JahatColors.foreground,
@@ -78,6 +96,7 @@ class AppTypography {
 
   static const TextStyle labelSmall = TextStyle(
     fontFamily: 'IRANSans',
+    fontFamilyFallback: jahatEmojiFontFallback,
     fontSize: 11,
     fontWeight: FontWeight.w500,
     color: JahatColors.mutedForeground,

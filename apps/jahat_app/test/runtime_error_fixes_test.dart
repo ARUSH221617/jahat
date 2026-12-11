@@ -3,7 +3,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:jahat/models/chat/chat_room_model.dart';
 import 'package:jahat/models/exam.dart';
+import 'package:jahat/models/exam_api_model.dart';
+import 'package:jahat/models/exam_details.dart';
+import 'package:jahat/models/exam_submission.dart';
 import 'package:jahat/models/notification.dart';
+import 'package:jahat/models/quiz_api_model.dart';
 import 'package:jahat/models/user.dart';
 import 'package:jahat/models/user_activity.dart';
 import 'package:jahat/models/user_grade.dart';
@@ -314,6 +318,119 @@ void main() {
       expect(DatabaseService().roadmapDao, isNotNull);
       expect(DatabaseService().remedialDao, isNotNull);
       expect(DatabaseService().examDao, isNotNull);
+    });
+  });
+
+  group('QA Remediation - Exam CUID Models & Single-Fetch /exams', () {
+    test('ExamApiModel, QuizApiModel, ExamDetails, and ExamSession parse Prisma cuid strings', () {
+      final exam = ExamApiModel.fromJson({
+        'id': 'cmexam123cuid',
+        'courseId': 'cmcourse456cuid',
+        'title': 'آزمون فصل اول',
+        'durationMin': 25,
+        'createdAt': '2026-12-01T10:00:00.000Z',
+      });
+      expect(exam.id, equals('cmexam123cuid'));
+      expect(exam.courseId, equals('cmcourse456cuid'));
+      expect(exam.durationMinutes, equals(25));
+
+      final quiz = QuizApiModel.fromJson({
+        'id': 'cmquiz789cuid',
+        'courseId': 'cmcourse456cuid',
+        'lessonId': 'cmlesson111cuid',
+        'question': 'حاصل ۲+۲ چیست؟',
+        'createdAt': '2026-12-01T10:00:00.000Z',
+      });
+      expect(quiz.id, equals('cmquiz789cuid'));
+      expect(quiz.courseId, equals('cmcourse456cuid'));
+      expect(quiz.title, equals('حاصل ۲+۲ چیست؟'));
+
+      final details = ExamDetails.fromJson({
+        'exam': {
+          'id': 'cmexam123cuid',
+          'title': 'آزمون فصل اول',
+          'durationMin': 25,
+          'questions': [
+            {
+              'id': 'cmq1cuid',
+              'questionText': 'سوال ۱',
+              'type': 'MULTIPLE_CHOICE',
+              'options': [
+                {'id': 'o1', 'text': 'گزینه ۱'},
+                {'id': 'o2', 'text': 'گزینه ۲'},
+              ],
+            },
+          ],
+        },
+      });
+      expect(details.id, equals('cmexam123cuid'));
+      expect(details.questions.single.id, equals('cmq1cuid'));
+      expect(details.questions.single.options, equals(['گزینه ۱', 'گزینه ۲']));
+
+      final session = ExamSession.fromJson({
+        'submissionId': 'cmsub001',
+        'examId': 'cmexam123cuid',
+        'startedAt': '2026-12-01T10:00:00.000Z',
+        'durationMin': 25,
+      });
+      expect(session.examSessionId, equals('cmsub001'));
+      expect(session.endTime.difference(session.startTime).inMinutes, equals(25));
+    });
+
+    test('ApiService.refreshExamsAndQuizzes fetches /exams once and splits exams & quizzes', () async {
+      int examsRequests = 0;
+      final dio = Dio(BaseOptions(baseUrl: ApiService.baseUrl));
+      dio.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (options, handler) {
+            if (options.path == '/exams') {
+              examsRequests++;
+            }
+            handler.resolve(
+              Response(
+                requestOptions: options,
+                statusCode: 200,
+                data: {
+                  'exams': [
+                    {
+                      'id': 'cmexam1',
+                      'courseId': 'cmcourse1',
+                      'title': 'آزمون اول',
+                      'durationMin': 30,
+                      'createdAt': '2026-12-01T10:00:00.000Z',
+                    },
+                  ],
+                  'quizzes': [
+                    {
+                      'id': 'cmquiz1',
+                      'courseId': 'cmcourse1',
+                      'lessonId': 'cmlesson1',
+                      'title': 'کوییز ۱',
+                      'createdAt': '2026-12-01T10:00:00.000Z',
+                    },
+                  ],
+                },
+              ),
+            );
+          },
+        ),
+      );
+
+      final container = ProviderContainer(
+        overrides: [
+          apiServiceProvider.overrideWith(
+            (ref) => ApiService(ref: ref, dio: dio),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final api = container.read(apiServiceProvider);
+      final res = await api.refreshExamsAndQuizzes();
+      expect(examsRequests, equals(1));
+      expect((res['exams'] as List).length, equals(1));
+      expect((res['quizzes'] as List).length, equals(1));
+      expect((res['quizzes'] as List).first['id'], equals('cmquiz1'));
     });
   });
 }

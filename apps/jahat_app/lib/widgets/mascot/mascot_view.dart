@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:jahat/config/theme/app_colors.dart';
 import 'package:jahat/config/theme/app_motion.dart';
+import 'package:jahat/config/theme/app_typography.dart';
 import 'package:jahat/services/mascot/mascot_priority.dart';
 import 'package:jahat/widgets/hodhod/hodhod.dart';
 import 'package:rive/rive.dart' as rive;
@@ -101,7 +102,7 @@ class _MascotViewState extends State<MascotView>
   static rive.FileLoader _getFileLoader(String asset) {
     return _fileLoaderCache.putIfAbsent(
       asset,
-      () => rive.FileLoader.fromAsset(asset, riveFactory: rive.Factory.rive),
+      () => rive.FileLoader.fromAsset(asset, riveFactory: rive.Factory.flutter),
     );
   }
 
@@ -188,6 +189,7 @@ class _MascotViewState extends State<MascotView>
                     return rive.RiveWidget(
                       controller: state.controller,
                       fit: rive.Fit.contain,
+                      hitTestBehavior: rive.RiveHitTestBehavior.none,
                     );
                   }
                   return const SizedBox.shrink();
@@ -231,7 +233,10 @@ class _MascotViewState extends State<MascotView>
       right: 0,
       child: Text(
         glyph,
-        style: TextStyle(fontSize: (widget.size * 0.3).clamp(12.0, 26.0)),
+        style: TextStyle(
+          fontSize: (widget.size * 0.3).clamp(12.0, 26.0),
+          fontFamilyFallback: jahatEmojiFontFallback,
+        ),
       ),
     );
   }

@@ -260,7 +260,7 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage>
             ],
           ),
         ),
-        if (unreadCount > 0)
+        if (unreadCount > 0) ...[
           TextButton(
             onPressed: () {
               ref.read(notificationProvider.notifier).markAllAsRead();
@@ -273,33 +273,28 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage>
               ),
             ),
           ),
-        const SizedBox(width: 8),
-        Container(
-          padding: EdgeInsets.symmetric(
-            horizontal: isMobile ? 8 : 12,
-            vertical: isMobile ? 4 : 6,
+          const SizedBox(width: 8),
+          Container(
+            padding: EdgeInsets.symmetric(
+              horizontal: isMobile ? 8 : 12,
+              vertical: isMobile ? 4 : 6,
+            ),
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.primaryContainer,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Text(
+              '$unreadCount',
+              style: isMobile
+                  ? Theme.of(context).textTheme.bodySmall!.copyWith(
+                      color: Theme.of(context).colorScheme.primary,
+                    )
+                  : Theme.of(context).textTheme.bodyMedium!.copyWith(
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+            ),
           ),
-          decoration: BoxDecoration(
-            color: unreadCount > 0
-                ? Theme.of(context).colorScheme.primaryContainer
-                : Theme.of(context).colorScheme.surfaceContainer,
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: Text(
-            '$unreadCount',
-            style: isMobile
-                ? Theme.of(context).textTheme.bodySmall!.copyWith(
-                    color: unreadCount > 0
-                        ? Theme.of(context).colorScheme.primary
-                        : Theme.of(context).colorScheme.onSurfaceVariant,
-                  )
-                : Theme.of(context).textTheme.bodyMedium!.copyWith(
-                    color: unreadCount > 0
-                        ? Theme.of(context).colorScheme.primary
-                        : Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-          ),
-        ),
+        ],
       ],
     );
   }

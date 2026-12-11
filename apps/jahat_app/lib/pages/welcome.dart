@@ -23,40 +23,23 @@ class WelcomePage extends StatefulWidget {
 
 class _WelcomePageState extends State<WelcomePage> {
   late final HodhodController _hodhodController;
-  String _speechText = HodhodPose.wave.defaultSpeech;
 
   @override
   void initState() {
     super.initState();
-    _speechText = HodhodPose.wave.defaultSpeech;
     _hodhodController = HodhodController(
       initialPose: HodhodPose.wave,
-      initialSpeech: _speechText,
-    )..addListener(_onHodhodControllerChange);
-  }
-
-  void _onHodhodControllerChange() {
-    if (!mounted) return;
-    final currentText = _hodhodController.speechText;
-    if (currentText != null && currentText != _speechText) {
-      setState(() {
-        _speechText = currentText;
-      });
-    }
+      initialSpeech: HodhodPose.wave.defaultSpeech,
+    );
   }
 
   @override
   void dispose() {
-    _hodhodController.removeListener(_onHodhodControllerChange);
     _hodhodController.dispose();
     super.dispose();
   }
 
-  Future<void> _handleRegisterTap() async {
-    _hodhodController.react(
-      speech: 'ایول! ✨ بریم برای ساختن حساب کاربری جدیدت!',
-    );
-
+  Future<void> _launchExternalRegister() async {
     final String siteUrl = Env.get('MAIN_SITE_URL');
     if (siteUrl.isNotEmpty) {
       final url = Uri.tryParse('$siteUrl/register');
@@ -68,8 +51,120 @@ class _WelcomePageState extends State<WelcomePage> {
       }
     }
     if (mounted) {
-      context.go('/login');
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'ثبت‌نام وب در دسترس نبود؛ می‌توانید با شماره موبایل همین‌جا ثبت‌نام کنید.',
+            style: TextStyle(fontFamily: 'IRANSans'),
+          ),
+        ),
+      );
     }
+  }
+
+  Future<void> _handleRegisterTap() async {
+    _hodhodController.react(
+      speech: 'ایول! ✨ بریم برای ساختن حساب کاربری جدیدت!',
+    );
+
+    if (!mounted) return;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (ctx) {
+        return Directionality(
+          textDirection: TextDirection.rtl,
+          child: Container(
+            margin: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(24),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.14),
+                  blurRadius: 24,
+                  offset: const Offset(0, 8),
+                ),
+              ],
+            ),
+            child: SafeArea(
+              top: false,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: Colors.black12,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  const Icon(
+                    Icons.person_add_alt_1_rounded,
+                    size: 40,
+                    color: Color(0xFF4788F2),
+                  ),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'ساخت حساب کاربری جدید',
+                    style: TextStyle(
+                      fontFamily: 'IRANYekan',
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF0F172A),
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'برای ثبت‌نام سریع نیازی به رمز عبور نیست؛ کافی است شماره موبایل خود را وارد کنید و کد تأیید پیامکی بگیرید.',
+                    style: TextStyle(
+                      fontFamily: 'IRANSans',
+                      fontSize: 13.5,
+                      color: Color(0xFF475569),
+                      height: 1.6,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 20),
+                  Duo3DActionButton.primary(
+                    label: 'ثبت‌نام سریع با شماره موبایل',
+                    icon: Icons.phone_android_rounded,
+                    onTap: () {
+                      Navigator.of(ctx).pop();
+                      if (mounted) {
+                        context.go('/login');
+                      }
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                  TextButton.icon(
+                    onPressed: () {
+                      Navigator.of(ctx).pop();
+                      unawaited(_launchExternalRegister());
+                    },
+                    icon: const Icon(Icons.open_in_new_rounded, size: 18),
+                    label: const Text(
+                      'ثبت‌نام در وب‌سایت',
+                      style: TextStyle(
+                        fontFamily: 'IRANSans',
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
   }
 
   @override
@@ -96,7 +191,6 @@ class _WelcomePageState extends State<WelcomePage> {
                       controller: _hodhodController,
                       size: 280,
                       showSpeechBubble: true,
-                      speechText: _speechText,
                       enableEyeTracking: true,
                       enableTapToTickle: true,
                       tooltip: 'هدهد را لمس کنید',

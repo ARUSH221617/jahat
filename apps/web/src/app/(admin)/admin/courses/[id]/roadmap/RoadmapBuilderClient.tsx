@@ -14,6 +14,7 @@ import { RoadmapAutoGenerateModal } from "@/components/admin/roadmap/RoadmapAuto
 import { RoadmapValidationBadge } from "@/components/admin/roadmap/RoadmapValidationBadge";
 import { Button } from "@/components/ui/admin/button";
 import { Badge } from "@/components/ui/admin/badge";
+import { Input } from "@/components/ui/admin/input";
 import { Switch } from "@/components/ui/admin/switch";
 import {
   ArrowRight,
@@ -94,6 +95,10 @@ export function RoadmapBuilderClient({
   const [roadmapTitle, setRoadmapTitle] = useState(
     initialRoadmap?.title || `نقشه راه ${initialCourse.title}`
   );
+  const [roadmapDescription, setRoadmapDescription] = useState(
+    initialRoadmap?.description || ""
+  );
+  const [history, setHistory] = useState<RoadmapNodeData[][]>([]);
   const [isPublished, setIsPublished] = useState(
     initialRoadmap?.isPublished ?? false
   );
@@ -155,9 +160,25 @@ export function RoadmapBuilderClient({
     }));
   }, [nodes, graphValidation]);
 
+  const pushHistory = useCallback((snapshot: RoadmapNodeData[]) => {
+    setHistory((prev) => [...prev, snapshot].slice(-30));
+  }, []);
+
+  const handleUndo = useCallback(() => {
+    setHistory((prev) => {
+      if (prev.length === 0) return prev;
+      const previousState = prev[prev.length - 1];
+      setNodes(previousState);
+      setHasUnsavedChanges(true);
+      toast.info("آخرین تغییر بازگردانی شد.");
+      return prev.slice(0, -1);
+    });
+  }, []);
+
   // Add Node from Palette
   const handleAddNode = useCallback(
     (type: RoadmapNodeType) => {
+      pushHistory(nodes);
       const conf = NODE_CONFIGS[type];
       const newId = `temp-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`;
       const order = nodes.length;
@@ -190,31 +211,34 @@ export function RoadmapBuilderClient({
       setHasUnsavedChanges(true);
       toast.success(`${conf.label} به نقشه راه افزوده شد.`);
     },
-    [nodes]
+    [nodes, pushHistory]
   );
 
   // Update node coordinates (dragging)
   const handleUpdateCoordinates = useCallback((id: string, x: number, y: number) => {
-    setNodes((prev) =>
-      prev.map((n) => (n.id === id ? { ...n, positionX: x, positionY: y } : n))
-    );
+    setNodes((prev) => {
+      pushHistory(prev);
+      return prev.map((n) => (n.id === id ? { ...n, positionX: x, positionY: y } : n));
+    });
     setHasUnsavedChanges(true);
-  }, []);
+  }, [pushHistory]);
 
   // Connect two nodes (target depends on source)
   const handleConnectNodes = useCallback((sourceId: string, targetId: string) => {
     if (sourceId === targetId) return;
 
-    setNodes((prev) =>
-      prev.map((n) => (n.id === targetId ? { ...n, requiredNodeId: sourceId } : n))
-    );
+    setNodes((prev) => {
+      pushHistory(prev);
+      return prev.map((n) => (n.id === targetId ? { ...n, requiredNodeId: sourceId } : n));
+    });
     setHasUnsavedChanges(true);
     toast.success("پیش‌نیاز با موفقیت متصل شد.");
-  }, []);
+  }, [pushHistory]);
 
   // Delete node
   const handleDeleteNode = useCallback((nodeToDelete: RoadmapNodeData) => {
     setNodes((prev) => {
+      pushHistory(prev);
       const parentId = nodeToDelete.requiredNodeId;
       // Connect children to the deleted node's parent
       const updated = prev
@@ -233,7 +257,7 @@ export function RoadmapBuilderClient({
     }
     setHasUnsavedChanges(true);
     toast.info("گره از نقشه راه حذف شد.");
-  }, [selectedNodeId]);
+  }, [selectedNodeId, pushHistory]);
 
   // Inspect node
   const handleInspectNode = useCallback((node: RoadmapNodeData) => {
@@ -319,6 +343,7 @@ export function RoadmapBuilderClient({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           title: roadmapTitle,
+          description: roadmapDescription,
           canvasConfig,
           nodes,
         }),
@@ -405,6 +430,24 @@ export function RoadmapBuilderClient({
               </Badge>
             </div>
             <div className="flex items-center gap-2 mt-0.5">
+              <Input
+                value={roadmapTitle}
+                onChange={(e) => {
+                  setRoadmapTitle(e.target.value);
+                  setHasUnsavedChanges(true);
+                }}
+                placeholder="عنوان نقشه راه..."
+                className="h-7 w-40 md:w-48 text-xs"
+              />
+              <Input
+                value={roadmapDescription}
+                onChange={(e) => {
+                  setRoadmapDescription(e.target.value);
+                  setHasUnsavedChanges(true);
+                }}
+                placeholder="توضیحات نقشه راه..."
+                className="h-7 w-44 md:w-56 text-xs hidden lg:inline-flex"
+              />
               <RoadmapValidationBadge
                 cyclicCount={graphValidation.cyclicNodeIds.size}
                 orphanCount={graphValidation.orphanNodeIds.size}
@@ -415,8 +458,19 @@ export function RoadmapBuilderClient({
           </div>
         </div>
 
-        {/* Action Controls: Curriculum, Publish, Auto-Generate, Save */}
+        {/* Action Controls: Undo, Curriculum, Publish, Save */}
         <div className="flex items-center gap-3">
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            onClick={handleUndo}
+            disabled={history.length === 0 || isSaving}
+            title="بازگردانی آخرین تغییر"
+            className="h-8 w-8"
+          >
+            <Undo2 className="w-3.5 h-3.5" />
+          </Button>
           {/* Link to Curriculum Studio */}
           <Link
             href={`/admin/courses/${courseId}/curriculum`}

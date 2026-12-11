@@ -2,7 +2,7 @@ import { db } from "@/lib/db";
 import { getSetting } from "@/lib/settings";
 import { swrCache } from "@/lib/cache";
 import { format } from "date-fns-jalali";
-import { calcReadTime } from "@/lib/utils";
+import { calcReadTime, resolveImageSrc } from "@/lib/utils";
 import {
   LandingView,
   LandingCourse,
@@ -50,6 +50,32 @@ export const metadata: Metadata = {
       "یادگیری در جهت یعنی فهمیدن، نه حفظ کردن. آموزش مفهومی ریاضی هفتم، هشتم، نهم و مهارت‌های مطالعه.",
   },
 };
+
+const GRADE_LABELS: Record<string, string> = {
+  "grade-7": "پایه هفتم",
+  "grade 7": "پایه هفتم",
+  "grade-8": "پایه هشتم",
+  "grade 8": "پایه هشتم",
+  "grade-9": "پایه نهم",
+  "grade 9": "پایه نهم",
+  "grade-10": "پایه دهم",
+  "grade 10": "پایه دهم",
+  "grade-11": "پایه یازدهم",
+  "grade 11": "پایه یازدهم",
+  "grade-12": "پایه دوازدهم",
+  "grade 12": "پایه دوازدهم",
+};
+
+function localizeGradeName(name: string, slug?: string | null): string {
+  const bySlug = slug ? GRADE_LABELS[slug.trim().toLowerCase()] : undefined;
+  if (bySlug) return bySlug;
+  const byName = GRADE_LABELS[name.trim().toLowerCase()];
+  if (byName) return byName;
+  return name.replace(/\bGrade\s+(\d+)\b/gi, (_, num) => {
+    const n = Number(num);
+    return `پایه ${Number.isNaN(n) ? num : n.toLocaleString("fa-IR")}`;
+  });
+}
 
 async function fetchLandingData() {
   const [
@@ -224,7 +250,7 @@ export default async function HomePage() {
       discountPercent: calculatedDiscountPercent,
       duration: course?.duration || "",
       badge: calculatedDiscountPercent ? `٪${calculatedDiscountPercent.toLocaleString("fa-IR")} تخفیف` : undefined,
-      thumbnail: product.thumbnail || "",
+      thumbnail: resolveImageSrc(product.thumbnail, "/images/math_course_card.jpg"),
     };
   });
 
@@ -290,7 +316,7 @@ export default async function HomePage() {
   const grades: LandingGrade[] = rawGrades.map((g) => ({
     id: g.id,
     slug: g.slug,
-    name: g.name,
+    name: localizeGradeName(g.name, g.slug),
     courseCount: g._count?.courses || 0,
   }));
 

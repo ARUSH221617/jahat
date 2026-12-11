@@ -158,6 +158,8 @@ void main() {
         // Info card assertions
         expect(find.text('علی محمدی'), findsWidgets);
         expect(find.text('پایه دهم ریاضی'), findsOneWidget);
+        expect(find.text('۰۹۱۲***۶۵۴۳'), findsOneWidget);
+        expect(find.text('09129876543'), findsNothing);
         expect(find.byIcon(Icons.edit), findsOneWidget);
 
         // Verify Level, XP, and Streak badges under the info card

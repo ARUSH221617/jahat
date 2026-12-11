@@ -32,20 +32,21 @@ class ExamService {
             ),
           );
 
-  Future<ExamDetails> getExamDetails(int examId) async {
+  Future<ExamDetails> getExamDetails(String examId) async {
     final response = await _apiService.getData('/exams/$examId');
     return ExamDetails.fromJson(response);
   }
 
-  Future<ExamSession> startExamSession(int examId) async {
+  Future<ExamSession> startExamSession(String examId) async {
     final response = await _post('/exams/$examId/start');
     return ExamSession.fromJson(response);
   }
 
   Future<ExamSubmission> submitExamAnswers(
-    String sessionId,
+    String examIdOrSessionId,
     List<ExamAnswerSubmission> answers, {
     String? submissionToken,
+    String? examId,
   }) async {
     final headers = <String, dynamic>{};
     if (submissionToken != null && submissionToken.isNotEmpty) {
@@ -53,10 +54,16 @@ class ExamService {
       headers['X-Submission-Token'] = submissionToken;
     }
 
+    final targetExamId = (examId != null && examId.isNotEmpty)
+        ? examId
+        : examIdOrSessionId;
+
     final response = await _post(
-      '/exams/sessions/$sessionId/submit',
+      '/exams/$targetExamId/submit',
       data: {
-        'examSessionId': sessionId,
+        if (examId != null && examId.isNotEmpty && examIdOrSessionId != examId)
+          'submissionId': examIdOrSessionId,
+        'examSessionId': examIdOrSessionId,
         'answers': answers.map((item) => item.toJson()).toList(),
         if (submissionToken != null && submissionToken.isNotEmpty)
           'submissionToken': submissionToken,
@@ -68,7 +75,7 @@ class ExamService {
 
   Future<ExamResult> getExamResult(String submissionId) async {
     final response = await _apiService.getData(
-      '/exams/submissions/$submissionId/result',
+      '/exams/submissions/$submissionId',
     );
     return ExamResult.fromJson(response);
   }

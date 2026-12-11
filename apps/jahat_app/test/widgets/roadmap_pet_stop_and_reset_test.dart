@@ -117,8 +117,15 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 100));
 
-        // Start voice chat by tapping Mascot
+        // Open conversation sheet by tapping Mascot, then start voice recording via mic button
         await tester.tap(find.byType(MascotDock));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
+
+        expect(find.byKey(const Key('pet_agent_text_input')), findsOneWidget);
+        expect(find.byTooltip('گفتگوی صوتی'), findsOneWidget);
+
+        await tester.tap(find.byTooltip('گفتگوی صوتی'));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 200));
 

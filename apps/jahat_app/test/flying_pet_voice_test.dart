@@ -195,8 +195,17 @@ void main() {
         expect(find.byType(MascotDock), findsOneWidget);
         expect(find.byType(VoiceRecorderWidget), findsNothing);
 
-        // Tap mascot dock to open voice recorder bar inside lesson
+        // Tap mascot dock to open interactive conversation sheet (no immediate mic recording)
         await tester.tap(find.byType(MascotDock));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
+
+        expect(find.byKey(const Key('pet_agent_text_input')), findsOneWidget);
+        expect(find.byTooltip('گفتگوی صوتی'), findsOneWidget);
+        expect(find.byType(VoiceRecorderWidget), findsNothing);
+
+        // Tap explicit mic button inside the sheet to start voice recording
+        await tester.tap(find.byTooltip('گفتگوی صوتی'));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 200));
 

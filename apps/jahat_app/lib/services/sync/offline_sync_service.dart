@@ -258,14 +258,13 @@ class OfflineSyncService {
           'examSubmissions': serializedExams,
           'nodeProgress': nodeProgressList.map((p) => p.toJson()).toList(),
         };
-        await activeSyncApi.syncBatch(payload);
+        await _syncBatchWithBackoff(activeSyncApi, payload);
         for (final sub in pendingExams) {
           await _dbService.examDao.markSubmissionSynced(sub.id);
           syncedBatchExams++;
         }
         if (nodeProgressList.isNotEmpty) {
-          final syncedNodeIds = nodeProgressList.map((p) => p.nodeId).toList();
-          await _dbService.roadmapDao.markNodeProgressSynced(syncedNodeIds);
+          await _dbService.roadmapDao.markNodeProgressSynced(nodeProgressList);
         }
       }
     } catch (e) {
@@ -274,6 +273,28 @@ class OfflineSyncService {
 
     final report = await syncAllPendingData();
     return report.copyWith(syncedExams: report.syncedExams + syncedBatchExams);
+  }
+
+  /// Retries batch sync with exponential backoff so transient offline/network
+  /// blips do not drop unsynced node progress (`T048`).
+  Future<void> _syncBatchWithBackoff(
+    SyncApi api,
+    Map<String, dynamic> payload, {
+    int maxAttempts = 3,
+  }) async {
+    Object? lastError;
+    for (int attempt = 0; attempt < maxAttempts; attempt++) {
+      try {
+        await api.syncBatch(payload);
+        return;
+      } catch (e) {
+        lastError = e;
+        if (attempt + 1 < maxAttempts) {
+          await Future.delayed(Duration(milliseconds: 500 * (1 << attempt)));
+        }
+      }
+    }
+    if (lastError != null) throw lastError;
   }
 
   /// Refreshes and caches roadmap and node progress.

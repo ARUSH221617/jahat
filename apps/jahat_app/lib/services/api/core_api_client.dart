@@ -145,6 +145,7 @@ class CoreApiClient {
     bool useCache = false,
     Duration cacheDuration = const Duration(hours: 1),
     bool isAiService = false,
+    CancelToken? cancelToken,
   }) async {
     final dio = isAiService ? aiDio : coreDio;
     final userId = await cacheService.resolveUserId();
@@ -166,7 +167,11 @@ class CoreApiClient {
     }
 
     try {
-      final response = await dio.get(path, queryParameters: queryParameters);
+      final response = await dio.get(
+        path,
+        queryParameters: queryParameters,
+        cancelToken: cancelToken,
+      );
       final data = response.data;
 
       if (useCache && data != null) {
@@ -187,6 +192,7 @@ class CoreApiClient {
 
       return _normalizeJson(data);
     } on DioException catch (e) {
+      if (e.type == DioExceptionType.cancel) rethrow;
       throw ApiException.fromDioError(e);
     } catch (e) {
       if (e is ApiException) rethrow;

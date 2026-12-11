@@ -38,7 +38,7 @@ import {
 import { AboutContactForm } from "@/components/about/AboutContactForm";
 
 export const metadata: Metadata = {
-  title: "درباره ما | مؤسسه آموزشی جهت - یادگیری عمیق، سریع و انیمیشنی",
+  title: "درباره ما - یادگیری عمیق، سریع و انیمیشنی",
   description:
     "آشنایی با داستان مؤسسه آموزشی جهت، فلسفه النجاح فی الصدق، آموزش مفهومی و انیمیشنی ریاضی، پشتیبانی فعال و ضمانت بازگشت وجه.",
   keywords: [
@@ -339,6 +339,7 @@ export default function AboutPage() {
                   src="/images/about_hero.jpg"
                   fill
                   priority
+                  unoptimized
                   sizes="(max-width: 768px) 100vw, 450px"
                   alt="دانش‌آموز در حال یادگیری مفهومی در مؤسسه جهت"
                   className="object-cover rounded-2xl"
@@ -854,6 +855,39 @@ export default function AboutPage() {
                   پشتیبانی پیگیرانه در کنار شما هستیم.
                 </p>
               </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Terms of Use & Privacy Policy */}
+      <section className="py-16 bg-slate-50 border-t border-slate-100">
+        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-6xl mx-auto">
+            <div
+              id="terms"
+              className="rounded-3xl border border-slate-200/80 bg-white p-6 sm:p-7 space-y-3 scroll-mt-24 shadow-xs"
+            >
+              <div className="flex items-center gap-2 text-[#004e75]">
+                <ShieldCheck className="w-5 h-5 text-primary shrink-0" />
+                <h2 className="text-lg font-extrabold">شرایط استفاده از سامانه جهت</h2>
+              </div>
+              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                کلیه محتوای آموزشی، ویدیوهای انیمیشنی، جزوات و آزمون‌های ارائه شده در پلتفرم جهت متعلق به مؤسسه آموزشی جهت است و دسترسی هر حساب کاربری صرفاً برای استفاده شخصی دانش‌آموز مجاز می‌باشد.
+              </p>
+            </div>
+
+            <div
+              id="privacy"
+              className="rounded-3xl border border-slate-200/80 bg-white p-6 sm:p-7 space-y-3 scroll-mt-24 shadow-xs"
+            >
+              <div className="flex items-center gap-2 text-[#004e75]">
+                <ShieldAlert className="w-5 h-5 text-primary shrink-0" />
+                <h2 className="text-lg font-extrabold">حریم خصوصی کاربران</h2>
+              </div>
+              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                اطلاعات تماس، شماره موبایل و سوابق یادگیری دانش‌آموزان نزد مؤسسه آموزشی جهت محرمانه تلقی شده و تنها برای ارائه خدمات آموزشی، احراز هویت پیامکی و پشتیبانی تحصیلی استفاده می‌شود.
+              </p>
             </div>
           </div>
         </div>

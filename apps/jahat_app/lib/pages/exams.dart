@@ -143,7 +143,7 @@ class _ExamsPageState extends ConsumerState<ExamsPage> {
     }
 
     return ListView.builder(
-      padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+      padding: const EdgeInsets.fromLTRB(16.0, 8.0, 16.0, 96.0),
       itemCount: exams.length,
       itemBuilder: (context, index) {
         final exam = exams[index];

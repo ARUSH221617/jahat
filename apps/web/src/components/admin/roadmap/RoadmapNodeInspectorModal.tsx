@@ -66,6 +66,20 @@ export function RoadmapNodeInspectorModal({
     c.lessons.map((l) => ({ ...l, chapterTitle: c.title }))
   );
 
+  const updateConfig = (patch: Record<string, unknown>) => {
+    setFormData((prev) =>
+      prev
+        ? {
+            ...prev,
+            config: {
+              ...((prev.config as Record<string, unknown>) || {}),
+              ...patch,
+            },
+          }
+        : prev
+    );
+  };
+
   // Available candidate prerequisite nodes (exclude current node to prevent immediate self-loop)
   const candidatePrereqs = allNodes.filter((n) => n.id !== formData.id);
 
@@ -308,6 +322,64 @@ export function RoadmapNodeInspectorModal({
               />
             </div>
           </div>
+
+          {/* Node-Type Config Extras (T044) */}
+          {formData.type === "CONSULTATION" && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-3 bg-muted/30 rounded-xl border border-border/50">
+              <div className="space-y-1.5">
+                <Label htmlFor="durationMinutes" className="text-xs font-semibold">
+                  مدت جلسه مشاوره (دقیقه)
+                </Label>
+                <Input
+                  id="durationMinutes"
+                  type="number"
+                  min={5}
+                  value={Number((formData.config as Record<string, unknown> | null)?.durationMinutes ?? 30)}
+                  onChange={(e) =>
+                    updateConfig({ durationMinutes: Number(e.target.value) || 30 })
+                  }
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="bookingUrl" className="text-xs font-semibold">
+                  لینک رزرو جلسه
+                </Label>
+                <Input
+                  id="bookingUrl"
+                  type="text"
+                  dir="ltr"
+                  placeholder="https://..."
+                  value={String((formData.config as Record<string, unknown> | null)?.bookingUrl ?? "")}
+                  onChange={(e) => updateConfig({ bookingUrl: e.target.value })}
+                />
+              </div>
+            </div>
+          )}
+
+          {formData.type === "TASK" && (
+            <div className="space-y-1.5 p-3 bg-muted/30 rounded-xl border border-border/50">
+              <Label htmlFor="checklist" className="text-xs font-semibold">
+                چک‌لیست تمرین (هر مورد در یک خط)
+              </Label>
+              <Textarea
+                id="checklist"
+                rows={3}
+                value={
+                  Array.isArray((formData.config as Record<string, unknown> | null)?.checklist)
+                    ? ((formData.config as Record<string, unknown>).checklist as string[]).join("\n")
+                    : ""
+                }
+                onChange={(e) => {
+                  const lines = e.target.value
+                    .split("\n")
+                    .map((line) => line.trim())
+                    .filter((line) => line.length > 0);
+                  updateConfig({ checklist: lines });
+                }}
+                placeholder={"مورد اول\nمورد دوم"}
+              />
+            </div>
+          )}
 
           {/* Required Switch */}
           <div className="flex items-center justify-between p-2 rounded-lg border">

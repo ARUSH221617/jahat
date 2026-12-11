@@ -24,7 +24,7 @@ import {
   Play,
 } from "lucide-react";
 import { VideoPlayer } from "@/components/ui/video-player";
-import { resolveImageSrc } from "@/lib/utils";
+import { isValidImageSrc, resolveImageSrc } from "@/lib/utils";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 
@@ -172,6 +172,32 @@ const whyChooseUs = [
   },
 ];
 
+const LANDING_GRADE_LABELS: Record<string, string> = {
+  "grade-7": "پایه هفتم",
+  "grade 7": "پایه هفتم",
+  "grade-8": "پایه هشتم",
+  "grade 8": "پایه هشتم",
+  "grade-9": "پایه نهم",
+  "grade 9": "پایه نهم",
+  "grade-10": "پایه دهم",
+  "grade 10": "پایه دهم",
+  "grade-11": "پایه یازدهم",
+  "grade 11": "پایه یازدهم",
+  "grade-12": "پایه دوازدهم",
+  "grade 12": "پایه دوازدهم",
+};
+
+function localizeGradeLabel(name: string, slug?: string | null): string {
+  const bySlug = slug ? LANDING_GRADE_LABELS[slug.trim().toLowerCase()] : undefined;
+  if (bySlug) return bySlug;
+  const byName = LANDING_GRADE_LABELS[name.trim().toLowerCase()];
+  if (byName) return byName;
+  return name.replace(/\bGrade\s+(\d+)\b/gi, (_, num) => {
+    const n = Number(num);
+    return `پایه ${Number.isNaN(n) ? num : n.toLocaleString("fa-IR")}`;
+  });
+}
+
 function CourseCard({ course }: { course: LandingCourse }) {
   const cardRef = useRef<HTMLDivElement>(null);
   const badgeRef = useRef<HTMLDivElement>(null);
@@ -237,6 +263,10 @@ function CourseCard({ course }: { course: LandingCourse }) {
        Z`;
 
   const clipPathId = `clip-path-${course.id}`;
+  const courseThumbnail = resolveImageSrc(
+    course.thumbnail,
+    "/images/math_course_card.jpg",
+  );
 
   return (
     <div ref={cardRef} className="relative group flex flex-col h-full">
@@ -255,9 +285,10 @@ function CourseCard({ course }: { course: LandingCourse }) {
       >
         <div className="relative aspect-video w-full overflow-hidden bg-slate-100">
           <Image
-            src={resolveImageSrc(course.thumbnail)}
-            alt={course.title}
+            src={courseThumbnail}
+            alt={course.title || "دوره آموزشی"}
             fill
+            unoptimized={courseThumbnail.startsWith("/images/")}
             sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
             className="object-cover transition-transform duration-500 group-hover:scale-105"
           />
@@ -299,7 +330,7 @@ function CourseCard({ course }: { course: LandingCourse }) {
               )}
             </div>
 
-            <Link href={`/courses/${course.slug}`}>
+            <Link href={`/courses/${course.slug || course.id}`}>
               <Button className="bg-primary hover:bg-primary/90 text-white font-bold rounded-xl px-4 py-2 text-xs transition-colors">
                 ثبت‌نام دوره
               </Button>
@@ -331,12 +362,9 @@ export function LandingView({
   videoData,
 }: LandingViewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const [isLoaded, setIsLoaded] = useState(false);
   const [showScrollTop, setShowScrollTop] = useState(false);
 
   useEffect(() => {
-    setIsLoaded(true);
-
     const handleScroll = () => {
       if (window.scrollY > 400) {
         setShowScrollTop(true);
@@ -638,16 +666,13 @@ export function LandingView({
         <div className="container mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
             {/* Geometry Illustration Image Container */}
-            <div
-              className={`relative flex justify-center transition-all duration-1000 delay-200 ${
-                isLoaded ? "opacity-100 scale-100" : "opacity-0 scale-95"
-              }`}
-            >
+            <div className="relative flex justify-center opacity-100 scale-100">
               <div className="relative w-full max-w-60 sm:max-w-80 lg:max-w-120 aspect-square">
                 <Image
                   src="/images/jahat-character.png"
                   fill
                   priority
+                  unoptimized
                   sizes="(max-width: 768px) 100vw, 480px"
                   alt="استاد علی یوسف زاده"
                   className="object-cover mix-blend-multiply"
@@ -655,13 +680,7 @@ export function LandingView({
               </div>
             </div>
             {/* Right-to-Left Layout: Text on the right/first, Image on the left */}
-            <div
-              className={`space-y-8 transition-all duration-1000 ${
-                isLoaded
-                  ? "opacity-100 translate-y-0"
-                  : "opacity-0 translate-y-10"
-              }`}
-            >
+            <div className="space-y-8 opacity-100 translate-y-0">
               <div className="space-y-4">
                 <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-[#004e75] leading-tight font-sans">
                   برای موفقیت باید جهت گرفت
@@ -709,9 +728,10 @@ export function LandingView({
                       className="w-10 h-10 rounded-full border-2 border-white bg-slate-200 overflow-hidden shadow-sm"
                     >
                       <Image
-                        src={`/images/logo-icon-jahat.png`}
+                        src="/images/logo-icon-jahat.png"
                         width={45}
                         height={45}
+                        unoptimized
                         alt="دانش‌آموز موفق"
                         className="object-cover"
                       />
@@ -831,12 +851,12 @@ export function LandingView({
                             <IconComponent className="h-7 w-7" />
                           </div>
                           <span className="font-extrabold text-[#004e75] text-base group-hover:text-primary transition-colors duration-200">
-                            {grade.name}
+                            {localizeGradeLabel(grade.name, grade.slug)}
                           </span>
                           {grade.courseCount !== undefined &&
                             grade.courseCount > 0 && (
                               <span className="text-[11px] text-slate-500 font-medium">
-                                {`${grade.courseCount} دوره فعال`}
+                                {`${grade.courseCount.toLocaleString("fa-IR")} دوره فعال`}
                               </span>
                             )}
                         </div>
@@ -1027,7 +1047,15 @@ export function LandingView({
               </p>
             </div>
 
-            <div className="testimonial-card-grid grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+            <div
+              className={`testimonial-card-grid grid gap-8 ${
+                testimonials.length === 1
+                  ? "grid-cols-1 max-w-xl mx-auto"
+                  : testimonials.length === 2
+                    ? "grid-cols-1 md:grid-cols-2 max-w-4xl mx-auto"
+                    : "grid-cols-1 md:grid-cols-2 lg:grid-cols-3"
+              }`}
+            >
               {testimonials.map((testimonial) => (
                 <div key={testimonial.id} className="testimonial-card-wrapper">
                   <Card className="hover:shadow-xl transition-all duration-300 border-slate-100 bg-white flex flex-col justify-between h-full">
@@ -1047,12 +1075,13 @@ export function LandingView({
                       </div>
 
                       <div className="flex items-center gap-4 pt-4 border-t border-slate-100">
-                        {testimonial.avatar ? (
+                        {isValidImageSrc(testimonial.avatar) ? (
                           <div className="relative w-12 h-12 rounded-full overflow-hidden shrink-0 border border-slate-200">
                             <Image
                               src={testimonial.avatar}
-                              alt={testimonial.name}
+                              alt={testimonial.name || "دانش‌آموز"}
                               fill
+                              unoptimized={testimonial.avatar.startsWith("/images/")}
                               className="object-cover"
                             />
                           </div>
@@ -1112,11 +1141,12 @@ export function LandingView({
                 <div key={article.id} className="article-card-wrapper">
                   <Card className="overflow-hidden hover:shadow-xl transition-all duration-300 border-slate-100 bg-white group flex flex-col h-full py-0">
                     <div className="relative aspect-video w-full overflow-hidden bg-slate-100">
-                      {article.image ? (
+                      {isValidImageSrc(article.image) ? (
                         <Image
                           src={article.image}
-                          alt={article.title}
+                          alt={article.title || "مقاله آموزشی"}
                           fill
+                          unoptimized={article.image.startsWith("/images/")}
                           sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
                           className="object-cover transition-transform duration-500 group-hover:scale-102"
                         />

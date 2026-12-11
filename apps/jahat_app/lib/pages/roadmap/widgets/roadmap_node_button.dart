@@ -66,6 +66,7 @@ class RoadmapNodeButton extends StatefulWidget {
   }) {
     final isLocked = status == NodeProgressStatus.locked;
     final isCompleted = status == NodeProgressStatus.completed;
+    final isFailed = status == NodeProgressStatus.failed;
     final style = _styleForType(nodeType);
 
     if (nodeType == RoadmapNodeType.bossBattle) {
@@ -160,6 +161,18 @@ class RoadmapNodeButton extends StatefulWidget {
       );
     }
 
+    if (isFailed) {
+      return RiveButtonConfig(
+        asset: 'assets/world/buttons/play.riv',
+        artboard: 'PlayButton',
+        stateMachine: 'PlayButtonStateMachine',
+        fallbackAsset: 'assets/world/buttons/play.png',
+        style: style,
+        accentColor: const Color(0xFFEF4444),
+        typeLabel: 'نیاز به تلاش مجدد',
+      );
+    }
+
     return switch (nodeType) {
       RoadmapNodeType.videoLesson => const RiveButtonConfig(
         asset: 'assets/world/buttons/play.riv',
@@ -218,7 +231,7 @@ class RoadmapNodeButton extends StatefulWidget {
       RoadmapNodeType.finalExam => const RiveButtonConfig(
         asset: 'assets/world/buttons/final-exam.riv',
         artboard: 'FinalExamButton',
-        stateMachine: 'FinalExamButtonStateMachine',
+        stateMachine: 'FinalExamStateMachine',
         fallbackAsset: 'assets/world/buttons/boss-battle.png',
         style: RoadmapButtonStyle.finalExam,
         accentColor: Color(0xFFF59E0B),
@@ -300,6 +313,7 @@ class _RoadmapNodeButtonState extends State<RoadmapNodeButton>
     final isFinalExam = widget.node.type == RoadmapNodeType.finalExam;
     final isCompleted = widget.status == NodeProgressStatus.completed;
     final isLocked = widget.status == NodeProgressStatus.locked;
+    final isFailed = widget.status == NodeProgressStatus.failed;
     final size = isBoss ? 86.0 : (isFinalExam ? 78.0 : 68.0);
     final config = RoadmapNodeButton.resolveConfig(
       nodeType: widget.node.type,
@@ -314,67 +328,55 @@ class _RoadmapNodeButtonState extends State<RoadmapNodeButton>
         !isCompleted &&
         !isLocked;
 
-    final buttonWidget = MouseRegion(
-      cursor: isLocked ? SystemMouseCursors.basic : SystemMouseCursors.click,
-      onEnter: (_) {
-        _riveHoveredInput?.value = true;
-        setState(() => _isHovered = true);
-      },
-      onExit: (_) {
-        _riveHoveredInput?.value = false;
-        setState(() => _isHovered = false);
-      },
-      child: GestureDetector(
-        onTapDown: isLocked
-            ? null
-            : (_) {
-                HapticFeedback.lightImpact();
-                _rivePressedInput?.value = true;
-                setState(() => _isPressed = true);
-              },
-        onTapUp: isLocked
-            ? null
-            : (_) {
-                _rivePressedInput?.value = false;
-                setState(() => _isPressed = false);
-                widget.onTap();
-              },
-        onTapCancel: () {
-          _rivePressedInput?.value = false;
-          setState(() => _isPressed = false);
-        },
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 100),
-          width: size,
-          height: size,
-          transform: Matrix4.translationValues(
-            0,
-            _isPressed ? 3.5 : (_isHovered && !isLocked ? -1.5 : 0),
-            0,
+    final buttonWidget = AnimatedContainer(
+      duration: const Duration(milliseconds: 100),
+      width: size,
+      height: size,
+      transform: Matrix4.translationValues(
+        0,
+        _isPressed ? 3.5 : (_isHovered && !isLocked ? -1.5 : 0),
+        0,
+      ),
+      child: Stack(
+        alignment: Alignment.center,
+        clipBehavior: Clip.none,
+        children: [
+          _buildButtonGraphic(
+            config,
+            size,
+            isLocked,
+            isBoss,
+            isFinalExam,
+            isCompleted,
+            isFailed,
           ),
-          child: Stack(
-            alignment: Alignment.center,
-            clipBehavior: Clip.none,
-            children: [
-              _buildButtonGraphic(
-                config,
-                size,
-                isLocked,
-                isBoss,
-                isFinalExam,
-                isCompleted,
+          if (isFinalExam && isLocked)
+            const Positioned(
+              child: Icon(
+                Icons.lock_rounded,
+                color: Color(0xFFFBBF24),
+                size: 26,
               ),
-              if (isFinalExam && isLocked)
-                const Positioned(
-                  child: Icon(
-                    Icons.lock_rounded,
-                    color: Color(0xFFFBBF24),
-                    size: 26,
-                  ),
+            ),
+          if (isFailed)
+            Positioned(
+              top: -2,
+              right: -2,
+              child: Container(
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEF4444),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white, width: 2),
                 ),
-            ],
-          ),
-        ),
+                child: const Icon(
+                  Icons.refresh_rounded,
+                  color: Colors.white,
+                  size: 14,
+                ),
+              ),
+            ),
+        ],
       ),
     );
 
@@ -398,53 +400,119 @@ class _RoadmapNodeButtonState extends State<RoadmapNodeButton>
       ],
     );
 
+    final stateLabel = switch (widget.status) {
+      NodeProgressStatus.locked => 'قفل‌شده',
+      NodeProgressStatus.available => 'در دسترس',
+      NodeProgressStatus.inProgress => 'در حال انجام',
+      NodeProgressStatus.completed => 'تکمیل‌شده',
+      NodeProgressStatus.failed => 'نیاز به تلاش مجدد',
+    };
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Semantics(
       button: true,
       enabled: !isLocked,
-      label: '${widget.node.title} - ${config.typeLabel}',
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // Active Guide Indicator (Pet companion bubble) — hidden for completed nodes
-          if (widget.isCurrentTarget &&
-              widget.status != NodeProgressStatus.completed) ...[
-            _buildCompanionSpeechBubble(),
-            const SizedBox(height: 6),
-          ],
+      label: '${widget.node.title} - ${config.typeLabel} ($stateLabel)',
+      child: MouseRegion(
+        cursor: isLocked ? SystemMouseCursors.basic : SystemMouseCursors.click,
+        onEnter: (_) {
+          _riveHoveredInput?.value = true;
+          setState(() => _isHovered = true);
+        },
+        onExit: (_) {
+          _riveHoveredInput?.value = false;
+          setState(() => _isHovered = false);
+        },
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: isLocked ? null : widget.onTap,
+          onTapDown: isLocked
+              ? null
+              : (_) {
+                  HapticFeedback.lightImpact();
+                  _rivePressedInput?.value = true;
+                  setState(() => _isPressed = true);
+                },
+          onTapUp: isLocked
+              ? null
+              : (_) {
+                  _rivePressedInput?.value = false;
+                  setState(() => _isPressed = false);
+                },
+          onTapCancel: () {
+            _rivePressedInput?.value = false;
+            setState(() => _isPressed = false);
+          },
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Active Guide Indicator (Pet companion bubble) — hidden for completed nodes
+              if (widget.isCurrentTarget &&
+                  widget.status != NodeProgressStatus.completed) ...[
+                _buildCompanionSpeechBubble(),
+                const SizedBox(height: 6),
+              ],
 
-          // Stepping stone button with pulse animation if active
-          _shouldPulse
-              ? ScaleTransition(
-                  scale: _pulseAnimation,
-                  child: interactiveButton,
-                )
-              : interactiveButton,
+              // Stepping stone button with pulse animation if active
+              _shouldPulse
+                  ? ScaleTransition(
+                      scale: _pulseAnimation,
+                      child: interactiveButton,
+                    )
+                  : interactiveButton,
 
-          const SizedBox(height: 8),
+              const SizedBox(height: 8),
 
-          // Title
-          Container(
-            constraints: const BoxConstraints(maxWidth: 130),
-            child: Text(
-              widget.node.title,
-              textAlign: TextAlign.center,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontFamily: 'IRANSans',
-                fontSize: 12.5,
-                fontWeight: widget.isCurrentTarget
-                    ? FontWeight.bold
-                    : FontWeight.w500,
-                color: isLocked
-                    ? JahatColors.mutedForeground
-                    : (Theme.of(context).brightness == Brightness.dark
-                          ? JahatColors.foregroundDark
-                          : JahatColors.foreground),
+              // High-contrast label pill
+              Container(
+                constraints: const BoxConstraints(maxWidth: 136),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? JahatColors.cardDark.withValues(alpha: 0.92)
+                      : Colors.white.withValues(alpha: 0.92),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: isDark
+                        ? Colors.white.withValues(alpha: 0.14)
+                        : Colors.black.withValues(alpha: 0.08),
+                    width: 1.0,
+                  ),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Colors.black12,
+                      blurRadius: 6,
+                      offset: Offset(0, 2),
+                    ),
+                  ],
+                ),
+                child: Text(
+                  widget.node.title,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: 'IRANSans',
+                    fontSize: 12.5,
+                    fontWeight: widget.isCurrentTarget
+                        ? FontWeight.bold
+                        : FontWeight.w600,
+                    color: isLocked
+                        ? (isDark
+                              ? JahatColors.mutedForegroundDark
+                              : JahatColors.mutedForeground)
+                        : (isDark
+                              ? JahatColors.foregroundDark
+                              : JahatColors.foreground),
+                  ),
+                ),
               ),
-            ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -454,7 +522,10 @@ class _RoadmapNodeButtonState extends State<RoadmapNodeButton>
   static rive.FileLoader _getFileLoader(String asset) {
     return _fileLoaderCache.putIfAbsent(
       asset,
-      () => rive.FileLoader.fromAsset(asset, riveFactory: rive.Factory.rive),
+      () => rive.FileLoader.fromAsset(
+        asset,
+        riveFactory: rive.Factory.flutter,
+      ),
     );
   }
 
@@ -468,6 +539,7 @@ class _RoadmapNodeButtonState extends State<RoadmapNodeButton>
     bool isBoss,
     bool isFinalExam,
     bool isCompleted,
+    bool isFailed,
   ) {
     // In unit/widget tests, rive_native FFI is not linked in flutter_tester.exe
     if (_isFlutterTest) {
@@ -482,6 +554,7 @@ class _RoadmapNodeButtonState extends State<RoadmapNodeButton>
           isCompleted,
           isBoss,
           isFinalExam,
+          isFailed,
         ),
       );
     }
@@ -511,6 +584,7 @@ class _RoadmapNodeButtonState extends State<RoadmapNodeButton>
             return rive.RiveWidget(
               controller: state.controller,
               fit: rive.Fit.contain,
+              hitTestBehavior: rive.RiveHitTestBehavior.none,
             );
           }
           return Image.asset(
@@ -524,6 +598,7 @@ class _RoadmapNodeButtonState extends State<RoadmapNodeButton>
               isCompleted,
               isBoss,
               isFinalExam,
+              isFailed,
             ),
           );
         },
@@ -537,6 +612,7 @@ class _RoadmapNodeButtonState extends State<RoadmapNodeButton>
     bool isCompleted,
     bool isBoss,
     bool isFinalExam,
+    bool isFailed,
   ) {
     Color primaryColor;
     Color shadowColor;
@@ -546,6 +622,9 @@ class _RoadmapNodeButtonState extends State<RoadmapNodeButton>
     } else if (isCompleted) {
       primaryColor = JahatColors.nodeCompleted;
       shadowColor = const Color(0xFF059669);
+    } else if (isFailed) {
+      primaryColor = const Color(0xFFEF4444);
+      shadowColor = const Color(0xFFB91C1C);
     } else if (isBoss) {
       primaryColor = JahatColors.bossNode;
       shadowColor = const Color(0xFF6D28D9);

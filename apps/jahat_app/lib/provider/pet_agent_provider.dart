@@ -47,6 +47,10 @@ class PetAgentState {
   final String? lessonId;
   final String? lessonTitle;
 
+  // Compact dock & web/mic fallback UI state
+  final bool isMinimized;
+  final String? voiceFallbackNotice;
+
   const PetAgentState({
     this.voiceBarState = VoiceBarState.idle,
     this.messages = const [],
@@ -64,6 +68,8 @@ class PetAgentState {
     this.courseId,
     this.lessonId,
     this.lessonTitle,
+    this.isMinimized = false,
+    this.voiceFallbackNotice,
   });
 
   bool get isVoiceActive => voiceBarState != VoiceBarState.idle;
@@ -103,6 +109,9 @@ class PetAgentState {
     bool clearLessonId = false,
     String? lessonTitle,
     bool clearLessonTitle = false,
+    bool? isMinimized,
+    String? voiceFallbackNotice,
+    bool clearVoiceFallbackNotice = false,
   }) {
     return PetAgentState(
       voiceBarState: voiceBarState ?? this.voiceBarState,
@@ -131,6 +140,10 @@ class PetAgentState {
       courseId: clearCourseId ? null : (courseId ?? this.courseId),
       lessonId: clearLessonId ? null : (lessonId ?? this.lessonId),
       lessonTitle: clearLessonTitle ? null : (lessonTitle ?? this.lessonTitle),
+      isMinimized: isMinimized ?? this.isMinimized,
+      voiceFallbackNotice: clearVoiceFallbackNotice
+          ? null
+          : (voiceFallbackNotice ?? this.voiceFallbackNotice),
     );
   }
 }
@@ -197,32 +210,88 @@ class PetAgentNotifier extends AppNotifier<PetAgentState> {
     );
   }
 
-  /// Toggles or starts voice conversation when pet is tapped (handles barge-in).
+  /// Opens the interactive conversation sheet without immediately starting mic recording.
+  void openConversationSheet() {
+    unawaited(HapticFeedback.mediumImpact());
+    state = state.copyWith(
+      voiceBarState: VoiceBarState.conversation,
+      isExpanded: true,
+      isMinimized: false,
+      clearVoiceFallbackNotice: true,
+    );
+  }
+
+  void setMinimized(bool minimized) {
+    state = state.copyWith(isMinimized: minimized);
+  }
+
+  void toggleMinimized() {
+    state = state.copyWith(isMinimized: !state.isMinimized);
+  }
+
+  void clearVoiceFallbackNotice() {
+    if (state.voiceFallbackNotice != null) {
+      state = state.copyWith(clearVoiceFallbackNotice: true);
+    }
+  }
+
+  /// Falls back cleanly to text conversation when microphone/recorder is unavailable.
+  void fallbackToTextConversation([String? notice]) {
+    _cleanupRecorderResources();
+    state = state.copyWith(
+      voiceBarState: VoiceBarState.conversation,
+      isRecording: false,
+      isExpanded: true,
+      isMinimized: false,
+      clearRecordingPath: true,
+      voiceFallbackNotice:
+          notice ??
+          'دسترسی به میکروفون در این محیط فعال نیست؛ می‌توانید سوال خود را تایپ کنید.',
+    );
+    try {
+      ref.read(wakeWordProvider.notifier).resumeListening();
+    } catch (_) {}
+  }
+
+  /// Tapping the pet mascot opens the interactive conversation sheet (text + quick chips + mic).
   void onPetVoiceTap() {
     unawaited(HapticFeedback.mediumImpact());
 
-    // Barge-in / Interrupt: if TTS is playing, stop it and immediately listen
+    if (state.isMinimized) {
+      state = state.copyWith(isMinimized: false);
+    }
+
+    if (state.isTtsPlaying) {
+      stopTts();
+    }
+
+    if (state.voiceBarState == VoiceBarState.recording) {
+      cancelVoiceRecording();
+      return;
+    }
+
+    if (state.voiceBarState == VoiceBarState.conversation) {
+      state = state.copyWith(isExpanded: !state.isExpanded);
+      return;
+    }
+
+    openConversationSheet();
+  }
+
+  /// Explicitly starts a voice recording turn (used by wake word & sheet mic button).
+  void startVoiceChat() {
+    unawaited(HapticFeedback.mediumImpact());
     if (state.isTtsPlaying) {
       stopTts();
       startNextVoiceTurn();
       return;
     }
-
-    if (state.voiceBarState != VoiceBarState.idle) {
-      if (state.messages.isNotEmpty &&
-          state.voiceBarState == VoiceBarState.conversation) {
-        // Tapping pet while conversation is open starts next voice turn
-        startNextVoiceTurn();
-        return;
-      }
+    if (state.voiceBarState == VoiceBarState.recording) {
       cancelVoiceRecording();
       return;
     }
-
     startRecording();
   }
-
-  void startVoiceChat() => onPetVoiceTap();
 
   void startNextVoiceTurn() {
     unawaited(HapticFeedback.selectionClick());
@@ -247,8 +316,11 @@ class PetAgentNotifier extends AppNotifier<PetAgentState> {
     state = state.copyWith(
       voiceBarState: VoiceBarState.recording,
       isRecording: true,
+      isExpanded: state.messages.isEmpty ? false : state.isExpanded,
       recordingDuration: Duration.zero,
       isAutoSubmitting: false,
+      isMinimized: false,
+      clearVoiceFallbackNotice: true,
       clearAttachedFilePath: true,
       clearAttachedFileName: true,
       isTtsPlaying: false,
@@ -270,13 +342,21 @@ class PetAgentNotifier extends AppNotifier<PetAgentState> {
       _audioRecorder ??= AudioRecorder();
       final hasPermission = await _audioRecorder!.hasPermission();
       if (!hasPermission) {
-        unawaited(cancelVoiceRecording());
+        fallbackToTextConversation(
+          'دسترسی به میکروفون داده نشد؛ می‌توانید سوال خود را بنویسید.',
+        );
         return;
       }
 
-      final directory = await getTemporaryDirectory();
-      final path =
-          '${directory.path}/pet_recording_${DateTime.now().millisecondsSinceEpoch}.m4a';
+      final String path;
+      if (kIsWeb) {
+        path =
+            'pet_recording_${DateTime.now().millisecondsSinceEpoch}.m4a';
+      } else {
+        final directory = await getTemporaryDirectory();
+        path =
+            '${directory.path}/pet_recording_${DateTime.now().millisecondsSinceEpoch}.m4a';
+      }
 
       // Brief delay to ensure OS audio endpoint is cleanly detached
       await Future.delayed(const Duration(milliseconds: 100));
@@ -344,7 +424,9 @@ class PetAgentNotifier extends AppNotifier<PetAgentState> {
           );
     } catch (e) {
       debugPrint('[PetAgentNotifier] Failed to start background recording: $e');
-      unawaited(cancelVoiceRecording());
+      fallbackToTextConversation(
+        'ضبط صدا در این دستگاه در دسترس نیست؛ می‌توانید پیام خود را تایپ کنید.',
+      );
     }
   }
 

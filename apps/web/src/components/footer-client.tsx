@@ -204,9 +204,10 @@ export function FooterClient({ initialCourses = [] }: FooterClientProps) {
             <div className="flex items-center gap-2">
               <Image
                 src="/images/logo-second-white.png"
-                alt="Jahat Logo"
+                alt="لوگوی مؤسسه آموزشی جهت"
                 width={125}
                 height={125}
+                unoptimized
                 className="w-32 h-auto"
               />
             </div>
@@ -368,6 +369,7 @@ export function FooterClient({ initialCourses = [] }: FooterClientProps) {
                       alt="نماد اعتماد الکترونیکی"
                       width={75}
                       height={75}
+                      unoptimized
                       referrerPolicy="origin"
                       className="h-auto w-20 object-contain"
                     />
@@ -398,6 +400,7 @@ export function FooterClient({ initialCourses = [] }: FooterClientProps) {
                       alt="دروازه پرداخت معتبر"
                       width={60}
                       height={85}
+                      unoptimized
                       className="h-auto w-20 object-contain"
                     />
                   </a>

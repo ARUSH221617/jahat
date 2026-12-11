@@ -84,10 +84,7 @@ class _PetSanctuaryPageState extends ConsumerState<PetSanctuaryPage>
               Expanded(
                 child: SingleChildScrollView(
                   physics: const BouncingScrollPhysics(),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 20,
-                    vertical: 16,
-                  ),
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 96),
                   child: Column(
                     children: [
                       // Companion Dialogue Bubble

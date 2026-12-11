@@ -105,13 +105,18 @@ export function isAchievementConditionMet(
   }
 }
 
-interface GrantRewardsInput {
+export interface GrantRewardsInput {
   userId: string;
   xpReward: number;
   gemsReward: number;
 }
 
-async function grantRewards({ userId, xpReward, gemsReward }: GrantRewardsInput) {
+/**
+ * The single XP/gem grant in the codebase (upserts petState). Roadmap node
+ * completion calls it on the transition into COMPLETED only (R12); do not
+ * add a second implementation elsewhere.
+ */
+export async function grantRewards({ userId, xpReward, gemsReward }: GrantRewardsInput) {
   if (xpReward <= 0 && gemsReward <= 0) return;
 
   await prisma.petState.upsert({

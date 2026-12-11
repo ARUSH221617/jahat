@@ -112,44 +112,6 @@ export interface CourseProgress {
 }
 
 // -------------------------------------------------------------
-// Visual Roadmap & Curriculum Graph
-// -------------------------------------------------------------
-
-export type NodeType = "VIDEO_LESSON" | "READING" | "QUIZ" | "BOSS_BATTLE" | "FINAL_EXAM";
-export type NodeProgressStatus = "LOCKED" | "AVAILABLE" | "COMPLETED" | "MASTERED";
-
-export interface RoadmapNode {
-  id: string;
-  courseId: string;
-  lessonId?: string | null;
-  title: string;
-  type: NodeType;
-  posX: number;
-  posY: number;
-  status?: NodeProgressStatus;
-}
-
-export interface RoadmapEdge {
-  id: string;
-  courseId: string;
-  sourceNodeId: string;
-  targetNodeId: string;
-}
-
-export interface RoadmapGraph {
-  nodes: RoadmapNode[];
-  edges: RoadmapEdge[];
-}
-
-export interface RoadmapProgress {
-  id: string;
-  userId: string;
-  nodeId: string;
-  status: NodeProgressStatus;
-  stars: number;
-}
-
-// -------------------------------------------------------------
 // Gamification & Pet Mascot
 // -------------------------------------------------------------
 

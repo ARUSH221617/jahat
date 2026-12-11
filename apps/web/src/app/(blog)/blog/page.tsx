@@ -13,7 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { BlogBreadcrumb } from "@/components/blog-breadcrumb";
 import { BlogToolbar } from "@/components/blog/blog-toolbar";
-import { cn, calcReadTime } from "@/lib/utils";
+import { cn, calcReadTime, isValidImageSrc } from "@/lib/utils";
 import { Clock } from "lucide-react";
 
 import { Metadata } from "next";
@@ -23,7 +23,7 @@ import { auth } from "@/lib/auth";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "وبلاگ و مقالات آموزشی | مؤسسه آموزشی جهت",
+  title: "وبلاگ و مقالات آموزشی",
   description:
     "مجموعه مقالات آموزشی درباره روش‌های مطالعه مفهومی، یادگیری عمیق ریاضی متوسطه اول، راهکارهای غلبه بر فراموشی و راهنمای تحصیلی ویژه دانش‌آموزان و والدین.",
   keywords: [
@@ -147,7 +147,7 @@ export default async function BlogPage({
     <div className="container mx-auto px-4 sm:px-6 lg:px-8 pt-20 pb-10 lg:pt-24 lg:pb-16 space-y-8">
       <BlogBreadcrumb items={[{ label: "وبلاگ" }]} />
       <div className="flex flex-col gap-2">
-        <h1 className="text-4xl font-black tracking-tight text-[#004e75]">وبلاگ و مقالات آموزشی</h1>
+        <h1 className="text-4xl font-black tracking-tight text-[#004e75] dark:text-sky-300">وبلاگ و مقالات آموزشی</h1>
         <p className="text-lg text-muted-foreground">
           راهنمای یادگیری مفهومی، شیوه مطالعه اصولی و نکات درسی برای دانش‌آموزان و والدین.
         </p>
@@ -171,12 +171,12 @@ export default async function BlogPage({
               )}
             >
               {/* Image placeholder if needed, or if featuredImage exists */}
-              {post.featuredImage && (
+              {isValidImageSrc(post.featuredImage) && (
                 <div className="aspect-video w-full overflow-hidden rounded-t-xl bg-muted">
                   {/* Using regular img for simplicity or Next Image if configured */}
                   <img
                     src={post.featuredImage}
-                    alt={post.title}
+                    alt={post.title || "تصویر مقاله"}
                     className="h-full w-full object-cover"
                   />
                 </div>

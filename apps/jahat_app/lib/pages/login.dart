@@ -399,7 +399,7 @@ class LoginPageState extends ConsumerState<LoginPage> {
                                 );
                               } else {
                                 final router = ref.read(routerProvider);
-                                router.go('/welcome');
+                                router.go('/');
                               }
                             },
                           ),

@@ -11,6 +11,7 @@ export type CourseSummary = components['schemas']['CourseSummary'];
 export type CourseDetail = components['schemas']['CourseDetail'];
 export type RoadmapDetail = components['schemas']['RoadmapDetail'];
 export type RoadmapNode = components['schemas']['RoadmapNode'];
+export type CompleteRoadmapNodeResponse = components['schemas']['CompleteRoadmapNodeResponse'];
 export type ExamSummary = components['schemas']['ExamSummary'];
 export type ExamDetail = components['schemas']['ExamDetail'];
 export type ExamSubmissionDetail = components['schemas']['ExamSubmissionDetail'];
@@ -189,15 +190,18 @@ export class CoreApiClient {
         method: 'POST',
         body: JSON.stringify({ isPublished }),
       }),
-    updateNode: (courseId: string, nodeId: string, data: components['schemas']['RoadmapNodeInput']) =>
-      this.request<{ node: components['schemas']['RoadmapNode'] }>(`/api/v1/courses/${courseId}/roadmap/nodes/${nodeId}`, {
-        method: 'PUT',
-        body: JSON.stringify(data),
-      }),
-    deleteNode: (courseId: string, nodeId: string) =>
-      this.request<components['schemas']['SuccessResponse']>(`/api/v1/courses/${courseId}/roadmap/nodes/${nodeId}`, {
-        method: 'DELETE',
-      }),
+    /** Verified server-side; `rewards` is zero on a repeat completion. */
+    completeNode: (courseId: string, nodeId: string, data?: { score?: number; stars?: number }) =>
+      this.request<components['schemas']['CompleteRoadmapNodeResponse']>(
+        `/api/v1/courses/${courseId}/roadmap/nodes/${nodeId}/complete`,
+        { method: 'POST', body: JSON.stringify(data || {}) }
+      ),
+    /** ADMIN / SUPER_WRITER only; the node must be MANUAL_BY_ADMIN. */
+    unlockNode: (courseId: string, nodeId: string, userId: string) =>
+      this.request<{ success: boolean; progress: components['schemas']['UserRoadmapProgress'] }>(
+        `/api/v1/courses/${courseId}/roadmap/nodes/${nodeId}/unlock`,
+        { method: 'POST', body: JSON.stringify({ userId }) }
+      ),
     getProgress: (courseId: string) =>
       this.request<{ userRoadmap: components['schemas']['UserRoadmapProgress'] }>(`/api/v1/courses/${courseId}/roadmap/progress`),
   };

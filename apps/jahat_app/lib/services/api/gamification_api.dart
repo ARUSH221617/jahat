@@ -39,6 +39,37 @@ class GamificationApi {
         .toList();
   }
 
+  /// Retrieves student leaderboard rankings (`weekly` or `all_time`).
+  Future<List<LeaderboardEntry>> getLeaderboard({
+    String period = 'weekly',
+    int limit = 20,
+  }) async {
+    final response = await _client.get(
+      '${ApiEndpoints.corePrefix}/gamification/leaderboard',
+      queryParameters: {'period': period, 'limit': limit},
+    );
+    final data = response is Map<String, dynamic>
+        ? response
+        : (response is Map
+              ? Map<String, dynamic>.from(response)
+              : <String, dynamic>{});
+    final rawList = data['entries'] is List
+        ? data['entries'] as List
+        : (data['leaderboard'] is List
+              ? data['leaderboard'] as List
+              : (data['data'] is List
+                    ? data['data'] as List
+                    : const <dynamic>[]));
+    return rawList
+        .whereType<Map<dynamic, dynamic>>()
+        .map(
+          (e) => LeaderboardEntry.fromJson(
+            e is Map<String, dynamic> ? e : Map<String, dynamic>.from(e),
+          ),
+        )
+        .toList();
+  }
+
   /// Evaluates and unlocks newly earned achievements on the backend.
   Future<Map<String, dynamic>> checkAchievements() async {
     final response = await _client.post(
