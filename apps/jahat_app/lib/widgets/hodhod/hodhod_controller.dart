@@ -96,16 +96,17 @@ class HodhodController extends ChangeNotifier {
     );
   }
 
-  /// Triggers the tickle / crest reaction, automatically resetting after [duration].
+  /// Triggers the guard / crest reaction without changing speech unless [speech] is provided.
   void tickle({
     String? speech,
     Duration duration = const Duration(milliseconds: 1350),
     bool autoRevert = true,
   }) {
     _tickleTrigger++;
-    react(
-      reactionPose: HodhodPose.jump,
-      speech: speech ?? 'هههه قلقلکم اومد! ✨',
+    _scheduleReaction(
+      targetPose: HodhodPose.crest,
+      speech: speech,
+      burstEmojis: const [],
       duration: duration,
       autoRevert: autoRevert,
     );
@@ -113,7 +114,7 @@ class HodhodController extends ChangeNotifier {
 
   void _scheduleReaction({
     required HodhodPose targetPose,
-    required String speech,
+    String? speech,
     required List<String> burstEmojis,
     required Duration duration,
     required bool autoRevert,
@@ -127,7 +128,9 @@ class HodhodController extends ChangeNotifier {
     }
 
     _pose = targetPose;
-    _speechText = speech;
+    if (speech != null) {
+      _speechText = speech;
+    }
     _burstEmojis = burstEmojis;
     _burstTrigger++;
     notifyListeners();

@@ -66,8 +66,8 @@ enum HodhodPose {
   crest(
     id: 'crest',
     emoji: '✨',
-    label: 'قلقلک و هیجان',
-    defaultSpeech: 'هههه قلقلکم اومد! ✨ پرهای تاجم رو ببین چطور باز شد!',
+    label: 'واکنش و هیجان',
+    defaultSpeech: 'عه! تاجم رو به هم ریختی رفیق 😎✨',
     durationMs: 650,
     isReverseLoop: false,
   ),
