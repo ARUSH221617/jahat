@@ -11,6 +11,25 @@ class RoadmapLayoutConstants {
   static const double minTotalWidthPadding = 180.0;
   static const double waveAmplitude = 25.0;
 
+  /// Natural aspect ratio of the biome terrain art (e.g. valley.png 1659x948).
+  static const double biomeAspectRatio = 1659 / 948;
+
+  /// Canvas is always as wide as needed for the biome ratio to fill the viewport.
+  static double computeCanvasWidth(
+    double viewportWidth,
+    double viewportHeight,
+    int nodeCount, {
+    double zoom = 1.0,
+  }) {
+    return math.max(
+      computeTotalWidth(viewportWidth, nodeCount, zoom: zoom),
+      viewportHeight * biomeAspectRatio,
+    );
+  }
+
+  static double computeCanvasHeight(double canvasWidth) =>
+      canvasWidth / biomeAspectRatio;
+
   static double resolveZoom(Map<String, dynamic>? canvasConfig) {
     final raw = canvasConfig?['zoom'];
     final zoom = raw is num ? raw.toDouble() : 1.0;

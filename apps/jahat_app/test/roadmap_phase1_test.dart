@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:jahat/models/roadmap/roadmap_model.dart';
+import 'package:jahat/pages/roadmap/roadmap_layout_constants.dart';
 import 'package:jahat/pages/roadmap/roadmap_page.dart';
 import 'package:jahat/pages/roadmap/widgets/roadmap_node_button.dart';
 import 'package:jahat/pages/roadmap/widgets/roadmap_path_painter.dart';
@@ -236,6 +237,38 @@ void main() {
         );
         expect(node.type, equals(type));
       }
+    });
+  });
+
+  group('Phase 1 - RoadmapLayoutConstants Tests', () {
+    test('canvas matches biome art ratio and covers the viewport', () {
+      const viewportW = 400.0;
+      const viewportH = 800.0;
+      const zoom = 1.0;
+
+      final width = RoadmapLayoutConstants.computeCanvasWidth(
+        viewportW,
+        viewportH,
+        10,
+        zoom: zoom,
+      );
+      final height = RoadmapLayoutConstants.computeCanvasHeight(width);
+
+      expect(
+        width / height,
+        closeTo(RoadmapLayoutConstants.biomeAspectRatio, 0.0001),
+      );
+      expect(height, greaterThanOrEqualTo(viewportH));
+      expect(
+        width,
+        greaterThanOrEqualTo(
+          RoadmapLayoutConstants.computeTotalWidth(
+            viewportW,
+            10,
+            zoom: zoom,
+          ),
+        ),
+      );
     });
   });
 

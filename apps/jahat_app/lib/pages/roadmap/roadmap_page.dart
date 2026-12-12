@@ -49,6 +49,7 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
   String? _selectedChapterId;
   bool _isLoadingCourses = true;
   double _lastViewportWidth = 0;
+  double _lastViewportHeight = 0;
   double _lastCanvasHeight = 0;
   double _lastTotalWidth = 0;
 
@@ -198,15 +199,17 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
     required double targetTx,
     required double viewportWidth,
     required double totalWidth,
+    required double viewportHeight,
     required double canvasHeight,
     double? scale,
   }) {
-    final s = (scale ?? _transformationController.value.getMaxScaleOnAxis())
-        .clamp(0.6, 1.8);
+    // ponytail: canvas zoom is disabled; scale pinned to 1.0. Re-enable by
+    // restoring InteractiveViewer min/maxScale and the 0.6–1.8 clamp here.
+    final s = 1.0;
     final minTx = math.min(0.0, viewportWidth - totalWidth * s);
     final clampedTx = targetTx.clamp(minTx, 0.0);
     final currentTy = _transformationController.value.storage[13];
-    final minTy = math.min(0.0, canvasHeight - canvasHeight * s);
+    final minTy = math.min(0.0, viewportHeight - canvasHeight * s);
     final clampedTy = currentTy.clamp(minTy, 0.0);
     return Matrix4.identity()
       ..setEntry(0, 0, s)
@@ -243,9 +246,7 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
     setState(() {});
     if (_lastViewportWidth > 0 && _lastTotalWidth > 0) {
       final isRtl = Directionality.of(context) == TextDirection.rtl;
-      final scale = _transformationController.value
-          .getMaxScaleOnAxis()
-          .clamp(0.6, 1.8);
+      const scale = 1.0;
       final worldCenterX = isRtl
           ? (_lastTotalWidth - (biomeIndex * 4 * nodeSpacing))
           : (biomeIndex * 4 * nodeSpacing);
@@ -255,6 +256,7 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
           targetTx: targetTx,
           viewportWidth: _lastViewportWidth,
           totalWidth: _lastTotalWidth,
+          viewportHeight: _lastViewportHeight,
           canvasHeight: _lastCanvasHeight,
           scale: scale,
         ),
@@ -320,9 +322,7 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
         isRtl: isRtl,
         zoom: zoom,
       );
-      final scale = _transformationController.value
-          .getMaxScaleOnAxis()
-          .clamp(0.6, 1.8);
+      const scale = 1.0;
       final targetWorldX = positions[targetNodeIndex].dx + panX;
       final targetTx = (_lastViewportWidth / 2) - (targetWorldX * scale);
       _animateToMatrix(
@@ -330,6 +330,7 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
           targetTx: targetTx,
           viewportWidth: _lastViewportWidth,
           totalWidth: totalWidth,
+          viewportHeight: _lastViewportHeight,
           canvasHeight: _lastCanvasHeight,
           scale: scale,
         ),
@@ -384,9 +385,7 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
         }
       }
 
-      final scale = _transformationController.value
-          .getMaxScaleOnAxis()
-          .clamp(0.6, 1.8);
+      const scale = 1.0;
       final targetTx =
           (resolvedViewport / 2) - (positions[targetIndex].dx * scale);
 
@@ -395,6 +394,7 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
           targetTx: targetTx,
           viewportWidth: resolvedViewport,
           totalWidth: resolvedTotalWidth,
+          viewportHeight: _lastViewportHeight,
           canvasHeight: _lastCanvasHeight,
           scale: scale,
         ),
@@ -495,15 +495,22 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
         Positioned.fill(
           child: LayoutBuilder(
             builder: (context, constraints) {
-              final canvasHeight = constraints.maxHeight;
-              final baselineY = (canvasHeight * 0.42).clamp(160.0, 320.0);
-
-              final double totalWidth = RoadmapLayoutConstants.computeTotalWidth(
+              final viewportHeight = constraints.maxHeight;
+              // Canvas keeps the biome art ratio (1659:948) so a single terrain
+              // tile spans the full height without stretching.
+              final double totalWidth = RoadmapLayoutConstants.computeCanvasWidth(
                 constraints.maxWidth,
+                viewportHeight,
                 nodes.length,
                 zoom: zoom,
               );
+              final canvasHeight =
+                  RoadmapLayoutConstants.computeCanvasHeight(totalWidth);
+              // Anchor the stepping-stones band to the initial viewport so nodes
+              // stay on screen when the canvas grows taller than the viewport.
+              final baselineY = (viewportHeight * 0.42).clamp(160.0, 320.0);
               _lastViewportWidth = constraints.maxWidth;
+              _lastViewportHeight = viewportHeight;
               _lastCanvasHeight = canvasHeight;
               _lastTotalWidth = totalWidth;
               final List<Offset> positions =
@@ -555,10 +562,10 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
                 child: InteractiveViewer(
                   transformationController: _transformationController,
                   constrained: false,
-                  minScale: 0.6,
-                  maxScale: 1.8,
+                  minScale: 1.0,
+                  maxScale: 1.0,
                   panEnabled: true,
-                  scaleEnabled: true,
+                  scaleEnabled: false,
                   boundaryMargin: const EdgeInsets.symmetric(
                     horizontal: 180,
                     vertical: 260,
@@ -587,9 +594,7 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
                                 final tx = _transformationController
                                     .value
                                     .storage[12];
-                                final scale = _transformationController.value
-                                    .getMaxScaleOnAxis()
-                                    .clamp(0.6, 1.8);
+                                const scale = 1.0;
                                 final double scrollOffset = isRtl
                                     ? ((totalWidth -
                                                 (constraints.maxWidth /
