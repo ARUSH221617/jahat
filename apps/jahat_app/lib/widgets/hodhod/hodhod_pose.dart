@@ -7,7 +7,7 @@ enum HodhodPose {
     id: 'wave',
     emoji: '👋',
     label: 'سلام و خوش‌آمد',
-    defaultSpeech: 'سلام رفیق! من هدهد هستم! 👋 به اپلیکیشن آموزشی خوش آمدی!',
+    defaultSpeech: 'سلام رفیق! من هدهد هستم! 👋 به اپلیکیشن آموزشی جهت خوش آمدی!',
     durationMs: 950,
     isReverseLoop: true,
   ),
