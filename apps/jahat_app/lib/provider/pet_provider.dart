@@ -1,3 +1,5 @@
+import 'dart:async' show unawaited;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:jahat/core/app_notifier.dart';
 import 'package:jahat/models/gamification/pet_model.dart';
@@ -8,6 +10,11 @@ import 'package:jahat/services/database_service.dart';
 class PetNotifier extends AppNotifier<PetModel> {
   DatabaseService? _dbService;
   GamificationApi? _gamificationApi;
+
+  bool _isOffline = false;
+
+  /// True when the last [fetchPet] served local cache instead of the server.
+  bool get isOffline => _isOffline;
 
   PetNotifier([this._dbService, this._gamificationApi]);
 
@@ -27,14 +34,17 @@ class PetNotifier extends AppNotifier<PetModel> {
     if (_gamificationApi != null) {
       try {
         final remotePet = await _gamificationApi!.getPet();
-        state = remotePet;
+        state = remotePet.copyWith(bond: state.bond);
+        _isOffline = false;
         await (_dbService ?? DatabaseService()).gamificationDao.savePet(
           userId,
-          remotePet,
+          state,
         );
         return;
       } catch (_) {}
     }
+
+    _isOffline = true;
 
     try {
       final cached = await (_dbService ?? DatabaseService()).gamificationDao
@@ -49,6 +59,27 @@ class PetNotifier extends AppNotifier<PetModel> {
   }
 
   Future<void> loadPet() => fetchPet();
+
+  /// Raises the companion bond by [delta] (clamped 0..60) and persists it in
+  /// the local pet cache. Bond stays client-side until the server owns it.
+  void addBond(int delta) {
+    final next = (state.bond + delta).clamp(0, 60);
+    if (next == state.bond) return;
+    final updated = state.copyWith(bond: next);
+    state = updated;
+    unawaited(_persistBond(updated));
+  }
+
+  Future<void> _persistBond(PetModel pet) async {
+    try {
+      final userId =
+          (await AuthService.getCurrentUserId())?.toString() ?? 'default';
+      await (_dbService ?? DatabaseService()).gamificationDao.savePet(
+        userId,
+        pet,
+      );
+    } catch (_) {}
+  }
 
   /// Interacts with the pet, boosting mood and adding companion XP.
   Future<void> interact({
@@ -116,6 +147,7 @@ class PetNotifier extends AppNotifier<PetModel> {
             mood: newMood ?? serverPet.mood,
             activeSkin: state.activeSkin,
             activeHat: state.activeHat,
+            bond: state.bond,
             isLoaded: true,
           );
           state = reconciled;

@@ -64,6 +64,7 @@ dependencies:
   video_player_win: ^3.1.2
   flutter_soloud: ^5.2.0
   flutter_native_splash: ^2.4.4
+  connectivity_plus: ^7.3.1
 flutter_native_splash:
   color: "#ffffff" # background color for Android < 12
   image: assets/images/logo-icon-jahat.png

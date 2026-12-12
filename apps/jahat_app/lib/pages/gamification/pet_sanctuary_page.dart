@@ -1,18 +1,32 @@
+import 'dart:async' show unawaited;
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:jahat/config/theme/app_colors.dart';
+import 'package:jahat/config/theme/app_dimensions.dart';
+import 'package:jahat/config/theme/app_motion.dart';
 import 'package:jahat/config/theme/jahat_mood.dart';
+import 'package:jahat/models/gamification/gamification_model.dart';
 import 'package:jahat/models/gamification/pet_model.dart';
+import 'package:jahat/provider/connectivity_provider.dart';
+import 'package:jahat/provider/gamification_provider.dart';
 import 'package:jahat/provider/pet_provider.dart';
-import 'package:jahat/services/mascot/mascot_priority.dart';
-import 'package:jahat/widgets/gamification/gamification_header.dart';
-import 'package:jahat/widgets/mascot/mascot_sprite.dart';
+import 'package:jahat/widgets/duo_3d_action_button.dart';
+import 'package:jahat/widgets/gamification/sanctuary_chrome.dart';
+import 'package:jahat/widgets/gamification/sanctuary_widgets.dart';
+import 'package:jahat/widgets/hodhod/hodhod.dart';
 import 'package:jahat/widgets/mood/mood_scope.dart';
+import 'package:jahat/widgets/states/error_state.dart';
+import 'package:jahat/widgets/states/offline_banner.dart';
 import 'package:jahat/widgets/template.dart';
 
-/// Virtual Pet Companion (جهت‌یار) Sanctuary Page with stage evolutions,
-/// mood states, interactive training/feeding, and accessory customization.
+/// Interactive Hodhod sanctuary (§7) — the living companion stage.
+///
+/// Replaces the old static mockup with a tactile game loop: tap Hodhod, feed,
+/// train, rest or pet her, watch glossy XP / energy / bond bars react, and
+/// evolve through the stepping-stone stages.
 class PetSanctuaryPage extends ConsumerStatefulWidget {
   const PetSanctuaryPage({super.key});
 
@@ -22,102 +36,135 @@ class PetSanctuaryPage extends ConsumerStatefulWidget {
 
 class _PetSanctuaryPageState extends ConsumerState<PetSanctuaryPage>
     with TickerProviderStateMixin {
-  late AnimationController _bounceController;
-  late Animation<double> _bounceAnimation;
-  late AnimationController _pulseController;
-  late Animation<double> _pulseAnimation;
-  String _dialogueText = 'سلام رفیق! امروز چه مبحثی رو با هم فتح کنیم؟';
+  late final HodhodController _hodhod;
+  late final AnimationController _floatController;
+  late final AnimationController _orbitController;
+
+  String _speech = 'سلام رفیق! امروز چه مبحثی رو با هم فتح کنیم؟';
+  String? _floatLabel;
+  bool _isBusy = false;
 
   @override
   void initState() {
     super.initState();
-    _bounceController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1400),
-    )..repeat(reverse: true);
-
-    _bounceAnimation = Tween<double>(begin: 0, end: -12).animate(
-      CurvedAnimation(parent: _bounceController, curve: Curves.easeInOut),
+    _hodhod = HodhodController(
+      initialPose: HodhodPose.wave,
+      initialSpeech: _speech,
     );
-
-    _pulseController = AnimationController(
+    _floatController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 2000),
-    )..repeat(reverse: true);
-
-    _pulseAnimation = Tween<double>(begin: 0.96, end: 1.04).animate(
-      CurvedAnimation(parent: _pulseController, curve: Curves.easeInOut),
+      duration: JahatMotion.durationCinematic,
     );
+    _orbitController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 2600),
+    )..repeat();
 
-    Future.microtask(() {
-      ref.read(petProvider.notifier).loadPet();
-    });
+    Future.microtask(() => ref.read(petProvider.notifier).loadPet());
   }
 
   @override
   void dispose() {
-    _bounceController.dispose();
-    _pulseController.dispose();
+    _hodhod.dispose();
+    _floatController.dispose();
+    _orbitController.dispose();
     super.dispose();
+  }
+
+  void _say(String text, {HodhodPose? pose}) {
+    setState(() => _speech = text);
+    if (pose != null) {
+      _hodhod.setPose(pose, speech: text);
+    } else {
+      _hodhod.speak(text);
+    }
+  }
+
+  void _floatXp(int amount) {
+    setState(() => _floatLabel = '+$amount XP');
+    _floatController.forward(from: 0);
+  }
+
+  void _onTapHodhod() {
+    HapticFeedback.lightImpact();
+    _hodhod.tickle();
+    ref.read(petProvider.notifier).addBond(1);    _say('قلقلک نده! 😆 آماده‌ام با هم درس بعدی رو شروع کنیم.');
+  }
+
+  Future<void> _interact({
+    required String action,
+    required int xp,
+    required String speech,
+    required HodhodPose pose,
+  }) async {
+    if (_isBusy) return;
+    setState(() => _isBusy = true);
+    unawaited(HapticFeedback.mediumImpact());
+
+    final notifier = ref.read(petProvider.notifier);
+    final before = ref.read(petProvider).stage;
+
+    switch (action) {
+      case 'feed':
+        await notifier.feed();
+      case 'train':
+        await notifier.train();
+      case 'sleep':
+        await notifier.sleep();
+      default:
+        await notifier.setMood(PetMood.happy);
+    }
+
+    if (!mounted) return;
+    notifier.addBond(2);
+    if (!mounted) return;
+
+    final after = ref.read(petProvider).stage;
+    if (after.index > before.index) {
+      _say(
+        'وااای! تکامل یافتم! از این به بعد ${after.titleFa} هستم 🎉',
+        pose: HodhodPose.jump,
+      );
+      _hodhod.celebrate(speech: _speech);
+      unawaited(HapticFeedback.heavyImpact());
+    } else {
+      _say(speech, pose: pose);
+    }
+
+    _floatXp(xp);
+    setState(() => _isBusy = false);
   }
 
   @override
   Widget build(BuildContext context) {
     final pet = ref.watch(petProvider);
+    final summary = ref.watch(gamificationProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final hasLink = ref.watch(connectivityProvider);
+    final isOffline = !hasLink || ref.read(petProvider.notifier).isOffline;
+
+    // Re-sync the companion the moment the device regains a link.
+    ref.listen<bool>(connectivityProvider, (previous, next) {
+      if (next && previous == false) {
+        unawaited(ref.read(petProvider.notifier).loadPet());
+      }
+    });
 
     return MoodScope(
       mood: JahatMood.world,
       child: Template(
-        pageTitle: 'همراه مجازی (جهت‌یار)',
+        pageTitle: 'پناهگاه هدهد',
         showBackButton: false,
         child: Scaffold(
-          backgroundColor: isDark
-              ? JahatColors.backgroundDark
-              : JahatColors.background,
+          backgroundColor:
+              isDark ? JahatColors.backgroundDark : JahatColors.background,
           body: Column(
             children: [
-              // Sticky Gamification Header
-              const GamificationHeader(),
-
-              // Scrollable Pet Content
-              Expanded(
-                child: SingleChildScrollView(
-                  physics: const BouncingScrollPhysics(),
-                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 96),
-                  child: Column(
-                    children: [
-                      // Companion Dialogue Bubble
-                      _buildDialogueBubble(pet, isDark),
-                      const SizedBox(height: 20),
-
-                      // Stage Evolution Stepper
-                      _buildStageStepper(pet, isDark),
-                      const SizedBox(height: 20),
-
-                      // Animated Pet Character Viewport
-                      _buildPetAvatar(pet, isDark),
-                      const SizedBox(height: 14),
-
-                      // Mood State Selector / Indicator
-                      _buildMoodIndicatorRow(pet, isDark),
-                      const SizedBox(height: 20),
-
-                      // Evolution & XP Progress Card
-                      _buildEvolutionCard(pet, isDark),
-                      const SizedBox(height: 20),
-
-                      // Primary Action Buttons
-                      _buildActionButtons(pet, isDark),
-                      const SizedBox(height: 16),
-
-                      // Customization Button (Hats & Skins)
-                      _buildCustomizationButton(pet, isDark),
-                      const SizedBox(height: 32),
-                    ],
-                  ),
+              if (isOffline)
+                OfflineBanner(
+                  onRetry: () => ref.read(petProvider.notifier).loadPet(),
                 ),
-              ),
+              Expanded(child: _buildBody(pet, summary, isDark, isOffline)),
             ],
           ),
         ),
@@ -125,428 +172,204 @@ class _PetSanctuaryPageState extends ConsumerState<PetSanctuaryPage>
     );
   }
 
-  Widget _buildDialogueBubble(PetModel pet, bool isDark) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        color: isDark ? JahatColors.cardDark : JahatColors.card,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: isDark ? JahatColors.borderDark : JahatColors.border,
-        ),
-        boxShadow: const [
-          BoxShadow(color: Colors.black12, blurRadius: 6, offset: Offset(0, 2)),
-        ],
+  Widget _buildBody(
+    PetModel pet,
+    GamificationSummary summary,
+    bool isDark,
+    bool isOffline,
+  ) {
+    if (!pet.isLoaded) {
+      return isOffline
+          ? ErrorState(
+              error: 'اینترنت قطع است.',
+              onRetry: () => ref.read(petProvider.notifier).loadPet(),
+            )
+          : const SanctuarySkeleton();
+    }
+
+    return SingleChildScrollView(
+      physics: const BouncingScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(
+        AppDimensions.space16,
+        AppDimensions.space12,
+        AppDimensions.space16,
+        AppDimensions.space96,
       ),
-      child: Row(
+      child: Column(
         children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: JahatColors.primary.withValues(alpha: 0.15),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(
-              _getMoodIcon(pet.mood),
-              color: JahatColors.primary,
-              size: 20,
-            ),
+          _buildHud(summary, isDark),
+          const SizedBox(height: AppDimensions.space8),
+          _buildStage(pet, isDark),
+          _buildVitals(pet, isDark),
+          const SizedBox(height: AppDimensions.space16),
+          _buildActions(isDark),
+          const SizedBox(height: AppDimensions.space12),
+          Duo3DActionButton.outline(
+            label: 'اکسسوری و پوستۀ هدهد',
+            icon: Icons.palette_outlined,
+            onTap: () => _showCustomizationSheet(isDark),
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              _dialogueText,
-              style: const TextStyle(
-                fontFamily: 'IRANSans',
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                height: 1.4,
-              ),
-            ),
-          ),
+          const SizedBox(height: AppDimensions.space24),
+          SanctuaryTrail(stage: pet.stage, isDark: isDark),
         ],
       ),
     );
   }
 
-  Widget _buildStageStepper(PetModel pet, bool isDark) {
-    final stages = [
-      (PetEvolutionStage.egg, 'تخم', Icons.egg_outlined),
-      (PetEvolutionStage.infant, 'نوزاد', Icons.child_care_rounded),
-      (PetEvolutionStage.teen, 'نوجوان', Icons.psychology_rounded),
-      (PetEvolutionStage.master, 'استاد', Icons.workspace_premium_rounded),
-    ];
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: isDark ? JahatColors.cardDark : JahatColors.card,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: isDark ? JahatColors.borderDark : JahatColors.border,
-        ),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: stages.map((item) {
-          final stage = item.$1;
-          final title = item.$2;
-          final icon = item.$3;
-          final isCurrent = pet.stage == stage;
-          final isUnlocked = pet.stage.index >= stage.index;
-
-          return Expanded(
-            child: Column(
-              children: [
-                Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: isCurrent
-                        ? JahatColors.primary
-                        : isUnlocked
-                        ? JahatColors.primary.withValues(alpha: 0.2)
-                        : (isDark
-                              ? const Color(0xFF1E293B)
-                              : const Color(0xFFE2E8F0)),
-                    border: Border.all(
-                      color: isCurrent
-                          ? JahatColors.accent
-                          : isUnlocked
-                          ? JahatColors.primary
-                          : Colors.transparent,
-                      width: isCurrent ? 2.5 : 1,
-                    ),
-                  ),
-                  child: Icon(
-                    icon,
-                    size: 20,
-                    color: isCurrent
-                        ? Colors.white
-                        : isUnlocked
-                        ? JahatColors.primary
-                        : (isDark ? Colors.white38 : Colors.black38),
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontFamily: 'IRANSans',
-                    fontSize: 10.5,
-                    fontWeight: isCurrent ? FontWeight.bold : FontWeight.normal,
-                    color: isCurrent
-                        ? JahatColors.primary
-                        : (isDark ? Colors.white70 : Colors.black87),
-                  ),
-                ),
-              ],
-            ),
-          );
-        }).toList(),
-      ),
-    );
-  }
-
-  Widget _buildPetAvatar(PetModel pet, bool isDark) {
-    final skinColor = _getSkinColor(pet.equippedSkin);
-
-    return GestureDetector(
-      onTap: () {
-        HapticFeedback.lightImpact();
-        ref.read(petProvider.notifier).setMood(PetMood.happy);
-        setState(() {
-          _dialogueText =
-              'قلقلک نده! آماده‌ام با هم درس و کوئیز بعدی رو شروع کنیم!';
-        });
-      },
-      child: AnimatedBuilder(
-        animation: _bounceAnimation,
-        builder: (context, child) {
-          // If sleepy, gently breathe; if egg, wobble; otherwise bounce
-          final yOffset = pet.mood == PetMood.sleepy
-              ? _bounceAnimation.value * 0.3
-              : _bounceAnimation.value;
-          return Transform.translate(
-            offset: Offset(0, yOffset),
-            child: ScaleTransition(
-              scale: pet.mood == PetMood.sleepy
-                  ? _pulseAnimation
-                  : const AlwaysStoppedAnimation(1.0),
-              child: child,
-            ),
-          );
-        },
-        child: Container(
-          width: 190,
-          height: 190,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: RadialGradient(
-              colors: [skinColor.withValues(alpha: 0.35), Colors.transparent],
-            ),
-          ),
-          child: Center(
-            child: Stack(
-              clipBehavior: Clip.none,
-              alignment: Alignment.center,
-              children: [
-                // Base Body depending on Stage
-                _buildStageBody(pet, skinColor),
-
-                // Equipped Hat / Accessory
-                if (pet.equippedHat != null && pet.equippedHat != 'none')
-                  Positioned(
-                    top: pet.stage == PetEvolutionStage.egg ? -4 : 2,
-                    child: _buildEquippedHat(pet.equippedHat!),
-                  ),
-
-                // Mood Floating Badge
-                Positioned(
-                  bottom: 6,
-                  right: 14,
-                  child: Container(
-                    padding: const EdgeInsets.all(6),
-                    decoration: BoxDecoration(
-                      color: isDark ? JahatColors.cardDark : Colors.white,
-                      shape: BoxShape.circle,
-                      boxShadow: const [
-                        BoxShadow(color: Colors.black26, blurRadius: 4),
-                      ],
-                    ),
-                    child: Icon(
-                      _getMoodIcon(pet.mood),
-                      size: 18,
-                      color: _getMoodColor(pet.mood),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  MascotState _petMoodToMascot(PetMood mood, bool isMaster) {
-    if (isMaster) return MascotState.celebrating;
-    return switch (mood) {
-      PetMood.sleepy => MascotState.sleeping,
-      PetMood.happy => MascotState.happy,
-      PetMood.hungry => MascotState.worried,
-      PetMood.studying => MascotState.thinking,
-    };
-  }
-
-  Widget _buildStageBody(PetModel pet, Color skinColor) {
-    switch (pet.stage) {
-      case PetEvolutionStage.egg:
-        return Container(
-          width: 110,
-          height: 130,
-          decoration: BoxDecoration(
-            color: skinColor,
-            borderRadius: const BorderRadius.vertical(
-              top: Radius.elliptical(55, 75),
-              bottom: Radius.elliptical(55, 55),
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: skinColor.withValues(alpha: 0.4),
-                blurRadius: 18,
-                offset: const Offset(0, 6),
-              ),
-            ],
-          ),
-          child: Center(
-            child: Icon(
-              Icons.auto_awesome,
-              size: 44,
-              color: Colors.white.withValues(alpha: 0.8),
-            ),
-          ),
-        );
-
-      case PetEvolutionStage.infant:
-        return Center(
-          child: MascotSprite(
-            state: _petMoodToMascot(pet.mood, false),
-            size: 110,
-          ),
-        );
-
-      case PetEvolutionStage.teen:
-        return Center(
-          child: MascotSprite(
-            state: _petMoodToMascot(pet.mood, false),
-            size: 135,
-          ),
-        );
-
-      case PetEvolutionStage.master:
-        return Center(
-          child: MascotSprite(
-            state: _petMoodToMascot(pet.mood, true),
-            size: 155,
-          ),
-        );
-    }
-  }
-
-  Widget _buildEquippedHat(String hat) {
-    IconData hatIcon;
-    Color hatColor = JahatColors.accent;
-
-    switch (hat) {
-      case 'grad_cap':
-        hatIcon = Icons.school_rounded;
-        hatColor = Colors.amber;
-        break;
-      case 'crown':
-        hatIcon = Icons.military_tech_rounded;
-        hatColor = Colors.amber;
-        break;
-      case 'wizard':
-        hatIcon = Icons.auto_awesome_rounded;
-        hatColor = const Color(0xFFA855F7);
-        break;
-      case 'headband':
-        hatIcon = Icons.flash_on_rounded;
-        hatColor = const Color(0xFFEF4444);
-        break;
-      default:
-        hatIcon = Icons.star_rounded;
-    }
-
-    return Container(
-      padding: const EdgeInsets.all(6),
-      decoration: BoxDecoration(
-        color: hatColor,
-        shape: BoxShape.circle,
-        boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 4)],
-      ),
-      child: Icon(hatIcon, size: 20, color: Colors.black87),
-    );
-  }
-
-  Widget _buildMoodIndicatorRow(PetModel pet, bool isDark) {
+  Widget _buildHud(GamificationSummary summary, bool isDark) {
     return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-          decoration: BoxDecoration(
-            color: _getMoodColor(pet.mood).withValues(alpha: 0.15),
-            borderRadius: BorderRadius.circular(JahatColors.radiusPill),
-            border: Border.all(
-              color: _getMoodColor(pet.mood).withValues(alpha: 0.4),
-            ),
+        Expanded(
+          child: SanctuaryHudPill(
+            icon: Icons.bolt_rounded,
+            color: JahatWorldColors.xp,
+            label: 'سطح',
+            value: summary.currentLevel,
+            isDark: isDark,
           ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                _getMoodIcon(pet.mood),
-                size: 16,
-                color: _getMoodColor(pet.mood),
-              ),
-              const SizedBox(width: 6),
-              Text(
-                'حال و هوا: ${pet.mood.titleFa}',
-                style: TextStyle(
-                  fontFamily: 'IRANSans',
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                  color: _getMoodColor(pet.mood),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                '• انرژی: ${pet.energy}٪',
-                style: TextStyle(
-                  fontFamily: 'IRANSans',
-                  fontSize: 11.5,
-                  color: isDark ? Colors.white70 : Colors.black87,
-                ),
-              ),
-            ],
+        ),
+        const SizedBox(width: AppDimensions.space8),
+        Expanded(
+          child: SanctuaryHudPill(
+            icon: Icons.local_fire_department_rounded,
+            color: JahatWorldColors.streak,
+            label: 'استمرار',
+            value: summary.streakDays,
+            isDark: isDark,
+          ),
+        ),
+        const SizedBox(width: AppDimensions.space8),
+        Expanded(
+          child: SanctuaryHudPill(
+            icon: Icons.diamond_rounded,
+            color: JahatColors.gems,
+            label: 'جم',
+            value: summary.gems,
+            isDark: isDark,
           ),
         ),
       ],
     );
   }
 
-  Widget _buildEvolutionCard(PetModel pet, bool isDark) {
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: isDark ? JahatColors.cardDark : JahatColors.card,
-        borderRadius: BorderRadius.circular(JahatColors.radiusXl),
-        border: Border.all(
-          color: isDark ? JahatColors.borderDark : JahatColors.border,
-        ),
-      ),
-      child: Column(
+  Widget _buildStage(PetModel pet, bool isDark) {
+    final glow = moodColorOf(pet.mood);
+
+    return SizedBox(
+      height: 372,
+      child: Stack(
+        clipBehavior: Clip.none,
+        alignment: Alignment.center,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '${pet.name} (سطح ${pet.level})',
-                    style: const TextStyle(
-                      fontFamily: 'IRANYekan',
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'مرحله رشد: ${pet.stage.titleFa}',
-                    style: const TextStyle(
-                      fontFamily: 'IRANSans',
-                      fontSize: 12,
-                      color: JahatColors.mutedForeground,
-                    ),
-                  ),
-                ],
+          Positioned(
+            bottom: 44,
+            child: Container(
+              width: 296,
+              height: 296,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: RadialGradient(
+                  colors: [
+                    glow.withValues(alpha: isDark ? 0.26 : 0.16),
+                    glow.withValues(alpha: 0.04),
+                    Colors.transparent,
+                  ],
+                ),
               ),
-              Container(
+            ),
+          ),
+          Positioned(
+            bottom: 72,
+            child: AnimatedBuilder(
+              animation: _orbitController,
+              builder: (context, _) {
+                final t = _orbitController.value * 2 * math.pi;
+                return SizedBox(
+                  width: 282,
+                  height: 282,
+                  child: Stack(
+                    children: List.generate(3, (i) {
+                      final angle = t + i * (2 * math.pi / 3);
+                      return Align(
+                        alignment: Alignment(
+                          math.cos(angle) * 0.92,
+                          math.sin(angle) * 0.5,
+                        ),
+                        child: Opacity(
+                          opacity: 0.22 + 0.4 * math.sin(angle).abs(),
+                          child: const Icon(
+                            Icons.auto_awesome,
+                            size: 14,
+                            color: JahatWorldColors.starFilled,
+                          ),
+                        ),
+                      );
+                    }),
+                  ),
+                );
+              },
+            ),
+          ),
+          Positioned(
+            top: 0,
+            child: SanctuarySpeechBubble(text: _speech, isDark: isDark),
+          ),
+          Positioned(
+            bottom: 44,
+            child: HodhodAnimationWidget(
+              controller: _hodhod,
+              size: 212,
+              showSpeechBubble: false,
+              showGlow: false,
+              enableEyeTracking: true,
+              enableTapToTickle: false,
+              onTap: _onTapHodhod,
+            ),
+          ),
+          Positioned(bottom: 24, child: _buildPerch(isDark)),
+          Positioned(
+            bottom: 164,
+            child: AnimatedBuilder(
+              animation: _floatController,
+              builder: (context, child) {
+                final t = _floatController.value;
+                if (_floatLabel == null || t == 0) {
+                  return const SizedBox.shrink();
+                }
+                return Opacity(
+                  opacity: (1 - t).clamp(0.0, 1.0),
+                  child: Transform.translate(
+                    offset: Offset(0, -34 * Curves.easeOutCubic.transform(t)),
+                    child: child,
+                  ),
+                );
+              },
+              child: Container(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
+                  horizontal: AppDimensions.space12,
+                  vertical: AppDimensions.space4,
                 ),
                 decoration: BoxDecoration(
-                  color: JahatColors.accent.withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(JahatColors.radiusPill),
+                  color: JahatWorldColors.xp,
+                  borderRadius: BorderRadius.circular(AppDimensions.radiusPill),
+                  boxShadow: [
+                    BoxShadow(
+                      color: JahatWorldColors.xp.withValues(alpha: 0.45),
+                      blurRadius: 12,
+                    ),
+                  ],
                 ),
                 child: Text(
-                  '${pet.currentXp} / ${pet.requiredXpForNextStage} XP',
+                  _floatLabel ?? '',
+                  textDirection: TextDirection.ltr,
                   style: const TextStyle(
                     fontFamily: 'IRANYekan',
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                    color: JahatColors.accent,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w900,
+                    color: JahatColors.accentForeground,
                   ),
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: 14),
-
-          // Evolution progress bar
-          ClipRRect(
-            borderRadius: BorderRadius.circular(6),
-            child: LinearProgressIndicator(
-              value: pet.evolutionProgress,
-              minHeight: 10,
-              backgroundColor: isDark ? Colors.white10 : Colors.black12,
-              valueColor: const AlwaysStoppedAnimation(JahatColors.accent),
             ),
           ),
         ],
@@ -554,104 +377,207 @@ class _PetSanctuaryPageState extends ConsumerState<PetSanctuaryPage>
     );
   }
 
-  Widget _buildActionButtons(PetModel pet, bool isDark) {
+  Widget _buildPerch(bool isDark) {
+    return Column(
+      children: [
+        Container(
+          width: 132,
+          height: 24,
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF1B2C35) : const Color(0xFFDCE9EE),
+            borderRadius: BorderRadius.circular(AppDimensions.radiusPill),
+            border: Border.all(
+              color: isDark ? const Color(0xFF2A3D47) : const Color(0xFFC7D9E1),
+              width: 2,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: isDark ? 0.45 : 0.12),
+                blurRadius: 18,
+                offset: const Offset(0, 10),
+              ),
+            ],
+          ),
+        ),
+        Container(
+          width: 100,
+          height: 7,
+          margin: const EdgeInsets.only(top: 3),
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF12202A) : const Color(0xFFC9DAE2),
+            borderRadius: BorderRadius.circular(AppDimensions.radiusPill),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildVitals(PetModel pet, bool isDark) {
+    final happiness = (58 + pet.bond).clamp(0, 100);
+    final moodColor = moodColorOf(pet.mood);
+
+    return SanctuaryTactileCard(
+      isDark: isDark,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      pet.name,
+                      style: TextStyle(
+                        fontFamily: 'IRANYekan',
+                        fontSize: 17,
+                        fontWeight: FontWeight.w900,
+                        color: isDark
+                            ? JahatColors.foregroundDark
+                            : JahatColors.foreground,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${pet.stage.titleFa} • سطح ${fa(pet.level)}',
+                      style: TextStyle(
+                        fontFamily: 'IRANSans',
+                        fontSize: 12,
+                        color: isDark
+                            ? JahatColors.mutedForegroundDark
+                            : JahatColors.mutedForeground,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppDimensions.space12,
+                  vertical: AppDimensions.space6,
+                ),
+                decoration: BoxDecoration(
+                  color: moodColor.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(
+                    AppDimensions.radiusPill,
+                  ),
+                  border: Border.all(color: moodColor.withValues(alpha: 0.45)),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(moodIconOf(pet.mood), size: 14, color: moodColor),
+                    const SizedBox(width: AppDimensions.space4),
+                    Text(
+                      pet.mood.titleFa,
+                      style: TextStyle(
+                        fontFamily: 'IRANSans',
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: moodColor,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppDimensions.space16),
+          SanctuaryGlossyBar(
+            label: 'انرژی',
+            value: pet.evolutionProgress,
+            fill: JahatColors.nodeCompleted,
+            isDark: isDark,
+            trailing: '${fa(pet.energy)}٪',
+          ),
+          const SizedBox(height: AppDimensions.space12),
+          SanctuaryGlossyBar(
+            label: 'پیوند',
+            value: happiness / 100,
+            fill: JahatWorldColors.streak,
+            isDark: isDark,
+            trailing: '${fa(happiness)}٪',
+          ),
+          const SizedBox(height: AppDimensions.space12),
+          SanctuaryGlossyBar(
+            label: 'تا تکامل بعدی',
+            value: pet.evolutionProgress,
+            fill: JahatWorldColors.xp,
+            isDark: isDark,
+            trailing:
+                '${fa(pet.currentXp)} / ${fa(pet.requiredXpForNextStage)}',
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildActions(bool isDark) {
     return Column(
       children: [
         Row(
           children: [
             Expanded(
-              child: OutlinedButton.icon(
-                onPressed: () {
-                  ref.read(petProvider.notifier).feed();
-                  setState(() {
-                    _dialogueText =
-                        'به‌به! انرژی مضاعف گرفتم. بزن بریم درس بخونیم!';
-                  });
-                },
-                icon: const Icon(
-                  Icons.cookie_rounded,
-                  color: JahatColors.accent,
-                ),
-                label: const Text('تغذیه دانایی'),
-                style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  textStyle: const TextStyle(
-                    fontFamily: 'IRANSans',
-                    fontWeight: FontWeight.bold,
-                  ),
+              child: SanctuaryActionTile(
+                label: 'تغذیه دانایی',
+                icon: Icons.cookie_rounded,
+                fill: JahatWorldColors.xp,
+                lip: const Color(0xFFD49B00),
+                ink: JahatColors.accentForeground,
+                onTap: () => _interact(
+                  action: 'feed',
+                  xp: 15,
+                  speech: 'به‌به! انرژی مضاعف گرفتم. بزن بریم درس بخونیم!',
+                  pose: HodhodPose.thumbsup,
                 ),
               ),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: AppDimensions.space8),
             Expanded(
-              child: ElevatedButton.icon(
-                onPressed: () {
-                  ref.read(petProvider.notifier).train();
-                  setState(() {
-                    _dialogueText =
-                        'تمرین و مطالعه فعال آغاز شد! ذهن آماده تست‌زنی است.';
-                  });
-                },
-                icon: const Icon(Icons.school_rounded),
-                label: const Text('مطالعه و تمرین'),
-                style: ElevatedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  textStyle: const TextStyle(
-                    fontFamily: 'IRANSans',
-                    fontWeight: FontWeight.bold,
-                  ),
+              child: SanctuaryActionTile(
+                label: 'تمرین و مطالعه',
+                icon: Icons.school_rounded,
+                fill: const Color(0xFF4788F2),
+                lip: const Color(0xFF2B66C9),
+                ink: Colors.white,
+                onTap: () => _interact(
+                  action: 'train',
+                  xp: 30,
+                  speech: 'تمرین شروع شد! ذهنم آمادهٔ تست‌زنیه 🧠',
+                  pose: HodhodPose.reading,
                 ),
               ),
             ),
           ],
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: AppDimensions.space8),
         Row(
           children: [
             Expanded(
-              child: OutlinedButton.icon(
-                onPressed: () {
-                  ref.read(petProvider.notifier).sleep();
-                  setState(() {
-                    _dialogueText =
-                        'هیس... جهت‌یار خوابیده تا انرژی ذهنش ریکاوری بشه.';
-                  });
-                },
-                icon: const Icon(
-                  Icons.bedtime_rounded,
-                  color: Color(0xFF6366F1),
-                ),
-                label: const Text('خواب و استراحت'),
-                style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  textStyle: const TextStyle(
-                    fontFamily: 'IRANSans',
-                    fontWeight: FontWeight.bold,
-                  ),
+              child: SanctuaryActionTile(
+                label: 'خواب و استراحت',
+                icon: Icons.bedtime_rounded,
+                fill: isDark ? JahatColors.cardDark : Colors.white,
+                lip: const Color(0xFF6366F1),
+                ink: const Color(0xFF6366F1),
+                onTap: () => _interact(
+                  action: 'sleep',
+                  xp: 5,
+                  speech: 'هیس... دارم انرژی ذهنم رو ریکاوری می‌کنم.',
+                  pose: HodhodPose.neutral,
                 ),
               ),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: AppDimensions.space8),
             Expanded(
-              child: OutlinedButton.icon(
-                onPressed: () {
-                  ref.read(petProvider.notifier).setMood(PetMood.happy);
-                  setState(() {
-                    _dialogueText = 'آخ جون نوازش! پر از انرژی مثبت شدم!';
-                  });
-                },
-                icon: const Icon(
-                  Icons.favorite_rounded,
-                  color: Color(0xFFEC4899),
-                ),
-                label: const Text('نوازش و نشاط'),
-                style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  textStyle: const TextStyle(
-                    fontFamily: 'IRANSans',
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
+              child: SanctuaryActionTile(
+                label: 'نوازش و نشاط',
+                icon: Icons.favorite_rounded,
+                fill: isDark ? JahatColors.cardDark : Colors.white,
+                lip: const Color(0xFFEC4899),
+                ink: const Color(0xFFEC4899),
+                onTap: _onTapHodhod,
               ),
             ),
           ],
@@ -660,166 +586,138 @@ class _PetSanctuaryPageState extends ConsumerState<PetSanctuaryPage>
     );
   }
 
-  Widget _buildCustomizationButton(PetModel pet, bool isDark) {
-    return SizedBox(
-      width: double.infinity,
-      child: ElevatedButton.icon(
-        onPressed: () => _showCustomizationSheet(pet, isDark),
-        icon: const Icon(Icons.palette_outlined),
-        label: const Text(
-          'شخصی‌سازی ظاهر و اکسسوری‌ها',
-          style: TextStyle(fontFamily: 'IRANSans', fontWeight: FontWeight.bold),
-        ),
-        style: ElevatedButton.styleFrom(
-          backgroundColor: isDark ? JahatColors.cardDark : Colors.white,
-          foregroundColor: JahatColors.primary,
-          elevation: 1,
-          side: const BorderSide(color: JahatColors.primary, width: 1.5),
-          padding: const EdgeInsets.symmetric(vertical: 14),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(JahatColors.radiusMd),
-          ),
-        ),
-      ),
-    );
-  }
+  void _showCustomizationSheet(bool isDark) {
+    const hats = [
+      ('none', 'بدون کلاه', Icons.not_interested_rounded),
+      ('grad_cap', 'کلاه فارغ‌التحصیلی', Icons.school_rounded),
+      ('crown', 'تاج خرد', Icons.military_tech_rounded),
+      ('wizard', 'کلاه جادوگر', Icons.auto_awesome_rounded),
+      ('headband', 'هدبند تمرکز', Icons.flash_on_rounded),
+    ];
+    const skins = [
+      ('classic_blue', 'آبی نیلگون', Color(0xFF4F46E5)),
+      ('cosmic_purple', 'بنفش کهکشانی', Color(0xFF7C3AED)),
+      ('gold_sun', 'طلایی خورشیدی', Color(0xFFD97706)),
+      ('emerald', 'سبز زمردی', Color(0xFF059669)),
+    ];
 
-  void _showCustomizationSheet(PetModel currentPet, bool isDark) {
-    showModalBottomSheet(
+    showModalBottomSheet<void>(
       context: context,
       backgroundColor: isDark ? JahatColors.cardDark : JahatColors.card,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       builder: (ctx) {
         return Consumer(
           builder: (context, ref, _) {
             final pet = ref.watch(petProvider);
+            final headingStyle = TextStyle(
+              fontFamily: 'IRANYekan',
+              fontSize: 14,
+              fontWeight: FontWeight.w800,
+              color:
+                  isDark ? JahatColors.foregroundDark : JahatColors.foreground,
+            );
 
-            final hats = [
-              ('none', 'بدون کلاه', Icons.not_interested_rounded),
-              ('grad_cap', 'کلاه فارغ‌التحصیلی', Icons.school_rounded),
-              ('crown', 'تاج خرد', Icons.military_tech_rounded),
-              ('wizard', 'کلاه جادوگر', Icons.auto_awesome_rounded),
-              ('headband', 'هدبند تمرکز', Icons.flash_on_rounded),
-            ];
-
-            final skins = [
-              ('classic_blue', 'آبی نیلگون', const Color(0xFF4F46E5)),
-              ('cosmic_purple', 'بنفش کهکشانی', const Color(0xFF7C3AED)),
-              ('gold_sun', 'طلایی خورشیدی', const Color(0xFFD97706)),
-              ('emerald', 'سبز زمردی', const Color(0xFF059669)),
-            ];
-
-            return Directionality(
-              textDirection: TextDirection.rtl,
+            return SafeArea(
               child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 20,
-                  vertical: 20,
+                padding: const EdgeInsets.fromLTRB(
+                  AppDimensions.space20,
+                  AppDimensions.space20,
+                  AppDimensions.space20,
+                  AppDimensions.space16,
                 ),
                 child: SingleChildScrollView(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'انتخاب کلاه و نشان:',
-                        style: TextStyle(
-                          fontFamily: 'IRANYekan',
-                          fontSize: 15,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
+                      Text('کلاه و نشان هدهد', style: headingStyle),
+                      const SizedBox(height: AppDimensions.space12),
                       Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
+                        spacing: AppDimensions.space8,
+                        runSpacing: AppDimensions.space8,
                         children: hats.map((item) {
-                          final id = item.$1;
-                          final label = item.$2;
-                          final isSelected = (pet.equippedHat ?? 'none') == id;
+                          final (id, label, icon) = item;
+                          final selected = (pet.equippedHat ?? 'none') == id;
                           return ChoiceChip(
+                            avatar: Icon(icon, size: 16),
                             label: Text(
                               label,
                               style: const TextStyle(
                                 fontFamily: 'IRANSans',
-                                fontSize: 11,
+                                fontSize: 11.5,
                               ),
                             ),
-                            selected: isSelected,
-                            onSelected: (selected) {
-                              if (selected) {
-                                ref
-                                    .read(petProvider.notifier)
-                                    .customize(equippedHat: id);
-                              }
-                            },
-                          );
-                        }).toList(),
-                      ),
-                      const SizedBox(height: 20),
-                      const Text(
-                        'انتخاب رنگ پوسته:',
-                        style: TextStyle(
-                          fontFamily: 'IRANYekan',
-                          fontSize: 15,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      Wrap(
-                        spacing: 12,
-                        children: skins.map((item) {
-                          final id = item.$1;
-                          final color = item.$3;
-                          final isSelected =
-                              (pet.equippedSkin ?? 'classic_blue') == id;
-                          return GestureDetector(
-                            onTap: () {
+                            selected: selected,
+                            onSelected: (_) {
+                              HapticFeedback.selectionClick();
                               ref
                                   .read(petProvider.notifier)
-                                  .customize(equippedSkin: id);
+                                  .customize(equippedHat: id);
                             },
-                            child: Container(
-                              width: 44,
-                              height: 44,
-                              decoration: BoxDecoration(
-                                color: color,
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: isSelected
-                                      ? Colors.white
-                                      : Colors.transparent,
-                                  width: 3,
+                          );
+                        }).toList(),
+                      ),
+                      const SizedBox(height: AppDimensions.space20),
+                      Text('پوستۀ هدهد', style: headingStyle),
+                      const SizedBox(height: AppDimensions.space12),
+                      Wrap(
+                        spacing: AppDimensions.space12,
+                        runSpacing: AppDimensions.space12,
+                        children: skins.map((item) {
+                          final (id, label, color) = item;
+                          final selected =
+                              (pet.equippedSkin ?? 'classic_blue') == id;
+                          return Semantics(
+                            label: label,
+                            selected: selected,
+                            button: true,
+                            child: GestureDetector(
+                              onTap: () {
+                                HapticFeedback.selectionClick();
+                                ref
+                                    .read(petProvider.notifier)
+                                    .customize(equippedSkin: id);
+                              },
+                              child: Container(
+                                width: 48,
+                                height: 48,
+                                decoration: BoxDecoration(
+                                  color: color,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: selected
+                                        ? JahatWorldColors.xp
+                                        : Colors.transparent,
+                                    width: 3,
+                                  ),
+                                  boxShadow: [
+                                    if (selected)
+                                      BoxShadow(
+                                        color: color.withValues(alpha: 0.6),
+                                        blurRadius: 10,
+                                        offset: const Offset(0, 2),
+                                      ),
+                                  ],
                                 ),
-                                boxShadow: [
-                                  if (isSelected)
-                                    BoxShadow(
-                                      color: color.withValues(alpha: 0.6),
-                                      blurRadius: 8,
-                                      offset: const Offset(0, 2),
-                                    ),
-                                ],
+                                child: selected
+                                    ? const Icon(
+                                        Icons.check,
+                                        color: Colors.white,
+                                        size: 22,
+                                      )
+                                    : null,
                               ),
-                              child: isSelected
-                                  ? const Icon(
-                                      Icons.check,
-                                      color: Colors.white,
-                                      size: 22,
-                                    )
-                                  : null,
                             ),
                           );
                         }).toList(),
                       ),
-                      const SizedBox(height: 24),
-                      SizedBox(
-                        width: double.infinity,
-                        child: ElevatedButton(
-                          onPressed: () => Navigator.pop(ctx),
-                          child: const Text('ثبت تغییرات'),
-                        ),
+                      const SizedBox(height: AppDimensions.space24),
+                      Duo3DActionButton.primary(
+                        label: 'ثبت تغییرات',
+                        icon: Icons.check_rounded,
+                        onTap: () => Navigator.pop(ctx),
                       ),
                     ],
                   ),
@@ -830,45 +728,5 @@ class _PetSanctuaryPageState extends ConsumerState<PetSanctuaryPage>
         );
       },
     );
-  }
-
-  Color _getSkinColor(String? skin) {
-    switch (skin) {
-      case 'cosmic_purple':
-        return const Color(0xFF7C3AED);
-      case 'gold_sun':
-        return const Color(0xFFD97706);
-      case 'emerald':
-        return const Color(0xFF059669);
-      case 'classic_blue':
-      default:
-        return JahatColors.primary;
-    }
-  }
-
-  IconData _getMoodIcon(PetMood mood) {
-    switch (mood) {
-      case PetMood.happy:
-        return Icons.sentiment_very_satisfied_rounded;
-      case PetMood.sleepy:
-        return Icons.bedtime_rounded;
-      case PetMood.hungry:
-        return Icons.restaurant_rounded;
-      case PetMood.studying:
-        return Icons.menu_book_rounded;
-    }
-  }
-
-  Color _getMoodColor(PetMood mood) {
-    switch (mood) {
-      case PetMood.happy:
-        return const Color(0xFF10B981);
-      case PetMood.sleepy:
-        return const Color(0xFF6366F1);
-      case PetMood.hungry:
-        return const Color(0xFFF59E0B);
-      case PetMood.studying:
-        return JahatColors.primary;
-    }
   }
 }
