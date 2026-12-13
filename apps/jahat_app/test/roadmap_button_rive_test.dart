@@ -105,48 +105,49 @@ void main() {
       );
     });
 
-    testWidgets('Tapping speech bubble or label pill triggers onTap and exposes Semantics', (
-      tester,
-    ) async {
-      int tapCount = 0;
-      const node = RoadmapNode(
-        id: 'n_full_hit',
-        roadmapId: 'rm1',
-        title: 'ردیف میانی کیبورد',
-        type: RoadmapNodeType.videoLesson,
-        order: 1,
-        positionX: 0,
-        positionY: 0,
-      );
+    testWidgets(
+      'Tapping speech bubble or label pill triggers onTap and exposes Semantics',
+      (tester) async {
+        int tapCount = 0;
+        const node = RoadmapNode(
+          id: 'n_full_hit',
+          roadmapId: 'rm1',
+          title: 'ردیف میانی کیبورد',
+          type: RoadmapNodeType.videoLesson,
+          order: 1,
+          positionX: 0,
+          positionY: 0,
+        );
 
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: Center(
-              child: RoadmapNodeButton(
-                node: node,
-                status: NodeProgressStatus.available,
-                isCurrentTarget: true,
-                onTap: () => tapCount++,
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: Center(
+                child: RoadmapNodeButton(
+                  node: node,
+                  status: NodeProgressStatus.available,
+                  isCurrentTarget: true,
+                  onTap: () => tapCount++,
+                ),
               ),
             ),
           ),
-        ),
-      );
+        );
 
-      await tester.tap(find.text('شروع کن!'));
-      await tester.pump();
-      expect(tapCount, equals(1));
+        await tester.tap(find.text('شروع کن!'));
+        await tester.pump();
+        expect(tapCount, equals(1));
 
-      await tester.tap(find.text('ردیف میانی کیبورد'));
-      await tester.pump();
-      expect(tapCount, equals(2));
+        await tester.tap(find.text('ردیف میانی کیبورد'));
+        await tester.pump();
+        expect(tapCount, equals(2));
 
-      expect(
-        find.bySemanticsLabel(RegExp('ردیف میانی کیبورد')),
-        findsOneWidget,
-      );
-    });
+        expect(
+          find.bySemanticsLabel(RegExp('ردیف میانی کیبورد')),
+          findsOneWidget,
+        );
+      },
+    );
 
     test('All 6 PNG fallback button assets exist on disk', () {
       final assets = [

@@ -422,91 +422,85 @@ void main() {
       },
     );
 
-    test(
-      'GamificationNotifier uses real API leaderboard and returns empty list when API is empty',
-      () async {
-        final dio = Dio(BaseOptions(baseUrl: 'http://localhost:3001/api/v1'));
-        dio.httpClientAdapter = _FakeGamificationAdapter((options) {
-          if (options.queryParameters['period'] == 'all_time') {
-            return {'period': 'all_time', 'entries': <dynamic>[], 'myRank': null};
-          }
-          return {
-            'period': 'weekly',
-            'entries': [
-              {
-                'rank': 1,
-                'userId': 'u1',
-                'name': 'شما',
-                'xp': 5200,
-                'streak': 14,
-                'isMe': true,
-              },
-              {
-                'rank': 2,
-                'userId': 'u2',
-                'name': 'آروش',
-                'xp': 680,
-                'streak': 3,
-                'isMe': false,
-              },
-            ],
-            'myRank': 1,
-          };
-        });
-        final api = GamificationApi(CoreApiClient(customCoreDio: dio));
-        final notifier = GamificationNotifier(null, null, api);
+    test('GamificationNotifier uses real API leaderboard and returns empty list when API is empty', () async {
+      final dio = Dio(BaseOptions(baseUrl: 'http://localhost:3001/api/v1'));
+      dio.httpClientAdapter = _FakeGamificationAdapter((options) {
+        if (options.queryParameters['period'] == 'all_time') {
+          return {'period': 'all_time', 'entries': <dynamic>[], 'myRank': null};
+        }
+        return {
+          'period': 'weekly',
+          'entries': [
+            {
+              'rank': 1,
+              'userId': 'u1',
+              'name': 'شما',
+              'xp': 5200,
+              'streak': 14,
+              'isMe': true,
+            },
+            {
+              'rank': 2,
+              'userId': 'u2',
+              'name': 'آروش',
+              'xp': 680,
+              'streak': 3,
+              'isMe': false,
+            },
+          ],
+          'myRank': 1,
+        };
+      });
+      final api = GamificationApi(CoreApiClient(customCoreDio: dio));
+      final notifier = GamificationNotifier(null, null, api);
 
-        final weekly = await notifier.fetchWeeklyLeaderboard();
-        expect(weekly.length, equals(2));
-        expect(weekly.first.name, equals('شما'));
-        expect(weekly.first.isMe, isTrue);
+      final weekly = await notifier.fetchWeeklyLeaderboard();
+      expect(weekly.length, equals(2));
+      expect(weekly.first.name, equals('شما'));
+      expect(weekly.first.isMe, isTrue);
 
-        final allTime = await notifier.fetchAllTimeLeaderboard();
-        expect(allTime, isEmpty);
-      },
-    );
+      final allTime = await notifier.fetchAllTimeLeaderboard();
+      expect(allTime, isEmpty);
+    });
 
-    test(
-      'PetNotifier.interact prevents stage regression and reconciles server response',
-      () async {
-        final dio = Dio(BaseOptions(baseUrl: 'http://localhost:3001/api/v1'));
-        dio.httpClientAdapter = _FakeGamificationAdapter((options) {
-          if (options.path.endsWith('/pet')) {
-            return {
-              'pet': {
-                'id': 'pet_1',
-                'name': 'جهت‌یار',
-                'stage': 'TEEN',
-                'mood': 'HAPPY',
-                'level': 3,
-                'currentXp': 280,
-                'requiredXpForNextStage': 600,
-              },
-            };
-          }
+    test('PetNotifier.interact prevents stage regression and reconciles server response', () async {
+      final dio = Dio(BaseOptions(baseUrl: 'http://localhost:3001/api/v1'));
+      dio.httpClientAdapter = _FakeGamificationAdapter((options) {
+        if (options.path.endsWith('/pet')) {
           return {
             'pet': {
               'id': 'pet_1',
               'name': 'جهت‌یار',
-              'stage': 'INFANT',
+              'stage': 'TEEN',
               'mood': 'HAPPY',
               'level': 3,
-              'currentXp': 295,
+              'currentXp': 280,
               'requiredXpForNextStage': 600,
             },
-            'xpEarned': 15,
           };
-        });
-        final api = GamificationApi(CoreApiClient(customCoreDio: dio));
-        final notifier = PetNotifier(null, api);
-        await notifier.fetchPet();
-        expect(notifier.state.stage, equals(PetEvolutionStage.teen));
+        }
+        return {
+          'pet': {
+            'id': 'pet_1',
+            'name': 'جهت‌یار',
+            'stage': 'INFANT',
+            'mood': 'HAPPY',
+            'level': 3,
+            'currentXp': 295,
+            'requiredXpForNextStage': 600,
+          },
+          'xpEarned': 15,
+        };
+      });
+      final api = GamificationApi(CoreApiClient(customCoreDio: dio));
+      final notifier = PetNotifier(null, api);
+      await notifier.fetchPet();
+      expect(notifier.state.stage, equals(PetEvolutionStage.teen));
 
-        await notifier.feed();
-        expect(notifier.state.stage, equals(PetEvolutionStage.teen));
-        expect(notifier.state.currentXp, greaterThanOrEqualTo(295));
-      },
-    );
+      await notifier.feed();
+      expect(notifier.state.stage, equals(PetEvolutionStage.teen));
+      expect(notifier.state.currentXp, greaterThanOrEqualTo(295));
+    });
 
     testWidgets(
       'LeaderboardPage renders Rank 1 isMe card cleanly, enables back button, and switches tabs',

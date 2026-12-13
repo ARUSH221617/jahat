@@ -11,7 +11,7 @@ Future<void> showRoadmapNodeContentSheet({
   required BuildContext context,
   required RoadmapNode node,
   required Future<void> Function({required double score, required int stars})
-      onComplete,
+  onComplete,
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -19,17 +19,15 @@ Future<void> showRoadmapNodeContentSheet({
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
     ),
-    builder: (ctx) => _RoadmapNodeContentSheet(
-      node: node,
-      onComplete: onComplete,
-    ),
+    builder: (ctx) =>
+        _RoadmapNodeContentSheet(node: node, onComplete: onComplete),
   );
 }
 
 class _RoadmapNodeContentSheet extends StatefulWidget {
   final RoadmapNode node;
   final Future<void> Function({required double score, required int stars})
-      onComplete;
+  onComplete;
 
   const _RoadmapNodeContentSheet({
     required this.node,
@@ -63,12 +61,15 @@ class _RoadmapNodeContentSheetState extends State<_RoadmapNodeContentSheet> {
       final checklist = config?['checklist'] as List<dynamic>?;
       final hasText = _textController.text.trim().isNotEmpty;
       if (checklist != null && checklist.isNotEmpty) {
-        final checkedCount =
-            _checklistStates.values.where((checked) => checked).length;
+        final checkedCount = _checklistStates.values
+            .where((checked) => checked)
+            .length;
         if (checkedCount == 0 && !hasText) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content: Text('لطفاً حداقل یک مورد از چک‌لیست یا پاسخ تمرین را ثبت کنید.'),
+              content: Text(
+                'لطفاً حداقل یک مورد از چک‌لیست یا پاسخ تمرین را ثبت کنید.',
+              ),
             ),
           );
           return;
@@ -108,7 +109,8 @@ class _RoadmapNodeContentSheetState extends State<_RoadmapNodeContentSheet> {
     final config = widget.node.config;
     return Padding(
       padding: EdgeInsets.only(
-        bottom: MediaQuery.of(context).viewInsets.bottom + AppDimensions.space24,
+        bottom:
+            MediaQuery.of(context).viewInsets.bottom + AppDimensions.space24,
         left: AppDimensions.space24,
         right: AppDimensions.space24,
         top: AppDimensions.space24,
@@ -120,14 +122,11 @@ class _RoadmapNodeContentSheetState extends State<_RoadmapNodeContentSheet> {
           children: [
             Row(
               children: [
-                Icon(
-                  switch (widget.node.type) {
-                    RoadmapNodeType.readingLesson => Icons.menu_book_rounded,
-                    RoadmapNodeType.consultation => Icons.support_agent_rounded,
-                    _ => Icons.task_alt_rounded,
-                  },
-                  color: JahatColors.primary,
-                ),
+                Icon(switch (widget.node.type) {
+                  RoadmapNodeType.readingLesson => Icons.menu_book_rounded,
+                  RoadmapNodeType.consultation => Icons.support_agent_rounded,
+                  _ => Icons.task_alt_rounded,
+                }, color: JahatColors.primary),
                 const SizedBox(width: AppDimensions.space8),
                 Expanded(
                   child: Text(

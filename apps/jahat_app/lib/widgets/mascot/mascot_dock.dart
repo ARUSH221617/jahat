@@ -64,7 +64,9 @@ class MascotDock extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final dockPos = ref.watch(mascotDockProvider);
     final mascotState = ref.watch(mascotControllerProvider);
-    final isMinimized = ref.watch(petAgentProvider.select((s) => s.isMinimized));
+    final isMinimized = ref.watch(
+      petAgentProvider.select((s) => s.isMinimized),
+    );
 
     if (dockPos == MascotDockPosition.dockHidden && !forceVisible) {
       return const SizedBox.shrink();

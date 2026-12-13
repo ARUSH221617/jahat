@@ -175,13 +175,16 @@ class _StudentProfilePageState extends ConsumerState<StudentProfilePage>
       return;
     }
 
-    final source =
-        action == 'camera' ? ImageSource.camera : ImageSource.gallery;
+    final source = action == 'camera'
+        ? ImageSource.camera
+        : ImageSource.gallery;
     final picker = ImagePicker();
     try {
       final picked = await picker.pickImage(source: source, imageQuality: 70);
       if (picked == null || !mounted) return;
-      final dynamic fileData = kIsWeb ? await picked.readAsBytes() : picked.path;
+      final dynamic fileData = kIsWeb
+          ? await picked.readAsBytes()
+          : picked.path;
       setState(() => _isUploadingAvatar = true);
       final apiService = ref.read(apiServiceProvider);
       final response = await apiService.uploadAvatar(fileData);

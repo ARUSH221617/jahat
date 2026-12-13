@@ -77,9 +77,7 @@ class ExamProvider extends ChangeNotifier {
                   text: q.questionText,
                   type: q.type.value,
                   options: q.options
-                      .map(
-                        (opt) => (opt['text'] ?? opt['id'] ?? '').toString(),
-                      )
+                      .map((opt) => (opt['text'] ?? opt['id'] ?? '').toString())
                       .where((opt) => opt.isNotEmpty)
                       .toList(),
                 ),

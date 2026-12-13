@@ -522,10 +522,7 @@ class _RoadmapNodeButtonState extends State<RoadmapNodeButton>
   static rive.FileLoader _getFileLoader(String asset) {
     return _fileLoaderCache.putIfAbsent(
       asset,
-      () => rive.FileLoader.fromAsset(
-        asset,
-        riveFactory: rive.Factory.flutter,
-      ),
+      () => rive.FileLoader.fromAsset(asset, riveFactory: rive.Factory.flutter),
     );
   }
 

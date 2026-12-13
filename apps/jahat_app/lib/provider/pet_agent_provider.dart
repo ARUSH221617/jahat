@@ -244,9 +244,7 @@ class PetAgentNotifier extends AppNotifier<PetAgentState> {
       isExpanded: true,
       isMinimized: false,
       clearRecordingPath: true,
-      voiceFallbackNotice:
-          notice ??
-          'دسترسی به میکروفون در این محیط فعال نیست؛ می‌توانید سوال خود را تایپ کنید.',
+      voiceFallbackNotice: notice ?? 'دسترسی به میکروفون در این محیط فعال نیست؛ می‌توانید سوال خود را تایپ کنید.',
     );
     try {
       ref.read(wakeWordProvider.notifier).resumeListening();
@@ -350,8 +348,7 @@ class PetAgentNotifier extends AppNotifier<PetAgentState> {
 
       final String path;
       if (kIsWeb) {
-        path =
-            'pet_recording_${DateTime.now().millisecondsSinceEpoch}.m4a';
+        path = 'pet_recording_${DateTime.now().millisecondsSinceEpoch}.m4a';
       } else {
         final directory = await getTemporaryDirectory();
         path =

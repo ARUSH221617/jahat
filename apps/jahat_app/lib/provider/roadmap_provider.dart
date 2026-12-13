@@ -103,7 +103,8 @@ class RoadmapNotifier extends AppNotifier<RoadmapState> {
   /// Loads roadmap and student progress for a course with offline SQLite caching.
   Future<void> loadRoadmap(String courseId, {bool forceRefresh = false}) async {
     final requestId = ++_loadRequestId;
-    if (_activeLoadCancelToken != null && !_activeLoadCancelToken!.isCancelled) {
+    if (_activeLoadCancelToken != null &&
+        !_activeLoadCancelToken!.isCancelled) {
       _activeLoadCancelToken!.cancel('Superseded by new roadmap load');
     }
     final cancelToken = CancelToken();
@@ -219,9 +220,7 @@ class RoadmapNotifier extends AppNotifier<RoadmapState> {
       final cachedRoadmap = await dao?.getRoadmap(courseId);
       if (requestId != _loadRequestId || cancelToken.isCancelled) return;
       if (cachedRoadmap != null) {
-        final cachedProgress = await dao?.getRoadmapProgress(
-          cachedRoadmap.id,
-        );
+        final cachedProgress = await dao?.getRoadmapProgress(cachedRoadmap.id);
         if (requestId != _loadRequestId || cancelToken.isCancelled) return;
         final activeId = _computeActiveNodeId(cachedRoadmap, cachedProgress);
         state = state.copyWith(
@@ -521,7 +520,8 @@ class RoadmapNotifier extends AppNotifier<RoadmapState> {
 
     if (existingNode?.status == NodeProgressStatus.completed) return;
 
-    final userId = existingNode?.userId ??
+    final userId =
+        existingNode?.userId ??
         (existingProgress.nodesProgress.isNotEmpty
             ? existingProgress.nodesProgress.first.userId
             : '');
@@ -579,7 +579,8 @@ class RoadmapNotifier extends AppNotifier<RoadmapState> {
 
     if (existingNode?.status == NodeProgressStatus.completed) return;
 
-    final userId = existingNode?.userId ??
+    final userId =
+        existingNode?.userId ??
         (existingProgress.nodesProgress.isNotEmpty
             ? existingProgress.nodesProgress.first.userId
             : '');

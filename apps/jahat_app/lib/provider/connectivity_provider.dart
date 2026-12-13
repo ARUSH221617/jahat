@@ -47,4 +47,3 @@ class ConnectivityNotifier extends AppNotifier<bool> {
 final connectivityProvider = NotifierProvider<ConnectivityNotifier, bool>(
   ConnectivityNotifier.new,
 );
-

@@ -1,4 +1,5 @@
 import 'dart:io' show Platform;
+
 import 'package:win32/win32.dart' as win32;
 
 void minimizeForegroundWindow() {

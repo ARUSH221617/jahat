@@ -81,10 +81,7 @@ void main() {
           () => online ? _FakeConnectivity() : _OfflineConnectivity(),
         ),
       ],
-      child: MaterialApp.router(
-        theme: ThemeData(),
-        routerConfig: router,
-      ),
+      child: MaterialApp.router(theme: ThemeData(), routerConfig: router),
     );
   }
 
@@ -120,8 +117,9 @@ void main() {
     expect(find.text('۷۰۰ / ۱۵۰۰'), findsOneWidget);
   });
 
-  testWidgets('tapping an action tile earns XP and updates the bubble',
-      (tester) async {
+  testWidgets('tapping an action tile earns XP and updates the bubble', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -150,8 +148,9 @@ void main() {
     expect(find.text('+15 XP'), findsOneWidget);
   });
 
-  testWidgets('offline hides no content and shows the offline banner',
-      (tester) async {
+  testWidgets('offline hides no content and shows the offline banner', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);

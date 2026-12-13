@@ -51,11 +51,12 @@ class ExamResult {
     final rawFeedback = payload['feedback'] is List
         ? payload['feedback']
         : payload['questionFeedbacks'];
-    final gradedRaw = (payload['gradedAt'] ??
-            payload['submittedAt'] ??
-            submissionMap?['gradedAt'] ??
-            submissionMap?['submittedAt'])
-        ?.toString();
+    final gradedRaw =
+        (payload['gradedAt'] ??
+                payload['submittedAt'] ??
+                submissionMap?['gradedAt'] ??
+                submissionMap?['submittedAt'])
+            ?.toString();
     final payloadExamTitle = payload['examTitle']?.toString();
     final submissionExamTitle = submissionMap?['exam'] is Map
         ? (submissionMap!['exam'] as Map)['title']?.toString()
@@ -64,8 +65,7 @@ class ExamResult {
         ? payloadExamTitle
         : (submissionExamTitle ?? '');
     return ExamResult(
-      submissionId:
-          (payload['submissionId'] ?? payload['id'] ?? '').toString(),
+      submissionId: (payload['submissionId'] ?? payload['id'] ?? '').toString(),
       examTitle: examTitle,
       score: _asDouble(
         payload['score'] ?? payload['studentScore'] ?? payload['totalScore'],

@@ -45,41 +45,80 @@ void main() {
   group('isUnlockRuleSatisfied (every unlockType)', () {
     test('PREVIOUS_COMPLETED: unlocked when the prerequisite is completed', () {
       final rule = node();
-      expect(isUnlockRuleSatisfied(rule, progress(status: NodeProgressStatus.completed)), isTrue);
-      expect(isUnlockRuleSatisfied(rule, progress(status: NodeProgressStatus.available)), isFalse);
-      expect(isUnlockRuleSatisfied(rule, progress(status: NodeProgressStatus.locked)), isFalse);
-    });
-
-    test('PREVIOUS_COMPLETED with no prerequisite at all (first node): unlocked', () {
-      expect(isUnlockRuleSatisfied(node(), null), isTrue);
-    });
-
-    test('MIN_SCORE: unlocked when the prerequisite score meets unlockScore', () {
-      final rule = node(unlockType: NodeUnlockType.minScore, unlockScore: 80);
       expect(
-        isUnlockRuleSatisfied(rule, progress(status: NodeProgressStatus.completed, score: 85)),
+        isUnlockRuleSatisfied(
+          rule,
+          progress(status: NodeProgressStatus.completed),
+        ),
         isTrue,
       );
       expect(
-        isUnlockRuleSatisfied(rule, progress(status: NodeProgressStatus.completed, score: 75)),
+        isUnlockRuleSatisfied(
+          rule,
+          progress(status: NodeProgressStatus.available),
+        ),
         isFalse,
       );
       expect(
-        isUnlockRuleSatisfied(rule, progress(status: NodeProgressStatus.completed)),
+        isUnlockRuleSatisfied(
+          rule,
+          progress(status: NodeProgressStatus.locked),
+        ),
         isFalse,
-        reason: 'no score is not enough',
       );
-      expect(isUnlockRuleSatisfied(rule, null), isFalse);
     });
+
+    test(
+      'PREVIOUS_COMPLETED with no prerequisite at all (first node): unlocked',
+      () {
+        expect(isUnlockRuleSatisfied(node(), null), isTrue);
+      },
+    );
+
+    test(
+      'MIN_SCORE: unlocked when the prerequisite score meets unlockScore',
+      () {
+        final rule = node(unlockType: NodeUnlockType.minScore, unlockScore: 80);
+        expect(
+          isUnlockRuleSatisfied(
+            rule,
+            progress(status: NodeProgressStatus.completed, score: 85),
+          ),
+          isTrue,
+        );
+        expect(
+          isUnlockRuleSatisfied(
+            rule,
+            progress(status: NodeProgressStatus.completed, score: 75),
+          ),
+          isFalse,
+        );
+        expect(
+          isUnlockRuleSatisfied(
+            rule,
+            progress(status: NodeProgressStatus.completed),
+          ),
+          isFalse,
+          reason: 'no score is not enough',
+        );
+        expect(isUnlockRuleSatisfied(rule, null), isFalse);
+      },
+    );
 
     test('MIN_SCORE without unlockScore: falls back to the 60 default', () {
       final rule = node(unlockType: NodeUnlockType.minScore);
       expect(
-        isUnlockRuleSatisfied(rule, progress(status: NodeProgressStatus.completed, score: 60)),
+        isUnlockRuleSatisfied(
+          rule,
+          progress(status: NodeProgressStatus.completed, score: 60),
+        ),
         isTrue,
       );
       expect(
-        isUnlockRuleSatisfied(rule, progress(status: NodeProgressStatus.completed, score: 59)),
+        isUnlockRuleSatisfied(
+          rule,
+          progress(status: NodeProgressStatus.completed, score: 59),
+        ),
         isFalse,
       );
     });
@@ -87,15 +126,24 @@ void main() {
     test('STARS_COUNT: unlockScore is a star threshold', () {
       final rule = node(unlockType: NodeUnlockType.starsCount, unlockScore: 2);
       expect(
-        isUnlockRuleSatisfied(rule, progress(status: NodeProgressStatus.completed, stars: 2)),
+        isUnlockRuleSatisfied(
+          rule,
+          progress(status: NodeProgressStatus.completed, stars: 2),
+        ),
         isTrue,
       );
       expect(
-        isUnlockRuleSatisfied(rule, progress(status: NodeProgressStatus.completed, stars: 3)),
+        isUnlockRuleSatisfied(
+          rule,
+          progress(status: NodeProgressStatus.completed, stars: 3),
+        ),
         isTrue,
       );
       expect(
-        isUnlockRuleSatisfied(rule, progress(status: NodeProgressStatus.completed, stars: 1)),
+        isUnlockRuleSatisfied(
+          rule,
+          progress(status: NodeProgressStatus.completed, stars: 1),
+        ),
         isFalse,
       );
     });
@@ -126,14 +174,20 @@ void main() {
       expect(prerequisiteId(nodes[2], nodes), 'a');
     });
 
-    test('falls back to the previous node in order when requiredNodeId is not set', () {
-      expect(prerequisiteId(nodes[1], nodes), 'a');
-    });
+    test(
+      'falls back to the previous node in order when requiredNodeId is not set',
+      () {
+        expect(prerequisiteId(nodes[1], nodes), 'a');
+      },
+    );
 
-    test('falls back to the previous node when requiredNodeId points outside', () {
-      final dangling = node(id: 'd', order: 4, requiredNodeId: 'not-here');
-      expect(prerequisiteId(dangling, [...nodes, dangling]), 'c');
-    });
+    test(
+      'falls back to the previous node when requiredNodeId points outside',
+      () {
+        final dangling = node(id: 'd', order: 4, requiredNodeId: 'not-here');
+        expect(prerequisiteId(dangling, [...nodes, dangling]), 'c');
+      },
+    );
 
     test('is not fooled by a roadmap whose nodes are stored out of order', () {
       final shuffled = [nodes[2], nodes[0], nodes[1]];
@@ -173,37 +227,50 @@ void main() {
         isNodeUnlocked(
           nodes[1],
           nodes,
-          (id) => id == 'a' ? progress(status: NodeProgressStatus.completed) : null,
+          (id) =>
+              id == 'a' ? progress(status: NodeProgressStatus.completed) : null,
         ),
         isTrue,
       );
     });
 
-    test('a MANUAL_BY_ADMIN node opens only once an admin made it available', () {
-      expect(
-        isNodeUnlocked(
-          nodes[2],
-          nodes,
-          (id) => id == 'b' ? progress(status: NodeProgressStatus.completed) : null,
-        ),
-        isFalse,
-        reason: 'a completed prerequisite does not open it',
-      );
-      expect(
-        isNodeUnlocked(
-          nodes[2],
-          nodes,
-          (id) => id == 'm' ? progress(status: NodeProgressStatus.available) : null,
-        ),
-        isTrue,
-        reason: 'the admin unlock wrote AVAILABLE',
-      );
-    });
+    test(
+      'a MANUAL_BY_ADMIN node opens only once an admin made it available',
+      () {
+        expect(
+          isNodeUnlocked(
+            nodes[2],
+            nodes,
+            (id) => id == 'b'
+                ? progress(status: NodeProgressStatus.completed)
+                : null,
+          ),
+          isFalse,
+          reason: 'a completed prerequisite does not open it',
+        );
+        expect(
+          isNodeUnlocked(
+            nodes[2],
+            nodes,
+            (id) => id == 'm'
+                ? progress(status: NodeProgressStatus.available)
+                : null,
+          ),
+          isTrue,
+          reason: 'the admin unlock wrote AVAILABLE',
+        );
+      },
+    );
 
     test('a low MIN_SCORE result keeps the next node closed', () {
       final gated = [
         node(id: 'exam', order: 1),
-        node(id: 'next', order: 2, unlockType: NodeUnlockType.minScore, unlockScore: 80),
+        node(
+          id: 'next',
+          order: 2,
+          unlockType: NodeUnlockType.minScore,
+          unlockScore: 80,
+        ),
       ];
       bool open(double score) => isNodeUnlocked(
         gated[1],

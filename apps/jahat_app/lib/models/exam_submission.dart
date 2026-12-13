@@ -91,8 +91,9 @@ class ExamSubmission {
                   payload['submission_id'] ??
                   '')
               .toString(),
-      message: (json['message'] ?? payload['message'] ?? payload['detail'] ?? '')
-          .toString(),
+      message:
+          (json['message'] ?? payload['message'] ?? payload['detail'] ?? '')
+              .toString(),
       examSessionId:
           (payload['examSessionId'] ??
                   payload['sessionId'] ??

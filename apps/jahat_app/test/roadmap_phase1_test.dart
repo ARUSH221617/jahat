@@ -262,11 +262,7 @@ void main() {
       expect(
         width,
         greaterThanOrEqualTo(
-          RoadmapLayoutConstants.computeTotalWidth(
-            viewportW,
-            10,
-            zoom: zoom,
-          ),
+          RoadmapLayoutConstants.computeTotalWidth(viewportW, 10, zoom: zoom),
         ),
       );
     });
@@ -733,7 +729,8 @@ class _CancelAwareAdapter implements HttpClientAdapter {
   final Future<Map<String, dynamic>> Function(
     RequestOptions options,
     Future<void>? cancelFuture,
-  ) onFetch;
+  )
+  onFetch;
 
   _CancelAwareAdapter({required this.onFetch});
 

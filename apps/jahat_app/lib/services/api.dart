@@ -670,7 +670,11 @@ class ApiService {
 
   static const String _quizzesCacheEndpoint = '/exams#quizzes';
 
-  List<dynamic> _extractNamedList(dynamic data, String primaryKey, String context) {
+  List<dynamic> _extractNamedList(
+    dynamic data,
+    String primaryKey,
+    String context,
+  ) {
     if (data is List) return data;
     if (data is Map) {
       final primary = data[primaryKey];

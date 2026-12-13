@@ -246,8 +246,7 @@ class _LeaderboardPageState extends ConsumerState<LeaderboardPage>
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (user.isMe)
-                Container(width: 4, color: JahatColors.primary),
+              if (user.isMe) Container(width: 4, color: JahatColors.primary),
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(

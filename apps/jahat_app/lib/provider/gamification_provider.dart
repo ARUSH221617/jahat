@@ -211,9 +211,7 @@ class GamificationNotifier extends AppNotifier<GamificationSummary> {
     return _offlineLeaderboardFallback(period: period);
   }
 
-  List<LeaderboardEntry> _offlineLeaderboardFallback({
-    required String period,
-  }) {
+  List<LeaderboardEntry> _offlineLeaderboardFallback({required String period}) {
     final isWeekly = period == 'weekly';
     final me = LeaderboardEntry(
       rank: isWeekly ? 3 : 5,

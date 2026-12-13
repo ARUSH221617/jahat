@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 /// Shared spacing, zoom, and position calculations for the roadmap canvas and
@@ -80,8 +81,13 @@ class RoadmapLayoutConstants {
   }) {
     final step = nodeSpacingX * zoom;
     final rawX = isRtl
-        ? (totalWidth - horizontalPadding - (targetNodeIndex * step) - (viewportWidth * 0.4))
-        : (horizontalPadding + (targetNodeIndex * step) - (viewportWidth * 0.4));
+        ? (totalWidth -
+              horizontalPadding -
+              (targetNodeIndex * step) -
+              (viewportWidth * 0.4))
+        : (horizontalPadding +
+              (targetNodeIndex * step) -
+              (viewportWidth * 0.4));
     return rawX + panX;
   }
 }

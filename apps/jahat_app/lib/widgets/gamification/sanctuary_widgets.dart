@@ -236,10 +236,7 @@ class SanctuaryTrail extends StatelessWidget {
       children: [
         Container(
           padding: const EdgeInsets.only(bottom: 4),
-          decoration: BoxDecoration(
-            color: lip,
-            shape: BoxShape.circle,
-          ),
+          decoration: BoxDecoration(color: lip, shape: BoxShape.circle),
           child: Container(
             width: isCurrent ? 48 : 40,
             height: isCurrent ? 48 : 40,

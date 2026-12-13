@@ -23,39 +23,44 @@ void main() {
     const userId = 'user-1';
     const nodeId = 'n1';
 
-    test('persists is_synced = false offline and syncs once connectivity returns',
-        () async {
-      final progress = UserNodeProgress(
-        userId: userId,
-        nodeId: nodeId,
-        status: NodeProgressStatus.completed,
-        score: 100,
-        stars: 3,
-        attempts: 1,
-        completedAt: DateTime.utc(2026, 1, 1),
-      );
+    test(
+      'persists is_synced = false offline and syncs once connectivity returns',
+      () async {
+        final progress = UserNodeProgress(
+          userId: userId,
+          nodeId: nodeId,
+          status: NodeProgressStatus.completed,
+          score: 100,
+          stars: 3,
+          attempts: 1,
+          completedAt: DateTime.utc(2026, 1, 1),
+        );
 
-      await roadmapDao.saveNodeProgress(progress, isSynced: false);
+        await roadmapDao.saveNodeProgress(progress, isSynced: false);
 
-      final unsyncedList = await roadmapDao.getUnsyncedNodeProgressList(userId);
-      expect(unsyncedList.length, 1);
-      expect(unsyncedList.first.nodeId, nodeId);
-      expect(unsyncedList.first.userId, userId);
+        final unsyncedList = await roadmapDao.getUnsyncedNodeProgressList(
+          userId,
+        );
+        expect(unsyncedList.length, 1);
+        expect(unsyncedList.first.nodeId, nodeId);
+        expect(unsyncedList.first.userId, userId);
 
-      final rowBeforeSync = await roadmapDao.getNodeProgress(userId, nodeId);
-      expect(rowBeforeSync, isNotNull);
-      expect(rowBeforeSync!.status, NodeProgressStatus.completed);
+        final rowBeforeSync = await roadmapDao.getNodeProgress(userId, nodeId);
+        expect(rowBeforeSync, isNotNull);
+        expect(rowBeforeSync!.status, NodeProgressStatus.completed);
 
-      await roadmapDao.markNodeProgressSynced([progress]);
+        await roadmapDao.markNodeProgressSynced([progress]);
 
-      final unsyncedAfterSync =
-          await roadmapDao.getUnsyncedNodeProgressList(userId);
-      expect(unsyncedAfterSync, isEmpty);
+        final unsyncedAfterSync = await roadmapDao.getUnsyncedNodeProgressList(
+          userId,
+        );
+        expect(unsyncedAfterSync, isEmpty);
 
-      final rowAfterSync = await roadmapDao.getNodeProgress(userId, nodeId);
-      expect(rowAfterSync, isNotNull);
-      expect(rowAfterSync!.status, NodeProgressStatus.completed);
-    });
+        final rowAfterSync = await roadmapDao.getNodeProgress(userId, nodeId);
+        expect(rowAfterSync, isNotNull);
+        expect(rowAfterSync!.status, NodeProgressStatus.completed);
+      },
+    );
 
     test('multiple unsynced items only clear the synced ones', () async {
       final progress1 = UserNodeProgress(

@@ -88,7 +88,8 @@ class _PetSanctuaryPageState extends ConsumerState<PetSanctuaryPage>
   void _onTapHodhod() {
     HapticFeedback.lightImpact();
     _hodhod.tickle();
-    ref.read(petProvider.notifier).addBond(1);    _say('قلقلک نده! 😆 آماده‌ام با هم درس بعدی رو شروع کنیم.');
+    ref.read(petProvider.notifier).addBond(1);
+    _say('قلقلک نده! 😆 آماده‌ام با هم درس بعدی رو شروع کنیم.');
   }
 
   Future<void> _interact({
@@ -156,8 +157,9 @@ class _PetSanctuaryPageState extends ConsumerState<PetSanctuaryPage>
         pageTitle: 'پناهگاه هدهد',
         showBackButton: false,
         child: Scaffold(
-          backgroundColor:
-              isDark ? JahatColors.backgroundDark : JahatColors.background,
+          backgroundColor: isDark
+              ? JahatColors.backgroundDark
+              : JahatColors.background,
           body: Column(
             children: [
               if (isOffline)
@@ -459,9 +461,7 @@ class _PetSanctuaryPageState extends ConsumerState<PetSanctuaryPage>
                 ),
                 decoration: BoxDecoration(
                   color: moodColor.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(
-                    AppDimensions.radiusPill,
-                  ),
+                  borderRadius: BorderRadius.circular(AppDimensions.radiusPill),
                   border: Border.all(color: moodColor.withValues(alpha: 0.45)),
                 ),
                 child: Row(
@@ -615,8 +615,9 @@ class _PetSanctuaryPageState extends ConsumerState<PetSanctuaryPage>
               fontFamily: 'IRANYekan',
               fontSize: 14,
               fontWeight: FontWeight.w800,
-              color:
-                  isDark ? JahatColors.foregroundDark : JahatColors.foreground,
+              color: isDark
+                  ? JahatColors.foregroundDark
+                  : JahatColors.foreground,
             );
 
             return SafeArea(

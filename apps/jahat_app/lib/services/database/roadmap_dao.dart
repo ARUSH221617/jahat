@@ -327,7 +327,10 @@ class RoadmapDao {
   }
 
   /// Retrieves one learner's progress for a single node.
-  Future<UserNodeProgress?> getNodeProgress(String userId, String nodeId) async {
+  Future<UserNodeProgress?> getNodeProgress(
+    String userId,
+    String nodeId,
+  ) async {
     final rows = await _db.query(
       progressTable,
       where: 'user_id = ? AND node_id = ?',

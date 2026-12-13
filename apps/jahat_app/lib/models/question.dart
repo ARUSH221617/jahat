@@ -21,7 +21,10 @@ class Question {
           ? rawOptions
                 .map(
                   (option) => option is Map
-                      ? (option['text'] ?? option['label'] ?? option['id'] ?? '')
+                      ? (option['text'] ??
+                                option['label'] ??
+                                option['id'] ??
+                                '')
                             .toString()
                       : option.toString(),
                 )

@@ -28,11 +28,7 @@ class RoadmapPage extends ConsumerStatefulWidget {
   final String? courseId;
   final Offset bgOffset;
 
-  const RoadmapPage({
-    super.key,
-    this.courseId,
-    this.bgOffset = Offset.zero,
-  });
+  const RoadmapPage({super.key, this.courseId, this.bgOffset = Offset.zero});
 
   @override
   ConsumerState<RoadmapPage> createState() => _RoadmapPageState();
@@ -225,15 +221,16 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
   }) {
     _panZoomController.stop();
     _panZoomController.duration = duration;
-    _panZoomAnimation = Matrix4Tween(
-      begin: _transformationController.value.clone(),
-      end: targetMatrix,
-    ).animate(
-      CurvedAnimation(
-        parent: _panZoomController,
-        curve: Curves.easeInOutCubic,
-      ),
-    );
+    _panZoomAnimation =
+        Matrix4Tween(
+          begin: _transformationController.value.clone(),
+          end: targetMatrix,
+        ).animate(
+          CurvedAnimation(
+            parent: _panZoomController,
+            curve: Curves.easeInOutCubic,
+          ),
+        );
     _panZoomController.forward(from: 0.0);
   }
 
@@ -498,14 +495,16 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
               final viewportHeight = constraints.maxHeight;
               // Canvas keeps the biome art ratio (1659:948) so a single terrain
               // tile spans the full height without stretching.
-              final double totalWidth = RoadmapLayoutConstants.computeCanvasWidth(
-                constraints.maxWidth,
-                viewportHeight,
-                nodes.length,
-                zoom: zoom,
+              final double totalWidth =
+                  RoadmapLayoutConstants.computeCanvasWidth(
+                    constraints.maxWidth,
+                    viewportHeight,
+                    nodes.length,
+                    zoom: zoom,
+                  );
+              final canvasHeight = RoadmapLayoutConstants.computeCanvasHeight(
+                totalWidth,
               );
-              final canvasHeight =
-                  RoadmapLayoutConstants.computeCanvasHeight(totalWidth);
               // Anchor the stepping-stones band to the initial viewport so nodes
               // stay on screen when the canvas grows taller than the viewport.
               final baselineY = (viewportHeight * 0.42).clamp(160.0, 320.0);
@@ -515,12 +514,12 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
               _lastTotalWidth = totalWidth;
               final List<Offset> positions =
                   RoadmapLayoutConstants.computeNodePositions(
-                nodeCount: nodes.length,
-                totalWidth: totalWidth,
-                baselineY: baselineY,
-                isRtl: isRtl,
-                zoom: zoom,
-              );
+                    nodeCount: nodes.length,
+                    totalWidth: totalWidth,
+                    baselineY: baselineY,
+                    isRtl: isRtl,
+                    zoom: zoom,
+                  );
               final List<NodeProgressStatus> statuses = [];
 
               for (int i = 0; i < nodes.length; i++) {
@@ -591,16 +590,15 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
                                     _previousBiomeIndex != null
                                     ? Biome.fromIndex(_previousBiomeIndex!)
                                     : null;
-                                final tx = _transformationController
-                                    .value
-                                    .storage[12];
+                                final tx =
+                                    _transformationController.value.storage[12];
                                 const scale = 1.0;
                                 final double scrollOffset = isRtl
                                     ? ((totalWidth -
-                                                (constraints.maxWidth /
-                                                    scale)) +
-                                            (tx / scale))
-                                        .clamp(0.0, totalWidth)
+                                                  (constraints.maxWidth /
+                                                      scale)) +
+                                              (tx / scale))
+                                          .clamp(0.0, totalWidth)
                                     : (-tx / scale).clamp(0.0, totalWidth);
 
                                 return WorldMapCanvas(
@@ -640,9 +638,7 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
                                           ?.score !=
                                       null
                                   ? ((progress!
-                                                .progressForNode(
-                                                  nodes[i].id,
-                                                )!
+                                                .progressForNode(nodes[i].id)!
                                                 .score!) /
                                             100.0)
                                         .clamp(0.0, 1.0)
@@ -728,15 +724,24 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
               if (unsyncedCount > 0) ...[
                 const SizedBox(height: 6),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.amber.shade700.withValues(alpha: 0.92),
-                    borderRadius: BorderRadius.circular(AppDimensions.radiusPill),
+                    borderRadius: BorderRadius.circular(
+                      AppDimensions.radiusPill,
+                    ),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Icons.cloud_off_rounded, size: 14, color: Colors.white),
+                      const Icon(
+                        Icons.cloud_off_rounded,
+                        size: 14,
+                        color: Colors.white,
+                      ),
                       const SizedBox(width: 6),
                       Text(
                         'در انتظار همگام‌سازی ($unsyncedCount)',

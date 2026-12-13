@@ -286,12 +286,10 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage>
             child: Text(
               '$unreadCount',
               style: isMobile
-                  ? Theme.of(context).textTheme.bodySmall!.copyWith(
-                      color: Theme.of(context).colorScheme.primary,
-                    )
-                  : Theme.of(context).textTheme.bodyMedium!.copyWith(
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
+                  ? Theme.of(context).textTheme.bodySmall!
+                        .copyWith(color: Theme.of(context).colorScheme.primary)
+                  : Theme.of(context).textTheme.bodyMedium!
+                        .copyWith(color: Theme.of(context).colorScheme.primary),
             ),
           ),
         ],

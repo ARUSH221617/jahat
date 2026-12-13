@@ -9,9 +9,9 @@ import 'package:jahat/services/database_service.dart';
 
 class _TestRoadmapNotifier extends RoadmapNotifier {
   _TestRoadmapNotifier(RoadmapDetail roadmap, UserRoadmapProgress progress)
-      : _initialRoadmap = roadmap,
-        _initialProgress = progress,
-        super(ApiService.forTesting(), DatabaseService());
+    : _initialRoadmap = roadmap,
+      _initialProgress = progress,
+      super(ApiService.forTesting(), DatabaseService());
 
   final RoadmapDetail _initialRoadmap;
   final UserRoadmapProgress _initialProgress;
@@ -45,42 +45,48 @@ void main() {
   );
 
   group('RoadmapNotifier attempt & FAILED state (T038)', () {
-    test('startAttempt increments attempts and failAttempt keeps FAILED state', () async {
-      final initialProgress = UserRoadmapProgress(
-        roadmapId: 'rm-1',
-        status: 'IN_PROGRESS',
-        currentOrder: 1,
-        nodesProgress: [
-          const UserNodeProgress(
-            nodeId: 'n1',
-            userId: 'u1',
-            status: NodeProgressStatus.available,
-          ),
-        ],
-      );
+    test(
+      'startAttempt increments attempts and failAttempt keeps FAILED state',
+      () async {
+        final initialProgress = UserRoadmapProgress(
+          roadmapId: 'rm-1',
+          status: 'IN_PROGRESS',
+          currentOrder: 1,
+          nodesProgress: [
+            const UserNodeProgress(
+              nodeId: 'n1',
+              userId: 'u1',
+              status: NodeProgressStatus.available,
+            ),
+          ],
+        );
 
-      final container = ProviderContainer(
-        overrides: [
-          roadmapProvider.overrideWith(
-            () => _TestRoadmapNotifier(sampleRoadmap, initialProgress),
-          ),
-        ],
-      );
-      addTearDown(container.dispose);
+        final container = ProviderContainer(
+          overrides: [
+            roadmapProvider.overrideWith(
+              () => _TestRoadmapNotifier(sampleRoadmap, initialProgress),
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
 
-      final notifier = container.read(roadmapProvider.notifier);
+        final notifier = container.read(roadmapProvider.notifier);
 
-      await notifier.startAttempt('n1');
-      var prog = container.read(roadmapProvider).progress!.progressForNode('n1')!;
-      expect(prog.attempts, 1);
-      expect(prog.status, NodeProgressStatus.inProgress);
+        await notifier.startAttempt('n1');
+        var prog = container
+            .read(roadmapProvider)
+            .progress!
+            .progressForNode('n1')!;
+        expect(prog.attempts, 1);
+        expect(prog.status, NodeProgressStatus.inProgress);
 
-      await notifier.failAttempt('n1', score: 45);
-      prog = container.read(roadmapProvider).progress!.progressForNode('n1')!;
-      expect(prog.status, NodeProgressStatus.failed);
-      expect(prog.score, 45);
-      expect(prog.attempts, 1);
-    });
+        await notifier.failAttempt('n1', score: 45);
+        prog = container.read(roadmapProvider).progress!.progressForNode('n1')!;
+        expect(prog.status, NodeProgressStatus.failed);
+        expect(prog.score, 45);
+        expect(prog.attempts, 1);
+      },
+    );
   });
 
   group('RoadmapNodeButton FAILED state (T032)', () {

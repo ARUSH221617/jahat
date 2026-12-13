@@ -1333,7 +1333,8 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
             event.logicalKey == LogicalKeyboardKey.numpadEnter)) {
       final sendByEnter = ref.read(chatSettingsProvider).sendByEnter;
       final isShiftPressed = HardwareKeyboard.instance.isShiftPressed;
-      final isModifierPressed = HardwareKeyboard.instance.isControlPressed ||
+      final isModifierPressed =
+          HardwareKeyboard.instance.isControlPressed ||
           HardwareKeyboard.instance.isAltPressed ||
           HardwareKeyboard.instance.isMetaPressed;
       if (sendByEnter && !isShiftPressed && !isModifierPressed) {

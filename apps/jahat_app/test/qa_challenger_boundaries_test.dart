@@ -37,73 +37,79 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  group('Gate 2 Challenger - RoadmapNotifier 3-way cancellation & error ordering', () {
-    test('Late non-cancel failure from superseded load does not overwrite newer load', () async {
-      sqfliteFfiInit();
-      final db = await databaseFactoryFfi.openDatabase(inMemoryDatabasePath);
-      await Migrations.createTables(db);
-      await RoadmapDao.createTables(db);
-      final dbService = DatabaseService.forTesting(db);
+  group(
+    'Gate 2 Challenger - RoadmapNotifier 3-way cancellation & error ordering',
+    () {
+      test('Late non-cancel failure from superseded load does not overwrite newer load', () async {
+        sqfliteFfiInit();
+        final db = await databaseFactoryFfi.openDatabase(inMemoryDatabasePath);
+        await Migrations.createTables(db);
+        await RoadmapDao.createTables(db);
+        final dbService = DatabaseService.forTesting(db);
 
-      final course2Gate = Completer<void>();
-      final dio = Dio(BaseOptions(baseUrl: 'http://localhost:3001/api/v1'));
-      dio.httpClientAdapter = _MultiScenarioAdapter((options, cancelFuture) async {
-        if (options.path.contains('course_1')) {
-          await Future<void>.delayed(const Duration(milliseconds: 80));
-          throw DioException(
-            requestOptions: options,
-            type: DioExceptionType.cancel,
-          );
-        }
-        if (options.path.contains('course_2')) {
-          await course2Gate.future;
-          throw DioException(
-            requestOptions: options,
-            type: DioExceptionType.connectionError,
-          );
-        }
-        if (options.path.endsWith('/progress')) {
+        final course2Gate = Completer<void>();
+        final dio = Dio(BaseOptions(baseUrl: 'http://localhost:3001/api/v1'));
+        dio.httpClientAdapter = _MultiScenarioAdapter((
+          options,
+          cancelFuture,
+        ) async {
+          if (options.path.contains('course_1')) {
+            await Future<void>.delayed(const Duration(milliseconds: 80));
+            throw DioException(
+              requestOptions: options,
+              type: DioExceptionType.cancel,
+            );
+          }
+          if (options.path.contains('course_2')) {
+            await course2Gate.future;
+            throw DioException(
+              requestOptions: options,
+              type: DioExceptionType.connectionError,
+            );
+          }
+          if (options.path.endsWith('/progress')) {
+            return {
+              'progress': {
+                'roadmapId': 'rm_3',
+                'status': 'IN_PROGRESS',
+                'currentOrder': 1,
+                'nodesProgress': <dynamic>[],
+              },
+            };
+          }
           return {
-            'progress': {
-              'roadmapId': 'rm_3',
-              'status': 'IN_PROGRESS',
-              'currentOrder': 1,
-              'nodesProgress': <dynamic>[],
+            'roadmap': {
+              'id': 'rm_3',
+              'courseId': 'course_3',
+              'title': 'دوره سوم',
+              'isPublished': true,
+              'nodes': <dynamic>[],
             },
           };
-        }
-        return {
-          'roadmap': {
-            'id': 'rm_3',
-            'courseId': 'course_3',
-            'title': 'دوره سوم',
-            'isPublished': true,
-            'nodes': <dynamic>[],
-          },
-        };
+        });
+
+        final roadmapApi = RoadmapApi(
+          CoreApiClient(
+            customCoreDio: dio,
+            customCacheService: CacheService(cacheDao: dbService.cacheDao),
+          ),
+        );
+        final notifier = RoadmapNotifier(null, dbService, roadmapApi);
+
+        final f1 = notifier.loadRoadmap('course_1', forceRefresh: true);
+        final f2 = notifier.loadRoadmap('course_2', forceRefresh: true);
+        final f3 = notifier.loadRoadmap('course_3', forceRefresh: true);
+        await f3;
+        course2Gate.complete();
+        await Future.wait([f1, f2]);
+
+        expect(notifier.state.roadmap?.courseId, equals('course_3'));
+        expect(notifier.state.error, isNull);
+        expect(notifier.state.isLoading, isFalse);
+        await db.close();
       });
-
-      final roadmapApi = RoadmapApi(
-        CoreApiClient(
-          customCoreDio: dio,
-          customCacheService: CacheService(cacheDao: dbService.cacheDao),
-        ),
-      );
-      final notifier = RoadmapNotifier(null, dbService, roadmapApi);
-
-      final f1 = notifier.loadRoadmap('course_1', forceRefresh: true);
-      final f2 = notifier.loadRoadmap('course_2', forceRefresh: true);
-      final f3 = notifier.loadRoadmap('course_3', forceRefresh: true);
-      await f3;
-      course2Gate.complete();
-      await Future.wait([f1, f2]);
-
-      expect(notifier.state.roadmap?.courseId, equals('course_3'));
-      expect(notifier.state.error, isNull);
-      expect(notifier.state.isLoading, isFalse);
-      await db.close();
-    });
-  });
+    },
+  );
 
   group('Gate 2 Challenger - PetNotifier boundary transitions', () {
     test('PetNotifier transitions cleanly at 149->150, 599->600, 1499->1500 and keeps 0 XP on setMood', () async {
@@ -173,177 +179,194 @@ void main() {
   });
 
   group('Gate 2 Challenger - StartupGate & routerProvider override', () {
-    testWidgets('Authenticated StartupGate provides overridden routerProvider with isLoggedIn=true', (tester) async {
-      bool? resolvedLoggedIn;
-      String? resolvedLocation;
+    testWidgets(
+      'Authenticated StartupGate provides overridden routerProvider with isLoggedIn=true',
+      (tester) async {
+        bool? resolvedLoggedIn;
+        String? resolvedLocation;
 
-      await tester.pumpWidget(
-        ProviderScope(
-          child: StartupGate(
-            startupAudit: StartupAuditService(),
-            initializeAppFn: (audit, {dependencies, ref}) async {
-              return const StartupResult(errors: [], isAuthenticated: true);
-            },
-            appBuilder: (initialLink) {
-              return Consumer(
-                builder: (context, ref, _) {
-                  final auth = ref.watch(authStateProvider);
-                  final router = ref.watch(routerProvider);
-                  resolvedLoggedIn = auth.isLoggedIn;
-                  resolvedLocation =
-                      router.routeInformationProvider.value.uri.path;
-                  return MaterialApp.router(routerConfig: router);
-                },
-              );
-            },
+        await tester.pumpWidget(
+          ProviderScope(
+            child: StartupGate(
+              startupAudit: StartupAuditService(),
+              initializeAppFn: (audit, {dependencies, ref}) async {
+                return const StartupResult(errors: [], isAuthenticated: true);
+              },
+              appBuilder: (initialLink) {
+                return Consumer(
+                  builder: (context, ref, _) {
+                    final auth = ref.watch(authStateProvider);
+                    final router = ref.watch(routerProvider);
+                    resolvedLoggedIn = auth.isLoggedIn;
+                    resolvedLocation =
+                        router.routeInformationProvider.value.uri.path;
+                    return MaterialApp.router(routerConfig: router);
+                  },
+                );
+              },
+            ),
           ),
-        ),
-      );
+        );
 
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 200));
-      expect(resolvedLoggedIn, isTrue);
-      expect(resolvedLocation, equals('/dashboard'));
-    });
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
+        expect(resolvedLoggedIn, isTrue);
+        expect(resolvedLocation, equals('/dashboard'));
+      },
+    );
   });
 
   group('Gate 2 Challenger - HodhodAnimationWidget rapid tap & dispose', () {
-    testWidgets('Rapid 10x multi-tap followed by immediate unmount throws no errors', (tester) async {
-      final controller = HodhodController(
-        initialPose: HodhodPose.wave,
-        initialSpeech: 'سلام',
-      );
+    testWidgets(
+      'Rapid 10x multi-tap followed by immediate unmount throws no errors',
+      (tester) async {
+        final controller = HodhodController(
+          initialPose: HodhodPose.wave,
+          initialSpeech: 'سلام',
+        );
 
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: HodhodAnimationWidget(
-              controller: controller,
-              size: 200,
-              showSpeechBubble: true,
-              onTap: () => controller.react(speech: 'تپ!'),
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: HodhodAnimationWidget(
+                controller: controller,
+                size: 200,
+                showSpeechBubble: true,
+                onTap: () => controller.react(speech: 'تپ!'),
+              ),
             ),
           ),
-        ),
-      );
+        );
 
-      for (int i = 0; i < 10; i++) {
-        await tester.tap(find.byType(HodhodAnimationWidget));
-        await tester.pump(const Duration(milliseconds: 30));
-      }
+        for (int i = 0; i < 10; i++) {
+          await tester.tap(find.byType(HodhodAnimationWidget));
+          await tester.pump(const Duration(milliseconds: 30));
+        }
 
-      // Unmount immediately mid-animation & pending revert timer
-      await tester.pumpWidget(const MaterialApp(home: Scaffold(body: SizedBox())));
-      await tester.pump(const Duration(milliseconds: 1600));
-      expect(tester.takeException(), isNull);
-      controller.dispose();
-    });
+        // Unmount immediately mid-animation & pending revert timer
+        await tester.pumpWidget(
+          const MaterialApp(home: Scaffold(body: SizedBox())),
+        );
+        await tester.pump(const Duration(milliseconds: 1600));
+        expect(tester.takeException(), isNull);
+        controller.dispose();
+      },
+    );
   });
 
-  group('Gate 2 Challenger - ChatRoomPage Enter vs Shift+Enter vs IME composing', () {
-    testWidgets('Enter sends when sendByEnter=true and Shift+Enter inserts newline without sending', (tester) async {
-      final chatNotifier = _RecordingChatNotifier();
+  group(
+    'Gate 2 Challenger - ChatRoomPage Enter vs Shift+Enter vs IME composing',
+    () {
+      testWidgets(
+        'Enter sends when sendByEnter=true and Shift+Enter inserts newline without sending',
+        (tester) async {
+          final chatNotifier = _RecordingChatNotifier();
 
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            chatProvider.overrideWith(() => chatNotifier),
-            chatSettingsProvider.overrideWith(_AlwaysEnterChatSettingsNotifier.new),
-            userProviderNotifier.overrideWith(_StaticUserNotifier.new),
-            chatConnectionStateProvider.overrideWith(
-              (_) => Stream.value(ChatConnectionState.connected),
+          await tester.pumpWidget(
+            ProviderScope(
+              overrides: [
+                chatProvider.overrideWith(() => chatNotifier),
+                chatSettingsProvider.overrideWith(
+                  _AlwaysEnterChatSettingsNotifier.new,
+                ),
+                userProviderNotifier.overrideWith(_StaticUserNotifier.new),
+                chatConnectionStateProvider.overrideWith(
+                  (_) => Stream.value(ChatConnectionState.connected),
+                ),
+              ],
+              child: const MaterialApp(home: ChatRoomPage(roomId: 'room_1')),
             ),
-          ],
-          child: const MaterialApp(
-            home: ChatRoomPage(roomId: 'room_1'),
+          );
+
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 50));
+
+          final textFieldFinder = find.byType(TextField);
+          expect(textFieldFinder, findsOneWidget);
+          await tester.tap(textFieldFinder);
+          await tester.pump();
+
+          // 1. Shift + Enter should NOT send
+          await tester.enterText(textFieldFinder, 'خط اول');
+          await tester.pump();
+          await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+          await tester.sendKeyDownEvent(LogicalKeyboardKey.enter);
+          await tester.sendKeyUpEvent(LogicalKeyboardKey.enter);
+          await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+          await tester.pump();
+          expect(chatNotifier.sentContents, isEmpty);
+
+          // 2. Plain Enter (no Shift, no active IME composing) SHOULD send
+          final textField = tester.widget<TextField>(textFieldFinder);
+          textField.controller!.value = const TextEditingValue(
+            text: 'پیام نهایی',
+            selection: TextSelection.collapsed(offset: 10),
+            composing: TextRange.empty,
+          );
+          await tester.pump();
+          await tester.sendKeyDownEvent(LogicalKeyboardKey.enter);
+          await tester.sendKeyUpEvent(LogicalKeyboardKey.enter);
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 200));
+          expect(chatNotifier.sentContents, equals(['پیام نهایی']));
+        },
+      );
+
+      testWidgets('IME composing Enter must not send uncommitted composition', (
+        tester,
+      ) async {
+        final chatNotifier = _RecordingChatNotifier();
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              chatProvider.overrideWith(() => chatNotifier),
+              chatSettingsProvider.overrideWith(
+                _AlwaysEnterChatSettingsNotifier.new,
+              ),
+              userProviderNotifier.overrideWith(_StaticUserNotifier.new),
+              chatConnectionStateProvider.overrideWith(
+                (_) => Stream.value(ChatConnectionState.connected),
+              ),
+            ],
+            child: const MaterialApp(home: ChatRoomPage(roomId: 'room_1')),
           ),
-        ),
-      );
+        );
 
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 50));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
 
-      final textFieldFinder = find.byType(TextField);
-      expect(textFieldFinder, findsOneWidget);
-      await tester.tap(textFieldFinder);
-      await tester.pump();
+        final textFieldFinder = find.byType(TextField);
+        await tester.tap(textFieldFinder);
+        await tester.pump();
 
-      // 1. Shift + Enter should NOT send
-      await tester.enterText(textFieldFinder, 'خط اول');
-      await tester.pump();
-      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
-      await tester.sendKeyDownEvent(LogicalKeyboardKey.enter);
-      await tester.sendKeyUpEvent(LogicalKeyboardKey.enter);
-      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
-      await tester.pump();
-      expect(chatNotifier.sentContents, isEmpty);
-
-      // 2. Plain Enter (no Shift, no active IME composing) SHOULD send
-      final textField = tester.widget<TextField>(textFieldFinder);
-      textField.controller!.value = const TextEditingValue(
-        text: 'پیام نهایی',
-        selection: TextSelection.collapsed(offset: 10),
-        composing: TextRange.empty,
-      );
-      await tester.pump();
-      await tester.sendKeyDownEvent(LogicalKeyboardKey.enter);
-      await tester.sendKeyUpEvent(LogicalKeyboardKey.enter);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 200));
-      expect(chatNotifier.sentContents, equals(['پیام نهایی']));
-    });
-
-    testWidgets('IME composing Enter must not send uncommitted composition', (tester) async {
-      final chatNotifier = _RecordingChatNotifier();
-
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            chatProvider.overrideWith(() => chatNotifier),
-            chatSettingsProvider.overrideWith(_AlwaysEnterChatSettingsNotifier.new),
-            userProviderNotifier.overrideWith(_StaticUserNotifier.new),
-            chatConnectionStateProvider.overrideWith(
-              (_) => Stream.value(ChatConnectionState.connected),
-            ),
-          ],
-          child: const MaterialApp(
-            home: ChatRoomPage(roomId: 'room_1'),
-          ),
-        ),
-      );
-
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 50));
-
-      final textFieldFinder = find.byType(TextField);
-      await tester.tap(textFieldFinder);
-      await tester.pump();
-
-      final textField = tester.widget<TextField>(textFieldFinder);
-      textField.controller!.value = const TextEditingValue(
-        text: 'سلام',
-        selection: TextSelection.collapsed(offset: 4),
-        composing: TextRange(start: 0, end: 4),
-      );
-      await tester.pump();
-      await tester.sendKeyDownEvent(LogicalKeyboardKey.enter);
-      await tester.sendKeyUpEvent(LogicalKeyboardKey.enter);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 200));
-      expect(
-        chatNotifier.sentContents,
-        isEmpty,
-        reason: 'Enter during active IME composition must not send uncommitted text',
-      );
-    });
-  });
+        final textField = tester.widget<TextField>(textFieldFinder);
+        textField.controller!.value = const TextEditingValue(
+          text: 'سلام',
+          selection: TextSelection.collapsed(offset: 4),
+          composing: TextRange(start: 0, end: 4),
+        );
+        await tester.pump();
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.enter);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.enter);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
+        expect(
+          chatNotifier.sentContents,
+          isEmpty,
+          reason: 'Enter during active IME composition must not send uncommitted text',
+        );
+      });
+    },
+  );
 }
 
 class _MultiScenarioAdapter implements HttpClientAdapter {
   final Future<Map<String, dynamic>> Function(
     RequestOptions options,
     Future<void>? cancelFuture,
-  ) onFetch;
+  )
+  onFetch;
 
   _MultiScenarioAdapter(this.onFetch);
 
@@ -406,10 +429,8 @@ class _RecordingChatNotifier extends ChatNotifier {
 
 class _AlwaysEnterChatSettingsNotifier extends ChatSettingsNotifier {
   @override
-  ChatSettingsState build() => const ChatSettingsState(
-        sendByEnter: true,
-        isLoaded: true,
-      );
+  ChatSettingsState build() =>
+      const ChatSettingsState(sendByEnter: true, isLoaded: true);
 }
 
 class _StaticUserNotifier extends UserProvider {

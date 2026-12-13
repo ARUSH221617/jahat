@@ -62,31 +62,36 @@ void main() {
       await db.close();
     });
 
-    test('the key becomes (user_id, node_id) and existing rows survive', () async {
-      await insertRow(db, nodeId: 'node-a', userId: 'user-1', score: 86);
-      await insertRow(db, nodeId: 'node-b', userId: 'user-1', status: 'AVAILABLE');
+    test(
+      'the key becomes (user_id, node_id) and existing rows survive',
+      () async {
+        await insertRow(db, nodeId: 'node-a', userId: 'user-1', score: 86);
+        await insertRow(
+          db,
+          nodeId: 'node-b',
+          userId: 'user-1',
+          status: 'AVAILABLE',
+        );
 
-      expect(await RoadmapDao.progressPrimaryKey(db), ['node_id']);
+        expect(await RoadmapDao.progressPrimaryKey(db), ['node_id']);
 
-      await RoadmapDao.createTables(db);
+        await RoadmapDao.createTables(db);
 
-      expect(
-        await RoadmapDao.progressPrimaryKey(db),
-        ['user_id', 'node_id'],
-      );
-      final rows = await db.query(
-        'node_progress',
-        where: 'user_id = ?',
-        whereArgs: ['user-1'],
-      );
-      expect(rows.length, 2, reason: 'no progress row may be lost');
-      final nodeA = rows.firstWhere((r) => r['node_id'] == 'node-a');
-      expect(nodeA['score'], 86);
-      expect(nodeA['status'], 'COMPLETED');
-      expect(nodeA['stars'], 3);
-      expect(nodeA['attempts'], 1);
-      expect(nodeA['completed_at'], isNotNull);
-    });
+        expect(await RoadmapDao.progressPrimaryKey(db), ['user_id', 'node_id']);
+        final rows = await db.query(
+          'node_progress',
+          where: 'user_id = ?',
+          whereArgs: ['user-1'],
+        );
+        expect(rows.length, 2, reason: 'no progress row may be lost');
+        final nodeA = rows.firstWhere((r) => r['node_id'] == 'node-a');
+        expect(nodeA['score'], 86);
+        expect(nodeA['status'], 'COMPLETED');
+        expect(nodeA['stars'], 3);
+        expect(nodeA['attempts'], 1);
+        expect(nodeA['completed_at'], isNotNull);
+      },
+    );
 
     test('two learners keep separate rows for the same node', () async {
       await insertRow(db, nodeId: 'node-a', userId: 'user-1', score: 91);
@@ -118,44 +123,50 @@ void main() {
       );
     });
 
-    test('markNodeProgressSynced only touches the synced learner rows', () async {
-      await insertRow(db, nodeId: 'node-a', userId: 'user-1', isSynced: 0);
-      await RoadmapDao.createTables(db);
-      final dao = RoadmapDao(db);
-      await dao.saveNodeProgress(
-        const UserNodeProgress(
-          nodeId: 'node-a',
-          userId: 'user-2',
-          status: NodeProgressStatus.completed,
-        ),
-        isSynced: false,
-      );
+    test(
+      'markNodeProgressSynced only touches the synced learner rows',
+      () async {
+        await insertRow(db, nodeId: 'node-a', userId: 'user-1', isSynced: 0);
+        await RoadmapDao.createTables(db);
+        final dao = RoadmapDao(db);
+        await dao.saveNodeProgress(
+          const UserNodeProgress(
+            nodeId: 'node-a',
+            userId: 'user-2',
+            status: NodeProgressStatus.completed,
+          ),
+          isSynced: false,
+        );
 
-      final pending = await dao.getUnsyncedNodeProgressList('user-1');
-      expect(pending.length, 1);
-      await dao.markNodeProgressSynced(pending);
+        final pending = await dao.getUnsyncedNodeProgressList('user-1');
+        expect(pending.length, 1);
+        await dao.markNodeProgressSynced(pending);
 
-      final rows = await db.query(
-        'node_progress',
-        where: 'node_id = ?',
-        whereArgs: ['node-a'],
-      );
-      final byUser = {for (final r in rows) r['user_id']: r['is_synced']};
-      expect(byUser['user-1'], 1, reason: 'the synced row is marked');
-      expect(byUser['user-2'], 0, reason: 'the other learner is untouched');
-    });
+        final rows = await db.query(
+          'node_progress',
+          where: 'node_id = ?',
+          whereArgs: ['node-a'],
+        );
+        final byUser = {for (final r in rows) r['user_id']: r['is_synced']};
+        expect(byUser['user-1'], 1, reason: 'the synced row is marked');
+        expect(byUser['user-2'], 0, reason: 'the other learner is untouched');
+      },
+    );
 
-    test('is idempotent: running the migration again changes nothing', () async {
-      await insertRow(db, nodeId: 'node-a', userId: 'user-1');
-      await RoadmapDao.createTables(db);
-      final afterFirst = await db.query('node_progress');
+    test(
+      'is idempotent: running the migration again changes nothing',
+      () async {
+        await insertRow(db, nodeId: 'node-a', userId: 'user-1');
+        await RoadmapDao.createTables(db);
+        final afterFirst = await db.query('node_progress');
 
-      await RoadmapDao.createTables(db);
-      await RoadmapDao.rebuildProgressTableIfNeeded(db);
+        await RoadmapDao.createTables(db);
+        await RoadmapDao.rebuildProgressTableIfNeeded(db);
 
-      expect(await db.query('node_progress'), afterFirst);
-      expect(await RoadmapDao.progressPrimaryKey(db), ['user_id', 'node_id']);
-    });
+        expect(await db.query('node_progress'), afterFirst);
+        expect(await RoadmapDao.progressPrimaryKey(db), ['user_id', 'node_id']);
+      },
+    );
   });
 
   group('legacy roadmap_node_progress table', () {
@@ -203,10 +214,7 @@ void main() {
       await Migrations.run(db, 15, 16);
 
       expect(await tableExists('roadmap_node_progress'), isFalse);
-      expect(
-        await RoadmapDao.progressPrimaryKey(db),
-        ['user_id', 'node_id'],
-      );
+      expect(await RoadmapDao.progressPrimaryKey(db), ['user_id', 'node_id']);
       final carried = await db.query(
         'node_progress',
         where: 'user_id = ? AND node_id = ?',
@@ -218,8 +226,10 @@ void main() {
       expect(carried.first['is_synced'], 1);
     });
 
-    test('a node_progress row wins over the legacy copy of the same key', () async {
-      await db.execute('''
+    test(
+      'a node_progress row wins over the legacy copy of the same key',
+      () async {
+        await db.execute('''
         CREATE TABLE node_progress (
           node_id TEXT NOT NULL,
           user_id TEXT NOT NULL,
@@ -232,24 +242,25 @@ void main() {
           PRIMARY KEY (user_id, node_id)
         )
       ''');
-      await insertRow(db, nodeId: 'shared', userId: 'user-9', score: 99);
-      await db.insert('roadmap_node_progress', {
-        'node_id': 'shared',
-        'user_id': 'user-9',
-        'status': 'LOCKED',
-        'score': 10.0,
-        'is_synced': 0,
-      });
+        await insertRow(db, nodeId: 'shared', userId: 'user-9', score: 99);
+        await db.insert('roadmap_node_progress', {
+          'node_id': 'shared',
+          'user_id': 'user-9',
+          'status': 'LOCKED',
+          'score': 10.0,
+          'is_synced': 0,
+        });
 
-      await Migrations.run(db, 15, 16);
+        await Migrations.run(db, 15, 16);
 
-      final kept = await db.query(
-        'node_progress',
-        where: 'user_id = ? AND node_id = ?',
-        whereArgs: ['user-9', 'shared'],
-      );
-      expect(kept.length, 1);
-      expect(kept.first['score'], 99, reason: 'the newer row is kept');
-    });
+        final kept = await db.query(
+          'node_progress',
+          where: 'user_id = ? AND node_id = ?',
+          whereArgs: ['user-9', 'shared'],
+        );
+        expect(kept.length, 1);
+        expect(kept.first['score'], 99, reason: 'the newer row is kept');
+      },
+    );
   });
 }

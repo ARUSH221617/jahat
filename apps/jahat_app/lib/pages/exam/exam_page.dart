@@ -175,12 +175,11 @@ class _ExamPageState extends ConsumerState<ExamPage> {
     switch (normalizedType) {
       case 'MULTIPLE_CHOICE':
       case 'TRUE_FALSE':
-        final options =
-            question.options.isNotEmpty
-                ? question.options
-                : (normalizedType == 'TRUE_FALSE'
-                      ? const ['صحیح', 'غلط']
-                      : const <String>[]);
+        final options = question.options.isNotEmpty
+            ? question.options
+            : (normalizedType == 'TRUE_FALSE'
+                  ? const ['صحیح', 'غلط']
+                  : const <String>[]);
         return Card(
           elevation: 0,
           color: isDark ? JahatColors.cardDark : JahatColors.card,

@@ -374,7 +374,10 @@ void main() {
         'durationMin': 25,
       });
       expect(session.examSessionId, equals('cmsub001'));
-      expect(session.endTime.difference(session.startTime).inMinutes, equals(25));
+      expect(
+        session.endTime.difference(session.startTime).inMinutes,
+        equals(25),
+      );
     });
 
     test('ApiService.refreshExamsAndQuizzes fetches /exams once and splits exams & quizzes', () async {

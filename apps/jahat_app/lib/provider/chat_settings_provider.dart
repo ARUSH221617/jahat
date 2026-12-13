@@ -99,8 +99,7 @@ class ChatSettingsNotifier extends AppNotifier<ChatSettingsState> {
 
   static bool get defaultSendByEnter =>
       kIsWeb ||
-      (!kIsWeb &&
-          (Platform.isWindows || Platform.isLinux || Platform.isMacOS));
+      (!kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS));
 
   @override
   ChatSettingsState build() {
@@ -223,10 +222,7 @@ class ChatSettingsNotifier extends AppNotifier<ChatSettingsState> {
   }
 
   Future<void> resetToDefaults() async {
-    state = ChatSettingsState(
-      sendByEnter: defaultSendByEnter,
-      isLoaded: true,
-    );
+    state = ChatSettingsState(sendByEnter: defaultSendByEnter, isLoaded: true);
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(_kLastSeen);
