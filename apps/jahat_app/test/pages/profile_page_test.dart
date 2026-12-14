@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -158,6 +158,8 @@ void main() {
         // Info card assertions
         expect(find.text('علی محمدی'), findsWidgets);
         expect(find.text('پایه دهم ریاضی'), findsOneWidget);
+        expect(find.text('۰۹۱۲***۶۵۴۳'), findsOneWidget);
+        expect(find.text('09129876543'), findsNothing);
         expect(find.byIcon(Icons.edit), findsOneWidget);
 
         // Verify Level, XP, and Streak badges under the info card

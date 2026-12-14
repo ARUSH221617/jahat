@@ -8,6 +8,7 @@
     "dev": "tsx watch src/main.ts",
     "dev:debug": "tsx watch --inspect=0.0.0.0:9229 src/main.ts",
     "start": "node dist/main.js",
+    "test": "tsx --test \"test/modules/**/*.test.ts\"",
     "db:generate": "prisma generate",
     "db:push": "prisma db push --skip-generate",
     "db:migrate": "prisma migrate dev",

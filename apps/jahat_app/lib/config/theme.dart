@@ -1,6 +1,7 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:jahat/config/theme/app_colors.dart';
+import 'package:jahat/config/theme/app_typography.dart';
 import 'package:jahat/config/theme/mood_presets.dart';
 
 export 'package:jahat/config/theme/app_colors.dart';
@@ -59,6 +60,7 @@ class M3Theme {
   // Typography using IRANSans and IRANYekan
   static const TextStyle headlineMedium = TextStyle(
     fontFamily: 'IRANYekan',
+    fontFamilyFallback: jahatEmojiFontFallback,
     fontSize: 24,
     fontWeight: FontWeight.w600,
     color: onSurface,
@@ -67,6 +69,7 @@ class M3Theme {
 
   static const TextStyle titleLarge = TextStyle(
     fontFamily: 'IRANYekan',
+    fontFamilyFallback: jahatEmojiFontFallback,
     fontSize: 20,
     fontWeight: FontWeight.w600,
     color: onSurface,
@@ -74,6 +77,7 @@ class M3Theme {
 
   static const TextStyle titleMedium = TextStyle(
     fontFamily: 'IRANSans',
+    fontFamilyFallback: jahatEmojiFontFallback,
     fontSize: 16,
     fontWeight: FontWeight.w600,
     color: onSurface,
@@ -81,6 +85,7 @@ class M3Theme {
 
   static const TextStyle bodyLarge = TextStyle(
     fontFamily: 'IRANSans',
+    fontFamilyFallback: jahatEmojiFontFallback,
     fontSize: 15,
     fontWeight: FontWeight.w400,
     color: onSurface,
@@ -89,6 +94,7 @@ class M3Theme {
 
   static const TextStyle bodyMedium = TextStyle(
     fontFamily: 'IRANSans',
+    fontFamilyFallback: jahatEmojiFontFallback,
     fontSize: 13.5,
     fontWeight: FontWeight.w400,
     color: onSurfaceVariant,
@@ -97,6 +103,7 @@ class M3Theme {
 
   static const TextStyle labelLarge = TextStyle(
     fontFamily: 'IRANSans',
+    fontFamilyFallback: jahatEmojiFontFallback,
     fontSize: 13,
     fontWeight: FontWeight.w600,
     color: onSurface,
@@ -104,6 +111,7 @@ class M3Theme {
 
   static const TextStyle labelSmall = TextStyle(
     fontFamily: 'IRANSans',
+    fontFamilyFallback: jahatEmojiFontFallback,
     fontSize: 11,
     fontWeight: FontWeight.w500,
     color: onSurfaceVariant,
@@ -114,6 +122,7 @@ class M3Theme {
 final ThemeData lightTheme = ThemeData(
   useMaterial3: true,
   fontFamily: 'IRANSans',
+  fontFamilyFallback: jahatEmojiFontFallback,
   brightness: Brightness.light,
   scaffoldBackgroundColor: JahatColors.background,
   colorScheme: const ColorScheme(
@@ -246,6 +255,7 @@ final ThemeData lightTheme = ThemeData(
 final ThemeData darkTheme = ThemeData(
   useMaterial3: true,
   fontFamily: 'IRANSans',
+  fontFamilyFallback: jahatEmojiFontFallback,
   brightness: Brightness.dark,
   scaffoldBackgroundColor: JahatColors.backgroundDark,
   colorScheme: const ColorScheme(

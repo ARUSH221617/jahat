@@ -3,7 +3,7 @@ import 'package:jahat/pages/exam/exam_page.dart';
 import 'package:jahat/provider/learn_provider.dart';
 import 'package:jahat/widgets/states/loading_state.dart';
 import 'package:jahat/widgets/template.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 /// A page that displays the user's exams.
@@ -143,7 +143,7 @@ class _ExamsPageState extends ConsumerState<ExamsPage> {
     }
 
     return ListView.builder(
-      padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+      padding: const EdgeInsets.fromLTRB(16.0, 8.0, 16.0, 96.0),
       itemCount: exams.length,
       itemBuilder: (context, index) {
         final exam = exams[index];

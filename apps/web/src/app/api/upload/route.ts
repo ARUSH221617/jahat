@@ -89,8 +89,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers });
     }
 
-    const headerRole = request.headers.get('x-user-role');
-    const userRole = (headerRole || (session.user as any)?.role || '').toUpperCase();
+    const userRole = ((session.user as any)?.role || '').toUpperCase();
     const isStaff =
       userRole === 'ADMIN' ||
       (await hasPermission(userRole, 'media.access')) ||

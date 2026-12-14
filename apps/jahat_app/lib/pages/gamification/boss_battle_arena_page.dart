@@ -1,6 +1,6 @@
 export 'package:jahat/pages/exam/boss_battle_screen.dart';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:jahat/pages/exam/boss_battle_screen.dart';
 
 /// Alias and wrapper for Boss Battle Arena page under gamification module.

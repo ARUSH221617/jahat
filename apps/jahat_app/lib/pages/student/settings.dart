@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -498,7 +498,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   backgroundColor: Theme.of(context).colorScheme.error,
                 ),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 96),
             ],
           ),
         ),

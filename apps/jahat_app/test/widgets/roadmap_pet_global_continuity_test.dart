@@ -1,5 +1,5 @@
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -171,8 +171,17 @@ void main() {
         expect(find.byType(MascotDock), findsOneWidget);
         expect(find.byType(VoiceRecorderWidget), findsNothing);
 
-        // 2. Start voice recording on Roadmap Page
+        // 2. Tapping MascotDock opens the interactive conversation sheet (not immediate mic recording)
         await tester.tap(find.byType(MascotDock));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
+
+        expect(find.byKey(const Key('pet_agent_text_input')), findsOneWidget);
+        expect(find.byTooltip('گفتگوی صوتی'), findsOneWidget);
+        expect(find.byType(VoiceRecorderWidget), findsNothing);
+
+        // Start voice recording explicitly via the sheet's mic button
+        await tester.tap(find.byTooltip('گفتگوی صوتی'));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 200));
 
@@ -218,8 +227,9 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
 
-        // Turn 1 is visible in full history
-        expect(find.text('صحبت مجدد (بگو، گوش می‌دم)'), findsOneWidget);
+        // Turn 1 is visible in full history with text input & mic button
+        expect(find.byKey(const Key('pet_agent_text_input')), findsOneWidget);
+        expect(find.byTooltip('گفتگوی صوتی'), findsOneWidget);
         expect(find.text('یک مثال بزن'), findsOneWidget);
 
         // 7. Send follow-up prompt on player_page
@@ -305,8 +315,13 @@ void main() {
         expect(find.byType(RoadmapPetAgent), findsOneWidget);
         expect(find.byType(MascotDock), findsOneWidget);
 
-        // Tap MascotDock to trigger initial voice recording and check that VoiceRecorderWidget & InkWell render cleanly
+        // Tap MascotDock to open conversation sheet cleanly, then tap mic to start voice recording
         await tester.tap(find.byType(MascotDock));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
+
+        expect(find.byKey(const Key('pet_agent_text_input')), findsOneWidget);
+        await tester.tap(find.byTooltip('گفتگوی صوتی'));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 200));
 

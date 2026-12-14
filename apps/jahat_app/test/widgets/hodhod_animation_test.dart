@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:jahat/config/providers/mood_provider.dart';
@@ -39,8 +39,8 @@ void main() {
       }
     });
 
-    test('contains all 9 canonical poses with Rive state machine inputs and aliases', () {
-      expect(HodhodPose.values.length, 9);
+    test('contains all 10 canonical poses with Rive state machine inputs and aliases', () {
+      expect(HodhodPose.values.length, 10);
       final ids = HodhodPose.values.map((p) => p.id).toSet();
       expect(
         ids,
@@ -54,6 +54,7 @@ void main() {
           'thumbsup',
           'crest',
           'neutral',
+          'guard',
         ]),
       );
 
@@ -125,12 +126,16 @@ void main() {
       expect(notifyCount, 1);
 
       controller.tickle(autoRevert: false);
-      expect(controller.pose, HodhodPose.jump);
+      expect(controller.pose, HodhodPose.crest);
       expect(controller.tickleTrigger, 1);
 
       controller.celebrate(autoRevert: false);
       expect(controller.pose, HodhodPose.jump);
       expect(controller.burstTrigger, 2);
+
+      controller.guard(autoRevert: false);
+      expect(controller.pose, HodhodPose.guard);
+      expect(controller.burstTrigger, 3);
     });
 
     testWidgets(
@@ -242,17 +247,24 @@ void main() {
       expect(find.text('ثبت نام'), findsOneWidget);
       expect(find.text(HodhodPose.wave.defaultSpeech), findsOneWidget);
 
-      // Tap mascot to trigger jumping/tickle reaction
+      // Tap mascot to trigger defensive guard animation without changing speech
       await tester.tap(find.byType(HodhodAnimationWidget));
       await tester.pump(const Duration(milliseconds: 100));
-      expect(
-        find.text('هورااا! 🎉 به اپلیکیشن آموزشی خوش آمدی!'),
-        findsOneWidget,
-      );
+      expect(find.text(HodhodPose.wave.defaultSpeech), findsOneWidget);
 
       // Verify that after timeout it resets back to the welcome speech
       await tester.pump(const Duration(milliseconds: 2100));
       expect(find.text(HodhodPose.wave.defaultSpeech), findsOneWidget);
+
+      // Tap register button to open in-app OTP registration sheet
+      await tester.ensureVisible(find.text('ثبت نام'));
+      await tester.pump();
+      await tester.tap(find.text('ثبت نام'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('ساخت حساب کاربری جدید'), findsOneWidget);
+      expect(find.text('ثبت‌نام سریع با شماره موبایل'), findsOneWidget);
+      expect(find.text('ثبت‌نام در وب‌سایت'), findsOneWidget);
     });
   });
 
@@ -276,10 +288,13 @@ void main() {
           findsOneWidget,
         );
 
-        // Tap mascot to tickle
+        // Tap mascot to trigger defensive guard animation without changing speech
         await tester.tap(find.byType(HodhodAnimationWidget));
         await tester.pump(const Duration(milliseconds: 100));
-        expect(find.text('هههه قلقلکم اومد! ✨'), findsOneWidget);
+        expect(
+          find.text('سلام رفیق! شماره موبایلت رو وارد کن تا وارد بشیم 👋'),
+          findsOneWidget,
+        );
 
         // Verify that after timeout it resets back to the initial login prompt
         await tester.pump(const Duration(milliseconds: 2100));

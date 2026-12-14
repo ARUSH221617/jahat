@@ -1,9 +1,7 @@
 import 'dart:math' as math;
-import 'dart:ui' show PointerDeviceKind;
 
 import 'package:jahat/widgets/template.dart';
-import 'package:flutter/gestures.dart' show PointerScrollEvent;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:jahat/config/providers/mood_provider.dart';
@@ -13,6 +11,9 @@ import 'package:jahat/config/theme/jahat_mood.dart';
 import 'package:jahat/models/roadmap/roadmap_model.dart';
 import 'package:jahat/models/world/biome.dart';
 import 'package:jahat/pages/roadmap/widgets/roadmap_node_button.dart';
+import 'package:jahat/pages/roadmap/roadmap_layout_constants.dart';
+import 'package:jahat/pages/roadmap/widgets/roadmap_node_content_sheet.dart';
+import 'package:jahat/provider/gamification_provider.dart';
 import 'package:jahat/provider/roadmap_provider.dart';
 import 'package:jahat/provider/pet_agent_provider.dart';
 import 'package:jahat/services/api.dart';
@@ -22,26 +23,12 @@ import 'package:jahat/widgets/states/empty_state.dart';
 import 'package:jahat/widgets/states/error_state.dart';
 import 'package:jahat/widgets/states/loading_state.dart';
 
-class _DesktopScrollBehavior extends MaterialScrollBehavior {
-  @override
-  Set<PointerDeviceKind> get dragDevices => {
-    PointerDeviceKind.touch,
-    PointerDeviceKind.mouse,
-    PointerDeviceKind.trackpad,
-    PointerDeviceKind.stylus,
-  };
-}
-
 /// Horizontally-scrolling Living World Arcade Roadmap page (§5.1 & §8.1).
 class RoadmapPage extends ConsumerStatefulWidget {
   final String? courseId;
   final Offset bgOffset;
 
-  const RoadmapPage({
-    super.key,
-    this.courseId,
-    this.bgOffset = const Offset(0, 65.0),
-  });
+  const RoadmapPage({super.key, this.courseId, this.bgOffset = Offset.zero});
 
   @override
   ConsumerState<RoadmapPage> createState() => _RoadmapPageState();
@@ -49,50 +36,65 @@ class RoadmapPage extends ConsumerStatefulWidget {
 
 class _RoadmapPageState extends ConsumerState<RoadmapPage>
     with TickerProviderStateMixin {
-  final ScrollController _scrollController = ScrollController();
-  final String _defaultCourseId = 'course_default';
+  final TransformationController _transformationController =
+      TransformationController();
   late String _currentCourseId;
   bool _hasAutoScrolled = false;
   int _activeBiomeIndex = 0;
   int? _previousBiomeIndex;
   String? _selectedChapterId;
   bool _isLoadingCourses = true;
+  double _lastViewportWidth = 0;
+  double _lastViewportHeight = 0;
+  double _lastCanvasHeight = 0;
+  double _lastTotalWidth = 0;
 
   List<Map<String, dynamic>> _availableCourses = [];
 
   late AnimationController _biomeTransitionController;
+  late AnimationController _panZoomController;
+  Animation<Matrix4>? _panZoomAnimation;
 
   @override
   void initState() {
     super.initState();
-    _currentCourseId = widget.courseId ?? _defaultCourseId;
+    _currentCourseId = widget.courseId ?? '';
     _biomeTransitionController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 400),
       value: 1.0,
     );
-
-    _scrollController.addListener(_onScroll);
+    _panZoomController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 550),
+    )..addListener(_onPanZoomTick);
 
     if (widget.courseId == null) {
+      final activeCourse = ref.read(activeCourseIdProvider);
+      if (activeCourse != null && activeCourse.isNotEmpty) {
+        _currentCourseId = activeCourse;
+      }
       _fetchEnrolledCourses();
     } else {
       _isLoadingCourses = false;
     }
 
     Future.microtask(() {
-      final activeCourse = ref.read(activeCourseIdProvider);
-      if (widget.courseId == null &&
-          activeCourse != null &&
-          activeCourse.isNotEmpty) {
-        _currentCourseId = activeCourse;
+      if (!mounted) return;
+      if (_currentCourseId.isNotEmpty) {
+        ref.read(activeCourseIdProvider.notifier).setCourseId(_currentCourseId);
+        ref.read(roadmapProvider.notifier).loadRoadmap(_currentCourseId);
+        ref
+            .read(petAgentProvider.notifier)
+            .setContext(courseId: _currentCourseId);
       }
-      ref.read(activeCourseIdProvider.notifier).setCourseId(_currentCourseId);
-      ref.read(roadmapProvider.notifier).loadRoadmap(_currentCourseId);
-      ref
-          .read(petAgentProvider.notifier)
-          .setContext(courseId: _currentCourseId);
     });
+  }
+
+  void _onPanZoomTick() {
+    if (_panZoomAnimation != null && mounted) {
+      _transformationController.value = _panZoomAnimation!.value;
+    }
   }
 
   Future<void> _fetchEnrolledCourses() async {
@@ -149,6 +151,8 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
 
   void _onSwitchCourse(String newCourseId) {
     if (_currentCourseId == newCourseId) return;
+    _panZoomController.stop();
+    _transformationController.value = Matrix4.identity();
     setState(() {
       _currentCourseId = newCourseId;
       _hasAutoScrolled = false;
@@ -157,29 +161,77 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
     });
     ref.read(activeCourseIdProvider.notifier).setCourseId(newCourseId);
     ref.read(roadmapProvider.notifier).loadRoadmap(newCourseId);
-  }
-
-  void _onScroll() {
-    if (mounted) setState(() {});
+    ref.read(petAgentProvider.notifier).setContext(courseId: newCourseId);
   }
 
   @override
   void didUpdateWidget(covariant RoadmapPage oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.courseId != widget.courseId) {
+      _panZoomController.stop();
+      _transformationController.value = Matrix4.identity();
       _hasAutoScrolled = false;
-      _currentCourseId = widget.courseId ?? _defaultCourseId;
-      ref.read(activeCourseIdProvider.notifier).setCourseId(_currentCourseId);
-      ref.read(roadmapProvider.notifier).loadRoadmap(_currentCourseId);
+      _currentCourseId = widget.courseId ?? '';
+      if (_currentCourseId.isNotEmpty) {
+        ref.read(activeCourseIdProvider.notifier).setCourseId(_currentCourseId);
+        ref.read(roadmapProvider.notifier).loadRoadmap(_currentCourseId);
+        ref
+            .read(petAgentProvider.notifier)
+            .setContext(courseId: _currentCourseId);
+      }
     }
   }
 
   @override
   void dispose() {
-    _scrollController.removeListener(_onScroll);
+    _panZoomController.removeListener(_onPanZoomTick);
+    _panZoomController.dispose();
     _biomeTransitionController.dispose();
-    _scrollController.dispose();
+    _transformationController.dispose();
     super.dispose();
+  }
+
+  Matrix4 _clampedHorizontalMatrix({
+    required double targetTx,
+    required double viewportWidth,
+    required double totalWidth,
+    required double viewportHeight,
+    required double canvasHeight,
+    double? scale,
+  }) {
+    // ponytail: canvas zoom is disabled; scale pinned to 1.0. Re-enable by
+    // restoring InteractiveViewer min/maxScale and the 0.6–1.8 clamp here.
+    final s = 1.0;
+    final minTx = math.min(0.0, viewportWidth - totalWidth * s);
+    final clampedTx = targetTx.clamp(minTx, 0.0);
+    final currentTy = _transformationController.value.storage[13];
+    final minTy = math.min(0.0, viewportHeight - canvasHeight * s);
+    final clampedTy = currentTy.clamp(minTy, 0.0);
+    return Matrix4.identity()
+      ..setEntry(0, 0, s)
+      ..setEntry(1, 1, s)
+      ..setEntry(2, 2, 1.0)
+      ..setEntry(0, 3, clampedTx)
+      ..setEntry(1, 3, clampedTy);
+  }
+
+  void _animateToMatrix(
+    Matrix4 targetMatrix, {
+    Duration duration = const Duration(milliseconds: 550),
+  }) {
+    _panZoomController.stop();
+    _panZoomController.duration = duration;
+    _panZoomAnimation =
+        Matrix4Tween(
+          begin: _transformationController.value.clone(),
+          end: targetMatrix,
+        ).animate(
+          CurvedAnimation(
+            parent: _panZoomController,
+            curve: Curves.easeInOutCubic,
+          ),
+        );
+    _panZoomController.forward(from: 0.0);
   }
 
   void _scrollToBiome(int biomeIndex, double nodeSpacing) {
@@ -189,13 +241,23 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
       _biomeTransitionController.forward(from: 0.0);
     }
     setState(() {});
-    if (_scrollController.hasClients) {
-      final targetX = (biomeIndex * 4 * nodeSpacing);
-      final maxScroll = _scrollController.position.maxScrollExtent;
-      _scrollController.animateTo(
-        targetX.clamp(0.0, maxScroll),
+    if (_lastViewportWidth > 0 && _lastTotalWidth > 0) {
+      final isRtl = Directionality.of(context) == TextDirection.rtl;
+      const scale = 1.0;
+      final worldCenterX = isRtl
+          ? (_lastTotalWidth - (biomeIndex * 4 * nodeSpacing))
+          : (biomeIndex * 4 * nodeSpacing);
+      final targetTx = (_lastViewportWidth / 2) - (worldCenterX * scale);
+      _animateToMatrix(
+        _clampedHorizontalMatrix(
+          targetTx: targetTx,
+          viewportWidth: _lastViewportWidth,
+          totalWidth: _lastTotalWidth,
+          viewportHeight: _lastViewportHeight,
+          canvasHeight: _lastCanvasHeight,
+          scale: scale,
+        ),
         duration: const Duration(milliseconds: 500),
-        curve: Curves.easeInOutCubic,
       );
     }
   }
@@ -239,26 +301,37 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
       targetNodeIndex = (chapterIndex * 2).clamp(0, nodes.length - 1);
     }
 
-    if (_scrollController.hasClients &&
+    if (_lastViewportWidth > 0 &&
         targetNodeIndex >= 0 &&
         targetNodeIndex < nodes.length) {
       final isRtl = Directionality.of(context) == TextDirection.rtl;
-      final maxScroll = _scrollController.position.maxScrollExtent;
-      final viewport = _scrollController.position.viewportDimension;
-      final totalWidth = math.max(
-        viewport * 1.35,
-        180.0 + (nodes.length * nodeSpacing),
+      final zoom = RoadmapLayoutConstants.resolveZoom(roadmap.canvasConfig);
+      final panX = RoadmapLayoutConstants.resolvePanX(roadmap.canvasConfig);
+      final totalWidth = RoadmapLayoutConstants.computeTotalWidth(
+        _lastViewportWidth,
+        nodes.length,
+        zoom: zoom,
       );
-      final x = isRtl
-          ? (totalWidth - 100.0 - (targetNodeIndex * nodeSpacing))
-          : (100.0 + (targetNodeIndex * nodeSpacing));
-      final targetOffset = isRtl
-          ? (totalWidth - x - (viewport / 2)).clamp(0.0, maxScroll)
-          : (x - (viewport / 2)).clamp(0.0, maxScroll);
-      _scrollController.animateTo(
-        targetOffset,
+      final positions = RoadmapLayoutConstants.computeNodePositions(
+        nodeCount: nodes.length,
+        totalWidth: totalWidth,
+        baselineY: 0,
+        isRtl: isRtl,
+        zoom: zoom,
+      );
+      const scale = 1.0;
+      final targetWorldX = positions[targetNodeIndex].dx + panX;
+      final targetTx = (_lastViewportWidth / 2) - (targetWorldX * scale);
+      _animateToMatrix(
+        _clampedHorizontalMatrix(
+          targetTx: targetTx,
+          viewportWidth: _lastViewportWidth,
+          totalWidth: totalWidth,
+          viewportHeight: _lastViewportHeight,
+          canvasHeight: _lastCanvasHeight,
+          scale: scale,
+        ),
         duration: const Duration(milliseconds: 550),
-        curve: Curves.easeInOutCubic,
       );
     }
   }
@@ -275,7 +348,10 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
     _hasAutoScrolled = true;
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_scrollController.hasClients) return;
+      if (!mounted) return;
+      final resolvedViewport = viewportWidth ?? _lastViewportWidth;
+      final resolvedTotalWidth = totalWidth ?? _lastTotalWidth;
+      if (resolvedViewport <= 0 || resolvedTotalWidth <= 0) return;
 
       final activeId = state.activeNodeId;
       int targetIndex = 0;
@@ -306,29 +382,20 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
         }
       }
 
-      final resolvedViewport =
-          viewportWidth ?? _scrollController.position.viewportDimension;
-      final maxScroll = _scrollController.position.maxScrollExtent;
-      final resolvedTotalWidth = totalWidth ?? (maxScroll + resolvedViewport);
-      final rtl = isRtl ?? (Directionality.of(context) == TextDirection.rtl);
+      const scale = 1.0;
+      final targetTx =
+          (resolvedViewport / 2) - (positions[targetIndex].dx * scale);
 
-      double targetOffset;
-      if (rtl) {
-        // In Flutter RTL horizontal scroll: offset 0 is at right edge
-        targetOffset =
-            (resolvedTotalWidth -
-                    positions[targetIndex].dx -
-                    (resolvedViewport / 2))
-                .clamp(0.0, maxScroll);
-      } else {
-        targetOffset = (positions[targetIndex].dx - (resolvedViewport / 2))
-            .clamp(0.0, maxScroll);
-      }
-
-      _scrollController.animateTo(
-        targetOffset,
+      _animateToMatrix(
+        _clampedHorizontalMatrix(
+          targetTx: targetTx,
+          viewportWidth: resolvedViewport,
+          totalWidth: resolvedTotalWidth,
+          viewportHeight: _lastViewportHeight,
+          canvasHeight: _lastCanvasHeight,
+          scale: scale,
+        ),
         duration: const Duration(milliseconds: 650),
-        curve: Curves.easeInOutCubic,
       );
     });
   }
@@ -417,7 +484,7 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
     final progress = state.progress;
     final isRtl = Directionality.of(context) == TextDirection.rtl;
 
-    const double nodeSpacingX = 100.0;
+    final zoom = RoadmapLayoutConstants.resolveZoom(roadmap.canvasConfig);
 
     return Stack(
       children: [
@@ -425,27 +492,37 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
         Positioned.fill(
           child: LayoutBuilder(
             builder: (context, constraints) {
-              final canvasHeight = constraints.maxHeight;
-              final baselineY = (canvasHeight * 0.42).clamp(160.0, 320.0);
-              const double waveAmplitude = 25.0;
-
-              final List<Offset> positions = [];
+              final viewportHeight = constraints.maxHeight;
+              // Canvas keeps the biome art ratio (1659:948) so a single terrain
+              // tile spans the full height without stretching.
+              final double totalWidth =
+                  RoadmapLayoutConstants.computeCanvasWidth(
+                    constraints.maxWidth,
+                    viewportHeight,
+                    nodes.length,
+                    zoom: zoom,
+                  );
+              final canvasHeight = RoadmapLayoutConstants.computeCanvasHeight(
+                totalWidth,
+              );
+              // Anchor the stepping-stones band to the initial viewport so nodes
+              // stay on screen when the canvas grows taller than the viewport.
+              final baselineY = (viewportHeight * 0.42).clamp(160.0, 320.0);
+              _lastViewportWidth = constraints.maxWidth;
+              _lastViewportHeight = viewportHeight;
+              _lastCanvasHeight = canvasHeight;
+              _lastTotalWidth = totalWidth;
+              final List<Offset> positions =
+                  RoadmapLayoutConstants.computeNodePositions(
+                    nodeCount: nodes.length,
+                    totalWidth: totalWidth,
+                    baselineY: baselineY,
+                    isRtl: isRtl,
+                    zoom: zoom,
+                  );
               final List<NodeProgressStatus> statuses = [];
 
-              final double totalWidth = math.max(
-                constraints.maxWidth * 1.35,
-                180.0 + (nodes.length * nodeSpacingX),
-              );
-
               for (int i = 0; i < nodes.length; i++) {
-                // RTL flows right to left: Node 0 on the right
-                final x = isRtl
-                    ? (totalWidth - 100.0 - (i * nodeSpacingX))
-                    : (100.0 + (i * nodeSpacingX));
-                final y =
-                    baselineY + waveAmplitude * (i % 2 == 0 ? 0.75 : -0.75);
-                positions.add(Offset(x, y));
-
                 final nodeProg = progress?.progressForNode(nodes[i].id);
                 final status =
                     nodeProg?.status ??
@@ -474,115 +551,110 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
               );
 
               return RefreshIndicator(
+                notificationPredicate: (_) => false,
                 onRefresh: () async {
                   _hasAutoScrolled = false;
                   await ref
                       .read(roadmapProvider.notifier)
                       .refreshRoadmap(_currentCourseId);
                 },
-                child: Listener(
-                  onPointerSignal: (pointerSignal) {
-                    if (pointerSignal is PointerScrollEvent &&
-                        _scrollController.hasClients) {
-                      final delta = pointerSignal.scrollDelta.dy != 0
-                          ? pointerSignal.scrollDelta.dy
-                          : pointerSignal.scrollDelta.dx;
-                      if (delta != 0) {
-                        final newOffset = (_scrollController.offset + delta)
-                            .clamp(
-                              0.0,
-                              _scrollController.position.maxScrollExtent,
-                            );
-                        _scrollController.jumpTo(newOffset);
-                      }
-                    }
-                  },
-                  child: ScrollConfiguration(
-                    behavior: _DesktopScrollBehavior(),
-                    child: SingleChildScrollView(
-                      controller: _scrollController,
-                      scrollDirection: Axis.horizontal,
-                      physics: const BouncingScrollPhysics(),
-                      child: SizedBox(
-                        width: totalWidth,
-                        height: canvasHeight,
-                        child: Stack(
-                          children: [
-                            // Canvas Path and Terrain Layer (§3, §5 & §6)
-                            Positioned.fill(
-                              child: RepaintBoundary(
-                                child: AnimatedBuilder(
-                                  animation: _biomeTransitionController,
-                                  builder: (context, _) {
-                                    final currentBiome = Biome.fromIndex(
-                                      _activeBiomeIndex,
-                                    );
-                                    final previousBiome =
-                                        _previousBiomeIndex != null
-                                        ? Biome.fromIndex(_previousBiomeIndex!)
-                                        : null;
+                child: InteractiveViewer(
+                  transformationController: _transformationController,
+                  constrained: false,
+                  minScale: 1.0,
+                  maxScale: 1.0,
+                  panEnabled: true,
+                  scaleEnabled: false,
+                  boundaryMargin: const EdgeInsets.symmetric(
+                    horizontal: 180,
+                    vertical: 260,
+                  ),
+                  child: SizedBox(
+                    width: totalWidth,
+                    height: canvasHeight,
+                    child: Stack(
+                      children: [
+                        // Canvas Path and Terrain Layer (§3, §5 & §6)
+                        Positioned.fill(
+                          child: RepaintBoundary(
+                            child: AnimatedBuilder(
+                              animation: Listenable.merge([
+                                _biomeTransitionController,
+                                _transformationController,
+                              ]),
+                              builder: (context, _) {
+                                final currentBiome = Biome.fromIndex(
+                                  _activeBiomeIndex,
+                                );
+                                final previousBiome =
+                                    _previousBiomeIndex != null
+                                    ? Biome.fromIndex(_previousBiomeIndex!)
+                                    : null;
+                                final tx =
+                                    _transformationController.value.storage[12];
+                                const scale = 1.0;
+                                final double scrollOffset = isRtl
+                                    ? ((totalWidth -
+                                                  (constraints.maxWidth /
+                                                      scale)) +
+                                              (tx / scale))
+                                          .clamp(0.0, totalWidth)
+                                    : (-tx / scale).clamp(0.0, totalWidth);
 
-                                    return WorldMapCanvas(
-                                      nodePositions: positions,
-                                      nodeStatuses: statuses,
-                                      biome: currentBiome,
-                                      previousBiome: previousBiome,
-                                      transitionProgress:
-                                          _biomeTransitionController.value,
-                                      scrollOffset: _scrollController.hasClients
-                                          ? _scrollController.offset
-                                          : 0.0,
-                                      bgOffset: widget.bgOffset,
-                                      isDark: isDark,
-                                      isRtl: isRtl,
-                                      moodTheme: moodTheme,
-                                    );
-                                  },
-                                ),
-                              ),
+                                return WorldMapCanvas(
+                                  nodePositions: positions,
+                                  nodeStatuses: statuses,
+                                  biome: currentBiome,
+                                  previousBiome: previousBiome,
+                                  transitionProgress:
+                                      _biomeTransitionController.value,
+                                  scrollOffset: scrollOffset,
+                                  bgOffset: widget.bgOffset,
+                                  isDark: isDark,
+                                  isRtl: isRtl,
+                                  moodTheme: moodTheme,
+                                );
+                              },
                             ),
-
-                            // Roadmap Node Buttons
-                            for (int i = 0; i < nodes.length; i++) ...[
-                              Positioned(
-                                left: positions[i].dx - 40,
-                                top: positions[i].dy - 40,
-                                child: RoadmapNodeButton(
-                                  node: nodes[i],
-                                  status: statuses[i],
-                                  stars:
-                                      progress
-                                          ?.progressForNode(nodes[i].id)
-                                          ?.stars ??
-                                      0,
-                                  progressPercent:
-                                      progress
-                                              ?.progressForNode(nodes[i].id)
-                                              ?.score !=
-                                          null
-                                      ? ((progress!
-                                                    .progressForNode(
-                                                      nodes[i].id,
-                                                    )!
-                                                    .score!) /
-                                                100.0)
-                                            .clamp(0.0, 1.0)
-                                      : null,
-                                  isCurrentTarget:
-                                      !isRoadmapCompleted &&
-                                      (nodes[i].id == state.activeNodeId ||
-                                          (state.activeNodeId == null &&
-                                              statuses[i] ==
-                                                  NodeProgressStatus
-                                                      .available)),
-                                  onTap: () =>
-                                      _handleNodeTap(nodes[i], statuses[i]),
-                                ),
-                              ),
-                            ],
-                          ],
+                          ),
                         ),
-                      ),
+
+                        // Roadmap Node Buttons
+                        for (int i = 0; i < nodes.length; i++) ...[
+                          Positioned(
+                            left: positions[i].dx - 40,
+                            top: positions[i].dy - 40,
+                            child: RoadmapNodeButton(
+                              node: nodes[i],
+                              status: statuses[i],
+                              stars:
+                                  progress
+                                      ?.progressForNode(nodes[i].id)
+                                      ?.stars ??
+                                  0,
+                              progressPercent:
+                                  progress
+                                          ?.progressForNode(nodes[i].id)
+                                          ?.score !=
+                                      null
+                                  ? ((progress!
+                                                .progressForNode(nodes[i].id)!
+                                                .score!) /
+                                            100.0)
+                                        .clamp(0.0, 1.0)
+                                  : null,
+                              isCurrentTarget:
+                                  !isRoadmapCompleted &&
+                                  (nodes[i].id == state.activeNodeId ||
+                                      (state.activeNodeId == null &&
+                                          statuses[i] ==
+                                              NodeProgressStatus.available)),
+                              onTap: () =>
+                                  _handleNodeTap(nodes[i], statuses[i]),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                   ),
                 ),
@@ -623,6 +695,7 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
     RoadmapDetail roadmap,
     bool isDark,
   ) {
+    final unsyncedCount = ref.watch(roadmapProvider).unsyncedCount;
     return Positioned(
       top: 0,
       left: 0,
@@ -631,17 +704,58 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
         bottom: false,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-          child: Row(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                flex: 3,
-                child: _buildCourseDropdown(context, roadmap, isDark),
+              Row(
+                children: [
+                  Expanded(
+                    flex: 3,
+                    child: _buildCourseDropdown(context, roadmap, isDark),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    flex: 2,
+                    child: _buildSessionDropdown(context, roadmap, isDark),
+                  ),
+                ],
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                flex: 2,
-                child: _buildSessionDropdown(context, roadmap, isDark),
-              ),
+              if (unsyncedCount > 0) ...[
+                const SizedBox(height: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.amber.shade700.withValues(alpha: 0.92),
+                    borderRadius: BorderRadius.circular(
+                      AppDimensions.radiusPill,
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.cloud_off_rounded,
+                        size: 14,
+                        color: Colors.white,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        'در انتظار همگام‌سازی ($unsyncedCount)',
+                        style: const TextStyle(
+                          fontFamily: 'IRANSans',
+                          fontSize: 11,
+                          color: Colors.white,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ],
           ),
         ),
@@ -814,7 +928,12 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
           color: isDark ? const Color(0xFF1A262C) : Colors.white,
           onSelected: (chId) {
             final idx = realChapters.indexWhere((c) => c['id'] == chId);
-            _scrollToChapter(chId, idx != -1 ? idx : 0, roadmap, 160.0);
+            _scrollToChapter(
+              chId,
+              idx != -1 ? idx : 0,
+              roadmap,
+              RoadmapLayoutConstants.nodeSpacingX,
+            );
           },
           itemBuilder: (context) {
             return realChapters.asMap().entries.map((entry) {
@@ -1041,6 +1160,8 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
 
     switch (node.type) {
       case RoadmapNodeType.videoLesson:
+        await ref.read(roadmapProvider.notifier).startAttempt(node.id);
+        if (!mounted) return;
         await context.push('/player/${node.lessonId ?? node.id}');
         if (mounted) {
           _hasAutoScrolled = false;
@@ -1054,10 +1175,12 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
               );
           await ref
               .read(roadmapProvider.notifier)
-              .refreshRoadmap(_currentCourseId);
+              .refreshProgress(_currentCourseId);
         }
         break;
       case RoadmapNodeType.bossBattle:
+        await ref.read(roadmapProvider.notifier).startAttempt(node.id);
+        if (!mounted) return;
         await context.push('/exam/boss/${node.examId ?? node.id}');
         if (mounted) {
           _hasAutoScrolled = false;
@@ -1071,11 +1194,13 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
               );
           await ref
               .read(roadmapProvider.notifier)
-              .refreshRoadmap(_currentCourseId);
+              .refreshProgress(_currentCourseId);
         }
         break;
       case RoadmapNodeType.miniExam:
       case RoadmapNodeType.finalExam:
+        await ref.read(roadmapProvider.notifier).startAttempt(node.id);
+        if (!mounted) return;
         await context.push('/exam/${node.examId ?? node.id}');
         if (mounted) {
           _hasAutoScrolled = false;
@@ -1089,69 +1214,33 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
               );
           await ref
               .read(roadmapProvider.notifier)
-              .refreshRoadmap(_currentCourseId);
+              .refreshProgress(_currentCourseId);
         }
         break;
       case RoadmapNodeType.readingLesson:
       case RoadmapNodeType.consultation:
       case RoadmapNodeType.task:
-        _showTaskModal(node);
+        await showRoadmapNodeContentSheet(
+          context: context,
+          node: node,
+          onComplete: ({required double score, required int stars}) async {
+            final rewards = await ref
+                .read(roadmapProvider.notifier)
+                .completeNode(node.id, score: score, stars: stars);
+            if (!mounted) return;
+            if (rewards != null && rewards.hasRewards) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(
+                    'آفرین! +${rewards.xp} XP و +${rewards.gems} الماس دریافت کردید.',
+                  ),
+                ),
+              );
+              await ref.read(gamificationProvider.notifier).fetchProfile();
+            }
+          },
+        );
         break;
     }
-  }
-
-  void _showTaskModal(RoadmapNode node) {
-    showModalBottomSheet(
-      context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (context) {
-        return Padding(
-          padding: const EdgeInsets.all(AppDimensions.space24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  const Icon(
-                    Icons.task_alt_rounded,
-                    color: JahatColors.primary,
-                  ),
-                  const SizedBox(width: AppDimensions.space8),
-                  Text(
-                    node.title,
-                    style: const TextStyle(
-                      fontFamily: 'IRANYekan',
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppDimensions.space12),
-              Text(
-                node.description ?? 'محتوای آموزشی و دستورالعمل این بخش را مطالعه و اجرا نمایید.',
-                style: const TextStyle(fontFamily: 'IRANSans', fontSize: 14),
-              ),
-              const SizedBox(height: AppDimensions.space24),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: () {
-                    ref
-                        .read(roadmapProvider.notifier)
-                        .completeNode(node.id, stars: 3);
-                    Navigator.pop(context);
-                  },
-                  child: const Text('تکمیل و ادامه مسیر'),
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
   }
 }

@@ -2,7 +2,9 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
+import { useSession } from "next-auth/react";
 import { Button } from "@/components/ui/button";
+import { isValidImageSrc, resolveImageSrc } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Dialog,
@@ -58,7 +60,7 @@ function CourseImage({
     setHasError(false);
   }, [src]);
 
-  if (!src || hasError) {
+  if (!isValidImageSrc(src) || hasError) {
     return (
       <div
         className={`flex flex-col items-center justify-center bg-slate-900/90 text-slate-400 p-4 select-none ${className}`}
@@ -75,8 +77,8 @@ function CourseImage({
 
   return (
     <img
-      src={src}
-      alt={alt}
+      src={src.trim()}
+      alt={alt?.trim() || fallbackText || "تصویر دوره"}
       className={className}
       onError={() => setHasError(true)}
       loading="lazy"
@@ -201,6 +203,7 @@ export default function CourseDetailClient({ initialCourse }: { initialCourse?: 
   const params = useParams();
   const slug = (params?.slug as string) || (params?.id as string) || initialCourse?.slug || initialCourse?.id || "";
   const router = useRouter();
+  const { status } = useSession();
   const { toast } = useToast();
 
   const [course, setCourse] = useState<Course | null>(initialCourse || null);
@@ -441,17 +444,6 @@ export default function CourseDetailClient({ initialCourse }: { initialCourse?: 
   useEffect(() => {
     if (initialCourse?.id) {
       fetchComments(initialCourse.id);
-      fetch("/api/user/courses")
-        .then((res) => (res.ok ? res.json() : []))
-        .then((userCourses: any[]) => {
-          if (Array.isArray(userCourses)) {
-            const owned = userCourses.some(
-              (c) => c.id === initialCourse.id || c.slug === initialCourse.slug
-            );
-            setIsEnrolled(owned);
-          }
-        })
-        .catch(() => {});
       return;
     }
 
@@ -476,17 +468,6 @@ export default function CourseDetailClient({ initialCourse }: { initialCourse?: 
         setCourse(enrichedCourse);
         if (enrichedCourse.id) {
           fetchComments(enrichedCourse.id);
-          fetch("/api/user/courses")
-            .then((res) => (res.ok ? res.json() : []))
-            .then((userCourses: any[]) => {
-              if (Array.isArray(userCourses)) {
-                const owned = userCourses.some(
-                  (c) => c.id === enrichedCourse.id || c.slug === enrichedCourse.slug
-                );
-                setIsEnrolled(owned);
-              }
-            })
-            .catch(() => {});
         }
       } catch (err) {
         setError(err instanceof Error ? err.message : "An error occurred");
@@ -498,7 +479,33 @@ export default function CourseDetailClient({ initialCourse }: { initialCourse?: 
     if (slug) {
       fetchCourse();
     }
-  }, [slug]);
+  }, [slug, initialCourse?.id]);
+
+  useEffect(() => {
+    if (status !== "authenticated" || !course?.id) {
+      if (status === "unauthenticated") {
+        setIsEnrolled(false);
+      }
+      return;
+    }
+
+    let cancelled = false;
+    fetch("/api/user/courses")
+      .then((res) => (res.ok ? res.json() : []))
+      .then((userCourses: any[]) => {
+        if (!cancelled && Array.isArray(userCourses)) {
+          const owned = userCourses.some(
+            (c) => c.id === course.id || c.slug === course.slug
+          );
+          setIsEnrolled(owned);
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, [status, course?.id, course?.slug]);
 
   if (loading) {
     return (
@@ -528,14 +535,16 @@ export default function CourseDetailClient({ initialCourse }: { initialCourse?: 
     ? course.features.filter((f) => f && (f.title || f.description))
     : [];
   const gallery = Array.isArray(course.gallery)
-    ? course.gallery.filter(
-      (img) => typeof img === "string" && img.trim() !== "",
-    )
+    ? course.gallery.filter((img): img is string => isValidImageSrc(img))
     : [];
   const chapters = Array.isArray(course.chapters)
     ? course.chapters.filter((ch) => ch && ch.title)
     : [];
   const hasVideo = Boolean(course.videoUrl && course.videoUrl.trim() !== "");
+  const safeThumbnail = resolveImageSrc(
+    course.thumbnail,
+    "/images/math_course_card.jpg",
+  );
 
   // Build unified media items (Intro Video + Free Preview Lesson Videos + Images)
   type MediaItem =
@@ -556,10 +565,10 @@ export default function CourseDetailClient({ initialCourse }: { initialCourse?: 
   const mediaList: MediaItem[] = [];
 
   // 1. Featured Course Image (shown by default on page load)
-  if (course.thumbnail) {
+  if (isValidImageSrc(course.thumbnail)) {
     mediaList.push({
       type: "image",
-      src: course.thumbnail,
+      src: course.thumbnail.trim(),
       title: "تصویر شاخص دوره",
       label: "تصویر شاخص",
     });
@@ -570,7 +579,9 @@ export default function CourseDetailClient({ initialCourse }: { initialCourse?: 
     mediaList.push({
       type: "video",
       src: course.videoUrl!,
-      poster: course.thumbnail || gallery[0],
+      poster: isValidImageSrc(course.thumbnail)
+        ? course.thumbnail.trim()
+        : gallery[0] || safeThumbnail,
       title: "ویدیوی معرفی دوره",
       label: "ویدیو معرفی",
       chapterTitle: "معرفی دوره",
@@ -586,9 +597,9 @@ export default function CourseDetailClient({ initialCourse }: { initialCourse?: 
           type: "video",
           src: videoSrc,
           poster:
-            lesson.thumbnailImage ||
-            lesson.mediaAsset?.thumbnailUrl ||
-            course.thumbnail,
+            (isValidImageSrc(lesson.thumbnailImage) ? lesson.thumbnailImage : null) ||
+            (isValidImageSrc(lesson.mediaAsset?.thumbnailUrl) ? lesson.mediaAsset?.thumbnailUrl : null) ||
+            safeThumbnail,
           title: lesson.title,
           label: `پیش‌نمایش: ${lesson.title}`,
           chapterTitle: chapter.title,
@@ -635,7 +646,7 @@ export default function CourseDetailClient({ initialCourse }: { initialCourse?: 
       className="min-h-screen bg-[#f8fafc] text-gray-800 font-sans"
       dir="rtl"
     >
-      <main className="container mx-auto px-4 py-32">
+      <div className="container mx-auto px-4 py-32">
         {/* Breadcrumbs */}
         <div className="text-xs text-gray-400 mb-6 flex gap-2">
           <span
@@ -796,7 +807,7 @@ export default function CourseDetailClient({ initialCourse }: { initialCourse?: 
                         title: course.title,
                         price: hasDiscount ? effectiveFinalPrice : course.price,
                         currency: course.currency || "IRR",
-                        thumbnail: course.thumbnail,
+                        thumbnail: safeThumbnail,
                         type: "course",
                       }}
                       size="lg"
@@ -817,7 +828,7 @@ export default function CourseDetailClient({ initialCourse }: { initialCourse?: 
                   <VideoPlayer
                     key={activeMedia.src}
                     src={activeMedia.src}
-                    poster={activeMedia.poster || course.thumbnail}
+                    poster={activeMedia.poster || safeThumbnail}
                     title={activeMedia.title}
                     currentChapterTitle={activeMedia.chapterTitle || "معرفی دوره"}
                     resolutions={activeMedia.resolutions || []}
@@ -856,7 +867,7 @@ export default function CourseDetailClient({ initialCourse }: { initialCourse?: 
                         {item.type === "video" ? (
                           <>
                             <CourseImage
-                              src={item.poster || course.thumbnail}
+                              src={item.poster || safeThumbnail}
                               alt={item.title}
                               className="w-full h-full object-cover"
                               fallbackIcon={Video}
@@ -931,10 +942,10 @@ export default function CourseDetailClient({ initialCourse }: { initialCourse?: 
                   style={customStyle}
                   className={`${bgClass} ${textClass} p-4 rounded-2xl flex flex-col items-center text-center justify-center gap-2 aspect-square shadow-sm`}
                 >
-                  {feat.icon ? (
+                  {isValidImageSrc(feat.icon) ? (
                     <img
                       src={feat.icon}
-                      alt={feat.title}
+                      alt={feat.title || "ویژگی دوره"}
                       className="w-12 h-12 object-contain"
                     />
                   ) : (
@@ -1099,12 +1110,13 @@ export default function CourseDetailClient({ initialCourse }: { initialCourse?: 
                       مدرس دوره
                     </h4>
                     <div className="flex items-center gap-6">
-                      {course.instructor?.avatar ? (
+                      {isValidImageSrc(course.instructor?.avatar) ? (
                         <div className="w-24 h-24 bg-gray-200 rounded-full overflow-hidden shrink-0">
-                          <img
-                            alt={course.instructor.name || "مدرس"}
+                          <CourseImage
+                            alt={course.instructor?.name || "مدرس"}
                             className="w-full h-full object-cover"
-                            src={course.instructor.avatar}
+                            src={course.instructor?.avatar}
+                            fallbackIcon={User}
                           />
                         </div>
                       ) : (
@@ -1160,11 +1172,12 @@ export default function CourseDetailClient({ initialCourse }: { initialCourse?: 
                             <div className="flex items-start justify-between">
                               <div className="flex items-center gap-3">
                                 <div className="h-12 w-12 overflow-hidden rounded-full bg-blue-100 shrink-0">
-                                  {review.avatar ? (
-                                    <img
-                                      alt={review.name}
+                                  {isValidImageSrc(review.avatar) ? (
+                                    <CourseImage
+                                      alt={review.name || "دانش‌آموز"}
                                       className="h-full w-full object-cover"
                                       src={review.avatar}
+                                      fallbackIcon={User}
                                     />
                                   ) : (
                                     <div className="flex h-full w-full items-center justify-center font-bold text-blue-600">
@@ -1717,9 +1730,13 @@ export default function CourseDetailClient({ initialCourse }: { initialCourse?: 
                       ""
                     }
                     poster={
-                      previewModalLesson.lesson.thumbnailImage ||
-                      previewModalLesson.lesson.mediaAsset?.thumbnailUrl ||
-                      course.thumbnail
+                      (isValidImageSrc(previewModalLesson.lesson.thumbnailImage)
+                        ? previewModalLesson.lesson.thumbnailImage
+                        : null) ||
+                      (isValidImageSrc(previewModalLesson.lesson.mediaAsset?.thumbnailUrl)
+                        ? previewModalLesson.lesson.mediaAsset?.thumbnailUrl
+                        : null) ||
+                      safeThumbnail
                     }
                     title={previewModalLesson.lesson.title}
                     currentChapterTitle={previewModalLesson.chapterTitle || "پیش‌نمایش رایگان"}
@@ -1771,7 +1788,7 @@ export default function CourseDetailClient({ initialCourse }: { initialCourse?: 
                           title: course.title,
                           price: hasDiscount ? effectiveFinalPrice : course.price,
                           currency: course.currency || "IRR",
-                          thumbnail: course.thumbnail,
+                          thumbnail: safeThumbnail,
                           type: "course",
                         }}
                         size="sm"
@@ -1785,7 +1802,7 @@ export default function CourseDetailClient({ initialCourse }: { initialCourse?: 
             </div>
           </DialogContent>
         </Dialog>
-      </main>
+      </div>
     </div>
   );
 }

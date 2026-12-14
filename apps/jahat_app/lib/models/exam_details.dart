@@ -1,7 +1,7 @@
 import 'package:jahat/models/question.dart';
 
 class ExamDetails {
-  final int id;
+  final String id;
   final String title;
   final String? description;
   final int durationMinutes;
@@ -16,13 +16,18 @@ class ExamDetails {
   });
 
   factory ExamDetails.fromJson(Map<String, dynamic> json) {
-    final rawQuestions = json['questions'];
+    final rawExam = json['exam'] is Map<String, dynamic>
+        ? json['exam'] as Map<String, dynamic>
+        : json;
+    final rawQuestions = rawExam['questions'];
     return ExamDetails(
-      id: _asInt(json['id']),
-      title: (json['title'] ?? '').toString(),
-      description: json['description']?.toString(),
+      id: (rawExam['id'] ?? '').toString(),
+      title: (rawExam['title'] ?? '').toString(),
+      description: rawExam['description']?.toString(),
       durationMinutes: _asInt(
-        json['durationMinutes'] ?? json['duration_minutes'],
+        rawExam['durationMinutes'] ??
+            rawExam['durationMin'] ??
+            rawExam['duration_minutes'],
       ),
       questions: rawQuestions is List
           ? rawQuestions

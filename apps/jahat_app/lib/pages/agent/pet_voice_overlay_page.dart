@@ -1,11 +1,13 @@
 import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:win32/win32.dart' as win32;
+
+import 'window_minimize_stub.dart'
+    if (dart.library.io) 'window_minimize_io.dart';
 
 import 'package:jahat/widgets/roadmap/roadmap_pet_agent.dart';
 
@@ -26,12 +28,7 @@ class PetVoiceOverlayPage extends ConsumerWidget {
     if (!kIsWeb && Platform.isAndroid) {
       SystemNavigator.pop();
     } else if (!kIsWeb && Platform.isWindows) {
-      try {
-        final hwnd = win32.GetForegroundWindow();
-        if (!hwnd.isNull) {
-          win32.ShowWindow(hwnd, win32.SW_MINIMIZE);
-        }
-      } catch (_) {}
+      minimizeForegroundWindow();
     }
   }
 

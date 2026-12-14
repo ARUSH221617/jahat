@@ -1,7 +1,7 @@
 import 'package:jahat/models/exam_result.dart';
 import 'package:jahat/provider/exam_provider.dart';
 import 'package:jahat/widgets/states/loading_state.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 class ExamResultPage extends ConsumerStatefulWidget {

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:jahat/config/theme/app_colors.dart';
 import 'package:jahat/config/theme/jahat_mood.dart';
@@ -63,13 +63,12 @@ class _LeaderboardPageState extends ConsumerState<LeaderboardPage>
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final activeList = _tabController.index == 0 ? _weeklyUsers : _allTimeUsers;
 
     return MoodScope(
       mood: JahatMood.world,
       child: Template(
         pageTitle: 'جدول برترین‌ها',
-        showBackButton: false,
+        showBackButton: true,
         child: Scaffold(
           backgroundColor: isDark
               ? JahatColors.backgroundDark
@@ -81,6 +80,7 @@ class _LeaderboardPageState extends ConsumerState<LeaderboardPage>
                 color: isDark ? JahatColors.cardDark : JahatColors.card,
                 child: TabBar(
                   controller: _tabController,
+                  onTap: (_) => setState(() {}),
                   labelStyle: const TextStyle(
                     fontFamily: 'IRANSans',
                     fontWeight: FontWeight.bold,
@@ -99,28 +99,11 @@ class _LeaderboardPageState extends ConsumerState<LeaderboardPage>
               Expanded(
                 child: _isLoading
                     ? const LoadingState.leaderboard()
-                    : activeList.isEmpty
-                    ? const EmptyState(
-                        title: 'هنوز کسی امتیاز نگرفته. تو اول باش!',
-                        icon: Icons.emoji_events_outlined,
-                      )
-                    : ListView(
-                        physics: const BouncingScrollPhysics(),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 16,
-                        ),
+                    : TabBarView(
+                        controller: _tabController,
                         children: [
-                          // Top 3 Podium
-                          if (activeList.length >= 3)
-                            _buildPodium(activeList, isDark),
-                          const SizedBox(height: 24),
-
-                          // Ranking List
-                          for (final user in activeList) ...[
-                            _buildRankingRow(user, isDark),
-                            const SizedBox(height: 8),
-                          ],
+                          _buildLeaderboardList(_weeklyUsers, isDark),
+                          _buildLeaderboardList(_allTimeUsers, isDark),
                         ],
                       ),
               ),
@@ -128,6 +111,31 @@ class _LeaderboardPageState extends ConsumerState<LeaderboardPage>
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildLeaderboardList(List<LeaderboardEntry> users, bool isDark) {
+    if (users.isEmpty) {
+      return const EmptyState(
+        title: 'هنوز کسی امتیاز نگرفته. تو اول باش!',
+        icon: Icons.emoji_events_outlined,
+      );
+    }
+
+    return ListView(
+      physics: const BouncingScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+      children: [
+        // Top 3 Podium
+        if (users.length >= 3) _buildPodium(users, isDark),
+        const SizedBox(height: 24),
+
+        // Ranking List
+        for (final user in users) ...[
+          _buildRankingRow(user, isDark),
+          const SizedBox(height: 8),
+        ],
+      ],
     );
   }
 
@@ -220,112 +228,124 @@ class _LeaderboardPageState extends ConsumerState<LeaderboardPage>
   }
 
   Widget _buildRankingRow(LeaderboardEntry user, bool isDark) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        color: user.isMe
-            ? JahatColors.primary.withValues(alpha: 0.08)
-            : (isDark ? JahatColors.cardDark : JahatColors.card),
-        borderRadius: BorderRadius.circular(JahatColors.radiusMd),
-        border: Border(
-          right: user.isMe
-              ? const BorderSide(color: JahatColors.primary, width: 3.0)
-              : BorderSide(
-                  color: isDark ? JahatColors.borderDark : JahatColors.border,
-                  width: 1.0,
-                ),
-          top: BorderSide(
-            color: isDark ? JahatColors.borderDark : JahatColors.border,
-            width: 1.0,
-          ),
-          bottom: BorderSide(
-            color: isDark ? JahatColors.borderDark : JahatColors.border,
-            width: 1.0,
-          ),
-          left: BorderSide(
-            color: isDark ? JahatColors.borderDark : JahatColors.border,
-            width: 1.0,
-          ),
+    final borderColor = user.isMe
+        ? JahatColors.primary.withValues(alpha: 0.35)
+        : (isDark ? JahatColors.borderDark : JahatColors.border);
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(JahatColors.radiusMd),
+      child: Container(
+        decoration: BoxDecoration(
+          color: user.isMe
+              ? JahatColors.primary.withValues(alpha: 0.08)
+              : (isDark ? JahatColors.cardDark : JahatColors.card),
+          borderRadius: BorderRadius.circular(JahatColors.radiusMd),
+          border: Border.all(color: borderColor, width: 1.0),
         ),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 28,
-            alignment: Alignment.center,
-            child: JahatNumeral.persian(
-              user.rank,
-              style: TextStyle(
-                fontFamily: 'IRANYekan',
-                fontSize: 15,
-                fontWeight: FontWeight.bold,
-                color: user.isMe ? JahatColors.primary : null,
-              ),
-            ),
-          ),
-          const SizedBox(width: 12),
-          CircleAvatar(
-            radius: 18,
-            backgroundColor: JahatColors.primary.withValues(alpha: 0.1),
-            child: const Icon(
-              Icons.person_rounded,
-              size: 20,
-              color: JahatColors.primary,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  user.name,
-                  style: TextStyle(
-                    fontFamily: 'IRANSans',
-                    fontSize: 13.5,
-                    fontWeight: user.isMe ? FontWeight.bold : FontWeight.w500,
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (user.isMe) Container(width: 4, color: JahatColors.primary),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 28,
+                        alignment: Alignment.center,
+                        child: JahatNumeral.persian(
+                          user.rank,
+                          style: TextStyle(
+                            fontFamily: 'IRANYekan',
+                            fontSize: 15,
+                            fontWeight: FontWeight.bold,
+                            color: user.isMe ? JahatColors.primary : null,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      CircleAvatar(
+                        radius: 18,
+                        backgroundColor: JahatColors.primary.withValues(
+                          alpha: 0.1,
+                        ),
+                        child: const Icon(
+                          Icons.person_rounded,
+                          size: 20,
+                          color: JahatColors.primary,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              user.name,
+                              style: TextStyle(
+                                fontFamily: 'IRANSans',
+                                fontSize: 13.5,
+                                fontWeight: user.isMe
+                                    ? FontWeight.bold
+                                    : FontWeight.w500,
+                              ),
+                            ),
+                            Row(
+                              children: [
+                                const Icon(
+                                  Icons.local_fire_department_rounded,
+                                  color: JahatColors.streakFlame,
+                                  size: 14,
+                                ),
+                                const SizedBox(width: 2),
+                                JahatNumeral.persian(
+                                  user.streak,
+                                  suffix: ' روز استمرار',
+                                  style: const TextStyle(
+                                    fontFamily: 'IRANSans',
+                                    fontSize: 11,
+                                    color: JahatColors.mutedForeground,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: JahatColors.accent.withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(
+                            JahatColors.radiusPill,
+                          ),
+                        ),
+                        child: JahatNumeral.persian(
+                          user.xp,
+                          suffix: ' XP',
+                          style: const TextStyle(
+                            fontFamily: 'IRANSans',
+                            fontWeight: FontWeight.bold,
+                            fontSize: 12,
+                            color: JahatColors.accent,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                Row(
-                  children: [
-                    const Icon(
-                      Icons.local_fire_department_rounded,
-                      color: JahatColors.streakFlame,
-                      size: 14,
-                    ),
-                    const SizedBox(width: 2),
-                    JahatNumeral.persian(
-                      user.streak,
-                      suffix: ' روز استمرار',
-                      style: const TextStyle(
-                        fontFamily: 'IRANSans',
-                        fontSize: 11,
-                        color: JahatColors.mutedForeground,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(
-              color: JahatColors.accent.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(JahatColors.radiusPill),
-            ),
-            child: JahatNumeral.persian(
-              user.xp,
-              suffix: ' XP',
-              style: const TextStyle(
-                fontFamily: 'IRANSans',
-                fontWeight: FontWeight.bold,
-                fontSize: 12,
-                color: JahatColors.accent,
               ),
-            ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

@@ -33,7 +33,7 @@ class ExamProvider extends ChangeNotifier {
 
   ExamDetails? _examDetails;
   ExamSession? _activeSession;
-  final Map<int, String> _selectedAnswers = {};
+  final Map<String, String> _selectedAnswers = {};
   ExamSubmission? _submission;
   ExamResult? _result;
   Duration? _remainingTime;
@@ -46,7 +46,7 @@ class ExamProvider extends ChangeNotifier {
   String? get error => _error;
   ExamDetails? get examDetails => _examDetails;
   ExamSession? get activeSession => _activeSession;
-  Map<int, String> get selectedAnswers => Map.unmodifiable(_selectedAnswers);
+  Map<String, String> get selectedAnswers => Map.unmodifiable(_selectedAnswers);
   ExamSubmission? get submission => _submission;
   ExamResult? get result => _result;
   Duration? get remainingTime => _remainingTime;
@@ -56,28 +56,29 @@ class ExamProvider extends ChangeNotifier {
       _selectedAnswers.length == _examDetails!.questions.length &&
       !_isSubmitting;
 
-  Future<void> loadExamDetails(int examId) async {
+  Future<void> loadExamDetails(String examId) async {
     _isLoading = true;
     _error = null;
     notifyListeners();
 
     try {
       if (_examsApi != null) {
-        final modernDetail = await _examsApi.getExam(examId.toString());
+        final modernDetail = await _examsApi.getExam(examId);
         await _dbService?.examDao.cacheExam(modernDetail);
         _examDetails = ExamDetails(
-          id: int.tryParse(modernDetail.id) ?? examId,
+          id: modernDetail.id,
           title: modernDetail.title,
           description: modernDetail.description,
           durationMinutes: modernDetail.durationMin,
           questions: modernDetail.questions
               .map(
                 (q) => Question(
-                  id: int.tryParse(q.id) ?? 0,
+                  id: q.id,
                   text: q.questionText,
                   type: q.type.value,
                   options: q.options
-                      .map((opt) => opt['text']?.toString() ?? '')
+                      .map((opt) => (opt['text'] ?? opt['id'] ?? '').toString())
+                      .where((opt) => opt.isNotEmpty)
                       .toList(),
                 ),
               )
@@ -88,23 +89,24 @@ class ExamProvider extends ChangeNotifier {
       }
     } catch (e) {
       try {
-        final cached = await _dbService?.examDao.getCachedExam(
-          examId.toString(),
-        );
+        final cached = await _dbService?.examDao.getCachedExam(examId);
         if (cached != null) {
           _examDetails = ExamDetails(
-            id: examId,
+            id: cached.id.isNotEmpty ? cached.id : examId,
             title: cached.title,
             description: cached.description,
             durationMinutes: cached.durationMin,
             questions: cached.questions
                 .map(
                   (q) => Question(
-                    id: int.tryParse(q.id) ?? 0,
+                    id: q.id,
                     text: q.questionText,
                     type: q.type.value,
                     options: q.options
-                        .map((opt) => opt['text']?.toString() ?? '')
+                        .map(
+                          (opt) => (opt['text'] ?? opt['id'] ?? '').toString(),
+                        )
+                        .where((opt) => opt.isNotEmpty)
                         .toList(),
                   ),
                 )
@@ -122,13 +124,22 @@ class ExamProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> startExamSession(int examId) async {
+  Future<void> startExamSession(String examId) async {
     _isLoading = true;
     _error = null;
     notifyListeners();
 
     try {
-      _activeSession = await _examService.startExamSession(examId);
+      if (_examsApi != null) {
+        final raw = await _examsApi.startExam(examId);
+        _activeSession = ExamSession.fromJson({
+          ...raw,
+          if (_examDetails != null && raw['durationMin'] == null)
+            'durationMin': _examDetails!.durationMinutes,
+        });
+      } else {
+        _activeSession = await _examService.startExamSession(examId);
+      }
       _startTicker();
     } catch (e) {
       _error = e.toString();
@@ -138,7 +149,7 @@ class ExamProvider extends ChangeNotifier {
     }
   }
 
-  void selectAnswer(int questionId, String answer) {
+  void selectAnswer(String questionId, String answer) {
     if (answer.trim().isEmpty) {
       _selectedAnswers.remove(questionId);
     } else {
@@ -167,10 +178,31 @@ class ExamProvider extends ChangeNotifier {
           )
           .toList();
 
+      if (_examsApi != null && _examDetails != null) {
+        final raw = await _examsApi.submitExamAnswers(
+          _examDetails!.id,
+          answers,
+          submissionToken: _submitToken,
+        );
+        _submission = ExamSubmission.fromJson(raw);
+        if (_submission!.result != null) {
+          _result = _submission!.result;
+          return _result;
+        }
+        if (_submission!.submissionId.isNotEmpty) {
+          final detail = await _examsApi.getSubmission(
+            _submission!.submissionId,
+          );
+          _result = ExamResult.fromJson(detail);
+          return _result;
+        }
+      }
+
       _submission = await _examService.submitExamAnswers(
         _activeSession!.examSessionId,
         answers,
         submissionToken: _submitToken,
+        examId: _examDetails?.id,
       );
 
       if (_submission!.result != null) {
@@ -184,7 +216,7 @@ class ExamProvider extends ChangeNotifier {
       try {
         await _dbService?.examDao.enqueuePendingSubmission(
           null,
-          examId: _activeSession!.examSessionId,
+          examId: _examDetails?.id ?? _activeSession!.examSessionId,
           answers: _selectedAnswers.entries
               .map((e) => {'questionId': e.key, 'answer': e.value})
               .toList(),
@@ -198,7 +230,7 @@ class ExamProvider extends ChangeNotifier {
         if (_activeSession != null) {
           await _dbService?.examDao.enqueuePendingSubmission(
             null,
-            examId: _activeSession!.examSessionId,
+            examId: _examDetails?.id ?? _activeSession!.examSessionId,
             answers: _selectedAnswers.entries
                 .map((e) => {'questionId': e.key, 'answer': e.value})
                 .toList(),
@@ -220,7 +252,12 @@ class ExamProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      _result = await _examService.getExamResult(submissionId);
+      if (_examsApi != null) {
+        final raw = await _examsApi.getSubmission(submissionId);
+        _result = ExamResult.fromJson(raw);
+      } else {
+        _result = await _examService.getExamResult(submissionId);
+      }
     } catch (e) {
       _error = e.toString();
     } finally {

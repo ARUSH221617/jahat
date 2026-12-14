@@ -7,6 +7,9 @@ import { modelProviderManager } from '../providers/index.js';
 
 const redisUrl = process.env.REDIS_URL || 'redis://localhost:6379';
 const connection = new Redis(redisUrl, { maxRetriesPerRequest: null });
+connection.on('error', (err) => {
+  console.warn('[AI Service Redis Error]:', err?.message || err);
+});
 
 // Default BullMQ job options with exponential backoff
 export const defaultJobOptions = {

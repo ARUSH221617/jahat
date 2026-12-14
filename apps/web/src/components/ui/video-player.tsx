@@ -132,6 +132,7 @@ export function VideoPlayer({
   const [currentLevel, setCurrentLevel] = useState<number>(-1); // -1 = Auto
   const [error, setError] = useState<string | null>(null);
   const [isBuffering, setIsBuffering] = useState(false);
+  const [retryNonce, setRetryNonce] = useState(0);
 
   // Security State
   const [tampered, setTampered] = useState(false);
@@ -381,6 +382,28 @@ export function VideoPlayer({
 
         hls.on(Hls.Events.ERROR, (_event, data) => {
           if (data.fatal) {
+            const statusCode = data.response?.code;
+            const isClientHttpError =
+              typeof statusCode === "number" &&
+              statusCode >= 400 &&
+              statusCode < 500;
+            const isNonRecoverableManifestError =
+              data.details === Hls.ErrorDetails.MANIFEST_PARSING_ERROR ||
+              (data.details === Hls.ErrorDetails.MANIFEST_LOAD_ERROR &&
+                isClientHttpError);
+
+            if (isClientHttpError || isNonRecoverableManifestError) {
+              console.warn("Unrecoverable HLS stream error:", data);
+              setError("ویدیوی استریم در دسترس نیست یا هنوز پردازش نشده است.");
+              setIsPlaying(false);
+              setIsBuffering(false);
+              hls.destroy();
+              if (hlsRef.current === hls) {
+                hlsRef.current = null;
+              }
+              return;
+            }
+
             switch (data.type) {
               case Hls.ErrorTypes.NETWORK_ERROR:
                 networkErrorCountRef.current++;
@@ -411,7 +434,12 @@ export function VideoPlayer({
                 } else {
                   console.error("HLS network error max retries reached:", data);
                   setError("خطا در برقراری ارتباط با سرور استریم ویدیو");
+                  setIsPlaying(false);
+                  setIsBuffering(false);
                   hls.destroy();
+                  if (hlsRef.current === hls) {
+                    hlsRef.current = null;
+                  }
                 }
                 break;
               case Hls.ErrorTypes.MEDIA_ERROR:
@@ -428,7 +456,12 @@ export function VideoPlayer({
                   setError(
                     "امکان رمزگشایی یا پخش قطعات این استریم وجود ندارد (کلید نامعتبر یا قطعات آسیب‌دیده)."
                   );
+                  setIsPlaying(false);
+                  setIsBuffering(false);
                   hls.destroy();
+                  if (hlsRef.current === hls) {
+                    hlsRef.current = null;
+                  }
                 } else {
                   console.warn(
                     `HLS media error (${mediaErrorCountRef.current}), attempting recoverMediaError...`,
@@ -440,7 +473,12 @@ export function VideoPlayer({
               default:
                 console.error("Fatal HLS error:", data);
                 setError("خطا در بارگذاری استریم ویدیوی HLS");
+                setIsPlaying(false);
+                setIsBuffering(false);
                 hls.destroy();
+                if (hlsRef.current === hls) {
+                  hlsRef.current = null;
+                }
                 break;
             }
           }
@@ -448,6 +486,7 @@ export function VideoPlayer({
       } else if (video.canPlayType("application/vnd.apple.mpegurl")) {
         // Native HLS for Safari / iOS
         video.src = src;
+        video.load();
         if (initialTime > 0) video.currentTime = initialTime;
       } else {
         setError("مرورگر شما از پخش مستقیم HLS پشتیبانی نمی‌کند.");
@@ -458,6 +497,7 @@ export function VideoPlayer({
         hlsRef.current = null;
       }
       video.src = src;
+      video.load();
       if (initialTime > 0) video.currentTime = initialTime;
     }
 
@@ -522,7 +562,7 @@ export function VideoPlayer({
       video.removeEventListener("playing", handlePlaying);
       video.removeEventListener("pause", handlePause);
     };
-  }, [src, isM3u8, initialTime, autoPlay, duration]);
+  }, [src, isM3u8, initialTime, autoPlay, duration, retryNonce]);
 
   // Scrubbing handling
   useEffect(() => {
@@ -548,6 +588,14 @@ export function VideoPlayer({
   const togglePlay = useCallback(() => {
     const video = videoRef.current;
     if (!video) return;
+    if (error) return;
+    if (isM3u8 && Hls.isSupported() && !hlsRef.current) {
+      setIsPlaying(false);
+      setHasStarted(false);
+      setShowControls(false);
+      setError("ویدیوی استریم در دسترس نیست یا هنوز پردازش نشده است.");
+      return;
+    }
     if (isPlaying) {
       video.pause();
     } else {
@@ -562,13 +610,17 @@ export function VideoPlayer({
             setError(null);
           })
           .catch((e) => {
-            if (e.name !== "AbortError") {
+            if (e?.name !== "AbortError") {
               console.warn("Video playback error:", e);
+              setIsPlaying(false);
+              setHasStarted(false);
+              setShowControls(false);
+              setError("ویدیوی استریم در دسترس نیست یا هنوز پردازش نشده است.");
             }
           });
       }
     }
-  }, [isPlaying]);
+  }, [isPlaying, error, isM3u8]);
 
   // Seek
   const handleSeek = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -735,30 +787,7 @@ export function VideoPlayer({
     setError(null);
     mediaErrorCountRef.current = 0;
     networkErrorCountRef.current = 0;
-    const video = videoRef.current;
-    if (!video) return;
-
-    if (isM3u8 && Hls.isSupported()) {
-      if (hlsRef.current) {
-        hlsRef.current.destroy();
-      }
-      const hls = new Hls(
-        createHlsConfig(Hls, {
-          maxBufferLength: 30,
-          maxMaxBufferLength: 60,
-          backBufferLength: 30,
-          capLevelToPlayerSize: true,
-          enableWorker: true,
-          lowLatencyMode: false,
-        })
-      );
-      hlsRef.current = hls;
-      hls.loadSource(src);
-      hls.attachMedia(video);
-    } else {
-      video.src = src;
-      video.load();
-    }
+    setRetryNonce((prev) => prev + 1);
   };
 
   // Keyboard controls
@@ -984,6 +1013,7 @@ export function VideoPlayer({
         {/* Studio-style Full-width Scrubber */}
         <div
           ref={progressRef}
+          dir="ltr"
           onClick={handleSeek}
           onMouseDown={() => setIsScrubbing(true)}
           onMouseEnter={() => setIsHoveringProgress(true)}

@@ -32,12 +32,13 @@ export async function generateMetadata({
 
     if (!course || !course.product) {
       return {
-        title: "دوره آموزشی | مؤسسه آموزشی جهت",
+        title: "دوره آموزشی",
         description: "دوره آموزشی در مؤسسه جهت",
       };
     }
 
-    const title = `${course.product.title} | مؤسسه آموزشی جهت`;
+    const title = course.product.title;
+    const ogTitle = `${course.product.title} | مؤسسه آموزشی جهت`;
     const description =
       course.product.description?.slice(0, 160) ||
       `دوره آموزشی تخصصی ${course.product.title} در مؤسسه آموزشی جهت`;
@@ -47,7 +48,7 @@ export async function generateMetadata({
       title,
       description,
       openGraph: {
-        title,
+        title: ogTitle,
         description,
         images: [
           {
@@ -62,7 +63,7 @@ export async function generateMetadata({
       },
       twitter: {
         card: "summary_large_image",
-        title,
+        title: ogTitle,
         description,
         images: [image],
       },
@@ -72,7 +73,7 @@ export async function generateMetadata({
     };
   } catch {
     return {
-      title: "دوره آموزشی | مؤسسه آموزشی جهت",
+      title: "دوره آموزشی",
       description: "دوره آموزشی در مؤسسه جهت",
     };
   }

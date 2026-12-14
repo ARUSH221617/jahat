@@ -9,7 +9,7 @@ export default function BlogLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <BlogThemeProvider defaultTheme="system">
+    <BlogThemeProvider defaultTheme="light">
       <AdPixTag />
       <BlogHeader />
       <main className="flex-1 min-w-0 w-full overflow-x-hidden">{children}</main>

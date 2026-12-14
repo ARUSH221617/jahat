@@ -9,9 +9,11 @@ import 'package:jahat/provider/user_provider.dart';
 import 'package:jahat/provider/theme_provider.dart';
 import 'package:jahat/utils/env.dart';
 import 'package:jahat/utils/xor_cipher.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
+import 'package:rive/rive.dart' as rive;
 import 'package:jahat/config/theme/app_colors.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -27,7 +29,6 @@ import 'package:jahat/services/world/terrain_cache.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:jahat/config/theme.dart'
     as theme_provider; // Import theme provider
-import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:jahat/services/notification_service.dart';
@@ -40,6 +41,8 @@ import 'package:jahat/services/push_notification_router.dart';
 import 'package:jahat/provider/pet_agent_provider.dart';
 import 'package:jahat/widgets/roadmap/global_pet_agent_overlay.dart';
 
+String? _initialWebRoute;
+
 /// The main entry point of the application.
 Future<void> main(List<String> rawArgs) async {
   final startupAudit = StartupAuditService();
@@ -49,6 +52,22 @@ Future<void> main(List<String> rawArgs) async {
 
   await AppLogger.runZoned(() async {
     final widgetsBinding = WidgetsFlutterBinding.ensureInitialized();
+    if (kIsWeb) {
+      SemanticsBinding.instance.ensureSemantics();
+      final defaultRoute =
+          WidgetsBinding.instance.platformDispatcher.defaultRouteName;
+      if (defaultRoute.isNotEmpty && defaultRoute != '/') {
+        _initialWebRoute = defaultRoute;
+      }
+    }
+    GoRouter.optionURLReflectsImperativeAPIs = true;
+    if (kIsWeb || !Platform.environment.containsKey('FLUTTER_TEST')) {
+      try {
+        await rive.RiveNative.init();
+      } catch (e) {
+        AppLogger.log.w('RiveNative.init failed: $e');
+      }
+    }
     try {
       FlutterNativeSplash.preserve(widgetsBinding: widgetsBinding);
     } catch (_) {}
@@ -134,13 +153,31 @@ class AppRouteObserver extends NavigatorObserver {
   }
 }
 
-/// A provider for the [GoRouter].
-final routerProvider = Provider((ref) {
-  final authNotifier = ref.watch(authStateProvider);
+GoRouter _createAppRouter(Ref ref) {
+  final authNotifier = ref.read(authStateProvider);
+  final String initialLocation = () {
+    if (kIsWeb) {
+      final candidate =
+          _initialWebRoute ??
+          WidgetsBinding.instance.platformDispatcher.defaultRouteName;
+      if (candidate.isNotEmpty && candidate != '/') {
+        final uri = Uri.tryParse(candidate);
+        final path = uri?.path ?? candidate;
+        if (authNotifier.isLoggedIn && path != '/login') {
+          return candidate;
+        }
+        if (!authNotifier.isLoggedIn &&
+            (path == '/login' || path == '/voice-overlay')) {
+          return candidate;
+        }
+      }
+    }
+    return authNotifier.isLoggedIn ? '/dashboard' : '/';
+  }();
 
   final router = GoRouter(
     navigatorKey: rootNavigatorKey,
-    initialLocation: authNotifier.isLoggedIn ? '/dashboard' : '/',
+    initialLocation: initialLocation,
     refreshListenable: authNotifier,
     observers: [
       AppRouteObserver((routePath) {
@@ -169,8 +206,17 @@ final routerProvider = Provider((ref) {
     routes: routes,
   );
 
-  // Directly observe GoRouter configuration changes so currentRoutePathProvider
-  // updates instantly for every push, pop, subroute, or replacement across the app
+  // Sync initial route path and observe GoRouter configuration changes so
+  // currentRoutePathProvider stays accurate across reload, push, pop, and go.
+  Future.microtask(() {
+    try {
+      final path = router.routerDelegate.currentConfiguration.uri.path;
+      if (path.isNotEmpty) {
+        ref.read(currentRoutePathProvider.notifier).state = path;
+      }
+    } catch (_) {}
+  });
+
   router.routerDelegate.addListener(() {
     try {
       final path = router.routerDelegate.currentConfiguration.uri.path;
@@ -183,7 +229,13 @@ final routerProvider = Provider((ref) {
   });
 
   return router;
-});
+}
+
+/// A provider for the [GoRouter].
+final routerProvider = Provider<GoRouter>(
+  (ref) => _createAppRouter(ref),
+  dependencies: [authStateProvider],
+);
 
 /// A provider for the initial authentication state.
 final initialAuthProvider = Provider<bool>((ref) => false);
@@ -276,11 +328,7 @@ class ALC extends HookConsumerWidget {
       darkTheme: theme_provider.darkTheme,
       themeMode: themeMode,
       debugShowCheckedModeBanner: false,
-      localizationsDelegates: const [
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       supportedLocales: const [Locale('fa', 'IR'), Locale('en', 'US')],
       locale: const Locale('fa', 'IR'),
     );
@@ -366,6 +414,7 @@ class StartupGate extends HookConsumerWidget {
               ref: ref,
             ),
           ),
+          routerProvider.overrideWith((ref) => _createAppRouter(ref)),
         ],
         child: appBuilder(initialLink),
       );

@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
@@ -12,6 +12,7 @@ import 'package:jahat/config/theme/jahat_mood.dart';
 import 'package:jahat/models/chat/chat_message_model.dart';
 import 'package:jahat/models/chat/chat_room_model.dart';
 import 'package:jahat/provider/chat_provider.dart';
+import 'package:jahat/provider/chat_settings_provider.dart';
 import 'package:jahat/services/api.dart';
 import 'package:jahat/services/audio/hardware_audio_recorder.dart';
 import 'package:jahat/services/audio/voice_message_uploader.dart';
@@ -38,7 +39,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
   final TextEditingController _textController = TextEditingController();
   final TextEditingController _inRoomSearchController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
-  final FocusNode _focusNode = FocusNode();
+  late final FocusNode _focusNode;
 
   // Voice recording state
   final HardwareAudioRecorder _audioRecorder = HardwareAudioRecorder();
@@ -53,6 +54,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
   @override
   void initState() {
     super.initState();
+    _focusNode = FocusNode(onKeyEvent: _handleInputKeyEvent);
     _pulseController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 900),
@@ -1049,7 +1051,9 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
                   message.content,
                   style: TextStyle(
                     fontFamily: 'IRANSans',
-                    fontSize: 13.5,
+                    fontSize: ref.watch(
+                      chatSettingsProvider.select((s) => s.messageFontSize),
+                    ),
                     color: isMe
                         ? Colors.white
                         : (isDark
@@ -1320,7 +1324,29 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
     );
   }
 
+  KeyEventResult _handleInputKeyEvent(FocusNode node, KeyEvent event) {
+    if (_textController.value.isComposingRangeValid) {
+      return KeyEventResult.ignored;
+    }
+    if (event is KeyDownEvent &&
+        (event.logicalKey == LogicalKeyboardKey.enter ||
+            event.logicalKey == LogicalKeyboardKey.numpadEnter)) {
+      final sendByEnter = ref.read(chatSettingsProvider).sendByEnter;
+      final isShiftPressed = HardwareKeyboard.instance.isShiftPressed;
+      final isModifierPressed =
+          HardwareKeyboard.instance.isControlPressed ||
+          HardwareKeyboard.instance.isAltPressed ||
+          HardwareKeyboard.instance.isMetaPressed;
+      if (sendByEnter && !isShiftPressed && !isModifierPressed) {
+        _handleSendMessage();
+        return KeyEventResult.handled;
+      }
+    }
+    return KeyEventResult.ignored;
+  }
+
   Widget _buildInputBar(ChatState chatState, bool isDark) {
+    final chatSettings = ref.watch(chatSettingsProvider);
     final hasText = _textController.text.trim().isNotEmpty;
     final hasAttachment = chatState.pendingAttachment != null;
     final canSend = hasText || hasAttachment;
@@ -1353,14 +1379,20 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
               focusNode: _focusNode,
               maxLines: 4,
               minLines: 1,
+              style: TextStyle(
+                fontFamily: 'IRANSans',
+                fontSize: chatSettings.messageFontSize,
+              ),
               onChanged: (_) => setState(() {}),
-              decoration: const InputDecoration(
-                hintText: 'پیامی بنویسید...',
+              decoration: InputDecoration(
+                hintText: chatSettings.sendByEnter
+                    ? 'پیامی بنویسید... (Enter برای ارسال، Shift+Enter خط جدید)'
+                    : 'پیامی بنویسید...',
                 border: InputBorder.none,
                 enabledBorder: InputBorder.none,
                 focusedBorder: InputBorder.none,
                 filled: false,
-                contentPadding: EdgeInsets.symmetric(
+                contentPadding: const EdgeInsets.symmetric(
                   horizontal: 8,
                   vertical: 8,
                 ),

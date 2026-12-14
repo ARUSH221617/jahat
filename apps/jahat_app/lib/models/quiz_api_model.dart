@@ -1,7 +1,8 @@
 /// Represents a quiz fetched from the API.
 class QuizApiModel {
-  final int id;
-  final int courseId;
+  final String id;
+  final String courseId;
+  final String? lessonId;
   final String title;
   final String? description;
   final String createdAt;
@@ -10,6 +11,7 @@ class QuizApiModel {
   const QuizApiModel({
     required this.id,
     required this.courseId,
+    this.lessonId,
     required this.title,
     this.description,
     required this.createdAt,
@@ -17,13 +19,15 @@ class QuizApiModel {
   });
 
   factory QuizApiModel.fromJson(Map<String, dynamic> json) {
+    final createdAt = json['createdAt']?.toString() ?? '';
     return QuizApiModel(
-      id: (json['id'] as num?)?.toInt() ?? 0,
-      courseId: (json['courseId'] as num?)?.toInt() ?? 0,
-      title: json['title']?.toString() ?? '',
-      description: json['description']?.toString(),
-      createdAt: json['createdAt']?.toString() ?? '',
-      updatedAt: json['updatedAt']?.toString() ?? '',
+      id: json['id']?.toString() ?? '',
+      courseId: json['courseId']?.toString() ?? '',
+      lessonId: json['lessonId']?.toString(),
+      title: (json['title'] ?? json['question'] ?? '').toString(),
+      description: (json['description'] ?? json['question'])?.toString(),
+      createdAt: createdAt,
+      updatedAt: (json['updatedAt'] ?? createdAt).toString(),
     );
   }
 }

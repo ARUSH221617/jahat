@@ -384,6 +384,7 @@
           "FEED",
           "TRAIN",
           "SLEEP",
+          "MOOD",
           "CUSTOMIZE",
           "PET",
           "INTERACT"
@@ -1302,7 +1303,8 @@
           },
           "config": {
             "type": "object",
-            "nullable": true
+            "nullable": true,
+            "additionalProperties": true
           }
         }
       },
@@ -1336,7 +1338,8 @@
           },
           "canvasConfig": {
             "type": "object",
-            "nullable": true
+            "nullable": true,
+            "additionalProperties": true
           },
           "nodes": {
             "type": "array",
@@ -1416,7 +1419,8 @@
             "nullable": true
           },
           "config": {
-            "type": "object"
+            "type": "object",
+            "additionalProperties": true
           }
         }
       },
@@ -1432,11 +1436,9 @@
           "description": {
             "type": "string"
           },
-          "isPublished": {
-            "type": "boolean"
-          },
           "canvasConfig": {
-            "type": "object"
+            "type": "object",
+            "additionalProperties": true
           },
           "nodes": {
             "type": "array",
@@ -1452,9 +1454,7 @@
           "strategy": {
             "type": "string",
             "enum": [
-              "linear",
-              "branching",
-              "adaptive"
+              "linear"
             ],
             "default": "linear"
           },
@@ -1477,6 +1477,19 @@
           "spacingY": {
             "type": "number",
             "default": 150
+          }
+        }
+      },
+      "RoadmapNodeUnlockRequest": {
+        "type": "object",
+        "required": [
+          "userId"
+        ],
+        "properties": {
+          "userId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The learner the node is unlocked for"
           }
         }
       },
@@ -1571,6 +1584,42 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/UserNodeProgress"
+            }
+          }
+        }
+      },
+      "CompleteRoadmapNodeResponse": {
+        "type": "object",
+        "required": [
+          "userRoadmap",
+          "progress",
+          "rewards"
+        ],
+        "properties": {
+          "userRoadmap": {
+            "$ref": "#/components/schemas/UserRoadmapProgress"
+          },
+          "progress": {
+            "$ref": "#/components/schemas/UserRoadmapProgress"
+          },
+          "rewards": {
+            "type": "object",
+            "required": [
+              "xp",
+              "gems"
+            ],
+            "description": "Granted on this call. Zero when the node was already COMPLETED.",
+            "properties": {
+              "xp": {
+                "type": "integer",
+                "minimum": 0,
+                "example": 50
+              },
+              "gems": {
+                "type": "integer",
+                "minimum": 0,
+                "example": 5
+              }
             }
           }
         }
@@ -1685,6 +1734,10 @@
             "type": "integer",
             "example": 45
           },
+          "durationMinutes": {
+            "type": "integer",
+            "example": 45
+          },
           "passScore": {
             "type": "number",
             "example": 60
@@ -1692,6 +1745,22 @@
           "xpReward": {
             "type": "integer",
             "example": 250
+          },
+          "startTime": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endTime": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
           },
           "_count": {
             "type": "object",
@@ -1895,12 +1964,23 @@
       "SubmitExamRequest": {
         "type": "object",
         "required": [
-          "submissionId",
           "answers"
         ],
         "properties": {
           "submissionId": {
             "type": "string"
+          },
+          "examSessionId": {
+            "type": "string"
+          },
+          "submissionToken": {
+            "type": "string"
+          },
+          "paperAttachmentUrl": {
+            "type": "string"
+          },
+          "timeSpentSeconds": {
+            "type": "integer"
           },
           "answers": {
             "type": "array",
@@ -2138,10 +2218,63 @@
           }
         }
       },
+      "InVideoQuizSummary": {
+        "type": "object",
+        "required": [
+          "id",
+          "courseId",
+          "lessonId",
+          "title",
+          "question",
+          "timestampSec",
+          "createdAt",
+          "updatedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "courseId": {
+            "type": "string"
+          },
+          "lessonId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "question": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "type": {
+            "type": "string",
+            "example": "MULTIPLE_CHOICE"
+          },
+          "timestampSec": {
+            "type": "integer"
+          },
+          "xpReward": {
+            "type": "integer"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "ExamListResponse": {
         "type": "object",
         "required": [
           "exams",
+          "quizzes",
           "totalCount",
           "page",
           "limit"
@@ -2151,6 +2284,12 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ExamSummary"
+            }
+          },
+          "quizzes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InVideoQuizSummary"
             }
           },
           "totalCount": {
@@ -5101,6 +5240,11 @@
           "action": {
             "$ref": "#/components/schemas/PetAction"
           },
+          "intensity": {
+            "type": "integer",
+            "nullable": true,
+            "example": 1
+          },
           "newMood": {
             "$ref": "#/components/schemas/PetMood",
             "nullable": true
@@ -5140,6 +5284,75 @@
             "type": "string",
             "nullable": true,
             "example": "جهت‌یار از تعامل با شما انرژی گرفت!"
+          }
+        }
+      },
+      "LeaderboardEntry": {
+        "type": "object",
+        "required": [
+          "rank",
+          "userId",
+          "name",
+          "xp",
+          "streak",
+          "isMe"
+        ],
+        "properties": {
+          "rank": {
+            "type": "integer",
+            "example": 1
+          },
+          "userId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "example": "آروش (دانش‌آموز)"
+          },
+          "avatarUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "xp": {
+            "type": "integer",
+            "example": 680
+          },
+          "streak": {
+            "type": "integer",
+            "example": 14
+          },
+          "isMe": {
+            "type": "boolean",
+            "example": true
+          }
+        }
+      },
+      "LeaderboardResponse": {
+        "type": "object",
+        "required": [
+          "period",
+          "entries",
+          "myRank"
+        ],
+        "properties": {
+          "period": {
+            "type": "string",
+            "enum": [
+              "weekly",
+              "all_time"
+            ],
+            "example": "weekly"
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeaderboardEntry"
+            }
+          },
+          "myRank": {
+            "type": "integer",
+            "nullable": true,
+            "example": 2
           }
         }
       },
@@ -6361,7 +6574,7 @@
           "Roadmap"
         ],
         "summary": "Get course visual roadmap with all nodes",
-        "description": "Returns the 2D canvas coordinates, unlock conditions, connected lessons, and boss battles for the course roadmap.",
+        "description": "Returns the 2D canvas coordinates, unlock conditions, connected lessons, and boss battles for the course roadmap. An unpublished roadmap is returned only to ADMIN / SUPER_WRITER (preview); every other caller gets 404 ROADMAP_NOT_FOUND.",
         "parameters": [
           {
             "name": "courseId",
@@ -6384,11 +6597,25 @@
             }
           },
           "404": {
-            "description": "Not Found - The requested resource was not found",
+            "description": "ROADMAP_NOT_FOUND - no roadmap, or unpublished and the caller is not ADMIN / SUPER_WRITER",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "ROADMAP_NOT_FOUND"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
                 }
               }
             }
@@ -6572,7 +6799,7 @@
           "Roadmap"
         ],
         "summary": "Publish or unpublish roadmap for students",
-        "description": "Toggles public visibility of the course learning roadmap.",
+        "description": "Toggles public visibility of the course learning roadmap. This is the only way a roadmap becomes published: batch save and auto-generate always produce a draft. Publishing a roadmap with zero nodes is rejected with 400 EMPTY_ROADMAP.",
         "security": [
           {
             "bearerAuth": []
@@ -6623,6 +6850,37 @@
               }
             }
           },
+          "400": {
+            "description": "EMPTY_ROADMAP - publishing a roadmap with zero nodes is rejected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "error"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        false
+                      ]
+                    },
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "EMPTY_ROADMAP"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized - Missing or invalid authentication token",
             "content": {
@@ -6656,13 +6914,13 @@
         }
       }
     },
-    "/api/v1/courses/{courseId}/roadmap/nodes/{nodeId}": {
-      "put": {
+    "/api/v1/courses/{courseId}/roadmap/nodes/{nodeId}/unlock": {
+      "post": {
         "tags": [
           "Roadmap"
         ],
-        "summary": "Update single roadmap node metadata and coordinates",
-        "description": "Updates node coordinates (positionX, positionY), XP rewards, title, or prerequisite links.",
+        "summary": "Unlock a MANUAL_BY_ADMIN roadmap node for a learner",
+        "description": "The only way a MANUAL_BY_ADMIN node opens. ADMIN or SUPER_WRITER with courses.access. The node must belong to the course roadmap. An unlock only opens a node: one the learner already completed keeps its completion.",
         "security": [
           {
             "bearerAuth": []
@@ -6691,24 +6949,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/RoadmapNodeInput"
+                "$ref": "#/components/schemas/RoadmapNodeUnlockRequest"
               }
             }
           }
         },
         "responses": {
           "200": {
-            "description": "Node updated successfully",
+            "description": "Node unlocked for the learner",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
                   "required": [
-                    "node"
+                    "success",
+                    "progress"
                   ],
                   "properties": {
-                    "node": {
-                      "$ref": "#/components/schemas/RoadmapNode"
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "progress": {
+                      "$ref": "#/components/schemas/UserRoadmapProgress"
                     }
                   }
                 }
@@ -6716,11 +6979,29 @@
             }
           },
           "400": {
-            "description": "Bad Request - Validation failure or malformed payload",
+            "description": "NODE_NOT_MANUALLY_UNLOCKABLE - the node unlockType is not MANUAL_BY_ADMIN (or userId is missing)",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "error"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        false
+                      ]
+                    },
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "NODE_NOT_MANUALLY_UNLOCKABLE"
+                      ]
+                    }
+                  }
                 }
               }
             }
@@ -6746,23 +7027,43 @@
             }
           },
           "404": {
-            "description": "Not Found - The requested resource was not found",
+            "description": "NODE_NOT_FOUND - no such node in this course roadmap",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "error"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        false
+                      ]
+                    },
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "NODE_NOT_FOUND"
+                      ]
+                    }
+                  }
                 }
               }
             }
           }
         }
-      },
-      "delete": {
+      }
+    },
+    "/api/v1/courses/{courseId}/roadmap/nodes/{nodeId}/complete": {
+      "post": {
         "tags": [
           "Roadmap"
         ],
-        "summary": "Delete single roadmap node",
-        "description": "Removes node from canvas and re-links dependent nodes.",
+        "summary": "Mark a roadmap node completed for the current user, verified server-side",
+        "description": "Verifies the node is AVAILABLE or IN_PROGRESS for the caller and, for exam nodes, that a passing ExamSubmission exists. score and stars are derived from that evidence; body values are accepted for compatibility and ignored. Rewards are granted only on the transition into COMPLETED.",
         "security": [
           {
             "bearerAuth": []
@@ -6786,29 +7087,43 @@
             }
           }
         ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "score": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 100,
+                    "description": "Ignored; derived from evidence"
+                  },
+                  "stars": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 3,
+                    "description": "Ignored; derived from evidence"
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
-            "description": "Node deleted successfully",
+            "description": "Node completed (or already completed: rewards are zero)",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SuccessResponse"
+                  "$ref": "#/components/schemas/CompleteRoadmapNodeResponse"
                 }
               }
             }
           },
           "401": {
             "description": "Unauthorized - Missing or invalid authentication token",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden - User does not have sufficient role or permission",
             "content": {
               "application/json": {
                 "schema": {
@@ -6826,6 +7141,38 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "NODE_LOCKED (node not unlocked) or NODE_NOT_PASSED (exam node without a passing submission). Nothing is written and no reward is granted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "error"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        false
+                      ]
+                    },
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "NODE_LOCKED",
+                        "NODE_NOT_PASSED"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -6836,7 +7183,7 @@
           "Roadmap"
         ],
         "summary": "Get authenticated user roadmap progression",
-        "description": "Returns unlocked/completed states, star ratings, and XP scores for each node on the roadmap for the logged in student.",
+        "description": "Returns unlocked/completed states, star ratings, and XP scores for each node on the roadmap for the logged in student. An unpublished roadmap is 404 ROADMAP_NOT_FOUND unless the caller is ADMIN / SUPER_WRITER.",
         "security": [
           {
             "bearerAuth": []
@@ -6885,11 +7232,25 @@
             }
           },
           "404": {
-            "description": "Not Found - The requested resource was not found",
+            "description": "ROADMAP_NOT_FOUND - no roadmap, or unpublished and the caller is not ADMIN / SUPER_WRITER",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "ROADMAP_NOT_FOUND"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
                 }
               }
             }
@@ -7275,17 +7636,27 @@
                   "type": "object",
                   "required": [
                     "submissionId",
-                    "startedAt"
+                    "examId",
+                    "startedAt",
+                    "durationMin"
                   ],
                   "properties": {
                     "submissionId": {
                       "type": "string"
                     },
+                    "examId": {
+                      "type": "string"
+                    },
+                    "durationMin": {
+                      "type": "integer"
+                    },
                     "assignedBoss": {
-                      "$ref": "#/components/schemas/PredefinedBossType"
+                      "$ref": "#/components/schemas/PredefinedBossType",
+                      "nullable": true
                     },
                     "assignedDiff": {
-                      "$ref": "#/components/schemas/ExamDifficulty"
+                      "$ref": "#/components/schemas/ExamDifficulty",
+                      "nullable": true
                     },
                     "startedAt": {
                       "type": "string",
@@ -7363,12 +7734,17 @@
                   "type": "object",
                   "required": [
                     "submission",
+                    "result",
                     "totalScore",
                     "isPassed"
                   ],
                   "properties": {
                     "submission": {
                       "$ref": "#/components/schemas/ExamSubmissionDetail"
+                    },
+                    "result": {
+                      "type": "object",
+                      "additionalProperties": true
                     },
                     "totalScore": {
                       "type": "number"
@@ -7551,6 +7927,10 @@
                   "properties": {
                     "submission": {
                       "$ref": "#/components/schemas/ExamSubmissionDetail"
+                    },
+                    "result": {
+                      "type": "object",
+                      "additionalProperties": true
                     }
                   }
                 }
@@ -11310,6 +11690,67 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SuccessResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized - Missing or invalid authentication token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/gamification/leaderboard": {
+      "get": {
+        "tags": [
+          "Gamification"
+        ],
+        "summary": "Get student gamification leaderboard",
+        "description": "Returns ranked students ordered by XP and streak for weekly or all-time periods.",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "period",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "weekly",
+                "all_time"
+              ],
+              "default": "weekly"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Leaderboard rankings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaderboardResponse"
                 }
               }
             }

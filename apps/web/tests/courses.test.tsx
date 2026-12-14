@@ -79,6 +79,12 @@ jest.mock('@/lib/db', () => ({
     setting: {
       findUnique: jest.fn().mockResolvedValue({ key: 'currency', value: 'IRR' }),
     },
+    orderItem: {
+      groupBy: jest.fn().mockResolvedValue([]),
+    },
+    comment: {
+      groupBy: jest.fn().mockResolvedValue([]),
+    },
   },
 }));
 

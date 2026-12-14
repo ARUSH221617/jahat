@@ -966,7 +966,7 @@ export interface paths {
         };
         /**
          * Get course visual roadmap with all nodes
-         * @description Returns the 2D canvas coordinates, unlock conditions, connected lessons, and boss battles for the course roadmap.
+         * @description Returns the 2D canvas coordinates, unlock conditions, connected lessons, and boss battles for the course roadmap. An unpublished roadmap is returned only to ADMIN / SUPER_WRITER (preview); every other caller gets 404 ROADMAP_NOT_FOUND.
          */
         get: {
             parameters: {
@@ -988,13 +988,17 @@ export interface paths {
                         "application/json": components["schemas"]["RoadmapResponse"];
                     };
                 };
-                /** @description Not Found - The requested resource was not found */
+                /** @description ROADMAP_NOT_FOUND - no roadmap, or unpublished and the caller is not ADMIN / SUPER_WRITER */
                 404: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ErrorResponse"];
+                        "application/json": {
+                            /** @enum {string} */
+                            error: "ROADMAP_NOT_FOUND";
+                            message?: string;
+                        };
                     };
                 };
             };
@@ -1164,7 +1168,7 @@ export interface paths {
         put?: never;
         /**
          * Publish or unpublish roadmap for students
-         * @description Toggles public visibility of the course learning roadmap.
+         * @description Toggles public visibility of the course learning roadmap. This is the only way a roadmap becomes published: batch save and auto-generate always produce a draft. Publishing a roadmap with zero nodes is rejected with 400 EMPTY_ROADMAP.
          */
         post: {
             parameters: {
@@ -1192,6 +1196,21 @@ export interface paths {
                             success: boolean;
                             /** @example true */
                             isPublished: boolean;
+                        };
+                    };
+                };
+                /** @description EMPTY_ROADMAP - publishing a roadmap with zero nodes is rejected */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: false;
+                            /** @enum {string} */
+                            error: "EMPTY_ROADMAP";
+                            message?: string;
                         };
                     };
                 };
@@ -1230,7 +1249,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/courses/{courseId}/roadmap/nodes/{nodeId}": {
+    "/api/v1/courses/{courseId}/roadmap/nodes/{nodeId}/unlock": {
         parameters: {
             query?: never;
             header?: never;
@@ -1238,11 +1257,12 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        put?: never;
         /**
-         * Update single roadmap node metadata and coordinates
-         * @description Updates node coordinates (positionX, positionY), XP rewards, title, or prerequisite links.
+         * Unlock a MANUAL_BY_ADMIN roadmap node for a learner
+         * @description The only way a MANUAL_BY_ADMIN node opens. ADMIN or SUPER_WRITER with courses.access. The node must belong to the course roadmap. An unlock only opens a node: one the learner already completed keeps its completion.
          */
-        put: {
+        post: {
             parameters: {
                 query?: never;
                 header?: never;
@@ -1254,28 +1274,35 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["RoadmapNodeInput"];
+                    "application/json": components["schemas"]["RoadmapNodeUnlockRequest"];
                 };
             };
             responses: {
-                /** @description Node updated successfully */
+                /** @description Node unlocked for the learner */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
                         "application/json": {
-                            node: components["schemas"]["RoadmapNode"];
+                            /** @example true */
+                            success: boolean;
+                            progress: components["schemas"]["UserRoadmapProgress"];
                         };
                     };
                 };
-                /** @description Bad Request - Validation failure or malformed payload */
+                /** @description NODE_NOT_MANUALLY_UNLOCKABLE - the node unlockType is not MANUAL_BY_ADMIN (or userId is missing) */
                 400: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ErrorResponse"];
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: false;
+                            /** @enum {string} */
+                            error: "NODE_NOT_MANUALLY_UNLOCKABLE";
+                        };
                     };
                 };
                 /** @description Unauthorized - Missing or invalid authentication token */
@@ -1296,23 +1323,42 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
-                /** @description Not Found - The requested resource was not found */
+                /** @description NODE_NOT_FOUND - no such node in this course roadmap */
                 404: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ErrorResponse"];
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: false;
+                            /** @enum {string} */
+                            error: "NODE_NOT_FOUND";
+                        };
                     };
                 };
             };
         };
-        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/{courseId}/roadmap/nodes/{nodeId}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
         /**
-         * Delete single roadmap node
-         * @description Removes node from canvas and re-links dependent nodes.
+         * Mark a roadmap node completed for the current user, verified server-side
+         * @description Verifies the node is AVAILABLE or IN_PROGRESS for the caller and, for exam nodes, that a passing ExamSubmission exists. score and stars are derived from that evidence; body values are accepted for compatibility and ignored. Rewards are granted only on the transition into COMPLETED.
          */
-        delete: {
+        post: {
             parameters: {
                 query?: never;
                 header?: never;
@@ -1322,28 +1368,28 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        /** @description Ignored; derived from evidence */
+                        score?: number;
+                        /** @description Ignored; derived from evidence */
+                        stars?: number;
+                    };
+                };
+            };
             responses: {
-                /** @description Node deleted successfully */
+                /** @description Node completed (or already completed: rewards are zero) */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["SuccessResponse"];
+                        "application/json": components["schemas"]["CompleteRoadmapNodeResponse"];
                     };
                 };
                 /** @description Unauthorized - Missing or invalid authentication token */
                 401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ErrorResponse"];
-                    };
-                };
-                /** @description Forbidden - User does not have sufficient role or permission */
-                403: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -1360,8 +1406,24 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
+                /** @description NODE_LOCKED (node not unlocked) or NODE_NOT_PASSED (exam node without a passing submission). Nothing is written and no reward is granted. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: false;
+                            /** @enum {string} */
+                            error: "NODE_LOCKED" | "NODE_NOT_PASSED";
+                            message?: string;
+                        };
+                    };
+                };
             };
         };
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1376,7 +1438,7 @@ export interface paths {
         };
         /**
          * Get authenticated user roadmap progression
-         * @description Returns unlocked/completed states, star ratings, and XP scores for each node on the roadmap for the logged in student.
+         * @description Returns unlocked/completed states, star ratings, and XP scores for each node on the roadmap for the logged in student. An unpublished roadmap is 404 ROADMAP_NOT_FOUND unless the caller is ADMIN / SUPER_WRITER.
          */
         get: {
             parameters: {
@@ -1409,13 +1471,17 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
-                /** @description Not Found - The requested resource was not found */
+                /** @description ROADMAP_NOT_FOUND - no roadmap, or unpublished and the caller is not ADMIN / SUPER_WRITER */
                 404: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ErrorResponse"];
+                        "application/json": {
+                            /** @enum {string} */
+                            error: "ROADMAP_NOT_FOUND";
+                            message?: string;
+                        };
                     };
                 };
             };
@@ -1733,6 +1799,8 @@ export interface paths {
                     content: {
                         "application/json": {
                             submissionId: string;
+                            examId: string;
+                            durationMin: number;
                             assignedBoss?: components["schemas"]["PredefinedBossType"];
                             assignedDiff?: components["schemas"]["ExamDifficulty"];
                             /** Format: date-time */
@@ -1802,6 +1870,9 @@ export interface paths {
                     content: {
                         "application/json": {
                             submission: components["schemas"]["ExamSubmissionDetail"];
+                            result: {
+                                [key: string]: unknown;
+                            };
                             totalScore: number;
                             isPassed: boolean;
                             bossDefeated?: boolean;
@@ -1931,6 +2002,9 @@ export interface paths {
                     content: {
                         "application/json": {
                             submission: components["schemas"]["ExamSubmissionDetail"];
+                            result?: {
+                                [key: string]: unknown;
+                            };
                         };
                     };
                 };
@@ -5506,6 +5580,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/gamification/leaderboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get student gamification leaderboard
+         * @description Returns ranked students ordered by XP and streak for weekly or all-time periods.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    period?: "weekly" | "all_time";
+                    limit?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Leaderboard rankings */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LeaderboardResponse"];
+                    };
+                };
+                /** @description Unauthorized - Missing or invalid authentication token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/gamification/pet": {
         parameters: {
             query?: never;
@@ -7041,7 +7166,7 @@ export interface components {
          * @description Interaction action performed on student pet companion
          * @enum {string}
          */
-        PetAction: "FEED" | "TRAIN" | "SLEEP" | "CUSTOMIZE" | "PET" | "INTERACT";
+        PetAction: "FEED" | "TRAIN" | "SLEEP" | "MOOD" | "CUSTOMIZE" | "PET" | "INTERACT";
         /**
          * @description Weekly student competitive leaderboard tier
          * @enum {string}
@@ -7347,7 +7472,9 @@ export interface components {
             /** @example 70 */
             unlockScore?: number | null;
             requiredNodeId?: string | null;
-            config?: Record<string, never> | null;
+            config?: {
+                [key: string]: unknown;
+            } | null;
         };
         RoadmapDetail: {
             id: string;
@@ -7357,7 +7484,9 @@ export interface components {
             description?: string | null;
             /** @example true */
             isPublished: boolean;
-            canvasConfig?: Record<string, never> | null;
+            canvasConfig?: {
+                [key: string]: unknown;
+            } | null;
             nodes: components["schemas"]["RoadmapNode"][];
         };
         RoadmapNodeInput: {
@@ -7385,13 +7514,16 @@ export interface components {
             unlockType: components["schemas"]["NodeUnlockType"];
             unlockScore?: number;
             requiredNodeId?: string | null;
-            config?: Record<string, never>;
+            config?: {
+                [key: string]: unknown;
+            };
         };
         RoadmapBatchUpsertRequest: {
             title?: string;
             description?: string;
-            isPublished?: boolean;
-            canvasConfig?: Record<string, never>;
+            canvasConfig?: {
+                [key: string]: unknown;
+            };
             nodes: components["schemas"]["RoadmapNodeInput"][];
         };
         RoadmapAutoGenerateRequest: {
@@ -7399,7 +7531,7 @@ export interface components {
              * @default linear
              * @enum {string}
              */
-            strategy: "linear" | "branching" | "adaptive";
+            strategy: "linear";
             /** @default true */
             insertExams: boolean;
             /** @default true */
@@ -7410,6 +7542,10 @@ export interface components {
             startY: number;
             /** @default 150 */
             spacingY: number;
+        };
+        RoadmapNodeUnlockRequest: {
+            /** @description The learner the node is unlocked for */
+            userId: string;
         };
         RoadmapPublishRequest: {
             /** @example true */
@@ -7438,6 +7574,17 @@ export interface components {
             /** @example 4 */
             currentOrder: number;
             nodesProgress: components["schemas"]["UserNodeProgress"][];
+        };
+        CompleteRoadmapNodeResponse: {
+            userRoadmap: components["schemas"]["UserRoadmapProgress"];
+            progress: components["schemas"]["UserRoadmapProgress"];
+            /** @description Granted on this call. Zero when the node was already COMPLETED. */
+            rewards: {
+                /** @example 50 */
+                xp: number;
+                /** @example 5 */
+                gems: number;
+            };
         };
         ExamQuestion: {
             id: string;
@@ -7473,10 +7620,20 @@ export interface components {
             bossType?: components["schemas"]["PredefinedBossType"];
             /** @example 45 */
             durationMin: number;
+            /** @example 45 */
+            durationMinutes?: number;
             /** @example 60 */
             passScore: number;
             /** @example 250 */
             xpReward: number;
+            /** Format: date-time */
+            startTime?: string;
+            /** Format: date-time */
+            endTime?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
             _count?: {
                 questions?: number;
                 submissions?: number;
@@ -7544,7 +7701,11 @@ export interface components {
             uploadedFileUrl?: string | null;
         };
         SubmitExamRequest: {
-            submissionId: string;
+            submissionId?: string;
+            examSessionId?: string;
+            submissionToken?: string;
+            paperAttachmentUrl?: string;
+            timeSpentSeconds?: number;
             answers: components["schemas"]["QuestionAnswerInput"][];
         };
         ExamSubmissionDetail: {
@@ -7619,8 +7780,25 @@ export interface components {
             xpEarned: number;
             explanation?: string | null;
         };
+        InVideoQuizSummary: {
+            id: string;
+            courseId: string;
+            lessonId: string;
+            title: string;
+            question: string;
+            description?: string | null;
+            /** @example MULTIPLE_CHOICE */
+            type?: string;
+            timestampSec: number;
+            xpReward?: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
         ExamListResponse: {
             exams: components["schemas"]["ExamSummary"][];
+            quizzes: components["schemas"]["InVideoQuizSummary"][];
             totalCount: number;
             page: number;
             limit: number;
@@ -8591,6 +8769,8 @@ export interface components {
         };
         PetInteractRequest: {
             action: components["schemas"]["PetAction"];
+            /** @example 1 */
+            intensity?: number | null;
             newMood?: components["schemas"]["PetMood"];
             /** @example 15 */
             bonusXp?: number | null;
@@ -8605,6 +8785,30 @@ export interface components {
             xpEarned: number;
             /** @example جهت‌یار از تعامل با شما انرژی گرفت! */
             message?: string | null;
+        };
+        LeaderboardEntry: {
+            /** @example 1 */
+            rank: number;
+            userId: string;
+            /** @example آروش (دانش‌آموز) */
+            name: string;
+            avatarUrl?: string | null;
+            /** @example 680 */
+            xp: number;
+            /** @example 14 */
+            streak: number;
+            /** @example true */
+            isMe: boolean;
+        };
+        LeaderboardResponse: {
+            /**
+             * @example weekly
+             * @enum {string}
+             */
+            period: "weekly" | "all_time";
+            entries: components["schemas"]["LeaderboardEntry"][];
+            /** @example 2 */
+            myRank: number | null;
         };
         SyncBatchRequest: {
             /** @description Queued offline exam submissions */

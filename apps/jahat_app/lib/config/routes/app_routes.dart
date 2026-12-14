@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:jahat/pages/agent/pet_voice_overlay_page.dart';
@@ -355,10 +355,9 @@ List<GoRoute> get routes => [
     path: '/exam/:examId',
     name: 'exam-detail',
     pageBuilder: (context, state) {
-      final examIdRaw = state.pathParameters['examId'];
-      final examId = int.tryParse(examIdRaw ?? '');
-      if (examId == null) {
-        return _buildPage(const NotificationsPage(), state.matchedLocation);
+      final examId = state.pathParameters['examId'] ?? '';
+      if (examId.isEmpty) {
+        return _buildPage(const ExamsPage(), state.matchedLocation);
       }
       return _buildPage(ExamPage(examId: examId), state.matchedLocation);
     },

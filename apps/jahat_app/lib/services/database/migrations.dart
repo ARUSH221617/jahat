@@ -25,6 +25,7 @@ class Migrations {
     _migrateFrom12To13,
     _migrateFrom13To14,
     _migrateFrom14To15,
+    _migrateFrom15To16,
   ];
 
   static Future<void> run(Database db, int oldVersion, int newVersion) async {
@@ -214,9 +215,6 @@ class Migrations {
     );
     await safeIndex(
       'CREATE INDEX IF NOT EXISTS idx_node_progress_user_synced ON node_progress(user_id, is_synced)',
-    );
-    await safeIndex(
-      'CREATE INDEX IF NOT EXISTS idx_roadmap_node_progress_user_synced ON roadmap_node_progress(user_id, is_synced)',
     );
     await safeIndex(
       'CREATE INDEX IF NOT EXISTS idx_cache_user_id ON ${DatabaseSchema.cachedResponses.tableName} (${DatabaseSchema.cachedResponses.userId})',
@@ -415,5 +413,17 @@ class Migrations {
     try {
       await db.execute('DROP TABLE IF EXISTS skill_tree_state');
     } catch (_) {}
+  }
+
+  /// `node_progress` becomes keyed by (user_id, node_id) so that learners on
+  /// a shared device no longer overwrite each other's progress, and the
+  /// retired `roadmap_node_progress` table is folded into it and dropped.
+  ///
+  /// Both steps are idempotent: `onOpen` runs the same functions on every
+  /// launch, so an install that skipped this version still converges.
+  static Future<void> _migrateFrom15To16(dynamic db) async {
+    final d = db as DatabaseExecutor;
+    await RoadmapDao.rebuildProgressTableIfNeeded(d);
+    await RoadmapDao.foldLegacyProgressTable(d);
   }
 }

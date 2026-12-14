@@ -41,6 +41,9 @@ export default function BlogHeader() {
     return () => window.removeEventListener("scroll", onScroll);
   }, [isPostPage]);
 
+  const isDark = mounted && resolvedTheme === "dark";
+  const logoSrc = isDark ? "/images/logo-second-white.png" : "/images/logo.png";
+
   return (
     <header
       className={`fixed top-0 inset-x-0 z-50 transition-all duration-300 ${
@@ -54,10 +57,11 @@ export default function BlogHeader() {
         {/* Logo */}
         <Link href="/" className="shrink-0 flex items-center gap-2 group">
           <Image
-            src="/images/logo.png"
+            src={logoSrc}
             alt="لوگوی جهت"
             width={130}
             height={30}
+            unoptimized
             className="h-7 w-auto opacity-90 group-hover:opacity-100 transition-opacity"
             priority
           />
@@ -70,7 +74,7 @@ export default function BlogHeader() {
           <button
             onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
             aria-label="تغییر حالت تم"
-            className="inline-flex items-center justify-center w-8 h-8 rounded-full text-slate-500 hover:text-primary hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            className="inline-flex items-center justify-center w-8 h-8 rounded-full text-slate-600 dark:text-slate-300 hover:text-primary dark:hover:text-sky-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
           >
             {mounted ? (
               resolvedTheme === "dark" ? (
@@ -86,7 +90,7 @@ export default function BlogHeader() {
           {isPostPage ? (
             <Link
               href="/blog"
-              className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-primary transition-colors"
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-700 dark:text-slate-200 hover:text-primary dark:hover:text-sky-300 transition-colors"
             >
               <ArrowRight className="h-4 w-4 rtl:rotate-180" />
               بازگشت به وبلاگ
@@ -94,7 +98,7 @@ export default function BlogHeader() {
           ) : (
             <Link
               href="/"
-              className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-primary transition-colors"
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-700 dark:text-slate-200 hover:text-primary dark:hover:text-sky-300 transition-colors"
             >
               <Home className="h-4 w-4" />
               <span className="hidden sm:inline">صفحه اصلی</span>

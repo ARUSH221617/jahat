@@ -2,7 +2,7 @@ import 'package:jahat/models/course.dart';
 import 'package:jahat/services/api.dart';
 import 'package:jahat/widgets/cached_network_image_view.dart';
 import 'package:jahat/widgets/states/loading_state.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:jahat/pages/learn/course_page.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';

@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
-import { db } from "@/lib/db";
-import { roadmapPublishSchema } from "@/lib/validations/roadmap";
 import { hasPermission } from "@/lib/permissions";
+import { coreApiFetch } from "@/lib/api";
+import { roadmapPublishSchema } from "@/lib/validations/roadmap";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +12,7 @@ interface RouteParams {
 
 /**
  * PATCH /api/admin/courses/[id]/roadmap/publish
- * Toggle isPublished on the course roadmap.
+ * Proxies publish/unpublish toggle to core-api.
  */
 export async function PATCH(request: NextRequest, { params }: RouteParams) {
   try {
@@ -24,71 +24,55 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
     const userRole = session.user.role || "USER";
     const allowed = await hasPermission(userRole, "courses.access");
     if (!allowed) {
-      return NextResponse.json({ error: "Forbidden: insufficient permissions" }, { status: 403 });
+      return NextResponse.json(
+        { error: "Forbidden: insufficient permissions" },
+        { status: 403 }
+      );
     }
 
     const { id: courseId } = await params;
     const body = await request.json();
     const validated = roadmapPublishSchema.parse(body);
 
-    let roadmap = await db.roadmap.findUnique({
-      where: { courseId },
-      include: {
-        _count: { select: { nodes: true } },
-      },
-    });
-
-    if (!roadmap) {
-      // Create draft if not existing
-      const course = await db.course.findUnique({
-        where: { id: courseId },
-        include: { product: true },
-      });
-
-      if (!course) {
-        return NextResponse.json({ error: "Course not found" }, { status: 404 });
+    const data = await coreApiFetch<{ success: boolean; isPublished: boolean }>(
+      `/api/v1/courses/${courseId}/roadmap/publish`,
+      {
+        method: "POST",
+        body: JSON.stringify({ isPublished: validated.isPublished }),
       }
-
-      roadmap = await db.roadmap.create({
-        data: {
-          courseId,
-          title: `نقشه راه ${course.product.title}`,
-          isPublished: validated.isPublished,
-        },
-        include: {
-          _count: { select: { nodes: true } },
-        },
-      });
-    } else {
-      if (validated.isPublished && roadmap._count.nodes === 0) {
-        return NextResponse.json(
-          { error: "امکان انتشار نقشه راه خالی وجود ندارد. ابتدا حداقل یک مرحله ایجاد کنید." },
-          { status: 400 }
-        );
-      }
-
-      roadmap = await db.roadmap.update({
-        where: { id: roadmap.id },
-        data: {
-          isPublished: validated.isPublished,
-        },
-        include: {
-          _count: { select: { nodes: true } },
-        },
-      });
-    }
+    );
 
     return NextResponse.json({
       success: true,
-      isPublished: roadmap.isPublished,
-      message: roadmap.isPublished
+      isPublished: data.isPublished,
+      message: data.isPublished
         ? "نقشه راه با موفقیت منتشر و برای دانش‌آموزان فعال شد."
         : "نقشه راه به حالت پیش‌نویس (Draft) تغییر یافت.",
     });
-  } catch (error: any) {
-    console.error("Error publishing roadmap:", error);
+  } catch (err: any) {
+    if (err?.status === 400 && err?.data?.error === "EMPTY_ROADMAP") {
+      return NextResponse.json(
+        {
+          error:
+            "امکان انتشار نقشه راه خالی وجود ندارد. ابتدا حداقل یک مرحله ایجاد کنید.",
+        },
+        { status: 400 }
+      );
+    }
+    if (err?.status) {
+      return NextResponse.json(err.data || { error: err.message }, {
+        status: err.status,
+      });
+    }
+    if (err?.name === "ZodError") {
+      return NextResponse.json(
+        { error: "Invalid publish payload", details: err.errors },
+        { status: 400 }
+      );
+    }
+    console.error("Error publishing roadmap:", err);
     return NextResponse.json(
-      { error: error.message || "Failed to update roadmap publish status" },
+      { error: err?.message || "Failed to publish roadmap" },
       { status: 500 }
     );
   }

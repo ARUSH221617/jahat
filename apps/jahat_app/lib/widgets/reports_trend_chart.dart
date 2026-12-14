@@ -1,7 +1,7 @@
 import 'package:jahat/models/report_analytics.dart';
 import 'package:jahat/widgets/surface_card.dart';
 import 'package:fl_chart/fl_chart.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class ReportsTrendChart extends StatelessWidget {
   final String title;

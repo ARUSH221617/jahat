@@ -47,8 +47,8 @@ class LearnProvider extends ChangeNotifier {
   final Map<int, LearningCourseProgress> _courseProgressById = {};
   final Set<int> _loadingCourseProgress = {};
   final Map<int, LessonProgressStatus> _lessonStatusById = {};
-  final Map<int, QuizAttempt> _latestQuizAttemptById = {};
-  final Map<int, String> _activeQuizAttemptTokens = {};
+  final Map<String, QuizAttempt> _latestQuizAttemptById = {};
+  final Map<String, String> _activeQuizAttemptTokens = {};
   final Map<int, EnrollFlowState> _enrollFlowByCourseId = {};
   final Map<int, EnrollFailureContext> _enrollFailureByCourseId = {};
   final Map<int, String> _idempotencyKeyByCourseId = {};
@@ -81,23 +81,25 @@ class LearnProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      _exams = await _fetchExams();
+      final payload = await _apiService.refreshExamsAndQuizzes();
+      final rawExams = payload['exams'] ?? const <dynamic>[];
+      final rawQuizzes = payload['quizzes'] ?? const <dynamic>[];
+      _exams = rawExams
+          .whereType<Map<dynamic, dynamic>>()
+          .map((json) => ExamApiModel.fromJson(Map<String, dynamic>.from(json)))
+          .toList();
+      _quizzes = rawQuizzes
+          .whereType<Map<dynamic, dynamic>>()
+          .map((json) => QuizApiModel.fromJson(Map<String, dynamic>.from(json)))
+          .toList();
     } catch (e, stack) {
       unawaited(
-        AppLogger.reportError('[LearnProvider] Error fetching exams', stack),
+        AppLogger.reportError(
+          '[LearnProvider] Error fetching exams and quizzes',
+          stack,
+        ),
       );
       if (!hasCache) {
-        _error = e.toString();
-      }
-    }
-
-    try {
-      _quizzes = await _fetchQuizzes();
-    } catch (e, stack) {
-      unawaited(
-        AppLogger.reportError('[LearnProvider] Error fetching quizzes', stack),
-      );
-      if (!hasCache && _error == null) {
         _error = e.toString();
       }
     } finally {
@@ -169,10 +171,11 @@ class LearnProvider extends ChangeNotifier {
   LessonProgressStatus lessonStatus(int lessonId) =>
       _lessonStatusById[lessonId] ?? LessonProgressStatus.notStarted;
 
-  QuizAttempt? latestQuizAttempt(int quizId) => _latestQuizAttemptById[quizId];
+  QuizAttempt? latestQuizAttempt(Object quizId) =>
+      _latestQuizAttemptById[quizId.toString()];
 
-  String? activeQuizAttemptToken(int quizId) =>
-      _activeQuizAttemptTokens[quizId];
+  String? activeQuizAttemptToken(Object quizId) =>
+      _activeQuizAttemptTokens[quizId.toString()];
 
   EnrollFlowState enrollFlowState(int courseId) =>
       _enrollFlowByCourseId[courseId] ?? EnrollFlowState.idle;
@@ -360,12 +363,13 @@ class LearnProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> loadLatestQuizAttempt(int quizId) async {
+  Future<void> loadLatestQuizAttempt(Object quizId) async {
+    final key = quizId.toString();
     try {
       final latest = await _apiService.getLatestQuizAttempt(quizId);
       if (latest != null) {
-        _latestQuizAttemptById[quizId] = latest;
-        _activeQuizAttemptTokens[quizId] = latest.attemptToken;
+        _latestQuizAttemptById[key] = latest;
+        _activeQuizAttemptTokens[key] = latest.attemptToken;
       }
     } catch (e, stack) {
       _error = e.toString();
@@ -380,11 +384,12 @@ class LearnProvider extends ChangeNotifier {
     }
   }
 
-  Future<String?> startQuizAttempt(int quizId) async {
+  Future<String?> startQuizAttempt(Object quizId) async {
+    final key = quizId.toString();
     try {
       final attempt = await _apiService.startQuizAttempt(quizId);
-      _latestQuizAttemptById[quizId] = attempt;
-      _activeQuizAttemptTokens[quizId] = attempt.attemptToken;
+      _latestQuizAttemptById[key] = attempt;
+      _activeQuizAttemptTokens[key] = attempt.attemptToken;
       notifyListeners();
       return attempt.attemptToken;
     } catch (e, stack) {
@@ -401,18 +406,19 @@ class LearnProvider extends ChangeNotifier {
   }
 
   Future<QuizAttempt?> submitQuizAttempt(
-    int quizId,
+    Object quizId,
     String attemptToken,
     List<QuizAnswerInput> answers,
   ) async {
+    final key = quizId.toString();
     try {
       final attempt = await _apiService.submitQuizAttempt(
         quizId,
         attemptToken,
         answers,
       );
-      _latestQuizAttemptById[quizId] = attempt;
-      _activeQuizAttemptTokens[quizId] = attempt.attemptToken;
+      _latestQuizAttemptById[key] = attempt;
+      _activeQuizAttemptTokens[key] = attempt.attemptToken;
       notifyListeners();
       return attempt;
     } catch (e, stack) {
@@ -428,19 +434,7 @@ class LearnProvider extends ChangeNotifier {
     }
   }
 
-  Future<List<ExamApiModel>> _fetchExams() async {
-    final data = await _apiService.refreshExams();
-    return data
-        .map((json) => ExamApiModel.fromJson(json as Map<String, dynamic>))
-        .toList();
-  }
-
-  Future<List<QuizApiModel>> _fetchQuizzes() async {
-    final data = await _apiService.refreshQuizzes();
-    return data
-        .map((json) => QuizApiModel.fromJson(json as Map<String, dynamic>))
-        .toList();
-  }
+  // Unused legacy helpers removed; refreshData uses single-fetch refreshExamsAndQuizzes().
 
   String? _readOrderId(Map<String, dynamic> payload) {
     return payload['order_id']?.toString() ??

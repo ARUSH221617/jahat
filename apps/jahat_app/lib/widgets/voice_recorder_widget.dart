@@ -1,6 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
 
@@ -9,6 +10,7 @@ class VoiceRecorderWidget extends StatefulWidget {
   final Function(String path, int durationSeconds, List<double> waveforms)?
   onRecordingFinished;
   final VoidCallback onCancel;
+  final ValueChanged<String>? onFallbackToText;
   final VoidCallback? onAdd;
   final String? attachedFileName;
   final VoidCallback? onRemoveAttachment;
@@ -19,6 +21,7 @@ class VoiceRecorderWidget extends StatefulWidget {
     required this.onRecordingComplete,
     this.onRecordingFinished,
     required this.onCancel,
+    this.onFallbackToText,
     this.onAdd,
     this.attachedFileName,
     this.onRemoveAttachment,
@@ -116,9 +119,14 @@ class _VoiceRecorderWidgetState extends State<VoiceRecorderWidget> {
 
       if (hasPermission) {
         duration = Duration.zero;
-        final directory = await getTemporaryDirectory();
-        final path =
-            '${directory.path}/recording_${DateTime.now().millisecondsSinceEpoch}.m4a';
+        final String path;
+        if (kIsWeb) {
+          path = 'recording_${DateTime.now().millisecondsSinceEpoch}.m4a';
+        } else {
+          final directory = await getTemporaryDirectory();
+          path =
+              '${directory.path}/recording_${DateTime.now().millisecondsSinceEpoch}.m4a';
+        }
 
         // Brief delay ensuring OS audio endpoint has cleanly detached from prior recognizer
         await Future.delayed(const Duration(milliseconds: 120));
@@ -141,13 +149,24 @@ class _VoiceRecorderWidgetState extends State<VoiceRecorderWidget> {
           _startAmplitudeTracking();
         }
       } else {
-        _showSnackBar('دسترسی به میکروفون داده نشد.');
-        widget.onCancel();
+        if (widget.onFallbackToText != null) {
+          widget.onFallbackToText!(
+            'دسترسی به میکروفون داده نشد؛ می‌توانید سوال خود را تایپ کنید.',
+          );
+        } else {
+          widget.onCancel();
+        }
       }
     } catch (e) {
       debugPrint('Error starting recording: $e');
-      _showSnackBar('خطا در شروع ضبط صدا.');
-      if (mounted) widget.onCancel();
+      if (!mounted) return;
+      if (widget.onFallbackToText != null) {
+        widget.onFallbackToText!(
+          'ضبط صدا در این مرورگر در دسترس نیست؛ می‌توانید پیام خود را بنویسید.',
+        );
+      } else {
+        widget.onCancel();
+      }
     }
   }
 

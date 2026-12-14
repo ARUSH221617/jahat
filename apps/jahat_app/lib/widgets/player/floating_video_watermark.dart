@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Forensic floating watermark overlay (PRD FR-7) — deters screen recording
 /// and allows tracing a leaked capture back to the viewing account/session.

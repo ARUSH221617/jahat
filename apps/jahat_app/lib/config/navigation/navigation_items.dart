@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Represents a single item in the main navigation, such as a bottom navigation bar item.
 class NavigationItem {

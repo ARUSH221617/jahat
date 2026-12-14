@@ -73,10 +73,10 @@ export function BlogToolbar({ categories }: BlogToolbarProps) {
       <div
         className={`
           group relative flex items-center gap-3 px-4 py-3
-          rounded-2xl border bg-background transition-all duration-200
+          rounded-2xl border bg-white dark:bg-slate-900 transition-all duration-200
           ${focused
             ? "border-primary shadow-[0_0_0_3px_oklch(0.63_0.14_225_/_15%)] dark:shadow-[0_0_0_3px_oklch(0.70_0.12_225_/_20%)]"
-            : "border-border hover:border-primary/40 shadow-sm"
+            : "border-slate-300 dark:border-slate-700 hover:border-primary/50 shadow-sm"
           }
         `}
       >
@@ -97,7 +97,7 @@ export function BlogToolbar({ categories }: BlogToolbarProps) {
           placeholder="جستجو در مقالات..."
           suppressHydrationWarning
           className="
-            flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground/60
+            flex-1 bg-transparent text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500
             outline-none border-none ring-0 min-w-0
           "
         />

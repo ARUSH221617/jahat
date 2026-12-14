@@ -7,7 +7,8 @@ enum HodhodPose {
     id: 'wave',
     emoji: '👋',
     label: 'سلام و خوش‌آمد',
-    defaultSpeech: 'سلام رفیق! من هدهد هستم! 👋 به اپلیکیشن آموزشی خوش آمدی!',
+    defaultSpeech:
+        'سلام رفیق! من هدهد هستم! 👋 به اپلیکیشن آموزشی جهت خوش آمدی!',
     durationMs: 950,
     isReverseLoop: true,
   ),
@@ -66,8 +67,8 @@ enum HodhodPose {
   crest(
     id: 'crest',
     emoji: '✨',
-    label: 'قلقلک و هیجان',
-    defaultSpeech: 'هههه قلقلکم اومد! ✨ پرهای تاجم رو ببین چطور باز شد!',
+    label: 'واکنش و هیجان',
+    defaultSpeech: 'عه! تاجم رو به هم ریختی رفیق 😎✨',
     durationMs: 650,
     isReverseLoop: false,
   ),
@@ -77,6 +78,14 @@ enum HodhodPose {
     label: 'کلاسیک و آرامش',
     defaultSpeech: 'من هدهد، دستیار هوشمند یادگیری تو هستم! 🎓',
     durationMs: 2000,
+    isReverseLoop: true,
+  ),
+  guard(
+    id: 'guard',
+    emoji: '🙅',
+    label: 'گارد و محافظت',
+    defaultSpeech: 'هی! لطفاً بهم دست نزن! 🙅‍♂️',
+    durationMs: 900,
     isReverseLoop: true,
   );
 
@@ -129,7 +138,7 @@ enum HodhodPose {
     HodhodPose.reading => 'assets/images/hodhod-reading.svg',
     HodhodPose.point => 'assets/images/hodhod-pointing.svg',
     HodhodPose.thumbsup => 'assets/images/hodhod-thumbsup.svg',
-    HodhodPose.neutral => 'assets/images/hodhod.svg',
+    HodhodPose.neutral || HodhodPose.guard => 'assets/images/hodhod.svg',
   };
 
   /// Resolves a pose by id or semantic alias (`idle`, `happy`, `thinking`, `celebrating`, etc.).
@@ -145,6 +154,7 @@ enum HodhodPose {
       'reading' || 'study' || 'studying' => HodhodPose.reading,
       'point' || 'pointing' || 'guide' => HodhodPose.point,
       'crest' || 'tickle' || 'surprised' || 'worried' => HodhodPose.crest,
+      'guard' || 'defend' || 'shy' || 'donttouch' => HodhodPose.guard,
       _ => HodhodPose.wave,
     };
   }

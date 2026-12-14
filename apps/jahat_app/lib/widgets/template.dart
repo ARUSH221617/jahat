@@ -5,7 +5,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:jahat/services/avatar_service.dart';
 import 'package:jahat/services/logger/logger.dart';
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -250,7 +250,7 @@ class _TemplateState extends ConsumerState<Template>
           backgroundColor: widget.primaryBgGColor != null
               ? null
               : (effectiveBgColor ?? colorScheme.surface),
-          extendBody: true,
+          extendBody: false,
           extendBodyBehindAppBar: false,
           floatingActionButton: effectiveFab,
           floatingActionButtonLocation: effectiveFabLocation,
@@ -272,30 +272,12 @@ class _TemplateState extends ConsumerState<Template>
                         padding: EdgeInsets.symmetric(
                           horizontal: isCompact ? 8 : 16,
                         ),
-                        child: Stack(
-                          alignment: Alignment.center,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
-                            // Left menu (physically left)
-                            Align(
-                              alignment: Alignment.centerLeft,
-                              child: Padding(
-                                padding: EdgeInsets.only(
-                                  right: isCompact ? 8 : 16,
-                                ),
-                                child: menuWidget,
-                              ),
-                            ),
-
-                            // Right logo (physically right)
-                            Align(
-                              alignment: Alignment.centerRight,
-                              child: Padding(
-                                padding: EdgeInsets.only(
-                                  left: isCompact ? 8 : 16,
-                                ),
-                                child: logoWidget,
-                              ),
-                            ),
+                            logoWidget,
+                            Flexible(child: menuWidget),
                           ],
                         ),
                       ),
@@ -323,34 +305,49 @@ class _TemplateState extends ConsumerState<Template>
   Widget _buildLeadingSection(bool isCompact) {
     final colorScheme = Theme.of(context).colorScheme;
     if (widget.showBackButton) {
-      return IconButton(
-        icon: Container(
-          padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
-            color: colorScheme.surface,
-            borderRadius: BorderRadius.circular(12),
+      return Semantics(
+        button: true,
+        label: 'بازگشت',
+        child: IconButton(
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          icon: Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: colorScheme.surface,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(
+              Icons.arrow_forward_rounded,
+              size: 20,
+              color: colorScheme.onSurface,
+            ),
           ),
-          child: Icon(
-            Icons.arrow_back_ios_new_rounded,
-            size: 18,
-            color: colorScheme.onSurface,
-          ),
+          tooltip: 'بازگشت',
+          onPressed: () {
+            HapticFeedback.lightImpact();
+            final contextRouter = GoRouter.maybeOf(context);
+            if (contextRouter != null) {
+              if (contextRouter.canPop()) {
+                contextRouter.pop();
+              } else {
+                contextRouter.goNamed('dashboard');
+                AppLogger.log.d(
+                  'Cannot pop further back, defaulting to dashboard.',
+                );
+              }
+              return;
+            }
+            final providerRouter = ref.read(routerProvider);
+            if (providerRouter.canPop()) {
+              providerRouter.pop();
+            } else {
+              providerRouter.goNamed('dashboard');
+              AppLogger.log.d(
+                'Cannot pop further back, defaulting to dashboard.',
+              );
+            }
+          },
         ),
-        tooltip: 'بازگشت',
-        onPressed: () {
-          HapticFeedback.lightImpact();
-          final router = GoRouter.maybeOf(context);
-          if (router != null && router.canPop()) {
-            router.pop();
-          } else if (router != null) {
-            // Fallback strategy: if the router cannot pop (e.g., deep linking or page refresh),
-            // navigate to the dashboard (home) to ensure the user is not stuck.
-            router.goNamed('dashboard');
-            AppLogger.log.d(
-              'Cannot pop further back, defaulting to dashboard.',
-            );
-          }
-        },
       );
     }
 
@@ -378,13 +375,13 @@ class _TemplateState extends ConsumerState<Template>
           IconButton(
             icon: const Icon(Icons.notifications_outlined),
             tooltip: 'اعلان‌ها',
-            onPressed: () => _navigateToRoute('/notifications'),
+            onPressed: () => _pushRoute('/notifications'),
           ),
         if (widget.showSettingsButton)
           IconButton(
             icon: const Icon(Icons.settings_outlined),
             tooltip: 'تنظیمات',
-            onPressed: () => _navigateToRoute('/settings'),
+            onPressed: () => _pushRoute('/settings'),
           ),
         _buildUserProfileMenu(context, userState, isCompactMode),
       ],
@@ -664,10 +661,10 @@ class _TemplateState extends ConsumerState<Template>
 
     switch (value) {
       case 'profile':
-        _navigateToRoute('/profile');
+        _pushRoute('/profile');
         break;
       case 'settings':
-        _navigateToRoute('/settings');
+        _pushRoute('/settings');
         break;
       case 'logout':
         await _handleLogout();
@@ -675,9 +672,12 @@ class _TemplateState extends ConsumerState<Template>
     }
   }
 
-  void _navigateToRoute(String route) {
+  void _pushRoute(String route) {
     final router = ref.read(routerProvider);
-    router.go(route);
+    final currentPath = router.routeInformationProvider.value.uri.path;
+    if (currentPath != route) {
+      router.push(route);
+    }
   }
 
   Future<void> _handleLogout() async {
@@ -711,29 +711,35 @@ class _TemplateState extends ConsumerState<Template>
       );
     }).toList();
 
+    final surfaceBacking =
+        widget.backgroundColor ?? Theme.of(context).scaffoldBackgroundColor;
+
     return Container(
-      decoration: BoxDecoration(
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.1),
-            blurRadius: 20,
-            offset: const Offset(0, -5),
-          ),
-        ],
-      ),
-      child: CurvedNavigationBar(
-        key: _bottomNavigationKey,
-        items: navItems,
-        index: _selectedIndex,
-        onTap: (index) => _handleNavigation(index, router),
-        color: isDark
-            ? Colors.grey[850]!
-            : _TemplateConstants.primaryNavColorLight,
-        backgroundColor: Colors.transparent,
-        buttonBackgroundColor: _TemplateConstants.accentColor,
-        height: _TemplateConstants.navBarHeight,
-        animationCurve: Curves.easeInOutCubic,
-        animationDuration: _TemplateConstants.navAnimationDuration,
+      color: surfaceBacking,
+      child: Container(
+        decoration: BoxDecoration(
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.1),
+              blurRadius: 20,
+              offset: const Offset(0, -5),
+            ),
+          ],
+        ),
+        child: CurvedNavigationBar(
+          key: _bottomNavigationKey,
+          items: navItems,
+          index: _selectedIndex,
+          onTap: (index) => _handleNavigation(index, router),
+          color: isDark
+              ? Colors.grey[850]!
+              : _TemplateConstants.primaryNavColorLight,
+          backgroundColor: Colors.transparent,
+          buttonBackgroundColor: _TemplateConstants.accentColor,
+          height: _TemplateConstants.navBarHeight,
+          animationCurve: Curves.easeInOutCubic,
+          animationDuration: _TemplateConstants.navAnimationDuration,
+        ),
       ),
     );
   }

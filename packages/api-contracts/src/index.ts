@@ -1,6 +1,8 @@
 import type { components, paths } from './schema.js';
+import { createBackupsContract } from './contracts/backups.js';
 
 export * from './schema.js';
+export * from './contracts/backups.js';
 
 export type Schemas = components['schemas'];
 export type UserSummary = components['schemas']['UserSummary'];
@@ -9,6 +11,7 @@ export type CourseSummary = components['schemas']['CourseSummary'];
 export type CourseDetail = components['schemas']['CourseDetail'];
 export type RoadmapDetail = components['schemas']['RoadmapDetail'];
 export type RoadmapNode = components['schemas']['RoadmapNode'];
+export type CompleteRoadmapNodeResponse = components['schemas']['CompleteRoadmapNodeResponse'];
 export type ExamSummary = components['schemas']['ExamSummary'];
 export type ExamDetail = components['schemas']['ExamDetail'];
 export type ExamSubmissionDetail = components['schemas']['ExamSubmissionDetail'];
@@ -187,15 +190,18 @@ export class CoreApiClient {
         method: 'POST',
         body: JSON.stringify({ isPublished }),
       }),
-    updateNode: (courseId: string, nodeId: string, data: components['schemas']['RoadmapNodeInput']) =>
-      this.request<{ node: components['schemas']['RoadmapNode'] }>(`/api/v1/courses/${courseId}/roadmap/nodes/${nodeId}`, {
-        method: 'PUT',
-        body: JSON.stringify(data),
-      }),
-    deleteNode: (courseId: string, nodeId: string) =>
-      this.request<components['schemas']['SuccessResponse']>(`/api/v1/courses/${courseId}/roadmap/nodes/${nodeId}`, {
-        method: 'DELETE',
-      }),
+    /** Verified server-side; `rewards` is zero on a repeat completion. */
+    completeNode: (courseId: string, nodeId: string, data?: { score?: number; stars?: number }) =>
+      this.request<components['schemas']['CompleteRoadmapNodeResponse']>(
+        `/api/v1/courses/${courseId}/roadmap/nodes/${nodeId}/complete`,
+        { method: 'POST', body: JSON.stringify(data || {}) }
+      ),
+    /** ADMIN / SUPER_WRITER only; the node must be MANUAL_BY_ADMIN. */
+    unlockNode: (courseId: string, nodeId: string, userId: string) =>
+      this.request<{ success: boolean; progress: components['schemas']['UserRoadmapProgress'] }>(
+        `/api/v1/courses/${courseId}/roadmap/nodes/${nodeId}/unlock`,
+        { method: 'POST', body: JSON.stringify({ userId }) }
+      ),
     getProgress: (courseId: string) =>
       this.request<{ userRoadmap: components['schemas']['UserRoadmapProgress'] }>(`/api/v1/courses/${courseId}/roadmap/progress`),
   };
@@ -510,22 +516,8 @@ export class CoreApiClient {
   };
 
   // Enterprise Backups, DR & Chaos Studio
-  readonly backups = {
-    getTelemetry: () =>
-      this.request<any>('/api/v1/admin/backups/telemetry'),
-    getTables: () =>
-      this.request<any>('/api/v1/admin/backups/tables'),
-    runCustomCheck: (data: any) =>
-      this.request<any>('/api/v1/admin/backups/custom-check', {
-        method: 'POST',
-        body: JSON.stringify(data),
-      }),
-    runDrDrill: (data?: any) =>
-      this.request<any>('/api/v1/admin/backups/dr-drill', {
-        method: 'POST',
-        body: JSON.stringify(data || {}),
-      }),
-    getStreamUrl: (jobId: string) =>
-      `${this.baseUrl}/api/v1/admin/backups/stream/${jobId}`,
-  };
+  readonly backups = createBackupsContract(
+    () => this.baseUrl,
+    (endpoint, options) => this.request(endpoint, options)
+  );
 }

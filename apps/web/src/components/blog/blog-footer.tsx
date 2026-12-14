@@ -1,5 +1,9 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { useBlogTheme } from "@/components/blog/blog-theme-provider";
 
 /**
  * BlogFooter — ultra-minimal blog footer.
@@ -7,6 +11,17 @@ import Image from "next/image";
  */
 export default function BlogFooter() {
   const year = new Date().getFullYear();
+  const { resolvedTheme } = useBlogTheme();
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const logoSrc =
+    mounted && resolvedTheme === "dark"
+      ? "/images/logo-second-white.png"
+      : "/images/logo.png";
 
   return (
     <footer className="mt-20 border-t border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-950" dir="rtl">
@@ -15,10 +30,11 @@ export default function BlogFooter() {
         {/* Brand */}
         <Link href="/" className="shrink-0 opacity-80 hover:opacity-100 transition-opacity">
           <Image
-            src="/images/logo.png"
+            src={logoSrc}
             alt="لوگوی جهت"
             width={110}
             height={26}
+            unoptimized
             className="h-6 w-auto"
           />
         </Link>

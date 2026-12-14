@@ -14,7 +14,7 @@ import 'package:jahat/widgets/atoms/jahat_skeleton.dart';
 import 'package:jahat/widgets/cached_network_image_view.dart';
 import 'package:jahat/widgets/template.dart';
 import 'package:jahat/config/theme.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 /// A page that provides an overview of the user's learning content.

@@ -1,4 +1,5 @@
 import Navigation from "@/components/navigation";
+import Footer from "@/components/footer";
 
 export default function LoginLayout({
   children,
@@ -9,6 +10,7 @@ export default function LoginLayout({
     <>
       <Navigation />
       <main className="flex-1">{children}</main>
+      <Footer />
     </>
   );
 }

@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:jahat/config/providers/auth_state_provider.dart';
 import 'package:jahat/main.dart';
@@ -292,10 +292,10 @@ class LoginPageState extends ConsumerState<LoginPage> {
                       size: 210,
                       showSpeechBubble: true,
                       enableEyeTracking: true,
-                      enableTapToTickle: true,
+                      enableTapToTickle: false,
                       tooltip: 'هدهد را لمس کنید',
                       onTap: () {
-                        _hodhodController.react(speech: 'هههه قلقلکم اومد! ✨');
+                        _hodhodController.guard();
                       },
                     ),
                     const SizedBox(height: 16),
@@ -399,7 +399,7 @@ class LoginPageState extends ConsumerState<LoginPage> {
                                 );
                               } else {
                                 final router = ref.read(routerProvider);
-                                router.go('/welcome');
+                                router.go('/');
                               }
                             },
                           ),

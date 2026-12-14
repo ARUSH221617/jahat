@@ -6,7 +6,7 @@ import { Metadata } from "next";
 import CoursesListNew from "@/components/courses/courses-list";
 import { CoursesListSkeleton } from "@/components/courses/courses-list-skeleton";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 3600;
 
 export const metadata: Metadata = {
   title: "دوره‌های آموزشی | مؤسسه آموزشی جهت",

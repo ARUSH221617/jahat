@@ -32,9 +32,18 @@ describe('GET /api/media/[...key]', () => {
   });
 
   it('returns 200 and pipes stream on successful S3 fetch', async () => {
+    const payload = Buffer.from('mocked-readable-stream-content');
     const mockS3Response = {
       Body: {
-        transformToByteArray: jest.fn().mockResolvedValue(Buffer.from('mocked-readable-stream-content')),
+        transformToByteArray: jest.fn().mockResolvedValue(payload),
+        transformToWebStream: jest.fn().mockReturnValue(
+          new ReadableStream({
+            start(controller) {
+              controller.enqueue(payload);
+              controller.close();
+            },
+          })
+        ),
       },
       ContentType: 'image/png',
       ContentLength: 1234,
@@ -52,7 +61,7 @@ describe('GET /api/media/[...key]', () => {
     expect(res.headers.get('Cache-Control')).toBe('public, max-age=86400, s-maxage=604800');
     const text = await res.text();
     expect(text).toBe('mocked-readable-stream-content');
-    expect(mockS3Get).toHaveBeenCalledWith('test-folder/photo.png');
+    expect(mockS3Get).toHaveBeenCalledWith('test-folder/photo.png', undefined);
   });
 
   it('returns 404 if object does not exist in S3', async () => {

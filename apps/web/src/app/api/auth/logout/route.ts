@@ -1,7 +1,14 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
+import { signOut } from "@/lib/auth";
 
 export async function POST() {
+  try {
+    await signOut({ redirect: false });
+  } catch {
+    // Proceed with explicit cookie cleanup even if NextAuth signOut throws in edge/test contexts
+  }
+
   const cookieStore = await cookies();
   const sessionCookieNames = [
     // NextAuth v4

@@ -1,11 +1,21 @@
-import 'package:flutter/material.dart';
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:dio/dio.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:jahat/models/gamification/gamification_model.dart';
 import 'package:jahat/models/gamification/pet_model.dart';
+import 'package:jahat/pages/gamification/leaderboard_page.dart';
 import 'package:jahat/provider/gamification_provider.dart';
 import 'package:jahat/provider/pet_provider.dart';
+import 'package:jahat/provider/user_provider.dart';
+import 'package:jahat/services/api/core_api_client.dart';
+import 'package:jahat/services/api/gamification_api.dart';
 import 'package:jahat/widgets/gamification/gamification_header.dart';
+import 'package:jahat/widgets/template.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -411,6 +421,128 @@ void main() {
         expect(allTime.first.xp, greaterThanOrEqualTo(allTime.last.xp));
       },
     );
+
+    test('GamificationNotifier uses real API leaderboard and returns empty list when API is empty', () async {
+      final dio = Dio(BaseOptions(baseUrl: 'http://localhost:3001/api/v1'));
+      dio.httpClientAdapter = _FakeGamificationAdapter((options) {
+        if (options.queryParameters['period'] == 'all_time') {
+          return {'period': 'all_time', 'entries': <dynamic>[], 'myRank': null};
+        }
+        return {
+          'period': 'weekly',
+          'entries': [
+            {
+              'rank': 1,
+              'userId': 'u1',
+              'name': 'شما',
+              'xp': 5200,
+              'streak': 14,
+              'isMe': true,
+            },
+            {
+              'rank': 2,
+              'userId': 'u2',
+              'name': 'آروش',
+              'xp': 680,
+              'streak': 3,
+              'isMe': false,
+            },
+          ],
+          'myRank': 1,
+        };
+      });
+      final api = GamificationApi(CoreApiClient(customCoreDio: dio));
+      final notifier = GamificationNotifier(null, null, api);
+
+      final weekly = await notifier.fetchWeeklyLeaderboard();
+      expect(weekly.length, equals(2));
+      expect(weekly.first.name, equals('شما'));
+      expect(weekly.first.isMe, isTrue);
+
+      final allTime = await notifier.fetchAllTimeLeaderboard();
+      expect(allTime, isEmpty);
+    });
+
+    test('PetNotifier.interact prevents stage regression and reconciles server response', () async {
+      final dio = Dio(BaseOptions(baseUrl: 'http://localhost:3001/api/v1'));
+      dio.httpClientAdapter = _FakeGamificationAdapter((options) {
+        if (options.path.endsWith('/pet')) {
+          return {
+            'pet': {
+              'id': 'pet_1',
+              'name': 'جهت‌یار',
+              'stage': 'TEEN',
+              'mood': 'HAPPY',
+              'level': 3,
+              'currentXp': 280,
+              'requiredXpForNextStage': 600,
+            },
+          };
+        }
+        return {
+          'pet': {
+            'id': 'pet_1',
+            'name': 'جهت‌یار',
+            'stage': 'INFANT',
+            'mood': 'HAPPY',
+            'level': 3,
+            'currentXp': 295,
+            'requiredXpForNextStage': 600,
+          },
+          'xpEarned': 15,
+        };
+      });
+      final api = GamificationApi(CoreApiClient(customCoreDio: dio));
+      final notifier = PetNotifier(null, api);
+      await notifier.fetchPet();
+      expect(notifier.state.stage, equals(PetEvolutionStage.teen));
+
+      await notifier.feed();
+      expect(notifier.state.stage, equals(PetEvolutionStage.teen));
+      expect(notifier.state.currentXp, greaterThanOrEqualTo(295));
+    });
+
+    testWidgets(
+      'LeaderboardPage renders Rank 1 isMe card cleanly, enables back button, and switches tabs',
+      (tester) async {
+        final router = GoRouter(
+          initialLocation: '/gamification/leaderboard',
+          routes: [
+            GoRoute(
+              path: '/gamification/leaderboard',
+              builder: (context, state) => const LeaderboardPage(),
+            ),
+          ],
+        );
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              gamificationProvider.overrideWith(
+                () => _MockGamificationNotifier(),
+              ),
+              userProviderNotifier.overrideWith(_StaticUserProvider.new),
+            ],
+            child: MaterialApp.router(routerConfig: router),
+          ),
+        );
+
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
+
+        expect(tester.takeException(), isNull);
+        final template = tester.widget<Template>(find.byType(Template));
+        expect(template.showBackButton, isTrue);
+
+        expect(find.text('شما'), findsWidgets);
+        expect(find.text('کل دوره'), findsOneWidget);
+
+        await tester.tap(find.text('کل دوره'));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(find.text('کل دوره شده'), findsNothing);
+      },
+    );
   });
 
   group('6. Gamification Header Widget Tests', () {
@@ -477,4 +609,51 @@ class _MockGamificationNotifier extends GamificationNotifier {
       achievements: ['welcome'],
     );
   }
+
+  @override
+  Future<List<LeaderboardEntry>> fetchWeeklyLeaderboard() async {
+    return const [
+      LeaderboardEntry(rank: 1, name: 'شما', xp: 5200, streak: 14, isMe: true),
+      LeaderboardEntry(rank: 2, name: 'آروش', xp: 680, streak: 5),
+      LeaderboardEntry(rank: 3, name: 'سارا', xp: 400, streak: 2),
+    ];
+  }
+
+  @override
+  Future<List<LeaderboardEntry>> fetchAllTimeLeaderboard() async {
+    return const [
+      LeaderboardEntry(rank: 1, name: 'امیر', xp: 9000, streak: 20),
+      LeaderboardEntry(rank: 2, name: 'شما', xp: 5200, streak: 14, isMe: true),
+      LeaderboardEntry(rank: 3, name: 'سارا', xp: 1200, streak: 3),
+    ];
+  }
+}
+
+class _StaticUserProvider extends UserProvider {
+  @override
+  UserState build() => const UserState();
+}
+
+class _FakeGamificationAdapter implements HttpClientAdapter {
+  final Map<String, dynamic> Function(RequestOptions options) responder;
+  _FakeGamificationAdapter(this.responder);
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    final payload = responder(options);
+    return ResponseBody.fromString(
+      jsonEncode(payload),
+      200,
+      headers: {
+        Headers.contentTypeHeader: [Headers.jsonContentType],
+      },
+    );
+  }
+
+  @override
+  void close({bool force = false}) {}
 }

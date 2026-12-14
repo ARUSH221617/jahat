@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -89,8 +89,14 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 100));
 
-        // Tap MascotDock to trigger voice recording
+        // Tap MascotDock to open conversation sheet first
         await tester.tap(find.byType(MascotDock));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
+        expect(find.byKey(const Key('pet_agent_text_input')), findsOneWidget);
+
+        // Tap explicit mic button to trigger voice recording
+        await tester.tap(find.byTooltip('گفتگوی صوتی'));
         await tester.pump();
         // Wait for the full settle duration of AnimatedPositioned (240ms)
         await tester.pump(const Duration(milliseconds: 350));

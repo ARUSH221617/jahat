@@ -8,6 +8,7 @@ import {
   useState,
 } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import Link from "next/link";
 import { signIn } from "next-auth/react";
 import { Loader2, Lock, Phone, ShieldCheck } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
@@ -388,8 +389,21 @@ export function LoginClient({ initialFlow = "login" }: { initialFlow?: "login" |
               </button>
 
               <p className="text-center text-xs leading-relaxed text-muted-foreground">
-                با ورود، شرایط استفاده و حریم خصوصی مؤسسه آموزشی جهت را
-                می‌پذیرید.
+                با ورود،{" "}
+                <Link
+                  href="/about#terms"
+                  className="font-medium text-primary underline underline-offset-4 hover:text-primary/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-xs"
+                >
+                  شرایط استفاده
+                </Link>{" "}
+                و{" "}
+                <Link
+                  href="/about#privacy"
+                  className="font-medium text-primary underline underline-offset-4 hover:text-primary/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-xs"
+                >
+                  حریم خصوصی
+                </Link>{" "}
+                مؤسسه آموزشی جهت را می‌پذیرید.
               </p>
             </form>
           ) : (

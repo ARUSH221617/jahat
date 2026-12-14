@@ -1,3 +1,5 @@
+import 'dart:io' show Platform;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:jahat/core/app_notifier.dart';
@@ -95,10 +97,14 @@ class ChatSettingsNotifier extends AppNotifier<ChatSettingsState> {
   static const String _kSendByEnter = 'chat_setting_send_by_enter';
   static const String _kFontSize = 'chat_setting_message_font_size';
 
+  static bool get defaultSendByEnter =>
+      kIsWeb ||
+      (!kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS));
+
   @override
   ChatSettingsState build() {
     Future.microtask(loadSettings);
-    return const ChatSettingsState();
+    return ChatSettingsState(sendByEnter: defaultSendByEnter);
   }
 
   Future<void> loadSettings() async {
@@ -125,7 +131,7 @@ class ChatSettingsNotifier extends AppNotifier<ChatSettingsState> {
         syncContactsEnabled: prefs.getBool(_kSyncContacts) ?? true,
         privateChatNotifications: prefs.getBool(_kPrivateNotif) ?? true,
         groupChatNotifications: prefs.getBool(_kGroupNotif) ?? true,
-        sendByEnter: prefs.getBool(_kSendByEnter) ?? false,
+        sendByEnter: prefs.getBool(_kSendByEnter) ?? defaultSendByEnter,
         messageFontSize: prefs.getDouble(_kFontSize) ?? 14.0,
         isLoaded: true,
       );
@@ -216,7 +222,7 @@ class ChatSettingsNotifier extends AppNotifier<ChatSettingsState> {
   }
 
   Future<void> resetToDefaults() async {
-    state = const ChatSettingsState(isLoaded: true);
+    state = ChatSettingsState(sendByEnter: defaultSendByEnter, isLoaded: true);
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(_kLastSeen);

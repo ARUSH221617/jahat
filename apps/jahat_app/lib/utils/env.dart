@@ -29,6 +29,9 @@ class Env {
   static String get(String key, {String? defaultValue}) {
     final fallback = defaultValue ?? _defaults[key] ?? '';
     try {
+      if (!dotenv.isInitialized) {
+        return fallback;
+      }
       final val = dotenv.env[key];
       if (val != null && val.trim().isNotEmpty) {
         return val.trim();

@@ -75,6 +75,10 @@ class PetModel {
   final DateTime lastInteractedAt;
   final bool isLoaded;
 
+  /// Companion bond (0..60), raised by interactions. Cached locally until the
+  /// server exposes a happiness/bond field.
+  final int bond;
+
   const PetModel({
     this.id = 'pet_default',
     this.name = 'جهت‌یار',
@@ -87,6 +91,7 @@ class PetModel {
     this.activeHat,
     required this.lastInteractedAt,
     this.isLoaded = false,
+    this.bond = 0,
   });
 
   double get evolutionProgress =>
@@ -116,6 +121,7 @@ class PetModel {
                 DateTime.now())
           : DateTime.now(),
       isLoaded: true,
+      bond: (json['bond'] is num) ? (json['bond'] as num).toInt() : 0,
     );
   }
 
@@ -131,6 +137,7 @@ class PetModel {
       if (activeSkin != null) 'activeSkin': activeSkin,
       if (activeHat != null) 'activeHat': activeHat,
       'lastInteractedAt': lastInteractedAt.toIso8601String(),
+      if (bond != 0) 'bond': bond,
     };
   }
 
@@ -146,6 +153,7 @@ class PetModel {
     String? activeHat,
     DateTime? lastInteractedAt,
     bool? isLoaded,
+    int? bond,
   }) {
     return PetModel(
       id: id ?? this.id,
@@ -160,6 +168,7 @@ class PetModel {
       activeHat: activeHat ?? this.activeHat,
       lastInteractedAt: lastInteractedAt ?? this.lastInteractedAt,
       isLoaded: isLoaded ?? this.isLoaded,
+      bond: bond ?? this.bond,
     );
   }
 }

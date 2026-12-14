@@ -57,6 +57,59 @@ function isSameCalendarDay(a: Date, b: Date): boolean {
   );
 }
 
+export function getPetStageAndNextXp(xp: number): {
+  stage: 'EGG' | 'INFANT' | 'TEEN' | 'MASTER';
+  requiredXpForNextStage: number;
+} {
+  if (xp >= 1500) return { stage: 'MASTER', requiredXpForNextStage: 5000 };
+  if (xp >= 600) return { stage: 'TEEN', requiredXpForNextStage: 1500 };
+  if (xp >= 150) return { stage: 'INFANT', requiredXpForNextStage: 600 };
+  return { stage: 'EGG', requiredXpForNextStage: 150 };
+}
+
+export function getPetLevel(xp: number): number {
+  return Math.floor(Math.max(0, xp) / 150) + 1;
+}
+
+function formatPetState(
+  petState: {
+    id: string;
+    name: string;
+    currentXp: number;
+    lastActiveDate: Date | null;
+    updatedAt: Date;
+  },
+  overrides: {
+    mood?: string;
+    hungerLevel?: number;
+    energy?: number;
+    activeSkin?: string;
+    activeHat?: string;
+  } = {}
+) {
+  const { stage, requiredXpForNextStage } = getPetStageAndNextXp(petState.currentXp);
+  const level = getPetLevel(petState.currentXp);
+
+  return {
+    id: petState.id,
+    name: petState.name || 'جهت‌یار',
+    stage,
+    mood: overrides.mood || 'HAPPY',
+    level,
+    currentXp: petState.currentXp,
+    requiredXpForNextStage,
+    hungerLevel: overrides.hungerLevel ?? 25,
+    energy: overrides.energy ?? 85,
+    activeSkin: overrides.activeSkin || 'cyber_gold',
+    activeHat: overrides.activeHat || 'wizard_hat',
+    lastInteractedAt: (
+      petState.lastActiveDate ??
+      petState.updatedAt ??
+      new Date()
+    ).toISOString(),
+  };
+}
+
 export const gamificationRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) => {
   // Get student gamification profile
   fastify.get(
@@ -275,6 +328,85 @@ export const gamificationRoutes: FastifyPluginAsync = async (fastify: FastifyIns
     }
   );
 
+  // Get gamification leaderboard (weekly or all_time)
+  fastify.get(
+    '/leaderboard',
+    {
+      preHandler: [authenticate],
+      schema: {
+        tags: ['Gamification'],
+        summary: 'Get student gamification leaderboard',
+        querystring: {
+          type: 'object',
+          properties: {
+            period: { type: 'string', enum: ['weekly', 'all_time'], default: 'weekly' },
+            limit: { type: 'number', default: 20 },
+          },
+        },
+      },
+    },
+    async (request) => {
+      const userId = request.authUser!.id;
+      const { period = 'weekly', limit = 20 } = (request.query as {
+        period?: string;
+        limit?: number;
+      }) || {};
+
+      const normalizedPeriod = period === 'all_time' ? 'all_time' : 'weekly';
+      const parsedLimit = Math.min(100, Math.max(1, Number(limit) || 20));
+
+      const allPetStates = await prisma.petState.findMany({
+        orderBy: [{ currentXp: 'desc' }, { streakDays: 'desc' }, { updatedAt: 'asc' }],
+        include: {
+          user: {
+            select: {
+              id: true,
+              name: true,
+              avatar: true,
+            },
+          },
+        },
+      });
+
+      let rankedSource = allPetStates;
+      if (normalizedPeriod === 'weekly') {
+        const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+        const weeklyActive = allPetStates.filter((row) => {
+          const refDate = row.lastActiveDate ?? row.updatedAt;
+          return refDate >= sevenDaysAgo;
+        });
+        if (weeklyActive.length >= 3) {
+          rankedSource = weeklyActive;
+        } else if (weeklyActive.length > 0) {
+          const seen = new Set(weeklyActive.map((r) => r.userId));
+          rankedSource = [
+            ...weeklyActive,
+            ...allPetStates.filter((r) => !seen.has(r.userId)),
+          ];
+        }
+      }
+
+      const myIndex = rankedSource.findIndex((row) => row.userId === userId);
+      const myRank = myIndex >= 0 ? myIndex + 1 : null;
+
+      const entries = rankedSource.slice(0, parsedLimit).map((row, idx) => ({
+        rank: idx + 1,
+        userId: row.userId,
+        name: row.user?.name?.trim() || 'دانش‌آموز جهت',
+        avatarUrl: row.user?.avatar ?? null,
+        xp: row.currentXp,
+        streak: row.streakDays,
+        isMe: row.userId === userId,
+      }));
+
+      return {
+        period: normalizedPeriod,
+        entries,
+        myRank,
+      };
+    }
+  );
+
   // Get student virtual pet companion state
   fastify.get(
     '/pet',
@@ -287,20 +419,21 @@ export const gamificationRoutes: FastifyPluginAsync = async (fastify: FastifyIns
     },
     async (request) => {
       const userId = request.authUser!.id;
-      const pet = {
-        id: `pet_${userId}`,
-        name: 'جهت‌یار',
-        stage: 'TEEN',
-        mood: 'HAPPY',
-        level: 3,
-        currentXp: 280,
-        requiredXpForNextStage: 600,
-        hungerLevel: 25,
-        energy: 85,
-        activeSkin: 'cyber_gold',
-        activeHat: 'wizard_hat',
-        lastInteractedAt: new Date().toISOString(),
-      };
+      const petState = await prisma.petState.upsert({
+        where: { userId },
+        create: {
+          userId,
+          name: 'جهت‌یار',
+          level: 1,
+          currentXp: 0,
+          gems: 0,
+          streakDays: 0,
+          lastActiveDate: new Date(),
+        },
+        update: {},
+      });
+
+      const pet = formatPetState(petState);
 
       return {
         ...pet,
@@ -323,23 +456,54 @@ export const gamificationRoutes: FastifyPluginAsync = async (fastify: FastifyIns
       const userId = request.authUser!.id;
       const body = (request.body as any) || {};
       const { action = 'INTERACT', newMood, bonusXp, skin, hat, intensity = 1 } = body;
-      const xpEarned = bonusXp ?? intensity * 10;
-      const energy = action === 'FEED' || action === 'SLEEP' ? 95 : 85;
+      const actionUpper = String(action).toUpperCase();
 
-      const pet = {
-        id: `pet_${userId}`,
-        name: 'جهت‌یار',
-        stage: 'TEEN',
+      const xpEarned =
+        actionUpper === 'MOOD' || actionUpper === 'CUSTOMIZE'
+          ? 0
+          : typeof bonusXp === 'number' && Number.isFinite(bonusXp) && bonusXp >= 0
+            ? Math.min(Math.round(bonusXp), 100)
+            : Math.max(1, Math.min(Math.round(Number(intensity) || 1), 10)) * 10;
+
+      const energy = actionUpper === 'FEED' || actionUpper === 'SLEEP' ? 95 : 85;
+      const hungerLevel = actionUpper === 'FEED' ? 10 : 25;
+
+      const updatedPetState = await prisma.$transaction(async (tx) => {
+        const upserted = await tx.petState.upsert({
+          where: { userId },
+          create: {
+            userId,
+            name: 'جهت‌یار',
+            level: getPetLevel(xpEarned),
+            currentXp: xpEarned,
+            gems: 0,
+            streakDays: 0,
+            lastActiveDate: new Date(),
+          },
+          update: {
+            ...(xpEarned > 0 ? { currentXp: { increment: xpEarned } } : {}),
+            lastActiveDate: new Date(),
+          },
+        });
+
+        const nextLevel = getPetLevel(upserted.currentXp);
+        if (upserted.level !== nextLevel) {
+          return tx.petState.update({
+            where: { userId },
+            data: { level: nextLevel },
+          });
+        }
+
+        return upserted;
+      });
+
+      const pet = formatPetState(updatedPetState, {
         mood: newMood || 'HAPPY',
-        level: 3,
-        currentXp: 280 + xpEarned,
-        requiredXpForNextStage: 600,
-        hungerLevel: action === 'FEED' ? 10 : 25,
+        hungerLevel,
         energy,
         activeSkin: skin || 'cyber_gold',
         activeHat: hat || 'wizard_hat',
-        lastInteractedAt: new Date().toISOString(),
-      };
+      });
 
       return {
         success: true,

@@ -70,7 +70,7 @@ class HodhodController extends ChangeNotifier {
   void react({
     HodhodPose reactionPose = HodhodPose.jump,
     String? speech,
-    Duration duration = const Duration(milliseconds: 1800),
+    Duration duration = const Duration(milliseconds: 1350),
     bool autoRevert = true,
   }) {
     _scheduleReaction(
@@ -85,7 +85,7 @@ class HodhodController extends ChangeNotifier {
   /// Triggers a celebratory pose with particle burst, automatically resetting after [duration].
   void celebrate({
     String? speech,
-    Duration duration = const Duration(milliseconds: 1800),
+    Duration duration = const Duration(milliseconds: 1350),
     bool autoRevert = true,
   }) {
     react(
@@ -96,16 +96,34 @@ class HodhodController extends ChangeNotifier {
     );
   }
 
-  /// Triggers the tickle / crest reaction, automatically resetting after [duration].
+  /// Triggers the guard / crest reaction without changing speech unless [speech] is provided.
   void tickle({
+    String? speech,
+    Duration duration = const Duration(milliseconds: 1350),
+    bool autoRevert = true,
+  }) {
+    _tickleTrigger++;
+    _scheduleReaction(
+      targetPose: HodhodPose.crest,
+      speech: speech,
+      burstEmojis: const [],
+      duration: duration,
+      autoRevert: autoRevert,
+    );
+  }
+
+  /// Triggers a defensive guard reaction ("don't touch me!"), automatically resetting after [duration].
+  ///
+  /// When [speech] is null, the current speech bubble text is preserved.
+  void guard({
     String? speech,
     Duration duration = const Duration(milliseconds: 1800),
     bool autoRevert = true,
   }) {
-    _tickleTrigger++;
-    react(
-      reactionPose: HodhodPose.jump,
-      speech: speech ?? 'هههه قلقلکم اومد! ✨',
+    _scheduleReaction(
+      targetPose: HodhodPose.guard,
+      speech: speech,
+      burstEmojis: const ['🙅', '✋', '🛡️', '💢', '😤'],
       duration: duration,
       autoRevert: autoRevert,
     );
@@ -113,7 +131,7 @@ class HodhodController extends ChangeNotifier {
 
   void _scheduleReaction({
     required HodhodPose targetPose,
-    required String speech,
+    String? speech,
     required List<String> burstEmojis,
     required Duration duration,
     required bool autoRevert,
@@ -121,13 +139,17 @@ class HodhodController extends ChangeNotifier {
     _revertTimer?.cancel();
 
     // Preserve resting pose and speech if not already reacting
-    if (_pose != HodhodPose.crest && _pose != HodhodPose.jump) {
+    if (_pose != HodhodPose.crest &&
+        _pose != HodhodPose.jump &&
+        _pose != HodhodPose.guard) {
       _revertPose = _pose;
       _revertSpeech = _speechText ?? _initialSpeech;
     }
 
     _pose = targetPose;
-    _speechText = speech;
+    if (speech != null) {
+      _speechText = speech;
+    }
     _burstEmojis = burstEmojis;
     _burstTrigger++;
     notifyListeners();

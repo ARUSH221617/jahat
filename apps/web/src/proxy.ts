@@ -210,6 +210,8 @@ function isRouteAllowed(
   if (
     pathname.startsWith("/api/admin/courses") ||
     pathname.startsWith("/admin/courses") ||
+    pathname.startsWith("/api/admin/roadmaps") ||
+    pathname.startsWith("/admin/roadmaps") ||
     pathname.startsWith("/api/admin/lessons") ||
     pathname.startsWith("/admin/lessons") ||
     pathname.startsWith("/api/admin/content-categories") ||
@@ -217,6 +219,27 @@ function isRouteAllowed(
     pathname.startsWith("/admin/grades")
   ) {
     return hasPerm("courses.access");
+  }
+
+  // Exams & Grading Studio
+  if (
+    pathname.startsWith("/api/admin/exams") ||
+    pathname.startsWith("/admin/exams")
+  ) {
+    return hasPerm("exams.access");
+  }
+
+  // Admin Global Search
+  if (pathname.startsWith("/api/admin/search")) {
+    return (
+      hasPerm("blog.create") ||
+      hasPerm("blog.edit") ||
+      hasPerm("courses.access") ||
+      hasPerm("exams.access") ||
+      hasPerm("users.access") ||
+      hasPerm("products.access") ||
+      hasPerm("settings.access")
+    );
   }
 
   // Achievements & badges
