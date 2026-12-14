@@ -24,6 +24,9 @@ import 'package:jahat/services/avatar_service.dart';
 import 'package:jahat/utils/numeral_formatter.dart';
 import 'package:jahat/utils/toast.dart';
 import 'package:jahat/widgets/atoms/jahat_skeleton.dart';
+import 'package:jahat/config/theme/jahat_mood.dart';
+import 'package:jahat/widgets/gamification/arcade_surface.dart';
+import 'package:jahat/widgets/mood/mood_scope.dart';
 import 'package:jahat/widgets/states/loading_state.dart';
 import 'package:jahat/widgets/template.dart';
 
@@ -292,93 +295,104 @@ class _StudentProfilePageState extends ConsumerState<StudentProfilePage>
         ? grade
         : 'تعیین نشده';
 
-    return Template(
-      pageTitle: 'پروفایل',
-      showBackButton: true,
-      showSettingsButton: true,
-      backgroundColor: colorScheme.surface,
-      child: ScrollConfiguration(
-        behavior: MyCustomScrollBehavior(),
-        child: RefreshIndicator(
-          onRefresh: _handleRefresh,
-          color: colorScheme.primary,
-          child: SingleChildScrollView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: EdgeInsets.symmetric(
-              horizontal: isDesktop ? 24 : 16,
-              vertical: 16,
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return MoodScope(
+      mood: JahatMood.world,
+      child: Template(
+        pageTitle: 'پروفایل',
+        showBackButton: true,
+        showSettingsButton: true,
+        backgroundColor: ArcadeTokens.canvasBase(JahatMood.world, isDark),
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: JahatMoodBackdrop(mood: JahatMood.world, isDark: isDark),
             ),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 960),
-                child: FadeTransition(
-                  opacity: _animationController,
-                  child: SlideTransition(
-                    position:
-                        Tween<Offset>(
-                          begin: const Offset(0, 0.05),
-                          end: Offset.zero,
-                        ).animate(
-                          CurvedAnimation(
-                            parent: _animationController,
-                            curve: Curves.easeOutCubic,
-                          ),
-                        ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        // Section 1: Info (user avatar, full name, grade, mobile, edit)
-                        Center(
+            ScrollConfiguration(
+              behavior: MyCustomScrollBehavior(),
+              child: RefreshIndicator(
+                onRefresh: _handleRefresh,
+                color: colorScheme.primary,
+                child: SingleChildScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: EdgeInsets.symmetric(
+                    horizontal: isDesktop ? 24 : 16,
+                    vertical: 16,
+                  ),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 960),
+                      child: FadeTransition(
+                        opacity: _animationController,
+                        child: SlideTransition(
+                          position:
+                              Tween<Offset>(
+                                begin: const Offset(0, 0.05),
+                                end: Offset.zero,
+                              ).animate(
+                                CurvedAnimation(
+                                  parent: _animationController,
+                                  curve: Curves.easeOutCubic,
+                                ),
+                              ),
                           child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              _ProfileHeader(
-                                userID: userId,
-                                userName: userName,
-                                userMobile: userMobile,
-                                userGrade: userGrade,
-                                userAvatar: userAvatar,
-                                currentLevel: gamification.currentLevel,
-                                totalXp: gamification.totalXp,
-                                isUploadingAvatar: _isUploadingAvatar,
-                                onEditAvatar: _handleEditAvatar,
+                              // Section 1: Info (user avatar, full name, grade, mobile, edit)
+                              Center(
+                                child: Column(
+                                  children: [
+                                    _ProfileHeader(
+                                      userID: userId,
+                                      userName: userName,
+                                      userMobile: userMobile,
+                                      userGrade: userGrade,
+                                      userAvatar: userAvatar,
+                                      currentLevel: gamification.currentLevel,
+                                      totalXp: gamification.totalXp,
+                                      isUploadingAvatar: _isUploadingAvatar,
+                                      onEditAvatar: _handleEditAvatar,
+                                    ),
+                                    const SizedBox(height: 14),
+                                    _InfoBadgesRow(
+                                      currentLevel: gamification.currentLevel,
+                                      totalXp: gamification.totalXp,
+                                      streakDays: gamification.streakDays,
+                                    ),
+                                  ],
+                                ),
                               ),
-                              const SizedBox(height: 14),
-                              _InfoBadgesRow(
-                                currentLevel: gamification.currentLevel,
-                                totalXp: gamification.totalXp,
-                                streakDays: gamification.streakDays,
+                              const SizedBox(height: 24),
+
+                              // Section 2: Stat (synced with gamification and analytics API)
+                              _QuickStats(
+                                gamification: gamification,
+                                userStats: dashboardState.stats,
                               ),
+                              const SizedBox(height: 24),
+
+                              // Section 3: Achievement (horizontal scroll slider of circular badges)
+                              _AchievementsSection(
+                                gamification: gamification,
+                                userStats: dashboardState.stats,
+                              ),
+                              const SizedBox(height: 24),
+
+                              // Section 4: Timeline (shows what comes up and when)
+                              _TimelineSection(
+                                resumeLesson: dashboardState.resumeLesson,
+                              ),
+                              const SizedBox(height: 100),
                             ],
                           ),
                         ),
-                        const SizedBox(height: 24),
-
-                        // Section 2: Stat (synced with gamification and analytics API)
-                        _QuickStats(
-                          gamification: gamification,
-                          userStats: dashboardState.stats,
-                        ),
-                        const SizedBox(height: 24),
-
-                        // Section 3: Achievement (horizontal scroll slider of circular badges)
-                        _AchievementsSection(
-                          gamification: gamification,
-                          userStats: dashboardState.stats,
-                        ),
-                        const SizedBox(height: 24),
-
-                        // Section 4: Timeline (shows what comes up and when)
-                        _TimelineSection(
-                          resumeLesson: dashboardState.resumeLesson,
-                        ),
-                        const SizedBox(height: 100),
-                      ],
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
-          ),
+          ],
         ),
       ),
     );
@@ -502,53 +516,76 @@ class _ProfileHeader extends StatelessWidget {
         clipBehavior: Clip.none,
         alignment: Alignment.topCenter,
         children: [
-          // Card Container (starts at half of avatar height: 55px)
+          // Tactile Card Container (starts at half of avatar height: 55px)
           Container(
             width: 300,
             margin: const EdgeInsets.only(top: 55),
-            padding: const EdgeInsets.fromLTRB(24, 65, 24, 24),
+            padding: const EdgeInsets.only(bottom: 4),
             decoration: BoxDecoration(
-              color: colorScheme.primaryContainer,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: colorScheme.primary.withAlpha(51)),
+              color: ArcadeTokens.cardLip(
+                Theme.of(context).brightness == Brightness.dark,
+              ),
+              borderRadius: BorderRadius.circular(22),
             ),
-            child: Column(
-              children: [
-                Text(
-                  userName,
-                  style: textTheme.headlineMedium!.copyWith(
-                    fontWeight: FontWeight.w500,
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(24, 65, 24, 24),
+              decoration: BoxDecoration(
+                color: Theme.of(context).brightness == Brightness.dark
+                    ? JahatColors.cardDark
+                    : JahatColors.card,
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(
+                  color: ArcadeTokens.cardBorder(
+                    Theme.of(context).brightness == Brightness.dark,
                   ),
-                  textAlign: TextAlign.center,
+                  width: 2,
                 ),
-                const SizedBox(height: 4),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: colorScheme.primary.withAlpha(26),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text(
-                    userGrade,
-                    style: textTheme.bodyMedium!.copyWith(
-                      color: colorScheme.primary,
+              ),
+              child: Column(
+                children: [
+                  Text(
+                    userName,
+                    style: textTheme.headlineMedium!.copyWith(
+                      fontFamily: 'IRANYekan',
+                      fontWeight: FontWeight.w800,
                     ),
+                    textAlign: TextAlign.center,
                   ),
-                ),
-                if (userMobile != null && userMobile!.trim().isNotEmpty) ...[
-                  const SizedBox(height: 8),
-                  Directionality(
-                    textDirection: TextDirection.ltr,
+                  const SizedBox(height: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: colorScheme.primary.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                        color: colorScheme.primary.withValues(alpha: 0.35),
+                        width: 1.5,
+                      ),
+                    ),
                     child: Text(
-                      _maskAndFormatMobile(userMobile!),
-                      style: textTheme.bodyMedium,
+                      userGrade,
+                      style: textTheme.bodyMedium!.copyWith(
+                        fontFamily: 'IRANYekan',
+                        fontWeight: FontWeight.w700,
+                        color: colorScheme.primary,
+                      ),
                     ),
                   ),
+                  if (userMobile != null && userMobile!.trim().isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Directionality(
+                      textDirection: TextDirection.ltr,
+                      child: Text(
+                        _maskAndFormatMobile(userMobile!),
+                        style: textTheme.bodyMedium,
+                      ),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
 
@@ -701,34 +738,34 @@ class _InfoBadgesRow extends StatelessWidget {
     required Color borderColor,
   }) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+      padding: const EdgeInsets.only(bottom: 2.5),
       decoration: BoxDecoration(
-        color: bgColor,
+        color: borderColor,
         borderRadius: BorderRadius.circular(AppDimensions.radiusPill),
-        border: Border.all(color: borderColor, width: 1.2),
-        boxShadow: [
-          BoxShadow(
-            color: color.withAlpha(25),
-            blurRadius: 6,
-            offset: const Offset(0, 2),
-          ),
-        ],
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 16, color: color),
-          const SizedBox(width: 5),
-          Text(
-            label,
-            style: TextStyle(
-              fontFamily: 'IRANYekan',
-              fontSize: 12,
-              fontWeight: FontWeight.bold,
-              color: color,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+        decoration: BoxDecoration(
+          color: bgColor,
+          borderRadius: BorderRadius.circular(AppDimensions.radiusPill),
+          border: Border.all(color: borderColor, width: 1.5),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 16, color: color),
+            const SizedBox(width: 5),
+            Text(
+              label,
+              style: TextStyle(
+                fontFamily: 'IRANYekan',
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+                color: color,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -830,34 +867,34 @@ class _QuickStats extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      padding: const EdgeInsets.only(bottom: 3),
       decoration: BoxDecoration(
-        color: isDark ? colorScheme.surfaceContainer : colorScheme.surface,
-        borderRadius: BorderRadius.circular(AppDimensions.radiusLg),
-        border: Border.all(
-          color: colorScheme.outline.withAlpha(isDark ? 70 : 40),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withAlpha(isDark ? 25 : 6),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        color: ArcadeTokens.cardLip(isDark),
+        borderRadius: BorderRadius.circular(16),
       ),
-      child: Row(
-        children: [
-          // Icon Container
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: stat.color.withAlpha(isDark ? 45 : 28),
-              borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
-              border: Border.all(color: stat.color.withAlpha(isDark ? 80 : 50)),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: isDark ? JahatColors.cardDark : JahatColors.card,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: ArcadeTokens.cardBorder(isDark), width: 2),
+        ),
+        child: Row(
+          children: [
+            // Icon Container
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: stat.color.withAlpha(isDark ? 45 : 28),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: stat.color.withAlpha(isDark ? 90 : 60),
+                  width: 1.5,
+                ),
+              ),
+              child: Icon(stat.icon, color: stat.color, size: 24),
             ),
-            child: Icon(stat.icon, color: stat.color, size: 24),
-          ),
           const SizedBox(width: 12),
 
           // Text content
@@ -905,7 +942,8 @@ class _QuickStats extends StatelessWidget {
               ],
             ),
           ),
-        ],
+          ],
+        ),
       ),
     );
   }

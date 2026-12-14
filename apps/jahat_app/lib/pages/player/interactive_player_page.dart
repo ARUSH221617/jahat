@@ -25,6 +25,7 @@ import 'package:jahat/services/database_service.dart';
 import 'package:jahat/services/media/local_media_server.dart';
 import 'package:jahat/utils/bidi.dart';
 import 'package:jahat/widgets/atoms/jahat_skeleton.dart';
+import 'package:jahat/widgets/gamification/arcade_surface.dart';
 import 'package:jahat/widgets/mood/mood_scope.dart';
 import 'package:jahat/widgets/player/floating_video_watermark.dart';
 import 'package:jahat/widgets/roadmap/roadmap_pet_agent.dart';
@@ -770,7 +771,7 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
         }
       },
       child: MoodScope(
-        mood: JahatMood.arena,
+        mood: JahatMood.study,
         child: Directionality(
           textDirection: TextDirection.rtl,
           child: Scaffold(
@@ -843,37 +844,50 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
                         Container(
                           margin: const EdgeInsets.symmetric(
                             vertical: 10,
-                            horizontal: 2,
+                            horizontal: 4,
                           ),
+                          padding: const EdgeInsets.only(bottom: 2),
                           decoration: BoxDecoration(
-                            color: JahatColors.accent.withValues(alpha: 0.2),
+                            color: const Color(0xFFD49B00),
                             borderRadius: BorderRadius.circular(
-                              JahatColors.radiusSm,
+                              JahatColors.radiusPill,
                             ),
                           ),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 4,
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.bolt_rounded,
-                                color: JahatColors.accent,
-                                size: 14,
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: JahatColors.accent,
+                              borderRadius: BorderRadius.circular(
+                                JahatColors.radiusPill,
                               ),
-                              const SizedBox(width: 2),
-                              Text(
-                                '${videoState.totalQuizXpAwarded} XP',
-                                style: const TextStyle(
-                                  fontFamily: 'IRANSans',
-                                  color: JahatColors.accent,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.bold,
+                              border: Border.all(
+                                color: const Color(0xFFFFDE4D),
+                                width: 1.5,
+                              ),
+                            ),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  Icons.bolt_rounded,
+                                  color: JahatColors.foreground,
+                                  size: 14,
                                 ),
-                              ),
-                            ],
+                                const SizedBox(width: 2),
+                                Text(
+                                  '${videoState.totalQuizXpAwarded} XP',
+                                  style: const TextStyle(
+                                    fontFamily: 'IRANYekan',
+                                    color: JahatColors.foreground,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       IconButton(
@@ -1510,23 +1524,35 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
 
   Widget _buildTabBar(bool isDark, int commentCount) {
     return Container(
+      margin: const EdgeInsets.fromLTRB(12, 10, 12, 6),
+      padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        border: Border(
-          bottom: BorderSide(
-            color: isDark ? JahatColors.borderDark : JahatColors.border,
-          ),
-        ),
+        color: ArcadeTokens.wellFill(isDark),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: ArcadeTokens.wellBorder(isDark), width: 1.5),
       ),
       child: TabBar(
         controller: _tabController,
+        dividerColor: Colors.transparent,
+        indicatorSize: TabBarIndicatorSize.tab,
+        indicator: BoxDecoration(
+          color: isDark ? JahatColors.cardDark : Colors.white,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: ArcadeTokens.cardBorder(isDark), width: 1.5),
+          boxShadow: [
+            BoxShadow(
+              color: ArcadeTokens.cardLip(isDark),
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
         labelColor: JahatColors.primary,
         unselectedLabelColor: isDark
             ? JahatColors.mutedForegroundDark
             : JahatColors.mutedForeground,
-        indicatorColor: JahatColors.primary,
-        indicatorWeight: 2.5,
         tabs: [
           const Tab(
+            height: 40,
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -1536,23 +1562,26 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
                   'سرفصل‌ها',
                   style: TextStyle(
                     fontFamily: 'IRANYekan',
-                    fontWeight: FontWeight.bold,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
               ],
             ),
           ),
-          Tab(
+          const Tab(
+            height: 40,
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(Icons.question_answer_rounded, size: 18),
-                const SizedBox(width: 8),
+                Icon(Icons.question_answer_rounded, size: 18),
+                SizedBox(width: 8),
                 Text(
                   'پرسش و پاسخ',
                   style: TextStyle(
                     fontFamily: 'IRANYekan',
-                    fontWeight: FontWeight.bold,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
               ],

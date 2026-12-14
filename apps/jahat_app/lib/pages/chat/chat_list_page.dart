@@ -15,6 +15,7 @@ import 'package:jahat/services/chat_realtime_service.dart';
 import 'package:jahat/utils/bidi.dart';
 import 'package:jahat/widgets/atoms/jahat_badge.dart';
 import 'package:jahat/widgets/atoms/jahat_skeleton.dart';
+import 'package:jahat/widgets/gamification/arcade_surface.dart';
 import 'package:jahat/widgets/mood/mood_scope.dart';
 import 'package:jahat/widgets/states/empty_state.dart';
 import 'package:jahat/widgets/template.dart';
@@ -122,108 +123,164 @@ class _ChatListPageState extends ConsumerState<ChatListPage>
         child: Directionality(
           textDirection: TextDirection.rtl,
           child: Scaffold(
-            backgroundColor: isDark
-                ? JahatColors.backgroundDark
-                : JahatColors.background,
-            body: Column(
+            backgroundColor: ArcadeTokens.canvasBase(JahatMood.study, isDark),
+            body: Stack(
               children: [
-                // Realtime Connection Offline Banner
-                if (isOffline)
-                  Container(
-                    width: double.infinity,
-                    color: Colors.amber.shade800,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 4,
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: const [
-                        SizedBox(
-                          width: 12,
-                          height: 12,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
-                        ),
-                        SizedBox(width: 8),
-                        Text(
-                          'در حال برقراری ارتباط با سرور پیام‌رسان...',
-                          style: TextStyle(
-                            fontFamily: 'IRANSans',
-                            fontSize: 11,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ],
-                    ),
+                Positioned.fill(
+                  child: JahatMoodBackdrop(
+                    mood: JahatMood.study,
+                    isDark: isDark,
                   ),
-
-                // Search Input with Three-Dot Menu
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 8,
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: _searchController,
-                          decoration: InputDecoration(
-                            hintText: 'جستجو در پیام‌ها و دوره‌ها...',
-                            prefixIcon: const Icon(Icons.search_rounded),
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 8,
+                ),
+                Column(
+                  children: [
+                    // Realtime Connection Offline Banner
+                    if (isOffline)
+                      Container(
+                        width: double.infinity,
+                        color: Colors.amber.shade800,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 4,
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: const [
+                            SizedBox(
+                              width: 12,
+                              height: 12,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
                             ),
-                            filled: true,
-                            fillColor: isDark
-                                ? JahatColors.cardDark
-                                : Colors.white,
-                          ),
+                            SizedBox(width: 8),
+                            Text(
+                              'در حال برقراری ارتباط با سرور پیام‌رسان...',
+                              style: TextStyle(
+                                fontFamily: 'IRANSans',
+                                fontSize: 11,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      _buildThreeDotMenu(context, isAdmin, isDark),
-                    ],
-                  ),
-                ),
 
-                // Category Filter Tabs
-                TabBar(
-                  controller: _tabController,
-                  isScrollable: true,
-                  labelStyle: const TextStyle(
-                    fontFamily: 'IRANSans',
-                    fontSize: 13,
-                    fontWeight: FontWeight.bold,
-                  ),
-                  unselectedLabelStyle: const TextStyle(
-                    fontFamily: 'IRANSans',
-                    fontSize: 13,
-                  ),
-                  labelColor: JahatColors.primary,
-                  unselectedLabelColor: JahatColors.mutedForeground,
-                  indicatorColor: JahatColors.primary,
-                  indicatorWeight: 2.5,
-                  tabAlignment: TabAlignment.start,
-                  tabs: _categoryTabs.map((t) => Tab(text: t.$1)).toList(),
-                ),
+                    // Tactile Search Input with Three-Dot Menu
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Container(
+                              padding: const EdgeInsets.only(bottom: 2.5),
+                              decoration: BoxDecoration(
+                                color: ArcadeTokens.cardLip(isDark),
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                              child: TextField(
+                                controller: _searchController,
+                                decoration: InputDecoration(
+                                  hintText: 'جستجو در پیام‌ها و دوره‌ها...',
+                                  prefixIcon: const Icon(Icons.search_rounded),
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                    vertical: 10,
+                                  ),
+                                  filled: true,
+                                  fillColor: isDark
+                                      ? JahatColors.cardDark
+                                      : Colors.white,
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(16),
+                                    borderSide: BorderSide(
+                                      color: ArcadeTokens.cardBorder(isDark),
+                                      width: 2,
+                                    ),
+                                  ),
+                                  enabledBorder: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(16),
+                                    borderSide: BorderSide(
+                                      color: ArcadeTokens.cardBorder(isDark),
+                                      width: 2,
+                                    ),
+                                  ),
+                                  focusedBorder: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(16),
+                                    borderSide: const BorderSide(
+                                      color: JahatColors.primary,
+                                      width: 2,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.only(bottom: 2.5),
+                            decoration: BoxDecoration(
+                              color: ArcadeTokens.cardLip(isDark),
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: isDark
+                                    ? JahatColors.cardDark
+                                    : Colors.white,
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(
+                                  color: ArcadeTokens.cardBorder(isDark),
+                                  width: 2,
+                                ),
+                              ),
+                              child: _buildThreeDotMenu(
+                                context,
+                                isAdmin,
+                                isDark,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
 
-                Expanded(
-                  child: TabBarView(
-                    controller: _tabController,
-                    children: _categoryTabs.map((cat) {
-                      final categoryRooms = _getRoomsForCategory(
-                        allRooms,
-                        cat.$2,
-                      );
-                      final filtered = _filterByQuery(categoryRooms);
-                      return _buildRoomsList(filtered, chatState, isDark);
-                    }).toList(),
-                  ),
+                    // Category Filter Tabs
+                    TabBar(
+                      controller: _tabController,
+                      isScrollable: true,
+                      labelStyle: const TextStyle(
+                        fontFamily: 'IRANYekan',
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                      ),
+                      unselectedLabelStyle: const TextStyle(
+                        fontFamily: 'IRANSans',
+                        fontSize: 13,
+                      ),
+                      labelColor: JahatColors.primary,
+                      unselectedLabelColor: JahatColors.mutedForeground,
+                      indicatorColor: JahatColors.primary,
+                      indicatorWeight: 3,
+                      tabAlignment: TabAlignment.start,
+                      tabs: _categoryTabs.map((t) => Tab(text: t.$1)).toList(),
+                    ),
+
+                    Expanded(
+                      child: TabBarView(
+                        controller: _tabController,
+                        children: _categoryTabs.map((cat) {
+                          final categoryRooms = _getRoomsForCategory(
+                            allRooms,
+                            cat.$2,
+                          );
+                          final filtered = _filterByQuery(categoryRooms);
+                          return _buildRoomsList(filtered, chatState, isDark);
+                        }).toList(),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -1111,18 +1168,32 @@ class _ChatListPageState extends ConsumerState<ChatListPage>
                 physics: const AlwaysScrollableScrollPhysics(
                   parent: BouncingScrollPhysics(),
                 ),
-                padding: const EdgeInsets.only(top: 8, bottom: 100),
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 100),
                 itemCount: rooms.length,
-                separatorBuilder: (_, _) => Divider(
-                  color: isDark ? JahatColors.borderDark : JahatColors.border,
-                  height: 1,
-                  indent: 74,
-                ),
+                separatorBuilder: (_, _) => const SizedBox(height: 8),
                 itemBuilder: (context, index) {
                   final room = rooms[index];
                   final isTyping =
                       chatState.typingUsers[room.id]?.isNotEmpty ?? false;
-                  return _buildRoomTile(room, isTyping, isDark, chatState);
+                  return Container(
+                    padding: const EdgeInsets.only(bottom: 2.5),
+                    decoration: BoxDecoration(
+                      color: ArcadeTokens.cardLip(isDark),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: isDark ? JahatColors.cardDark : JahatColors.card,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: ArcadeTokens.cardBorder(isDark),
+                          width: 2,
+                        ),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: _buildRoomTile(room, isTyping, isDark, chatState),
+                    ),
+                  );
                 },
               ),
       ),
