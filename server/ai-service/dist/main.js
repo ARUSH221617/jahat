@@ -5,6 +5,7 @@ import { chatRoutes } from './api/chat/index.js';
 import { quizRoutes } from './api/quiz/index.js';
 import { examRoutes } from './api/exam/index.js';
 import { healthRoutes } from './api/health/index.js';
+import { biomeAgentRoutes } from './api/biome-agent/index.js';
 import { startWorkers } from './workers/index.js';
 export async function buildServer() {
     const fastify = Fastify({
@@ -16,6 +17,7 @@ export async function buildServer() {
     await fastify.register(quizRoutes, { prefix: '/ai/v1/quiz' });
     await fastify.register(examRoutes, { prefix: '/ai/v1/exam' });
     await fastify.register(audioRoutes, { prefix: '/ai/v1/audio' });
+    await fastify.register(biomeAgentRoutes, { prefix: '/ai/v1/biome-agent' });
     return fastify;
 }
 async function start() {

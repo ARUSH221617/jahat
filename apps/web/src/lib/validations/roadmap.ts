@@ -1,5 +1,57 @@
 import { z } from "zod";
 
+const MAX_AMBIENT_TINT_OPACITY = 0.14;
+
+export const biomeSourceTypeSchema = z.enum([
+  "ai_image",
+  "svg_agent",
+  "upload",
+  "preset",
+]);
+
+export const biomeAssetVariantSchema = z
+  .object({
+    source: biomeSourceTypeSchema.optional(),
+    presetKey: z.string().optional().nullable(),
+    svgUrl: z.string().url().optional().nullable(),
+    rasterUrl: z.string().url().optional().nullable(),
+    darkSvgUrl: z.string().url().optional().nullable(),
+    darkRasterUrl: z.string().url().optional().nullable(),
+    tintColor: z.string().min(1).max(32).optional().nullable(),
+    tintOpacity: z
+      .number()
+      .min(0, "شفافیت رنگ نمی‌تواند کمتر از ۰ باشد")
+      .max(
+        MAX_AMBIENT_TINT_OPACITY,
+        "حداکثر شفافیت مجاز رنگ محیطی ۰.۱۴ است"
+      )
+      .optional()
+      .nullable(),
+    prompt: z.string().optional().nullable(),
+    validationScore: z.number().min(0).max(100).optional().nullable(),
+    validationReport: z.record(z.string(), z.any()).optional().nullable(),
+    version: z.number().int().min(1).optional().nullable(),
+    updatedAt: z.string().optional().nullable(),
+  })
+  .passthrough();
+
+export const roadmapBackgroundConfigSchema = z
+  .object({
+    source: biomeSourceTypeSchema.optional(),
+    default: biomeAssetVariantSchema.optional().nullable(),
+    chapters: z.record(z.string(), biomeAssetVariantSchema).optional(),
+  })
+  .passthrough();
+
+export const roadmapCanvasConfigSchema = z
+  .object({
+    zoom: z.number().optional(),
+    panX: z.number().optional(),
+    panY: z.number().optional(),
+    background: roadmapBackgroundConfigSchema.optional().nullable(),
+  })
+  .passthrough();
+
 export const RoadmapNodeTypeEnum = z.enum([
   "VIDEO_LESSON",
   "READING_LESSON",
@@ -40,7 +92,7 @@ export const roadmapNodeSchema = z.object({
 export const roadmapSaveSchema = z.object({
   title: z.string().optional(),
   description: z.string().optional().nullable(),
-  canvasConfig: z.record(z.string(), z.any()).optional().nullable(),
+  canvasConfig: roadmapCanvasConfigSchema.optional().nullable(),
   nodes: z.array(roadmapNodeSchema),
 });
 

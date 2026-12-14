@@ -14,6 +14,7 @@ import {
   LayoutGrid,
   Plus,
   Info,
+  Palette,
 } from "lucide-react";
 import { Button } from "@/components/ui/admin/button";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/admin/card";
@@ -24,6 +25,7 @@ interface RoadmapSidebarPaletteProps {
   onAddNode: (type: RoadmapNodeType) => void;
   onAutoLayout: () => void;
   onOpenAutoGenerate: () => void;
+  onOpenBiomeStudio?: () => void;
 }
 
 const PALETTE_ITEMS: Array<{
@@ -44,6 +46,7 @@ export const RoadmapSidebarPalette = memo(function RoadmapSidebarPalette({
   onAddNode,
   onAutoLayout,
   onOpenAutoGenerate,
+  onOpenBiomeStudio,
 }: RoadmapSidebarPaletteProps) {
   return (
     <div className="w-80 flex flex-col gap-4 bg-card border-l border-border p-4 h-full overflow-y-auto shrink-0 select-none">
@@ -76,6 +79,19 @@ export const RoadmapSidebarPalette = memo(function RoadmapSidebarPalette({
             <span>چیدمان زیگزاگ</span>
           </Button>
         </div>
+
+        {onOpenBiomeStudio && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={onOpenBiomeStudio}
+            className="w-full flex items-center gap-1.5 text-xs h-9 justify-center border-emerald-500/35 hover:border-emerald-500 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/5"
+          >
+            <Palette className="w-3.5 h-3.5" />
+            <span>پس‌زمینه و بایوم</span>
+          </Button>
+        )}
       </div>
 
       <hr className="border-border/60" />

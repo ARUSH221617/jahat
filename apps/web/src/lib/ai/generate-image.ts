@@ -10,6 +10,8 @@ export const generateImageSchema = z.object({
   background: z.string().optional(),
   imageDetail: z.string().optional(),
   outputFormat: z.string().optional().default("png"),
+  referenceImage: z.string().optional(),
+  editInstruction: z.string().optional(),
 });
 
 export interface GenerateImageOptions {
@@ -20,6 +22,8 @@ export interface GenerateImageOptions {
   background?: string;
   imageDetail?: string;
   outputFormat?: string;
+  referenceImage?: string;
+  editInstruction?: string;
 }
 
 async function extractAndPersistImageUrl(data: any): Promise<string | null> {
@@ -224,6 +228,14 @@ export async function generateImage(optionsOrPrompt: string | GenerateImageOptio
     enhancedPrompt = `${enhancedPrompt}, 16:9 aspect ratio widescreen horizontal landscape format, authentic realistic photography, strictly no text`;
   }
 
+  const editInstruction = opts.editInstruction?.trim();
+  const referenceImage = opts.referenceImage?.trim();
+  if (editInstruction) {
+    enhancedPrompt = referenceImage
+      ? `Based on the provided reference image, apply the following edit while preserving overall framing and style: ${editInstruction}. Scene context: ${enhancedPrompt}`
+      : `Apply the following edit while preserving overall composition and style: ${editInstruction}. Scene context: ${enhancedPrompt}`;
+  }
+
   // 2. Get model routing config for image_gen
   const routingConfig = await db.modelRoutingConfig.findUnique({
     where: { taskName: "image_gen" },
@@ -309,8 +321,12 @@ export async function generateImage(optionsOrPrompt: string | GenerateImageOptio
           prompt: enhancedPrompt,
           n: opts.n ?? 1,
           size: effectiveSize,
-          aspect_ratio: "16:9",
+          aspect_ratio: /^\d+:\d+$/.test(opts.size ?? "") ? opts.size : "16:9",
         };
+
+        if (referenceImage) {
+          payload.reference_image = referenceImage;
+        }
 
         if (!isLiara) {
           payload.quality = opts.quality ?? "auto";

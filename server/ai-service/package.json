@@ -7,13 +7,16 @@
     "dev": "tsx watch src/main.ts",
     "dev:debug": "tsx watch --inspect=0.0.0.0:9230 src/main.ts",
     "build": "tsc",
-    "start": "node dist/main.js"
+    "start": "node dist/main.js",
+    "test": "node --import tsx --test src/agents/biome-architect/__tests__/biome-architect.test.ts"
   },
   "dependencies": {
     "@ai-sdk/openai": "^2.0.80",
     "@ai-sdk/xai": "2.0.13",
+    "@aws-sdk/client-s3": "^3.1190.0",
     "@jahat/shared-types": "workspace:*",
     "@openrouter/sdk": "^0.2.9",
+    "@resvg/resvg-js": "^2.6.2",
     "ai": "^5.0.108",
     "bullmq": "^5.80.7",
     "cockatiel": "^3.2.1",
@@ -22,6 +25,7 @@
     "ioredis": "^5.4.1",
     "openai": "^7.4.0",
     "pg": "^8.12.0",
+    "sharp": "^0.34.3",
     "zod": "^3.23.8"
   },
   "devDependencies": {

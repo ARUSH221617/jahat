@@ -12,6 +12,12 @@ import {
 import { RoadmapNodeInspectorModal } from "@/components/admin/roadmap/RoadmapNodeInspectorModal";
 import { RoadmapAutoGenerateModal } from "@/components/admin/roadmap/RoadmapAutoGenerateModal";
 import { RoadmapValidationBadge } from "@/components/admin/roadmap/RoadmapValidationBadge";
+import { BiomeStudioModal } from "@/components/admin/roadmap/biome-studio/BiomeStudioModal";
+import type {
+  BiomeAssetVariant,
+  BiomeScope,
+  RoadmapBackgroundConfig,
+} from "@/components/admin/roadmap/biome-studio/types";
 import { Button } from "@/components/ui/admin/button";
 import { Badge } from "@/components/ui/admin/badge";
 import { Input } from "@/components/ui/admin/input";
@@ -111,6 +117,7 @@ export function RoadmapBuilderClient({
     null
   );
   const [isAutoGenerateOpen, setIsAutoGenerateOpen] = useState(false);
+  const [isBiomeStudioOpen, setIsBiomeStudioOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
 
@@ -270,6 +277,46 @@ export function RoadmapBuilderClient({
     setHasUnsavedChanges(true);
     toast.success("مشخصات مرحله به‌روز شد.");
   }, []);
+
+  // Apply Biome Background configuration (default or per-chapter override)
+  const handleApplyBiomeBackground = useCallback(
+    (
+      scope: BiomeScope,
+      chapterId: string | null,
+      variant: BiomeAssetVariant | null
+    ) => {
+      setCanvasConfig((prev: any) => {
+        const currentBg: RoadmapBackgroundConfig = prev?.background || {};
+        if (scope === "chapter" && chapterId) {
+          const nextChapters = { ...(currentBg.chapters || {}) };
+          if (variant) {
+            nextChapters[chapterId] = variant;
+          } else {
+            delete nextChapters[chapterId];
+          }
+          return {
+            ...prev,
+            background: {
+              ...currentBg,
+              source: variant?.source || currentBg.source,
+              chapters: nextChapters,
+            },
+          };
+        }
+
+        return {
+          ...prev,
+          background: {
+            ...currentBg,
+            source: variant?.source || currentBg.source,
+            default: variant,
+          },
+        };
+      });
+      setHasUnsavedChanges(true);
+    },
+    []
+  );
 
   // Zigzag Auto-Layout
   const handleAutoLayout = useCallback(() => {
@@ -527,6 +574,7 @@ export function RoadmapBuilderClient({
           onAddNode={handleAddNode}
           onAutoLayout={handleAutoLayout}
           onOpenAutoGenerate={() => setIsAutoGenerateOpen(true)}
+          onOpenBiomeStudio={() => setIsBiomeStudioOpen(true)}
         />
       </div>
 
@@ -549,6 +597,20 @@ export function RoadmapBuilderClient({
         chaptersCount={initialCourse.chapters.length}
         lessonsCount={totalLessons}
         examsCount={initialCourse.exams.length}
+      />
+
+      {/* Dual-Mode Biome Background Studio Modal */}
+      <BiomeStudioModal
+        isOpen={isBiomeStudioOpen}
+        onClose={() => setIsBiomeStudioOpen(false)}
+        courseId={courseId}
+        courseTitle={initialCourse.title}
+        chapters={initialCourse.chapters.map((ch) => ({
+          id: ch.id,
+          title: ch.title,
+        }))}
+        backgroundConfig={canvasConfig?.background || null}
+        onApply={handleApplyBiomeBackground}
       />
     </div>
   );

@@ -299,4 +299,9 @@ export interface MediaAction {
 // -------------------------------------------------------------
 export * from './backups.js';
 
+// -------------------------------------------------------------
+// Roadmap Geometry Contract & Biome Studio Types
+// -------------------------------------------------------------
+export * from './roadmap-geometry.js';
+
 

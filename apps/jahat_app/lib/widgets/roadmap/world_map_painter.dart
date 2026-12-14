@@ -13,6 +13,10 @@ class WorldMapPainter extends CustomPainter {
   final List<NodeProgressStatus> nodeStatuses;
   final Biome biome;
   final Biome? previousBiome;
+  final ui.Image? customTerrainImage;
+  final ui.Image? previousCustomTerrainImage;
+  final Color? customTintColor;
+  final double? customTintOpacity;
   final double transitionProgress;
   final double scrollOffset;
   final Offset bgOffset;
@@ -40,6 +44,10 @@ class WorldMapPainter extends CustomPainter {
     this.nodeStatuses = const [],
     this.biome = Biome.valley,
     this.previousBiome,
+    this.customTerrainImage,
+    this.previousCustomTerrainImage,
+    this.customTintColor,
+    this.customTintOpacity,
     this.transitionProgress = 1.0,
     this.scrollOffset = 0.0,
     this.bgOffset = Offset.zero,
@@ -79,15 +87,14 @@ class WorldMapPainter extends CustomPainter {
     canvas.drawRect(Rect.fromLTWH(0, 0, size.width, size.height), _skyPaint);
   }
 
-  void _paintSingleTerrain(
+  void _paintImageTile(
     Canvas canvas,
     Size size,
-    Biome targetBiome,
+    ui.Image? image,
     double offsetX,
   ) {
-    final image = TerrainCache.get(targetBiome);
     if (image == null) {
-      // Fallback (§8): paint flat surfaceSunken rect and log warning
+      // Fallback (§8): paint flat surfaceSunken rect
       _fallbackPaint.color =
           moodTheme?.surfaceSunken ??
           (isDark ? JahatColors.mutedDark : JahatColors.muted);
@@ -131,7 +138,15 @@ class WorldMapPainter extends CustomPainter {
       return;
     }
 
-    if (previousBiome != null && transitionProgress < 1.0) {
+    final ui.Image? activeImage = customTerrainImage ?? TerrainCache.get(biome);
+    final bool hasPrevious =
+        previousCustomTerrainImage != null || previousBiome != null;
+
+    if (hasPrevious && transitionProgress < 1.0) {
+      final ui.Image? outgoingImage =
+          previousCustomTerrainImage ??
+          (previousBiome != null ? TerrainCache.get(previousBiome!) : null);
+
       // Slide incoming biome over 400ms per §5
       final double curvedT = Curves.easeInOutCubic.transform(
         transitionProgress,
@@ -141,30 +156,33 @@ class WorldMapPainter extends CustomPainter {
       final double incomingOffset = (1.0 - curvedT) * slideDistance;
 
       // Draw outgoing held tile
-      _paintSingleTerrain(canvas, size, previousBiome!, outgoingOffset);
+      _paintImageTile(canvas, size, outgoingImage, outgoingOffset);
 
       // Draw incoming sliding tile
       canvas.save();
       canvas.clipRect(Rect.fromLTWH(0, 0, size.width, size.height));
-      _paintSingleTerrain(canvas, size, biome, incomingOffset);
+      _paintImageTile(canvas, size, activeImage, incomingOffset);
       canvas.restore();
     } else {
-      _paintSingleTerrain(canvas, size, biome, 0.0);
+      _paintImageTile(canvas, size, activeImage, 0.0);
     }
   }
 
   void _paintTint(Canvas canvas, Size size) {
-    Color effectiveTint = biome.tint;
-    double effectiveOpacity = biome.tintOpacity;
+    Color effectiveTint = customTintColor ?? biome.tint;
+    double effectiveOpacity = customTintOpacity ?? biome.tintOpacity;
 
     if (previousBiome != null && transitionProgress < 1.0) {
       final double t = transitionProgress.clamp(0.0, 1.0);
       effectiveTint =
-          Color.lerp(previousBiome!.tint, biome.tint, t) ?? biome.tint;
+          Color.lerp(previousBiome!.tint, effectiveTint, t) ?? effectiveTint;
       effectiveOpacity =
-          ui.lerpDouble(previousBiome!.tintOpacity, biome.tintOpacity, t) ??
-          biome.tintOpacity;
-    } else if (moodTheme != null && moodTheme!.ambientOpacity > 0) {
+          ui.lerpDouble(previousBiome!.tintOpacity, effectiveOpacity, t) ??
+          effectiveOpacity;
+    } else if (customTintColor == null &&
+        customTintOpacity == null &&
+        moodTheme != null &&
+        moodTheme!.ambientOpacity > 0) {
       effectiveTint = moodTheme!.ambient;
       effectiveOpacity = moodTheme!.ambientOpacity;
     }
@@ -244,6 +262,10 @@ class WorldMapPainter extends CustomPainter {
         !listEquals(oldDelegate.nodeStatuses, nodeStatuses) ||
         oldDelegate.biome != biome ||
         oldDelegate.previousBiome != previousBiome ||
+        oldDelegate.customTerrainImage != customTerrainImage ||
+        oldDelegate.previousCustomTerrainImage != previousCustomTerrainImage ||
+        oldDelegate.customTintColor != customTintColor ||
+        oldDelegate.customTintOpacity != customTintOpacity ||
         oldDelegate.transitionProgress != transitionProgress ||
         oldDelegate.scrollOffset != scrollOffset ||
         oldDelegate.bgOffset != bgOffset ||

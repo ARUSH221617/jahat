@@ -1,7 +1,9 @@
 import 'dart:async' show unawaited;
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart';
+import 'package:jahat/services/world/terrain_cache.dart';
 import 'package:jahat/widgets/gamification/sanctuary_chrome.dart';
 import 'package:jahat/widgets/mood/mood_scope.dart';
 import 'package:jahat/widgets/template.dart';
@@ -47,6 +49,9 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
   int _activeBiomeIndex = 0;
   int? _previousBiomeIndex;
   String? _selectedChapterId;
+  String? _activeCustomRasterUrl;
+  String? _previousCustomRasterUrl;
+  String? _requestedCustomRasterUrl;
   bool _isLoadingCourses = true;
   double _lastViewportWidth = 0;
   double _lastViewportHeight = 0;
@@ -162,6 +167,9 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
       _hasAutoScrolled = false;
       _activeBiomeIndex = 0;
       _selectedChapterId = null;
+      _activeCustomRasterUrl = null;
+      _previousCustomRasterUrl = null;
+      _requestedCustomRasterUrl = null;
     });
     ref.read(activeCourseIdProvider.notifier).setCourseId(newCourseId);
     ref.read(roadmapProvider.notifier).loadRoadmap(newCourseId);
@@ -176,6 +184,9 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
       _transformationController.value = Matrix4.identity();
       _hasAutoScrolled = false;
       _currentCourseId = widget.courseId ?? '';
+      _activeCustomRasterUrl = null;
+      _previousCustomRasterUrl = null;
+      _requestedCustomRasterUrl = null;
       if (_currentCourseId.isNotEmpty) {
         ref.read(activeCourseIdProvider.notifier).setCourseId(_currentCourseId);
         ref.read(roadmapProvider.notifier).loadRoadmap(_currentCourseId);
@@ -480,6 +491,56 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
     return _buildWorldMapScroll(context, state, roadmap, isDark);
   }
 
+  void _scheduleCustomBackgroundSync(RoadmapDetail roadmap, bool isDark) {
+    final variant = roadmap.backgroundConfig?.resolveForChapter(
+      _selectedChapterId,
+    );
+    final targetUrl = variant?.resolveUrl(isDark: isDark);
+    if (targetUrl == _requestedCustomRasterUrl) return;
+    _requestedCustomRasterUrl = targetUrl;
+
+    if (targetUrl == null) {
+      if (_activeCustomRasterUrl != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted || _requestedCustomRasterUrl != null) return;
+          setState(() {
+            _previousCustomRasterUrl = _activeCustomRasterUrl;
+            _activeCustomRasterUrl = null;
+          });
+          _biomeTransitionController.forward(from: 0.0);
+        });
+      }
+      return;
+    }
+
+    final cached = TerrainCache.getByUrl(targetUrl);
+    if (cached != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _requestedCustomRasterUrl != targetUrl) return;
+        if (_activeCustomRasterUrl == targetUrl) return;
+        setState(() {
+          _previousCustomRasterUrl = _activeCustomRasterUrl;
+          _activeCustomRasterUrl = targetUrl;
+        });
+        _biomeTransitionController.forward(from: 0.0);
+      });
+      return;
+    }
+
+    unawaited(_loadCustomTerrainUrl(targetUrl));
+  }
+
+  Future<void> _loadCustomTerrainUrl(String targetUrl) async {
+    final decoded = await TerrainCache.loadUrl(targetUrl);
+    if (!mounted || _requestedCustomRasterUrl != targetUrl) return;
+    if (decoded == null) return;
+    setState(() {
+      _previousCustomRasterUrl = _activeCustomRasterUrl;
+      _activeCustomRasterUrl = targetUrl;
+    });
+    _biomeTransitionController.forward(from: 0.0);
+  }
+
   Widget _buildWorldMapScroll(
     BuildContext context,
     RoadmapState state,
@@ -490,6 +551,10 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
     final nodes = roadmap.nodes;
     final progress = state.progress;
     final isRtl = Directionality.of(context) == TextDirection.rtl;
+    final activeVariant = roadmap.backgroundConfig?.resolveForChapter(
+      _selectedChapterId,
+    );
+    _scheduleCustomBackgroundSync(roadmap, isDark);
 
     final zoom = RoadmapLayoutConstants.resolveZoom(roadmap.canvasConfig);
 
@@ -608,11 +673,29 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
                                           .clamp(0.0, totalWidth)
                                     : (-tx / scale).clamp(0.0, totalWidth);
 
+                                final ui.Image? customTerrainImage =
+                                    _activeCustomRasterUrl != null
+                                    ? TerrainCache.getByUrl(
+                                        _activeCustomRasterUrl!,
+                                      )
+                                    : null;
+                                final ui.Image? previousCustomTerrainImage =
+                                    _previousCustomRasterUrl != null
+                                    ? TerrainCache.getByUrl(
+                                        _previousCustomRasterUrl!,
+                                      )
+                                    : null;
+
                                 return WorldMapCanvas(
                                   nodePositions: positions,
                                   nodeStatuses: statuses,
                                   biome: currentBiome,
                                   previousBiome: previousBiome,
+                                  customTerrainImage: customTerrainImage,
+                                  previousCustomTerrainImage:
+                                      previousCustomTerrainImage,
+                                  customTintColor: activeVariant?.tintColor,
+                                  customTintOpacity: activeVariant?.tintOpacity,
                                   transitionProgress:
                                       _biomeTransitionController.value,
                                   scrollOffset: scrollOffset,

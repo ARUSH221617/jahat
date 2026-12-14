@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:jahat/config/theme/jahat_mood.dart';
 import 'package:jahat/models/roadmap/roadmap_node_model.dart';
@@ -11,6 +13,10 @@ class WorldMapCanvas extends StatefulWidget {
   final List<NodeProgressStatus> nodeStatuses;
   final Biome biome;
   final Biome? previousBiome;
+  final ui.Image? customTerrainImage;
+  final ui.Image? previousCustomTerrainImage;
+  final Color? customTintColor;
+  final double? customTintOpacity;
   final double transitionProgress;
   final double scrollOffset;
   final Offset bgOffset;
@@ -24,6 +30,10 @@ class WorldMapCanvas extends StatefulWidget {
     required this.nodeStatuses,
     required this.biome,
     this.previousBiome,
+    this.customTerrainImage,
+    this.previousCustomTerrainImage,
+    this.customTintColor,
+    this.customTintOpacity,
     this.transitionProgress = 1.0,
     this.scrollOffset = 0.0,
     this.bgOffset = Offset.zero,
@@ -65,6 +75,10 @@ class _WorldMapCanvasState extends State<WorldMapCanvas> {
           nodeStatuses: widget.nodeStatuses,
           biome: widget.biome,
           previousBiome: widget.previousBiome,
+          customTerrainImage: widget.customTerrainImage,
+          previousCustomTerrainImage: widget.previousCustomTerrainImage,
+          customTintColor: widget.customTintColor,
+          customTintOpacity: widget.customTintOpacity,
           transitionProgress: widget.transitionProgress,
           scrollOffset: widget.scrollOffset,
           bgOffset: widget.bgOffset,
