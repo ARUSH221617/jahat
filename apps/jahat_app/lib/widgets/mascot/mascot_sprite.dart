@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:jahat/services/mascot/mascot_priority.dart';
 
 /// Renders a sliced pose from the 3x2 mascot sprite sheet (assets/images/mascot_cat.png).

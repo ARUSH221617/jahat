@@ -1,10 +1,11 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_highlight/flutter_highlight.dart';
 import 'package:flutter_highlight/themes/atom-one-dark.dart';
 import 'package:flutter_highlight/themes/atom-one-light.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:jahat/config/theme/app_colors.dart';
+import 'package:jahat/widgets/chat/markdown_style_sheet.dart';
 import 'package:markdown/markdown.dart' as md;
 import 'package:url_launcher/url_launcher.dart';
 
@@ -36,7 +37,7 @@ class ChatMarkdownBody extends StatelessWidget {
             }
           }
         },
-        styleSheet: MarkdownStyleSheet.fromTheme(theme).copyWith(
+        styleSheet: jahatMarkdownStyleSheet(theme).copyWith(
           p: TextStyle(
             fontFamily: 'IRANSans',
             fontSize: 13.5,

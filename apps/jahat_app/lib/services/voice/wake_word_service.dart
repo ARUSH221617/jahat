@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter/material.dart' show WidgetsBinding;
+import 'package:material_ui/material_ui.dart' show WidgetsBinding;
 import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter_wake_word/flutter_wake_word.dart';
 import 'package:go_router/go_router.dart';

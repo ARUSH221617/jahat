@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Renders a sliced biome tile from the 2x2 biome texture sheet (assets/images/biome.png).
 /// Sheet layout (1774 x 887, 2:1 per cell):

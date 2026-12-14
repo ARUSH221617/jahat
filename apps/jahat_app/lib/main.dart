@@ -9,7 +9,7 @@ import 'package:jahat/provider/user_provider.dart';
 import 'package:jahat/provider/theme_provider.dart';
 import 'package:jahat/utils/env.dart';
 import 'package:jahat/utils/xor_cipher.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
@@ -29,7 +29,6 @@ import 'package:jahat/services/world/terrain_cache.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:jahat/config/theme.dart'
     as theme_provider; // Import theme provider
-import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:jahat/services/notification_service.dart';
@@ -329,11 +328,7 @@ class ALC extends HookConsumerWidget {
       darkTheme: theme_provider.darkTheme,
       themeMode: themeMode,
       debugShowCheckedModeBanner: false,
-      localizationsDelegates: const [
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       supportedLocales: const [Locale('fa', 'IR'), Locale('en', 'US')],
       locale: const Locale('fa', 'IR'),
     );

@@ -2,7 +2,7 @@ import 'package:jahat/models/quiz_api_model.dart';
 import 'package:jahat/models/quiz_attempt.dart';
 import 'package:jahat/provider/learn_provider.dart';
 import 'package:jahat/utils/toast.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 class QuizDetailPage extends ConsumerStatefulWidget {

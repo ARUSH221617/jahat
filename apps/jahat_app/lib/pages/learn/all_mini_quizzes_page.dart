@@ -2,7 +2,7 @@ import 'package:jahat/models/quiz_api_model.dart';
 import 'package:jahat/provider/learn_provider.dart';
 import 'package:jahat/pages/learn/quiz_detail_page.dart';
 import 'package:jahat/widgets/states/loading_state.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 /// A page that displays all the available mini-quizzes.

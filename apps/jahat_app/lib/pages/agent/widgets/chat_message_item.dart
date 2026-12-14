@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_highlight/flutter_highlight.dart';
 import 'package:flutter_highlight/themes/atom-one-dark.dart';
 import 'package:flutter_highlight/themes/atom-one-light.dart';
@@ -10,6 +10,7 @@ import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:intl/intl.dart';
 import 'package:jahat/config/theme.dart' as theme_provider;
 import 'package:jahat/pages/agent/chat.dart';
+import 'package:jahat/widgets/chat/markdown_style_sheet.dart';
 import 'package:markdown/markdown.dart' as md;
 import 'package:url_launcher/url_launcher.dart';
 
@@ -92,7 +93,7 @@ class ChatMessageBubble extends StatelessWidget {
       softLineBreak: true,
       extensionSet: md.ExtensionSet.gitHubFlavored,
       onTapLink: (text, href, title) => _openMarkdownLink(href),
-      styleSheet: MarkdownStyleSheet.fromTheme(theme).copyWith(
+      styleSheet: jahatMarkdownStyleSheet(theme).copyWith(
         p: messageTextStyle,
         a: messageTextStyle.copyWith(
           color: linkColor,

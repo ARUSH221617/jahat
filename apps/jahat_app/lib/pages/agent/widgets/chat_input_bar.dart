@@ -1,6 +1,6 @@
 import 'dart:ui';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:jahat/widgets/voice_recorder_widget.dart';
 
 /// Frosted-glass input bar with voice recording, media uploads, and dictation.

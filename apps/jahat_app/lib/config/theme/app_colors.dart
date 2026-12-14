@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Jahat Design System Color Tokens (aligned 1:1 with OKLCH in globals.css)
 class JahatColors {

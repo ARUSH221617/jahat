@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 enum CourseLessonType { meet, video, audio, exam, preview }
 

@@ -3,7 +3,7 @@ import 'package:jahat/pages/exam/exam_page.dart';
 import 'package:jahat/provider/learn_provider.dart';
 import 'package:jahat/widgets/states/loading_state.dart';
 import 'package:jahat/widgets/template.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 /// A page that displays the user's exams.

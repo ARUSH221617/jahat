@@ -8,7 +8,7 @@ import 'package:jahat/provider/learn_provider.dart';
 import 'package:jahat/utils/toast.dart';
 import 'package:jahat/widgets/atoms/jahat_skeleton.dart';
 import 'package:jahat/widgets/cached_network_image_view.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 

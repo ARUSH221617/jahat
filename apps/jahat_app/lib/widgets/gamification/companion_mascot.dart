@@ -3,7 +3,7 @@ export 'package:jahat/widgets/mascot/mascot_dock.dart';
 export 'package:jahat/widgets/mascot/mascot_view.dart';
 export 'package:jahat/widgets/mascot/mascot_bubble.dart';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:jahat/widgets/mascot/mascot_dock.dart';
 
 /// Convenience widget for embedding companion mascot in student views.

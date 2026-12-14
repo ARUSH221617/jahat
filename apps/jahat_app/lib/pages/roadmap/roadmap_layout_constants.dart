@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Shared spacing, zoom, and position calculations for the roadmap canvas and
 /// chapter auto-scroll (`T047`).
