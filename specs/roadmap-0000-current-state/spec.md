@@ -180,3 +180,17 @@ Dart models: `RoadmapDetail`, `RoadmapNode` (7 types, 4 unlock types), `NodeProg
 - G1, G6, G7 addressed: `handleSaveRoadmap` now calls a transactional `saveCourseRoadmap` (2-pass, ID-preserving sync) in `roadmap_builder.service.ts`, with 16 cases in `test/modules/roadmap_save.test.ts`. Not yet exercised against a real database.
 - core-api gained a `test` script (`tsx --test "test/modules/**/*.test.ts"`), so `pnpm test` now runs its suite (32 tests).
 - G26–G27 remain open; tracked in `roadmap-0001` as A1b and A2.
+
+### Completion update (`roadmap-0001-completion`, 2026-12-17)
+
+- **Closed (G1–G28)**:
+  - **G1, G6, G7, G28**: Unified transactional 2-pass `saveCourseRoadmap` (including auto-generate), real-Postgres integration test (`roadmap_save.integration.test.ts`), and strict enum validation.
+  - **G2, G3, G14**: Server-verified `completeRoadmapNodeForUser` with `grantRewards` idempotency, `unlockType` evaluation (`PREVIOUS_COMPLETED`, `MIN_SCORE`, `STARS_COUNT`, `MANUAL_BY_ADMIN`), and admin `POST .../nodes/:nodeId/unlock`.
+  - **G4, G27**: Publish gating on learner `GET` (`404 ROADMAP_NOT_FOUND`), draft-by-default creation, and `EMPTY_ROADMAP` 400 on zero-node publish.
+  - **G5, G15**: Composite PK `(user_id, node_id)` in sqflite `node_progress` and legacy `roadmap_node_progress` table dropped via migration.
+  - **G8, G10**: Deleted divergent `packages/shared-types` roadmap block; regenerated `packages/api-contracts` (`completeNode`, `unlockNode`, `linear` strategy, typed `CanvasConfig`).
+  - **G9, G12, G13, G16, G17, G18, G20, G21, G22**: Real content sheets for READING/TASK/CONSULTATION, offline retry + unsynced badge, `FAILED` state + retry affordance, vertical canvas deleted, shared `RoadmapLayoutConstants`, `canvasConfig` zoom/pan applied, conditional progress refresh, `course_default` moved to seed.
+  - **G11, G19, G23, G25**: Admin BFF proxied to `core-api`, per-node PUT/DELETE removed, title/description + undo stack in builder, `/admin/roadmaps` index page, localized empty state + Semantics labels.
+  - **G24**: `UserRoadmapStatus` and `NodeProgressStatus` Prisma enums + migration.
+  - **G26**: Deleted `roadmaps.service.ts` and `roadmap.test.ts`.
+- **Operational audits still open (require production DB access)**: T010 (`research.md` R3 transaction timing), T016 (`research.md` R7 unpublished-with-progress count), T017 (`research.md` R8 distinct status values).

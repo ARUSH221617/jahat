@@ -59,17 +59,17 @@ describe("AI provider model discovery", () => {
     expect(fetchMock).toHaveBeenNthCalledWith(
       1,
       "http://localhost:20128/v1/models",
-      expect.objectContaining({ cache: "no-store" })
+      expect.objectContaining({ next: { revalidate: 600 } })
     );
     expect(fetchMock).toHaveBeenNthCalledWith(
       2,
       "http://localhost:20128/v1/models/image",
-      expect.objectContaining({ cache: "no-store" })
+      expect.objectContaining({ next: { revalidate: 600 } })
     );
     expect(fetchMock).toHaveBeenNthCalledWith(
       3,
       "http://localhost:20128/v1/models/web",
-      expect.objectContaining({ cache: "no-store" })
+      expect.objectContaining({ next: { revalidate: 600 } })
     );
     expect(models).toEqual(expect.arrayContaining([
       expect.objectContaining({

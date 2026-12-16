@@ -7476,6 +7476,14 @@ export interface components {
                 [key: string]: unknown;
             } | null;
         };
+        CanvasConfig: {
+            panX?: number;
+            panY?: number;
+            zoom?: number;
+            theme?: string;
+        } & {
+            [key: string]: unknown;
+        };
         RoadmapDetail: {
             id: string;
             courseId: string;
@@ -7484,9 +7492,7 @@ export interface components {
             description?: string | null;
             /** @example true */
             isPublished: boolean;
-            canvasConfig?: {
-                [key: string]: unknown;
-            } | null;
+            canvasConfig?: components["schemas"]["CanvasConfig"] | null;
             nodes: components["schemas"]["RoadmapNode"][];
         };
         RoadmapNodeInput: {
@@ -7521,9 +7527,7 @@ export interface components {
         RoadmapBatchUpsertRequest: {
             title?: string;
             description?: string;
-            canvasConfig?: {
-                [key: string]: unknown;
-            };
+            canvasConfig?: components["schemas"]["CanvasConfig"];
             nodes: components["schemas"]["RoadmapNodeInput"][];
         };
         RoadmapAutoGenerateRequest: {

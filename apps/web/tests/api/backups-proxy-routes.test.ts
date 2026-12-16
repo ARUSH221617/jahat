@@ -39,6 +39,13 @@ jest.mock("@/lib/api", () => ({
   coreApiFetch: jest.fn(),
 }));
 
+jest.mock("@/lib/backups-schema", () => ({
+  ...jest.requireActual("@/lib/backups-schema"),
+  getBackupsAndTelemetryDirect: jest
+    .fn()
+    .mockRejectedValue(new Error("Direct DB unavailable")),
+}));
+
 describe("Backups Core API Proxy Routes (/api/admin/backups/*)", () => {
   beforeEach(() => {
     jest.clearAllMocks();

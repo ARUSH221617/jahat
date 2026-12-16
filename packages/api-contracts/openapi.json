@@ -1308,6 +1308,24 @@
           }
         }
       },
+      "CanvasConfig": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "panX": {
+            "type": "number"
+          },
+          "panY": {
+            "type": "number"
+          },
+          "zoom": {
+            "type": "number"
+          },
+          "theme": {
+            "type": "string"
+          }
+        }
+      },
       "RoadmapDetail": {
         "type": "object",
         "required": [
@@ -1337,9 +1355,12 @@
             "example": true
           },
           "canvasConfig": {
-            "type": "object",
-            "nullable": true,
-            "additionalProperties": true
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CanvasConfig"
+              }
+            ],
+            "nullable": true
           },
           "nodes": {
             "type": "array",
@@ -1437,8 +1458,7 @@
             "type": "string"
           },
           "canvasConfig": {
-            "type": "object",
-            "additionalProperties": true
+            "$ref": "#/components/schemas/CanvasConfig"
           },
           "nodes": {
             "type": "array",

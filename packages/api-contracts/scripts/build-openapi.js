@@ -661,6 +661,16 @@ export const openApiSpec = {
           config: { type: 'object', nullable: true, additionalProperties: true },
         },
       },
+      CanvasConfig: {
+        type: 'object',
+        additionalProperties: true,
+        properties: {
+          panX: { type: 'number' },
+          panY: { type: 'number' },
+          zoom: { type: 'number' },
+          theme: { type: 'string' },
+        },
+      },
       RoadmapDetail: {
         type: 'object',
         required: ['id', 'courseId', 'title', 'isPublished', 'nodes'],
@@ -670,7 +680,10 @@ export const openApiSpec = {
           title: { type: 'string', example: 'مسیر یادگیری جامع فرانت‌اند' },
           description: { type: 'string', nullable: true },
           isPublished: { type: 'boolean', example: true },
-          canvasConfig: { type: 'object', nullable: true, additionalProperties: true },
+          canvasConfig: {
+            allOf: [{ $ref: '#/components/schemas/CanvasConfig' }],
+            nullable: true,
+          },
           nodes: {
             type: 'array',
             items: { $ref: '#/components/schemas/RoadmapNode' },
@@ -706,9 +719,7 @@ export const openApiSpec = {
         properties: {
           title: { type: 'string' },
           description: { type: 'string' },
-          // `additionalProperties: true` is what makes openapi-typescript emit a
-          // usable object type; a bare `{ type: 'object' }` becomes Record<string, never>.
-          canvasConfig: { type: 'object', additionalProperties: true },
+          canvasConfig: { $ref: '#/components/schemas/CanvasConfig' },
           nodes: {
             type: 'array',
             items: { $ref: '#/components/schemas/RoadmapNodeInput' },

@@ -40,7 +40,7 @@ description: "Task list for feature roadmap-0001-completion"
 
 - [X] T001 Create the feature branch `roadmap-0001-completion` from `main` (uncommitted changes carry over): `git switch -c roadmap-0001-completion`
 - [X] T002 Run `pnpm --filter @jahat/core-api test` and `pnpm --filter @jahat/core-api exec tsc --noEmit`; both must be green before anything else is changed
-- [ ] T003 Commit the A1 implementation and the `test` script (`fix(core-api): preserve roadmap node ids and learner progress on batch save`)
+- [X] T003 Commit the A1 implementation and the `test` script (`fix(core-api): preserve roadmap node ids and learner progress on batch save`) — committed in `b28c1fd4` / PR #29
 
 **Checkpoint**: Working tree is clean; core-api tests run from `pnpm test`.
 
@@ -123,7 +123,7 @@ description: "Task list for feature roadmap-0001-completion"
 - [X] T036 [A5] Add `POST /:courseId/roadmap/nodes/:nodeId/unlock` in `server/core-api/src/modules/courses/courses.routes.ts` (ADMIN/SUPER_WRITER + `courses.access`; body `{ userId }`; 400 `NODE_NOT_MANUALLY_UNLOCKABLE` when the node's `unlockType` is not `MANUAL_BY_ADMIN`); add it to `docs/openapi.json` and regenerate (`pnpm --filter @jahat/api-contracts build:contracts`)
 - [X] T037 [D1] In `apps/jahat_app/lib/services/database/migrations.dart` and `apps/jahat_app/lib/services/database/roadmap_dao.dart`: migrate `node_progress` to primary key `(user_id, node_id)`, key `markNodeProgressSynced` by both columns, and drop the legacy `roadmap_node_progress` table. Satisfies T031
 - [X] T038 [D4] In `apps/jahat_app/lib/provider/roadmap_provider.dart` increment `attempts` when an exam/lesson attempt starts and keep local state `FAILED` when an attempt ends below the threshold; in `apps/jahat_app/lib/pages/roadmap/widgets/roadmap_node_button.dart` render the FAILED state with a retry affordance. Satisfies T032
-- [ ] T039 [B3] Only if T047 (honour `canvasConfig`) needs it: declare a typed `CanvasConfig` (`panX`, `panY`, `zoom`, `theme`) in `docs/openapi.json` and regenerate
+- [X] T039 [B3] Only if T047 (honour `canvasConfig`) needs it: declare a typed `CanvasConfig` (`panX`, `panY`, `zoom`, `theme`) in `docs/openapi.json` and regenerate
 
 **Checkpoint**: Acceptance scenarios 3, 4, 5.
 
@@ -165,8 +165,8 @@ description: "Task list for feature roadmap-0001-completion"
 - [X] T053 [C5] Add one Playwright journey in `apps/web/tests/e2e/roadmap.spec.ts`: build → save → publish → learner-visible
 - [X] T054 [D6] Delete `apps/jahat_app/lib/widgets/roadmap/vertical_roadmap_canvas.dart` and `apps/jahat_app/lib/widgets/roadmap/biome_strip.dart` (and `biome_tile.dart` if nothing else uses it); remove the tests that cover them from `apps/jahat_app/test/roadmap_phase1_test.dart` without touching its other cases
 - [X] T055 [WS-E] Localize the roadmap empty-state copy in `apps/jahat_app/lib/pages/roadmap/roadmap_page.dart`; verify Semantics labels for every node state (LOCKED, AVAILABLE, IN_PROGRESS, COMPLETED, FAILED)
-- [ ] T056 Run `pnpm test` (all packages) and `flutter test` in `apps/jahat_app`; all green
-- [ ] T057 Mark the closed gaps in `specs/roadmap-0000-current-state/spec.md` and update `docs/openapi.json` readers (`docs/architecture.md`) if endpoints changed
+- [X] T056 Run `pnpm test` (all packages) and `flutter test` in `apps/jahat_app`; all green
+- [X] T057 Mark the closed gaps in `specs/roadmap-0000-current-state/spec.md` and update `docs/openapi.json` readers (`docs/architecture.md`) if endpoints changed
 
 **Checkpoint**: Acceptance scenarios 1–8 hold.
 

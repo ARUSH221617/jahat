@@ -136,13 +136,17 @@ class _Duo3DActionButtonState extends State<Duo3DActionButton> {
                     Icon(widget.icon, color: widget.textColor, size: 20),
                     const SizedBox(width: 8),
                   ],
-                  Text(
-                    widget.label,
-                    style: TextStyle(
-                      fontFamily: 'IRANYekan',
-                      fontSize: widget.fontSize,
-                      fontWeight: FontWeight.w800,
-                      color: widget.textColor,
+                  Flexible(
+                    child: Text(
+                      widget.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: 'IRANYekan',
+                        fontSize: widget.fontSize,
+                        fontWeight: FontWeight.w800,
+                        color: widget.textColor,
+                      ),
                     ),
                   ),
                 ],
