@@ -32,6 +32,11 @@ import {
   BIOME_STYLE_PRESETS,
   type BiomeValidationReport,
 } from "./types";
+import {
+  BiomeModelSelector,
+  GLOBAL_MODEL_VALUE,
+} from "./BiomeModelSelector";
+import type { ModelOption } from "@/lib/ai/model-discovery";
 
 interface TimelineEntry {
   id: string;
@@ -50,6 +55,7 @@ interface SvgCandidate {
   score: number | null;
   report: BiomeValidationReport | null;
   summary?: string;
+  modelUsed?: string;
   createdAt: string;
 }
 
@@ -72,6 +78,11 @@ interface BiomeSvgAgentTabProps {
   tintColor: string;
   tintOpacity: number;
   isDarkPreview: boolean;
+  models?: ModelOption[];
+  defaultModelName?: string | null;
+  modelsLoading?: boolean;
+  modelsError?: string | null;
+  onRetryModels?: () => void;
   onSvgChange: (payload: {
     lightSvg: string;
     darkSvg: string;
@@ -100,6 +111,11 @@ export function BiomeSvgAgentTab({
   tintColor,
   tintOpacity,
   isDarkPreview,
+  models = [],
+  defaultModelName = null,
+  modelsLoading = false,
+  modelsError = null,
+  onRetryModels,
   onSvgChange,
   onArtifactSaved,
   onPresetTintSelect,
@@ -107,6 +123,7 @@ export function BiomeSvgAgentTab({
 }: BiomeSvgAgentTabProps) {
   const [prompt, setPrompt] = useState("");
   const [stylePreset, setStylePreset] = useState("valley");
+  const [selectedModel, setSelectedModel] = useState<string>(GLOBAL_MODEL_VALUE);
   const [editInstruction, setEditInstruction] = useState("");
 
   const [lightSvg, setLightSvg] = useState("");
@@ -186,11 +203,22 @@ export function BiomeSvgAgentTab({
     const controller = new AbortController();
     abortRef.current = controller;
 
+    const explicitModel =
+      selectedModel !== GLOBAL_MODEL_VALUE ? selectedModel : undefined;
+    const activeModelUsed = explicitModel || defaultModelName || undefined;
+
     setError(null);
     setLastAction(action);
     setSavedUrls(null);
     setTimeline([]);
     setIsRunning(true);
+    pushTimeline({
+      type: "status",
+      label: explicitModel
+        ? "شروع اجرا با مدل انتخابی"
+        : "شروع اجرا با مدل پیش‌فرض سیستم",
+      detail: activeModelUsed || "System Default",
+    });
     onLoadingChange?.(
       true,
       action === "edit"
@@ -207,6 +235,7 @@ export function BiomeSvgAgentTab({
       stylePreset,
       tintColor,
       tintOpacity,
+      ...(explicitModel ? { model: explicitModel } : {}),
       ...(action === "edit" ? { svg: lightSvg, darkSvg: darkSvg || lightSvg } : {}),
     };
 
@@ -322,6 +351,7 @@ export function BiomeSvgAgentTab({
                 score: nextScore,
                 report: nextReport,
                 summary: nextSummary,
+                modelUsed: activeModelUsed,
                 createdAt: new Date().toISOString(),
               },
               ...prev,
@@ -574,6 +604,19 @@ export function BiomeSvgAgentTab({
   return (
     <div className="space-y-4">
       {/* Preset & Prompt */}
+      {/* Per-Run AI Model Selector */}
+      <BiomeModelSelector
+        models={models}
+        value={selectedModel}
+        onChange={setSelectedModel}
+        defaultModelName={defaultModelName}
+        loading={modelsLoading}
+        error={modelsError}
+        onRetry={onRetryModels ?? (() => {})}
+        disabled={isRunning}
+        label="مدل هوش مصنوعی ایجنت SVG (فقط برای همین اجرا)"
+      />
+
       <div className="space-y-2">
         <Label className="text-xs font-semibold">سبک و حال‌وهوای بایوم</Label>
         <div className="flex flex-wrap gap-1.5">
@@ -603,6 +646,19 @@ export function BiomeSvgAgentTab({
           ))}
         </div>
       </div>
+
+      {/* Per-Run AI Model Selector */}
+      <BiomeModelSelector
+        models={models}
+        value={selectedModel}
+        onChange={setSelectedModel}
+        defaultModelName={defaultModelName}
+        loading={modelsLoading}
+        error={modelsError}
+        onRetry={onRetryModels ?? (() => {})}
+        disabled={isRunning}
+        label="مدل هوش مصنوعی ایجنت SVG (فقط برای همین اجرا)"
+      />
 
       <div className="space-y-2">
         <div className="flex items-center justify-between">
@@ -1038,6 +1094,14 @@ export function BiomeSvgAgentTab({
                   <bdi dir="ltr" className="font-mono text-[10px]">
                     ({cand.score})
                   </bdi>
+                )}
+                {cand.modelUsed && (
+                  <Badge
+                    variant="secondary"
+                    className="text-[9px] h-4 px-1 font-mono max-w-[120px] truncate"
+                  >
+                    <bdi dir="ltr">{cand.modelUsed}</bdi>
+                  </Badge>
                 )}
               </button>
             ))}

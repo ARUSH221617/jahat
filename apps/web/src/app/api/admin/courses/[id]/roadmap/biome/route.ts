@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
+import { db } from "@/lib/db";
 import { hasPermission } from "@/lib/permissions";
 
 export const dynamic = "force-dynamic";
@@ -74,9 +75,28 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
         },
       };
     } else if (SSE_ACTIONS.has(biomeAction)) {
+      const explicitModel =
+        typeof payload.model === "string" && payload.model.trim().length > 0
+          ? payload.model.trim()
+          : undefined;
+
+      let resolvedModel = explicitModel;
+      if (!resolvedModel) {
+        const svgConfig = await db.modelRoutingConfig.findUnique({
+          where: { taskName: "svg_gen" },
+          select: { primaryModelName: true },
+        });
+        const configuredPrimary = svgConfig?.primaryModelName?.trim();
+        if (configuredPrimary) {
+          resolvedModel = configuredPrimary;
+        }
+      }
+
+      const { model: _rawModel, ...restPayload } = payload;
       upstreamBody = {
-        ...payload,
+        ...restPayload,
         courseId,
+        ...(resolvedModel ? { model: resolvedModel } : {}),
       };
     } else {
       upstreamBody = {

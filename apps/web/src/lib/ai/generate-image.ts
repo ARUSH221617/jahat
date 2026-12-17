@@ -12,6 +12,7 @@ export const generateImageSchema = z.object({
   outputFormat: z.string().optional().default("png"),
   referenceImage: z.string().optional(),
   editInstruction: z.string().optional(),
+  model: z.string().optional(),
 });
 
 export interface GenerateImageOptions {
@@ -24,6 +25,7 @@ export interface GenerateImageOptions {
   outputFormat?: string;
   referenceImage?: string;
   editInstruction?: string;
+  model?: string;
 }
 
 async function extractAndPersistImageUrl(data: any): Promise<string | null> {
@@ -236,10 +238,14 @@ export async function generateImage(optionsOrPrompt: string | GenerateImageOptio
       : `Apply the following edit while preserving overall composition and style: ${editInstruction}. Scene context: ${enhancedPrompt}`;
   }
 
-  // 2. Get model routing config for image_gen
-  const routingConfig = await db.modelRoutingConfig.findUnique({
-    where: { taskName: "image_gen" },
-  });
+  const requestedModel = opts.model?.trim();
+
+  // 2. Get model routing config for image_gen (only needed when no per-run model is specified)
+  const routingConfig = requestedModel
+    ? null
+    : await db.modelRoutingConfig.findUnique({
+        where: { taskName: "image_gen" },
+      });
 
   const configuredPrimary = routingConfig?.primaryModelName?.trim();
   const configuredFallbacks = (routingConfig?.fallbackModels || []).filter(
@@ -265,16 +271,15 @@ export async function generateImage(optionsOrPrompt: string | GenerateImageOptio
     if (!baseUrl) continue;
     const apiKey = provider.apiKey ? provider.apiKey.trim() : "";
 
-    // Dynamically discover image models from provider if available
-    const liveDiscoveredModels = await discoverProviderImageModels(baseUrl, apiKey, provider.name);
-
-    const modelCandidates = Array.from(
-      new Set([
-        ...(configuredPrimary ? [configuredPrimary] : []),
-        ...liveDiscoveredModels,
-        ...configuredFallbacks,
-      ])
-    );
+    const modelCandidates = requestedModel
+      ? [requestedModel]
+      : Array.from(
+          new Set([
+            ...(configuredPrimary ? [configuredPrimary] : []),
+            ...(await discoverProviderImageModels(baseUrl, apiKey, provider.name)),
+            ...configuredFallbacks,
+          ])
+        );
 
     if (modelCandidates.length === 0) {
       continue;
@@ -425,7 +430,9 @@ export async function generateImage(optionsOrPrompt: string | GenerateImageOptio
 
   const errorMessage =
     lastError?.message ||
-    "Image generation returned empty response. Check image model configuration in /admin/settings/models.";
+    (requestedModel
+      ? `Image generation returned empty response for model "${requestedModel}".`
+      : "Image generation returned empty response. Check image model configuration in /admin/settings/models.");
 
   console.error("[generateImage] All image models failed:", errorMessage);
   throw new Error(errorMessage);

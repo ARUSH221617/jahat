@@ -382,6 +382,11 @@ function isRouteAllowed(
     );
   }
 
+  // Biome Studio scoped model discovery
+  if (pathname.startsWith("/api/admin/ai/biome-models")) {
+    return hasPerm("courses.access");
+  }
+
   // Presets, AI Hub, Planner & Memory Routes
   if (
     pathname.startsWith("/api/admin/presets") ||

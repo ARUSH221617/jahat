@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useCallback } from "react";
 import {
   Dialog,
   DialogContent,
@@ -34,6 +34,8 @@ import { toast } from "sonner";
 import { BiomePreviewCanvas } from "./BiomePreviewCanvas";
 import { BiomeImageTab } from "./BiomeImageTab";
 import { BiomeSvgAgentTab, type SavedSvgArtifact } from "./BiomeSvgAgentTab";
+import type { ModelOption } from "@/lib/ai/model-discovery";
+import type { BiomeStudioModelsDefaults } from "@/lib/ai/biome-models";
 import {
   clampTintOpacity,
   type BiomeAssetVariant,
@@ -104,6 +106,65 @@ export function BiomeStudioModal({
   // Shared loading state reflected on BiomePreviewCanvas
   const [previewLoading, setPreviewLoading] = useState(false);
   const [previewLoadingLabel, setPreviewLoadingLabel] = useState<string>("");
+
+  // Scoped AI model discovery state (read-only)
+  const [imageModels, setImageModels] = useState<ModelOption[]>([]);
+  const [svgModels, setSvgModels] = useState<ModelOption[]>([]);
+  const [modelDefaults, setModelDefaults] = useState<BiomeStudioModelsDefaults>({
+    imageGen: null,
+    svgGen: null,
+  });
+  const [modelsLoading, setModelsLoading] = useState(false);
+  const [modelsError, setModelsError] = useState<string | null>(null);
+  const [modelsReloadKey, setModelsReloadKey] = useState(0);
+
+  const handleRetryModels = useCallback(() => {
+    setModelsReloadKey((k) => k + 1);
+  }, []);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const controller = new AbortController();
+    let active = true;
+
+    async function loadBiomeModels() {
+      setModelsLoading(true);
+      setModelsError(null);
+      try {
+        const res = await fetch("/api/admin/ai/biome-models", {
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.error || "خطا در دریافت لیست مدل‌های هوش مصنوعی");
+        }
+        if (!active) return;
+        setImageModels(Array.isArray(data.imageModels) ? data.imageModels : []);
+        setSvgModels(Array.isArray(data.svgModels) ? data.svgModels : []);
+        setModelDefaults({
+          imageGen: data.defaults?.imageGen ?? null,
+          svgGen: data.defaults?.svgGen ?? null,
+        });
+      } catch (err: unknown) {
+        if (!active) return;
+        if (err instanceof Error && err.name === "AbortError") return;
+        setModelsError(
+          err instanceof Error ? err.message : "خطا در ارتباط با سرویس مدل‌ها"
+        );
+      } finally {
+        if (active) {
+          setModelsLoading(false);
+        }
+      }
+    }
+
+    loadBiomeModels();
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [isOpen, modelsReloadKey]);
 
   const currentChapterTitle = useMemo(() => {
     if (scope !== "chapter" || !selectedChapterId) return undefined;
@@ -408,6 +469,11 @@ export function BiomeStudioModal({
                 <BiomeImageTab
                   currentImageUrl={lightImageUrl}
                   initialPrompt={lastPrompt}
+                  models={imageModels}
+                  defaultModelName={modelDefaults.imageGen}
+                  modelsLoading={modelsLoading}
+                  modelsError={modelsError}
+                  onRetryModels={handleRetryModels}
                   onSelectImage={handleImageSelected}
                   onPresetTintSelect={setTintColor}
                   onLoadingChange={handleLoadingChange}
@@ -423,6 +489,11 @@ export function BiomeStudioModal({
                   tintColor={tintColor}
                   tintOpacity={tintOpacity}
                   isDarkPreview={isDarkPreview}
+                  models={svgModels}
+                  defaultModelName={modelDefaults.svgGen}
+                  modelsLoading={modelsLoading}
+                  modelsError={modelsError}
+                  onRetryModels={handleRetryModels}
                   onSvgChange={handleSvgChange}
                   onArtifactSaved={handleSvgArtifactSaved}
                   onPresetTintSelect={setTintColor}

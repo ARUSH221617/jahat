@@ -26,6 +26,11 @@ import {
   COMPOSITION_GUARDRAILS,
   type BiomeStylePreset,
 } from "./types";
+import {
+  BiomeModelSelector,
+  GLOBAL_MODEL_VALUE,
+} from "./BiomeModelSelector";
+import type { ModelOption } from "@/lib/ai/model-discovery";
 
 export interface ImageCandidate {
   id: string;
@@ -33,12 +38,18 @@ export interface ImageCandidate {
   prompt: string;
   editInstruction?: string;
   presetKey?: string;
+  modelUsed?: string;
   createdAt: string;
 }
 
 interface BiomeImageTabProps {
   currentImageUrl?: string | null;
   initialPrompt?: string;
+  models?: ModelOption[];
+  defaultModelName?: string | null;
+  modelsLoading?: boolean;
+  modelsError?: string | null;
+  onRetryModels?: () => void;
   onSelectImage: (url: string, meta: { prompt: string; presetKey?: string }) => void;
   onPresetTintSelect?: (tintColor: string) => void;
   onLoadingChange?: (loading: boolean, label?: string) => void;
@@ -47,12 +58,18 @@ interface BiomeImageTabProps {
 export function BiomeImageTab({
   currentImageUrl,
   initialPrompt = "",
+  models = [],
+  defaultModelName = null,
+  modelsLoading = false,
+  modelsError = null,
+  onRetryModels,
   onSelectImage,
   onPresetTintSelect,
   onLoadingChange,
 }: BiomeImageTabProps) {
   const [prompt, setPrompt] = useState(initialPrompt);
   const [selectedPreset, setSelectedPreset] = useState<string>("valley");
+  const [selectedModel, setSelectedModel] = useState<string>(GLOBAL_MODEL_VALUE);
   const [editInstruction, setEditInstruction] = useState("");
   const [showGuardrails, setShowGuardrails] = useState(false);
 
@@ -117,6 +134,8 @@ export function BiomeImageTab({
 
     try {
       const fullPrompt = buildFullPrompt(trimmed);
+      const effectiveModel =
+        selectedModel !== GLOBAL_MODEL_VALUE ? selectedModel : undefined;
       const res = await fetch("/api/admin/generate-image", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -124,6 +143,7 @@ export function BiomeImageTab({
           prompt: fullPrompt,
           size: "16:9",
           outputFormat: "webp",
+          ...(effectiveModel ? { model: effectiveModel } : {}),
         }),
       });
 
@@ -137,6 +157,7 @@ export function BiomeImageTab({
         url: data.url,
         prompt: trimmed,
         presetKey: selectedPreset,
+        modelUsed: effectiveModel || defaultModelName || undefined,
         createdAt: new Date().toISOString(),
       };
 
@@ -174,6 +195,8 @@ export function BiomeImageTab({
 
     try {
       const basePrompt = prompt.trim() || "roadmap biome background";
+      const effectiveModel =
+        selectedModel !== GLOBAL_MODEL_VALUE ? selectedModel : undefined;
       const res = await fetch("/api/admin/generate-image", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -183,6 +206,7 @@ export function BiomeImageTab({
           outputFormat: "webp",
           referenceImage: activeUrl,
           editInstruction: `${instruction}. Preserve seamless horizontal edges and keep the 33%-52% middle band calm and uncluttered.`,
+          ...(effectiveModel ? { model: effectiveModel } : {}),
         }),
       });
 
@@ -197,6 +221,7 @@ export function BiomeImageTab({
         prompt: basePrompt,
         editInstruction: instruction,
         presetKey: selectedPreset,
+        modelUsed: effectiveModel || defaultModelName || undefined,
         createdAt: new Date().toISOString(),
       };
 
@@ -258,6 +283,19 @@ export function BiomeImageTab({
           })}
         </div>
       </div>
+
+      {/* Per-Run AI Model Selector */}
+      <BiomeModelSelector
+        models={models}
+        value={selectedModel}
+        onChange={setSelectedModel}
+        defaultModelName={defaultModelName}
+        loading={modelsLoading}
+        error={modelsError}
+        onRetry={onRetryModels ?? (() => {})}
+        disabled={isBusy}
+        label="مدل تولید تصویر (فقط برای همین اجرا)"
+      />
 
       {/* Prompt Textarea */}
       <div className="space-y-2">
@@ -442,6 +480,14 @@ export function BiomeImageTab({
                     {isActive && (
                       <span className="absolute top-1 right-1 bg-primary text-primary-foreground rounded-full p-0.5 shadow">
                         <Check className="w-2.5 h-2.5" />
+                      </span>
+                    )}
+                    {cand.modelUsed && (
+                      <span
+                        className="absolute top-1 left-1 bg-black/65 text-white text-[8px] px-1 py-0.5 rounded font-mono max-w-[75%] truncate"
+                        title={cand.modelUsed}
+                      >
+                        <bdi dir="ltr">{cand.modelUsed}</bdi>
                       </span>
                     )}
                     {cand.editInstruction && (

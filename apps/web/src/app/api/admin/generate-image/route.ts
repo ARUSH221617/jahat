@@ -13,7 +13,7 @@ export async function POST(req: Request) {
     return Response.json({ error: "Invalid JSON body" }, { status: 400 });
   }
 
-  const { prompt, size, quality, outputFormat, referenceImage, editInstruction } = body;
+  const { prompt, size, quality, outputFormat, referenceImage, editInstruction, model } = body;
   if (!prompt || typeof prompt !== "string") {
     return Response.json({ error: "prompt is required" }, { status: 400 });
   }
@@ -34,6 +34,8 @@ export async function POST(req: Request) {
     typeof editInstruction === "string" && editInstruction.trim().length > 0
       ? editInstruction.trim()
       : undefined;
+  const effectiveModel =
+    typeof model === "string" && model.trim().length > 0 ? model.trim() : undefined;
 
   try {
     const imageUrl = await generateImage({
@@ -43,6 +45,7 @@ export async function POST(req: Request) {
       ...(effectiveOutputFormat ? { outputFormat: effectiveOutputFormat } : {}),
       ...(effectiveReferenceImage ? { referenceImage: effectiveReferenceImage } : {}),
       ...(effectiveEditInstruction ? { editInstruction: effectiveEditInstruction } : {}),
+      ...(effectiveModel ? { model: effectiveModel } : {}),
     });
     return Response.json({ success: true, url: imageUrl });
   } catch (error: any) {
