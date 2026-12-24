@@ -303,7 +303,7 @@ export async function runBiomeArchitectAgent(
           : `Refining SVGs based on test diagnostics (iteration ${iteration}/${maxIterations})...`,
     });
 
-    let parsed: ParsedAgentOutput;
+    let rawText: string;
     try {
       const { result } = await modelProviderManager.executeWithFallback(async (model) => {
         return generateText({
@@ -314,16 +314,29 @@ export async function runBiomeArchitectAgent(
           maxOutputTokens: 16384,
         });
       }, options.model);
+      rawText = result.text;
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      lastError = msg;
+      emit('status', {
+        stage: 'provider_error',
+        iteration,
+        message: `AI provider error on iteration ${iteration}: ${msg}`,
+      });
+      break;
+    }
 
-      parsed = parseAgentSvgJson(result.text);
-      conversation.push({ role: 'assistant', content: result.text });
+    let parsed: ParsedAgentOutput;
+    try {
+      parsed = parseAgentSvgJson(rawText);
+      conversation.push({ role: 'assistant', content: rawText });
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
       lastError = msg;
       emit('status', {
         stage: 'retry',
         iteration,
-        message: `Generation/parse issue on iteration ${iteration}: ${msg}`,
+        message: `Parse issue on iteration ${iteration}: ${msg}`,
       });
       conversation.push({
         role: 'user',

@@ -13,6 +13,7 @@ import {
   testSeamlessEdgesTool,
 } from '../tools.js';
 import { parseAgentSvgJson } from '../runner.js';
+import { ModelProviderManager } from '../../../providers/index.js';
 
 const VALID_CALM_SEAMLESS_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1659 948" width="1659" height="948">
   <defs>
@@ -189,4 +190,50 @@ test('parseAgentSvgJson extracts fenced JSON payload', () => {
   assert.equal(parsed.summary, 'Calm coastal dawn');
   assert.ok(parsed.lightSvg.includes('viewBox="0 0 1659 948"'));
   assert.ok(parsed.darkSvg.includes('viewBox="0 0 1659 948"'));
+});
+
+test('ModelProviderManager remembers error when circuit breakers open instead of Last error: null', async () => {
+  const manager = new ModelProviderManager();
+  for (let i = 0; i < 3; i++) {
+    await assert.rejects(
+      () =>
+        manager.executeWithFallback(async () => {
+          throw new Error('Upstream 404 NOT_FOUND');
+        }),
+      /Upstream 404 NOT_FOUND/
+    );
+  }
+
+  // Next call should see OPEN circuit breakers and still include the remembered cause
+  await assert.rejects(
+    () =>
+      manager.executeWithFallback(async () => {
+        return 'unreachable';
+      }),
+    (err: Error) => {
+      assert.ok(!err.message.includes('Last error: null'));
+      assert.ok(err.message.includes('OPEN circuit breakers'));
+      assert.ok(err.message.includes('Upstream 404 NOT_FOUND'));
+      return true;
+    }
+  );
+});
+
+test('ModelProviderManager only applies requestedModel to priority 1 provider', async () => {
+  const manager = new ModelProviderManager();
+  const seenModels: Array<{ id: string; modelId: string }> = [];
+
+  await assert.rejects(
+    () =>
+      manager.executeWithFallback(async (model, provider) => {
+        seenModels.push({ id: provider.id, modelId: (model as any).modelId });
+        throw new Error('force fallback');
+      }, 'custom/requested-model'),
+    /force fallback/
+  );
+
+  const primary = seenModels.find((s) => s.id === 'openai-primary');
+  const ollama = seenModels.find((s) => s.id === 'ollama-fallback');
+  assert.equal(primary?.modelId, 'custom/requested-model');
+  assert.notEqual(ollama?.modelId, 'custom/requested-model');
 });

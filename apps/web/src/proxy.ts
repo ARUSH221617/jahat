@@ -366,10 +366,12 @@ function isRouteAllowed(
   }
 
   // AI Fill & Generate Image & Generate SVG
+  // Biome Studio scoped model discovery
   if (
     pathname.startsWith("/api/admin/ai-fill") ||
     pathname.startsWith("/api/admin/generate-image") ||
-    pathname.startsWith("/api/admin/generate-svg")
+    pathname.startsWith("/api/admin/generate-svg") ||
+    pathname.startsWith("/api/admin/ai/biome-models")
   ) {
     return (
       hasPerm("blog.create") ||
@@ -380,11 +382,6 @@ function isRouteAllowed(
       hasPerm("products.access") ||
       hasPerm("testimonials.access")
     );
-  }
-
-  // Biome Studio scoped model discovery
-  if (pathname.startsWith("/api/admin/ai/biome-models")) {
-    return hasPerm("courses.access");
   }
 
   // Presets, AI Hub, Planner & Memory Routes

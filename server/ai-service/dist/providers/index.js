@@ -3,6 +3,7 @@ import { createOpenAI } from '@ai-sdk/openai';
 export class ModelProviderManager {
     providers = [];
     circuitBreakers = new Map();
+    lastProviderErrors = new Map();
     constructor() {
         this.initDefaultProviders();
     }
@@ -68,7 +69,7 @@ export class ModelProviderManager {
             apiKey: provider.apiKey || 'ollama',
             baseURL: provider.baseURL,
         });
-        const modelName = requestedModel || provider.model;
+        const modelName = requestedModel && provider.priority === 1 ? requestedModel : provider.model;
         return client.chat(modelName);
     }
     /**
@@ -79,10 +80,12 @@ export class ModelProviderManager {
             .filter((p) => p.enabled)
             .sort((a, b) => a.priority - b.priority);
         let lastError = null;
+        const skippedOpen = [];
         for (const provider of sortedProviders) {
             const breaker = this.circuitBreakers.get(provider.id);
             if (breaker && breaker.state === CircuitState.Open) {
                 console.warn(`[Router] Skipping ${provider.name} because circuit breaker is OPEN.`);
+                skippedOpen.push(provider.id);
                 continue;
             }
             try {
@@ -95,14 +98,26 @@ export class ModelProviderManager {
                 const result = await policy.execute(async () => {
                     return await operation(model, provider);
                 });
+                this.lastProviderErrors.delete(provider.id);
                 return { result, provider };
             }
             catch (err) {
                 lastError = err;
-                console.error(`[Router] Provider ${provider.name} (${provider.id}) failed:`, err?.message || err);
+                const errMsg = err instanceof Error ? err.message : String(err);
+                this.lastProviderErrors.set(provider.id, errMsg);
+                console.error(`[Router] Provider ${provider.name} (${provider.id}) failed:`, errMsg);
             }
         }
-        throw new Error(`All AI providers failed in fallback chain. Last error: ${lastError?.message || lastError}`);
+        const lastErrText = lastError instanceof Error
+            ? lastError.message
+            : lastError
+                ? String(lastError)
+                : skippedOpen.length > 0
+                    ? `All enabled providers have OPEN circuit breakers (${skippedOpen
+                        .map((id) => `${id}: ${this.lastProviderErrors.get(id) || 'open'}`)
+                        .join('; ')})`
+                    : 'No enabled AI providers available';
+        throw new Error(`All AI providers failed in fallback chain. Last error: ${lastErrText}`);
     }
     getCircuitStatuses() {
         return this.providers.map((p) => {
