@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:dio/dio.dart';
+import 'package:jahat/services/dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
@@ -105,7 +106,7 @@ class AvatarService {
       final String filePath = '$avatarDirPath/$fileName';
 
       // Download the avatar image with Authorization: Bearer <token> header
-      final Dio dio = Dio();
+      final Dio dio = createAppDio();
       final String? token = await AuthService.getToken();
       AppLogger.log.i(
         'Downloading avatar for user $userId from $avatarUrl with token: $token',

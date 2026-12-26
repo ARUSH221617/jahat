@@ -67,6 +67,14 @@ class DeveloperSettingsPage extends ConsumerWidget {
                             ),
                             divider,
                             SettingsRow(
+                              icon: Icons.network_check_rounded,
+                              iconColor: JahatColors.primary,
+                              title: 'پایش درخواست‌های شبکه',
+                              isDark: isDark,
+                              onTap: () => context.push(developerNetworkPath),
+                            ),
+                            divider,
+                            SettingsRow(
                               icon: Icons.sync_rounded,
                               iconColor: const Color(0xFF0D9488),
                               title: 'وضعیت شبکه و همگام‌سازی',

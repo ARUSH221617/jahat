@@ -1,3 +1,4 @@
+import 'package:jahat/services/dio/network_monitor.dart';
 import 'package:jahat/services/logger/logger.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -40,7 +41,14 @@ class AuthStateNotifier extends ChangeNotifier {
   void setLocalDeveloperBadge(bool enabled) {
     if (!_isLoggedIn || enabled == _hasLocalDeveloperBadge) return;
     _hasLocalDeveloperBadge = enabled;
+    NetworkMonitor.instance.setEnabled(enabled);
     notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    if (_hasLocalDeveloperBadge) NetworkMonitor.instance.setEnabled(false);
+    super.dispose();
   }
 
   /// Whether the authentication state has been initialized.
@@ -126,6 +134,7 @@ class AuthStateNotifier extends ChangeNotifier {
       _isLoggedIn = status;
       if (!status) {
         _hasLocalDeveloperBadge = false;
+        NetworkMonitor.instance.setEnabled(false);
         AppLogger.diagnostics.clear();
       }
       notifyListeners();

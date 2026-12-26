@@ -1,3 +1,6 @@
+import 'package:dio/dio.dart';
+import 'package:jahat/services/dio/dio.dart';
+import 'package:jahat/services/dio/network_monitor.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -74,6 +77,35 @@ void main() {
     expect(find.text('وضعیت شبکه و همگام‌سازی'), findsOneWidget);
     expect(find.text('گزارش‌های خرابی'), findsOneWidget);
 
+    final client = createAppDio();
+    client.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (request, handler) {
+          handler.resolve(
+            Response(
+              requestOptions: request,
+              statusCode: 200,
+              data: {'count': 3},
+            ),
+            true,
+          );
+        },
+      ),
+    );
+    await tester.runAsync(() => client.get('https://example.test/courses'));
+    client.close();
+    await tester.tap(find.text('پایش درخواست‌های شبکه'));
+    await tester.pumpAndSettle();
+    expect(router.state.matchedLocation, developerNetworkPath);
+    await tester.tap(find.text('GET'));
+    await tester.pumpAndSettle();
+    expect(find.text('Response'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'missing');
+    await tester.pumpAndSettle();
+    expect(find.text('GET'), findsNothing);
+    router.pop();
+    await tester.pumpAndSettle();
+
     await tester.tap(find.text('گزارش‌های برنامه'));
     await tester.pumpAndSettle();
     expect(router.state.matchedLocation, developerLogsPath);
@@ -85,6 +117,8 @@ void main() {
     await tester.tap(find.text('غیرفعال کردن حالت توسعه‌دهنده'));
     await tester.pumpAndSettle();
     expect(auth.hasLocalDeveloperBadge, isFalse);
+    expect(NetworkMonitor.instance.entries, isEmpty);
+    expect(NetworkMonitor.instance.recording, isFalse);
     expect(router.state.matchedLocation, '/settings');
     expect(find.text('توسعه‌دهنده'), findsNothing);
   });

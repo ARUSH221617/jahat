@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:jahat/services/dio/dio.dart';
 import 'package:jahat/models/media/offline_media_model.dart';
 import 'package:jahat/models/video/in_video_quiz.dart';
 import 'package:jahat/models/video/video_chapter.dart';
@@ -77,7 +78,7 @@ class OfflineVideoManager {
   OfflineMediaDao get _dao =>
       _offlineMediaDao ?? DatabaseService().offlineMediaDao;
 
-  Dio get _httpClient => _dio ?? Dio();
+  Dio get _httpClient => _dio ?? createAppDio();
 
   Future<Directory> _getBaseDirectory() async {
     if (_customBaseDir != null) return _customBaseDir!;

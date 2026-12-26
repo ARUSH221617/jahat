@@ -10,6 +10,7 @@ import 'package:jahat/config/providers/mood_provider.dart';
 import 'package:jahat/config/theme/app_colors.dart';
 import 'package:jahat/config/theme/jahat_mood.dart';
 import 'package:dio/dio.dart';
+import 'package:jahat/services/dio/dio.dart';
 import 'package:jahat/models/media/offline_media_model.dart';
 import 'package:jahat/models/video/in_video_quiz.dart';
 import 'package:jahat/models/video/timestamp_comment.dart';
@@ -2382,7 +2383,7 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
     }
 
     try {
-      final dio = Dio();
+      final dio = createAppDio();
       final response = await dio.get<String>(
         masterUrl,
         options: Options(

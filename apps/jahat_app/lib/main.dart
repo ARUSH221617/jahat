@@ -187,6 +187,7 @@ GoRouter _createAppRouter(Ref ref) {
           '/' => 'welcome',
           developerPath => 'developer settings',
           developerLogsPath => 'developer logs',
+          developerNetworkPath => 'network monitor',
           developerStatusPath => 'network and sync status',
           developerCrashReportsPath => 'crash reports',
           _ => routePath.split('/')[1],

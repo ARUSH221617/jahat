@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:jahat/services/dio/dio.dart';
 import 'package:jahat/models/media/media_asset_model.dart';
 import 'package:jahat/services/auth_service.dart';
 
@@ -37,7 +38,7 @@ class MediaApi {
     required String contentType,
     void Function(int sent, int total)? onProgress,
   }) async {
-    final standaloneDio = Dio();
+    final standaloneDio = createAppDio();
     final headers = <String, String>{
       'Content-Type': contentType,
       'Content-Length': fileBytes.length.toString(),

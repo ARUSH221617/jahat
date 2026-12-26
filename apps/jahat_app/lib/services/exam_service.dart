@@ -6,6 +6,7 @@ import 'package:jahat/models/exam_submission.dart';
 import 'package:jahat/services/api.dart';
 import 'package:jahat/services/auth_service.dart';
 import 'package:dio/dio.dart';
+import 'package:jahat/services/dio/dio.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 final examServiceProvider = Provider<ExamService>((ref) {
@@ -23,7 +24,7 @@ class ExamService {
   ExamService({required this._apiService, Dio? dio})
     : _dio =
           dio ??
-          Dio(
+          createAppDio(
             BaseOptions(
               baseUrl: ApiService.baseUrl,
               headers: ApiService.defaultHeaders,

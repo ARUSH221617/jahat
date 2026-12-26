@@ -11,6 +11,7 @@ import 'package:jahat/pages/dashboard.dart';
 import 'package:jahat/pages/developer/crash_reports_page.dart';
 import 'package:jahat/pages/developer/developer_settings_page.dart';
 import 'package:jahat/pages/developer/logs_page.dart';
+import 'package:jahat/pages/developer/network_monitor_page.dart';
 import 'package:jahat/pages/developer/network_sync_page.dart';
 import 'package:jahat/pages/exam/boss_battle_screen.dart';
 import 'package:jahat/pages/exam/exam_page.dart';
@@ -413,6 +414,12 @@ List<GoRoute> get routes => [
             name: 'developer-logs',
             pageBuilder: (context, state) =>
                 _buildPage(const DeveloperLogsPage(), state.matchedLocation),
+          ),
+          GoRoute(
+            path: developerNetworkPath.substring(developerRoutePrefix.length),
+            name: 'developer-network',
+            pageBuilder: (context, state) =>
+                _buildPage(const NetworkMonitorPage(), state.matchedLocation),
           ),
           GoRoute(
             path: developerStatusPath.substring(developerRoutePrefix.length),

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
+import 'package:jahat/services/dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_soloud/flutter_soloud.dart';
@@ -99,7 +100,7 @@ class TtsService {
 
   TtsService(this._aiApi, {AiSpeechConfig? config, Dio? dio})
     : _config = config ?? AiSpeechConfig.fromEnv(),
-      _dio = dio ?? Dio();
+      _dio = dio ?? createAppDio();
 
   ValueListenable<TtsPlaybackState> get state => _state;
 
@@ -353,7 +354,7 @@ class SttService {
     Dio? dio,
     AudioRecorder? recorder,
   }) : _config = config ?? AiSpeechConfig.fromEnv(),
-       _dio = dio ?? Dio(),
+       _dio = dio ?? createAppDio(),
        _customRecorder = recorder;
 
   ValueListenable<SttRecognitionState> get state => _state;

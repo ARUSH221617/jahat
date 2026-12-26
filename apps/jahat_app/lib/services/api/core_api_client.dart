@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:jahat/services/dio/network_monitor.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:jahat/services/auth_service.dart';
@@ -156,6 +157,7 @@ class CoreApiClient {
         },
       ),
     );
+    NetworkMonitor.instance.attach(dioInstance);
   }
 
   static dynamic _normalizeJson(dynamic data) {
