@@ -19,9 +19,11 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:jahat/services/database_service.dart';
 import 'package:jahat/services/api.dart';
+import 'package:jahat/services/logger/app_log_buffer.dart';
 import 'package:jahat/services/logger/logger.dart';
 import 'package:jahat/hooks/configurators/use_deep_linking.dart';
 import 'package:jahat/config/routes/app_routes.dart';
+import 'package:jahat/config/routes/developer_routes.dart';
 import 'package:jahat/config/providers/auth_state_provider.dart';
 import 'package:jahat/config/providers/mood_provider.dart';
 import 'package:jahat/models/world/biome.dart';
@@ -181,6 +183,18 @@ GoRouter _createAppRouter(Ref ref) {
     refreshListenable: authNotifier,
     observers: [
       AppRouteObserver((routePath) {
+        final screen = switch (routePath) {
+          '/' => 'welcome',
+          developerPath => 'developer settings',
+          developerLogsPath => 'developer logs',
+          developerStatusPath => 'network and sync status',
+          developerCrashReportsPath => 'crash reports',
+          _ => routePath.split('/')[1],
+        };
+        AppLogger.diagnostics.record(
+          AppLogSource.navigation,
+          'Opened $screen',
+        );
         ref.read(currentRoutePathProvider.notifier).state = routePath;
       }),
     ],
@@ -199,6 +213,12 @@ GoRouter _createAppRouter(Ref ref) {
       // Authenticated routes
       if (isLoggedIn && (location == '/' || location == '/login')) {
         return '/dashboard';
+      }
+
+      if ((location == developerPath ||
+              location.startsWith(developerRoutePrefix)) &&
+          !authNotifier.hasLocalDeveloperBadge) {
+        return '/settings';
       }
 
       return null;

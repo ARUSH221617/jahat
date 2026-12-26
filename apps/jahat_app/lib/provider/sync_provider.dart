@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:jahat/core/app_notifier.dart';
 import 'package:jahat/services/api.dart';
 import 'package:jahat/services/database_service.dart';
+import 'package:jahat/services/logger/app_log_buffer.dart';
+import 'package:jahat/services/logger/logger.dart';
 import 'package:jahat/services/sync/offline_sync_service.dart';
 
 @immutable
@@ -85,7 +87,7 @@ class SyncNotifier extends AppNotifier<SyncState> {
   Future<void> refreshPendingCount() async {
     try {
       final count = await syncService.getPendingCount();
-      state = state.copyWith(pendingCount: count);
+      state = state.copyWith(pendingCount: count, error: state.error);
     } catch (_) {}
   }
 
@@ -100,13 +102,18 @@ class SyncNotifier extends AppNotifier<SyncState> {
 
       state = state.copyWith(
         isSyncing: false,
-        lastSyncTime: report.timestamp,
+        lastSyncTime: report.isSuccess ? report.timestamp : null,
         lastReport: report,
         pendingCount: remainingPending,
       );
       return report;
     } catch (e) {
       state = state.copyWith(isSyncing: false, error: e.toString());
+      AppLogger.diagnostics.record(
+        AppLogSource.sync,
+        'Sync interrupted (${e.runtimeType})',
+        level: AppLogLevel.error,
+      );
       return null;
     }
   }

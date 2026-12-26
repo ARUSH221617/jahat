@@ -509,6 +509,7 @@ void main() {
     late Database db;
     late DatabaseService dbService;
     late FakeExamsApi fakeExamsApi;
+    late FakeAnalyticsApi fakeAnalyticsApi;
     late OfflineSyncService syncService;
 
     setUp(() async {
@@ -517,15 +518,17 @@ void main() {
       await ChatDao.createTables(db);
       await RemedialDao.createTables(db);
       await GamificationDao.createTables(db);
+      await RoadmapDao.createTables(db);
       dbService = DatabaseService.forTesting(db);
 
       fakeExamsApi = FakeExamsApi();
+      fakeAnalyticsApi = FakeAnalyticsApi();
       final fakeRemedial = FakeRemedialApi();
       final fakeSync = FakeSyncApi();
       final apiService = ApiService.forTesting(
         customExamsApi: fakeExamsApi,
         customCommentsApi: FakeCommentsApi(),
-        customAnalyticsApi: FakeAnalyticsApi(),
+        customAnalyticsApi: fakeAnalyticsApi,
         customRemedialApi: fakeRemedial,
         customSyncApi: fakeSync,
       );
@@ -552,6 +555,17 @@ void main() {
       expect(notifier.state.isSyncing, isFalse);
       expect(notifier.state.pendingCount, equals(1));
       expect(notifier.state.lastReport, isNull);
+    });
+
+    test('a failed sync retains the last successful timestamp', () async {
+      final notifier = SyncNotifier(syncService);
+      expect((await notifier.triggerSync())?.isSuccess, isTrue);
+      final lastSuccess = notifier.state.lastSyncTime;
+      expect(lastSuccess, isNotNull);
+
+      fakeAnalyticsApi.shouldFail = true;
+      expect((await notifier.triggerSync())?.failedCount, 1);
+      expect(notifier.state.lastSyncTime, lastSuccess);
     });
 
     test(

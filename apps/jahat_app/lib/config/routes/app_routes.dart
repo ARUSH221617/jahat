@@ -8,6 +8,10 @@ import 'package:jahat/pages/chat/chat_list_page.dart';
 import 'package:jahat/pages/chat/chat_room_page.dart';
 import 'package:jahat/pages/chat/chat_settings_page.dart';
 import 'package:jahat/pages/dashboard.dart';
+import 'package:jahat/pages/developer/crash_reports_page.dart';
+import 'package:jahat/pages/developer/developer_settings_page.dart';
+import 'package:jahat/pages/developer/logs_page.dart';
+import 'package:jahat/pages/developer/network_sync_page.dart';
 import 'package:jahat/pages/exam/boss_battle_screen.dart';
 import 'package:jahat/pages/exam/exam_page.dart';
 import 'package:jahat/pages/exam/exam_result_report_page.dart';
@@ -23,6 +27,8 @@ import 'package:jahat/pages/student/downloads_page.dart';
 import 'package:jahat/pages/student/profile.dart';
 import 'package:jahat/pages/student/settings.dart';
 import 'package:jahat/pages/welcome.dart';
+
+import 'developer_routes.dart';
 
 /// A global key for the root navigator.
 final rootNavigatorKey = GlobalKey<NavigatorState>();
@@ -395,6 +401,34 @@ List<GoRoute> get routes => [
     name: 'settings',
     pageBuilder: (context, state) =>
         _buildPage(const SettingsPage(), state.matchedLocation),
+    routes: [
+      GoRoute(
+        path: developerPath.substring('/settings/'.length),
+        name: 'developer-settings',
+        pageBuilder: (context, state) =>
+            _buildPage(const DeveloperSettingsPage(), state.matchedLocation),
+        routes: [
+          GoRoute(
+            path: developerLogsPath.substring(developerRoutePrefix.length),
+            name: 'developer-logs',
+            pageBuilder: (context, state) =>
+                _buildPage(const DeveloperLogsPage(), state.matchedLocation),
+          ),
+          GoRoute(
+            path: developerStatusPath.substring(developerRoutePrefix.length),
+            name: 'developer-status',
+            pageBuilder: (context, state) =>
+                _buildPage(const NetworkSyncPage(), state.matchedLocation),
+          ),
+          GoRoute(
+            path: developerCrashReportsPath.substring(developerRoutePrefix.length),
+            name: 'developer-crash-reports',
+            pageBuilder: (context, state) =>
+                _buildPage(const CrashReportsPage(), state.matchedLocation),
+          ),
+        ],
+      ),
+    ],
   ),
   GoRoute(
     path: '/setting/chat',

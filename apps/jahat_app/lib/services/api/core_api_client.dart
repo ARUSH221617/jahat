@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:jahat/services/auth_service.dart';
 import 'package:jahat/services/cache_service.dart';
+import 'package:jahat/services/logger/app_log_buffer.dart';
 import 'package:jahat/services/logger/logger.dart';
 
 import 'api_endpoints.dart';
@@ -86,11 +87,27 @@ class CoreApiClient {
                receiveTimeout: const Duration(seconds: 90),
              ),
            ) {
-    _setupInterceptors(coreDio);
-    _setupInterceptors(aiDio);
+    _setupInterceptors(coreDio, 'Core API');
+    if (!identical(coreDio, aiDio)) _setupInterceptors(aiDio, 'AI API');
   }
 
-  void _setupInterceptors(Dio dioInstance) {
+  void _setupInterceptors(Dio dioInstance, String service) {
+    const stopwatchKey = 'jahat.diagnostics.requestStopwatch';
+
+    void recordOutcome(
+      RequestOptions request,
+      String outcome,
+      AppLogLevel level,
+    ) {
+      final stopwatch = request.extra.remove(stopwatchKey) as Stopwatch?;
+      if (stopwatch == null) return;
+      AppLogger.diagnostics.record(
+        AppLogSource.network,
+        '$service ${request.method} $outcome (${stopwatch.elapsedMilliseconds}ms)',
+        level: level,
+      );
+    }
+
     dioInstance.interceptors.add(
       InterceptorsWrapper(
         onRequest: (options, handler) async {
@@ -111,10 +128,27 @@ class CoreApiClient {
           } catch (_) {
             // Ignore token lookup failure
           }
+          options.extra[stopwatchKey] = Stopwatch()..start();
           return handler.next(options);
         },
+        onResponse: (response, handler) {
+          recordOutcome(
+            response.requestOptions,
+            'HTTP ${response.statusCode}',
+            AppLogLevel.info,
+          );
+          handler.next(response);
+        },
         onError: (DioException e, handler) {
-          if (e.response?.statusCode == 401) {
+          final statusCode = e.response?.statusCode;
+          recordOutcome(
+            e.requestOptions,
+            statusCode == null ? e.type.name : 'HTTP $statusCode',
+            e.type == DioExceptionType.cancel
+                ? AppLogLevel.info
+                : AppLogLevel.warning,
+          );
+          if (statusCode == 401) {
             AppLogger.log.w('[CoreApiClient] Received 401 Unauthorized.');
             onUnauthorized?.call();
           }

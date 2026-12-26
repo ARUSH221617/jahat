@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:jahat/services/logger/logger.dart';
 
+import 'app_log_buffer.dart';
+
 class StartupAuditService {
   final Map<String, Stopwatch> _phaseTimers = {};
 
@@ -43,6 +45,11 @@ class StartupAuditService {
       'ts': DateTime.now().toIso8601String(),
     };
 
+    AppLogger.diagnostics.record(
+      AppLogSource.startup,
+      '$phase failed (${error.runtimeType})',
+      level: AppLogLevel.error,
+    );
     await AppLogger.reportError(
       Exception('Startup phase failed ($phase): ${error.runtimeType}'),
       stackTrace,
@@ -56,6 +63,11 @@ class StartupAuditService {
     int? durationMs,
     Map<String, Object?> context = const {},
   }) {
+    final duration = durationMs == null ? '' : ' (${durationMs}ms)';
+    AppLogger.diagnostics.record(
+      AppLogSource.startup,
+      '$phase $status$duration',
+    );
     final payload = {
       'event': 'startup_phase',
       'status': status,

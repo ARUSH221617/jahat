@@ -13,6 +13,7 @@ import 'package:jahat/services/cache_service.dart';
 class AuthStateNotifier extends ChangeNotifier {
   bool _isLoggedIn = false;
   bool _isInitialized = false;
+  bool _hasLocalDeveloperBadge = false;
 
   /// Creates an [AuthStateNotifier].
   ///
@@ -32,6 +33,15 @@ class AuthStateNotifier extends ChangeNotifier {
 
   /// Whether the user is currently logged in.
   bool get isLoggedIn => _isLoggedIn;
+
+  /// Access to this app session's local diagnostics.
+  bool get hasLocalDeveloperBadge => _isLoggedIn && _hasLocalDeveloperBadge;
+
+  void setLocalDeveloperBadge(bool enabled) {
+    if (!_isLoggedIn || enabled == _hasLocalDeveloperBadge) return;
+    _hasLocalDeveloperBadge = enabled;
+    notifyListeners();
+  }
 
   /// Whether the authentication state has been initialized.
   bool get isInitialized => _isInitialized;
@@ -114,6 +124,10 @@ class AuthStateNotifier extends ChangeNotifier {
   void _updateLoginStatus(bool status) {
     if (_isLoggedIn != status) {
       _isLoggedIn = status;
+      if (!status) {
+        _hasLocalDeveloperBadge = false;
+        AppLogger.diagnostics.clear();
+      }
       notifyListeners();
     }
   }
