@@ -9,6 +9,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:jahat/config/theme/app_colors.dart';
 import 'package:jahat/config/theme/jahat_mood.dart';
+import 'package:jahat/pages/student/settings_developer_section.dart';
 import 'package:jahat/provider/theme_provider.dart';
 import 'package:jahat/provider/user_provider.dart';
 import 'package:jahat/services/api.dart';
@@ -21,6 +22,7 @@ import 'package:jahat/widgets/duo_3d_action_button.dart';
 import 'package:jahat/widgets/gamification/arcade_surface.dart';
 import 'package:jahat/widgets/gamification/sanctuary_chrome.dart';
 import 'package:jahat/widgets/mood/mood_scope.dart';
+import 'package:jahat/widgets/settings_row.dart';
 import 'package:jahat/widgets/states/loading_state.dart';
 import 'package:jahat/widgets/template.dart';
 import 'package:material_ui/material_ui.dart';
@@ -516,7 +518,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                         ),
                         child: Column(
                           children: [
-                            _buildSettingRow(
+                            SettingsRow(
                               icon: themeMode == ThemeMode.dark
                                   ? Icons.dark_mode_rounded
                                   : Icons.light_mode_rounded,
@@ -539,7 +541,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                                 height: 1,
                                 color: ArcadeTokens.cardBorder(isDark),
                               ),
-                              _buildSettingRow(
+                              SettingsRow(
                                 icon: Icons.mic_rounded,
                                 iconColor: JahatColors.primary,
                                 title: 'فرمان صوتی «جهت بیدار»',
@@ -572,40 +574,26 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                         ),
                         child: Column(
                           children: [
-                            _buildSettingRow(
+                            SettingsRow(
                               icon: Icons.chat_bubble_outline_rounded,
                               iconColor: const Color(0xFF0D9488),
                               title: 'تنظیمات گفتگو',
                               subtitle:
                                   'مدیریت حریم خصوصی، وضعیت آنلاین، مخاطبین و اعلان‌های چت',
                               isDark: isDark,
-                              trailing: Icon(
-                                Icons.arrow_forward_ios_rounded,
-                                size: 15,
-                                color: isDark
-                                    ? JahatColors.mutedForegroundDark
-                                    : JahatColors.mutedForeground,
-                              ),
                               onTap: () => context.push('/setting/chat'),
                             ),
                             Divider(
                               height: 1,
                               color: ArcadeTokens.cardBorder(isDark),
                             ),
-                            _buildSettingRow(
+                            SettingsRow(
                               icon: Icons.download_for_offline_rounded,
                               iconColor: JahatColors.gems,
                               title: 'مدیریت دانلودها و پخش آفلاین',
                               subtitle:
                                   'مشاهده ویدیوهای ذخیره‌شده و فضای مصرفی دستگاه',
                               isDark: isDark,
-                              trailing: Icon(
-                                Icons.arrow_forward_ios_rounded,
-                                size: 15,
-                                color: isDark
-                                    ? JahatColors.mutedForegroundDark
-                                    : JahatColors.mutedForeground,
-                              ),
                               onTap: () => context.push('/downloads'),
                             ),
                           ],
@@ -632,6 +620,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                           );
                         },
                       ),
+                      const SizedBox(height: 18),
+                      const SettingsDeveloperSection(),
                     ],
                   ),
                 ),
@@ -655,78 +645,6 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           color: isDark
               ? JahatColors.mutedForegroundDark
               : JahatColors.mutedForeground,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSettingRow({
-    required IconData icon,
-    required Color iconColor,
-    required String title,
-    required String subtitle,
-    required bool isDark,
-    required Widget trailing,
-    VoidCallback? onTap,
-  }) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(12),
-      onTap: onTap == null
-          ? null
-          : () {
-              HapticFeedback.lightImpact();
-              onTap();
-            },
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        child: Row(
-          children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: iconColor.withValues(alpha: 0.13),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: iconColor.withValues(alpha: 0.3),
-                  width: 1.5,
-                ),
-              ),
-              child: Icon(icon, color: iconColor, size: 20),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: TextStyle(
-                      fontFamily: 'IRANYekan',
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w800,
-                      color: isDark
-                          ? JahatColors.foregroundDark
-                          : JahatColors.foreground,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle,
-                    style: TextStyle(
-                      fontFamily: 'IRANSans',
-                      fontSize: 11.5,
-                      color: isDark
-                          ? JahatColors.mutedForegroundDark
-                          : JahatColors.mutedForeground,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            trailing,
-          ],
         ),
       ),
     );

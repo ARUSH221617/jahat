@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:collection/collection.dart';
 
 import 'package:dio/dio.dart';
+import 'package:jahat/services/dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
@@ -29,7 +30,7 @@ typedef DownloadStatusEvent = ({
 class DownloadManager {
   final Map<String, DownloadTask> _cache = <String, DownloadTask>{};
   final Queue<DownloadRequest> _queue = Queue();
-  var dio = Dio();
+  var dio = createAppDio();
   static const partialExtension = '.partial';
   static const tempExtension = '.temp';
 

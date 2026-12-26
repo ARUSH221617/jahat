@@ -10,8 +10,14 @@ import 'package:path/path.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:jahat/utils/platform.dart';
 
+import 'app_log_buffer.dart';
+import 'crash_reporter.dart';
+
 /// A logger for the application.
 class AppLogger {
+  static final diagnostics = AppLogBuffer();
+  static final crashReporter = CrashReporter();
+
   /// The logger instance.
   static Logger? _log;
 
@@ -35,17 +41,17 @@ class AppLogger {
         WidgetsFlutterBinding.ensureInitialized();
 
         FlutterError.onError = (details) {
-          reportError(details.exception, details.stack ?? StackTrace.current);
+          _reportUnhandled('flutter', details.exception, details.stack);
         };
 
         PlatformDispatcher.instance.onError = (error, stackTrace) {
-          reportError(error, stackTrace);
+          _reportUnhandled('platform', error, stackTrace);
           return true;
         };
 
         if (!kIsWeb) {
           Isolate.current.addErrorListener(
-            RawReceivePort((pair) async {
+            RawReceivePort((pair) {
               final isolateError = pair as List<dynamic>;
               final rawStack = isolateError.last;
               final stack = rawStack is StackTrace
@@ -53,7 +59,11 @@ class AppLogger {
                   : (rawStack != null
                         ? StackTrace.fromString(rawStack.toString())
                         : null);
-              await reportError(isolateError.first.toString(), stack);
+              _reportUnhandled(
+                'isolate',
+                RemoteError(isolateError.first.toString(), rawStack.toString()),
+                stack,
+              );
             }).sendPort,
           );
         }
@@ -65,9 +75,22 @@ class AppLogger {
         return body();
       },
       (error, stackTrace) {
-        reportError(error, stackTrace);
+        _reportUnhandled('zone', error, stackTrace);
       },
     );
+  }
+
+  static void _reportUnhandled(
+    String source,
+    Object error,
+    StackTrace? stackTrace,
+  ) {
+    unawaited(
+      crashReporter.capture(source, error, stackTrace).catchError((Object _) {
+        log.w('Could not store local crash report.');
+      }),
+    );
+    unawaited(reportError(error, stackTrace));
   }
 
   static Future<File> getLogsPath() async {
@@ -113,6 +136,11 @@ class AppLogger {
     StackTrace? stackTrace,
     message = '',
   ]) async {
+    diagnostics.record(
+      AppLogSource.runtime,
+      'Reported ${error.runtimeType}',
+      level: AppLogLevel.error,
+    );
     log.e(message, error: error, stackTrace: stackTrace);
 
     if (kReleaseMode && !kIsWeb) {

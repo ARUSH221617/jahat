@@ -2,6 +2,7 @@ import 'package:jahat/models/chat/chat_message_model.dart';
 import 'package:jahat/services/api.dart';
 import 'package:jahat/services/auth_service.dart';
 import 'package:jahat/services/database_service.dart';
+import 'package:jahat/services/logger/app_log_buffer.dart';
 import 'package:jahat/services/logger/logger.dart';
 
 /// Detailed result report for synchronized offline resources.
@@ -188,7 +189,7 @@ class OfflineSyncService {
     }
   }
 
-  /// Returns total count of unsynced items across chat, exams, and remedial actions.
+  /// Counts queued chat, exam, remedial, and roadmap work.
   Future<int> getPendingCount() async {
     int total = 0;
     try {
@@ -204,6 +205,13 @@ class OfflineSyncService {
           .getPendingSyncInterventions();
       total += remedialPending.length;
     } catch (_) {}
+    try {
+      final userId =
+          (await AuthService.getCurrentUserId())?.toString() ?? 'default';
+      final roadmapPending = await _dbService.roadmapDao
+          .getUnsyncedNodeProgressList(userId);
+      total += roadmapPending.length;
+    } catch (_) {}
     return total;
   }
 
@@ -212,10 +220,13 @@ class OfflineSyncService {
     final syncedChats = await syncPendingChatMessages();
     final syncedExams = await syncPendingExamSubmissions();
     final syncedRemedial = await syncPendingRemedialActions();
-    await syncGamificationState();
+    final gamificationSynced = await syncGamificationState();
 
     final totalFailures =
-        _lastChatFailures + _lastExamFailures + _lastRemedialFailures;
+        _lastChatFailures +
+        _lastExamFailures +
+        _lastRemedialFailures +
+        (gamificationSynced ? 0 : 1);
 
     return SyncReport(
       syncedChats: syncedChats,
@@ -229,6 +240,7 @@ class OfflineSyncService {
   /// Full synchronization orchestration including batch API push to POST /api/v1/sync/batch.
   Future<SyncReport> syncAll() async {
     int syncedBatchExams = 0;
+    var batchFailures = 0;
     try {
       final pendingExams = await _dbService.examDao.getPendingSubmissions();
       final userId =
@@ -268,11 +280,21 @@ class OfflineSyncService {
         }
       }
     } catch (e) {
+      batchFailures = 1;
       AppLogger.log.w('[OfflineSyncService] batch sync error: $e');
     }
 
-    final report = await syncAllPendingData();
-    return report.copyWith(syncedExams: report.syncedExams + syncedBatchExams);
+    final pendingReport = await syncAllPendingData();
+    final report = pendingReport.copyWith(
+      syncedExams: pendingReport.syncedExams + syncedBatchExams,
+      failedCount: pendingReport.failedCount + batchFailures,
+    );
+    AppLogger.diagnostics.record(
+      AppLogSource.sync,
+      'Sync finished with ${report.failedCount} failures',
+      level: report.hasErrors ? AppLogLevel.warning : AppLogLevel.info,
+    );
+    return report;
   }
 
   /// Retries batch sync with exponential backoff so transient offline/network

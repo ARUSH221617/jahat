@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
+import 'package:jahat/services/dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_soloud/flutter_soloud.dart';
 import 'package:jahat/services/api/api_endpoints.dart';
@@ -279,7 +280,7 @@ class ChatAudioPlayer {
       }
 
       // 3. Download to cache file
-      final dio = Dio(
+      final dio = createAppDio(
         BaseOptions(
           connectTimeout: const Duration(seconds: 10),
           receiveTimeout: const Duration(seconds: 30),
@@ -313,7 +314,7 @@ class ChatAudioPlayer {
   Future<Uint8List?> _downloadAudioBytes(String rawPath) async {
     try {
       final url = resolveAudioUrl(rawPath);
-      final dio = Dio();
+      final dio = createAppDio();
       final token = await AuthService.getToken();
       final headers = <String, String>{};
       if (token != null &&

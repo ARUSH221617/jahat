@@ -1,4 +1,11 @@
 import 'package:dio/dio.dart';
 
-/// A global Dio instance for making HTTP requests.
-final globalDio = Dio();
+import 'network_monitor.dart';
+
+Dio createAppDio([BaseOptions? options]) {
+  final client = Dio(options);
+  NetworkMonitor.instance.attach(client);
+  return client;
+}
+
+final globalDio = createAppDio();
