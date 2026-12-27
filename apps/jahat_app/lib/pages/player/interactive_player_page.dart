@@ -191,57 +191,61 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
       _streamErrorMessage = null;
     });
 
-    try {
-      final offlineDao = DatabaseService().offlineMediaDao;
-      final offlineMedia = await offlineDao.getByLessonId(widget.lessonId);
+    if (!kIsWeb) {
+      try {
+        final offlineDao = DatabaseService().offlineMediaDao;
+        final offlineMedia = await offlineDao.getByLessonId(widget.lessonId);
 
-      if (offlineMedia != null &&
-          offlineMedia.status == OfflineMediaStatus.completed) {
-        final playlistFile = File(offlineMedia.localPlaylistPath);
-        final folder = Directory(offlineMedia.localFolderPath);
+        if (offlineMedia != null &&
+            offlineMedia.status == OfflineMediaStatus.completed) {
+          final playlistFile = File(offlineMedia.localPlaylistPath);
+          final folder = Directory(offlineMedia.localFolderPath);
 
-        if (!await playlistFile.exists() || !await folder.exists()) {
-          // Clean up stale database record
-          await offlineDao.delete(widget.lessonId);
-        } else if (!offlineMedia.isExpired) {
-          _isOfflinePlayback = true;
-          _remainingLicenseDays = offlineMedia.remainingLicenseDays;
-          _lessonTitle = offlineMedia.lessonTitle;
-          if (offlineMedia.durationSec > 0) {
-            _resolvedDurationSeconds = offlineMedia.durationSec;
+          if (!await playlistFile.exists() || !await folder.exists()) {
+            // Clean up stale database record
+            await offlineDao.delete(widget.lessonId);
+          } else if (!offlineMedia.isExpired) {
+            _isOfflinePlayback = true;
+            _remainingLicenseDays = offlineMedia.remainingLicenseDays;
+            _lessonTitle = offlineMedia.lessonTitle;
+            if (offlineMedia.durationSec > 0) {
+              _resolvedDurationSeconds = offlineMedia.durationSec;
+            }
+
+            _availableQualities = [
+              const VideoQuality(label: 'آفلاین', url: '', isAuto: true),
+            ];
+            _selectedQuality = _availableQualities.first;
+
+            await ref
+                .read(interactiveVideoProvider.notifier)
+                .initLesson(
+                  lessonId: widget.lessonId,
+                  videoUrl: offlineMedia.localPlaylistPath,
+                  chapters: offlineMedia.parsedChapters,
+                  initialQuizzes: offlineMedia.parsedQuizzes,
+                );
+
+            await LocalMediaServer().start();
+            final loopbackUrl = LocalMediaServer().getPlaybackUrl(
+              widget.lessonId,
+            );
+            await _initializePlayer(loopbackUrl);
+            if (mounted) setState(() {});
+            return;
+          } else {
+            _isLicenseExpired = true;
+            _isLoadingStream = false;
+            if (mounted) setState(() {});
+            _showLicenseExpiredDialog(offlineMedia);
+            return;
           }
-
-          _availableQualities = [
-            const VideoQuality(label: 'آفلاین', url: '', isAuto: true),
-          ];
-          _selectedQuality = _availableQualities.first;
-
-          await ref
-              .read(interactiveVideoProvider.notifier)
-              .initLesson(
-                lessonId: widget.lessonId,
-                videoUrl: offlineMedia.localPlaylistPath,
-                chapters: offlineMedia.parsedChapters,
-                initialQuizzes: offlineMedia.parsedQuizzes,
-              );
-
-          await LocalMediaServer().start();
-          final loopbackUrl = LocalMediaServer().getPlaybackUrl(
-            widget.lessonId,
-          );
-          await _initializePlayer(loopbackUrl);
-          if (mounted) setState(() {});
-          return;
-        } else {
-          _isLicenseExpired = true;
-          _isLoadingStream = false;
-          if (mounted) setState(() {});
-          _showLicenseExpiredDialog(offlineMedia);
-          return;
         }
+      } catch (e) {
+        debugPrint(
+          '[InteractivePlayerPage] Error inspecting offline media: $e',
+        );
       }
-    } catch (e) {
-      debugPrint('[InteractivePlayerPage] Error inspecting offline media: $e');
     }
 
     if (widget.videoUrl != null && widget.videoUrl!.isNotEmpty) {
@@ -480,11 +484,11 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
           finalUri = finalUri.replace(queryParameters: query);
         }
 
-        // On Windows Desktop, passing non-empty httpHeaders triggers MyHttpByteStream which
-        // bypasses Media Foundation's native HLS multi-stream handler and hardcodes
-        // WinHTTP configurations. Because the token is already attached to queryParameters,
-        // we pass empty headers on Windows to let Media Foundation stream natively.
-        final passHeaders = (!kIsWeb && Platform.isWindows)
+        // On Windows Desktop and Web, passing non-empty httpHeaders is avoided:
+        // - Windows: triggers MyHttpByteStream which bypasses Media Foundation's native HLS handler.
+        // - Web: triggers CORS preflight requests (or is ignored by HTML5 <video>).
+        // Auth token is already attached to queryParameters above.
+        final passHeaders = (kIsWeb || Platform.isWindows)
             ? const <String, String>{}
             : headers;
 
@@ -2295,7 +2299,7 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
         qualityUri = qualityUri.replace(queryParameters: query);
       }
 
-      final passHeaders = (!kIsWeb && Platform.isWindows)
+      final passHeaders = (kIsWeb || Platform.isWindows)
           ? const <String, String>{}
           : headers;
 
