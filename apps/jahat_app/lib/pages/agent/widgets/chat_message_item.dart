@@ -7,7 +7,7 @@ import 'package:flutter_highlight/flutter_highlight.dart';
 import 'package:flutter_highlight/themes/atom-one-dark.dart';
 import 'package:flutter_highlight/themes/atom-one-light.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
-import 'package:intl/intl.dart';
+import 'package:intl/intl.dart' hide TextDirection;
 import 'package:jahat/config/theme.dart' as theme_provider;
 import 'package:jahat/pages/agent/chat.dart';
 import 'package:jahat/widgets/chat/markdown_style_sheet.dart';
@@ -157,6 +157,7 @@ class ChatMessageBubble extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: Row(
+        textDirection: TextDirection.ltr,
         mainAxisAlignment: isUser
             ? MainAxisAlignment.end
             : MainAxisAlignment.start,
@@ -168,6 +169,7 @@ class ChatMessageBubble extends StatelessWidget {
           ],
           Flexible(
             child: Column(
+              textDirection: TextDirection.ltr,
               crossAxisAlignment: isUser
                   ? CrossAxisAlignment.end
                   : CrossAxisAlignment.start,
@@ -183,8 +185,8 @@ class ChatMessageBubble extends StatelessWidget {
                         ? Theme.of(context).colorScheme.primary
                         : Theme.of(context).colorScheme.primary.withAlpha(30),
                     borderRadius: BorderRadius.only(
-                      topLeft: Radius.circular(isUser ? 4 : 16),
-                      topRight: Radius.circular(isUser ? 16 : 4),
+                      topLeft: Radius.circular(isUser ? 16 : 4),
+                      topRight: Radius.circular(isUser ? 4 : 16),
                       bottomLeft: const Radius.circular(16),
                       bottomRight: const Radius.circular(16),
                     ),
@@ -386,6 +388,7 @@ class _TypingIndicatorState extends State<TypingIndicator> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: Row(
+        textDirection: TextDirection.ltr,
         mainAxisAlignment: MainAxisAlignment.start,
         children: [
           Container(

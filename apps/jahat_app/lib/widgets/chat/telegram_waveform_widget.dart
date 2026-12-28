@@ -64,6 +64,7 @@ class TelegramWaveformWidget extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
+        textDirection: TextDirection.ltr,
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
@@ -94,46 +95,34 @@ class TelegramWaveformWidget extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onHorizontalDragUpdate: (details) {
-                    if (onSeek != null && context.size != null) {
-                      final box = context.findRenderObject() as RenderBox?;
-                      if (box != null) {
-                        final localPos = box.globalToLocal(
-                          details.globalPosition,
-                        );
-                        final newProgress = (localPos.dx / box.size.width)
-                            .clamp(0.0, 1.0);
-                        onSeek!(newProgress);
-                      }
+                LayoutBuilder(
+                  builder: (_, constraints) {
+                    void seek(Offset local) {
+                      if (constraints.maxWidth <= 0) return;
+                      onSeek?.call(
+                        (local.dx / constraints.maxWidth).clamp(0.0, 1.0),
+                      );
                     }
-                  },
-                  onTapUp: (details) {
-                    if (onSeek != null && context.size != null) {
-                      final box = context.findRenderObject() as RenderBox?;
-                      if (box != null) {
-                        final localPos = box.globalToLocal(
-                          details.globalPosition,
-                        );
-                        final newProgress = (localPos.dx / box.size.width)
-                            .clamp(0.0, 1.0);
-                        onSeek!(newProgress);
-                      }
-                    }
-                  },
-                  child: SizedBox(
-                    height: 28,
-                    child: CustomPaint(
-                      painter: _WaveformPainter(
-                        samples: effectiveSamples,
-                        progress: progress,
-                        playedColor: playedColor,
-                        unplayedColor: unplayedColor,
+
+                    return GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onHorizontalDragUpdate: onSeek == null
+                          ? null
+                          : (details) => seek(details.localPosition),
+                      onTapUp: onSeek == null
+                          ? null
+                          : (details) => seek(details.localPosition),
+                      child: CustomPaint(
+                        painter: _WaveformPainter(
+                          samples: effectiveSamples,
+                          progress: progress,
+                          playedColor: playedColor,
+                          unplayedColor: unplayedColor,
+                        ),
+                        size: Size(constraints.maxWidth, 28),
                       ),
-                      size: const Size(double.infinity, 28),
-                    ),
-                  ),
+                    );
+                  },
                 ),
                 const SizedBox(height: 3),
                 Row(
@@ -184,13 +173,10 @@ class _WaveformPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     if (samples.isEmpty) return;
 
-    final barCount = samples.length;
-    final totalWidth = size.width;
-    const spacing = 2.0;
-    final barWidth = ((totalWidth - (barCount - 1) * spacing) / barCount).clamp(
-      2.0,
-      4.5,
-    );
+    if (size.width <= 0) return;
+    final barCount = (size.width / 5).ceil();
+    final step = size.width / barCount;
+    final barWidth = step * 0.62;
     final maxHeight = size.height;
     const minHeight = 4.0;
 
@@ -203,12 +189,12 @@ class _WaveformPainter extends CustomPainter {
       ..style = PaintingStyle.fill;
 
     for (int i = 0; i < barCount; i++) {
-      final sample = samples[i].clamp(0.05, 1.0);
+      final sample = samples[i * samples.length ~/ barCount].clamp(0.05, 1.0);
       final barHeight = minHeight + (maxHeight - minHeight) * sample;
-      final x = i * (barWidth + spacing);
+      final x = i * step;
       final y = (maxHeight - barHeight) / 2;
 
-      final isPlayed = (x / totalWidth) <= progress;
+      final isPlayed = (x / size.width) < progress;
       final paint = isPlayed ? playedPaint : unplayedPaint;
 
       final rect = RRect.fromRectAndRadius(
@@ -223,6 +209,7 @@ class _WaveformPainter extends CustomPainter {
   bool shouldRepaint(covariant _WaveformPainter oldDelegate) {
     return oldDelegate.progress != progress ||
         oldDelegate.samples != samples ||
-        oldDelegate.playedColor != playedColor;
+        oldDelegate.playedColor != playedColor ||
+        oldDelegate.unplayedColor != unplayedColor;
   }
 }

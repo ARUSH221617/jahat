@@ -2,7 +2,10 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:file_selector/file_selector.dart' as files;
 import 'package:flutter/foundation.dart';
+import 'package:jahat/widgets/chat/chat_composer.dart';
+import 'package:jahat/widgets/chat/chat_video.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -25,6 +28,8 @@ import 'package:jahat/widgets/chat/telegram_waveform_widget.dart';
 import 'package:jahat/widgets/mood/mood_scope.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+enum _Source { photo, video, camera, gif, document, audio }
+
 class ChatRoomPage extends ConsumerStatefulWidget {
   final String roomId;
 
@@ -42,10 +47,14 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
   late final FocusNode _focusNode;
 
   // Voice recording state
-  final HardwareAudioRecorder _audioRecorder = HardwareAudioRecorder();
+  HardwareAudioRecorder? _recorder;
+  HardwareAudioRecorder get _audioRecorder =>
+      _recorder ??= HardwareAudioRecorder();
   StreamSubscription<double>? _amplitudeSub;
   List<double> _liveWaveform = List.filled(14, 0.15, growable: true);
   bool _isRecordingVoice = false;
+  bool _startingVoice = false;
+  bool _holdingMic = false;
   int _recordSeconds = 0;
   Timer? _recordTimer;
   late AnimationController _pulseController;
@@ -99,7 +108,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
   void dispose() {
     _scrollController.removeListener(_onScroll);
     _amplitudeSub?.cancel();
-    _audioRecorder.dispose();
+    _recorder?.dispose();
     _textController.dispose();
     _inRoomSearchController.dispose();
     _scrollController.dispose();
@@ -112,20 +121,42 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
     super.dispose();
   }
 
-  Future<void> _startVoiceRecording() async {
+  void _releaseMic(bool cancel) {
+    if (!_holdingMic) return;
+    _holdingMic = false;
+    if (!_isRecordingVoice) return;
+    if (cancel) {
+      _cancelVoiceRecording();
+    } else {
+      _sendVoiceRecording();
+    }
+  }
+
+  Future<void> _startVoiceRecording({bool hold = false}) async {
+    if (_startingVoice || _isRecordingVoice) return;
+    _startingVoice = true;
+    _holdingMic = hold;
+    _focusNode.unfocus();
+    try {
+      await _beginRecording(hold);
+    } finally {
+      _startingVoice = false;
+    }
+  }
+
+  Future<void> _beginRecording(bool hold) async {
     unawaited(HapticFeedback.heavyImpact());
     final hasPerm = await _audioRecorder.checkAndRequestPermission();
+    if (!mounted || (hold && !_holdingMic)) return;
     if (!hasPerm) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'دسترسی به میکروفون داده نشد. لطفاً در تنظیمات دستگاه اجازه دهید.',
-            ),
-            behavior: SnackBarBehavior.floating,
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'دسترسی به میکروفون داده نشد. لطفاً در تنظیمات دستگاه اجازه دهید.',
           ),
-        );
-      }
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
       return;
     }
 
@@ -136,6 +167,11 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
       return;
     }
 
+    if (!mounted) return;
+    if (hold && !_holdingMic) {
+      await _audioRecorder.cancelRecording();
+      return;
+    }
     setState(() {
       _isRecordingVoice = true;
       _recordSeconds = 0;
@@ -170,6 +206,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
     await _amplitudeSub?.cancel();
     await _audioRecorder.cancelRecording();
 
+    if (!mounted) return;
     setState(() {
       _isRecordingVoice = false;
       _recordSeconds = 0;
@@ -182,8 +219,10 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
     _recordTimer?.cancel();
     await _amplitudeSub?.cancel();
 
+    final roomId = widget.roomId;
     final recording = await _audioRecorder.stopRecording();
 
+    if (!mounted) return;
     setState(() {
       _isRecordingVoice = false;
       _recordSeconds = 0;
@@ -208,7 +247,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
         final uploader = VoiceMessageUploader(api.media);
         final message = await uploader.uploadVoiceMessage(
           recording: recording,
-          roomId: widget.roomId,
+          roomId: roomId,
           currentUserId: 'me',
           currentUserName: 'من',
         );
@@ -254,12 +293,17 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
       return;
     }
 
+    if (!mounted ||
+        ref.read(chatProvider).activeRoomId != roomId ||
+        widget.roomId != roomId) {
+      return;
+    }
     await ref
         .read(chatProvider.notifier)
         .sendMessage(
           content: voiceContent,
           type: MessageType.voice,
-          mediaUrl: uploadedMediaUrl,
+          mediaUrl: uploadedMediaUrl ?? recording.localPath,
           audioDurationSec: recording.durationSeconds,
           waveformSamples: recording.normalizedWaveform,
           fileSizeBytes: recording.fileSizeBytes,
@@ -536,11 +580,14 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
                               itemCount: displayMessages.length,
                               itemBuilder: (context, index) {
                                 final msg = displayMessages[index];
-                                return _buildMessageBubble(
-                                  msg,
-                                  chatState,
-                                  isDark,
-                                  isAiOrPet: isAiOrPet,
+                                return LayoutBuilder(
+                                  builder: (_, bounds) => _buildMessageBubble(
+                                    msg,
+                                    bounds.maxWidth,
+                                    chatState,
+                                    isDark,
+                                    isAiOrPet: isAiOrPet,
+                                  ),
                                 );
                               },
                             ),
@@ -560,10 +607,12 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
                         isDark,
                       ),
 
-                    // Bottom Input or Voice Recording Bar
-                    _isRecordingVoice
-                        ? _buildVoiceRecordingBar(isDark)
-                        : _buildInputBar(chatState, isDark),
+                    // Keep the gesture recognizer mounted until the mic is released.
+                    Offstage(
+                      offstage: _isRecordingVoice,
+                      child: _buildInputBar(chatState),
+                    ),
+                    if (_isRecordingVoice) _buildVoiceRecordingBar(isDark),
                   ],
                 ),
 
@@ -671,12 +720,20 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
       ),
       child: Row(
         children: [
-          Icon(
-            attachment.type == MessageType.image
-                ? Icons.image_rounded
-                : Icons.insert_drive_file_rounded,
-            color: JahatColors.primary,
-          ),
+          if (attachment.type == MessageType.image)
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: SizedBox.square(
+                dimension: 44,
+                child: _buildImageThumbnail(attachment.path, false),
+              ),
+            )
+          else
+            Icon(switch (attachment.type) {
+              MessageType.video => Icons.movie_rounded,
+              MessageType.audio => Icons.music_note_rounded,
+              _ => Icons.insert_drive_file_rounded,
+            }, color: JahatColors.primary),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -694,7 +751,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
                   ),
                 ),
                 Text(
-                  attachment.formattedSize,
+                  JahatBidi.formatTechnical(attachment.formattedSize),
                   style: const TextStyle(
                     fontFamily: 'IRANSans',
                     fontSize: 10.5,
@@ -717,12 +774,14 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
 
   Widget _buildMessageBubble(
     ChatMessage message,
+    double paneWidth,
     ChatState chatState,
     bool isDark, {
     bool isAiOrPet = false,
   }) {
     final isMe = message.isFromMe;
-    final isVoicePlaying = chatState.playingVoiceId == message.id;
+    final activeVoice = chatState.playingVoiceId == message.id;
+    final isVoicePlaying = activeVoice && chatState.isPlayingVoice;
     final isAiMessage =
         (!isMe &&
         (isAiOrPet ||
@@ -731,9 +790,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
             message.senderName.contains('هوش')));
 
     return Align(
-      alignment: isMe
-          ? AlignmentDirectional.centerEnd
-          : AlignmentDirectional.centerStart,
+      alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,
       child: GestureDetector(
         onLongPress: () {
           HapticFeedback.lightImpact();
@@ -742,7 +799,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
         child: Container(
           margin: const EdgeInsets.symmetric(vertical: 4),
           constraints: BoxConstraints(
-            maxWidth: MediaQuery.of(context).size.width * 0.82,
+            maxWidth: (paneWidth * 0.86).clamp(0.0, 480.0),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           decoration: BoxDecoration(
@@ -887,13 +944,15 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
               }(),
 
               // Voice Message Layout
-              if (message.isVoice) ...[
+              if (message.isAudio) ...[
                 TelegramWaveformWidget(
                   samples: message.waveformSamples,
-                  progress: isVoicePlaying ? chatState.voiceProgress : 0.0,
+                  progress: activeVoice ? chatState.voiceProgress : 0.0,
                   isPlaying: isVoicePlaying,
                   isFromMe: isMe,
-                  duration: message.formattedDuration,
+                  duration: message.audioDurationSec == null
+                      ? '♫'
+                      : message.formattedDuration,
                   onPlayPause: () {
                     final notifier = ref.read(chatProvider.notifier);
                     if (isVoicePlaying) {
@@ -902,11 +961,13 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
                       notifier.playVoice(message.id);
                     }
                   },
-                  onSeek: (pos) {
-                    ref
-                        .read(chatProvider.notifier)
-                        .updateVoicePositionFraction(pos);
-                  },
+                  onSeek: !activeVoice
+                      ? null
+                      : (pos) {
+                          ref
+                              .read(chatProvider.notifier)
+                              .updateVoicePositionFraction(pos);
+                        },
                 ),
                 if (message.content.isNotEmpty &&
                     !message.content.startsWith('🎤') &&
@@ -927,7 +988,14 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
                 ],
               ]
               // Image Message Layout with Real Preview & Tap to Zoom
-              else if (message.isImage) ...[
+              else if (message.isVideo &&
+                  (message.mediaUrl?.isNotEmpty ?? false)) ...[
+                ChatVideo(
+                  key: ValueKey(message.mediaUrl),
+                  source: message.mediaUrl!,
+                  onOpen: () => _openMediaFile(message.mediaUrl),
+                ),
+              ] else if (message.isImage) ...[
                 ClipRRect(
                   borderRadius: BorderRadius.circular(10),
                   child: GestureDetector(
@@ -951,26 +1019,9 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
                     ),
                   ),
                 ),
-                if (message.content.isNotEmpty &&
-                    !message.content.startsWith('📷') &&
-                    message.content != message.fileName) ...[
-                  const SizedBox(height: 6),
-                  Text(
-                    message.content,
-                    style: TextStyle(
-                      fontFamily: 'IRANSans',
-                      fontSize: 13,
-                      color: isMe
-                          ? Colors.white
-                          : (isDark
-                                ? JahatColors.foregroundDark
-                                : JahatColors.foreground),
-                    ),
-                  ),
-                ],
               ]
               // Document Message Layout with Launch/Open Action
-              else if (message.isDocument) ...[
+              else if (message.isDocument || message.isVideo) ...[
                 InkWell(
                   onTap: () => _openMediaFile(message.mediaUrl),
                   borderRadius: BorderRadius.circular(8),
@@ -1014,7 +1065,9 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
                               ),
                               Text(
                                 message.formattedFileSize.isNotEmpty
-                                    ? message.formattedFileSize
+                                    ? JahatBidi.formatTechnical(
+                                        message.formattedFileSize,
+                                      )
                                     : 'سند ضمیمه',
                                 style: TextStyle(
                                   fontFamily: 'IRANSans',
@@ -1064,10 +1117,25 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
                 ),
               ],
 
+              if ((message.isDocument || message.isImage || message.isVideo) &&
+                  message.content.isNotEmpty &&
+                  message.content != message.fileName) ...[
+                const SizedBox(height: 6),
+                Text(
+                  message.content,
+                  style: TextStyle(
+                    fontFamily: 'IRANSans',
+                    color: isMe
+                        ? Colors.white
+                        : Theme.of(context).colorScheme.onSurface,
+                  ),
+                ),
+              ],
               const SizedBox(height: 4),
 
               // Time and Delivery checkmarks
               Row(
+                textDirection: TextDirection.ltr,
                 mainAxisSize: MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
@@ -1257,6 +1325,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
         ),
       ),
       child: Row(
+        textDirection: TextDirection.ltr,
         children: [
           // Cancel recording
           IconButton(
@@ -1293,29 +1362,41 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
 
           const SizedBox(width: 14),
 
-          // Animated soundwave indicator
-          Expanded(
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: List.generate(_liveWaveform.length, (index) {
-                final amp = _liveWaveform[index];
-                final height = (6 + amp * 22).toDouble();
-                return Container(
-                  margin: const EdgeInsets.symmetric(horizontal: 2),
-                  width: 3,
-                  height: height,
-                  decoration: BoxDecoration(
-                    color: JahatColors.primary.withValues(alpha: 0.8),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                );
-              }),
+          if (_holdingMic)
+            const Expanded(
+              child: Text(
+                '← لغو',
+                textDirection: TextDirection.ltr,
+                textAlign: TextAlign.center,
+              ),
+            )
+          else
+            Expanded(
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: List.generate(_liveWaveform.length, (index) {
+                  final amp = _liveWaveform[index];
+                  final height = (6 + amp * 22).toDouble();
+                  return Container(
+                    margin: const EdgeInsets.symmetric(horizontal: 2),
+                    width: 3,
+                    height: height,
+                    decoration: BoxDecoration(
+                      color: JahatColors.primary.withValues(alpha: 0.8),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  );
+                }),
+              ),
             ),
-          ),
 
           // Send voice message button
           IconButton(
-            icon: const Icon(Icons.send_rounded, color: JahatColors.primary),
+            icon: const Icon(
+              Icons.send_rounded,
+              color: JahatColors.primary,
+              textDirection: TextDirection.ltr,
+            ),
             tooltip: 'ارسال صدا',
             onPressed: _sendVoiceRecording,
           ),
@@ -1345,86 +1426,18 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
     return KeyEventResult.ignored;
   }
 
-  Widget _buildInputBar(ChatState chatState, bool isDark) {
-    final chatSettings = ref.watch(chatSettingsProvider);
-    final hasText = _textController.text.trim().isNotEmpty;
-    final hasAttachment = chatState.pendingAttachment != null;
-    final canSend = hasText || hasAttachment;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-      decoration: BoxDecoration(
-        color: isDark ? JahatColors.cardDark : JahatColors.card,
-        border: Border(
-          top: BorderSide(
-            color: isDark ? JahatColors.borderDark : JahatColors.border,
-          ),
-        ),
-      ),
-      child: Row(
-        children: [
-          // Attachment Button
-          IconButton(
-            icon: const Icon(
-              Icons.attach_file_rounded,
-              color: JahatColors.mutedForeground,
-            ),
-            onPressed: () => _showAttachmentModal(context),
-          ),
-
-          // Text Field
-          Expanded(
-            child: TextField(
-              controller: _textController,
-              focusNode: _focusNode,
-              maxLines: 4,
-              minLines: 1,
-              style: TextStyle(
-                fontFamily: 'IRANSans',
-                fontSize: chatSettings.messageFontSize,
-              ),
-              onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(
-                hintText: chatSettings.sendByEnter
-                    ? 'پیامی بنویسید... (Enter برای ارسال، Shift+Enter خط جدید)'
-                    : 'پیامی بنویسید...',
-                border: InputBorder.none,
-                enabledBorder: InputBorder.none,
-                focusedBorder: InputBorder.none,
-                filled: false,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 8,
-                  vertical: 8,
-                ),
-              ),
-            ),
-          ),
-
-          // Voice / Send Action Button
-          AnimatedSwitcher(
-            duration: const Duration(milliseconds: 200),
-            child: canSend
-                ? IconButton(
-                    key: const ValueKey('send'),
-                    icon: const Icon(
-                      Icons.send_rounded,
-                      color: JahatColors.primary,
-                    ),
-                    onPressed: _handleSendMessage,
-                  )
-                : IconButton(
-                    key: const ValueKey('voice'),
-                    icon: const Icon(
-                      Icons.mic_rounded,
-                      color: JahatColors.primary,
-                    ),
-                    onPressed: _startVoiceRecording,
-                  ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget _buildInputBar(ChatState chatState) => ChatComposer(
+    controller: _textController,
+    focusNode: _focusNode,
+    hasAttachment: chatState.pendingAttachment != null,
+    fontSize: ref.watch(chatSettingsProvider.select((s) => s.messageFontSize)),
+    onAttach: _showAttachmentModal,
+    onGif: () => _pick(_Source.gif),
+    onRecord: _startVoiceRecording,
+    onHold: () => _startVoiceRecording(hold: true),
+    onRelease: _releaseMic,
+    onSend: _handleSendMessage,
+  );
 
   void _handleSendMessage() {
     final text = _textController.text.trim();
@@ -1448,158 +1461,139 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
     }
 
     _textController.clear();
-    setState(() {});
     _scrollToBottom();
   }
 
-  void _showAttachmentModal(BuildContext context) {
-    showModalBottomSheet(
+  Future<void> _showAttachmentModal() async {
+    _focusNode.unfocus();
+    const options = [
+      (_Source.photo, Icons.photo_rounded, Colors.deepPurple, 'تصویر'),
+      (_Source.video, Icons.videocam_rounded, Colors.pink, 'ویدیو'),
+      (_Source.document, Icons.insert_drive_file_rounded, Colors.blue, 'فایل'),
+      (_Source.gif, Icons.gif_box_rounded, Colors.teal, 'GIF'),
+      (_Source.audio, Icons.music_note_rounded, Colors.orange, 'صدا'),
+      if (!kIsWeb)
+        (_Source.camera, Icons.camera_alt_rounded, Colors.indigo, 'دوربین'),
+    ];
+    final source = await showModalBottomSheet<_Source>(
       context: context,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) {
-        final isDark = Theme.of(ctx).brightness == Brightness.dark;
-        return Directionality(
-          textDirection: TextDirection.rtl,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
-            decoration: BoxDecoration(
-              color: isDark ? JahatColors.cardDark : Colors.white,
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(20),
-              ),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (ctx) => SafeArea(
+        child: SingleChildScrollView(
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 16),
+            child: Wrap(
+              alignment: WrapAlignment.center,
+              runSpacing: 12,
               children: [
-                Container(
-                  width: 36,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: Colors.grey.shade400,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-                const SizedBox(height: 18),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceAround,
-                  children: [
-                    _buildAttachmentItem(
-                      icon: Icons.image_rounded,
-                      color: Colors.purple,
-                      label: 'تصویر / ویدیو',
-                      onTap: () async {
-                        Navigator.pop(ctx);
-                        final picker = ImagePicker();
-                        final img = await picker.pickImage(
-                          source: ImageSource.gallery,
-                        );
-                        if (img != null) {
-                          ref
-                              .read(chatProvider.notifier)
-                              .setAttachment(
-                                ChatAttachment(
-                                  path: img.path,
-                                  name: img.name,
-                                  sizeBytes: 1024 * 320,
-                                  type: MessageType.image,
-                                ),
-                              );
-                        }
-                      },
+                for (final (source, icon, color, label) in options)
+                  if (source != _Source.camera ||
+                      Platform.isAndroid ||
+                      Platform.isIOS)
+                    FractionallySizedBox(
+                      widthFactor: 1 / 3,
+                      child: InkWell(
+                        onTap: () => Navigator.pop(ctx, source),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            CircleAvatar(
+                              backgroundColor: color.withValues(alpha: 0.14),
+                              radius: 26,
+                              child: Icon(icon, color: color, size: 26),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              label,
+                              style: const TextStyle(
+                                fontFamily: 'IRANSans',
+                                fontSize: 13,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
-                    _buildAttachmentItem(
-                      icon: Icons.camera_alt_rounded,
-                      color: Colors.blue,
-                      label: 'دوربین',
-                      onTap: () async {
-                        Navigator.pop(ctx);
-                        final picker = ImagePicker();
-                        final img = await picker.pickImage(
-                          source: ImageSource.camera,
-                        );
-                        if (img != null) {
-                          ref
-                              .read(chatProvider.notifier)
-                              .setAttachment(
-                                ChatAttachment(
-                                  path: img.path,
-                                  name: img.name,
-                                  sizeBytes: 1024 * 450,
-                                  type: MessageType.image,
-                                ),
-                              );
-                        }
-                      },
-                    ),
-                    _buildAttachmentItem(
-                      icon: Icons.insert_drive_file_rounded,
-                      color: Colors.teal,
-                      label: 'فایل و جزوه',
-                      onTap: () async {
-                        Navigator.pop(ctx);
-                        final picker = ImagePicker();
-                        final media = await picker.pickMedia();
-                        if (media != null) {
-                          ref
-                              .read(chatProvider.notifier)
-                              .setAttachment(
-                                ChatAttachment(
-                                  path: media.path,
-                                  name: media.name,
-                                  sizeBytes: 1024 * 500,
-                                  type: MessageType.document,
-                                ),
-                              );
-                        }
-                      },
-                    ),
-                    _buildAttachmentItem(
-                      icon: Icons.mic_rounded,
-                      color: Colors.orange,
-                      label: 'پیام صوتی',
-                      onTap: () {
-                        Navigator.pop(ctx);
-                        _startVoiceRecording();
-                      },
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
               ],
             ),
           ),
-        );
-      },
-    );
-  }
-
-  Widget _buildAttachmentItem({
-    required IconData icon,
-    required Color color,
-    required String label,
-    required VoidCallback onTap,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Column(
-        children: [
-          CircleAvatar(
-            radius: 26,
-            backgroundColor: color.withValues(alpha: 0.15),
-            child: Icon(icon, color: color, size: 26),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            label,
-            style: const TextStyle(
-              fontFamily: 'IRANSans',
-              fontSize: 11,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ],
+        ),
       ),
     );
+    if (mounted && source != null) await _pick(source);
+  }
+
+  Future<void> _pick(_Source source) async {
+    final roomId = widget.roomId;
+    try {
+      final picker = ImagePicker();
+      final (file, type) = switch (source) {
+        _Source.photo => (
+          await picker.pickImage(source: ImageSource.gallery),
+          MessageType.image,
+        ),
+        _Source.camera => (
+          await picker.pickImage(source: ImageSource.camera),
+          MessageType.image,
+        ),
+        _Source.video => (
+          await picker.pickVideo(source: ImageSource.gallery),
+          MessageType.video,
+        ),
+        _Source.document => (await files.openFile(), MessageType.document),
+        _Source.gif => (
+          await files.openFile(
+            acceptedTypeGroups: const [
+              files.XTypeGroup(
+                label: 'GIF',
+                extensions: ['gif'],
+                mimeTypes: ['image/gif'],
+                uniformTypeIdentifiers: ['com.compuserve.gif'],
+              ),
+            ],
+          ),
+          MessageType.image,
+        ),
+        _Source.audio => (
+          await files.openFile(
+            acceptedTypeGroups: const [
+              files.XTypeGroup(
+                label: 'Audio',
+                extensions: ['mp3', 'm4a', 'wav', 'ogg'],
+                uniformTypeIdentifiers: ['public.audio'],
+              ),
+            ],
+          ),
+          MessageType.audio,
+        ),
+      };
+      if (file == null) return;
+      final size = await file.length();
+      if (!mounted || widget.roomId != roomId) return;
+      ref
+          .read(chatProvider.notifier)
+          .setAttachment(
+            ChatAttachment(
+              path: file.path,
+              name: file.name,
+              sizeBytes: size,
+              type: type,
+            ),
+          );
+    } catch (error) {
+      debugPrint('[ChatRoomPage] Media selection failed: $error');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('انتخاب فایل انجام نشد'),
+          action: SnackBarAction(
+            label: 'تلاش مجدد',
+            onPressed: () => _pick(source),
+          ),
+        ),
+      );
+    }
   }
 
   void _showRoomOptions(BuildContext context, ChatRoom? room) {

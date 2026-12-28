@@ -403,6 +403,22 @@ class ChatNotifier extends AppNotifier<ChatState> {
           stopVoice();
         },
         onPositionChanged: (position, duration) {
+          if (state.playingVoiceMessageId != messageId) return;
+          if (msg?.audioDurationSec == null &&
+              duration.inSeconds > 0 &&
+              state.activeRoomMessages.any(
+                (m) => m.id == messageId && m.audioDurationSec == null,
+              )) {
+            state = state.copyWith(
+              activeRoomMessages: [
+                for (final m in state.activeRoomMessages)
+                  if (m.id == messageId)
+                    m.copyWith(audioDurationSec: duration.inSeconds)
+                  else
+                    m,
+              ],
+            );
+          }
           updateVoicePosition(position);
         },
       );
@@ -751,11 +767,16 @@ class ChatNotifier extends AppNotifier<ChatState> {
             remoteMediaUrl.startsWith('http://') ||
             remoteMediaUrl.startsWith('https://');
 
+        if (remoteMediaUrl.isNotEmpty && !isRemoteUrl) {
+          throw StateError('Attachment upload did not return a remote URL');
+        }
         final serverMsg = await chatApi.sendMessage(
           roomId,
           text: content.trim(),
           type: effectiveType.value,
           mediaUrl: isRemoteUrl ? remoteMediaUrl : null,
+          fileName: effectiveFileName,
+          fileSizeBytes: effectiveSizeBytes,
           audioDurationSec: effectiveDuration,
           waveformSamples: effectiveWaveforms,
           replyToId: effectiveReplyToId,
@@ -901,11 +922,16 @@ class ChatNotifier extends AppNotifier<ChatState> {
     final chatApi = _chatApi ?? _apiService?.chat;
     if (chatApi != null) {
       try {
+        if (remoteUrl.isNotEmpty && !isRemoteUrl) {
+          throw StateError('Attachment upload did not return a remote URL');
+        }
         final serverMsg = await chatApi.sendMessage(
           roomId,
           text: msg.content,
           type: msg.type.value,
           mediaUrl: isRemoteUrl ? remoteUrl : null,
+          fileName: msg.fileName,
+          fileSizeBytes: msg.fileSizeBytes,
           audioDurationSec: msg.audioDurationSec,
           waveformSamples: msg.waveformSamples,
           replyToId: msg.replyToMessageId,

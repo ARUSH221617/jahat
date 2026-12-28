@@ -166,6 +166,8 @@ class ChatApi {
     required String text,
     String type = 'text',
     String? mediaUrl,
+    String? fileName,
+    int? fileSizeBytes,
     int? audioDurationSec,
     List<double>? waveformSamples,
     String? replyToId,
@@ -178,6 +180,8 @@ class ChatApi {
         'text': text,
         'type': type,
         'mediaUrl': ?mediaUrl,
+        'fileName': ?fileName,
+        'fileSizeBytes': ?fileSizeBytes,
         'audioDurationSec': ?audioDurationSec,
         'waveformSamples': ?waveformSamples,
         if (replyToId != null) ...{
