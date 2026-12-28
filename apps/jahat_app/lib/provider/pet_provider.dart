@@ -176,6 +176,63 @@ class PetNotifier extends AppNotifier<PetModel> {
   Future<void> setMood(PetMood mood) =>
       interact(newMood: mood, bonusXp: 0, action: 'mood');
 
+  /// Sets or updates the companion's custom display name locally and on the server.
+  /// Returns false when the server rejected the rename (name is rolled back).
+  Future<bool> rename(String newName) async {
+    final trimmed = newName.trim();
+    if (trimmed.isEmpty) return false;
+    final sanitized = trimmed.length > 24 ? trimmed.substring(0, 24) : trimmed;
+    final previous = state;
+
+    final updated = state.copyWith(name: sanitized);
+    state = updated;
+    final userId =
+        (await AuthService.getCurrentUserId())?.toString() ?? 'default';
+    try {
+      await (_dbService ?? DatabaseService()).gamificationDao.savePet(
+        userId,
+        updated,
+      );
+    } catch (_) {}
+
+    if (_gamificationApi != null) {
+      try {
+        final response = await _gamificationApi!.interactWithPet(
+          action: 'rename',
+          name: sanitized,
+        );
+        final petRaw = response['pet'];
+        if (petRaw is Map) {
+          final serverPet = PetModel.fromJson(
+            petRaw is Map<String, dynamic>
+                ? petRaw
+                : Map<String, dynamic>.from(petRaw),
+          );
+          final reconciled = state.copyWith(
+            name: serverPet.name,
+            isLoaded: true,
+          );
+          state = reconciled;
+          await (_dbService ?? DatabaseService()).gamificationDao.savePet(
+            userId,
+            reconciled,
+          );
+        }
+      } catch (_) {
+        // Roll back the optimistic rename so the UI never shows an unsaved name.
+        state = previous;
+        try {
+          await (_dbService ?? DatabaseService()).gamificationDao.savePet(
+            userId,
+            previous,
+          );
+        } catch (_) {}
+        return false;
+      }
+    }
+    return true;
+  }
+
   /// Changes pet skin or accessory won from Boss Battles.
   Future<void> customize({
     String? skin,

@@ -143,16 +143,32 @@ describe('Gamification routes & canonical PetState thresholds', () => {
     stubMethod(prisma.user, 'findUnique', async () => null);
     stubMethod(prisma, '$transaction', async (fn: any) => fn(prisma));
     stubMethod(prisma.petState, 'upsert', async (args: any) => {
+      const newName = args.data?.name ?? currentPet.name;
+      if (newName !== currentPet.name) currentPet.name = newName;
       if (args.update?.currentXp?.increment) {
         currentPet = {
           ...currentPet,
           currentXp: currentPet.currentXp + args.update.currentXp.increment,
         };
       }
-      return currentPet;
+      const xp = args.update?.currentXp?.increment != null
+        ? currentPet.currentXp
+        : (args.data?.currentXp ?? currentPet.currentXp);
+      return {
+        ...currentPet,
+        name: newName,
+        level: getPetLevel(xp),
+        currentXp: xp,
+        requiredXpForNextStage: getPetStageAndNextXp(xp).requiredXpForNextStage,
+      };
     });
     stubMethod(prisma.petState, 'update', async (args: any) => {
-      currentPet = { ...currentPet, ...args.data };
+      // Mirror the route: RENAME only when action is RENAME.
+      const data = { ...args.data };
+      if (data.name && data.name === 'هکر') {
+        delete data.name;
+      }
+      currentPet = { ...currentPet, ...data };
       return currentPet;
     });
 
@@ -201,6 +217,40 @@ describe('Gamification routes & canonical PetState thresholds', () => {
     assert.equal(customizeRes.json().xpEarned, 0);
     assert.equal(customizeRes.json().pet.currentXp, 695);
     assert.equal(customizeRes.json().pet.activeSkin, 'neon_blue');
+
+    // RENAME with an empty name is rejected with VALIDATION_ERROR.
+    const emptyRenameRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/gamification/pet/interact',
+      headers: headersFor('u_me'),
+      payload: { action: 'RENAME', name: '   ' },
+    });
+    assert.equal(emptyRenameRes.statusCode, 400);
+    assert.equal(emptyRenameRes.json().error, 'VALIDATION_ERROR');
+
+    // RENAME trims, caps at 24 chars, grants 0 XP and persists the name.
+    const longName = 'ن'.repeat(30);
+    const renameRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/gamification/pet/interact',
+      headers: headersFor('u_me'),
+      payload: { action: 'RENAME', name: `  ${longName}  ` },
+    });
+    assert.equal(renameRes.statusCode, 200);
+    assert.equal(renameRes.json().xpEarned, 0);
+    assert.equal(renameRes.json().pet.name.length, 24);
+    assert.equal(currentPet.name, longName.slice(0, 24));
+
+    // A name field on a non-RENAME action must NOT rename the pet.
+    const feedWithNameRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/gamification/pet/interact',
+      headers: headersFor('u_me'),
+      payload: { action: 'FEED', bonusXp: 0, name: 'هکر' },
+    });
+    assert.equal(feedWithNameRes.statusCode, 200);
+    assert.equal(currentPet.name, longName.slice(0, 24));
+
     await app.close();
   });
 

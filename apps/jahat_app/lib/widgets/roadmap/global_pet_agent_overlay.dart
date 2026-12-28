@@ -73,11 +73,13 @@ class _GlobalPetAgentContent extends ConsumerWidget {
     final authState = ref.watch(authStateProvider);
 
     // Never show global pet overlay on welcome, login, or when unauthenticated,
-    // nor on standalone OS background overlay page.
+    // nor on standalone OS background overlay page or the mascot sanctuary page.
     if (!authState.isLoggedIn ||
         currentRoute == '/' ||
         currentRoute == '/login' ||
         currentRoute == '/voice-overlay' ||
+        currentRoute == '/gamification' ||
+        currentRoute == '/gamification/pet' ||
         currentRoute.isEmpty) {
       return const SizedBox.shrink();
     }

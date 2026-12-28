@@ -107,14 +107,14 @@ void main() {
 
     expect(find.byType(HodhodAnimationWidget), findsOneWidget);
     expect(find.byType(SanctuarySpeechBubble), findsOneWidget);
-    expect(find.byType(SanctuaryActionTile), findsNWidgets(4));
-    expect(find.byType(SanctuaryTrail), findsOneWidget);
+    expect(find.byType(SanctuaryPillActionButton), findsNWidgets(4));
 
-    // Vital bars: energy, bond, evolution.
-    expect(find.byType(SanctuaryGlossyBar), findsNWidgets(3));
+    // Header stat pills: gems, streak, level ring.
+    expect(find.byType(SanctuaryStatPill), findsNWidgets(2));
+    expect(find.byType(SanctuaryLevelRingPill), findsOneWidget);
 
-    // XP + level surfaced in Persian numerals.
-    expect(find.text('۷۰۰ / ۱۵۰۰'), findsOneWidget);
+    // Custom name surfaced in the speech-bubble badge.
+    expect(find.text('جهت‌یار'), findsOneWidget);
   });
 
   testWidgets('tapping an action tile earns XP and updates the bubble', (
@@ -137,15 +137,12 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 900));
 
-    await tester.tap(find.text('تغذیه دانایی'));
+    await tester.tap(find.text('مطالعه'));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 900));
+    await tester.pump(const Duration(milliseconds: 400));
 
-    expect(
-      find.text('به‌به! انرژی مضاعف گرفتم. بزن بریم درس بخونیم!'),
-      findsOneWidget,
-    );
-    expect(find.text('+15 XP'), findsOneWidget);
+    // Floating feedback badge shows the study reward.
+    expect(find.text('+۵۰ امتیاز دانایی'), findsOneWidget);
   });
 
   testWidgets('offline hides no content and shows the offline banner', (
@@ -171,6 +168,6 @@ void main() {
 
     expect(find.byType(OfflineBanner), findsOneWidget);
     expect(find.byType(HodhodAnimationWidget), findsOneWidget);
-    expect(find.byType(SanctuaryActionTile), findsNWidgets(4));
+    expect(find.byType(SanctuaryPillActionButton), findsNWidgets(4));
   });
 }

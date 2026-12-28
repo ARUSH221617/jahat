@@ -334,6 +334,10 @@ class _HodhodAnimationWidgetState extends State<HodhodAnimationWidget>
   void _spawnParticles({List<String>? customEmojis}) {
     final emojis =
         customEmojis ?? const ['✨', '🧡', '⭐', '🎓', '💫', '🎉', '🔥'];
+    if (emojis.isEmpty) {
+      setState(() => _particles = const []);
+      return;
+    }
     const count = 12;
 
     final generated = List<_BurstParticle>.generate(count, (i) {

@@ -452,14 +452,26 @@ export const gamificationRoutes: FastifyPluginAsync = async (fastify: FastifyIns
         summary: 'Interact with virtual pet companion',
       },
     },
-    async (request) => {
+    async (request, reply) => {
       const userId = request.authUser!.id;
       const body = (request.body as any) || {};
-      const { action = 'INTERACT', newMood, bonusXp, skin, hat, intensity = 1 } = body;
+      const { action = 'INTERACT', newMood, bonusXp, skin, hat, intensity = 1, name } = body;
       const actionUpper = String(action).toUpperCase();
+      const sanitizedName =
+        typeof name === 'string' ? name.trim().slice(0, 24) : undefined;
+
+      if (actionUpper === 'RENAME' && !sanitizedName) {
+        return reply.status(400).send({
+          error: 'VALIDATION_ERROR',
+          message: 'نام هدهد نمی‌تواند خالی باشد.',
+        });
+      }
+
+      // Only the RENAME action may change the pet name; other actions ignore it.
+      const renameTo = actionUpper === 'RENAME' ? sanitizedName : undefined;
 
       const xpEarned =
-        actionUpper === 'MOOD' || actionUpper === 'CUSTOMIZE'
+        actionUpper === 'MOOD' || actionUpper === 'CUSTOMIZE' || actionUpper === 'RENAME'
           ? 0
           : typeof bonusXp === 'number' && Number.isFinite(bonusXp) && bonusXp >= 0
             ? Math.min(Math.round(bonusXp), 100)
@@ -473,7 +485,7 @@ export const gamificationRoutes: FastifyPluginAsync = async (fastify: FastifyIns
           where: { userId },
           create: {
             userId,
-            name: 'جهت‌یار',
+            name: renameTo || 'جهت‌یار',
             level: getPetLevel(xpEarned),
             currentXp: xpEarned,
             gems: 0,
@@ -482,6 +494,7 @@ export const gamificationRoutes: FastifyPluginAsync = async (fastify: FastifyIns
           },
           update: {
             ...(xpEarned > 0 ? { currentXp: { increment: xpEarned } } : {}),
+            ...(renameTo ? { name: renameTo } : {}),
             lastActiveDate: new Date(),
           },
         });

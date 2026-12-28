@@ -100,14 +100,19 @@ class GamificationApi {
     return PetModel.fromJson(petMap);
   }
 
-  /// Interacts with virtual pet companion (feed, train, sleep, customize).
+  /// Interacts with virtual pet companion (feed, train, sleep, customize, rename).
   Future<Map<String, dynamic>> interactWithPet({
     required String action,
     int intensity = 1,
+    String? name,
   }) async {
     final response = await _client.post(
       ApiEndpoints.gamificationPetInteract,
-      data: {'action': action, 'intensity': intensity},
+      data: {
+        'action': action,
+        'intensity': intensity,
+        if (name != null && name.trim().isNotEmpty) 'name': name.trim(),
+      },
     );
     return response is Map<String, dynamic>
         ? response
