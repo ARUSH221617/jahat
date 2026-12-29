@@ -89,6 +89,7 @@ class ChatState {
   final String searchQuery;
   final bool isSearchingInRoom;
   final Set<String> mutedRoomIds;
+  final Set<String> archivedRoomIds;
   final List<ChatContact> contacts;
   final bool isSyncingContacts;
   final bool contactsPermissionGranted;
@@ -114,6 +115,7 @@ class ChatState {
     this.searchQuery = '',
     this.isSearchingInRoom = false,
     this.mutedRoomIds = const {},
+    this.archivedRoomIds = const {},
     this.contacts = const [],
     this.isSyncingContacts = false,
     this.contactsPermissionGranted = false,
@@ -205,6 +207,8 @@ class ChatState {
 
   bool isRoomMuted(String roomId) => mutedRoomIds.contains(roomId);
 
+  bool isRoomArchived(String roomId) => archivedRoomIds.contains(roomId);
+
   ChatState copyWith({
     List<ChatRoom>? rooms,
     String? activeRoomId,
@@ -230,6 +234,7 @@ class ChatState {
     String? searchQuery,
     bool? isSearchingInRoom,
     Set<String>? mutedRoomIds,
+    Set<String>? archivedRoomIds,
     List<ChatContact>? contacts,
     bool? isSyncingContacts,
     bool? contactsPermissionGranted,
@@ -264,6 +269,7 @@ class ChatState {
       searchQuery: searchQuery ?? this.searchQuery,
       isSearchingInRoom: isSearchingInRoom ?? this.isSearchingInRoom,
       mutedRoomIds: mutedRoomIds ?? this.mutedRoomIds,
+      archivedRoomIds: archivedRoomIds ?? this.archivedRoomIds,
       contacts: contacts ?? this.contacts,
       isSyncingContacts: isSyncingContacts ?? this.isSyncingContacts,
       contactsPermissionGranted:
@@ -489,6 +495,9 @@ class ChatNotifier extends AppNotifier<ChatState> {
     final chatApi = _chatApi ?? _apiService?.chat;
     final dao = await _getChatDao();
     final deletedIds = dao != null ? await dao.getDeletedRoomIds() : <String>{};
+    final archivedIds = dao != null
+        ? await dao.getArchivedRoomIds()
+        : state.archivedRoomIds;
 
     if (chatApi != null) {
       try {
@@ -499,6 +508,7 @@ class ChatNotifier extends AppNotifier<ChatState> {
         final sorted = sortRoomsByRecent(nonDeleted);
         state = state.copyWith(
           rooms: sorted,
+          archivedRoomIds: archivedIds,
           isRoomsLoading: false,
           isLoading: state.isMessagesLoading,
         );
@@ -520,6 +530,7 @@ class ChatNotifier extends AppNotifier<ChatState> {
               .toList();
           state = state.copyWith(
             rooms: sortRoomsByRecent(nonDeleted),
+            archivedRoomIds: archivedIds,
             isRoomsLoading: false,
             isLoading: state.isMessagesLoading,
           );
@@ -532,6 +543,7 @@ class ChatNotifier extends AppNotifier<ChatState> {
 
     state = state.copyWith(
       rooms: const [],
+      archivedRoomIds: archivedIds,
       isRoomsLoading: false,
       isLoading: state.isMessagesLoading,
     );
@@ -1036,9 +1048,12 @@ class ChatNotifier extends AppNotifier<ChatState> {
   /// Deletes an entire room.
   Future<void> deleteRoom(String roomId) async {
     final updatedRooms = state.rooms.where((r) => r.id != roomId).toList();
+    final updatedArchived = Set<String>.from(state.archivedRoomIds)
+      ..remove(roomId);
     final isDeletingActive = state.activeRoomId == roomId;
     state = state.copyWith(
       rooms: sortRoomsByRecent(updatedRooms),
+      archivedRoomIds: updatedArchived,
       clearActiveRoomId: isDeletingActive,
       activeRoomMessages: isDeletingActive
           ? const []
@@ -1048,6 +1063,7 @@ class ChatNotifier extends AppNotifier<ChatState> {
     final dao = await _getChatDao();
     if (dao != null) {
       try {
+        await dao.unarchiveRoom(roomId);
         await dao.deleteRoom(roomId);
       } catch (_) {}
     }
@@ -1069,6 +1085,39 @@ class ChatNotifier extends AppNotifier<ChatState> {
       newMuted.add(roomId);
     }
     state = state.copyWith(mutedRoomIds: newMuted);
+  }
+
+  /// Archives a chat room locally.
+  Future<void> archiveRoom(String roomId) async {
+    final newArchived = Set<String>.from(state.archivedRoomIds)..add(roomId);
+    state = state.copyWith(archivedRoomIds: newArchived);
+    final dao = await _getChatDao();
+    if (dao != null) {
+      try {
+        await dao.archiveRoom(roomId);
+      } catch (_) {}
+    }
+  }
+
+  /// Unarchives a chat room locally.
+  Future<void> unarchiveRoom(String roomId) async {
+    final newArchived = Set<String>.from(state.archivedRoomIds)..remove(roomId);
+    state = state.copyWith(archivedRoomIds: newArchived);
+    final dao = await _getChatDao();
+    if (dao != null) {
+      try {
+        await dao.unarchiveRoom(roomId);
+      } catch (_) {}
+    }
+  }
+
+  /// Toggles archive status for a chat room.
+  Future<void> toggleArchiveRoom(String roomId) async {
+    if (state.isRoomArchived(roomId)) {
+      await unarchiveRoom(roomId);
+    } else {
+      await archiveRoom(roomId);
+    }
   }
 
   /// Sets in-room search query.

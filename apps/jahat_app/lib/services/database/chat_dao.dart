@@ -13,6 +13,7 @@ class ChatDao {
   static const String roomsTable = 'chat_rooms';
   static const String messagesTable = 'chat_messages';
   static const String deletedRoomsTable = 'deleted_chat_rooms';
+  static const String archivedRoomsTable = 'archived_chat_rooms';
   static const String contactsTable = 'user_contacts';
 
   static Future<void> createTables(DatabaseExecutor db) async {
@@ -55,6 +56,13 @@ class ChatDao {
       CREATE TABLE IF NOT EXISTS $deletedRoomsTable (
         id TEXT PRIMARY KEY,
         deleted_at TEXT NOT NULL
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS $archivedRoomsTable (
+        id TEXT PRIMARY KEY,
+        archived_at TEXT NOT NULL
       )
     ''');
 
@@ -109,6 +117,51 @@ class ChatDao {
         )
       ''');
     } catch (_) {}
+  }
+
+  Future<void> _ensureArchivedRoomsTable() async {
+    try {
+      await _db.execute('''
+        CREATE TABLE IF NOT EXISTS $archivedRoomsTable (
+          id TEXT PRIMARY KEY,
+          archived_at TEXT NOT NULL
+        )
+      ''');
+    } catch (_) {}
+  }
+
+  /// Marks a room as archived locally.
+  Future<void> archiveRoom(String roomId) async {
+    await _ensureArchivedRoomsTable();
+    try {
+      await _db.insert(archivedRoomsTable, {
+        'id': roomId,
+        'archived_at': DateTime.now().toIso8601String(),
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
+    } catch (_) {}
+  }
+
+  /// Removes a room from the local archive.
+  Future<void> unarchiveRoom(String roomId) async {
+    await _ensureArchivedRoomsTable();
+    try {
+      await _db.delete(
+        archivedRoomsTable,
+        where: 'id = ?',
+        whereArgs: [roomId],
+      );
+    } catch (_) {}
+  }
+
+  /// Retrieves IDs of rooms archived locally by the user.
+  Future<Set<String>> getArchivedRoomIds() async {
+    await _ensureArchivedRoomsTable();
+    try {
+      final rows = await _db.query(archivedRoomsTable, columns: ['id']);
+      return rows.map((r) => r['id'] as String).toSet();
+    } catch (_) {
+      return {};
+    }
   }
 
   /// Clears tombstone for a room if it is created or active again.

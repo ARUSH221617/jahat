@@ -1,5 +1,6 @@
 import 'dart:ui' show PointerDeviceKind;
 
+import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -44,6 +45,11 @@ class _ChatListPageState extends ConsumerState<ChatListPage>
   late TabController _tabController;
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
+  bool _showArchived = false;
+  bool _isArchiveRevealed = false;
+  double _archivePullDistance = 0.0;
+  bool _archivePullReady = false;
+  static const double _archiveRevealThreshold = 84.0;
 
   static const List<(String, ChatCategory)> _categoryTabs = [
     ('همه', ChatCategory.all),
@@ -1279,60 +1285,445 @@ class _ChatListPageState extends ConsumerState<ChatListPage>
         chatState.isRoomsLoading ||
         (chatState.isLoading && !chatState.isMessagesLoading);
 
+    final activeRooms = rooms
+        .where((r) => !chatState.isRoomArchived(r.id))
+        .toList();
+    final archivedRooms = rooms
+        .where((r) => chatState.isRoomArchived(r.id))
+        .toList();
+    final displayRooms = _showArchived ? archivedRooms : activeRooms;
+    final canPullToRevealArchive =
+        !_showArchived && !_isArchiveRevealed && archivedRooms.isNotEmpty;
+    final showArchiveBanner =
+        !_showArchived && _isArchiveRevealed && archivedRooms.isNotEmpty;
+    final archivedUnreadCount = archivedRooms.fold<int>(
+      0,
+      (sum, r) => sum + r.unreadCount,
+    );
+
     return ScrollConfiguration(
       behavior: ChatScrollBehavior(),
-      child: RefreshIndicator(
-        triggerMode: RefreshIndicatorTriggerMode.anywhere,
-        onRefresh: () => ref.read(chatProvider.notifier).loadRooms(),
-        child: isLoading && rooms.isEmpty
-            ? _buildRoomsLoadingState(isDark)
-            : rooms.isEmpty
-            ? ListView(
-                key: const Key('chat_rooms_empty_state'),
-                physics: const AlwaysScrollableScrollPhysics(
-                  parent: BouncingScrollPhysics(),
-                ),
-                padding: const EdgeInsets.only(top: 8, bottom: 100),
-                children: [
-                  SizedBox(height: MediaQuery.of(context).size.height * 0.2),
-                  const EmptyState(
-                    title: 'گفتگویی در این بخش یافت نشد',
-                    icon: Icons.chat_bubble_outline_rounded,
-                  ),
-                ],
-              )
-            : ListView.separated(
-                physics: const AlwaysScrollableScrollPhysics(
-                  parent: BouncingScrollPhysics(),
-                ),
-                padding: const EdgeInsets.fromLTRB(12, 10, 12, 100),
-                itemCount: rooms.length,
-                separatorBuilder: (_, _) => const SizedBox(height: 8),
-                itemBuilder: (context, index) {
-                  final room = rooms[index];
-                  final isTyping =
-                      chatState.typingUsers[room.id]?.isNotEmpty ?? false;
-                  return Container(
-                    padding: const EdgeInsets.only(bottom: 2.5),
-                    decoration: BoxDecoration(
-                      color: ArcadeTokens.cardLip(isDark),
-                      borderRadius: BorderRadius.circular(16),
+      child: NotificationListener<ScrollNotification>(
+        onNotification: (notification) {
+          if (!canPullToRevealArchive || notification.depth != 0) {
+            return false;
+          }
+          if (notification is ScrollUpdateNotification) {
+            if (notification.dragDetails != null) {
+              final distance = notification.metrics.pixels < 0
+                  ? -notification.metrics.pixels
+                  : 0.0;
+              final ready = distance >= _archiveRevealThreshold;
+              if (ready && !_archivePullReady) {
+                HapticFeedback.lightImpact();
+              }
+              final clamped = distance.clamp(
+                0.0,
+                _archiveRevealThreshold * 1.4,
+              );
+              if (clamped != _archivePullDistance ||
+                  ready != _archivePullReady) {
+                setState(() {
+                  _archivePullDistance = clamped;
+                  _archivePullReady = ready;
+                });
+              }
+            } else {
+              // Finger lifted during bounce
+              if (_archivePullReady) {
+                setState(() {
+                  _isArchiveRevealed = true;
+                  _archivePullReady = false;
+                  _archivePullDistance = 0.0;
+                });
+              } else if (_archivePullDistance > 0.0) {
+                setState(() {
+                  _archivePullDistance = 0.0;
+                });
+              }
+            }
+          } else if (notification is ScrollEndNotification) {
+            if (_archivePullReady) {
+              setState(() {
+                _isArchiveRevealed = true;
+                _archivePullReady = false;
+                _archivePullDistance = 0.0;
+              });
+            } else if (_archivePullDistance > 0.0) {
+              setState(() {
+                _archivePullDistance = 0.0;
+              });
+            }
+          }
+          return false;
+        },
+        child: RefreshIndicator(
+          triggerMode: RefreshIndicatorTriggerMode.anywhere,
+          notificationPredicate: (notification) =>
+              !canPullToRevealArchive && notification.depth == 0,
+          onRefresh: () async {
+            await ref.read(chatProvider.notifier).loadRooms();
+          },
+          child: isLoading && rooms.isEmpty
+              ? _buildRoomsLoadingState(isDark)
+              : Column(
+                  children: [
+                    if (canPullToRevealArchive)
+                      _buildPullToRevealArchiveHint(isDark),
+                    Expanded(
+                      child: displayRooms.isEmpty && !showArchiveBanner
+                          ? ListView(
+                              key: const Key('chat_rooms_empty_state'),
+                              physics: const AlwaysScrollableScrollPhysics(
+                                parent: BouncingScrollPhysics(),
+                              ),
+                              padding: const EdgeInsets.only(
+                                top: 8,
+                                bottom: 100,
+                              ),
+                              children: [
+                                if (_showArchived)
+                                  _buildArchivedViewHeader(isDark),
+                                SizedBox(
+                                  height:
+                                      MediaQuery.of(context).size.height * 0.2,
+                                ),
+                                EmptyState(
+                                  title: _showArchived
+                                      ? 'گفتگوی آرشیو شده‌ای وجود ندارد'
+                                      : 'گفتگویی در این بخش یافت نشد',
+                                  icon: _showArchived
+                                      ? Icons.archive_outlined
+                                      : Icons.chat_bubble_outline_rounded,
+                                ),
+                              ],
+                            )
+                          : ListView.separated(
+                              physics: const AlwaysScrollableScrollPhysics(
+                                parent: BouncingScrollPhysics(),
+                              ),
+                              padding: const EdgeInsets.fromLTRB(
+                                12,
+                                10,
+                                12,
+                                100,
+                              ),
+                              itemCount:
+                                  displayRooms.length +
+                                  (_showArchived || showArchiveBanner ? 1 : 0),
+                              separatorBuilder: (_, _) =>
+                                  const SizedBox(height: 8),
+                              itemBuilder: (context, index) {
+                                if (_showArchived && index == 0) {
+                                  return _buildArchivedViewHeader(isDark);
+                                }
+                                if (showArchiveBanner && index == 0) {
+                                  return TweenAnimationBuilder<double>(
+                                    duration: const Duration(milliseconds: 260),
+                                    curve: Curves.easeOutCubic,
+                                    tween: Tween(begin: 0.0, end: 1.0),
+                                    builder: (context, value, child) {
+                                      return Opacity(
+                                        opacity: value,
+                                        child: Transform.translate(
+                                          offset: Offset(0, -14 * (1 - value)),
+                                          child: child,
+                                        ),
+                                      );
+                                    },
+                                    child: _buildArchivedFolderTile(
+                                      archivedRooms.length,
+                                      archivedUnreadCount,
+                                      isDark,
+                                    ),
+                                  );
+                                }
+                                final roomIndex =
+                                    (_showArchived || showArchiveBanner)
+                                    ? index - 1
+                                    : index;
+                                final room = displayRooms[roomIndex];
+                                final isTyping =
+                                    chatState
+                                        .typingUsers[room.id]
+                                        ?.isNotEmpty ??
+                                    false;
+                                return Container(
+                                  padding: const EdgeInsets.only(bottom: 2.5),
+                                  decoration: BoxDecoration(
+                                    color: ArcadeTokens.cardLip(isDark),
+                                    borderRadius: BorderRadius.circular(16),
+                                  ),
+                                  child: Container(
+                                    decoration: BoxDecoration(
+                                      color: isDark
+                                          ? JahatColors.cardDark
+                                          : JahatColors.card,
+                                      borderRadius: BorderRadius.circular(16),
+                                      border: Border.all(
+                                        color: ArcadeTokens.cardBorder(isDark),
+                                        width: 2,
+                                      ),
+                                    ),
+                                    clipBehavior: Clip.antiAlias,
+                                    child: _buildRoomTile(
+                                      room,
+                                      isTyping,
+                                      isDark,
+                                      chatState,
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
                     ),
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: isDark ? JahatColors.cardDark : JahatColors.card,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color: ArcadeTokens.cardBorder(isDark),
-                          width: 2,
+                  ],
+                ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPullToRevealArchiveHint(bool isDark) {
+    final progress = (_archivePullDistance / _archiveRevealThreshold).clamp(
+      0.0,
+      1.0,
+    );
+    final isReady = _archivePullReady;
+    final accentColor = isReady
+        ? Colors.amber.shade700
+        : (isDark
+              ? JahatColors.mutedForegroundDark
+              : JahatColors.mutedForeground);
+
+    const double maxHintHeight = 62.0;
+
+    return ClipRect(
+      child: AnimatedContainer(
+        duration: _archivePullDistance > 0
+            ? Duration.zero
+            : const Duration(milliseconds: 180),
+        curve: Curves.easeOutCubic,
+        height: progress * maxHintHeight,
+        alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: OverflowBox(
+          minHeight: 0,
+          maxHeight: maxHintHeight,
+          alignment: Alignment.bottomCenter,
+          child: Opacity(
+            opacity: (progress * 1.15).clamp(0.0, 1.0),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              decoration: BoxDecoration(
+                color: isReady
+                    ? Colors.amber.shade700.withValues(alpha: 0.14)
+                    : (isDark
+                          ? JahatColors.cardDark.withValues(alpha: 0.8)
+                          : JahatColors.card.withValues(alpha: 0.9)),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: isReady
+                      ? Colors.amber.shade700.withValues(alpha: 0.5)
+                      : ArcadeTokens.cardBorder(isDark),
+                  width: 1.5,
+                ),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Transform.scale(
+                        scale: 0.8 + (0.3 * progress),
+                        child: Transform.rotate(
+                          angle: isReady ? 0.0 : (1 - progress) * -0.25,
+                          child: Icon(
+                            isReady
+                                ? Icons.archive_rounded
+                                : Icons.arrow_downward_rounded,
+                            size: 18,
+                            color: accentColor,
+                          ),
                         ),
                       ),
-                      clipBehavior: Clip.antiAlias,
-                      child: _buildRoomTile(room, isTyping, isDark, chatState),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          isReady
+                              ? 'رها کنید تا آرشیو نمایش داده شود'
+                              : 'برای نمایش آرشیو پایین بکشید',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontFamily: 'IRANSans',
+                            fontSize: 12,
+                            fontWeight: isReady
+                                ? FontWeight.bold
+                                : FontWeight.w500,
+                            color: accentColor,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  SizedBox(
+                    width: 96,
+                    height: 3,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(2),
+                      child: LinearProgressIndicator(
+                        value: progress,
+                        backgroundColor: accentColor.withValues(alpha: 0.18),
+                        valueColor: AlwaysStoppedAnimation<Color>(accentColor),
+                      ),
                     ),
-                  );
-                },
+                  ),
+                ],
               ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildArchivedViewHeader(bool isDark) {
+    return Container(
+      padding: const EdgeInsets.only(bottom: 2.5),
+      decoration: BoxDecoration(
+        color: ArcadeTokens.cardLip(isDark),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Container(
+        decoration: BoxDecoration(
+          color: isDark ? JahatColors.cardDark : JahatColors.card,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: ArcadeTokens.cardBorder(isDark), width: 2),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: () => setState(() {
+              _showArchived = false;
+              _isArchiveRevealed = false;
+            }),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.arrow_forward_rounded,
+                    size: 20,
+                    color: JahatColors.primary,
+                  ),
+                  const SizedBox(width: 10),
+                  const Expanded(
+                    child: Text(
+                      'گفتگوهای آرشیو شده',
+                      style: TextStyle(
+                        fontFamily: 'IRANYekan',
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    'بازگشت',
+                    style: TextStyle(
+                      fontFamily: 'IRANSans',
+                      fontSize: 12,
+                      color: isDark
+                          ? JahatColors.mutedForegroundDark
+                          : JahatColors.mutedForeground,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildArchivedFolderTile(int count, int unreadCount, bool isDark) {
+    return Container(
+      padding: const EdgeInsets.only(bottom: 2.5),
+      decoration: BoxDecoration(
+        color: ArcadeTokens.cardLip(isDark),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Container(
+        decoration: BoxDecoration(
+          color: isDark ? JahatColors.cardDark : JahatColors.card,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: ArcadeTokens.cardBorder(isDark), width: 2),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            key: const Key('chat_archived_folder_tile'),
+            onTap: () => setState(() => _showArchived = true),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              child: Row(
+                children: [
+                  CircleAvatar(
+                    radius: 22,
+                    backgroundColor: Colors.amber.shade700.withValues(
+                      alpha: 0.14,
+                    ),
+                    child: Icon(
+                      Icons.archive_rounded,
+                      color: Colors.amber.shade700,
+                      size: 22,
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'گفتگوهای آرشیو شده',
+                          style: TextStyle(
+                            fontFamily: 'IRANSans',
+                            fontSize: 14,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '$count گفتگوی آرشیو شده',
+                          style: TextStyle(
+                            fontFamily: 'IRANSans',
+                            fontSize: 11.5,
+                            color: isDark
+                                ? JahatColors.mutedForegroundDark
+                                : JahatColors.mutedForeground,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (unreadCount > 0) ...[
+                    JahatBadge(count: unreadCount),
+                    const SizedBox(width: 6),
+                  ],
+                  const Icon(
+                    Icons.chevron_left_rounded,
+                    color: JahatColors.mutedForeground,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -1430,6 +1821,8 @@ class _ChatListPageState extends ConsumerState<ChatListPage>
     final lastMsg = room.lastMessage;
     final isFromMe = lastMsg?.isFromMe ?? false;
     final isMuted = chatState.isRoomMuted(room.id);
+    final isArchived = chatState.isRoomArchived(room.id);
+    final archiveColor = Colors.amber.shade700;
 
     final isPrivateChat =
         room.type == ChatRoomType.direct &&
@@ -1450,25 +1843,98 @@ class _ChatListPageState extends ConsumerState<ChatListPage>
         DismissDirection.endToStart: 0.25,
       },
       confirmDismiss: (direction) async {
-        await context.push('/chat/${room.id}');
+        // Under RTL:
+        // - startToEnd is swiping RIGHT -> LEFT (reveals right-side background): Archive / Unarchive
+        // - endToStart is swiping LEFT -> RIGHT (reveals left-side secondaryBackground): Mark as read
+        if (direction == DismissDirection.startToEnd) {
+          final notifier = ref.read(chatProvider.notifier);
+          if (isArchived) {
+            await notifier.unarchiveRoom(room.id);
+            if (!mounted) return false;
+            final remainingArchived = ref
+                .read(chatProvider)
+                .archivedRoomIds
+                .isNotEmpty;
+            if (!remainingArchived && _showArchived) {
+              setState(() => _showArchived = false);
+            }
+            ScaffoldMessenger.of(context)
+              ..hideCurrentSnackBar()
+              ..showSnackBar(
+                SnackBar(
+                  content: const Text(
+                    'گفتگو از آرشیو خارج شد',
+                    style: TextStyle(fontFamily: 'IRANSans'),
+                  ),
+                  action: SnackBarAction(
+                    label: 'لغو',
+                    onPressed: () {
+                      notifier.archiveRoom(room.id);
+                    },
+                  ),
+                ),
+              );
+          } else {
+            await notifier.archiveRoom(room.id);
+            if (!mounted) return false;
+            ScaffoldMessenger.of(context)
+              ..hideCurrentSnackBar()
+              ..showSnackBar(
+                SnackBar(
+                  content: const Text(
+                    'گفتگو به آرشیو منتقل شد',
+                    style: TextStyle(fontFamily: 'IRANSans'),
+                  ),
+                  action: SnackBarAction(
+                    label: 'لغو',
+                    onPressed: () {
+                      notifier.unarchiveRoom(room.id);
+                    },
+                  ),
+                ),
+              );
+          }
+          return false;
+        }
+
+        // Swipe right: mark unread messages as read
+        final hadUnread = room.unreadCount > 0;
+        await ref.read(chatProvider.notifier).markRoomAsRead(room.id);
+        if (!mounted) return false;
+        if (hadUnread) {
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              const SnackBar(
+                content: Text(
+                  'پیام‌ها خوانده شدند',
+                  style: TextStyle(fontFamily: 'IRANSans'),
+                ),
+                duration: Duration(seconds: 2),
+              ),
+            );
+        }
         return false;
       },
       background: Container(
-        color: JahatColors.primary.withValues(alpha: 0.12),
+        color: archiveColor.withValues(alpha: 0.14),
         alignment: Alignment.centerRight,
         padding: const EdgeInsets.symmetric(horizontal: 20),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.chat_bubble_outline_rounded, color: JahatColors.primary),
+            Icon(
+              isArchived ? Icons.unarchive_rounded : Icons.archive_rounded,
+              color: archiveColor,
+            ),
             const SizedBox(width: 8),
             Text(
-              'مشاهده پیام‌ها',
+              isArchived ? 'خروج از آرشیو' : 'آرشیو',
               style: TextStyle(
                 fontFamily: 'IRANSans',
                 fontSize: 13,
                 fontWeight: FontWeight.bold,
-                color: JahatColors.primary,
+                color: archiveColor,
               ),
             ),
           ],
@@ -1482,7 +1948,7 @@ class _ChatListPageState extends ConsumerState<ChatListPage>
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              'مشاهده پیام‌ها',
+              'خوانده شد',
               style: TextStyle(
                 fontFamily: 'IRANSans',
                 fontSize: 13,
@@ -1491,7 +1957,7 @@ class _ChatListPageState extends ConsumerState<ChatListPage>
               ),
             ),
             const SizedBox(width: 8),
-            Icon(Icons.chat_bubble_outline_rounded, color: JahatColors.primary),
+            Icon(Icons.mark_chat_read_rounded, color: JahatColors.primary),
           ],
         ),
       ),
@@ -1657,6 +2123,7 @@ class _ChatListPageState extends ConsumerState<ChatListPage>
   }
 
   void _showRoomContextActions(ChatRoom room, bool isMuted) {
+    final isArchived = ref.read(chatProvider).isRoomArchived(room.id);
     showModalBottomSheet(
       context: context,
       builder: (ctx) => Directionality(
@@ -1674,6 +2141,25 @@ class _ChatListPageState extends ConsumerState<ChatListPage>
                 onTap: () {
                   Navigator.pop(ctx);
                   ref.read(chatProvider.notifier).markRoomAsRead(room.id);
+                },
+              ),
+              ListTile(
+                leading: Icon(
+                  isArchived ? Icons.unarchive_rounded : Icons.archive_rounded,
+                  color: Colors.amber.shade700,
+                ),
+                title: Text(
+                  isArchived ? 'خروج از آرشیو' : 'آرشیو کردن گفتگو',
+                  style: const TextStyle(fontFamily: 'IRANSans'),
+                ),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  ref.read(chatProvider.notifier).toggleArchiveRoom(room.id);
+                  if (isArchived &&
+                      ref.read(chatProvider).archivedRoomIds.isEmpty &&
+                      _showArchived) {
+                    setState(() => _showArchived = false);
+                  }
                 },
               ),
               ListTile(
