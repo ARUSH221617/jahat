@@ -24,6 +24,22 @@ enum VoiceBarState { idle, recording, streaming, conversation }
 /// Defaults to false in isolated widget tests, overridden to true in main.dart.
 final hasGlobalPetAgentProvider = Provider<bool>((ref) => false);
 
+/// Whether the Pet Agent stage is currently revealed on the bottom navigation
+/// pet dock long-press. In the normal app flow the pet agent is hidden and only
+/// appears while the user holds the pet icon in the bottom navigation bar.
+class PetAgentRevealedNotifier extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  @override
+  set state(bool value) => super.state = value;
+}
+
+final petAgentRevealedProvider =
+    NotifierProvider<PetAgentRevealedNotifier, bool>(
+      PetAgentRevealedNotifier.new,
+    );
+
 /// Immutable state for the global Pet Agent.
 class PetAgentState {
   final VoiceBarState voiceBarState;

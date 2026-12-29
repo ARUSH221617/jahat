@@ -15,6 +15,7 @@ import 'package:jahat/services/auth_service.dart';
 import 'package:jahat/provider/user_provider.dart';
 import 'package:curved_navigation_bar/curved_navigation_bar.dart';
 import 'package:jahat/config/navigation/navigation_items.dart';
+import 'package:jahat/provider/pet_agent_provider.dart';
 import 'package:jahat/widgets/atoms/jahat_skeleton.dart';
 
 // Constants for consistent styling
@@ -139,7 +140,7 @@ class _TemplateState extends ConsumerState<Template>
 
   late AnimationController _templateFadeController;
   late Animation<double> _templateFadeAnimation;
-  int _selectedIndex = 0;
+  int _selectedIndex = homeNavigationIndex;
   bool _isProfileExpanded = false;
 
   @override
@@ -194,7 +195,7 @@ class _TemplateState extends ConsumerState<Template>
 
   int _mapRouteToIndex(String? route) {
     if (route == null) {
-      return 0;
+      return homeNavigationIndex;
     }
 
     // First check if current route is a direct child route
@@ -715,12 +716,36 @@ class _TemplateState extends ConsumerState<Template>
     if (router == null) return const SizedBox.shrink();
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    final navItems = bottomNavigationItems.map((item) {
-      return Container(
+    final navItems = <Widget>[];
+    for (int i = 0; i < bottomNavigationItems.length; i++) {
+      final item = bottomNavigationItems[i];
+      final icon = Container(
         padding: const EdgeInsets.all(8),
         child: Icon(item.icon, color: Colors.white, size: 24),
       );
-    }).toList();
+      if (i == petNavigationIndex) {
+        // Hold the pet dock to reveal the live Pet Agent in place.
+        navItems.add(
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onLongPressStart: (_) {
+              HapticFeedback.mediumImpact();
+              ref.read(petAgentRevealedProvider.notifier).state = true;
+              ref.read(petAgentProvider.notifier).openConversationSheet();
+            },
+            onLongPressEnd: (_) {
+              // Keep it visible only if a conversation/recording is active.
+              if (!ref.read(petAgentProvider).isVoiceActive) {
+                ref.read(petAgentRevealedProvider.notifier).state = false;
+              }
+            },
+            child: icon,
+          ),
+        );
+      } else {
+        navItems.add(icon);
+      }
+    }
 
     final surfaceBacking =
         widget.backgroundColor ?? Theme.of(context).scaffoldBackgroundColor;
@@ -762,6 +787,10 @@ class _TemplateState extends ConsumerState<Template>
       final targetRoute = bottomNavigationItems[index].routePath;
       final Uri currentUri = router.routeInformationProvider.value.uri;
 
+      // Navigating away dismisses a revealed (still idle) pet agent.
+      if (!ref.read(petAgentProvider).isVoiceActive) {
+        ref.read(petAgentRevealedProvider.notifier).state = false;
+      }
       if (currentUri.path != targetRoute) {
         setState(() => _selectedIndex = index);
         router.go(targetRoute);

@@ -77,6 +77,11 @@ class FakeAuthNotifier extends ChangeNotifier implements AuthStateNotifier {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+class _RevealedPetNotifier extends PetAgentRevealedNotifier {
+  @override
+  bool build() => true;
+}
+
 class _TestRouteNotifier extends CurrentRoutePathNotifier {
   final String _initial;
   _TestRouteNotifier(this._initial);
@@ -110,6 +115,7 @@ void main() {
               }),
               authStateProvider.overrideWith((ref) => authNotifier),
               hasGlobalPetAgentProvider.overrideWithValue(true),
+              petAgentRevealedProvider.overrideWith(_RevealedPetNotifier.new),
             ],
             child: Consumer(
               builder: (context, ref, _) {
@@ -289,6 +295,7 @@ void main() {
               }),
               authStateProvider.overrideWith((ref) => authNotifier),
               hasGlobalPetAgentProvider.overrideWithValue(true),
+              petAgentRevealedProvider.overrideWith(_RevealedPetNotifier.new),
               currentRoutePathProvider.overrideWith(
                 () => _TestRouteNotifier('/dashboard'),
               ),

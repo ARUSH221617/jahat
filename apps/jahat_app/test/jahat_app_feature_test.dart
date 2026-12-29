@@ -37,6 +37,19 @@ void main() {
       expect(paths, contains('/chat'));
       expect(paths, contains('/gamification'));
       expect(paths, contains('/profile'));
+
+      // Home (dashboard) sits in the exact center of the bar.
+      expect(
+        bottomNavigationItems[homeNavigationIndex].routePath,
+        '/dashboard',
+      );
+      expect(homeNavigationIndex, bottomNavigationItems.length ~/ 2);
+      // The pet mascot dock is a hold-to-reveal trigger, not a page jump.
+      expect(
+        bottomNavigationItems[petNavigationIndex].routePath,
+        '/gamification',
+      );
+      expect(petNavigationIndex, bottomNavigationItems.length - 1);
     });
 
     test('App router defines all required modern user flows', () {
