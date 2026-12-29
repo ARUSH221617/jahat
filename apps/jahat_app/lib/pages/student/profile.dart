@@ -153,6 +153,17 @@ class _StudentProfilePageState extends ConsumerState<StudentProfilePage>
                       ),
                     ListTile(
                       leading: Icon(
+                        Icons.edit_outlined,
+                        color: Theme.of(ctx).colorScheme.primary,
+                      ),
+                      title: const Text(
+                        'ویرایش اطلاعات پروفایل',
+                        style: TextStyle(fontFamily: 'IRANYekan'),
+                      ),
+                      onTap: () => Navigator.of(ctx).pop('edit_profile'),
+                    ),
+                    ListTile(
+                      leading: Icon(
                         Icons.settings_outlined,
                         color: Theme.of(ctx).colorScheme.onSurfaceVariant,
                       ),
@@ -173,6 +184,10 @@ class _StudentProfilePageState extends ConsumerState<StudentProfilePage>
     );
 
     if (!mounted || action == null) return;
+    if (action == 'edit_profile') {
+      unawaited(context.push('/profile/edit'));
+      return;
+    }
     if (action == 'settings') {
       unawaited(context.push('/settings'));
       return;

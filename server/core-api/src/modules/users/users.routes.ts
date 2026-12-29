@@ -3,6 +3,7 @@ import path from 'path';
 import { FastifyInstance, FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import { prisma } from '../../database/index.js';
 import { authenticate, requirePermission, requireRoles } from '../../middleware/auth.js';
+import { AuthService } from '../auth/auth.service.js';
 
 export const userRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) => {
   // Get Current User Profile
@@ -49,20 +50,97 @@ export const userRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
           properties: {
             name: { type: 'string' },
             avatar: { type: 'string' },
+            mobile: { type: 'string' },
+            otpCode: { anyOf: [{ type: 'string' }, { type: 'number' }] },
           },
         },
       },
     },
     async (request, reply) => {
-      const { name, avatar } = request.body as { name?: string; avatar?: string };
-      const updated = await prisma.user.update({
+      const { name, avatar, mobile, otpCode } = request.body as {
+        name?: string;
+        avatar?: string;
+        mobile?: string;
+        otpCode?: string | number;
+      };
+
+      const currentUser = await prisma.user.findUnique({
         where: { id: request.authUser!.id },
-        data: {
-          ...(name !== undefined && { name }),
-          ...(avatar !== undefined && { avatar }),
-        },
+        select: { id: true, mobile: true },
       });
-      return { user: updated };
+
+      if (!currentUser) {
+        return reply.status(404).send({ error: 'کاربر یافت نشد' });
+      }
+
+      let targetMobile = currentUser.mobile;
+      const rawMobile = mobile ? mobile.trim().replace(/[\s-]/g, '') : '';
+      const cleanMobile = rawMobile ? AuthService.normalizeMobile(rawMobile) : '';
+
+      if (cleanMobile && cleanMobile !== currentUser.mobile) {
+        if (!/^09\d{9}$/.test(cleanMobile)) {
+          return reply.status(400).send({
+            error: 'فرمت شماره موبایل نامعتبر است (مثال: 09123456789)',
+          });
+        }
+
+        const existingUser = await prisma.user.findUnique({
+          where: { mobile: cleanMobile },
+          select: { id: true },
+        });
+
+        if (existingUser && existingUser.id !== request.authUser!.id) {
+          return reply.status(400).send({
+            error: 'این شماره موبایل قبلاً توسط کاربر دیگری ثبت شده است',
+          });
+        }
+
+        if (otpCode === undefined || otpCode === null || String(otpCode).trim() === '') {
+          return reply.status(400).send({
+            error: 'جهت تغییر شماره موبایل، ورود کد تایید ارسال شده الزامی است',
+            requireOtp: true,
+          });
+        }
+
+        const parsedOtp = Number(String(otpCode).trim());
+        if (!Number.isFinite(parsedOtp)) {
+          return reply.status(400).send({
+            error: 'کد تایید باید به صورت عددی وارد شود',
+          });
+        }
+
+        try {
+          await AuthService.verifyOtp(cleanMobile, parsedOtp, true);
+        } catch (otpErr: any) {
+          return reply.status(400).send({
+            error: otpErr?.message || 'کد تایید شماره موبایل نامعتبر یا منقضی شده است',
+          });
+        }
+
+        targetMobile = cleanMobile;
+      }
+
+      const trimmedName = name !== undefined ? name.trim() : undefined;
+
+      let updated;
+      try {
+        updated = await prisma.user.update({
+          where: { id: request.authUser!.id },
+          data: {
+            ...(trimmedName !== undefined && { name: trimmedName }),
+            ...(avatar !== undefined && { avatar }),
+            ...(targetMobile !== currentUser.mobile && { mobile: targetMobile }),
+          },
+        });
+      } catch (err: any) {
+        if (err?.code === 'P2002') {
+          return reply.status(400).send({
+            error: 'این شماره موبایل قبلاً توسط کاربر دیگری ثبت شده است',
+          });
+        }
+        throw err;
+      }
+      return { success: true, user: updated };
     }
   );
 

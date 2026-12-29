@@ -65,6 +65,9 @@ export const authRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
 
       try {
         const { user, isNewUser } = await AuthService.verifyOtp(mobile, code);
+        if (!user) {
+          return reply.status(400).send({ error: 'کاربر یافت نشد' });
+        }
         const token = fastify.jwt.sign(
           { id: user.id, mobile: user.mobile, role: user.role, name: user.name },
           { expiresIn: '30d' }

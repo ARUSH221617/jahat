@@ -14,15 +14,23 @@ class UsersApi {
     return response as Map<String, dynamic>;
   }
 
-  /// Updates editable profile fields (name, avatar, gradeId).
+  /// Updates editable profile fields (name, avatar, mobile with optional otpCode, gradeId).
   Future<Map<String, dynamic>> updateMe({
     String? name,
     String? avatar,
+    String? mobile,
+    String? otpCode,
     String? gradeId,
   }) async {
     final response = await _client.patch(
       ApiEndpoints.usersMe,
-      data: {'name': ?name, 'avatar': ?avatar, 'gradeId': ?gradeId},
+      data: {
+        'name': ?name,
+        'avatar': ?avatar,
+        'mobile': ?mobile,
+        'otpCode': ?otpCode,
+        'gradeId': ?gradeId,
+      },
     );
     return response as Map<String, dynamic>;
   }

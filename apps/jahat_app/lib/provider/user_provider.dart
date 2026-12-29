@@ -199,6 +199,48 @@ class UserProvider extends Notifier<UserState> {
     state = state.copyWith(userData: updatedUser);
   }
 
+  /// Sends an update to `/api/v1/users/me` for editable profile fields
+  /// (`name`, `mobile`, optional `otpCode`) and persists the updated user locally.
+  Future<User> updateProfile({
+    String? name,
+    String? mobile,
+    String? otpCode,
+  }) async {
+    final response = await _apiService.users.updateMe(
+      name: name,
+      mobile: mobile,
+      otpCode: otpCode,
+    );
+
+    final rawUser = response['user'];
+    final current = state.userData;
+    User updatedUser;
+    if (rawUser is Map<String, dynamic>) {
+      final serverName = rawUser['name']?.toString();
+      final serverMobile = rawUser['mobile']?.toString();
+      if (current != null) {
+        updatedUser = current.copyWith(
+          name: serverName ?? name ?? current.name,
+          mobile: serverMobile ?? mobile ?? current.mobile,
+        );
+      } else {
+        updatedUser = User.fromMap(rawUser);
+      }
+    } else if (current != null) {
+      updatedUser = current.copyWith(
+        name: name ?? current.name,
+        mobile: mobile ?? current.mobile,
+      );
+    } else {
+      throw StateError('No user data available after update');
+    }
+
+    await DatabaseService().database;
+    await DatabaseService().userDao.upsert(updatedUser);
+    state = state.copyWith(userData: updatedUser, error: null);
+    return updatedUser;
+  }
+
   Future<void> applyUploadedAvatar(String avatarUrl) async {
     final current = state.userData;
     if (current == null) {

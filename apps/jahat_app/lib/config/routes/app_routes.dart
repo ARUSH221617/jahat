@@ -25,6 +25,7 @@ import 'package:jahat/pages/player/interactive_player_page.dart';
 import 'package:jahat/pages/reports.dart';
 import 'package:jahat/pages/roadmap/roadmap_page.dart';
 import 'package:jahat/pages/student/downloads_page.dart';
+import 'package:jahat/pages/student/edit_profile_page.dart';
 import 'package:jahat/pages/student/profile.dart';
 import 'package:jahat/pages/student/settings.dart';
 import 'package:jahat/pages/welcome.dart';
@@ -396,6 +397,14 @@ List<GoRoute> get routes => [
     name: 'profile',
     pageBuilder: (context, state) =>
         _buildPage(const StudentProfilePage(), state.matchedLocation),
+    routes: [
+      GoRoute(
+        path: 'edit',
+        name: 'profile-edit',
+        pageBuilder: (context, state) =>
+            _buildPage(const EditProfilePage(), state.matchedLocation),
+      ),
+    ],
   ),
   GoRoute(
     path: '/settings',

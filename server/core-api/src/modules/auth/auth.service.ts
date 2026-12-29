@@ -247,7 +247,7 @@ export class AuthService {
     return { success: true, message: 'OTP sent successfully.' };
   }
 
-  static async verifyOtp(mobile: string, code: number) {
+  static async verifyOtp(mobile: string, code: number, skipUserCreation = false) {
     const cleanMobile = this.normalizeMobile(mobile);
     const otpRecord = await prisma.otp.findUnique({ where: { mobile: cleanMobile } });
 
@@ -275,6 +275,10 @@ export class AuthService {
     }
 
     await prisma.otp.delete({ where: { mobile: cleanMobile } });
+
+    if (skipUserCreation) {
+      return { success: true, user: null, isNewUser: false };
+    }
 
     let user = await prisma.user.findUnique({ where: { mobile: cleanMobile } });
     let isNewUser = false;

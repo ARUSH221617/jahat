@@ -498,21 +498,49 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                               ),
                             ),
                             const SizedBox(height: 14),
-                            SizedBox(
-                              width: 210,
-                              child: Duo3DActionButton(
-                                label: _isUploadingAvatar
-                                    ? 'در حال آپلود...'
-                                    : 'تغییر تصویر',
-                                icon: Icons.camera_alt_rounded,
-                                isLoading: _isUploadingAvatar,
-                                backgroundColor: JahatColors.primary,
-                                lipColor: const Color(0xFF1E2696),
-                                textColor: Colors.white,
-                                fontSize: 13.5,
-                                borderRadius: 14,
-                                onTap: _isUploadingAvatar ? null : uploadAvatar,
-                              ),
+                            Wrap(
+                              alignment: WrapAlignment.center,
+                              spacing: 10,
+                              runSpacing: 10,
+                              children: [
+                                SizedBox(
+                                  width: 170,
+                                  child: Duo3DActionButton(
+                                    label: _isUploadingAvatar
+                                        ? 'در حال آپلود...'
+                                        : 'تغییر تصویر',
+                                    icon: Icons.camera_alt_rounded,
+                                    isLoading: _isUploadingAvatar,
+                                    backgroundColor: JahatColors.primary,
+                                    lipColor: const Color(0xFF1E2696),
+                                    textColor: Colors.white,
+                                    fontSize: 13.5,
+                                    borderRadius: 14,
+                                    onTap: _isUploadingAvatar
+                                        ? null
+                                        : uploadAvatar,
+                                  ),
+                                ),
+                                SizedBox(
+                                  width: 170,
+                                  child: Duo3DActionButton(
+                                    label: 'ویرایش اطلاعات',
+                                    icon: Icons.edit_rounded,
+                                    backgroundColor: isDark
+                                        ? const Color(0xFF334155)
+                                        : const Color(0xFFE2E8F0),
+                                    lipColor: isDark
+                                        ? const Color(0xFF1E293B)
+                                        : const Color(0xFFCBD5E1),
+                                    textColor: isDark
+                                        ? Colors.white
+                                        : JahatColors.foreground,
+                                    fontSize: 13.5,
+                                    borderRadius: 14,
+                                    onTap: () => context.push('/profile/edit'),
+                                  ),
+                                ),
+                              ],
                             ),
                           ],
                         ),
