@@ -25,10 +25,6 @@ android {
         targetCompatibility = JavaVersion.VERSION_11
     }
 
-    kotlinOptions {
-        jvmTarget = JavaVersion.VERSION_11.toString()
-    }
-
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "ir.arush.jahat"
@@ -78,6 +74,12 @@ android {
     }
 }
 
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11)
+    }
+}
+
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }
@@ -93,10 +95,10 @@ tasks.register("reverseAdbPorts") {
             if (adb.exists()) {
                 val ports = listOf(3000, 3001, 3002, 9000)
                 ports.forEach { port ->
-                    exec {
+                    providers.exec {
                         commandLine(adb.absolutePath, "reverse", "tcp:$port", "tcp:$port")
                         isIgnoreExitValue = true
-                    }
+                    }.result.get()
                 }
             }
         } catch (_: Exception) {}

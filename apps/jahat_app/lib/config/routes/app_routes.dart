@@ -428,7 +428,9 @@ List<GoRoute> get routes => [
                 _buildPage(const NetworkSyncPage(), state.matchedLocation),
           ),
           GoRoute(
-            path: developerCrashReportsPath.substring(developerRoutePrefix.length),
+            path: developerCrashReportsPath.substring(
+              developerRoutePrefix.length,
+            ),
             name: 'developer-crash-reports',
             pageBuilder: (context, state) =>
                 _buildPage(const CrashReportsPage(), state.matchedLocation),

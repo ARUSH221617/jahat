@@ -1543,7 +1543,10 @@ class _InteractivePlayerPageState extends ConsumerState<InteractivePlayerPage>
         indicator: BoxDecoration(
           color: isDark ? JahatColors.cardDark : Colors.white,
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: ArcadeTokens.cardBorder(isDark), width: 1.5),
+          border: Border.all(
+            color: ArcadeTokens.cardBorder(isDark),
+            width: 1.5,
+          ),
           boxShadow: [
             BoxShadow(
               color: ArcadeTokens.cardLip(isDark),

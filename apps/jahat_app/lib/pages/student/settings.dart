@@ -139,7 +139,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           ),
           title: const Text(
             'خطا در آپلود آواتار',
-            style: TextStyle(fontFamily: 'IRANYekan', fontWeight: FontWeight.w800),
+            style: TextStyle(
+              fontFamily: 'IRANYekan',
+              fontWeight: FontWeight.w800,
+            ),
           ),
           content: const Text(
             'آیا می‌خواهید دوباره تلاش کنید؟',
@@ -148,14 +151,20 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(context).pop(),
-              child: const Text('انصراف', style: TextStyle(fontFamily: 'IRANYekan')),
+              child: const Text(
+                'انصراف',
+                style: TextStyle(fontFamily: 'IRANYekan'),
+              ),
             ),
             FilledButton(
               onPressed: () {
                 Navigator.of(context).pop();
                 _uploadAvatarFile(_lastAvatarFileData);
               },
-              child: const Text('تلاش مجدد', style: TextStyle(fontFamily: 'IRANYekan')),
+              child: const Text(
+                'تلاش مجدد',
+                style: TextStyle(fontFamily: 'IRANYekan'),
+              ),
             ),
           ],
         );
@@ -247,7 +256,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             ),
             child: SafeArea(
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -545,8 +557,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                                 icon: Icons.mic_rounded,
                                 iconColor: JahatColors.primary,
                                 title: 'فرمان صوتی «جهت بیدار»',
-                                subtitle:
-                                    'شنیدن فرمان و بیدار شدن پت همراه در پس‌زمینه',
+                                subtitle: 'شنیدن فرمان و بیدار شدن پت همراه در پس‌زمینه',
                                 isDark: isDark,
                                 trailing: Switch(
                                   value: wakeWordState.isEnabled,
@@ -578,8 +589,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                               icon: Icons.chat_bubble_outline_rounded,
                               iconColor: const Color(0xFF0D9488),
                               title: 'تنظیمات گفتگو',
-                              subtitle:
-                                  'مدیریت حریم خصوصی، وضعیت آنلاین، مخاطبین و اعلان‌های چت',
+                              subtitle: 'مدیریت حریم خصوصی، وضعیت آنلاین، مخاطبین و اعلان‌های چت',
                               isDark: isDark,
                               onTap: () => context.push('/setting/chat'),
                             ),
@@ -591,8 +601,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                               icon: Icons.download_for_offline_rounded,
                               iconColor: JahatColors.gems,
                               title: 'مدیریت دانلودها و پخش آفلاین',
-                              subtitle:
-                                  'مشاهده ویدیوهای ذخیره‌شده و فضای مصرفی دستگاه',
+                              subtitle: 'مشاهده ویدیوهای ذخیره‌شده و فضای مصرفی دستگاه',
                               isDark: isDark,
                               onTap: () => context.push('/downloads'),
                             ),

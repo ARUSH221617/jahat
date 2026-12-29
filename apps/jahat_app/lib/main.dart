@@ -192,10 +192,7 @@ GoRouter _createAppRouter(Ref ref) {
           developerCrashReportsPath => 'crash reports',
           _ => routePath.split('/')[1],
         };
-        AppLogger.diagnostics.record(
-          AppLogSource.navigation,
-          'Opened $screen',
-        );
+        AppLogger.diagnostics.record(AppLogSource.navigation, 'Opened $screen');
         ref.read(currentRoutePathProvider.notifier).state = routePath;
       }),
     ],

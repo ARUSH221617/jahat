@@ -895,53 +895,53 @@ class _QuickStats extends StatelessWidget {
               ),
               child: Icon(stat.icon, color: stat.color, size: 24),
             ),
-          const SizedBox(width: 12),
+            const SizedBox(width: 12),
 
-          // Text content
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  stat.label,
-                  style: textTheme.labelSmall!.copyWith(
-                    color: colorScheme.onSurfaceVariant,
-                    fontFamily: 'IRANSans',
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 2),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerRight,
-                  child: Text(
-                    stat.value,
-                    style: textTheme.titleMedium!.copyWith(
-                      fontWeight: FontWeight.bold,
-                      fontFamily: 'IRANYekan',
-                      color: colorScheme.onSurface,
-                    ),
-                  ),
-                ),
-                if (stat.subValue != null) ...[
-                  const SizedBox(height: 1),
+            // Text content
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
                   Text(
-                    stat.subValue!,
+                    stat.label,
                     style: textTheme.labelSmall!.copyWith(
-                      color: stat.color,
-                      fontSize: 10,
-                      fontWeight: FontWeight.w600,
+                      color: colorScheme.onSurfaceVariant,
                       fontFamily: 'IRANSans',
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
+                  const SizedBox(height: 2),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Text(
+                      stat.value,
+                      style: textTheme.titleMedium!.copyWith(
+                        fontWeight: FontWeight.bold,
+                        fontFamily: 'IRANYekan',
+                        color: colorScheme.onSurface,
+                      ),
+                    ),
+                  ),
+                  if (stat.subValue != null) ...[
+                    const SizedBox(height: 1),
+                    Text(
+                      stat.subValue!,
+                      style: textTheme.labelSmall!.copyWith(
+                        color: stat.color,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w600,
+                        fontFamily: 'IRANSans',
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
-          ),
           ],
         ),
       ),

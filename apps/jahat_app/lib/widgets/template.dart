@@ -107,6 +107,10 @@ class Template extends ConsumerStatefulWidget {
   /// Optional location for the floating action button.
   final FloatingActionButtonLocation? floatingActionButtonLocation;
 
+  /// Whether the body shrinks when the keyboard opens.
+  /// Set false to keep the page layout fixed under an open keyboard.
+  final bool resizeToAvoidBottomInset;
+
   /// Creates a [Template].
   const Template({
     super.key,
@@ -121,6 +125,7 @@ class Template extends ConsumerStatefulWidget {
     this.primaryBgGColor,
     this.floatingActionButton,
     this.floatingActionButtonLocation,
+    this.resizeToAvoidBottomInset = true,
   });
 
   @override
@@ -228,12 +233,15 @@ class _TemplateState extends ConsumerState<Template>
         Widget? effectiveFab = widget.floatingActionButton;
         FloatingActionButtonLocation? effectiveFabLocation =
             widget.floatingActionButtonLocation;
+        var effectiveResize = widget.resizeToAvoidBottomInset;
 
         if (content is Directionality && (content.child is Scaffold)) {
           final scaffold = content.child as Scaffold;
           effectiveBgColor ??= scaffold.backgroundColor;
           effectiveFab ??= scaffold.floatingActionButton;
           effectiveFabLocation ??= scaffold.floatingActionButtonLocation;
+          effectiveResize =
+              effectiveResize && (scaffold.resizeToAvoidBottomInset ?? true);
           content = Directionality(
             textDirection: content.textDirection,
             child: scaffold.body ?? const SizedBox.shrink(),
@@ -242,6 +250,8 @@ class _TemplateState extends ConsumerState<Template>
           effectiveBgColor ??= content.backgroundColor;
           effectiveFab ??= content.floatingActionButton;
           effectiveFabLocation ??= content.floatingActionButtonLocation;
+          effectiveResize =
+              effectiveResize && (content.resizeToAvoidBottomInset ?? true);
           content = content.body ?? const SizedBox.shrink();
         }
 
@@ -252,6 +262,7 @@ class _TemplateState extends ConsumerState<Template>
               : (effectiveBgColor ?? colorScheme.surface),
           extendBody: false,
           extendBodyBehindAppBar: false,
+          resizeToAvoidBottomInset: effectiveResize,
           floatingActionButton: effectiveFab,
           floatingActionButtonLocation: effectiveFabLocation,
           appBar: widget.showAppBar

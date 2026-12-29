@@ -40,11 +40,11 @@ subprojects {
     }
 
     tasks.withType<KotlinCompile>().configureEach {
-        kotlinOptions {
+        compilerOptions {
             // Some third-party plugins still trigger Kotlin deprecation warnings on
             // Android APIs (e.g. MediaStore thumbnail constants). Keep warnings as
             // warnings so release builds don't fail when a plugin emits them.
-            allWarningsAsErrors = false
+            allWarningsAsErrors.set(false)
         }
     }
 

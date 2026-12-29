@@ -73,9 +73,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
         child: Stack(
           children: [
             // Layer 0–2: Atmospheric Living-World Backdrop (§2)
-            Positioned.fill(
-              child: _WorldBackdrop(isDark: isDark),
-            ),
+            Positioned.fill(child: _WorldBackdrop(isDark: isDark)),
 
             // Layer 3: Foreground Tactile Content
             SingleChildScrollView(
@@ -802,9 +800,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
         color: isDark ? const Color(0xFF071318) : const Color(0xFFE2EEF4),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: isDark
-              ? const Color(0xFF142730)
-              : const Color(0xFFCDE0E9),
+          color: isDark ? const Color(0xFF142730) : const Color(0xFFCDE0E9),
           width: 1,
         ),
       ),
@@ -890,9 +886,7 @@ class _WorldBackdrop extends StatelessWidget {
                 shape: BoxShape.circle,
                 gradient: RadialGradient(
                   colors: [
-                    JahatColors.primary.withValues(
-                      alpha: isDark ? 0.14 : 0.08,
-                    ),
+                    JahatColors.primary.withValues(alpha: isDark ? 0.14 : 0.08),
                     Colors.transparent,
                   ],
                 ),

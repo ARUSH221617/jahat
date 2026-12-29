@@ -301,6 +301,9 @@ class _PetSanctuaryPageState extends ConsumerState<PetSanctuaryPage>
         pageTitle: 'پناهگاه هدهد',
         showBackButton: false,
         child: Scaffold(
+          // Keyboard only lifts the rename dialog; the stage stays put instead of
+          // compacting the whole page when viewInsets change.
+          resizeToAvoidBottomInset: false,
           backgroundColor: isDark
               ? JahatColors.backgroundDark
               : JahatColors.background,

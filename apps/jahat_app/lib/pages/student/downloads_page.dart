@@ -86,7 +86,10 @@ class DownloadsPage extends ConsumerWidget {
                           style: TextButton.styleFrom(
                             foregroundColor: JahatColors.destructive,
                           ),
-                          icon: const Icon(Icons.delete_sweep_rounded, size: 18),
+                          icon: const Icon(
+                            Icons.delete_sweep_rounded,
+                            size: 18,
+                          ),
                           label: const Text(
                             'حذف همه',
                             style: TextStyle(
@@ -307,7 +310,10 @@ class DownloadsPage extends ConsumerWidget {
                           ),
                         ),
                         const SizedBox(width: 8),
-                        const Text('•', style: TextStyle(color: Color(0xFF94A3B8))),
+                        const Text(
+                          '•',
+                          style: TextStyle(color: Color(0xFF94A3B8)),
+                        ),
                         const SizedBox(width: 8),
                         Text(
                           _formatDuration(item.durationSec),
@@ -513,7 +519,10 @@ class DownloadsPage extends ConsumerWidget {
         ),
         title: const Text(
           'حذف ویدیو',
-          style: TextStyle(fontFamily: 'IRANYekan', fontWeight: FontWeight.w800),
+          style: TextStyle(
+            fontFamily: 'IRANYekan',
+            fontWeight: FontWeight.w800,
+          ),
         ),
         content: Text(
           'آیا از حذف ویدیوی «${item.lessonTitle}» از حافظه دستگاه مطمئن هستید؟',
@@ -564,7 +573,10 @@ class DownloadsPage extends ConsumerWidget {
         ),
         title: const Text(
           'حذف همه دانلودها',
-          style: TextStyle(fontFamily: 'IRANYekan', fontWeight: FontWeight.w800),
+          style: TextStyle(
+            fontFamily: 'IRANYekan',
+            fontWeight: FontWeight.w800,
+          ),
         ),
         content: const Text(
           'آیا مطمئن هستید که می‌خواهید تمام ویدیوهای ذخیره‌شده را از دستگاه پاک نمایید؟',
