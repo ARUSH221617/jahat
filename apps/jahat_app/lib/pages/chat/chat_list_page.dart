@@ -291,179 +291,316 @@ class _ChatListPageState extends ConsumerState<ChatListPage>
   }
 
   Widget _buildThreeDotMenu(BuildContext context, bool isAdmin, bool isDark) {
-    return PopupMenuButton<String>(
-      key: const Key('chat_three_dot_menu'),
-      icon: const Icon(Icons.more_vert_rounded),
-      tooltip: 'منوی گفتگو',
-      color: isDark ? JahatColors.cardDark : Colors.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      onSelected: (value) {
-        switch (value) {
-          case 'new_group':
-            if (isAdmin) {
-              _showNewChatDialog(
-                isAdmin: isAdmin,
-                initialType: ChatRoomType.group,
-              );
-            }
-            break;
-          case 'new_channel':
-            if (isAdmin) {
-              _showNewChatDialog(
-                isAdmin: isAdmin,
-                initialType: ChatRoomType.channel,
-              );
-            }
-            break;
-          case 'contacts':
-            _showContactsSheet();
-            break;
-          case 'chat_settings':
-            context.push('/setting/chat');
-            break;
-          case 'night_mode':
-            final isCurrentlyDark = ref.read(themeProvider) == ThemeMode.dark;
-            ref.read(themeProvider.notifier).toggleTheme(!isCurrentlyDark);
-            break;
-        }
-      },
-      itemBuilder: (ctx) => [
-        PopupMenuItem<String>(
-          key: const Key('chat_menu_new_group'),
-          value: 'new_group',
-          enabled: isAdmin,
-          child: Row(
-            children: [
-              Icon(
-                Icons.group_add_rounded,
-                size: 20,
-                color: isAdmin
-                    ? JahatColors.primary
-                    : JahatColors.mutedForeground,
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Text(
-                      'گروه جدید',
-                      style: TextStyle(fontFamily: 'IRANYekan', fontSize: 13.5),
-                    ),
-                    if (!isAdmin)
-                      const Text(
-                        'محدود برای کاربران عادی',
-                        style: TextStyle(
-                          fontFamily: 'IRANYekan',
-                          fontSize: 10.5,
-                          color: JahatColors.mutedForeground,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-        if (isAdmin)
-          const PopupMenuItem<String>(
-            key: Key('chat_menu_new_channel'),
-            value: 'new_channel',
-            child: Row(
-              children: [
-                Icon(
-                  Icons.campaign_rounded,
-                  size: 20,
-                  color: JahatColors.primary,
-                ),
-                SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    'کانال جدید',
-                    style: TextStyle(fontFamily: 'IRANYekan', fontSize: 13.5),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        const PopupMenuItem<String>(
-          key: Key('chat_menu_contacts'),
-          value: 'contacts',
-          child: Row(
-            children: [
-              Icon(
-                Icons.contacts_rounded,
-                size: 20,
-                color: JahatColors.primary,
-              ),
-              SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  'مخاطبین',
-                  style: TextStyle(fontFamily: 'IRANYekan', fontSize: 13.5),
-                ),
-              ),
-            ],
-          ),
-        ),
-        const PopupMenuItem<String>(
-          key: Key('chat_menu_settings'),
-          value: 'chat_settings',
-          child: Row(
-            children: [
-              Icon(
-                Icons.settings_rounded,
-                size: 20,
-                color: JahatColors.primary,
-              ),
-              SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  'تنظیمات گفتگو',
-                  style: TextStyle(fontFamily: 'IRANYekan', fontSize: 13.5),
-                ),
-              ),
-            ],
-          ),
-        ),
-        const PopupMenuDivider(),
-        PopupMenuItem<String>(
-          key: const Key('chat_menu_night_mode'),
-          value: 'night_mode',
-          child: Consumer(
-            builder: (context, menuRef, _) {
-              final themeMode = menuRef.watch(themeProvider);
-              final isDarkMode = themeMode == ThemeMode.dark;
-              return Row(
-                children: [
-                  Icon(
-                    isDarkMode
-                        ? Icons.dark_mode_rounded
-                        : Icons.light_mode_rounded,
-                    size: 20,
-                    color: JahatColors.primary,
-                  ),
-                  const SizedBox(width: 12),
-                  const Expanded(
-                    child: Text(
-                      'حالت تاریک',
-                      style: TextStyle(fontFamily: 'IRANYekan', fontSize: 13.5),
-                    ),
-                  ),
-                  Switch(
-                    value: isDarkMode,
-                    onChanged: (value) {
-                      menuRef.read(themeProvider.notifier).toggleTheme(value);
-                    },
-                  ),
-                ],
-              );
-            },
-          ),
-        ),
-      ],
+    return Builder(
+      builder: (buttonContext) => IconButton(
+        key: const Key('chat_three_dot_menu'),
+        icon: const Icon(Icons.more_vert_rounded),
+        tooltip: 'منوی گفتگو',
+        onPressed: () => _showThreeDotMenu(buttonContext, isAdmin, isDark),
+      ),
     );
+  }
+
+  Future<void> _showThreeDotMenu(
+    BuildContext buttonContext,
+    bool isAdmin,
+    bool isDark,
+  ) async {
+    final renderBox = buttonContext.findRenderObject() as RenderBox?;
+    final overlay =
+        Overlay.of(buttonContext).context.findRenderObject() as RenderBox?;
+    if (renderBox == null || overlay == null) return;
+
+    final buttonOffset = renderBox.localToGlobal(
+      Offset.zero,
+      ancestor: overlay,
+    );
+    final buttonRect = buttonOffset & renderBox.size;
+    final screenSize = overlay.size;
+
+    const menuWidth = 232.0;
+    const horizontalMargin = 12.0;
+    final maxWidth = (screenSize.width - horizontalMargin * 2).clamp(
+      180.0,
+      menuWidth,
+    );
+    final left = buttonRect.left.clamp(
+      horizontalMargin,
+      (screenSize.width - maxWidth - horizontalMargin).clamp(
+        horizontalMargin,
+        double.infinity,
+      ),
+    );
+    final top = buttonRect.bottom + 8.0;
+
+    final selected = await Navigator.of(buttonContext).push<String>(
+      PageRouteBuilder<String>(
+        opaque: false,
+        barrierDismissible: true,
+        barrierColor: Colors.transparent,
+        barrierLabel: 'بستن منوی گفتگو',
+        transitionDuration: const Duration(milliseconds: 160),
+        reverseTransitionDuration: const Duration(milliseconds: 120),
+        pageBuilder: (routeCtx, animation, _) {
+          final curvedAnimation = CurvedAnimation(
+            parent: animation,
+            curve: Curves.easeOutCubic,
+            reverseCurve: Curves.easeInCubic,
+          );
+
+          return Stack(
+            children: [
+              Positioned(
+                left: left,
+                top: top,
+                width: maxWidth,
+                child: FadeTransition(
+                  opacity: curvedAnimation,
+                  child: ScaleTransition(
+                    scale: Tween<double>(
+                      begin: 0.94,
+                      end: 1.0,
+                    ).animate(curvedAnimation),
+                    alignment: Alignment.topLeft,
+                    child: Directionality(
+                      textDirection: TextDirection.rtl,
+                      child: Consumer(
+                        builder: (ctx, menuRef, _) {
+                          final themeMode = menuRef.watch(themeProvider);
+                          final isDarkMode = themeMode == ThemeMode.dark;
+                          final borderColor = ArcadeTokens.cardBorder(
+                            isDarkMode,
+                          );
+                          final lipColor = ArcadeTokens.cardLip(isDarkMode);
+                          final surfaceColor = isDarkMode
+                              ? JahatColors.cardDark
+                              : JahatColors.card;
+                          final dividerColor = borderColor.withValues(
+                            alpha: isDarkMode ? 0.65 : 0.7,
+                          );
+                          final textColor = isDarkMode
+                              ? JahatColors.foregroundDark
+                              : JahatColors.foreground;
+                          final disabledTextColor = isDarkMode
+                              ? JahatColors.mutedForegroundDark
+                              : JahatColors.mutedForeground;
+
+                          Widget buildMenuItem({
+                            required Key key,
+                            required IconData icon,
+                            required String label,
+                            String? subtitle,
+                            bool enabled = true,
+                            Widget? trailing,
+                            VoidCallback? onTap,
+                          }) {
+                            return Material(
+                              color: Colors.transparent,
+                              child: InkWell(
+                                key: key,
+                                onTap: enabled ? onTap : null,
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                    vertical: 11,
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Icon(
+                                        icon,
+                                        size: 20,
+                                        color: enabled
+                                            ? JahatColors.primary
+                                            : disabledTextColor,
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Text(
+                                              label,
+                                              style: TextStyle(
+                                                fontFamily: 'IRANYekan',
+                                                fontSize: 13.5,
+                                                fontWeight: FontWeight.w600,
+                                                color: enabled
+                                                    ? textColor
+                                                    : disabledTextColor,
+                                              ),
+                                            ),
+                                            if (subtitle != null) ...[
+                                              const SizedBox(height: 2),
+                                              Text(
+                                                subtitle,
+                                                style: TextStyle(
+                                                  fontFamily: 'IRANYekan',
+                                                  fontSize: 10.5,
+                                                  color: disabledTextColor,
+                                                ),
+                                              ),
+                                            ],
+                                          ],
+                                        ),
+                                      ),
+                                      if (trailing != null) ...[
+                                        const SizedBox(width: 8),
+                                        trailing,
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            );
+                          }
+
+                          return Container(
+                            padding: const EdgeInsets.only(bottom: 3),
+                            decoration: BoxDecoration(
+                              color: lipColor,
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: surfaceColor,
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(
+                                  color: borderColor,
+                                  width: 2,
+                                ),
+                              ),
+                              clipBehavior: Clip.antiAlias,
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  buildMenuItem(
+                                    key: const Key('chat_menu_new_group'),
+                                    icon: Icons.group_add_rounded,
+                                    label: 'گروه جدید',
+                                    subtitle: isAdmin
+                                        ? null
+                                        : 'محدود برای کاربران عادی',
+                                    enabled: isAdmin,
+                                    onTap: () =>
+                                        Navigator.of(routeCtx).pop('new_group'),
+                                  ),
+                                  if (isAdmin) ...[
+                                    Divider(
+                                      height: 1,
+                                      thickness: 1,
+                                      indent: 14,
+                                      endIndent: 14,
+                                      color: dividerColor,
+                                    ),
+                                    buildMenuItem(
+                                      key: const Key('chat_menu_new_channel'),
+                                      icon: Icons.campaign_rounded,
+                                      label: 'کانال جدید',
+                                      onTap: () =>
+                                          Navigator.of(routeCtx)
+                                              .pop('new_channel'),
+                                    ),
+                                  ],
+                                  Divider(
+                                    height: 1,
+                                    thickness: 1,
+                                    indent: 14,
+                                    endIndent: 14,
+                                    color: dividerColor,
+                                  ),
+                                  buildMenuItem(
+                                    key: const Key('chat_menu_contacts'),
+                                    icon: Icons.contacts_rounded,
+                                    label: 'مخاطبین',
+                                    onTap: () =>
+                                        Navigator.of(routeCtx).pop('contacts'),
+                                  ),
+                                  Divider(
+                                    height: 1,
+                                    thickness: 1,
+                                    indent: 14,
+                                    endIndent: 14,
+                                    color: dividerColor,
+                                  ),
+                                  buildMenuItem(
+                                    key: const Key('chat_menu_settings'),
+                                    icon: Icons.settings_rounded,
+                                    label: 'تنظیمات گفتگو',
+                                    onTap: () =>
+                                        Navigator.of(routeCtx)
+                                            .pop('chat_settings'),
+                                  ),
+                                  Divider(
+                                    height: 1,
+                                    thickness: 1.5,
+                                    color: dividerColor,
+                                  ),
+                                  buildMenuItem(
+                                    key: const Key('chat_menu_night_mode'),
+                                    icon: isDarkMode
+                                        ? Icons.dark_mode_rounded
+                                        : Icons.light_mode_rounded,
+                                    label: 'حالت تاریک',
+                                    trailing: SizedBox(
+                                      height: 28,
+                                      child: Switch(
+                                        value: isDarkMode,
+                                        materialTapTargetSize:
+                                            MaterialTapTargetSize.shrinkWrap,
+                                        onChanged: (value) {
+                                          menuRef
+                                              .read(themeProvider.notifier)
+                                              .toggleTheme(value);
+                                        },
+                                      ),
+                                    ),
+                                    onTap: () {
+                                      menuRef
+                                          .read(themeProvider.notifier)
+                                          .toggleTheme(!isDarkMode);
+                                    },
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+
+    if (!mounted || selected == null) return;
+    switch (selected) {
+      case 'new_group':
+        if (isAdmin) {
+          _showNewChatDialog(isAdmin: isAdmin, initialType: ChatRoomType.group);
+        }
+        break;
+      case 'new_channel':
+        if (isAdmin) {
+          _showNewChatDialog(
+            isAdmin: isAdmin,
+            initialType: ChatRoomType.channel,
+          );
+        }
+        break;
+      case 'contacts':
+        _showContactsSheet();
+        break;
+      case 'chat_settings':
+        await context.push('/setting/chat');
+        break;
+    }
   }
 
   void _showContactsSheet() {

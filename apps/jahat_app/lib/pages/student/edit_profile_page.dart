@@ -301,7 +301,8 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
 
     if (mobile.isEmpty || !RegExp(r'^09\d{9}$').hasMatch(mobile)) {
       setState(
-        () => _errorMessage = 'فرمت شماره موبایل نامعتبر است (مثال: 09123456789).',
+        () => _errorMessage =
+            'فرمت شماره موبایل نامعتبر است (مثال: 09123456789).',
       );
       return;
     }
@@ -335,11 +336,9 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
       _errorMessage = null;
     });
     try {
-      await ref.read(userProviderNotifier.notifier).updateProfile(
-            name: name,
-            mobile: mobile,
-            otpCode: otpCode,
-          );
+      await ref
+          .read(userProviderNotifier.notifier)
+          .updateProfile(name: name, mobile: mobile, otpCode: otpCode);
       if (!mounted) return;
       _resendTimer?.cancel();
       setState(() {
@@ -357,10 +356,7 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
       }
     } catch (e) {
       if (!mounted) return;
-      final msg = _extractErrorMessage(
-        e,
-        'خطا در به‌روزرسانی اطلاعات کاربری',
-      );
+      final msg = _extractErrorMessage(e, 'خطا در به‌روزرسانی اطلاعات کاربری');
       setState(() => _errorMessage = msg);
       await AppNotifier.showToastFancy(
         context,
@@ -429,10 +425,10 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
       child: Text(
         userName.isNotEmpty ? userName[0].toUpperCase() : 'U',
         style: Theme.of(context).textTheme.displaySmall!.copyWith(
-              color: JahatColors.primary,
-              fontFamily: 'IRANYekan',
-              fontWeight: FontWeight.w900,
-            ),
+          color: JahatColors.primary,
+          fontFamily: 'IRANYekan',
+          fontWeight: FontWeight.w900,
+        ),
       ),
     );
 
@@ -447,8 +443,9 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
             trimmed.contains('\\')) &&
         !trimmed.startsWith('/api') &&
         !trimmed.startsWith('/images')) {
-      final localPath =
-          trimmed.startsWith('file://') ? trimmed.substring(7) : trimmed;
+      final localPath = trimmed.startsWith('file://')
+          ? trimmed.substring(7)
+          : trimmed;
       final file = File(localPath);
       if (file.existsSync()) {
         return Image.file(
@@ -701,12 +698,14 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
                               Container(
                                 padding: const EdgeInsets.all(12),
                                 decoration: BoxDecoration(
-                                  color: JahatColors.destructive
-                                      .withValues(alpha: 0.1),
+                                  color: JahatColors.destructive.withValues(
+                                    alpha: 0.1,
+                                  ),
                                   borderRadius: BorderRadius.circular(14),
                                   border: Border.all(
-                                    color: JahatColors.destructive
-                                        .withValues(alpha: 0.35),
+                                    color: JahatColors.destructive.withValues(
+                                      alpha: 0.35,
+                                    ),
                                   ),
                                 ),
                                 child: Row(
@@ -853,13 +852,13 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
                               Align(
                                 alignment: AlignmentDirectional.centerStart,
                                 child: TextButton.icon(
-                                  onPressed: (_resendSeconds > 0 ||
+                                  onPressed:
+                                      (_resendSeconds > 0 ||
                                           _isSendingOtp ||
                                           _pendingMobile == null)
                                       ? null
-                                      : () => _sendOtpForMobile(
-                                            _pendingMobile!,
-                                          ),
+                                      : () =>
+                                            _sendOtpForMobile(_pendingMobile!),
                                   icon: _isSendingOtp
                                       ? const SizedBox(
                                           width: 16,
@@ -890,10 +889,10 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
                               label: _isSendingOtp
                                   ? 'در حال ارسال کد تایید...'
                                   : _isSaving
-                                      ? 'در حال ثبت تغییرات...'
-                                      : (isMobileChanged && !_otpSent)
-                                          ? 'ارسال کد تایید شماره جدید'
-                                          : 'ثبت و به‌روزرسانی تغییرات',
+                                  ? 'در حال ثبت تغییرات...'
+                                  : (isMobileChanged && !_otpSent)
+                                  ? 'ارسال کد تایید شماره جدید'
+                                  : 'ثبت و به‌روزرسانی تغییرات',
                               icon: (isMobileChanged && !_otpSent)
                                   ? Icons.sms_outlined
                                   : Icons.check_circle_outline_rounded,
