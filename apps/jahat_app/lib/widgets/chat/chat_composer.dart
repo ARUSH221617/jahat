@@ -130,8 +130,19 @@ class ChatComposer extends StatelessWidget {
                         fontFamily: 'IRANSans',
                         fontSize: fontSize,
                       ),
-                      decoration: InputDecoration.collapsed(
+                      decoration: InputDecoration(
                         hintText: hasAttachment ? 'افزودن توضیح…' : 'پیام…',
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        disabledBorder: InputBorder.none,
+                        errorBorder: InputBorder.none,
+                        focusedErrorBorder: InputBorder.none,
+                        filled: false,
+                        isDense: true,
+                        contentPadding: const EdgeInsets.symmetric(
+                          vertical: 12,
+                        ),
                       ),
                     ),
                   ),
