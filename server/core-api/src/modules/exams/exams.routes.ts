@@ -3,6 +3,7 @@ import {
   ExamDifficulty,
   ExamType,
   PredefinedBossType,
+  Prisma,
   QuestionType,
   SubmissionStatus,
   SubmissionType,
@@ -19,6 +20,15 @@ import { grantRewards } from '../gamification/achievement.service.js';
 const MAX_IDEMPOTENCY_ENTRIES = 500;
 const submissionTokenCache = new Map<string, string>();
 const inFlightSubmissions = new Map<string, Promise<{ statusCode: number; payload: any }>>();
+const MAX_EXAM_EXITS = 3;
+const exitPenaltyFeedback = 'به دلیل ثبت بیش از سه خروج از برنامه در حین آزمون، نمرهٔ آزمون صفر شد.';
+
+async function lockExamSubmission(tx: Prisma.TransactionClient, id: string) {
+  const [submission] = await tx.$queryRaw<
+    Array<{ userId: string; submittedAt: Date | null }>
+  >`SELECT "userId", "submittedAt" FROM "ExamSubmission" WHERE "id" = ${id} FOR UPDATE`;
+  return submission;
+}
 
 function buildReplayOutcome(firstOutcome: { statusCode: number; payload: any }): {
   statusCode: number;
@@ -633,6 +643,9 @@ export const examRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
       if (!existingSubmission) {
         return reply.status(404).send({ success: false, error: 'SUBMISSION_NOT_FOUND', message: 'پاسخنامه مورد نظر یافت نشد' });
       }
+      if (!existingSubmission.submittedAt || existingSubmission.exitPenaltyApplied) {
+        return reply.code(409).send({ error: 'SUBMISSION_NOT_GRADABLE', message: 'نمرهٔ این پاسخنامه قابل تغییر نیست.' });
+      }
 
       const updatedSubmission = await prisma.examSubmission.update({
         where: { id },
@@ -641,7 +654,6 @@ export const examRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
           isPassed,
           feedback: feedback || null,
           status: 'GRADED',
-          submittedAt: new Date(),
         },
       });
 
@@ -767,6 +779,48 @@ export const examRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
         assignedDiff: submission.assignedDiff,
       };
     }
+  );
+
+  // Record each background transition once for the student's active submission.
+  fastify.post<{ Params: { id: string }; Body: { eventId: string; occurredAt: string } }>(
+    '/submissions/:id/exits',
+    {
+      preHandler: [authenticate],
+      schema: {
+        tags: ['Exams'],
+        summary: 'Record a student leaving the foreground during an exam',
+        params: {
+          type: 'object',
+          required: ['id'],
+          properties: { id: { type: 'string' } },
+        },
+        body: {
+          type: 'object',
+          required: ['eventId', 'occurredAt'],
+          properties: {
+            eventId: { type: 'string', format: 'uuid' },
+            occurredAt: { type: 'string', format: 'date-time' },
+          },
+        },
+      },
+    },
+    async (request, reply) => {
+      const submissionId = request.params.id;
+      const { eventId, occurredAt } = request.body;
+      const recorded = await prisma.$transaction(async (tx) => {
+        const submission = await lockExamSubmission(tx, submissionId);
+        if (submission?.userId !== request.authUser!.id) return false;
+        if (!submission.submittedAt) {
+          await tx.examExitEvent.createMany({
+            data: [{ submissionId, eventId, occurredAt: new Date(occurredAt) }],
+            skipDuplicates: true,
+          });
+        }
+        return true;
+      });
+      if (!recorded) return reply.code(404).send({ error: 'SUBMISSION_NOT_FOUND' });
+      return reply.code(204).send();
+    },
   );
 
   // Submit exam answers, grade objective questions, and grant XP when passed
@@ -1058,62 +1112,68 @@ export const examRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
           });
         }
 
-        const percentage =
-          totalPossibleScore > 0
+        const resolvedSubmissionId = existingSubmission.id;
+        const updatedSubmission = await prisma.$transaction(async (tx) => {
+          const locked = await lockExamSubmission(tx, resolvedSubmissionId);
+          if (!locked || locked.submittedAt) return null;
+          const exitPenaltyApplied = (await tx.examExitEvent.count({
+            where: { submissionId: resolvedSubmissionId },
+          })) > MAX_EXAM_EXITS;
+          if (exitPenaltyApplied) earnedScore = 0;
+
+          const percentage = totalPossibleScore > 0
             ? Math.round((earnedScore / totalPossibleScore) * 1000) / 10
             : 0;
-        const status = hasManualQuestions
-          ? SubmissionStatus.PENDING_REVIEW
-          : SubmissionStatus.AUTO_GRADED;
-        const isPassed = !hasManualQuestions && percentage >= exam.passScore;
-        const bossDefeated = exam.type === ExamType.BOSS_BATTLE && isPassed;
-        const xpEarned = isPassed ? exam.xpReward : 0;
-        const gemsEarned = bossDefeated ? 10 : 0;
+          const needsManualGrading = hasManualQuestions && !exitPenaltyApplied;
+          const isPassed = !exitPenaltyApplied && !needsManualGrading && percentage >= exam.passScore;
+          const feedback = exitPenaltyApplied
+            ? exitPenaltyFeedback
+            : needsManualGrading
+              ? 'پاسخنامه با موفقیت ثبت شد و در انتظار تصحیح استاد است.'
+              : isPassed
+                ? 'تبریک! آزمون با موفقیت پشت سر گذاشته شد.'
+                : 'نمره حد نصاب کسب نشد. مرور درس‌ها و تلاش مجدد پیشنهاد می‌شود.';
 
-        const feedback = hasManualQuestions
-          ? 'پاسخنامه با موفقیت ثبت شد و در انتظار تصحیح استاد است.'
-          : isPassed
-            ? 'تبریک! آزمون با موفقیت پشت سر گذاشته شد.'
-            : 'نمره حد نصاب کسب نشد. مرور درس‌ها و تلاش مجدد پیشنهاد می‌شود.';
-
-        for (const rec of answerRecords) {
-          await prisma.questionAnswer.upsert({
-            where: {
-              submissionId_questionId: {
-                submissionId: existingSubmission.id,
-                questionId: rec.questionId,
+          for (const rec of answerRecords) {
+            const answer = { ...rec, scoreAwarded: exitPenaltyApplied ? 0 : rec.scoreAwarded };
+            await tx.questionAnswer.upsert({
+              where: {
+                submissionId_questionId: {
+                  submissionId: resolvedSubmissionId,
+                  questionId: rec.questionId,
+                },
               },
-            },
-            update: {
-              selectedOption: rec.selectedOption,
-              answerText: rec.answerText,
-              uploadedFileUrl: rec.uploadedFileUrl,
-              scoreAwarded: rec.scoreAwarded,
-              isCorrect: rec.isCorrect,
-            },
-            create: {
-              submissionId: existingSubmission.id,
-              questionId: rec.questionId,
-              selectedOption: rec.selectedOption,
-              answerText: rec.answerText,
-              uploadedFileUrl: rec.uploadedFileUrl,
-              scoreAwarded: rec.scoreAwarded,
-              isCorrect: rec.isCorrect,
+              update: answer,
+              create: { ...answer, submissionId: resolvedSubmissionId },
+            });
+          }
+
+          return tx.examSubmission.update({
+            where: { id: resolvedSubmissionId },
+            data: {
+              totalScore: percentage,
+              isPassed,
+              bossDefeated: exam.type === ExamType.BOSS_BATTLE && isPassed,
+              status: needsManualGrading ? SubmissionStatus.PENDING_REVIEW : SubmissionStatus.AUTO_GRADED,
+              feedback,
+              exitPenaltyApplied,
+              submittedAt: new Date(),
             },
           });
-        }
-
-        const updatedSubmission = await prisma.examSubmission.update({
-          where: { id: existingSubmission.id },
-          data: {
-            totalScore: percentage,
-            isPassed,
-            bossDefeated,
-            status,
-            feedback,
-            submittedAt: new Date(),
-          },
         });
+
+        if (!updatedSubmission) {
+          return {
+            statusCode: 409,
+            payload: { error: 'SUBMISSION_ALREADY_FINALIZED', message: 'این پاسخنامه قبلاً ثبت شده است.' },
+          };
+        }
+        const { totalScore: percentage, isPassed, bossDefeated, feedback, exitPenaltyApplied } = updatedSubmission;
+        const xpEarned = isPassed ? exam.xpReward : 0;
+        const gemsEarned = bossDefeated ? 10 : 0;
+        if (exitPenaltyApplied) {
+          for (const item of questionFeedbacks) item.earnedScore = 0;
+        }
 
         if (isPassed && (xpEarned > 0 || gemsEarned > 0)) {
           await grantRewards({

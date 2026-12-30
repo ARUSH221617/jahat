@@ -16,6 +16,7 @@ export default async function GradeSubmissionPage({ params }: GradeSubmissionPag
   const submission = await db.examSubmission.findUnique({
     where: { id },
     include: {
+      exitEvents: { orderBy: { receivedAt: "asc" } },
       user: {
         select: {
           id: true,
@@ -66,6 +67,12 @@ export default async function GradeSubmissionPage({ params }: GradeSubmissionPag
     feedback: submission.feedback,
     startedAt: submission.startedAt.toISOString(),
     submittedAt: submission.submittedAt ? submission.submittedAt.toISOString() : null,
+    exitPenaltyApplied: submission.exitPenaltyApplied,
+    exitEvents: submission.exitEvents.map((event) => ({
+      eventId: event.eventId,
+      occurredAt: event.occurredAt.toISOString(),
+      receivedAt: event.receivedAt.toISOString(),
+    })),
     user: {
       id: submission.user.id,
       name: submission.user.name,

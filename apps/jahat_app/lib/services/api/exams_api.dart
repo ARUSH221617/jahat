@@ -1,12 +1,14 @@
 import 'package:dio/dio.dart';
 import 'package:jahat/models/exam/exam_model.dart';
 import 'package:jahat/models/video/in_video_quiz.dart';
+import 'package:jahat/services/exam_exit_log.dart';
 
 import 'api_endpoints.dart';
 import 'core_api_client.dart';
 
 class ExamsApi {
   final CoreApiClient _client;
+  late final exitLog = ExamExitLog(recordExamExit);
   ExamsApi(this._client);
 
   /// Lists available exams and assessments for a course or chapter.
@@ -57,6 +59,17 @@ class ExamsApi {
     return response as Map<String, dynamic>;
   }
 
+  Future<void> recordExamExit(
+    String submissionId,
+    String eventId,
+    String occurredAt,
+  ) async {
+    await _client.post(
+      ApiEndpoints.examSubmissionExits(submissionId),
+      data: {'eventId': eventId, 'occurredAt': occurredAt},
+    );
+  }
+
   /// Submits final answers for an exam, optionally with uploaded handwritten paper URL.
   Future<Map<String, dynamic>> submitExam(
     String id, {
@@ -104,6 +117,13 @@ class ExamsApi {
     if (submissionToken != null && submissionToken.isNotEmpty) {
       headers['Idempotency-Key'] = submissionToken;
       headers['X-Submission-Token'] = submissionToken;
+      final sessionPrefix = '$id:';
+      if (submissionToken.startsWith(sessionPrefix)) {
+        final submissionId = submissionToken.substring(sessionPrefix.length);
+        if (submissionId.isNotEmpty && submissionId != 'no-session') {
+          await exitLog.flush(submissionId);
+        }
+      }
     }
 
     final response = await _client.post(

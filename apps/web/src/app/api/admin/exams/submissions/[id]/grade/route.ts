@@ -59,6 +59,9 @@ export async function POST(
     if (!submission) {
       return NextResponse.json({ error: "پاسخنامه آزمون پیدا نشد" }, { status: 404 });
     }
+    if (!submission.submittedAt || submission.exitPenaltyApplied) {
+      return NextResponse.json({ error: "نمرهٔ این پاسخنامه قابل تغییر نیست." }, { status: 409 });
+    }
 
     // Calculate total score awarded
     let totalScore = 0;

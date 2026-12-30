@@ -57,6 +57,8 @@ class ExamProvider extends ChangeNotifier {
   ExamSubmission? get submission => _submission;
   ExamResult? get result => _result;
   Duration? get remainingTime => _remainingTime;
+  bool get canRecordExamExit =>
+      activeSession != null && !isSubmitting && result == null;
 
   bool get canSubmit =>
       _activeSession != null &&
@@ -143,11 +145,32 @@ class ExamProvider extends ChangeNotifier {
         _activeSession = await _examService.startExamSession(examId);
       }
       _startTicker();
+      unawaited(syncExamExits());
     } catch (e) {
       _error = e.toString();
     } finally {
       _isLoading = false;
       notifyListeners();
+    }
+  }
+
+  Future<void> recordExamExit() async {
+    final session = _activeSession;
+    if (session == null || !canRecordExamExit) return;
+    try {
+      await _examsApi?.exitLog.record(session.examSessionId);
+    } catch (_) {
+      // Retry on resume or before final submission.
+    }
+  }
+
+  Future<void> syncExamExits() async {
+    final session = _activeSession;
+    if (session == null || _result != null) return;
+    try {
+      await _examsApi?.exitLog.flush(session.examSessionId);
+    } catch (_) {
+      // Unacknowledged events remain queued for the next attempt.
     }
   }
 

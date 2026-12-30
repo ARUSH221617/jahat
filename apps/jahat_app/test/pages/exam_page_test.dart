@@ -3,18 +3,21 @@ import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:jahat/models/exam_details.dart';
 import 'package:jahat/models/exam_result.dart';
+import 'package:jahat/models/exam_submission.dart';
 import 'package:jahat/models/question.dart';
 import 'package:jahat/pages/exam/exam_page.dart';
 import 'package:jahat/pages/exam/exam_preview_page.dart';
 import 'package:jahat/pages/exam/exam_result_page.dart';
 import 'package:jahat/provider/exam_provider.dart';
 import 'package:jahat/services/exam_service.dart';
+import 'package:jahat/services/notification_service.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
   testWidgets(
     'exam hides its back button and result goes back to the exam list',
     (tester) async {
+      final notifications = _TestNotifications();
       final provider = _TestExamProvider()
         ..submissionResult = ExamResult(
           submissionId: 'result',
@@ -55,7 +58,10 @@ void main() {
       addTearDown(router.dispose);
       await tester.pumpWidget(
         ProviderScope(
-          overrides: [examProviderNotifier.overrideWith((ref) => provider)],
+          overrides: [
+            examProviderNotifier.overrideWith((ref) => provider),
+            notificationServiceProvider.overrideWithValue(notifications),
+          ],
           child: MaterialApp.router(routerConfig: router),
         ),
       );
@@ -78,6 +84,29 @@ void main() {
 
       await tester.tap(find.text('فهرست آزمون‌ها'));
       await tester.pumpAndSettle();
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(ExamPage), findsOneWidget);
+      expect(find.text('فهرست آزمون‌ها'), findsNothing);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      expect(provider.exitReports, 1);
+      expect(notifications.messages, hasLength(1));
+      expect(notifications.messages.single.$1, 'هشدار خروج از آزمون');
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(find.text(notifications.messages.single.$2), findsOneWidget);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      expect(provider.exitReports, 2);
+      expect(notifications.messages, hasLength(2));
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+
       await submitExam();
       await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
@@ -322,10 +351,15 @@ class _TestExamProvider extends ExamProvider {
   int submissions = 0;
   ExamResult? submissionResult;
   int sessionStarts = 0;
+  int exitReports = 0;
+  ExamSession? _session;
   Duration _remaining = const Duration(minutes: 5);
 
   @override
   Duration get remainingTime => _remaining;
+
+  @override
+  ExamSession? get activeSession => _session;
 
   @override
   ExamDetails get examDetails => ExamDetails(
@@ -365,6 +399,17 @@ class _TestExamProvider extends ExamProvider {
   @override
   Future<void> startExamSession(String examId) async {
     sessionStarts++;
+    final now = DateTime.now();
+    _session = ExamSession(
+      examSessionId: 'session',
+      startTime: now,
+      endTime: now.add(const Duration(minutes: 5)),
+    );
+  }
+
+  @override
+  Future<void> recordExamExit() async {
+    exitReports++;
   }
 
   @override
@@ -380,6 +425,22 @@ class _TestExamProvider extends ExamProvider {
 }
 
 class _UnusedExamService implements ExamService {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _TestNotifications implements NotificationService {
+  final messages = <(String, String)>[];
+
+  @override
+  Future<void> showNotification({
+    required String title,
+    required String body,
+    String? payload,
+  }) async {
+    messages.add((title, body));
+  }
+
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

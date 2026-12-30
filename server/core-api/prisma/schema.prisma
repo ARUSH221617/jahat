@@ -1079,16 +1079,29 @@ model ExamSubmission {
   feedback     String?
   startedAt    DateTime            @default(now())
   submittedAt  DateTime?
+  exitPenaltyApplied Boolean @default(false)
   createdAt    DateTime            @default(now())
   updatedAt    DateTime            @updatedAt
 
   exam    Exam             @relation(fields: [examId], references: [id], onDelete: Cascade)
   user    User             @relation(fields: [userId], references: [id], onDelete: Cascade)
   answers QuestionAnswer[]
+  exitEvents ExamExitEvent[]
 
   @@index([examId])
   @@index([userId])
   @@index([status])
+}
+
+model ExamExitEvent {
+  submissionId String
+  eventId      String
+  occurredAt   DateTime
+  receivedAt   DateTime @default(now())
+
+  submission ExamSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+
+  @@id([submissionId, eventId])
 }
 
 model QuestionAnswer {

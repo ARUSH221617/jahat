@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:jahat/config/theme/app_colors.dart';
@@ -5,6 +7,8 @@ import 'package:jahat/models/exam_details.dart';
 import 'package:jahat/models/question.dart';
 import 'package:jahat/pages/exam/exam_result_page.dart';
 import 'package:jahat/provider/exam_provider.dart';
+import 'package:jahat/services/logger/logger.dart';
+import 'package:jahat/services/notification_service.dart';
 import 'package:jahat/utils/numeral_formatter.dart';
 import 'package:jahat/widgets/states/empty_state.dart';
 import 'package:jahat/widgets/states/error_state.dart';
@@ -21,14 +25,57 @@ class ExamPage extends ConsumerStatefulWidget {
 }
 
 class _ExamPageState extends ConsumerState<ExamPage> {
+  static const _exitWarning =
+      'از محیط آزمون خارج شدید. با ثبت چهار خروج، نمرهٔ آزمون صفر می‌شود.';
+
   final Map<String, TextEditingController> _controllers = {};
   bool _isTimerExpanded = false;
   int _questionIndex = 0;
+  late final AppLifecycleListener _lifecycleListener;
+  bool _isBackgrounded = false;
+  bool _warnOnResume = false;
 
   @override
   void initState() {
     super.initState();
+    _lifecycleListener = AppLifecycleListener(
+      onStateChange: _onLifecycleChange,
+    );
     Future.microtask(_startExam);
+  }
+
+  void _onLifecycleChange(AppLifecycleState state) {
+    final provider = ref.read(examProviderNotifier);
+    if (state == AppLifecycleState.resumed) {
+      _isBackgrounded = false;
+      unawaited(provider.syncExamExits());
+      if (_warnOnResume) {
+        _warnOnResume = false;
+        if (provider.canRecordExamExit) {
+          ScaffoldMessenger.maybeOf(context)
+              ?.showSnackBar(const SnackBar(content: Text(_exitWarning)));
+        }
+      }
+    } else if (!_isBackgrounded &&
+        (state == AppLifecycleState.hidden ||
+            state == AppLifecycleState.paused)) {
+      _isBackgrounded = true;
+      if (provider.canRecordExamExit) {
+        _warnOnResume = true;
+        unawaited(provider.recordExamExit());
+        unawaited(_notifyExamExit());
+      }
+    }
+  }
+
+  Future<void> _notifyExamExit() async {
+    try {
+      await ref
+          .read(notificationServiceProvider)
+          .showNotification(title: 'هشدار خروج از آزمون', body: _exitWarning);
+    } catch (error) {
+      AppLogger.log.w('Could not show the exam exit notification: $error');
+    }
   }
 
   Future<void> _startExam() async {
@@ -46,6 +93,7 @@ class _ExamPageState extends ConsumerState<ExamPage> {
 
   @override
   void dispose() {
+    _lifecycleListener.dispose();
     for (final controller in _controllers.values) {
       controller.dispose();
     }
@@ -64,39 +112,42 @@ class _ExamPageState extends ConsumerState<ExamPage> {
         ? Duration(minutes: state.examDetails?.durationMinutes ?? 0)
         : session.endTime.difference(session.startTime);
 
-    return Directionality(
-      textDirection: TextDirection.rtl,
-      child: Scaffold(
-        backgroundColor: isDark
-            ? JahatColors.backgroundDark
-            : JahatColors.background,
-        appBar: AppBar(
-          automaticallyImplyLeading: false,
-          centerTitle: false,
+    return PopScope<void>(
+      canPop: session == null || state.result != null,
+      child: Directionality(
+        textDirection: TextDirection.rtl,
+        child: Scaffold(
           backgroundColor: isDark
-              ? JahatColors.surfaceDark
-              : JahatColors.surface,
-          foregroundColor: isDark
-              ? JahatColors.foregroundDark
-              : JahatColors.foreground,
-          elevation: 0,
-          title: const Text('آزمون'),
-          actions: [
-            if (questionCount > 0)
-              Padding(
-                padding: const EdgeInsetsDirectional.only(end: 16),
-                child: _buildSubmitButton(context, state, provider),
-              ),
-          ],
+              ? JahatColors.backgroundDark
+              : JahatColors.background,
+          appBar: AppBar(
+            automaticallyImplyLeading: false,
+            centerTitle: false,
+            backgroundColor: isDark
+                ? JahatColors.surfaceDark
+                : JahatColors.surface,
+            foregroundColor: isDark
+                ? JahatColors.foregroundDark
+                : JahatColors.foreground,
+            elevation: 0,
+            title: const Text('آزمون'),
+            actions: [
+              if (questionCount > 0)
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(end: 16),
+                  child: _buildSubmitButton(context, state, provider),
+                ),
+            ],
+          ),
+          body: _buildBody(context, state, provider, isDark),
+          floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
+          floatingActionButton: remainingTime != null
+              ? _buildFloatingTimer(context, remainingTime, totalTime)
+              : null,
+          bottomNavigationBar: questionCount > 0 && !state.isLoading
+              ? _buildQuestionNavigation(questionCount)
+              : null,
         ),
-        body: _buildBody(context, state, provider, isDark),
-        floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
-        floatingActionButton: remainingTime != null
-            ? _buildFloatingTimer(context, remainingTime, totalTime)
-            : null,
-        bottomNavigationBar: questionCount > 0 && !state.isLoading
-            ? _buildQuestionNavigation(questionCount)
-            : null,
       ),
     );
   }

@@ -228,6 +228,14 @@ class _ResultContentState extends State<_ResultContent> {
                   ],
                 ),
               ),
+              if (result.exitPenaltyApplied)
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Text(
+                    'نمره به دلیل ثبت بیش از سه خروج از برنامه، صفر شد.',
+                    style: TextStyle(color: colors.error),
+                  ),
+                ),
               const SizedBox(height: 20),
               if (questions.isNotEmpty) ...[
                 _ResultCard(

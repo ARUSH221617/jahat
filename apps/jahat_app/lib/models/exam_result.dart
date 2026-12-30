@@ -36,6 +36,7 @@ class ExamResult {
   final double? percentage;
   final DateTime gradedAt;
   final Duration? elapsedTime;
+  final bool exitPenaltyApplied;
   final List<ExamQuestionFeedback> feedback;
 
   const ExamResult({
@@ -47,6 +48,7 @@ class ExamResult {
     this.percentage,
     required this.gradedAt,
     this.elapsedTime,
+    this.exitPenaltyApplied = false,
     required this.feedback,
   });
 
@@ -111,6 +113,10 @@ class ExamResult {
       elapsedTime: elapsedTime != null && !elapsedTime.isNegative
           ? elapsedTime
           : null,
+      exitPenaltyApplied:
+          (payload['exitPenaltyApplied'] ??
+              submissionMap?['exitPenaltyApplied']) ==
+          true,
       gradedAt: (gradedRaw != null && gradedRaw.isNotEmpty)
           ? (DateTime.tryParse(gradedRaw) ?? DateTime.now())
           : DateTime.now(),

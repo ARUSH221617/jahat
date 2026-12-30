@@ -68,6 +68,8 @@ interface SingleSubmissionData {
   feedback?: string | null;
   startedAt: string;
   submittedAt?: string | null;
+  exitPenaltyApplied: boolean;
+  exitEvents: { eventId: string; occurredAt: string; receivedAt: string }[];
   user: {
     id: string;
     name?: string | null;
@@ -113,6 +115,12 @@ interface GradingCockpitClientProps {
 export function GradingCockpitClient({ submission }: GradingCockpitClientProps) {
   const router = useRouter();
   const [submitting, setSubmitting] = useState(false);
+  const gradingLocked = !submission.submittedAt || submission.exitPenaltyApplied;
+  const exitDateFormatter = new Intl.DateTimeFormat("fa-IR", {
+    dateStyle: "medium",
+    timeStyle: "long",
+    timeZone: "Asia/Tehran",
+  });
 
   // Initialize answer grading states
   const [grades, setGrades] = useState<
@@ -162,7 +170,7 @@ export function GradingCockpitClient({ submission }: GradingCockpitClientProps) 
     (currentAnswer?.answerText?.startsWith("http") ? currentAnswer?.answerText : null);
 
   // Compute live totals
-  const totalScoreCalculated = Object.entries(grades).reduce(
+  const totalScoreCalculated = submission.exitPenaltyApplied ? 0 : Object.entries(grades).reduce(
     (sum, [_, g]) => sum + (Number(g.scoreAwarded) || 0),
     0
   );
@@ -172,7 +180,7 @@ export function GradingCockpitClient({ submission }: GradingCockpitClientProps) 
     0
   );
 
-  const isPassedCalculated = totalScoreCalculated >= submission.exam.passScore;
+  const isPassedCalculated = !submission.exitPenaltyApplied && totalScoreCalculated >= submission.exam.passScore;
   const bossDefeatedCalculated = isPassedCalculated;
 
   const bossInfo = submission.assignedBoss
@@ -319,7 +327,7 @@ export function GradingCockpitClient({ submission }: GradingCockpitClientProps) 
           <div className="flex flex-wrap items-center gap-3 shrink-0">
             <button
               type="button"
-              disabled={submitting}
+              disabled={submitting || gradingLocked}
               onClick={() => handleSaveGrading(false)}
               className="px-5 py-3 rounded-[24px] bg-card hover:bg-muted border border-border/80 text-foreground text-xs font-bold shadow-xs transition flex items-center gap-1.5"
             >
@@ -328,7 +336,7 @@ export function GradingCockpitClient({ submission }: GradingCockpitClientProps) 
             </button>
             <button
               type="button"
-              disabled={submitting}
+              disabled={submitting || gradingLocked}
               onClick={() => handleSaveGrading(true)}
               className="px-6 py-3 rounded-[24px] bg-[#0381fe] hover:bg-[#006bd1] text-white text-xs font-bold shadow-xs transition flex items-center gap-2"
             >
@@ -337,6 +345,29 @@ export function GradingCockpitClient({ submission }: GradingCockpitClientProps) 
             </button>
           </div>
         </div>
+
+        <details className="rounded-xl border border-border p-4 text-sm">
+          <summary className="cursor-pointer font-semibold">
+            خروج از برنامه در حین آزمون ({submission.exitEvents.length.toLocaleString("fa-IR")})
+          </summary>
+          {submission.exitPenaltyApplied && (
+            <p className="mt-2 font-medium text-destructive">نمره به دلیل ثبت بیش از سه خروج، صفر شده است.</p>
+          )}
+          <p className="mt-2 text-muted-foreground">
+            زمان رخداد از دستگاه و زمان ثبت از سرور است. این رخدادها به تنهایی دلیل خروج یا نشانهٔ تقلب را مشخص نمی‌کنند.
+          </p>
+          {submission.exitEvents.length > 0 && (
+            <ol className="mt-3 list-decimal space-y-2 ps-5">
+              {submission.exitEvents.map((event) => (
+                <li key={event.eventId}>
+                  رخداد: {exitDateFormatter.format(new Date(event.occurredAt))}
+                  {" · "}
+                  ثبت: {exitDateFormatter.format(new Date(event.receivedAt))}
+                </li>
+              ))}
+            </ol>
+          )}
+        </details>
 
         {/* Live Score & Boss Summary Bar */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4 border-t border-border/50">

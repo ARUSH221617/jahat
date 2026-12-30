@@ -7980,6 +7980,38 @@
         }
       }
     },
+    "/api/v1/exams/submissions/{id}/exits": {
+      "post": {
+        "tags": ["Exams"],
+        "summary": "Record a foreground exit for the student's active exam attempt",
+        "description": "Event IDs are deduplicated per submission. More than three recorded exits set the final grade to zero.",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["eventId", "occurredAt"],
+                "properties": {
+                  "eventId": { "type": "string", "format": "uuid" },
+                  "occurredAt": { "type": "string", "format": "date-time" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": { "description": "Event acknowledged" },
+          "400": { "description": "Invalid exit event" },
+          "401": { "description": "Authentication required" },
+          "404": { "description": "Submission not found or owned by another student" }
+        }
+      }
+    },
     "/api/v1/exams/submissions/{id}/grade": {
       "post": {
         "tags": [

@@ -1,4 +1,4 @@
-import { describe, it, afterEach, mock } from 'node:test';
+import { describe, it, beforeEach, afterEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import Fastify from 'fastify';
 import { prisma } from '../../src/database/index.js';
@@ -43,7 +43,39 @@ async function buildApp() {
 }
 
 describe('Exams routes (/api/v1/exams)', () => {
+  beforeEach(() => {
+    stubMethod(prisma, '$transaction', async (work) => work(prisma));
+    stubMethod(prisma, '$queryRaw', async () => [{ userId: 'student_1', submittedAt: null }]);
+    stubMethod(prisma.examExitEvent, 'count', async () => 0);
+  });
   afterEach(restoreStubs);
+
+  it('records a student exit once and rejects reports for another student', async () => {
+    const events = new Map<string, Date>();
+    stubMethod(prisma.examExitEvent, 'createMany', async ({ data, skipDuplicates }) => {
+      const [event] = data;
+      assert.equal(skipDuplicates, true);
+      if (!events.has(event.eventId)) events.set(event.eventId, event.occurredAt);
+    });
+    const app = await buildApp();
+    const request = {
+      method: 'POST' as const,
+      url: '/api/v1/exams/submissions/sub_1/exits',
+      payload: {
+        eventId: 'a03971ad-a3ee-4bbe-84a2-63d5436d78c9',
+        occurredAt: '2026-12-30T10:00:00.000Z',
+      },
+    };
+    for (let retry = 0; retry < 2; retry++) {
+      const response = await app.inject({ ...request, headers: headersFor('student_1') });
+      assert.equal(response.statusCode, 204);
+    }
+    const response = await app.inject({ ...request, headers: headersFor('student_2') });
+    assert.equal(response.statusCode, 404);
+    assert.equal(events.size, 1);
+    assert.equal(events.get(request.payload.eventId)?.toISOString(), request.payload.occurredAt);
+    await app.close();
+  });
 
   it('GET / returns exams with durationMin+durationMinutes and quizzes with courseId+title+updatedAt', async () => {
     const now = new Date('2026-10-01T10:00:00.000Z');
@@ -153,125 +185,132 @@ describe('Exams routes (/api/v1/exams)', () => {
     await app.close();
   });
 
-  it('POST /:id/start creates a submission and POST /:id/submit grades and grants XP idempotently', async () => {
-    const now = new Date('2026-10-01T10:00:00.000Z');
-    let submittedRecord: any = null;
-    stubMethod(prisma.user, 'findUnique', async () => null);
-    stubMethod(prisma.exam, 'findUnique', async () => ({
-      id: 'exam_boss',
-      courseId: 'course_1',
-      title: 'نبرد گولم',
-      description: null,
-      type: 'BOSS_BATTLE',
-      difficulty: 'MEDIUM',
-      isRandomDiff: false,
-      bossType: 'MATH_GOLEM',
-      isRandomBoss: false,
-      durationMin: 25,
-      passScore: 50,
-      xpReward: 250,
-      createdAt: now,
-      updatedAt: now,
-      questions: [
-        {
-          id: 'q_1',
-          examId: 'exam_boss',
-          questionText: '2 + 2 = 4?',
-          type: 'TRUE_FALSE',
-          submissionType: 'IN_APP_INPUT',
-          options: ['درست', 'نادرست'],
-          correctAnswer: 'true',
-          rubric: null,
-          score: 2,
-          damagePoints: 50,
-          order: 1,
-        },
-      ],
-    }));
-
-    stubMethod(prisma.examSubmission, 'findFirst', async () => null);
-    stubMethod(prisma.examSubmission, 'create', async (args: any) => ({
-      id: 'sub_1',
-      examId: args.data.examId,
-      userId: args.data.userId,
-      assignedBoss: args.data.assignedBoss,
-      assignedDiff: args.data.assignedDiff,
-      totalScore: 0,
-      isPassed: false,
-      bossDefeated: false,
-      status: 'PENDING_REVIEW',
-      feedback: null,
-      startedAt: now,
-      submittedAt: null,
-      answers: [],
-    }));
-    stubMethod(prisma.examSubmission, 'findUnique', async () => submittedRecord);
-    stubMethod(prisma.questionAnswer, 'upsert', async () => ({}));
-    stubMethod(prisma.examSubmission, 'update', async (args: any) => {
-      submittedRecord = {
-        id: 'sub_1',
-        examId: 'exam_boss',
-        userId: 'student_1',
-        assignedBoss: 'MATH_GOLEM',
-        assignedDiff: 'MEDIUM',
-        ...args.data,
-        startedAt: now,
-        answers: [
+  for (const exitCount of [3, 4]) {
+    it(`grades and grants rewards idempotently with ${exitCount} recorded exits`, async () => {
+      const penalized = exitCount > 3;
+      stubMethod(prisma.examExitEvent, 'count', async () => exitCount);
+      const now = new Date('2026-10-01T10:00:00.000Z');
+      let submittedRecord: any = null;
+      stubMethod(prisma.user, 'findUnique', async () => null);
+      stubMethod(prisma.exam, 'findUnique', async () => ({
+        id: 'exam_boss',
+        courseId: 'course_1',
+        title: 'نبرد گولم',
+        description: null,
+        type: 'BOSS_BATTLE',
+        difficulty: 'MEDIUM',
+        isRandomDiff: false,
+        bossType: 'MATH_GOLEM',
+        isRandomBoss: false,
+        durationMin: 25,
+        passScore: 50,
+        xpReward: 250,
+        createdAt: now,
+        updatedAt: now,
+        questions: [
           {
-            questionId: 'q_1',
-            selectedOption: 'درست',
-            scoreAwarded: 2,
-            isCorrect: true,
+            id: 'q_1',
+            examId: 'exam_boss',
+            questionText: '2 + 2 = 4?',
+            type: 'TRUE_FALSE',
+            submissionType: 'IN_APP_INPUT',
+            options: ['درست', 'نادرست'],
+            correctAnswer: 'true',
+            rubric: null,
+            score: 2,
+            damagePoints: 50,
+            order: 1,
           },
         ],
-      };
-      return submittedRecord;
-    });
-    const petUpsert = stubMethod(prisma.petState, 'upsert', async () => ({}));
+      }));
 
-    const app = await buildApp();
-    const startRes = await app.inject({
-      method: 'POST',
-      url: '/api/v1/exams/exam_boss/start',
-      headers: headersFor('student_1', 'USER'),
-    });
-    assert.equal(startRes.statusCode, 200);
-    assert.equal(startRes.json().submissionId, 'sub_1');
-    assert.equal(startRes.json().durationMin, 25);
+      stubMethod(prisma.examSubmission, 'findFirst', async () => null);
+      stubMethod(prisma.examSubmission, 'create', async (args: any) => ({
+        id: 'sub_1',
+        examId: args.data.examId,
+        userId: args.data.userId,
+        assignedBoss: args.data.assignedBoss,
+        assignedDiff: args.data.assignedDiff,
+        totalScore: 0,
+        isPassed: false,
+        bossDefeated: false,
+        status: 'PENDING_REVIEW',
+        feedback: null,
+        startedAt: now,
+        submittedAt: null,
+        answers: [],
+      }));
+      stubMethod(prisma.examSubmission, 'findUnique', async () => submittedRecord);
+      stubMethod(prisma.questionAnswer, 'upsert', async () => ({}));
+      stubMethod(prisma.examSubmission, 'update', async (args: any) => {
+        submittedRecord = {
+          id: 'sub_1',
+          examId: 'exam_boss',
+          userId: 'student_1',
+          assignedBoss: 'MATH_GOLEM',
+          assignedDiff: 'MEDIUM',
+          ...args.data,
+          startedAt: now,
+          answers: [
+            {
+              questionId: 'q_1',
+              selectedOption: 'درست',
+              scoreAwarded: penalized ? 0 : 2,
+              isCorrect: true,
+            },
+          ],
+        };
+        return submittedRecord;
+      });
+      const petUpsert = stubMethod(prisma.petState, 'upsert', async () => ({}));
 
-    const submitRes = await app.inject({
-      method: 'POST',
-      url: '/api/v1/exams/exam_boss/submit',
-      headers: headersFor('student_1', 'USER'),
-      payload: {
-        submissionId: 'sub_1',
-        submissionToken: 'tok-abc',
-        answers: [{ questionId: 'q_1', selectedOption: 'درست' }],
-      },
-    });
-    assert.equal(submitRes.statusCode, 200);
-    const submitBody = submitRes.json();
-    assert.equal(submitBody.isPassed, true);
-    assert.equal(submitBody.bossDefeated, true);
-    assert.equal(submitBody.xpEarned, 250);
-    assert.equal(submitBody.result.passed, true);
-    assert.equal(petUpsert.mock.callCount(), 1);
+      const app = await buildApp();
+      const startRes = await app.inject({
+        method: 'POST',
+        url: '/api/v1/exams/exam_boss/start',
+        headers: headersFor('student_1', 'USER'),
+      });
+      assert.equal(startRes.statusCode, 200);
+      assert.equal(startRes.json().submissionId, 'sub_1');
+      assert.equal(startRes.json().durationMin, 25);
 
-    // Repeat submission with same submissionToken must be idempotent and not grant XP again
-    const retryRes = await app.inject({
-      method: 'POST',
-      url: '/api/v1/exams/exam_boss/submit',
-      headers: headersFor('student_1', 'USER'),
-      payload: {
-        submissionToken: 'tok-abc',
-        answers: [{ questionId: 'q_1', selectedOption: 'درست' }],
-      },
+      const submitRes = await app.inject({
+        method: 'POST',
+        url: '/api/v1/exams/exam_boss/submit',
+        headers: headersFor('student_1', 'USER'),
+        payload: {
+          submissionId: 'sub_1',
+          submissionToken: 'tok-abc',
+          answers: [{ questionId: 'q_1', selectedOption: 'درست' }],
+        },
+      });
+      assert.equal(submitRes.statusCode, 200);
+      const submitBody = submitRes.json();
+      assert.equal(submitBody.isPassed, !penalized);
+      assert.equal(submitBody.bossDefeated, !penalized);
+      assert.equal(submitBody.xpEarned, penalized ? 0 : 250);
+      assert.equal(submitBody.result.studentScore, penalized ? 0 : 2);
+      assert.equal(submitBody.result.totalScore, penalized ? 0 : 100);
+      assert.equal(submitBody.submission.exitPenaltyApplied, penalized);
+      assert.equal(petUpsert.mock.callCount(), penalized ? 0 : 1);
+
+      // Repeat submission with same submissionToken must be idempotent and not grant XP again
+      const retryRes = await app.inject({
+        method: 'POST',
+        url: '/api/v1/exams/exam_boss/submit',
+        headers: headersFor('student_1', 'USER'),
+        payload: {
+          submissionToken: 'tok-abc',
+          answers: [{ questionId: 'q_1', selectedOption: 'درست' }],
+        },
+      });
+      assert.equal(retryRes.statusCode, 200);
+      assert.equal(retryRes.json().xpEarned, 0);
+      assert.equal(retryRes.json().result.studentScore, penalized ? 0 : 2);
+      assert.equal(petUpsert.mock.callCount(), penalized ? 0 : 1);
+      await app.close();
     });
-    assert.equal(retryRes.statusCode, 200);
-    assert.equal(retryRes.json().xpEarned, 0);
-    assert.equal(petUpsert.mock.callCount(), 1);
-    await app.close();
-  });
+  }
 
   it('GET /submissions and GET /submissions/:id resolve cleanly and enforce user scoping', async () => {
     stubMethod(prisma.user, 'findUnique', async () => null);

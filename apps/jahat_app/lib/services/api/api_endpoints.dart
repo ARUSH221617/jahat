@@ -160,6 +160,8 @@ class ApiEndpoints {
   static const String examSubmissions = '$corePrefix/exams/submissions';
   static String examSubmissionDetail(String id) =>
       '$corePrefix/exams/submissions/$id';
+  static String examSubmissionExits(String id) =>
+      '${examSubmissionDetail(id)}/exits';
   static String lessonQuizzes(String lessonId) =>
       '$corePrefix/exams/lessons/$lessonId/quizzes';
   static String quizSubmit(String quizId) =>
