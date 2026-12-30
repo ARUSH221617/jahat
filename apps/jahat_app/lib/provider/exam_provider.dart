@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart' show FutureProvider;
 import 'package:flutter_riverpod/legacy.dart';
+import 'package:jahat/models/exam/exam_model.dart';
 import 'package:jahat/models/exam_details.dart';
 import 'package:jahat/models/exam_result.dart';
 import 'package:jahat/models/exam_submission.dart';
@@ -18,6 +20,11 @@ final examProviderNotifier = ChangeNotifierProvider<ExamProvider>((ref) {
 });
 
 final examProvider = examProviderNotifier;
+
+final examPreviewProvider = FutureProvider.autoDispose
+    .family<({ExamDetails details, bool isCached}), String>(
+      (ref, examId) => ref.read(examProviderNotifier).fetchExamDetails(examId),
+    );
 
 class ExamProvider extends ChangeNotifier {
   final ExamService _examService;
@@ -52,6 +59,7 @@ class ExamProvider extends ChangeNotifier {
   Duration? get remainingTime => _remainingTime;
 
   bool get canSubmit =>
+      _activeSession != null &&
       _examDetails != null &&
       _selectedAnswers.length == _examDetails!.questions.length &&
       !_isSubmitting;
@@ -62,67 +70,61 @@ class ExamProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      if (_examsApi != null) {
-        final modernDetail = await _examsApi.getExam(examId);
-        await _dbService?.examDao.cacheExam(modernDetail);
-        _examDetails = ExamDetails(
-          id: modernDetail.id,
-          title: modernDetail.title,
-          description: modernDetail.description,
-          durationMinutes: modernDetail.durationMin,
-          questions: modernDetail.questions
-              .map(
-                (q) => Question(
-                  id: q.id,
-                  text: q.questionText,
-                  type: q.type.value,
-                  options: q.options
-                      .map((opt) => (opt['text'] ?? opt['id'] ?? '').toString())
-                      .where((opt) => opt.isNotEmpty)
-                      .toList(),
-                ),
-              )
-              .toList(),
-        );
-      } else {
-        _examDetails = await _examService.getExamDetails(examId);
-      }
-    } catch (e) {
-      try {
-        final cached = await _dbService?.examDao.getCachedExam(examId);
-        if (cached != null) {
-          _examDetails = ExamDetails(
-            id: cached.id.isNotEmpty ? cached.id : examId,
-            title: cached.title,
-            description: cached.description,
-            durationMinutes: cached.durationMin,
-            questions: cached.questions
-                .map(
-                  (q) => Question(
-                    id: q.id,
-                    text: q.questionText,
-                    type: q.type.value,
-                    options: q.options
-                        .map(
-                          (opt) => (opt['text'] ?? opt['id'] ?? '').toString(),
-                        )
-                        .where((opt) => opt.isNotEmpty)
-                        .toList(),
-                  ),
-                )
-                .toList(),
-          );
-        } else {
-          _error = e.toString();
-        }
-      } catch (_) {
-        _error = e.toString();
-      }
+      _examDetails = (await fetchExamDetails(examId)).details;
+    } catch (error) {
+      _error = error.toString();
     } finally {
       _isLoading = false;
       notifyListeners();
     }
   }
+
+  Future<({ExamDetails details, bool isCached})> fetchExamDetails(
+    String examId,
+  ) async {
+    try {
+      final api = _examsApi;
+      if (api == null) {
+        final details = await _examService.getExamDetails(examId);
+        return (details: details, isCached: false);
+      }
+
+      final exam = await api.getExam(examId);
+      await _dbService?.examDao.cacheExam(exam);
+      return (details: _toExamDetails(exam, examId), isCached: false);
+    } catch (error, stackTrace) {
+      ExamDetail? cached;
+      try {
+        cached = await _dbService?.examDao.getCachedExam(examId);
+      } catch (_) {
+        Error.throwWithStackTrace(error, stackTrace);
+      }
+      if (cached == null) rethrow;
+      return (details: _toExamDetails(cached, examId), isCached: true);
+    }
+  }
+
+  ExamDetails _toExamDetails(ExamDetail exam, String examId) => ExamDetails(
+    id: exam.id.isEmpty ? examId : exam.id,
+    title: exam.title,
+    description: exam.description,
+    durationMinutes: exam.durationMin,
+    questions: exam.questions
+        .map(
+          (question) => Question(
+            id: question.id,
+            text: question.questionText,
+            type: question.type.value,
+            options: question.options
+                .map(
+                  (option) => (option['text'] ?? option['id'] ?? '').toString(),
+                )
+                .where((option) => option.isNotEmpty)
+                .toList(),
+          ),
+        )
+        .toList(),
+  );
 
   Future<void> startExamSession(String examId) async {
     _isLoading = true;
@@ -266,14 +268,14 @@ class ExamProvider extends ChangeNotifier {
     }
   }
 
-  void reset() {
+  void reset({ExamDetails? details}) {
     _ticker?.cancel();
     _ticker = null;
     _isLoading = false;
     _isSubmitting = false;
     _isLoadingResult = false;
     _error = null;
-    _examDetails = null;
+    _examDetails = details;
     _activeSession = null;
     _selectedAnswers.clear();
     _submission = null;

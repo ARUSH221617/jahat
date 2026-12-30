@@ -4,11 +4,43 @@ import 'package:jahat/models/exam_details.dart';
 import 'package:jahat/models/exam_result.dart';
 import 'package:jahat/models/question.dart';
 import 'package:jahat/pages/exam/exam_page.dart';
+import 'package:jahat/pages/exam/exam_preview_page.dart';
 import 'package:jahat/provider/exam_provider.dart';
 import 'package:jahat/services/exam_service.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
+  testWidgets('exam preview starts a session only after confirmation', (
+    tester,
+  ) async {
+    final provider = _TestExamProvider();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [examProviderNotifier.overrideWith((ref) => provider)],
+        child: const MaterialApp(home: ExamPreviewPage(examId: 'exam')),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('تعداد سؤال‌ها'), findsOneWidget);
+    expect(find.text('۱۲'), findsOneWidget);
+    expect(provider.sessionStarts, 0);
+
+    await tester.tap(find.text('شروع آزمون'));
+    await tester.pumpAndSettle();
+    expect(provider.sessionStarts, 0);
+    await tester.tap(find.text('بازگشت'));
+    await tester.pumpAndSettle();
+    expect(provider.sessionStarts, 0);
+
+    await tester.tap(find.text('شروع آزمون'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('تأیید و شروع'));
+    await tester.pumpAndSettle();
+    expect(provider.sessionStarts, 1);
+    expect(find.byType(ExamPage), findsOneWidget);
+    expect(find.byType(ExamPreviewPage), findsNothing);
+  });
+
   testWidgets(
     'floating countdown stays visible and final confirmation gates submission',
     (tester) async {
@@ -95,6 +127,7 @@ class _TestExamProvider extends ExamProvider {
   _TestExamProvider() : super(_UnusedExamService());
 
   int submissions = 0;
+  int sessionStarts = 0;
   Duration _remaining = const Duration(minutes: 5);
 
   @override
@@ -125,7 +158,14 @@ class _TestExamProvider extends ExamProvider {
   Future<void> loadExamDetails(String examId) async {}
 
   @override
-  Future<void> startExamSession(String examId) async {}
+  Future<({ExamDetails details, bool isCached})> fetchExamDetails(
+    String examId,
+  ) async => (details: examDetails, isCached: false);
+
+  @override
+  Future<void> startExamSession(String examId) async {
+    sessionStarts++;
+  }
 
   @override
   Future<ExamResult?> submitExamAnswersAndAwaitResult() async {

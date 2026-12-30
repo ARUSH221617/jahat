@@ -1,16 +1,19 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:jahat/config/theme/app_colors.dart';
+import 'package:jahat/models/exam_details.dart';
 import 'package:jahat/models/question.dart';
 import 'package:jahat/pages/exam/exam_result_page.dart';
 import 'package:jahat/provider/exam_provider.dart';
 import 'package:jahat/utils/numeral_formatter.dart';
+import 'package:jahat/widgets/states/error_state.dart';
 import 'package:jahat/widgets/states/loading_state.dart';
 
 class ExamPage extends ConsumerStatefulWidget {
   final String examId;
+  final ExamDetails? initialDetails;
 
-  const ExamPage({super.key, required this.examId});
+  const ExamPage({super.key, required this.examId, this.initialDetails});
 
   @override
   ConsumerState<ExamPage> createState() => _ExamPageState();
@@ -23,12 +26,19 @@ class _ExamPageState extends ConsumerState<ExamPage> {
   @override
   void initState() {
     super.initState();
-    Future.microtask(() async {
-      final provider = ref.read(examProviderNotifier);
-      provider.reset();
+    Future.microtask(_startExam);
+  }
+
+  Future<void> _startExam() async {
+    if (!mounted) return;
+    final provider = ref.read(examProviderNotifier);
+    provider.reset(details: widget.initialDetails);
+    if (widget.initialDetails == null) {
       await provider.loadExamDetails(widget.examId);
+    }
+    if (mounted && provider.examDetails != null) {
       await provider.startExamSession(widget.examId);
-    });
+    }
   }
 
   @override
@@ -89,17 +99,12 @@ class _ExamPageState extends ConsumerState<ExamPage> {
     ExamProvider provider,
     bool isDark,
   ) {
-    if (state.error != null && state.examDetails == null) {
-      return Center(
-        child: Text(
-          state.error!,
-          style: const TextStyle(fontFamily: 'IRANSans'),
-        ),
-      );
+    if (state.error != null && state.activeSession == null) {
+      return ErrorState(error: state.error, onRetry: _startExam);
     }
 
     final details = state.examDetails;
-    if (details == null) {
+    if (details == null || (state.isLoading && state.activeSession == null)) {
       return const LoadingState.exam();
     }
 

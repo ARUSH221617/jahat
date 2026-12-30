@@ -1,5 +1,5 @@
 import 'package:jahat/models/exam_overview.dart';
-import 'package:jahat/pages/exam/exam_page.dart';
+import 'package:jahat/pages/exam/exam_preview_page.dart';
 import 'package:jahat/provider/learn_provider.dart';
 import 'package:jahat/utils/jdf.dart';
 import 'package:jahat/utils/numeral_formatter.dart';
@@ -188,7 +188,9 @@ class _ExamListItem extends StatelessWidget {
         child: InkWell(
           onTap: () {
             Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => ExamPage(examId: exam.id)),
+              MaterialPageRoute(
+                builder: (_) => ExamPreviewPage(examId: exam.id),
+              ),
             );
           },
           borderRadius: BorderRadius.circular(16),
