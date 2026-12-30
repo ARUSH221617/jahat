@@ -719,11 +719,12 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
                         // Roadmap Node Buttons
                         for (int i = 0; i < nodes.length; i++) ...[
                           Positioned(
-                            left: positions[i].dx - 40,
-                            top: positions[i].dy - 40,
+                            left: positions[i].dx,
+                            top: positions[i].dy,
                             child: RoadmapNodeButton(
                               node: nodes[i],
                               status: statuses[i],
+                              centerOnPath: true,
                               stars:
                                   progress
                                       ?.progressForNode(nodes[i].id)

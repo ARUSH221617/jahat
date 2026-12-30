@@ -22,6 +22,7 @@ import 'package:jahat/services/database/migrations.dart';
 import 'package:jahat/services/database/roadmap_dao.dart';
 import 'package:jahat/services/database_service.dart';
 import 'package:jahat/widgets/mascot/mascot_dock.dart';
+import 'package:jahat/widgets/roadmap/world_map_painter.dart';
 import 'package:jahat/widgets/voice_recorder_widget.dart';
 // ignore: depend_on_referenced_packages
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -489,6 +490,16 @@ void main() {
             positionY: 0,
             xpReward: 50,
           ),
+          RoadmapNode(
+            id: 'n3',
+            roadmapId: 'test_roadmap',
+            title: 'آزمون نهایی',
+            type: RoadmapNodeType.finalExam,
+            order: 3,
+            positionX: 0,
+            positionY: 0,
+            xpReward: 50,
+          ),
         ],
       );
 
@@ -497,8 +508,8 @@ void main() {
         nodesProgress: [
           NodeProgressModel(
             nodeId: 'n1',
-            status: NodeProgressStatus.completed,
-            score: 100,
+            status: NodeProgressStatus.inProgress,
+            score: 50,
           ),
           NodeProgressModel(nodeId: 'n2', status: NodeProgressStatus.available),
         ],
@@ -524,7 +535,7 @@ void main() {
                 const RoadmapState(
                   roadmap: testRoadmap,
                   progress: testProgress,
-                  activeNodeId: 'n1',
+                  activeNodeId: 'n2',
                 ),
               ),
             ),
@@ -560,6 +571,30 @@ void main() {
           .widget<InteractiveViewer>(viewer)
           .transformationController!;
       final initialX = controller.value.storage[12];
+
+      final path = find.byWidgetPredicate(
+        (widget) => widget is CustomPaint && widget.painter is WorldMapPainter,
+      );
+      final painter =
+          tester.widget<CustomPaint>(path).painter as WorldMapPainter;
+      final canvasOrigin = tester.getTopLeft(path);
+      expect(painter.nodePositions, hasLength(testRoadmap.nodes.length));
+      for (final (index, node) in testRoadmap.nodes.indexed) {
+        final button = find.byWidgetPredicate(
+          (widget) => widget is RoadmapNodeButton && widget.node.id == node.id,
+        );
+        final graphic = find.descendant(
+          of: button,
+          matching: find.byType(Image),
+        );
+        final center = tester.getCenter(graphic) - canvasOrigin;
+        expect(
+          (center - painter.nodePositions[index]).distance,
+          lessThan(0.001),
+          reason: '${node.id} must be centered on its path point',
+        );
+      }
+      expect(find.text('شروع کن!').hitTestable(), findsOneWidget);
 
       await tester.drag(viewer, const Offset(0, -100));
       await tester.pump(const Duration(milliseconds: 700));

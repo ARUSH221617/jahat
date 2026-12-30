@@ -1,4 +1,5 @@
 import 'dart:io' show Platform;
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
@@ -47,6 +48,7 @@ class RoadmapNodeButton extends StatefulWidget {
   final int stars;
   final double? progressPercent;
   final bool isCurrentTarget;
+  final bool centerOnPath;
   final VoidCallback onTap;
 
   const RoadmapNodeButton({
@@ -56,6 +58,7 @@ class RoadmapNodeButton extends StatefulWidget {
     this.stars = 0,
     this.progressPercent,
     this.isCurrentTarget = false,
+    this.centerOnPath = false,
     required this.onTap,
   });
 
@@ -260,6 +263,12 @@ class _RoadmapNodeButtonState extends State<RoadmapNodeButton>
     with SingleTickerProviderStateMixin {
   late AnimationController _pulseController;
   late Animation<double> _pulseAnimation;
+  static const double _companionFontSize = 11;
+  static const double _companionLineHeight = 1.4;
+  static const double _companionIconSize = 14;
+  static const double _companionVerticalPadding = 4;
+  static const double _companionGap = 6;
+
   bool _isPressed = false;
   bool _isHovered = false;
   rive.BooleanInput? _rivePressedInput;
@@ -327,6 +336,7 @@ class _RoadmapNodeButtonState extends State<RoadmapNodeButton>
             widget.progressPercent! < 1.0) &&
         !isCompleted &&
         !isLocked;
+    final buttonExtent = size + (hasProgressRing ? 10 : 0);
 
     final buttonWidget = AnimatedContainer(
       duration: const Duration(milliseconds: 100),
@@ -385,8 +395,8 @@ class _RoadmapNodeButtonState extends State<RoadmapNodeButton>
       children: [
         if (hasProgressRing)
           SizedBox(
-            width: size + 10,
-            height: size + 10,
+            width: buttonExtent,
+            height: buttonExtent,
             child: CircularProgressIndicator(
               value: widget.progressPercent!.clamp(0.0, 1.0),
               strokeWidth: 3.5,
@@ -408,8 +418,17 @@ class _RoadmapNodeButtonState extends State<RoadmapNodeButton>
       NodeProgressStatus.failed => 'نیاز به تلاش مجدد',
     };
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final showCompanion = widget.isCurrentTarget && !isCompleted;
+    final companionHeight = showCompanion
+        ? math.max(
+                _companionIconSize,
+                MediaQuery.textScalerOf(context).scale(_companionFontSize) *
+                    _companionLineHeight,
+              ) +
+              2 * _companionVerticalPadding
+        : 0.0;
 
-    return Semantics(
+    final nodeButton = Semantics(
       button: true,
       enabled: !isLocked,
       label: '${widget.node.title} - ${config.typeLabel} ($stateLabel)',
@@ -446,11 +465,12 @@ class _RoadmapNodeButtonState extends State<RoadmapNodeButton>
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              // Active Guide Indicator (Pet companion bubble) — hidden for completed nodes
-              if (widget.isCurrentTarget &&
-                  widget.status != NodeProgressStatus.completed) ...[
-                _buildCompanionSpeechBubble(),
-                const SizedBox(height: 6),
+              if (showCompanion) ...[
+                SizedBox(
+                  height: companionHeight,
+                  child: _buildCompanionSpeechBubble(),
+                ),
+                const SizedBox(height: _companionGap),
               ],
 
               // Stepping stone button with pulse animation if active
@@ -513,6 +533,21 @@ class _RoadmapNodeButtonState extends State<RoadmapNodeButton>
             ],
           ),
         ),
+      ),
+    );
+
+    if (!widget.centerOnPath) return nodeButton;
+
+    // Keep the stone centered on the painted path when the companion
+    // callout adds space above it.
+    final stoneCenterY =
+        buttonExtent / 2 +
+        (showCompanion ? companionHeight + _companionGap : 0);
+    return FractionalTranslation(
+      translation: const Offset(-0.5, 0),
+      child: Transform.translate(
+        offset: Offset(0, -stoneCenterY),
+        child: nodeButton,
       ),
     );
   }
@@ -735,7 +770,10 @@ class _RoadmapNodeButtonState extends State<RoadmapNodeButton>
     }
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      padding: const EdgeInsets.symmetric(
+        horizontal: 10,
+        vertical: _companionVerticalPadding,
+      ),
       decoration: BoxDecoration(
         color: JahatColors.accent,
         borderRadius: BorderRadius.circular(12),
@@ -748,7 +786,7 @@ class _RoadmapNodeButtonState extends State<RoadmapNodeButton>
         children: [
           const Icon(
             Icons.pets_rounded,
-            size: 14,
+            size: _companionIconSize,
             color: JahatColors.foreground,
           ),
           const SizedBox(width: 4),
@@ -756,13 +794,18 @@ class _RoadmapNodeButtonState extends State<RoadmapNodeButton>
             bubbleText,
             style: const TextStyle(
               fontFamily: 'IRANSans',
-              fontSize: 11,
+              fontSize: _companionFontSize,
+              height: _companionLineHeight,
               fontWeight: FontWeight.bold,
               color: JahatColors.foreground,
             ),
           ),
           const SizedBox(width: 4),
-          Icon(bubbleIcon, size: 14, color: JahatColors.foreground),
+          Icon(
+            bubbleIcon,
+            size: _companionIconSize,
+            color: JahatColors.foreground,
+          ),
         ],
       ),
     );
