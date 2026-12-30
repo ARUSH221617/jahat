@@ -3,7 +3,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
-import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
+import { HeadObjectCommand, S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
 
 /**
  * Syncs pinned TinyASR INT4 language packs and optional `tinylid.bin` to Jahat S3/CDN
@@ -23,6 +23,8 @@ import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
  *     [--cdn-base-url=https://cdn.jahatedu.ir] \
  *     [--manifest-version=2026.12.1] \
  *     [--allow-missing-lid] \
+ *     [--public-read] \
+ *     [--resume] \
  *     [--dry-run]
  */
 
@@ -68,6 +70,8 @@ interface CliArgs {
   cdnBaseUrl: string;
   manifestVersion: string;
   allowMissingLid: boolean;
+  publicRead: boolean;
+  resume: boolean;
   dryRun: boolean;
 }
 
@@ -114,6 +118,8 @@ function parseArgs(): CliArgs {
     cdnBaseUrl: rawCdnBase.replace(/\/+$/, ""),
     manifestVersion: getFlagValue("manifest-version") || defaultManifestVersion,
     allowMissingLid: process.argv.includes("--allow-missing-lid"),
+    publicRead: process.argv.includes("--public-read"),
+    resume: process.argv.includes("--resume"),
     dryRun: process.argv.includes("--dry-run"),
   };
 }
@@ -393,6 +399,22 @@ async function main() {
   }
 
   for (const item of uploads) {
+    const metadata = { sha256: item.sha256, visibility: args.publicRead ? "public" : "default" };
+    if (args.resume) {
+      const existing = await s3!.send(new HeadObjectCommand({ Bucket: bucketName!, Key: item.key }))
+        .catch((error) => {
+          if (error.$metadata?.httpStatusCode === 404) return undefined;
+          throw error;
+        });
+      if (
+        existing?.ContentLength === item.sizeBytes &&
+        existing.Metadata?.sha256 === metadata.sha256 &&
+        existing.Metadata?.visibility === metadata.visibility
+      ) {
+        console.log(`Already synced ${item.key}.`);
+        continue;
+      }
+    }
     console.log(`Uploading ${item.key} (${item.sizeBytes} bytes, sha256=${item.sha256})...`);
     await s3!.send(
       new PutObjectCommand({
@@ -401,6 +423,8 @@ async function main() {
         Body: item.body,
         ContentType: item.contentType,
         CacheControl: item.cacheControl,
+        Metadata: metadata,
+        ...(args.publicRead ? { ACL: "public-read" } : {}),
       })
     );
   }
@@ -414,6 +438,7 @@ async function main() {
       Body: Buffer.from(manifestJson, "utf-8"),
       ContentType: "application/json; charset=utf-8",
       CacheControl: "public, max-age=300",
+      ...(args.publicRead ? { ACL: "public-read" } : {}),
     })
   );
 
