@@ -3,7 +3,9 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'dart:ui';
 
+import 'package:curved_navigation_bar/curved_navigation_bar.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -543,6 +545,42 @@ void main() {
       expect(find.byType(CustomPaint), findsWidgets);
       final roadmapPage = tester.widget<RoadmapPage>(find.byType(RoadmapPage));
       expect(roadmapPage.bgOffset, equals(Offset.zero));
+
+      final viewer = find.byType(InteractiveViewer);
+      final bottomNav = find.byType(CurvedNavigationBar);
+      expect(
+        tester.widget<CurvedNavigationBar>(bottomNav).backgroundColor,
+        Colors.transparent,
+      );
+      expect(
+        tester.getBottomLeft(viewer).dy,
+        tester.getBottomLeft(bottomNav).dy,
+      );
+      final controller = tester
+          .widget<InteractiveViewer>(viewer)
+          .transformationController!;
+      final initialX = controller.value.storage[12];
+
+      await tester.drag(viewer, const Offset(0, -100));
+      await tester.pump(const Duration(milliseconds: 700));
+      expect(controller.value.storage[12], initialX);
+      expect(controller.value.storage[13], 0);
+
+      final horizontalDrag = initialX == 0 ? -120.0 : 120.0;
+      await tester.drag(viewer, Offset(horizontalDrag, -100));
+      await tester.pump(const Duration(milliseconds: 700));
+      expect(controller.value.storage[12], isNot(initialX));
+      expect(controller.value.storage[13], 0);
+
+      await tester.sendEventToBinding(
+        PointerScrollEvent(
+          kind: PointerDeviceKind.trackpad,
+          position: tester.getCenter(viewer),
+          scrollDelta: const Offset(0, 100),
+        ),
+      );
+      await tester.pump();
+      expect(controller.value.storage[13], 0);
     });
 
     testWidgets('RoadmapPage renders error view with retry button on failure', (

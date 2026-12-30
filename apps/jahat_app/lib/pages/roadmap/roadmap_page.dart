@@ -431,6 +431,7 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
       child: Template(
         pageTitle: 'نقشه راه',
         showAppBar: false,
+        extendBody: true,
         backgroundColor: bgColor,
         child: Stack(
           children: [
@@ -636,11 +637,16 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
                   minScale: 1.0,
                   maxScale: 1.0,
                   panEnabled: true,
+                  panAxis: PanAxis.horizontal,
                   scaleEnabled: false,
-                  boundaryMargin: const EdgeInsets.symmetric(
-                    horizontal: 180,
-                    vertical: 260,
-                  ),
+                  onInteractionUpdate: (_) {
+                    // Trackpad scroll events can bypass InteractiveViewer's pan axis.
+                    final transform = _transformationController.value;
+                    if (transform.storage[13] != 0) {
+                      _transformationController.value = transform.clone()
+                        ..setEntry(1, 3, 0.0);
+                    }
+                  },
                   child: SizedBox(
                     width: totalWidth,
                     height: canvasHeight,
@@ -687,6 +693,7 @@ class _RoadmapPageState extends ConsumerState<RoadmapPage>
                                     : null;
 
                                 return WorldMapCanvas(
+                                  viewportSize: constraints.biggest,
                                   nodePositions: positions,
                                   nodeStatuses: statuses,
                                   biome: currentBiome,

@@ -87,6 +87,9 @@ class Template extends ConsumerStatefulWidget {
   /// Whether to show the bottom navigation bar.
   final bool showBottomNav;
 
+  /// Draws the page behind the transparent curve in the bottom navigation bar.
+  final bool extendBody;
+
   /// Whether to show the back button.
   final bool showBackButton;
 
@@ -119,6 +122,7 @@ class Template extends ConsumerStatefulWidget {
     required this.pageTitle,
     this.showAppBar = true,
     this.showBottomNav = true,
+    this.extendBody = false,
     this.showBackButton = false,
     this.showSettingsButton = false,
     this.showNotificationButton = true,
@@ -261,7 +265,7 @@ class _TemplateState extends ConsumerState<Template>
           backgroundColor: widget.primaryBgGColor != null
               ? null
               : (effectiveBgColor ?? colorScheme.surface),
-          extendBody: false,
+          extendBody: widget.extendBody,
           extendBodyBehindAppBar: false,
           resizeToAvoidBottomInset: effectiveResize,
           floatingActionButton: effectiveFab,
@@ -747,11 +751,26 @@ class _TemplateState extends ConsumerState<Template>
       }
     }
 
-    final surfaceBacking =
-        widget.backgroundColor ?? Theme.of(context).scaffoldBackgroundColor;
+    final navigationBar = CurvedNavigationBar(
+      key: _bottomNavigationKey,
+      items: navItems,
+      index: _selectedIndex,
+      onTap: (index) => _handleNavigation(index, router),
+      color: isDark
+          ? Colors.grey[850]!
+          : _TemplateConstants.primaryNavColorLight,
+      backgroundColor: Colors.transparent,
+      buttonBackgroundColor: _TemplateConstants.accentColor,
+      height: _TemplateConstants.navBarHeight,
+      animationCurve: Curves.easeInOutCubic,
+      animationDuration: _TemplateConstants.navAnimationDuration,
+    );
+
+    if (widget.extendBody) return navigationBar;
 
     return Container(
-      color: surfaceBacking,
+      color:
+          widget.backgroundColor ?? Theme.of(context).scaffoldBackgroundColor,
       child: Container(
         decoration: BoxDecoration(
           boxShadow: [
@@ -762,20 +781,7 @@ class _TemplateState extends ConsumerState<Template>
             ),
           ],
         ),
-        child: CurvedNavigationBar(
-          key: _bottomNavigationKey,
-          items: navItems,
-          index: _selectedIndex,
-          onTap: (index) => _handleNavigation(index, router),
-          color: isDark
-              ? Colors.grey[850]!
-              : _TemplateConstants.primaryNavColorLight,
-          backgroundColor: Colors.transparent,
-          buttonBackgroundColor: _TemplateConstants.accentColor,
-          height: _TemplateConstants.navBarHeight,
-          animationCurve: Curves.easeInOutCubic,
-          animationDuration: _TemplateConstants.navAnimationDuration,
-        ),
+        child: navigationBar,
       ),
     );
   }

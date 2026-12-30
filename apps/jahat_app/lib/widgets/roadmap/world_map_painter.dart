@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
@@ -19,6 +20,7 @@ class WorldMapPainter extends CustomPainter {
   final double? customTintOpacity;
   final double transitionProgress;
   final double scrollOffset;
+  final Size? viewportSize;
   final Offset bgOffset;
   final bool isDark;
   final bool isRtl;
@@ -50,6 +52,7 @@ class WorldMapPainter extends CustomPainter {
     this.customTintOpacity,
     this.transitionProgress = 1.0,
     this.scrollOffset = 0.0,
+    this.viewportSize,
     this.bgOffset = Offset.zero,
     this.isDark = false,
     this.isRtl = true,
@@ -91,8 +94,9 @@ class WorldMapPainter extends CustomPainter {
     Canvas canvas,
     Size size,
     ui.Image? image,
-    double offsetX,
-  ) {
+    double offsetX, {
+    Biome? assetBiome,
+  }) {
     if (image == null) {
       // Fallback (§8): paint flat surfaceSunken rect
       _fallbackPaint.color =
@@ -105,24 +109,40 @@ class WorldMapPainter extends CustomPainter {
       return;
     }
 
-    final double extraH = bgOffset.dy.abs();
-    final double terrainH = size.height + extraH;
-    final double scale = terrainH / image.height;
-    final double tileW = image.width * scale;
+    final double srcTrim = image.width > 2 ? 0.5 : 0.0;
+    final double sourceWidth = image.width - (srcTrim * 2);
+    // The bundled textures have different amounts of padding below the ground.
+    final double sourceHeight =
+        image.height *
+        switch (assetBiome) {
+          Biome.valley => 816 / 948,
+          Biome.coast => 748 / 948,
+          Biome.desert => 787 / 1061,
+          Biome.ruins => 806 / 948,
+          Biome.citadel => 849 / 1060,
+          Biome.highland || null => 1.0,
+        };
+    final viewport = viewportSize ?? size;
+    final bottom = viewport.height + math.max(0.0, bgOffset.dy);
+    final double coverScale = math.max(
+      viewport.width / sourceWidth,
+      viewport.height / sourceHeight,
+    );
+    const double terrainZoom = 1.15;
+    final double scale = math.max(
+      coverScale * terrainZoom,
+      bottom / sourceHeight,
+    );
+    final double terrainH = sourceHeight * scale;
+    final double tileW = sourceWidth * scale;
 
     final double dirMult = isRtl ? -1.0 : 1.0;
     final double rawShift = (scrollOffset * dirMult) + offsetX - bgOffset.dx;
     final double shift = tileW > 0 ? ((rawShift % tileW) + tileW) % tileW : 0.0;
     final int tilesNeeded = tileW > 0 ? (size.width / tileW).ceil() + 2 : 1;
 
-    final double dstY = bgOffset.dy > 0 ? 0.0 : bgOffset.dy;
-    final double srcTrim = image.width > 2 ? 0.5 : 0.0;
-    final src = Rect.fromLTWH(
-      srcTrim,
-      0,
-      image.width.toDouble() - (srcTrim * 2),
-      image.height.toDouble(),
-    );
+    final double dstY = bottom - terrainH;
+    final src = Rect.fromLTWH(srcTrim, 0, sourceWidth, sourceHeight);
 
     for (int i = -1; i < tilesNeeded; i++) {
       final double dx = ((i * tileW) - shift).floorToDouble();
@@ -156,15 +176,33 @@ class WorldMapPainter extends CustomPainter {
       final double incomingOffset = (1.0 - curvedT) * slideDistance;
 
       // Draw outgoing held tile
-      _paintImageTile(canvas, size, outgoingImage, outgoingOffset);
+      _paintImageTile(
+        canvas,
+        size,
+        outgoingImage,
+        outgoingOffset,
+        assetBiome: previousCustomTerrainImage == null ? previousBiome : null,
+      );
 
       // Draw incoming sliding tile
       canvas.save();
       canvas.clipRect(Rect.fromLTWH(0, 0, size.width, size.height));
-      _paintImageTile(canvas, size, activeImage, incomingOffset);
+      _paintImageTile(
+        canvas,
+        size,
+        activeImage,
+        incomingOffset,
+        assetBiome: customTerrainImage == null ? biome : null,
+      );
       canvas.restore();
     } else {
-      _paintImageTile(canvas, size, activeImage, 0.0);
+      _paintImageTile(
+        canvas,
+        size,
+        activeImage,
+        0.0,
+        assetBiome: customTerrainImage == null ? biome : null,
+      );
     }
   }
 
@@ -268,6 +306,7 @@ class WorldMapPainter extends CustomPainter {
         oldDelegate.customTintOpacity != customTintOpacity ||
         oldDelegate.transitionProgress != transitionProgress ||
         oldDelegate.scrollOffset != scrollOffset ||
+        oldDelegate.viewportSize != viewportSize ||
         oldDelegate.bgOffset != bgOffset ||
         oldDelegate.isDark != isDark ||
         oldDelegate.isRtl != isRtl ||

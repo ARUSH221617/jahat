@@ -46,6 +46,33 @@ void main() {
   });
 
   group('Terrain Integration - WorldMapPainter Painting (§3 & §7)', () {
+    test('Valley ground fills the bottom row of the viewport', () async {
+      addTearDown(TerrainCache.dispose);
+      expect(await TerrainCache.load(Biome.valley), isNotNull);
+
+      for (final viewport in [const Size(100, 160), const Size(160, 90)]) {
+        final recorder = ui.PictureRecorder();
+        WorldMapPainter(
+          viewportSize: viewport,
+          customTintOpacity: 0,
+        ).paint(Canvas(recorder), const Size(300, 180));
+        final picture = recorder.endRecording();
+        final width = viewport.width.toInt();
+        final height = viewport.height.toInt();
+        final image = await picture.toImage(width, height);
+        final pixels = (await image.toByteData())!;
+        image.dispose();
+        picture.dispose();
+
+        final bottomPixel = ((height - 1) * width + width ~/ 2) * 4;
+        // The brown platform reaches the viewport edge above the blue padding.
+        expect(
+          pixels.getUint8(bottomPixel),
+          greaterThan(pixels.getUint8(bottomPixel + 2)),
+        );
+      }
+    });
+
     test('WorldMapPainter paints all 6 biomes with null-cache fallback without throwing', () {
       for (final biome in Biome.values) {
         final painter = WorldMapPainter(

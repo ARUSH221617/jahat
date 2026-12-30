@@ -19,6 +19,7 @@ class WorldMapCanvas extends StatefulWidget {
   final double? customTintOpacity;
   final double transitionProgress;
   final double scrollOffset;
+  final Size? viewportSize;
   final Offset bgOffset;
   final bool isDark;
   final bool isRtl;
@@ -36,6 +37,7 @@ class WorldMapCanvas extends StatefulWidget {
     this.customTintOpacity,
     this.transitionProgress = 1.0,
     this.scrollOffset = 0.0,
+    this.viewportSize,
     this.bgOffset = Offset.zero,
     required this.isDark,
     this.isRtl = true,
@@ -81,6 +83,7 @@ class _WorldMapCanvasState extends State<WorldMapCanvas> {
           customTintOpacity: widget.customTintOpacity,
           transitionProgress: widget.transitionProgress,
           scrollOffset: widget.scrollOffset,
+          viewportSize: widget.viewportSize,
           bgOffset: widget.bgOffset,
           isDark: widget.isDark,
           isRtl: widget.isRtl,
