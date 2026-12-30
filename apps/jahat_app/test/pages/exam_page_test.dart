@@ -1,15 +1,173 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:jahat/models/exam_details.dart';
 import 'package:jahat/models/exam_result.dart';
 import 'package:jahat/models/question.dart';
 import 'package:jahat/pages/exam/exam_page.dart';
 import 'package:jahat/pages/exam/exam_preview_page.dart';
+import 'package:jahat/pages/exam/exam_result_page.dart';
 import 'package:jahat/provider/exam_provider.dart';
 import 'package:jahat/services/exam_service.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
+  testWidgets(
+    'exam hides its back button and result goes back to the exam list',
+    (tester) async {
+      final provider = _TestExamProvider()
+        ..submissionResult = ExamResult(
+          submissionId: 'result',
+          examTitle: 'آزمون',
+          score: 5,
+          totalScore: 5,
+          gradedAt: DateTime(2026),
+          feedback: const [],
+        );
+      final router = GoRouter(
+        initialLocation: '/exams',
+        routes: [
+          GoRoute(
+            path: '/exams',
+            name: 'exams',
+            pageBuilder: (context, state) => MaterialPage(
+              name: state.matchedLocation,
+              child: Scaffold(
+                body: Builder(
+                  builder: (context) => TextButton(
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const ExamPage(examId: 'exam'),
+                      ),
+                    ),
+                    child: const Text('فهرست آزمون‌ها'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/exam/exam',
+            builder: (_, _) => const ExamPage(examId: 'exam'),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [examProviderNotifier.overrideWith((ref) => provider)],
+          child: MaterialApp.router(routerConfig: router),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      Future<void> submitExam() async {
+        expect(find.byType(BackButton), findsNothing);
+        final header = find.byType(AppBar);
+        final title = find.descendant(of: header, matching: find.text('آزمون'));
+        expect(
+          tester.getTopRight(title).dx,
+          closeTo(tester.getTopRight(header).dx - 16, 1),
+        );
+        await tester.tap(find.byKey(const Key('submit-exam-button')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('ارسال نهایی'));
+        await tester.pumpAndSettle();
+        expect(find.byType(ExamResultPage), findsOneWidget);
+      }
+
+      await tester.tap(find.text('فهرست آزمون‌ها'));
+      await tester.pumpAndSettle();
+      await submitExam();
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      expect(find.text('فهرست آزمون‌ها'), findsOneWidget);
+      expect(find.byType(ExamPage, skipOffstage: false), findsNothing);
+
+      router.go('/exam/exam');
+      await tester.pumpAndSettle();
+      await submitExam();
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('فهرست آزمون‌ها'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'result distinguishes weighted grade from accuracy and shows feedback',
+    (tester) async {
+      final result = ExamResult(
+        submissionId: 'result',
+        examTitle: 'آزمون نمونه',
+        score: 4,
+        totalScore: 80,
+        maxScore: 5,
+        gradedAt: DateTime(2026, 12, 30),
+        elapsedTime: const Duration(minutes: 7, seconds: 23),
+        feedback: const [
+          ExamQuestionFeedback(
+            questionId: '1',
+            questionText: 'سؤال درست',
+            userAnswer: 'الف',
+            correctAnswer: 'الف',
+            isCorrect: true,
+          ),
+          ExamQuestionFeedback(
+            questionId: '2',
+            questionText: 'سؤال نیازمند مرور',
+            userAnswer: 'ب',
+            correctAnswer: 'ج',
+            isCorrect: false,
+            explanation: 'توضیح پاسخ',
+          ),
+        ],
+      );
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            examProviderNotifier.overrideWith((ref) => _TestExamProvider()),
+          ],
+          child: MaterialApp(
+            home: ExamResultPage(submissionId: 'result', initialResult: result),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('۸۰٪'), findsOneWidget);
+      expect(find.text('۵۰٪'), findsOneWidget);
+      expect(find.text('امتیاز: ۴ از ۵'), findsOneWidget);
+      expect(find.text('زمان سپری‌شده: ۷ دقیقه و ۲۳ ثانیه'), findsOneWidget);
+      expect(find.text('مرور کلی سؤال‌ها'), findsOneWidget);
+      Finder marker(String label) => find.byWidgetPredicate(
+        (widget) => widget is Semantics && widget.properties.label == label,
+      );
+      expect(marker('سؤال ۱، درست'), findsOneWidget);
+      expect(marker('سؤال ۲، نادرست'), findsOneWidget);
+      final scrollable = tester.state<ScrollableState>(find.byType(Scrollable));
+      expect(scrollable.position.pixels, 0);
+      await tester.tap(marker('سؤال ۲، نادرست'));
+      await tester.pumpAndSettle();
+      expect(scrollable.position.pixels, greaterThan(0));
+      expect(find.text('سؤال نیازمند مرور').hitTestable(), findsOneWidget);
+
+      scrollable.position.jumpTo(0);
+      await tester.pumpAndSettle();
+      expect(find.text('سؤال درست'), findsNothing);
+      await tester.tap(marker('سؤال ۱، درست'));
+      await tester.pumpAndSettle();
+      expect(find.text('سؤال درست').hitTestable(), findsOneWidget);
+
+      scrollable.position.jumpTo(0);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('مرور کلی سؤال‌ها'));
+      await tester.pumpAndSettle();
+      expect(marker('سؤال ۱، درست'), findsNothing);
+      await tester.scrollUntilVisible(find.text('توضیح پاسخ'), 150);
+      expect(find.text('سؤال نیازمند مرور'), findsOneWidget);
+      expect(find.text('توضیح پاسخ'), findsOneWidget);
+    },
+  );
+
   testWidgets('exam preview starts a session only after confirmation', (
     tester,
   ) async {
@@ -162,6 +320,7 @@ class _TestExamProvider extends ExamProvider {
   _TestExamProvider() : super(_UnusedExamService());
 
   int submissions = 0;
+  ExamResult? submissionResult;
   int sessionStarts = 0;
   Duration _remaining = const Duration(minutes: 5);
 
@@ -211,7 +370,7 @@ class _TestExamProvider extends ExamProvider {
   @override
   Future<ExamResult?> submitExamAnswersAndAwaitResult() async {
     submissions++;
-    return null;
+    return submissionResult;
   }
 
   void setRemaining(Duration remaining) {

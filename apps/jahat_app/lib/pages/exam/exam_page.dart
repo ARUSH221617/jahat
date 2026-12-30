@@ -71,6 +71,8 @@ class _ExamPageState extends ConsumerState<ExamPage> {
             ? JahatColors.backgroundDark
             : JahatColors.background,
         appBar: AppBar(
+          automaticallyImplyLeading: false,
+          centerTitle: false,
           backgroundColor: isDark
               ? JahatColors.surfaceDark
               : JahatColors.surface,
@@ -566,6 +568,10 @@ class _ExamPageState extends ConsumerState<ExamPage> {
     );
     if (!context.mounted || confirmed != true || !provider.canSubmit) return;
 
+    final startedAt = provider.activeSession?.startTime;
+    final elapsedTime = startedAt == null
+        ? null
+        : DateTime.now().difference(startedAt);
     final result = await provider.submitExamAnswersAndAwaitResult();
     if (!context.mounted || result == null) return;
 
@@ -574,6 +580,9 @@ class _ExamPageState extends ConsumerState<ExamPage> {
         builder: (_) => ExamResultPage(
           submissionId: result.submissionId,
           initialResult: result,
+          initialElapsedTime: elapsedTime != null && !elapsedTime.isNegative
+              ? elapsedTime
+              : null,
         ),
       ),
     );

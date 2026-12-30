@@ -4,6 +4,7 @@ class ExamQuestionFeedback {
   final String userAnswer;
   final String correctAnswer;
   final bool isCorrect;
+  final String? explanation;
 
   const ExamQuestionFeedback({
     required this.questionId,
@@ -11,6 +12,7 @@ class ExamQuestionFeedback {
     required this.userAnswer,
     required this.correctAnswer,
     required this.isCorrect,
+    this.explanation,
   });
 
   factory ExamQuestionFeedback.fromJson(Map<String, dynamic> json) {
@@ -20,6 +22,7 @@ class ExamQuestionFeedback {
       userAnswer: (json['userAnswer'] ?? '').toString(),
       correctAnswer: (json['correctAnswer'] ?? '').toString(),
       isCorrect: json['isCorrect'] == true,
+      explanation: json['explanation']?.toString(),
     );
   }
 }
@@ -29,7 +32,10 @@ class ExamResult {
   final String examTitle;
   final double score;
   final double totalScore;
+  final double? maxScore;
+  final double? percentage;
   final DateTime gradedAt;
+  final Duration? elapsedTime;
   final List<ExamQuestionFeedback> feedback;
 
   const ExamResult({
@@ -37,7 +43,10 @@ class ExamResult {
     required this.examTitle,
     required this.score,
     required this.totalScore,
+    this.maxScore,
+    this.percentage,
     required this.gradedAt,
+    this.elapsedTime,
     required this.feedback,
   });
 
@@ -51,6 +60,20 @@ class ExamResult {
     final rawFeedback = payload['feedback'] is List
         ? payload['feedback']
         : payload['questionFeedbacks'];
+    final startedAt = DateTime.tryParse(
+      (payload['startedAt'] ??
+              payload['startTime'] ??
+              submissionMap?['startedAt'] ??
+              '')
+          .toString(),
+    );
+    final submittedAt = DateTime.tryParse(
+      (payload['submittedAt'] ?? submissionMap?['submittedAt'] ?? '')
+          .toString(),
+    );
+    final elapsedTime = startedAt != null && submittedAt != null
+        ? submittedAt.difference(startedAt)
+        : null;
     final gradedRaw =
         (payload['gradedAt'] ??
                 payload['submittedAt'] ??
@@ -65,7 +88,12 @@ class ExamResult {
         ? payloadExamTitle
         : (submissionExamTitle ?? '');
     return ExamResult(
-      submissionId: (payload['submissionId'] ?? payload['id'] ?? '').toString(),
+      submissionId:
+          (payload['submissionId'] ??
+                  payload['id'] ??
+                  submissionMap?['id'] ??
+                  '')
+              .toString(),
       examTitle: examTitle,
       score: _asDouble(
         payload['score'] ?? payload['studentScore'] ?? payload['totalScore'],
@@ -73,6 +101,16 @@ class ExamResult {
       totalScore: _asDouble(
         payload['totalScore'] ?? payload['maxScore'] ?? 100,
       ),
+      maxScore: _tryDouble(payload['maxScore']),
+      percentage: _tryDouble(
+        payload['percentage'] ??
+            (payload['score'] == null && payload['studentScore'] == null
+                ? payload['totalScore']
+                : null),
+      ),
+      elapsedTime: elapsedTime != null && !elapsedTime.isNegative
+          ? elapsedTime
+          : null,
       gradedAt: (gradedRaw != null && gradedRaw.isNotEmpty)
           ? (DateTime.tryParse(gradedRaw) ?? DateTime.now())
           : DateTime.now(),
@@ -85,8 +123,10 @@ class ExamResult {
     );
   }
 
-  static double _asDouble(dynamic value) {
+  static double _asDouble(dynamic value) => _tryDouble(value) ?? 0;
+
+  static double? _tryDouble(dynamic value) {
     if (value is num) return value.toDouble();
-    return double.tryParse(value?.toString() ?? '') ?? 0;
+    return double.tryParse(value?.toString() ?? '');
   }
 }

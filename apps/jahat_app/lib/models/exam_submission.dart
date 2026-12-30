@@ -107,7 +107,7 @@ class ExamSubmission {
       isDuplicate:
           payload['duplicate'] == true || payload['isDuplicate'] == true,
       result: rawResult is Map<String, dynamic>
-          ? ExamResult.fromJson(rawResult)
+          ? ExamResult.fromJson({'submission': payload, 'result': rawResult})
           : null,
     );
   }
