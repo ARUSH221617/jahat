@@ -18,6 +18,7 @@ class ExamPage extends ConsumerStatefulWidget {
 
 class _ExamPageState extends ConsumerState<ExamPage> {
   final Map<String, TextEditingController> _controllers = {};
+  bool _isTimerExpanded = false;
 
   @override
   void initState() {
@@ -43,6 +44,11 @@ class _ExamPageState extends ConsumerState<ExamPage> {
     final state = ref.watch(examProviderNotifier);
     final provider = ref.read(examProviderNotifier);
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final remainingTime = state.remainingTime;
+    final session = state.activeSession;
+    final totalTime = session == null
+        ? Duration(minutes: state.examDetails?.durationMinutes ?? 0)
+        : session.endTime.difference(session.startTime);
 
     return Directionality(
       textDirection: TextDirection.rtl,
@@ -68,6 +74,10 @@ class _ExamPageState extends ConsumerState<ExamPage> {
           ),
         ),
         body: _buildBody(context, state, provider, isDark),
+        floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
+        floatingActionButton: remainingTime != null
+            ? _buildFloatingTimer(context, remainingTime, totalTime)
+            : null,
         bottomNavigationBar: _buildSubmitBar(context, state, provider),
       ),
     );
@@ -94,41 +104,13 @@ class _ExamPageState extends ConsumerState<ExamPage> {
     }
 
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.fromLTRB(
+        16,
+        16,
+        16,
+        state.remainingTime != null ? 96 : 16,
+      ),
       children: [
-        if (state.remainingTime != null)
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            margin: const EdgeInsets.only(bottom: 12),
-            decoration: BoxDecoration(
-              color: JahatColors.primary.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(JahatColors.radiusMd),
-              border: Border.all(
-                color: JahatColors.primary.withValues(alpha: 0.3),
-              ),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(
-                  Icons.timer_outlined,
-                  size: 20,
-                  color: JahatColors.primary,
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  'زمان باقی‌مانده: ${_formatDuration(state.remainingTime!)}',
-                  key: const Key('remaining-time-label'),
-                  style: const TextStyle(
-                    fontFamily: 'IRANSans',
-                    fontWeight: FontWeight.bold,
-                    fontSize: 14,
-                    color: JahatColors.primary,
-                  ),
-                ),
-              ],
-            ),
-          ),
         if (details.description != null && details.description!.isNotEmpty) ...[
           const SizedBox(height: 8),
           Text(
@@ -160,6 +142,142 @@ class _ExamPageState extends ConsumerState<ExamPage> {
           );
         }),
       ],
+    );
+  }
+
+  Widget _buildFloatingTimer(
+    BuildContext context,
+    Duration remainingTime,
+    Duration totalTime,
+  ) {
+    final colors = Theme.of(context).colorScheme;
+    final isUrgent = remainingTime < const Duration(minutes: 3);
+    final unit = isUrgent
+        ? const Duration(seconds: 1)
+        : const Duration(minutes: 1);
+    final number = (remainingTime.inMicroseconds / unit.inMicroseconds)
+        .ceil()
+        .toString()
+        .toPersianDigits();
+    final unitLabel = isUrgent ? 'ثانیه' : 'دقیقه';
+    final progress = totalTime > Duration.zero
+        ? (remainingTime.inMicroseconds / totalTime.inMicroseconds).clamp(
+            0.0,
+            1.0,
+          )
+        : 0.0;
+    final foreground = isUrgent
+        ? JahatColors.destructiveDark
+        : colors.onPrimaryContainer;
+    final ringColor = isUrgent ? JahatColors.destructive : colors.primary;
+    final secondsLeft =
+        (remainingTime.inMicroseconds / Duration.microsecondsPerSecond).ceil();
+    final fullTime =
+        [secondsLeft ~/ 3600, (secondsLeft ~/ 60) % 60, secondsLeft % 60]
+            .map((part) => part.toString().padLeft(2, '0'))
+            .join(':')
+            .toPersianDigits();
+    void toggleTimer() {
+      setState(() => _isTimerExpanded = !_isTimerExpanded);
+    }
+
+    return Semantics(
+      button: true,
+      expanded: _isTimerExpanded,
+      onTap: toggleTimer,
+      label:
+          '${isUrgent ? 'هشدار، ' : ''}زمان باقی‌مانده: ${_isTimerExpanded ? fullTime : '$number $unitLabel'}',
+      excludeSemantics: true,
+      child: Material(
+        key: const Key('floating-exam-timer'),
+        shape: const StadiumBorder(),
+        clipBehavior: Clip.antiAlias,
+        elevation: 4,
+        color: isUrgent ? Colors.amber.shade100 : colors.primaryContainer,
+        child: InkWell(
+          onTap: toggleTimer,
+          child: AnimatedSize(
+            duration: const Duration(milliseconds: 200),
+            curve: Curves.easeInOut,
+            alignment: Alignment.centerLeft,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              textDirection: TextDirection.ltr,
+              children: [
+                SizedBox.square(
+                  dimension: 72,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      Positioned.fill(
+                        child: Padding(
+                          padding: const EdgeInsets.all(3),
+                          child: CircularProgressIndicator(
+                            value: progress,
+                            strokeWidth: 4,
+                            color: ringColor,
+                            backgroundColor: isUrgent
+                                ? Colors.amber.shade300
+                                : ringColor.withValues(alpha: 0.2),
+                          ),
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (isUrgent)
+                                Icon(
+                                  Icons.warning_amber_rounded,
+                                  size: 16,
+                                  color: foreground,
+                                ),
+                              Text(
+                                number,
+                                style: TextStyle(
+                                  color: foreground,
+                                  fontFamily: 'IRANSans',
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 17,
+                                ),
+                              ),
+                              Text(
+                                unitLabel,
+                                style: TextStyle(
+                                  color: foreground,
+                                  fontFamily: 'IRANSans',
+                                  fontSize: 11,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (_isTimerExpanded)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 20, left: 4),
+                    child: Text(
+                      fullTime,
+                      textDirection: TextDirection.ltr,
+                      style: TextStyle(
+                        color: foreground,
+                        fontFamily: 'IRANSans',
+                        fontWeight: FontWeight.bold,
+                        fontSize: 18,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -316,21 +434,7 @@ class _ExamPageState extends ConsumerState<ExamPage> {
             ),
           ),
           onPressed: state.canSubmit
-              ? () async {
-                  final result = await provider
-                      .submitExamAnswersAndAwaitResult();
-                  if (!context.mounted || result == null) {
-                    return;
-                  }
-                  await Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => ExamResultPage(
-                        submissionId: result.submissionId,
-                        initialResult: result,
-                      ),
-                    ),
-                  );
-                }
+              ? () => _confirmAndSubmit(context, provider)
               : null,
           child: state.isSubmitting
               ? const SizedBox(
@@ -342,7 +446,7 @@ class _ExamPageState extends ConsumerState<ExamPage> {
                   ),
                 )
               : const Text(
-                  'ثبت و ارسال آزمون',
+                  'بررسی و ارسال آزمون',
                   style: TextStyle(
                     fontFamily: 'IRANSans',
                     fontWeight: FontWeight.bold,
@@ -354,13 +458,48 @@ class _ExamPageState extends ConsumerState<ExamPage> {
     );
   }
 
-  String _formatDuration(Duration value) {
-    final hours = value.inHours;
-    final minutes = value.inMinutes.remainder(60);
-    final seconds = value.inSeconds.remainder(60);
-    final h = hours.toString().padLeft(2, '0');
-    final m = minutes.toString().padLeft(2, '0');
-    final s = seconds.toString().padLeft(2, '0');
-    return '$h:$m:$s'.toPersianDigits();
+  Future<void> _confirmAndSubmit(
+    BuildContext context,
+    ExamProvider provider,
+  ) async {
+    FocusScope.of(context).unfocus();
+    final answerCount = provider.selectedAnswers.length
+        .toString()
+        .toPersianDigits();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: const Text('تأیید نهایی آزمون'),
+          content: Text(
+            'به $answerCount سؤال پاسخ داده‌اید. پس از ارسال نهایی، امکان تغییر پاسخ‌ها وجود ندارد.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('بازگشت به آزمون'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('ارسال نهایی'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!context.mounted || confirmed != true || !provider.canSubmit) return;
+
+    final result = await provider.submitExamAnswersAndAwaitResult();
+    if (!context.mounted || result == null) return;
+
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => ExamResultPage(
+          submissionId: result.submissionId,
+          initialResult: result,
+        ),
+      ),
+    );
   }
 }

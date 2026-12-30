@@ -1,6 +1,8 @@
 import 'package:jahat/models/exam_overview.dart';
 import 'package:jahat/pages/exam/exam_page.dart';
 import 'package:jahat/provider/learn_provider.dart';
+import 'package:jahat/utils/jdf.dart';
+import 'package:jahat/utils/numeral_formatter.dart';
 import 'package:jahat/widgets/states/loading_state.dart';
 import 'package:jahat/widgets/template.dart';
 import 'package:material_ui/material_ui.dart';
@@ -37,7 +39,7 @@ class _ExamsPageState extends ConsumerState<ExamsPage> {
       return ExamOverview(
         id: e.id,
         title: e.title,
-        date: e.startTime.split('T')[0],
+        date: _formatExamDate(e.startTime),
         duration: '${e.durationMinutes} دقیقه',
         grade: '-',
         hasGrade: false,
@@ -99,6 +101,17 @@ class _ExamsPageState extends ConsumerState<ExamsPage> {
         ),
       ),
     );
+  }
+
+  String _formatExamDate(String startTime) {
+    final date = DateTime.tryParse(startTime.trim())?.toLocal();
+    if (date == null) return 'نامشخص';
+
+    final jalali = gregorianToJalali(date.year, date.month, date.day);
+    return jalali
+        .map((part) => part.toString().padLeft(2, '0'))
+        .join('/')
+        .toPersianDigits();
   }
 
   Widget _buildSearchBar() {
