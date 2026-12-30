@@ -132,6 +132,20 @@ void main() {
     );
   }
 
+  Future<void> pumpUntilLoaded(WidgetTester tester) async {
+    for (var i = 0; i < 100; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await tester.pump(const Duration(milliseconds: 16));
+      if (find.byType(LoadingState).evaluate().isEmpty) {
+        await tester.pump(const Duration(milliseconds: 50));
+        return;
+      }
+    }
+    fail('AiCustomizationPage stayed in LoadingState after waiting.');
+  }
+
   group('AiCustomizationPage widget tests (P5-3)', () {
     testWidgets(
       'Loading state renders LoadingState/JahatSkeleton and no bare CircularProgressIndicator',
@@ -168,7 +182,7 @@ void main() {
         addTearDown(manager.dispose);
 
         await tester.pumpWidget(wrapPage(manager: manager));
-        await tester.pumpAndSettle();
+        await pumpUntilLoaded(tester);
 
         expect(find.byType(ErrorState), findsOneWidget);
         expect(find.text('تلاش مجدد'), findsOneWidget);
@@ -190,7 +204,7 @@ void main() {
         addTearDown(manager.dispose);
 
         await tester.pumpWidget(wrapPage(manager: manager));
-        await tester.pumpAndSettle();
+        await pumpUntilLoaded(tester);
 
         expect(find.byType(EmptyState), findsOneWidget);
         expect(find.text('هیچ مدل زبانی یافت نشد'), findsOneWidget);
@@ -200,18 +214,22 @@ void main() {
     testWidgets(
       'Offline state renders OfflineBanner while still listing already-downloaded packs from cached manifest',
       (tester) async {
-        final rootDir = Directory(
-          p.join(tempDir.path, TinyAsrModelManager.rootDirName),
-        );
-        final modelsDir = Directory(
-          p.join(rootDir.path, TinyAsrModelManager.modelsDirName),
-        );
-        await modelsDir.create(recursive: true);
+        await tester.runAsync(() async {
+          final rootDir = Directory(
+            p.join(tempDir.path, TinyAsrModelManager.rootDirName),
+          );
+          final modelsDir = Directory(
+            p.join(rootDir.path, TinyAsrModelManager.modelsDirName),
+          );
+          await modelsDir.create(recursive: true);
 
-        await File(p.join(rootDir.path, TinyAsrModelManager.manifestFileName))
-            .writeAsString(jsonEncode(_sampleManifest()), flush: true);
-        await File(p.join(modelsDir.path, 'fa.bin'))
-            .writeAsBytes(<int>[1, 2, 3, 4], flush: true);
+          await File(
+            p.join(rootDir.path, TinyAsrModelManager.manifestFileName),
+          ).writeAsString(jsonEncode(_sampleManifest()), flush: true);
+          await File(
+            p.join(modelsDir.path, 'fa.bin'),
+          ).writeAsBytes(<int>[1, 2, 3, 4], flush: true);
+        });
 
         SharedPreferences.setMockInitialValues(<String, Object>{
           TinyAsrModelManager.prefsActiveLangKey: 'fa',
@@ -244,7 +262,7 @@ void main() {
             connectivity: const <ConnectivityResult>[ConnectivityResult.none],
           ),
         );
-        await tester.pumpAndSettle();
+        await pumpUntilLoaded(tester);
 
         expect(find.byType(OfflineBanner), findsOneWidget);
         expect(find.text('فارسی'), findsOneWidget);
@@ -267,7 +285,7 @@ void main() {
         addTearDown(manager.dispose);
 
         await tester.pumpWidget(wrapPage(manager: manager));
-        await tester.pumpAndSettle();
+        await pumpUntilLoaded(tester);
 
         expect(find.text('فارسی'), findsOneWidget);
         expect(find.text('English'), findsWidgets);
@@ -317,7 +335,7 @@ void main() {
             connectivity: const <ConnectivityResult>[ConnectivityResult.mobile],
           ),
         );
-        await tester.pumpAndSettle();
+        await pumpUntilLoaded(tester);
 
         await tester.tap(find.text('دانلود').first);
         await tester.pumpAndSettle();
