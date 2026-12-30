@@ -57,6 +57,41 @@ void main() {
       final floatingTimer = find.byKey(const Key('floating-exam-timer'));
       expect(header, findsNothing);
       expect(floatingTimer, findsOneWidget);
+      expect(find.text('سؤال ۱ از ۱۲'), findsOneWidget);
+      final counter = find.text('سؤال ۱ از ۱۲');
+      final questionPosition = tester.getCenter(counter);
+      final nextButton = tester.getCenter(find.text('بعدی'));
+      final previousButton = tester.getCenter(find.text('قبلی'));
+      final firstMarker = find.byKey(const ValueKey('question-marker-0'));
+      final secondMarker = find.byKey(const ValueKey('question-marker-1'));
+      expect(
+        tester.getTopLeft(firstMarker).dy,
+        greaterThan(tester.getBottomLeft(counter).dy),
+      );
+      expect(tester.getSize(firstMarker), const Size(16, 5));
+      expect(tester.getSize(secondMarker), const Size(5, 5));
+      expect(
+        questionPosition.dx,
+        inExclusiveRange(nextButton.dx, previousButton.dx),
+      );
+      expect(find.text('سؤال 1'), findsNothing);
+      final firstAnswer = find.byKey(const Key('q-0-input'));
+      await tester.enterText(firstAnswer, 'پاسخ ویرایش شده');
+
+      await tester.tap(find.text('بعدی'));
+      await tester.pumpAndSettle();
+      expect(find.text('سؤال ۲ از ۱۲'), findsOneWidget);
+      expect(firstAnswer, findsNothing);
+      expect(find.byType(LinearProgressIndicator), findsNothing);
+      expect(tester.getSize(firstMarker), const Size(5, 5));
+      expect(tester.getSize(secondMarker), const Size(16, 5));
+
+      await tester.tap(find.text('قبلی'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<TextField>(firstAnswer).controller?.text,
+        'پاسخ ویرایش شده',
+      );
 
       final list = find.byType(ListView);
       await tester.drag(list, const Offset(0, -350));
@@ -147,9 +182,15 @@ class _TestExamProvider extends ExamProvider {
   );
 
   @override
-  Map<String, String> get selectedAnswers => {
+  late final Map<String, String> selectedAnswers = {
     for (final question in examDetails.questions) question.id: 'پاسخ',
   };
+
+  @override
+  void selectAnswer(String questionId, String answer) {
+    selectedAnswers[questionId] = answer;
+    notifyListeners();
+  }
 
   @override
   bool get canSubmit => true;

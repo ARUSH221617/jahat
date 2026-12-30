@@ -6,6 +6,7 @@ import 'package:jahat/models/question.dart';
 import 'package:jahat/pages/exam/exam_result_page.dart';
 import 'package:jahat/provider/exam_provider.dart';
 import 'package:jahat/utils/numeral_formatter.dart';
+import 'package:jahat/widgets/states/empty_state.dart';
 import 'package:jahat/widgets/states/error_state.dart';
 import 'package:jahat/widgets/states/loading_state.dart';
 
@@ -22,6 +23,7 @@ class ExamPage extends ConsumerStatefulWidget {
 class _ExamPageState extends ConsumerState<ExamPage> {
   final Map<String, TextEditingController> _controllers = {};
   bool _isTimerExpanded = false;
+  int _questionIndex = 0;
 
   @override
   void initState() {
@@ -31,6 +33,7 @@ class _ExamPageState extends ConsumerState<ExamPage> {
 
   Future<void> _startExam() async {
     if (!mounted) return;
+    _questionIndex = 0;
     final provider = ref.read(examProviderNotifier);
     provider.reset(details: widget.initialDetails);
     if (widget.initialDetails == null) {
@@ -55,6 +58,7 @@ class _ExamPageState extends ConsumerState<ExamPage> {
     final provider = ref.read(examProviderNotifier);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final remainingTime = state.remainingTime;
+    final questionCount = state.examDetails?.questions.length ?? 0;
     final session = state.activeSession;
     final totalTime = session == null
         ? Duration(minutes: state.examDetails?.durationMinutes ?? 0)
@@ -74,21 +78,23 @@ class _ExamPageState extends ConsumerState<ExamPage> {
               ? JahatColors.foregroundDark
               : JahatColors.foreground,
           elevation: 0,
-          title: Text(
-            state.examDetails?.title ?? 'آزمون',
-            style: const TextStyle(
-              fontFamily: 'IRANYekan',
-              fontWeight: FontWeight.bold,
-              fontSize: 18,
-            ),
-          ),
+          title: const Text('آزمون'),
+          actions: [
+            if (questionCount > 0)
+              Padding(
+                padding: const EdgeInsetsDirectional.only(end: 16),
+                child: _buildSubmitButton(context, state, provider),
+              ),
+          ],
         ),
         body: _buildBody(context, state, provider, isDark),
         floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
         floatingActionButton: remainingTime != null
             ? _buildFloatingTimer(context, remainingTime, totalTime)
             : null,
-        bottomNavigationBar: _buildSubmitBar(context, state, provider),
+        bottomNavigationBar: questionCount > 0 && !state.isLoading
+            ? _buildQuestionNavigation(questionCount)
+            : null,
       ),
     );
   }
@@ -108,46 +114,124 @@ class _ExamPageState extends ConsumerState<ExamPage> {
       return const LoadingState.exam();
     }
 
+    final questions = details.questions;
+    if (questions.isEmpty) {
+      return const EmptyState(title: 'سؤالی برای این آزمون در دسترس نیست');
+    }
+
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final question = questions[_questionIndex];
+
     return ListView(
+      key: ValueKey(question.id),
       padding: EdgeInsets.fromLTRB(
         16,
-        16,
+        12,
         16,
         state.remainingTime != null ? 96 : 16,
       ),
       children: [
-        if (details.description != null && details.description!.isNotEmpty) ...[
-          const SizedBox(height: 8),
+        Text(
+          details.title,
+          style: theme.textTheme.titleLarge?.copyWith(
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        if (details.description case final description?
+            when description.trim().isNotEmpty) ...[
+          const SizedBox(height: 6),
           Text(
-            details.description!,
-            style: TextStyle(
-              fontFamily: 'IRANSans',
-              color: isDark
-                  ? JahatColors.mutedForegroundDark
-                  : JahatColors.mutedForeground,
-              fontSize: 13,
+            description,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: colors.onSurfaceVariant,
             ),
           ),
         ],
-        if (state.error != null) ...[
-          const SizedBox(height: 12),
-          Text(
-            state.error!,
-            style: TextStyle(
-              fontFamily: 'IRANSans',
-              color: Theme.of(context).colorScheme.error,
-            ),
-          ),
-        ],
+        if (state.error != null) ErrorState(error: state.error, isInline: true),
         const SizedBox(height: 16),
-        ...details.questions.map((question) {
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 16),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            color: colors.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(24),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
             child: _buildQuestion(question, state, provider, isDark),
-          );
-        }),
+          ),
+        ),
       ],
     );
+  }
+
+  Widget _buildQuestionNavigation(int questionCount) {
+    final colors = Theme.of(context).colorScheme;
+    return SafeArea(
+      minimum: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          OutlinedButton(
+            onPressed: _questionIndex > 0
+                ? () => _moveToQuestion(_questionIndex - 1)
+                : null,
+            child: const Text('قبلی'),
+          ),
+          Flexible(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    _questionPosition(questionCount),
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 4,
+                    runSpacing: 4,
+                    children: List.generate(questionCount, (index) {
+                      final isCurrent = index == _questionIndex;
+                      return Container(
+                        key: ValueKey('question-marker-$index'),
+                        width: isCurrent ? 16 : 5,
+                        height: 5,
+                        decoration: BoxDecoration(
+                          color: isCurrent
+                              ? colors.primary
+                              : colors.outlineVariant,
+                          borderRadius: BorderRadius.circular(3),
+                        ),
+                      );
+                    }),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          FilledButton(
+            onPressed: _questionIndex < questionCount - 1
+                ? () => _moveToQuestion(_questionIndex + 1)
+                : null,
+            child: const Text('بعدی'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _questionPosition(int questionCount) {
+    final position = (_questionIndex + 1).toString().toPersianDigits();
+    final count = questionCount.toString().toPersianDigits();
+    return 'سؤال $position از $count';
+  }
+
+  void _moveToQuestion(int index) {
+    FocusScope.of(context).unfocus();
+    setState(() => _questionIndex = index);
   }
 
   Widget _buildFloatingTimer(
@@ -336,21 +420,32 @@ class _ExamPageState extends ConsumerState<ExamPage> {
                   child: Column(
                     children: [
                       ...options.map((option) {
-                        return ListTile(
-                          key: Key('q-${question.id}-opt-$option'),
-                          title: Text(
-                            option,
-                            style: const TextStyle(
-                              fontFamily: 'IRANSans',
-                              fontSize: 13,
+                        final colors = Theme.of(context).colorScheme;
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: ListTile(
+                            key: Key('q-${question.id}-opt-$option'),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
                             ),
+                            selected: option == selected,
+                            selectedTileColor: colors.primaryContainer,
+                            selectedColor: colors.onPrimaryContainer,
+                            tileColor: colors.surfaceContainerHighest,
+                            title: Text(
+                              option,
+                              style: const TextStyle(
+                                fontFamily: 'IRANSans',
+                                fontSize: 13,
+                              ),
+                            ),
+                            leading: Radio<String>(
+                              value: option,
+                              activeColor: JahatColors.primary,
+                            ),
+                            onTap: () =>
+                                provider.selectAnswer(question.id, option),
                           ),
-                          leading: Radio<String>(
-                            value: option,
-                            activeColor: JahatColors.primary,
-                          ),
-                          onTap: () =>
-                              provider.selectAnswer(question.id, option),
                         );
                       }),
                     ],
@@ -420,46 +515,22 @@ class _ExamPageState extends ConsumerState<ExamPage> {
     }
   }
 
-  Widget _buildSubmitBar(
+  Widget _buildSubmitButton(
     BuildContext context,
     ExamProvider state,
     ExamProvider provider,
   ) {
-    return SafeArea(
-      minimum: const EdgeInsets.all(16),
-      child: SizedBox(
-        height: 48,
-        child: ElevatedButton(
-          key: const Key('submit-exam-button'),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: JahatColors.primary,
-            foregroundColor: Colors.white,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(JahatColors.radiusMd),
-            ),
-          ),
-          onPressed: state.canSubmit
-              ? () => _confirmAndSubmit(context, provider)
-              : null,
-          child: state.isSubmitting
-              ? const SizedBox(
-                  height: 18,
-                  width: 18,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                  ),
-                )
-              : const Text(
-                  'بررسی و ارسال آزمون',
-                  style: TextStyle(
-                    fontFamily: 'IRANSans',
-                    fontWeight: FontWeight.bold,
-                    fontSize: 15,
-                  ),
-                ),
-        ),
-      ),
+    return OutlinedButton(
+      key: const Key('submit-exam-button'),
+      onPressed: state.canSubmit
+          ? () => _confirmAndSubmit(context, provider)
+          : null,
+      child: state.isSubmitting
+          ? const SizedBox.square(
+              dimension: 18,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : const Text('ارسال آزمون'),
     );
   }
 

@@ -42,7 +42,8 @@ class _PetSanctuaryPageState extends ConsumerState<PetSanctuaryPage>
   final math.Random _rng = math.Random();
   Timer? _localSpeechTimer;
 
-  static const _defaultGreeting = 'سلام رفیق! امروز چه مبحثی رو با هم فتح کنیم؟';
+  static const _defaultGreeting =
+      'سلام رفیق! امروز چه مبحثی رو با هم فتح کنیم؟';
 
   String? _overrideSpeech;
   SanctuaryOrbMode? _localOrbMode;
