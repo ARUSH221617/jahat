@@ -11,6 +11,7 @@ import 'package:jahat/models/gamification/gamification_model.dart';
 import 'package:jahat/models/gamification/pet_model.dart';
 import 'package:jahat/provider/connectivity_provider.dart';
 import 'package:jahat/provider/gamification_provider.dart';
+import 'package:jahat/provider/pet_agent_provider.dart';
 import 'package:jahat/provider/pet_provider.dart';
 import 'package:jahat/widgets/gamification/sanctuary_chrome.dart';
 import 'package:jahat/widgets/gamification/sanctuary_widgets.dart';
@@ -22,9 +23,10 @@ import 'package:jahat/widgets/template.dart';
 
 /// Interactive Hodhod sanctuary (`هدهد — نسخه تعاملی کلاسیک`).
 ///
-/// Built from the Stitch classic interactive layout while preserving the
-/// existing [SanctuarySpeechBubble] message bubble and [HodhodAnimationWidget]
-/// character rig.
+/// Shares the exact same AI voice agent logic ([petAgentProvider]) as the
+/// global cross-platform Pet Agent overlay, while presenting the dedicated
+/// full-page Sanctuary UI with [SanctuarySpeechBubble] and
+/// [HodhodAnimationWidget].
 class PetSanctuaryPage extends ConsumerStatefulWidget {
   const PetSanctuaryPage({super.key});
 
@@ -38,13 +40,14 @@ class _PetSanctuaryPageState extends ConsumerState<PetSanctuaryPage>
   late final AnimationController _feedbackController;
 
   final math.Random _rng = math.Random();
-  Timer? _speakingTimer;
-  Timer? _processingTimer;
+  Timer? _localSpeechTimer;
 
-  String _speech = 'سلام رفیق! امروز چه مبحثی رو با هم فتح کنیم؟';
+  static const _defaultGreeting = 'سلام رفیق! امروز چه مبحثی رو با هم فتح کنیم؟';
+
+  String? _overrideSpeech;
+  SanctuaryOrbMode? _localOrbMode;
   String? _feedbackText;
   Color _feedbackColor = JahatColors.primary;
-  SanctuaryOrbMode _orbMode = SanctuaryOrbMode.ready;
   bool _isBusy = false;
 
   static const _speechPool = <String, List<String>>{
@@ -66,18 +69,12 @@ class _PetSanctuaryPageState extends ConsumerState<PetSanctuaryPage>
     ],
   };
 
-  static const _spokenResponses = <String>[
-    'عالیه! یک برنامهٔ ۲۵ دقیقه‌ای برای مرور فصل سوم آماده کردم.',
-    'بسیار خوب! بریم سراغ خلاصهٔ نکات کلیدی امروز.',
-    'من کنارت هستم؛ هر وقت آماده بودی تمرین بعدی رو شروع می‌کنیم.',
-  ];
-
   @override
   void initState() {
     super.initState();
     _hodhod = HodhodController(
       initialPose: HodhodPose.idle,
-      initialSpeech: _speech,
+      initialSpeech: _defaultGreeting,
     );
     _feedbackController = AnimationController(
       vsync: this,
@@ -89,15 +86,89 @@ class _PetSanctuaryPageState extends ConsumerState<PetSanctuaryPage>
 
   @override
   void dispose() {
-    _speakingTimer?.cancel();
-    _processingTimer?.cancel();
+    _localSpeechTimer?.cancel();
     _hodhod.dispose();
     _feedbackController.dispose();
     super.dispose();
   }
 
+  SanctuaryOrbMode _deriveOrbMode(PetAgentState agent) {
+    if (agent.isRecording) return SanctuaryOrbMode.listening;
+    if (agent.isStreaming) return SanctuaryOrbMode.processing;
+    if (agent.isTtsPlaying) return SanctuaryOrbMode.speaking;
+    return _localOrbMode ?? SanctuaryOrbMode.ready;
+  }
+
+  String _deriveSpeech(PetAgentState agent) {
+    if (agent.isRecording) {
+      return 'هدهد با دقت به صدای شما گوش می‌دهد...';
+    }
+    if (agent.isStreaming) {
+      final streamingText = agent.lastAssistantMessage?.text.trim() ?? '';
+      return streamingText.isNotEmpty
+          ? streamingText
+          : 'در حال آماده کردن پاسخ...';
+    }
+    if (agent.isTtsPlaying) {
+      final reply = agent.lastAssistantMessage?.text.trim() ?? '';
+      if (reply.isNotEmpty) return reply;
+    }
+    if (_overrideSpeech != null) {
+      return _overrideSpeech!;
+    }
+    if (agent.voiceFallbackNotice != null &&
+        agent.voiceFallbackNotice!.trim().isNotEmpty) {
+      return agent.voiceFallbackNotice!.trim();
+    }
+    final lastReply = agent.lastAssistantMessage?.text.trim() ?? '';
+    if (lastReply.isNotEmpty) return lastReply;
+    return _defaultGreeting;
+  }
+
+  void _syncHodhodToAgent(PetAgentState? prev, PetAgentState next) {
+    final wasRecording = prev?.isRecording ?? false;
+    final wasStreaming = prev?.isStreaming ?? false;
+    final wasPlaying = prev?.isTtsPlaying ?? false;
+
+    if (next.isRecording && !wasRecording) {
+      _localSpeechTimer?.cancel();
+      _hodhod.setPose(
+        HodhodPose.curious,
+        speech: 'هدهد با دقت به صدای شما گوش می‌دهد...',
+      );
+      return;
+    }
+
+    if (next.isStreaming && !wasStreaming) {
+      _localSpeechTimer?.cancel();
+      _hodhod.setPose(HodhodPose.curious, speech: 'در حال آماده کردن پاسخ...');
+      return;
+    }
+
+    if (!next.isStreaming && wasStreaming) {
+      final reply = next.lastAssistantMessage?.text.trim() ?? '';
+      _hodhod.setPose(
+        HodhodPose.thumbsup,
+        speech: reply.isNotEmpty ? reply : null,
+      );
+      return;
+    }
+
+    if (next.isTtsPlaying && !wasPlaying) {
+      _hodhod.setPose(HodhodPose.thumbsup);
+      return;
+    }
+
+    if (!next.isRecording &&
+        !next.isStreaming &&
+        !next.isTtsPlaying &&
+        (wasRecording || wasStreaming || wasPlaying)) {
+      _hodhod.setPose(HodhodPose.idle);
+    }
+  }
+
   void _say(String text, {HodhodPose? pose}) {
-    setState(() => _speech = text);
+    setState(() => _overrideSpeech = text);
     if (pose != null) {
       _hodhod.setPose(pose, speech: text);
     } else {
@@ -113,18 +184,17 @@ class _PetSanctuaryPageState extends ConsumerState<PetSanctuaryPage>
     _feedbackController.forward(from: 0);
   }
 
-  void _setOrbState(
+  void _setLocalOrbState(
     SanctuaryOrbMode mode, {
     String? speech,
     HodhodPose? pose,
     Duration? autoResetAfter,
-    String? resetSpeech,
   }) {
-    _speakingTimer?.cancel();
+    _localSpeechTimer?.cancel();
     if (!mounted) return;
     setState(() {
-      _orbMode = mode;
-      if (speech != null) _speech = speech;
+      _localOrbMode = mode;
+      if (speech != null) _overrideSpeech = speech;
     });
     if (speech != null) {
       if (pose != null) {
@@ -134,70 +204,81 @@ class _PetSanctuaryPageState extends ConsumerState<PetSanctuaryPage>
       }
     }
     if (autoResetAfter != null) {
-      _speakingTimer = Timer(autoResetAfter, () {
+      _localSpeechTimer = Timer(autoResetAfter, () {
         if (!mounted) return;
-        if (_orbMode != SanctuaryOrbMode.listening &&
-            _orbMode != SanctuaryOrbMode.processing) {
-          setState(() {
-            _orbMode = SanctuaryOrbMode.ready;
-            if (resetSpeech != null) _speech = resetSpeech;
-          });
-          _hodhod.setPose(HodhodPose.idle, speech: resetSpeech);
+        setState(() {
+          _localOrbMode = null;
+          _overrideSpeech = null;
+        });
+        final agent = ref.read(petAgentProvider);
+        if (!agent.isRecording && !agent.isStreaming && !agent.isTtsPlaying) {
+          _hodhod.setPose(HodhodPose.idle);
         }
       });
     }
   }
 
   void _onTapHodhod() {
-    if (_orbMode == SanctuaryOrbMode.listening ||
-        _orbMode == SanctuaryOrbMode.processing) {
+    final agent = ref.read(petAgentProvider);
+    final agentNotifier = ref.read(petAgentProvider.notifier);
+
+    if (agent.isRecording) {
+      unawaited(agentNotifier.cancelVoiceRecording());
       return;
     }
+    if (agent.isStreaming) {
+      agentNotifier.stopAiRequest();
+      return;
+    }
+    if (agent.isTtsPlaying) {
+      agentNotifier.stopTts();
+      return;
+    }
+
     unawaited(HapticFeedback.lightImpact());
     _hodhod.tickle();
     ref.read(petProvider.notifier).addBond(1);
-    _setOrbState(
+    _setLocalOrbState(
       SanctuaryOrbMode.speaking,
       speech: 'قلقلک نده! 😆 آماده‌ام با هم درس بعدی رو شروع کنیم.',
       autoResetAfter: const Duration(milliseconds: 2600),
     );
   }
 
+  void _onTapSpeechBubble() {
+    final agent = ref.read(petAgentProvider);
+    final agentNotifier = ref.read(petAgentProvider.notifier);
+    if (agent.isTtsPlaying) {
+      agentNotifier.stopTts();
+    } else if (agent.isStreaming) {
+      agentNotifier.stopAiRequest();
+    } else if (agent.voiceFallbackNotice != null) {
+      agentNotifier.clearVoiceFallbackNotice();
+    }
+  }
+
   void _startHoldToTalk() {
-    if (_orbMode == SanctuaryOrbMode.listening ||
-        _orbMode == SanctuaryOrbMode.processing) {
+    final agent = ref.read(petAgentProvider);
+    final agentNotifier = ref.read(petAgentProvider.notifier);
+    if (agent.isRecording || agent.isStreaming) {
       return;
     }
-    _speakingTimer?.cancel();
-    _processingTimer?.cancel();
+    if (agent.isTtsPlaying) {
+      agentNotifier.stopTts();
+    }
+    _localSpeechTimer?.cancel();
+    setState(() {
+      _localOrbMode = null;
+      _overrideSpeech = null;
+    });
     unawaited(HapticFeedback.mediumImpact());
-    _setOrbState(
-      SanctuaryOrbMode.listening,
-      speech: 'هدهد با دقت به صدای شما گوش می‌دهد...',
-      pose: HodhodPose.curious,
-    );
+    unawaited(agentNotifier.startRecording());
   }
 
   void _stopHoldToTalk() {
-    if (_orbMode != SanctuaryOrbMode.listening) return;
-    _setOrbState(
-      SanctuaryOrbMode.processing,
-      speech: 'در حال آماده کردن پاسخ...',
-      pose: HodhodPose.curious,
-    );
-    _processingTimer?.cancel();
-    _processingTimer = Timer(const Duration(milliseconds: 950), () {
-      if (!mounted) return;
-      final reply = _spokenResponses[_rng.nextInt(_spokenResponses.length)];
-      _setOrbState(
-        SanctuaryOrbMode.speaking,
-        speech: reply,
-        pose: HodhodPose.thumbsup,
-        autoResetAfter: const Duration(milliseconds: 3000),
-        resetSpeech:
-            'سلام رفیق! هالهٔ هدهد را نگه دار یا یک مسیر رو انتخاب کن.',
-      );
-    });
+    final agent = ref.read(petAgentProvider);
+    if (!agent.isRecording) return;
+    unawaited(ref.read(petAgentProvider.notifier).stopRecordingAndSend());
   }
 
   Future<void> _triggerAction(String action) async {
@@ -249,7 +330,7 @@ class _PetSanctuaryPageState extends ConsumerState<PetSanctuaryPage>
       _hodhod.celebrate(speech: evolveText);
       unawaited(HapticFeedback.heavyImpact());
     } else {
-      _setOrbState(
+      _setLocalOrbState(
         SanctuaryOrbMode.speaking,
         speech: chosenLine,
         pose: pose,
@@ -274,7 +355,7 @@ class _PetSanctuaryPageState extends ConsumerState<PetSanctuaryPage>
       _ =>
         'در سطح ${fa(summary.currentLevel)} هستی و ${fa(pct)}٪ تا سطح بعدی پیشرفت کردی (${fa(remaining)} امتیاز باقی مانده)!',
     };
-    _setOrbState(
+    _setLocalOrbState(
       SanctuaryOrbMode.speaking,
       speech: message,
       autoResetAfter: const Duration(milliseconds: 2800),
@@ -284,6 +365,7 @@ class _PetSanctuaryPageState extends ConsumerState<PetSanctuaryPage>
   @override
   Widget build(BuildContext context) {
     final pet = ref.watch(petProvider);
+    final agentState = ref.watch(petAgentProvider);
     final summary = ref.watch(gamificationProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final hasLink = ref.watch(connectivityProvider);
@@ -293,6 +375,10 @@ class _PetSanctuaryPageState extends ConsumerState<PetSanctuaryPage>
       if (next && previous == false) {
         unawaited(ref.read(petProvider.notifier).loadPet());
       }
+    });
+
+    ref.listen<PetAgentState>(petAgentProvider, (previous, next) {
+      _syncHodhodToAgent(previous, next);
     });
 
     return MoodScope(
@@ -313,7 +399,9 @@ class _PetSanctuaryPageState extends ConsumerState<PetSanctuaryPage>
                 OfflineBanner(
                   onRetry: () => ref.read(petProvider.notifier).loadPet(),
                 ),
-              Expanded(child: _buildBody(pet, summary, isDark, isOffline)),
+              Expanded(
+                child: _buildBody(pet, agentState, summary, isDark, isOffline),
+              ),
             ],
           ),
         ),
@@ -323,6 +411,7 @@ class _PetSanctuaryPageState extends ConsumerState<PetSanctuaryPage>
 
   Widget _buildBody(
     PetModel pet,
+    PetAgentState agentState,
     GamificationSummary summary,
     bool isDark,
     bool isOffline,
@@ -346,7 +435,7 @@ class _PetSanctuaryPageState extends ConsumerState<PetSanctuaryPage>
       child: Column(
         children: [
           _buildHeaderPills(summary, isDark),
-          Expanded(child: _buildInteractiveStage(pet, isDark)),
+          Expanded(child: _buildInteractiveStage(pet, agentState, isDark)),
           _buildActionPills(isDark),
         ],
       ),
@@ -390,11 +479,17 @@ class _PetSanctuaryPageState extends ConsumerState<PetSanctuaryPage>
     );
   }
 
-  Widget _buildInteractiveStage(PetModel pet, bool isDark) {
+  Widget _buildInteractiveStage(
+    PetModel pet,
+    PetAgentState agentState,
+    bool isDark,
+  ) {
+    final orbMode = _deriveOrbMode(agentState);
+    final speech = _deriveSpeech(agentState);
     final showWave =
-        _orbMode == SanctuaryOrbMode.listening ||
-        _orbMode == SanctuaryOrbMode.speaking;
-    final waveColor = _orbMode == SanctuaryOrbMode.speaking
+        orbMode == SanctuaryOrbMode.listening ||
+        orbMode == SanctuaryOrbMode.speaking;
+    final waveColor = orbMode == SanctuaryOrbMode.speaking
         ? const Color(0xFFD9A600)
         : JahatColors.primary;
 
@@ -407,8 +502,9 @@ class _PetSanctuaryPageState extends ConsumerState<PetSanctuaryPage>
           children: [
             // Preserved existing message bubble with hold-to-rename name badge
             SanctuarySpeechBubble(
-              text: _speech,
+              text: speech,
               isDark: isDark,
+              onTap: _onTapSpeechBubble,
               badgeLabel: pet.name,
               onBadgeTap: () => _showRenameDialog(pet, isDark),
             ),
@@ -434,7 +530,7 @@ class _PetSanctuaryPageState extends ConsumerState<PetSanctuaryPage>
                       children: [
                         // Unclipped visual smoke aura (ignores pointer events)
                         SanctuaryOrbAura(
-                          mode: _orbMode,
+                          mode: orbMode,
                           isDark: isDark,
                           size: orbSize,
                         ),
@@ -627,7 +723,7 @@ class _PetSanctuaryPageState extends ConsumerState<PetSanctuaryPage>
     final ok = await ref.read(petProvider.notifier).rename(result);
     if (!mounted) return;
     if (!ok) {
-      _setOrbState(
+      _setLocalOrbState(
         SanctuaryOrbMode.speaking,
         speech: 'الان نتوونستم نام رو ذخیره کنم؛ دوباره امتحان کن.',
         pose: HodhodPose.neutral,
@@ -635,7 +731,7 @@ class _PetSanctuaryPageState extends ConsumerState<PetSanctuaryPage>
       );
       return;
     }
-    _setOrbState(
+    _setLocalOrbState(
       SanctuaryOrbMode.speaking,
       speech: 'ایول! از این به بعد من رو $result صدا بزن!',
       pose: HodhodPose.thumbsup,
