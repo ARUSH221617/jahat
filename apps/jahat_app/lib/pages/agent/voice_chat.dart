@@ -9,6 +9,7 @@ import 'package:jahat/config/theme/app_colors.dart';
 import 'package:jahat/core/app_notifier.dart';
 import 'package:jahat/services/api.dart';
 import 'package:jahat/services/voice/wake_word_service.dart';
+import 'package:jahat/widgets/ai/tinyasr_download_sheet.dart';
 import 'package:simple_animations/simple_animations.dart';
 
 // --- UI Constants ---
@@ -78,6 +79,12 @@ class VoiceChatState {
   /// The transcribed user speech text.
   final String? recognizedText;
 
+  /// Live partial transcript emitted while listening on-device.
+  final String? partialText;
+
+  /// Non-null when TinyASR requires a language pack download before STT.
+  final String? pendingModelDownloadLang;
+
   /// The AI assistant response text.
   final String? aiResponse;
 
@@ -87,6 +94,8 @@ class VoiceChatState {
     this.errorMessage,
     this.audioLevel = 0.0,
     this.recognizedText,
+    this.partialText,
+    this.pendingModelDownloadLang,
     this.aiResponse,
   });
 
@@ -96,6 +105,10 @@ class VoiceChatState {
     String? errorMessage,
     double? audioLevel,
     String? recognizedText,
+    String? partialText,
+    bool clearPartialText = false,
+    String? pendingModelDownloadLang,
+    bool clearPendingModelDownload = false,
     String? aiResponse,
   }) {
     return VoiceChatState(
@@ -103,6 +116,10 @@ class VoiceChatState {
       errorMessage: errorMessage ?? this.errorMessage,
       audioLevel: audioLevel ?? this.audioLevel,
       recognizedText: recognizedText ?? this.recognizedText,
+      partialText: clearPartialText ? null : (partialText ?? this.partialText),
+      pendingModelDownloadLang: clearPendingModelDownload
+          ? null
+          : (pendingModelDownloadLang ?? this.pendingModelDownloadLang),
       aiResponse: aiResponse ?? this.aiResponse,
     );
   }
@@ -147,6 +164,11 @@ class VoiceChatNotifier extends AppNotifier<VoiceChatState> {
     state = state.copyWith(status: VoiceChatStatus.idle, audioLevel: 0.0);
   }
 
+  /// Clears any pending TinyASR model download prompt language code.
+  void clearPendingModelDownload() {
+    state = state.copyWith(clearPendingModelDownload: true);
+  }
+
   /// Starts listening for audio through the real microphone stream.
   Future<void> startListening() async {
     if (state.status == VoiceChatStatus.listening ||
@@ -170,18 +192,40 @@ class VoiceChatNotifier extends AppNotifier<VoiceChatState> {
       state = state.copyWith(
         status: VoiceChatStatus.listening,
         errorMessage: null,
+        clearPartialText: true,
+        clearPendingModelDownload: true,
         audioLevel: 0.1,
       );
 
       _startAudioLevelPulsing();
 
       final stt = ref.read(sttServiceProvider);
-      await stt.startListening(options: const SttOptions(language: 'fa'));
+      await stt.startListening(
+        options: const SttOptions(language: 'fa'),
+        onPartialResult: (partial) {
+          final trimmed = partial.trim();
+          if (trimmed.isNotEmpty && state.status == VoiceChatStatus.listening) {
+            state = state.copyWith(partialText: trimmed);
+          }
+        },
+      );
+    } on TinyAsrModelRequiredException catch (e) {
+      debugPrint(
+        '[VoiceChatNotifier] TinyASR model required: ${e.suggestedLanguage}',
+      );
+      _stopAudioLevelPulsing();
+      state = state.copyWith(
+        status: VoiceChatStatus.idle,
+        clearPartialText: true,
+        pendingModelDownloadLang: e.suggestedLanguage,
+        audioLevel: 0.0,
+      );
     } catch (e) {
       debugPrint('[VoiceChatNotifier] startListening error: $e');
       _stopAudioLevelPulsing();
       state = state.copyWith(
         status: VoiceChatStatus.error,
+        clearPartialText: true,
         errorMessage: 'خطا در دسترسی به میکروفون',
         audioLevel: 0.0,
       );
@@ -193,7 +237,11 @@ class VoiceChatNotifier extends AppNotifier<VoiceChatState> {
     if (state.status != VoiceChatStatus.listening) return;
 
     _stopAudioLevelPulsing();
-    state = state.copyWith(status: VoiceChatStatus.thinking, audioLevel: 0.0);
+    state = state.copyWith(
+      status: VoiceChatStatus.thinking,
+      clearPartialText: true,
+      audioLevel: 0.0,
+    );
 
     try {
       final stt = ref.read(sttServiceProvider);
@@ -249,12 +297,25 @@ class VoiceChatNotifier extends AppNotifier<VoiceChatState> {
       _ttsListener = onTtsStateChanged;
       tts.state.addListener(onTtsStateChanged);
       await tts.speak(effectiveReply);
+    } on TinyAsrModelRequiredException catch (e) {
+      debugPrint(
+        '[VoiceChatNotifier] TinyASR model required: ${e.suggestedLanguage}',
+      );
+      _detachTtsListener();
+      _stopAudioLevelPulsing();
+      state = state.copyWith(
+        status: VoiceChatStatus.idle,
+        clearPartialText: true,
+        pendingModelDownloadLang: e.suggestedLanguage,
+        audioLevel: 0.0,
+      );
     } catch (e) {
       debugPrint('[VoiceChatNotifier] process error: $e');
       _detachTtsListener();
       _stopAudioLevelPulsing();
       state = state.copyWith(
         status: VoiceChatStatus.error,
+        clearPartialText: true,
         errorMessage: 'خطا در برقراری ارتباط با هوش مصنوعی',
         audioLevel: 0.0,
       );
@@ -294,6 +355,8 @@ class VoiceChatNotifier extends AppNotifier<VoiceChatState> {
       status: VoiceChatStatus.idle,
       audioLevel: 0.0,
       errorMessage: null,
+      clearPartialText: true,
+      clearPendingModelDownload: true,
     );
   }
 }
@@ -315,6 +378,18 @@ class VoiceChatPage extends ConsumerWidget {
         ref.read(voiceChatProvider.notifier).startListening();
       }
     });
+
+    ref.listen<String?>(
+      voiceChatProvider.select((s) => s.pendingModelDownloadLang),
+      (previous, next) {
+        if (next != null && next.isNotEmpty) {
+          ref.read(voiceChatProvider.notifier).clearPendingModelDownload();
+          unawaited(
+            showTinyAsrDownloadSheet(context, suggestedLanguage: next),
+          );
+        }
+      },
+    );
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
@@ -345,6 +420,10 @@ class _AICore extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final status = ref.watch(voiceChatProvider.select((s) => s.status));
     final audioLevel = ref.watch(voiceChatProvider.select((s) => s.audioLevel));
+    final partialText = ref.watch(
+      voiceChatProvider.select((s) => s.partialText),
+    );
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final size = MediaQuery.of(context).size;
 
     return Column(
@@ -357,6 +436,35 @@ class _AICore extends ConsumerWidget {
         ),
         const SizedBox(height: 32),
         _StatusIndicator(status: status),
+        if (status == VoiceChatStatus.listening &&
+            partialText != null &&
+            partialText.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 320),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(
+                color: isDark
+                    ? Colors.white.withValues(alpha: 0.08)
+                    : Colors.black.withValues(alpha: 0.05),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: _UITheme.getOrbBorder(isDark)),
+              ),
+              child: Text(
+                partialText,
+                textAlign: TextAlign.center,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 14,
+                  height: 1.45,
+                  color: _UITheme.getPrimaryText(isDark),
+                ),
+              ),
+            ),
+          ),
+        ],
       ],
     );
   }

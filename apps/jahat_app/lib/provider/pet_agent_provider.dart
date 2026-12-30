@@ -67,6 +67,9 @@ class PetAgentState {
   final bool isMinimized;
   final String? voiceFallbackNotice;
 
+  /// Non-null when on-device STT threw [TinyAsrModelRequiredException].
+  final String? pendingModelDownloadLang;
+
   const PetAgentState({
     this.voiceBarState = VoiceBarState.idle,
     this.messages = const [],
@@ -86,6 +89,7 @@ class PetAgentState {
     this.lessonTitle,
     this.isMinimized = false,
     this.voiceFallbackNotice,
+    this.pendingModelDownloadLang,
   });
 
   bool get isVoiceActive => voiceBarState != VoiceBarState.idle;
@@ -128,6 +132,8 @@ class PetAgentState {
     bool? isMinimized,
     String? voiceFallbackNotice,
     bool clearVoiceFallbackNotice = false,
+    String? pendingModelDownloadLang,
+    bool clearPendingModelDownload = false,
   }) {
     return PetAgentState(
       voiceBarState: voiceBarState ?? this.voiceBarState,
@@ -160,6 +166,9 @@ class PetAgentState {
       voiceFallbackNotice: clearVoiceFallbackNotice
           ? null
           : (voiceFallbackNotice ?? this.voiceFallbackNotice),
+      pendingModelDownloadLang: clearPendingModelDownload
+          ? null
+          : (pendingModelDownloadLang ?? this.pendingModelDownloadLang),
     );
   }
 }
@@ -504,6 +513,17 @@ class PetAgentNotifier extends AppNotifier<PetAgentState> {
             userTranscribedText = sttResult.text.trim();
           }
         }
+      } on TinyAsrModelRequiredException catch (e) {
+        debugPrint(
+          '[PetAgentNotifier] TinyASR model required: ${e.suggestedLanguage}',
+        );
+        state = state.copyWith(
+          voiceBarState: state.messages.isNotEmpty
+              ? VoiceBarState.conversation
+              : VoiceBarState.idle,
+          pendingModelDownloadLang: e.suggestedLanguage,
+        );
+        return;
       } catch (e) {
         debugPrint('[PetAgentNotifier] STT transcription notice: $e');
       }
@@ -553,6 +573,11 @@ class PetAgentNotifier extends AppNotifier<PetAgentState> {
       waveforms: waves,
       userTranscribedText: userTranscribedText,
     );
+  }
+
+  /// Clears any pending TinyASR model download prompt language code.
+  void clearPendingModelDownload() {
+    state = state.copyWith(clearPendingModelDownload: true);
   }
 
   /// Cancels recording and resumes listening or returns to conversation.

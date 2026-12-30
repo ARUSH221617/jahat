@@ -3262,6 +3262,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ai/stt/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get TinyASR local STT model manifest
+         * @description Returns the versioned catalog of self-hosted TinyASR INT4 language packs and the optional TinyLID model with ETag and Cache-Control headers.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Conditional ETag value from a previous response */
+                    "If-None-Match"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description TinyASR manifest JSON */
+                200: {
+                    headers: {
+                        /** @description Strong SHA-256 ETag of the serialized manifest JSON */
+                        ETag?: string;
+                        /** @description Public caching directive */
+                        "Cache-Control"?: string;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TinyAsrManifest"];
+                    };
+                };
+                /** @description Not Modified (matching ETag) */
+                304: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ai/v1/chat/stream": {
         parameters: {
             query?: never;
@@ -8881,6 +8934,75 @@ export interface components {
             pendingChangesOnServer: boolean;
             /** @example 300 */
             recommendedSyncIntervalSeconds?: number | null;
+        };
+        TinyAsrLidModel: {
+            /** @example tinylid */
+            id: string;
+            /** @example 1 */
+            version: string;
+            /** @example 3878012 */
+            sizeBytes: number;
+            /** @example e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 */
+            sha256: string;
+            /**
+             * Format: uri
+             * @example https://cdn.jahatedu.ir/tinyasr/v1/tinylid.bin.gz
+             */
+            url: string;
+            /**
+             * @example gzip
+             * @enum {string}
+             */
+            compression: "gzip" | "none";
+        };
+        TinyAsrLanguageModel: {
+            /** @example fa */
+            code: string;
+            /** @example fa */
+            packId: string;
+            /** @example Persian */
+            nameEn: string;
+            /** @example فارسی */
+            nameNative: string;
+            /** @example Arabic */
+            script: string;
+            /** @example true */
+            isRtl: boolean;
+            /** @example 2 */
+            version: string;
+            /** @example 35815700 */
+            sizeBytes: number;
+            /** @example e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 */
+            sha256: string;
+            /**
+             * Format: uri
+             * @example https://cdn.jahatedu.ir/tinyasr/v1/models/fa.tzf.gz
+             */
+            url: string;
+            /**
+             * @example gzip
+             * @enum {string}
+             */
+            compression: "gzip" | "none";
+            /** @example 5.5 */
+            werFleurs?: number;
+            /** @example 1.9 */
+            cerFleurs?: number;
+        };
+        TinyAsrManifest: {
+            /** @example 2026.12.1 */
+            manifestVersion: string;
+            /** @example c2e03f26442ab2e4b9e14c3919a85eede2f86d84 */
+            engineVersion: string;
+            /**
+             * Format: date-time
+             * @example 2026-12-30T08:00:00Z
+             */
+            updatedAt: string;
+            lidModel: components["schemas"]["TinyAsrLidModel"];
+            vadModel?: components["schemas"]["TinyAsrLidModel"];
+            paraModel?: components["schemas"]["TinyAsrLidModel"];
+            models: components["schemas"]["TinyAsrLanguageModel"][];
         };
     };
     responses: never;

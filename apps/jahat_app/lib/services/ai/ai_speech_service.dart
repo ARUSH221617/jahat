@@ -1,16 +1,19 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:jahat/services/dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_soloud/flutter_soloud.dart';
+import 'package:jahat/services/ai/tinyasr_model_manager.dart';
 import 'package:jahat/services/api.dart';
 import 'package:jahat/utils/env.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
+import 'package:tinyasr_flutter/tinyasr_flutter.dart';
 
 /// Current playback state of Text-To-Speech engine.
 enum TtsPlaybackState { idle, synthesizing, playing, paused, error }
@@ -332,17 +335,54 @@ class TtsService {
   }
 }
 
-/// AI Speech-To-Text service supporting 9Router & OpenAI providers with real hardware recording.
+/// Thrown when voice input is triggered before any local TinyASR language model
+/// has been downloaded. Call sites should present the download bottom sheet
+/// instead of silently calling cloud STT.
+class TinyAsrModelRequiredException implements Exception {
+  const TinyAsrModelRequiredException({
+    this.suggestedLanguage = 'fa',
+    this.message =
+        'برای تبدیل گفتار به متن، ابتدا یک مدل زبانی را دانلود کنید.',
+  });
+
+  final String suggestedLanguage;
+  final String message;
+
+  @override
+  String toString() =>
+      'TinyAsrModelRequiredException($suggestedLanguage): $message';
+}
+
+/// AI Speech-To-Text service powered by on-device TinyASR with optional
+/// TinyLID auto-detection and error-only fallback to existing cloud API STT.
 class SttService {
   final AiApi _aiApi;
   final AiSpeechConfig _config;
   final Dio _dio;
+  final TinyAsrModelManager _modelManager;
+  final Future<Int16List?> Function(String filePath)? _pcmFileDecoder;
+
+  TinyAsrEngine? _customEngine;
+  TinyLidDetector? _customLidDetector;
   AudioRecorder? _customRecorder;
   AudioRecorder get _recorder => _customRecorder ??= AudioRecorder();
+  TinyAsrEngine get _engine => _customEngine ??= TinyAsrEngine();
+  TinyLidDetector get _lidDetector => _customLidDetector ??= TinyLidDetector();
 
   final ValueNotifier<SttRecognitionState> _state = ValueNotifier(
     SttRecognitionState.idle,
   );
+
+  String? _loadedAsrPath;
+  String? _loadedVadPath;
+  String? _loadedLidPath;
+
+  StreamSubscription<Uint8List>? _audioStreamSub;
+  StreamSubscription<TinyAsrPartialUpdate>? _partialSub;
+  Future<void> _pushChain = Future<void>.value();
+  final List<int> _recordedPcmSamples = <int>[];
+  bool _isLocalStreaming = false;
+  String? _activeLocalLanguage;
 
   String? _activeRecordingPath;
   SttOptions? _activeOptions;
@@ -353,19 +393,105 @@ class SttService {
     AiSpeechConfig? config,
     Dio? dio,
     AudioRecorder? recorder,
+    TinyAsrModelManager? modelManager,
+    TinyAsrEngine? tinyAsrEngine,
+    TinyLidDetector? tinyLidDetector,
+    this._pcmFileDecoder,
   }) : _config = config ?? AiSpeechConfig.fromEnv(),
        _dio = dio ?? createAppDio(),
-       _customRecorder = recorder;
+       _customRecorder = recorder,
+       _modelManager = modelManager ?? TinyAsrModelManager(),
+       _customEngine = tinyAsrEngine,
+       _customLidDetector = tinyLidDetector;
 
   ValueListenable<SttRecognitionState> get state => _state;
 
-  /// Transcribes pre-recorded audio file from disk.
-  Future<SttResult> transcribeFile(
+  /// Resolves the best installed language code and its on-disk pack path.
+  Future<({String language, String asrPath})?> _resolveInstalledModel(
+    String preferredLanguage,
+  ) async {
+    final candidates = <String>[
+      if (preferredLanguage.trim().isNotEmpty) preferredLanguage.trim(),
+      if (_modelManager.activeLanguage != null &&
+          _modelManager.activeLanguage!.trim().isNotEmpty)
+        _modelManager.activeLanguage!.trim(),
+      ..._modelManager.downloadedLanguageCodes,
+    ];
+
+    final seen = <String>{};
+    for (final lang in candidates) {
+      if (!seen.add(lang)) continue;
+      final path = await _modelManager.getInstalledPackPath(lang);
+      if (path != null) {
+        return (language: lang, asrPath: path);
+      }
+    }
+    return null;
+  }
+
+  /// Ensures the single-session [TinyAsrEngine] has [asrPath] loaded.
+  Future<void> _ensureEngineLoaded({
+    required String asrPath,
+    required String vadPath,
+    String? paraPath,
+  }) async {
+    if (_engine.isModelLoaded &&
+        _loadedAsrPath == asrPath &&
+        _loadedVadPath == vadPath) {
+      return;
+    }
+    await _engine.loadModel(
+      asrPath: asrPath,
+      vadPath: vadPath,
+      paraPath: paraPath,
+    );
+    _loadedAsrPath = asrPath;
+    _loadedVadPath = vadPath;
+  }
+
+  /// Optionally runs TinyLID against downloaded language codes only.
+  Future<String?> _detectLanguageIfEnabled(
+    Int16List samples, {
+    required String currentLanguage,
+  }) async {
+    if (!_modelManager.autoDetectEnabled ||
+        !_modelManager.isLidInstalled ||
+        samples.isEmpty) {
+      return null;
+    }
+    final candidates = _modelManager.downloadedLanguageCodes;
+    if (candidates.length < 2) return null;
+
+    final lidPath = await _modelManager.getLidModelPath();
+    if (lidPath == null) return null;
+
+    try {
+      if (!_lidDetector.isModelLoaded || _loadedLidPath != lidPath) {
+        final vadPath = await _modelManager.getVadModelPath();
+        await _lidDetector.loadModel(modelPath: lidPath, vadPath: vadPath);
+        _loadedLidPath = lidPath;
+      }
+      final result = await _lidDetector.detectLanguage(
+        samples,
+        candidates: candidates,
+      );
+      if (result != null &&
+          result.language != currentLanguage &&
+          candidates.contains(result.language)) {
+        return result.language;
+      }
+    } catch (e) {
+      debugPrint('[SttService] TinyLID detection warning: $e');
+    }
+    return null;
+  }
+
+  /// Cloud API STT fallback used strictly when local TinyASR fails at runtime
+  /// or when a non-PCM audio container cannot be decoded locally.
+  Future<SttResult> _transcribeViaCloudApi(
     String filePath, {
     SttOptions options = const SttOptions(),
   }) async {
-    if (_isDisposed) return const SttResult(text: '');
-    _state.value = SttRecognitionState.processing;
     try {
       final model = options.model ?? _config.defaultSttModel;
       final headers = <String, String>{
@@ -423,7 +549,169 @@ class SttService {
     }
   }
 
-  /// Starts listening to microphone stream for live transcription.
+  /// Writes mono PCM16 samples as a temporary RIFF/WAVE file for cloud fallback.
+  Future<File> _writeTempWavFile(
+    Int16List samples, {
+    int sampleRate = tinyAsrSampleRate,
+  }) async {
+    final dataSize = samples.length * 2;
+    final buffer = ByteData(44 + dataSize);
+
+    // RIFF header
+    buffer.setUint8(0, 0x52); // R
+    buffer.setUint8(1, 0x49); // I
+    buffer.setUint8(2, 0x46); // F
+    buffer.setUint8(3, 0x46); // F
+    buffer.setUint32(4, 36 + dataSize, Endian.little);
+    buffer.setUint8(8, 0x57); // W
+    buffer.setUint8(9, 0x41); // A
+    buffer.setUint8(10, 0x56); // V
+    buffer.setUint8(11, 0x45); // E
+
+    // fmt chunk
+    buffer.setUint8(12, 0x66); // f
+    buffer.setUint8(13, 0x6d); // m
+    buffer.setUint8(14, 0x74); // t
+    buffer.setUint8(15, 0x20); // ' '
+    buffer.setUint32(16, 16, Endian.little); // PCM chunk size
+    buffer.setUint16(20, 1, Endian.little); // PCM format
+    buffer.setUint16(22, 1, Endian.little); // mono
+    buffer.setUint32(24, sampleRate, Endian.little);
+    buffer.setUint32(28, sampleRate * 2, Endian.little); // byte rate
+    buffer.setUint16(32, 2, Endian.little); // block align
+    buffer.setUint16(34, 16, Endian.little); // bits per sample
+
+    // data chunk
+    buffer.setUint8(36, 0x64); // d
+    buffer.setUint8(37, 0x61); // a
+    buffer.setUint8(38, 0x74); // t
+    buffer.setUint8(39, 0x61); // a
+    buffer.setUint32(40, dataSize, Endian.little);
+
+    for (var i = 0; i < samples.length; i++) {
+      buffer.setInt16(44 + i * 2, samples[i], Endian.little);
+    }
+
+    final tempDir = await getTemporaryDirectory();
+    final wavFile = File(
+      '${tempDir.path}/stt_fallback_${DateTime.now().microsecondsSinceEpoch}.wav',
+    );
+    await wavFile.writeAsBytes(buffer.buffer.asUint8List(), flush: true);
+    return wavFile;
+  }
+
+  /// Transcribes pre-recorded audio file from disk using local TinyASR when a
+  /// model is installed and the audio can be decoded as PCM16.
+  ///
+  /// Throws [TinyAsrModelRequiredException] without calling cloud API if zero
+  /// models are downloaded.
+  Future<SttResult> transcribeFile(
+    String filePath, {
+    SttOptions options = const SttOptions(),
+  }) async {
+    if (_isDisposed) return const SttResult(text: '');
+
+    await _modelManager.reconcileWithDisk();
+    if (!_modelManager.hasDownloadedModel) {
+      if (!_isDisposed) _state.value = SttRecognitionState.idle;
+      throw TinyAsrModelRequiredException(suggestedLanguage: options.language);
+    }
+
+    _state.value = SttRecognitionState.processing;
+
+    try {
+      Int16List? pcmSamples;
+      if (_pcmFileDecoder != null) {
+        pcmSamples = await _pcmFileDecoder(filePath);
+      } else if (filePath.toLowerCase().endsWith('.wav')) {
+        final bytes = await File(filePath).readAsBytes();
+        final wav = parsePcm16Wav(bytes);
+        if (wav.sampleRate == tinyAsrSampleRate) {
+          pcmSamples = wav.samples;
+        } else {
+          debugPrint(
+            '[SttService] WAV sample rate ${wav.sampleRate} Hz != '
+            '$tinyAsrSampleRate Hz; falling back to cloud API STT.',
+          );
+        }
+      }
+
+      if (pcmSamples != null) {
+        final resolved = await _resolveInstalledModel(options.language);
+        final vadPath = await _modelManager.getVadModelPath();
+        if (resolved == null) {
+          throw TinyAsrModelRequiredException(
+            suggestedLanguage: options.language,
+          );
+        }
+        if (vadPath == null) {
+          throw StateError('TinyASR runtime VAD model (silero_vad.onnx) missing.');
+        }
+
+        final paraPath = await _modelManager.getParaModelPath();
+        var targetLang = resolved.language;
+        var targetAsrPath = resolved.asrPath;
+
+        final detectedLang = await _detectLanguageIfEnabled(
+          pcmSamples,
+          currentLanguage: targetLang,
+        );
+        if (detectedLang != null) {
+          final detectedPath = await _modelManager.getInstalledPackPath(
+            detectedLang,
+          );
+          if (detectedPath != null) {
+            targetLang = detectedLang;
+            targetAsrPath = detectedPath;
+          }
+        }
+
+        await _ensureEngineLoaded(
+          asrPath: targetAsrPath,
+          vadPath: vadPath,
+          paraPath: paraPath,
+        );
+
+        final transcription = await _engine.transcribePcm16(
+          pcmSamples,
+          language: targetLang,
+          beam: 4,
+        );
+
+        if (!_isDisposed) _state.value = SttRecognitionState.idle;
+        return SttResult(
+          text: transcription.text,
+          language: transcription.language,
+          duration: transcription.durationSeconds > 0
+              ? Duration(
+                  milliseconds: (transcription.durationSeconds * 1000).round(),
+                )
+              : null,
+        );
+      }
+
+      debugPrint(
+        '[SttService] Audio container "$filePath" cannot be decoded locally; '
+        'falling back to cloud API STT.',
+      );
+    } on TinyAsrModelRequiredException {
+      if (!_isDisposed) _state.value = SttRecognitionState.idle;
+      rethrow;
+    } catch (e) {
+      debugPrint(
+        '[SttService] Local TinyASR file transcription failed, '
+        'falling back to cloud API STT: $e',
+      );
+    }
+
+    return _transcribeViaCloudApi(filePath, options: options);
+  }
+
+  /// Starts listening to the microphone stream (16 kHz mono PCM16) for live
+  /// local TinyASR partial transcripts.
+  ///
+  /// Throws [TinyAsrModelRequiredException] without calling cloud API if zero
+  /// models are downloaded.
   Future<void> startListening({
     SttOptions options = const SttOptions(),
     void Function(String partialText)? onPartialResult,
@@ -433,6 +721,12 @@ class SttService {
       await cancelListening();
     }
 
+    await _modelManager.reconcileWithDisk();
+    if (!_modelManager.hasDownloadedModel) {
+      if (!_isDisposed) _state.value = SttRecognitionState.idle;
+      throw TinyAsrModelRequiredException(suggestedLanguage: options.language);
+    }
+
     try {
       final hasPermission = await _recorder.hasPermission();
       if (!hasPermission) {
@@ -440,41 +734,221 @@ class SttService {
         throw Exception('Microphone permission not granted');
       }
 
+      _activeOptions = options;
+      _recordedPcmSamples.clear();
+      _pushChain = Future<void>.value();
+      _isLocalStreaming = false;
+      _activeLocalLanguage = null;
+
+      try {
+        final resolved = await _resolveInstalledModel(options.language);
+        final vadPath = await _modelManager.getVadModelPath();
+        if (resolved == null) {
+          throw TinyAsrModelRequiredException(
+            suggestedLanguage: options.language,
+          );
+        }
+        if (vadPath == null) {
+          throw StateError('TinyASR runtime VAD model (silero_vad.onnx) missing.');
+        }
+        final paraPath = await _modelManager.getParaModelPath();
+
+        await _ensureEngineLoaded(
+          asrPath: resolved.asrPath,
+          vadPath: vadPath,
+          paraPath: paraPath,
+        );
+        await _engine.startStream(language: resolved.language, beam: 4);
+
+        _activeLocalLanguage = resolved.language;
+        _isLocalStreaming = true;
+
+        await _partialSub?.cancel();
+        _partialSub = _engine.partials.listen((update) {
+          if (!_isDisposed && onPartialResult != null) {
+            onPartialResult(update.partialText);
+          }
+        });
+
+        final stream = await _recorder.startStream(
+          const RecordConfig(
+            encoder: AudioEncoder.pcm16bits,
+            sampleRate: tinyAsrSampleRate,
+            numChannels: 1,
+          ),
+        );
+
+        _audioStreamSub = stream.listen(
+          (chunk) {
+            if (_isDisposed || chunk.isEmpty) return;
+            final samples = pcm16BytesToInt16(chunk);
+            if (samples.isEmpty) return;
+            _recordedPcmSamples.addAll(samples);
+            _pushChain = _pushChain.then((_) async {
+              if (_isDisposed || !_isLocalStreaming || !_engine.isStreaming) {
+                return;
+              }
+              try {
+                await _engine.pushPcm16(samples);
+              } catch (e) {
+                debugPrint('[SttService] TinyASR pushPcm16 error: $e');
+              }
+            });
+          },
+          onError: (Object error) {
+            debugPrint('[SttService] Audio stream error: $error');
+          },
+        );
+
+        if (!_isDisposed) _state.value = SttRecognitionState.listening;
+        return;
+      } on TinyAsrModelRequiredException {
+        await _cleanupStreamingState();
+        rethrow;
+      } catch (e) {
+        debugPrint(
+          '[SttService] TinyASR live streaming failed to start, '
+          'falling back to cloud recording: $e',
+        );
+        await _cleanupStreamingState();
+      }
+
+      // Fallback recording path for error recovery when local engine cannot start.
       final tempDir = await getTemporaryDirectory();
       final path =
           '${tempDir.path}/stt_${DateTime.now().microsecondsSinceEpoch}.m4a';
       _activeRecordingPath = path;
-      _activeOptions = options;
 
-      await _recorder.start(
-        const RecordConfig(encoder: AudioEncoder.aacLc),
-        path: path,
-      );
+      try {
+        await _recorder.start(
+          const RecordConfig(encoder: AudioEncoder.aacLc),
+          path: path,
+        );
+      } catch (_) {
+        _activeRecordingPath = null;
+        rethrow;
+      }
       if (!_isDisposed) _state.value = SttRecognitionState.listening;
+    } on TinyAsrModelRequiredException {
+      if (!_isDisposed) _state.value = SttRecognitionState.idle;
+      rethrow;
     } catch (e) {
       if (!_isDisposed) _state.value = SttRecognitionState.error;
       rethrow;
     }
   }
 
-  /// Stops active listening and finalizes transcription result.
+  /// Stops active listening and runs TinyASR's full-context second pass
+  /// (`beam=4`) on stop, with optional TinyLID language switch & re-decode.
   Future<SttResult> stopListening() async {
     if (_isDisposed) return const SttResult(text: '');
     if (_state.value != SttRecognitionState.listening) {
       return const SttResult(text: '');
     }
 
+    final options = _activeOptions ?? const SttOptions();
+
+    if (_isLocalStreaming) {
+      _state.value = SttRecognitionState.processing;
+      final activeLang = _activeLocalLanguage ?? options.language;
+      Int16List? recordedSamples;
+
+      try {
+        await _recorder.stop();
+        await _audioStreamSub?.cancel();
+        _audioStreamSub = null;
+        await _pushChain;
+        await _partialSub?.cancel();
+        _partialSub = null;
+
+        recordedSamples = Int16List.fromList(_recordedPcmSamples);
+        _recordedPcmSamples.clear();
+        _isLocalStreaming = false;
+        _activeLocalLanguage = null;
+        _activeOptions = null;
+
+        var transcription = await _engine.finishStream();
+
+        final detectedLang = await _detectLanguageIfEnabled(
+          recordedSamples,
+          currentLanguage: activeLang,
+        );
+        if (detectedLang != null) {
+          final detectedPath = await _modelManager.getInstalledPackPath(
+            detectedLang,
+          );
+          final vadPath = await _modelManager.getVadModelPath();
+          if (detectedPath != null && vadPath != null) {
+            final paraPath = await _modelManager.getParaModelPath();
+            await _ensureEngineLoaded(
+              asrPath: detectedPath,
+              vadPath: vadPath,
+              paraPath: paraPath,
+            );
+            transcription = await _engine.transcribePcm16(
+              recordedSamples,
+              language: detectedLang,
+              beam: 4,
+            );
+          }
+        }
+
+        if (!_isDisposed) _state.value = SttRecognitionState.idle;
+        return SttResult(
+          text: transcription.text,
+          language: transcription.language,
+          duration: transcription.durationSeconds > 0
+              ? Duration(
+                  milliseconds: (transcription.durationSeconds * 1000).round(),
+                )
+              : null,
+        );
+      } catch (e) {
+        debugPrint(
+          '[SttService] TinyASR finishStream failed, falling back to cloud API STT: $e',
+        );
+        await _cleanupStreamingState();
+
+        final fallbackSamples =
+            recordedSamples ?? Int16List.fromList(_recordedPcmSamples);
+        _recordedPcmSamples.clear();
+        _activeOptions = null;
+
+        if (fallbackSamples.isNotEmpty) {
+          File? wavFile;
+          try {
+            wavFile = await _writeTempWavFile(fallbackSamples);
+            return await _transcribeViaCloudApi(wavFile.path, options: options);
+          } finally {
+            if (wavFile != null) {
+              try {
+                if (await wavFile.exists()) {
+                  await wavFile.delete();
+                }
+              } catch (_) {}
+            }
+          }
+        }
+
+        if (!_isDisposed) _state.value = SttRecognitionState.error;
+        rethrow;
+      } finally {
+        if (!_isDisposed && _state.value != SttRecognitionState.error) {
+          _state.value = SttRecognitionState.idle;
+        }
+      }
+    }
+
+    // Error-fallback .m4a recording mode.
     try {
       final recordedPath = await _recorder.stop();
       final effectivePath = recordedPath ?? _activeRecordingPath;
-      final options = _activeOptions ?? const SttOptions();
       _activeRecordingPath = null;
       _activeOptions = null;
 
       if (effectivePath != null && await File(effectivePath).exists()) {
         try {
-          final result = await transcribeFile(effectivePath, options: options);
-          return result;
+          return await _transcribeViaCloudApi(effectivePath, options: options);
         } finally {
           try {
             final f = File(effectivePath);
@@ -497,9 +971,26 @@ class SttService {
     }
   }
 
+  Future<void> _cleanupStreamingState() async {
+    await _audioStreamSub?.cancel();
+    _audioStreamSub = null;
+    await _partialSub?.cancel();
+    _partialSub = null;
+    _isLocalStreaming = false;
+    _activeLocalLanguage = null;
+    _recordedPcmSamples.clear();
+    _pushChain = Future<void>.value();
+    if (_customEngine != null && _customEngine!.isStreaming) {
+      try {
+        await _customEngine!.cancelStream();
+      } catch (_) {}
+    }
+  }
+
   /// Cancels active listening session without producing a final result.
   Future<void> cancelListening() async {
     try {
+      await _cleanupStreamingState();
       if (_customRecorder != null) {
         final path = await _customRecorder!.stop();
         final targetPath = path ?? _activeRecordingPath;
@@ -516,13 +1007,19 @@ class SttService {
     if (!_isDisposed) _state.value = SttRecognitionState.idle;
   }
 
-  /// Disposes recorder resources and recognition state safely.
+  /// Disposes recorder, TinyASR engine, TinyLID detector, and state notifier.
   Future<void> dispose() async {
     if (_isDisposed) return;
     _isDisposed = true;
     await cancelListening();
     try {
       await _customRecorder?.dispose();
+    } catch (_) {}
+    try {
+      await _customEngine?.dispose();
+    } catch (_) {}
+    try {
+      await _customLidDetector?.dispose();
     } catch (_) {}
     _state.dispose();
   }
@@ -546,7 +1043,12 @@ final ttsServiceProvider = Provider<TtsService>((ref) {
 final sttServiceProvider = Provider<SttService>((ref) {
   final aiApi = ref.watch(aiApiProvider);
   final config = ref.watch(aiSpeechConfigProvider);
-  final service = SttService(aiApi, config: config);
+  final modelManager = ref.watch(tinyAsrModelManagerProvider);
+  final service = SttService(
+    aiApi,
+    config: config,
+    modelManager: modelManager,
+  );
   ref.onDispose(() => service.dispose());
   return service;
 });

@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:jahat/config/providers/auth_state_provider.dart';
 import 'package:jahat/config/providers/mood_provider.dart';
+import 'package:jahat/config/routes/app_routes.dart';
 import 'package:jahat/provider/pet_agent_provider.dart';
+import 'package:jahat/widgets/ai/tinyasr_download_sheet.dart';
 import 'package:jahat/widgets/roadmap/roadmap_pet_agent.dart';
 
 /// Global Pet Agent overlay mounted above the root Navigator in MaterialApp.builder.
@@ -32,6 +36,21 @@ class _GlobalPetAgentOverlayState extends ConsumerState<GlobalPetAgentOverlay> {
         ref.read(petAgentRevealedProvider.notifier).state = false;
       }
     });
+
+    ref.listen<String?>(
+      petAgentProvider.select((s) => s.pendingModelDownloadLang),
+      (previous, next) {
+        if (next != null && next.isNotEmpty) {
+          ref.read(petAgentProvider.notifier).clearPendingModelDownload();
+          final navContext = rootNavigatorKey.currentContext;
+          if (navContext != null && navContext.mounted) {
+            unawaited(
+              showTinyAsrDownloadSheet(navContext, suggestedLanguage: next),
+            );
+          }
+        }
+      },
+    );
 
     return Overlay(
       initialEntries: [

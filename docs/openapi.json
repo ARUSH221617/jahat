@@ -5570,6 +5570,163 @@
             "example": 300
           }
         }
+      },
+      "TinyAsrLidModel": {
+        "type": "object",
+        "required": [
+          "id",
+          "version",
+          "sizeBytes",
+          "sha256",
+          "url",
+          "compression"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "tinylid"
+          },
+          "version": {
+            "type": "string",
+            "example": "1"
+          },
+          "sizeBytes": {
+            "type": "integer",
+            "example": 3878012
+          },
+          "sha256": {
+            "type": "string",
+            "example": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "example": "https://cdn.jahatedu.ir/tinyasr/v1/tinylid.bin.gz"
+          },
+          "compression": {
+            "type": "string",
+            "enum": [
+              "gzip",
+              "none"
+            ],
+            "example": "gzip"
+          }
+        }
+      },
+      "TinyAsrLanguageModel": {
+        "type": "object",
+        "required": [
+          "code",
+          "packId",
+          "nameEn",
+          "nameNative",
+          "script",
+          "isRtl",
+          "version",
+          "sizeBytes",
+          "sha256",
+          "url",
+          "compression"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "fa"
+          },
+          "packId": {
+            "type": "string",
+            "example": "fa"
+          },
+          "nameEn": {
+            "type": "string",
+            "example": "Persian"
+          },
+          "nameNative": {
+            "type": "string",
+            "example": "فارسی"
+          },
+          "script": {
+            "type": "string",
+            "example": "Arabic"
+          },
+          "isRtl": {
+            "type": "boolean",
+            "example": true
+          },
+          "version": {
+            "type": "string",
+            "example": "2"
+          },
+          "sizeBytes": {
+            "type": "integer",
+            "example": 35815700
+          },
+          "sha256": {
+            "type": "string",
+            "example": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "example": "https://cdn.jahatedu.ir/tinyasr/v1/models/fa.tzf.gz"
+          },
+          "compression": {
+            "type": "string",
+            "enum": [
+              "gzip",
+              "none"
+            ],
+            "example": "gzip"
+          },
+          "werFleurs": {
+            "type": "number",
+            "example": 5.5
+          },
+          "cerFleurs": {
+            "type": "number",
+            "example": 1.9
+          }
+        }
+      },
+      "TinyAsrManifest": {
+        "type": "object",
+        "required": [
+          "manifestVersion",
+          "engineVersion",
+          "updatedAt",
+          "lidModel",
+          "models"
+        ],
+        "properties": {
+          "manifestVersion": {
+            "type": "string",
+            "example": "2026.12.1"
+          },
+          "engineVersion": {
+            "type": "string",
+            "example": "c2e03f26442ab2e4b9e14c3919a85eede2f86d84"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-12-30T08:00:00Z"
+          },
+          "lidModel": {
+            "$ref": "#/components/schemas/TinyAsrLidModel"
+          },
+          "vadModel": {
+            "$ref": "#/components/schemas/TinyAsrLidModel"
+          },
+          "paraModel": {
+            "$ref": "#/components/schemas/TinyAsrLidModel"
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TinyAsrLanguageModel"
+            }
+          }
+        }
       }
     }
   },
@@ -9347,6 +9504,56 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/v1/ai/stt/models": {
+      "get": {
+        "tags": [
+          "AI"
+        ],
+        "summary": "Get TinyASR local STT model manifest",
+        "description": "Returns the versioned catalog of self-hosted TinyASR INT4 language packs and the optional TinyLID model with ETag and Cache-Control headers.",
+        "parameters": [
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "description": "Conditional ETag value from a previous response",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "TinyASR manifest JSON",
+            "headers": {
+              "ETag": {
+                "description": "Strong SHA-256 ETag of the serialized manifest JSON",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "Public caching directive",
+                "schema": {
+                  "type": "string",
+                  "example": "public, max-age=3600"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TinyAsrManifest"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified (matching ETag)"
           }
         }
       }

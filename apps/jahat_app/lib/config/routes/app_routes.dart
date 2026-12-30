@@ -24,6 +24,7 @@ import 'package:jahat/pages/notifications.dart';
 import 'package:jahat/pages/player/interactive_player_page.dart';
 import 'package:jahat/pages/reports.dart';
 import 'package:jahat/pages/roadmap/roadmap_page.dart';
+import 'package:jahat/pages/settings/ai_customization_page.dart';
 import 'package:jahat/pages/student/downloads_page.dart';
 import 'package:jahat/pages/student/edit_profile_page.dart';
 import 'package:jahat/pages/student/profile.dart';
@@ -459,6 +460,12 @@ List<GoRoute> get routes => [
     name: 'settings-chat',
     pageBuilder: (context, state) =>
         _buildPage(const ChatSettingsPage(), state.matchedLocation),
+  ),
+  GoRoute(
+    path: '/settings/ai',
+    name: 'settings-ai',
+    pageBuilder: (context, state) =>
+        _buildPage(const AiCustomizationPage(), state.matchedLocation),
   ),
   GoRoute(
     path: '/downloads',

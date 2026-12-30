@@ -12,6 +12,7 @@ import 'package:jahat/config/theme/jahat_mood.dart';
 import 'package:jahat/pages/student/settings_developer_section.dart';
 import 'package:jahat/provider/theme_provider.dart';
 import 'package:jahat/provider/user_provider.dart';
+import 'package:jahat/services/ai/tinyasr_model_manager.dart';
 import 'package:jahat/services/api.dart';
 import 'package:jahat/services/avatar_service.dart';
 import 'package:jahat/services/cache_service.dart';
@@ -636,6 +637,26 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                           ],
                         ),
                       ),
+                      const SizedBox(height: 18),
+                      // AI Customization Section Card
+                      _sectionLabel('هوش مصنوعی', isDark),
+                      const SizedBox(height: 8),
+                      SanctuaryTactileCard(
+                        isDark: isDark,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 6,
+                        ),
+                        child: SettingsRow(
+                          icon: Icons.auto_awesome_rounded,
+                          iconColor: JahatColors.primary,
+                          title: 'شخصی‌سازی هوش مصنوعی',
+                          subtitle:
+                              'مدیریت بسته‌های زبانی آفلاین و تشخیص خودکار زبان گفتار',
+                          isDark: isDark,
+                          onTap: () => context.push('/settings/ai'),
+                        ),
+                      ),
                       const SizedBox(height: 22),
 
                       // Tactile Clear Cache Button
@@ -650,6 +671,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                         onTap: () {
                           DefaultCacheManager().emptyCache();
                           CacheService().clearForUser(user?.id);
+                          ref
+                              .read(tinyAsrModelManagerProvider)
+                              .clearAllModels()
+                              .catchError((_) {});
                           AppNotifier.showToastFancy(
                             context,
                             message: 'حافظه پنهان پاک شد',

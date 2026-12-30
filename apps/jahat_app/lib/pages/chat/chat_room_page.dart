@@ -20,6 +20,7 @@ import 'package:jahat/services/api.dart';
 import 'package:jahat/services/audio/hardware_audio_recorder.dart';
 import 'package:jahat/services/audio/voice_message_uploader.dart';
 import 'package:jahat/utils/bidi.dart';
+import 'package:jahat/widgets/ai/tinyasr_download_sheet.dart';
 import 'package:jahat/widgets/atoms/jahat_skeleton.dart';
 import 'package:jahat/widgets/chat/chat_image_viewer_dialog.dart';
 import 'package:jahat/widgets/chat/chat_markdown_body.dart';
@@ -264,6 +265,16 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
           );
           if (res.text.trim().isNotEmpty) {
             return res.text.trim();
+          }
+        } on TinyAsrModelRequiredException catch (e) {
+          debugPrint('[ChatRoomPage] TinyASR model required: ${e.suggestedLanguage}');
+          if (mounted) {
+            unawaited(
+              showTinyAsrDownloadSheet(
+                context,
+                suggestedLanguage: e.suggestedLanguage,
+              ),
+            );
           }
         } catch (e) {
           debugPrint('[ChatRoomPage] Voice STT transcription notice: $e');

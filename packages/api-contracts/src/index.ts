@@ -347,6 +347,12 @@ export class CoreApiClient {
       this.request<components['schemas']['HealthResponse']>('/ai/v1/health'),
   };
 
+  // Core API AI / Local STT
+  readonly ai = {
+    getSttModels: () =>
+      this.request<components['schemas']['TinyAsrManifest']>('/api/v1/ai/stt/models'),
+  };
+
   // Media
   readonly media = {
     getUploadUrl: (data: components['schemas']['MediaUploadUrlRequest']) =>

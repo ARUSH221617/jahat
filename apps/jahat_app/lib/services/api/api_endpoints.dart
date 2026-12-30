@@ -183,6 +183,7 @@ class ApiEndpoints {
   static const String aiExamAnalyze = '$aiPrefix/exam/analyze';
   static const String aiTts = '$aiPrefix/audio/tts';
   static const String aiStt = '$aiPrefix/audio/stt';
+  static const String aiSttModels = '$corePrefix/ai/stt/models';
   static const String aiHealth = '$aiPrefix/health';
 
   // ----------------------------------------------------

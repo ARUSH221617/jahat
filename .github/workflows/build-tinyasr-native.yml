@@ -1,0 +1,244 @@
+name: Build TinyASR Native Libraries
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'packages/tinyasr_flutter/UPSTREAM_VERSION'
+      - '.github/workflows/build-tinyasr-native.yml'
+
+env:
+  TINYASR_REPO: https://github.com/dkaraush/tinyasr
+  TINYASR_COMMIT: c2e03f26442ab2e4b9e14c3919a85eede2f86d84
+  TINYASR_ABI_VERSION: '10'
+  ANDROID_NDK_VERSION: '27.2.12479018'
+
+jobs:
+  build-android:
+    name: Android (arm64-v8a, armeabi-v7a, x86_64)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Checkout pinned upstream TinyASR
+        uses: actions/checkout@v4
+        with:
+          repository: dkaraush/tinyasr
+          ref: ${{ env.TINYASR_COMMIT }}
+          path: third_party/tinyasr
+
+      - name: Install Rust toolchain (edition 2024 requires >= 1.85)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: >-
+            aarch64-linux-android
+            armv7-linux-androideabi
+            x86_64-linux-android
+
+      - name: Setup Android NDK
+        uses: nttld/setup-ndk@v1
+        id: setup-ndk
+        with:
+          ndk-version: r27c
+
+      - name: Install cargo-ndk
+        run: cargo install cargo-ndk --locked
+
+      # Upstream Cargo.toml only declares crate-type = ["rlib", "staticlib"].
+      # Mirror upstream web/wasm/Cargo.toml with a thin cdylib wrapper crate
+      # enabling the `c-api` feature so libtinyasr.so exports all tinyasr_* and
+      # tinylid_* symbols.
+      - name: Create thin cdylib wrapper crate
+        run: |
+          mkdir -p third_party/tinyasr_cdylib/src
+          cat > third_party/tinyasr_cdylib/Cargo.toml <<'EOF'
+          [package]
+          name = "tinyasr_cdylib"
+          version = "0.1.0"
+          edition = "2024"
+          license = "Apache-2.0"
+
+          [lib]
+          name = "tinyasr"
+          crate-type = ["cdylib"]
+
+          [dependencies]
+          tinyasr = { path = "../tinyasr", features = ["c-api"] }
+
+          [profile.release]
+          opt-level = 3
+          lto = "thin"
+          codegen-units = 1
+          panic = "abort"
+          EOF
+          cat > third_party/tinyasr_cdylib/src/lib.rs <<'EOF'
+          pub use tinyasr::*;
+          EOF
+
+      - name: Build Android libtinyasr.so for all ABIs
+        env:
+          ANDROID_NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
+        run: |
+          mkdir -p out/android/jniLibs
+          cargo ndk \
+            -t arm64-v8a \
+            -t armeabi-v7a \
+            -t x86_64 \
+            -o out/android/jniLibs \
+            build \
+            --manifest-path third_party/tinyasr_cdylib/Cargo.toml \
+            --release
+          ls -laR out/android/jniLibs
+
+      - name: Upload Android artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: tinyasr-android-jnilibs
+          path: out/android/jniLibs/
+
+  build-ios:
+    name: iOS (arm64 TinyASR.xcframework)
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Checkout pinned upstream TinyASR
+        uses: actions/checkout@v4
+        with:
+          repository: dkaraush/tinyasr
+          ref: ${{ env.TINYASR_COMMIT }}
+          path: third_party/tinyasr
+
+      - name: Install Rust toolchain (edition 2024 requires >= 1.85)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios
+
+      # Upstream Cargo.toml already emits `staticlib` (libtinyasr.a) when
+      # built with --features c-api. On iOS, Dart loads symbols via
+      # DynamicLibrary.process().
+      - name: Build iOS arm64 static library
+        run: |
+          cargo build \
+            --manifest-path third_party/tinyasr/Cargo.toml \
+            --release \
+            --features c-api \
+            --target aarch64-apple-ios
+
+      - name: Create TinyASR.xcframework
+        run: |
+          mkdir -p out/ios/Frameworks out/ios/headers
+          cp third_party/tinyasr/include/tinyasr.h out/ios/headers/
+          cp third_party/tinyasr/include/tinylid.h out/ios/headers/
+          xcodebuild -create-xcframework \
+            -library third_party/tinyasr/target/aarch64-apple-ios/release/libtinyasr.a \
+            -headers out/ios/headers \
+            -output out/ios/Frameworks/TinyASR.xcframework
+          ls -laR out/ios/Frameworks/TinyASR.xcframework
+
+      - name: Upload iOS artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: tinyasr-ios-xcframework
+          path: out/ios/Frameworks/TinyASR.xcframework/
+
+  build-windows:
+    name: Windows (x64 tinyasr.dll)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Checkout pinned upstream TinyASR
+        uses: actions/checkout@v4
+        with:
+          repository: dkaraush/tinyasr
+          ref: ${{ env.TINYASR_COMMIT }}
+          path: third_party/tinyasr
+
+      - name: Install Rust toolchain (edition 2024 requires >= 1.85)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Create thin cdylib wrapper crate
+        shell: bash
+        run: |
+          mkdir -p third_party/tinyasr_cdylib/src
+          cat > third_party/tinyasr_cdylib/Cargo.toml <<'EOF'
+          [package]
+          name = "tinyasr_cdylib"
+          version = "0.1.0"
+          edition = "2024"
+          license = "Apache-2.0"
+
+          [lib]
+          name = "tinyasr"
+          crate-type = ["cdylib"]
+
+          [dependencies]
+          tinyasr = { path = "../tinyasr", features = ["c-api"] }
+
+          [profile.release]
+          opt-level = 3
+          lto = "thin"
+          codegen-units = 1
+          panic = "abort"
+          EOF
+          cat > third_party/tinyasr_cdylib/src/lib.rs <<'EOF'
+          pub use tinyasr::*;
+          EOF
+
+      - name: Build Windows x64 tinyasr.dll
+        shell: bash
+        run: |
+          cargo build \
+            --manifest-path third_party/tinyasr_cdylib/Cargo.toml \
+            --release \
+            --target x86_64-pc-windows-msvc
+          mkdir -p out/windows
+          cp third_party/tinyasr_cdylib/target/x86_64-pc-windows-msvc/release/tinyasr.dll out/windows/tinyasr.dll
+          ls -la out/windows
+
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: tinyasr-windows-x64
+          path: out/windows/tinyasr.dll
+
+  bundle:
+    name: Bundle artifacts and SHA-256 checksums
+    needs: [build-android, build-ios, build-windows]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download Android artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: tinyasr-android-jnilibs
+          path: bundle/android/jniLibs
+
+      - name: Download iOS artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: tinyasr-ios-xcframework
+          path: bundle/ios/Frameworks/TinyASR.xcframework
+
+      - name: Download Windows artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: tinyasr-windows-x64
+          path: bundle/windows
+
+      - name: Generate SHA-256 checksums
+        run: |
+          cd bundle
+          find . -type f ! -name 'SHA256SUMS' | sort | xargs sha256sum > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: Upload combined native bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: tinyasr-native-bundle-abi${{ env.TINYASR_ABI_VERSION }}
+          path: bundle/
