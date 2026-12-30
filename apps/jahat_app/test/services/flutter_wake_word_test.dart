@@ -52,7 +52,7 @@ void main() {
         );
 
         // Test pause and resume methods
-        notifier.pauseListening();
+        await notifier.pauseListening();
         expect(container.read(wakeWordProvider).isPaused, isTrue);
 
         notifier.resumeListening();
