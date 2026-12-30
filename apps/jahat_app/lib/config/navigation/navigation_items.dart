@@ -17,31 +17,13 @@ class NavigationItem {
 
 /// List of navigation items for the main bottom navigation bar in Jahat App.
 ///
-/// Order: roadmap, chat, home (exact center of the 5 slots), profile, pet.
+/// Order: roadmap, pet, home (exact center of the 5 slots), chat, profile.
 const List<NavigationItem> bottomNavigationItems = [
   NavigationItem(
     icon: Icons.map_rounded,
     routePath: '/roadmap',
     label: 'نقشه راه',
     childRoutes: ['/roadmap', '/learn'],
-  ),
-  NavigationItem(
-    icon: Icons.forum_rounded,
-    routePath: '/chat',
-    label: 'گفتگو',
-    childRoutes: ['/chat', '/chat/'],
-  ),
-  NavigationItem(
-    icon: Icons.home_rounded,
-    routePath: '/dashboard',
-    label: 'خانه',
-    childRoutes: ['/dashboard'],
-  ),
-  NavigationItem(
-    icon: Icons.person_rounded,
-    routePath: '/profile',
-    label: 'پروفایل',
-    childRoutes: ['/profile', '/settings', '/setting/chat', '/settings/chat'],
   ),
   NavigationItem(
     icon: Icons.pets_rounded,
@@ -53,11 +35,29 @@ const List<NavigationItem> bottomNavigationItems = [
       '/gamification/pet',
     ],
   ),
+  NavigationItem(
+    icon: Icons.home_rounded,
+    routePath: '/dashboard',
+    label: 'خانه',
+    childRoutes: ['/dashboard'],
+  ),
+  NavigationItem(
+    icon: Icons.forum_rounded,
+    routePath: '/chat',
+    label: 'گفتگو',
+    childRoutes: ['/chat', '/chat/'],
+  ),
+  NavigationItem(
+    icon: Icons.person_rounded,
+    routePath: '/profile',
+    label: 'پروفایل',
+    childRoutes: ['/profile', '/settings', '/setting/chat', '/settings/chat'],
+  ),
 ];
 
 /// Index of the pet mascot dock inside [bottomNavigationItems]. Holding it
 /// reveals the live Pet Agent without navigating away.
-const int petNavigationIndex = 4;
+const int petNavigationIndex = 1;
 
 /// Index of the home item; sits in the center of the bar.
 const int homeNavigationIndex = 2;
