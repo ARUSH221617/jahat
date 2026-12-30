@@ -121,7 +121,10 @@ class ChatAudioPlayer {
       _currentHandle = handle;
 
       if (startPosition > Duration.zero && startPosition < _totalDuration) {
-        SoLoud.instance.seek(handle, startPosition);
+        // `seek` returns void in flutter_soloud 5.2.x and Future<void> in 5.3+.
+        await Future<void>.sync(
+          () => SoLoud.instance.seek(handle, startPosition),
+        );
       }
 
       _startPositionTracking();
@@ -241,7 +244,8 @@ class ChatAudioPlayer {
         SoLoud.instance.isInitialized &&
         SoLoud.instance.getIsValidVoiceHandle(handle)) {
       try {
-        SoLoud.instance.seek(handle, position);
+        // `seek` returns void in flutter_soloud 5.2.x and Future<void> in 5.3+.
+        await Future<void>.sync(() => SoLoud.instance.seek(handle, position));
       } catch (_) {}
     }
   }
