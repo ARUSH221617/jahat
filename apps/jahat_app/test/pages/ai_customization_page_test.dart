@@ -208,27 +208,26 @@ void main() {
         );
         await modelsDir.create(recursive: true);
 
-        await File(
-          p.join(rootDir.path, TinyAsrModelManager.manifestFileName),
-        ).writeAsString(jsonEncode(_sampleManifest()), flush: true);
-        await File(
-          p.join(modelsDir.path, 'fa.bin'),
-        ).writeAsBytes(<int>[1, 2, 3, 4], flush: true);
+        await File(p.join(rootDir.path, TinyAsrModelManager.manifestFileName))
+            .writeAsString(jsonEncode(_sampleManifest()), flush: true);
+        await File(p.join(modelsDir.path, 'fa.bin'))
+            .writeAsBytes(<int>[1, 2, 3, 4], flush: true);
 
         SharedPreferences.setMockInitialValues(<String, Object>{
           TinyAsrModelManager.prefsActiveLangKey: 'fa',
-          TinyAsrModelManager.prefsDownloadedPacksKey:
-              jsonEncode(<String, dynamic>{
-                'fa': <String, dynamic>{
-                  'packId': 'fa',
-                  'version': '1.0.0',
-                  'fileName': 'fa.bin',
-                  'languages': <String>['fa'],
-                  'sizeBytes': 35861299,
-                  'sha256': 'abcdef0123456789' * 4,
-                  'installedAt': '2026-12-30T00:00:00Z',
-                },
-              }),
+          TinyAsrModelManager.prefsDownloadedPacksKey: jsonEncode(
+            <String, dynamic>{
+              'fa': <String, dynamic>{
+                'packId': 'fa',
+                'version': '1.0.0',
+                'fileName': 'fa.bin',
+                'languages': <String>['fa'],
+                'sizeBytes': 35861299,
+                'sha256': 'abcdef0123456789' * 4,
+                'installedAt': '2026-12-30T00:00:00Z',
+              },
+            },
+          ),
         });
 
         final manager = createManager((options) async {
@@ -343,14 +342,8 @@ void main() {
         );
         expect(ltrAncestor, findsWidgets);
 
-        expect(
-          find.textContaining('حریم خصوصی:'),
-          findsOneWidget,
-        );
-        expect(
-          find.textContaining('اینترنت همراه'),
-          findsOneWidget,
-        );
+        expect(find.textContaining('حریم خصوصی:'), findsOneWidget);
+        expect(find.textContaining('اینترنت همراه'), findsOneWidget);
       },
     );
   });

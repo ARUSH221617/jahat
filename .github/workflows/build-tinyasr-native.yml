@@ -77,19 +77,19 @@ jobs:
           EOF
 
       - name: Build Android libtinyasr.so for all ABIs
+        working-directory: third_party/tinyasr_cdylib
         env:
           ANDROID_NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
         run: |
-          mkdir -p out/android/jniLibs
+          mkdir -p ../../out/android/jniLibs
           cargo ndk \
             -t arm64-v8a \
             -t armeabi-v7a \
             -t x86_64 \
-            -o out/android/jniLibs \
+            -o ../../out/android/jniLibs \
             build \
-            --manifest-path third_party/tinyasr_cdylib/Cargo.toml \
             --release
-          ls -laR out/android/jniLibs
+          ls -laR ../../out/android/jniLibs
 
       - name: Upload Android artifact
         uses: actions/upload-artifact@v4

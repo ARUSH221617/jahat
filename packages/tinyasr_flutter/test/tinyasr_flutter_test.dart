@@ -20,7 +20,8 @@ class _FakeTinyAsrBackend implements TinyAsrNativeBackend {
   int get chunkMs => modelLoaded ? 480 : 0;
 
   @override
-  List<String> get supportedLanguages => modelLoaded ? const ['fa', 'en'] : const [];
+  List<String> get supportedLanguages =>
+      modelLoaded ? const ['fa', 'en'] : const [];
 
   @override
   void loadModel({
@@ -121,7 +122,8 @@ class _FakeTinyLidBackend implements TinyLidNativeBackend {
   }
 
   @override
-  List<String> get supportedLanguages => modelLoaded ? const ['fa', 'en', 'ar'] : const [];
+  List<String> get supportedLanguages =>
+      modelLoaded ? const ['fa', 'en', 'ar'] : const [];
 
   @override
   TinyLidResult? detectLanguage(
@@ -193,11 +195,22 @@ void main() {
       }
     });
 
-    test('pcm16BytesToInt16 decodes little-endian and ignores trailing odd byte', () {
-      final bytes = Uint8List.fromList(<int>[0x00, 0x80, 0xFF, 0x7F, 0x01, 0x00, 0xAA]);
-      final decoded = pcm16BytesToInt16(bytes);
-      expect(decoded, equals(Int16List.fromList(<int>[-32768, 32767, 1])));
-    });
+    test(
+      'pcm16BytesToInt16 decodes little-endian and ignores trailing odd byte',
+      () {
+        final bytes = Uint8List.fromList(<int>[
+          0x00,
+          0x80,
+          0xFF,
+          0x7F,
+          0x01,
+          0x00,
+          0xAA,
+        ]);
+        final decoded = pcm16BytesToInt16(bytes);
+        expect(decoded, equals(Int16List.fromList(<int>[-32768, 32767, 1])));
+      },
+    );
 
     test('parsePcm16Wav parses mono and downmixes stereo', () {
       final monoWav = _buildPcm16Wav(
@@ -208,7 +221,10 @@ void main() {
       final parsedMono = parsePcm16Wav(monoWav);
       expect(parsedMono.sampleRate, 16000);
       expect(parsedMono.channels, 1);
-      expect(parsedMono.samples, equals(Int16List.fromList(<int>[100, -200, 300])));
+      expect(
+        parsedMono.samples,
+        equals(Int16List.fromList(<int>[100, -200, 300])),
+      );
 
       final stereoWav = _buildPcm16Wav(
         sampleRate: 16000,
@@ -217,7 +233,10 @@ void main() {
       );
       final parsedStereo = parsePcm16Wav(stereoWav);
       expect(parsedStereo.channels, 2);
-      expect(parsedStereo.samples, equals(Int16List.fromList(<int>[2000, -3000])));
+      expect(
+        parsedStereo.samples,
+        equals(Int16List.fromList(<int>[2000, -3000])),
+      );
     });
 
     test('parsePcm16Wav throws FormatException on invalid header', () {
@@ -249,27 +268,30 @@ void main() {
       expect(eou.probability, closeTo(0.91, 1e-6));
     });
 
-    test('TinyAsrTranscriptAssembler preserves ZWNJ and handles replace + join', () {
-      final assembler = TinyAsrTranscriptAssembler();
-      assembler.applyJson(
-        '[{"type":"commit","words":[{"text":"می\u200cروم","start":0.0,"end":0.5}]},'
-        '{"type":"partial","open":[{"text":"به","start":0.5,"end":0.7}],"tail":[{"text":"خانه","start":0.7,"end":1.0}]}]',
-      );
-      expect(assembler.committedText, 'می\u200cروم');
-      expect(assembler.partialText, 'می\u200cروم به خانه');
+    test(
+      'TinyAsrTranscriptAssembler preserves ZWNJ and handles replace + join',
+      () {
+        final assembler = TinyAsrTranscriptAssembler();
+        assembler.applyJson(
+          '[{"type":"commit","words":[{"text":"می\u200cروم","start":0.0,"end":0.5}]},'
+          '{"type":"partial","open":[{"text":"به","start":0.5,"end":0.7}],"tail":[{"text":"خانه","start":0.7,"end":1.0}]}]',
+        );
+        expect(assembler.committedText, 'می\u200cروم');
+        expect(assembler.partialText, 'می\u200cروم به خانه');
 
-      assembler.applyJson(
-        '[{"type":"replace","words":['
-        '{"text":"می\u200cروم","start":0.0,"end":0.5},'
-        '{"text":"خانه.","start":0.5,"end":1.0},'
-        '{"text":"\\n","start":1.0,"end":1.0,"join":true},'
-        '{"text":"ممنون","start":1.1,"end":1.5}'
-        ']}]',
-      );
-      expect(assembler.committedText, 'می\u200cروم خانه.\nممنون');
-      expect(assembler.openWords, isEmpty);
-      expect(assembler.tailWords, isEmpty);
-    });
+        assembler.applyJson(
+          '[{"type":"replace","words":['
+          '{"text":"می\u200cروم","start":0.0,"end":0.5},'
+          '{"text":"خانه.","start":0.5,"end":1.0},'
+          '{"text":"\\n","start":1.0,"end":1.0,"join":true},'
+          '{"text":"ممنون","start":1.1,"end":1.5}'
+          ']}]',
+        );
+        expect(assembler.committedText, 'می\u200cروم خانه.\nممنون');
+        expect(assembler.openWords, isEmpty);
+        expect(assembler.tailWords, isEmpty);
+      },
+    );
 
     test('parseTinyAsrFileWords parses JSON word arrays safely', () {
       final words = parseTinyAsrFileWords(
@@ -283,74 +305,82 @@ void main() {
   });
 
   group('TinyAsrEngine', () {
-    test('enforces single-session disposal across language switches and streaming', () async {
-      final backend = _FakeTinyAsrBackend();
-      final engine = TinyAsrEngine(backend: backend);
-      final emitted = <TinyAsrPartialUpdate>[];
-      final sub = engine.partials.listen(emitted.add);
+    test(
+      'enforces single-session disposal across language switches and streaming',
+      () async {
+        final backend = _FakeTinyAsrBackend();
+        final engine = TinyAsrEngine(backend: backend);
+        final emitted = <TinyAsrPartialUpdate>[];
+        final sub = engine.partials.listen(emitted.add);
 
-      expect(await engine.getVersion(), 10);
+        expect(await engine.getVersion(), 10);
 
-      await engine.loadModel(asrPath: '/tmp/fa.tzf', vadPath: '/tmp/vad.onnx');
-      expect(engine.isModelLoaded, isTrue);
-      expect(engine.supportedLanguages, equals(<String>['fa', 'en']));
+        await engine.loadModel(
+          asrPath: '/tmp/fa.tzf',
+          vadPath: '/tmp/vad.onnx',
+        );
+        expect(engine.isModelLoaded, isTrue);
+        expect(engine.supportedLanguages, equals(<String>['fa', 'en']));
 
-      // Start first session (fa)
-      await engine.startStream(language: 'fa', beam: 4);
-      expect(engine.isStreaming, isTrue);
-      expect(engine.activeLanguage, 'fa');
+        // Start first session (fa)
+        await engine.startStream(language: 'fa', beam: 4);
+        expect(engine.isStreaming, isTrue);
+        expect(engine.activeLanguage, 'fa');
 
-      // Starting a second session closes the first one before opening the new one
-      await engine.startStream(language: 'en', beam: 4);
-      expect(engine.activeLanguage, 'en');
-      expect(
-        backend.callLog,
-        containsAllInOrder(<String>[
-          'startSession(fa,beam=4,lowCpu=false)',
-          'closeSession',
-          'startSession(en,beam=4,lowCpu=false)',
-        ]),
-      );
+        // Starting a second session closes the first one before opening the new one
+        await engine.startStream(language: 'en', beam: 4);
+        expect(engine.activeLanguage, 'en');
+        expect(
+          backend.callLog,
+          containsAllInOrder(<String>[
+            'startSession(fa,beam=4,lowCpu=false)',
+            'closeSession',
+            'startSession(en,beam=4,lowCpu=false)',
+          ]),
+        );
 
-      // Push audio and emit partial update
-      backend.nextPushJson =
-          '[{"type":"partial","open":[{"text":"Hello","start":0.0,"end":0.3}],"tail":[]}]';
-      final partial = await engine.pushPcm16(Int16List.fromList(<int>[0, 1000, -1000]));
-      expect(partial?.partialText, 'Hello');
-      await Future<void>.delayed(Duration.zero);
-      expect(emitted.length, 1);
-      expect(emitted.first.partialText, 'Hello');
+        // Push audio and emit partial update
+        backend.nextPushJson =
+            '[{"type":"partial","open":[{"text":"Hello","start":0.0,"end":0.3}],"tail":[]}]';
+        final partial = await engine.pushPcm16(
+          Int16List.fromList(<int>[0, 1000, -1000]),
+        );
+        expect(partial?.partialText, 'Hello');
+        await Future<void>.delayed(Duration.zero);
+        expect(emitted.length, 1);
+        expect(emitted.first.partialText, 'Hello');
 
-      // Finish stream runs second-pass decode (beam=4)
-      backend.nextFinishJson =
-          '[{"type":"commit","words":[{"text":"Hello","start":0.0,"end":0.3},{"text":"world.","start":0.3,"end":0.7}]}]';
-      final result = await engine.finishStream();
-      expect(result.language, 'en');
-      expect(result.text, 'Hello world.');
-      expect(result.isSecondPass, isTrue);
-      expect(result.durationSeconds, closeTo(0.7, 1e-6));
-      expect(engine.isStreaming, isFalse);
+        // Finish stream runs second-pass decode (beam=4)
+        backend.nextFinishJson =
+            '[{"type":"commit","words":[{"text":"Hello","start":0.0,"end":0.3},{"text":"world.","start":0.3,"end":0.7}]}]';
+        final result = await engine.finishStream();
+        expect(result.language, 'en');
+        expect(result.text, 'Hello world.');
+        expect(result.isSecondPass, isTrue);
+        expect(result.durationSeconds, closeTo(0.7, 1e-6));
+        expect(engine.isStreaming, isFalse);
 
-      // File mode transcription
-      backend.nextFileJsonChunks = const <String>[
-        '[{"text":"One","start":0.0,"end":0.2}]',
-        '[{"text":"two","start":0.3,"end":0.5}]',
-      ];
-      final fileResult = await engine.transcribePcm16(
-        Int16List.fromList(<int>[10, 20, 30]),
-        language: 'en',
-      );
-      expect(fileResult.text, 'One two');
-      expect(fileResult.words.length, 2);
+        // File mode transcription
+        backend.nextFileJsonChunks = const <String>[
+          '[{"text":"One","start":0.0,"end":0.2}]',
+          '[{"text":"two","start":0.3,"end":0.5}]',
+        ];
+        final fileResult = await engine.transcribePcm16(
+          Int16List.fromList(<int>[10, 20, 30]),
+          language: 'en',
+        );
+        expect(fileResult.text, 'One two');
+        expect(fileResult.words.length, 2);
 
-      await sub.cancel();
-      await engine.dispose();
-      expect(engine.isDisposed, isTrue);
-      expect(
-        () => engine.startStream(language: 'fa'),
-        throwsA(isA<TinyAsrException>()),
-      );
-    });
+        await sub.cancel();
+        await engine.dispose();
+        expect(engine.isDisposed, isTrue);
+        expect(
+          () => engine.startStream(language: 'fa'),
+          throwsA(isA<TinyAsrException>()),
+        );
+      },
+    );
   });
 
   group('TinyLidDetector', () {
@@ -358,16 +388,25 @@ void main() {
       final backend = _FakeTinyLidBackend();
       final detector = TinyLidDetector(backend: backend);
 
-      expect(formatTinyLidCandidates(<String>[' fa ', 'en', 'fa', '']), 'fa,en');
+      expect(
+        formatTinyLidCandidates(<String>[' fa ', 'en', 'fa', '']),
+        'fa,en',
+      );
 
       await detector.loadModel(modelPath: '/tmp/tinylid.bin');
-      backend.nextResult = const TinyLidResult(language: 'fa', probability: 0.94);
+      backend.nextResult = const TinyLidResult(
+        language: 'fa',
+        probability: 0.94,
+      );
 
       final result = await detector.detectLanguage(
         Int16List.fromList(<int>[100, -100, 200]),
         candidates: <String>['fa', 'en', 'fa'],
       );
-      expect(result, equals(const TinyLidResult(language: 'fa', probability: 0.94)));
+      expect(
+        result,
+        equals(const TinyLidResult(language: 'fa', probability: 0.94)),
+      );
       expect(backend.lastFormattedCandidates, 'fa,en');
 
       // Empty audio returns null safely without calling native backend.

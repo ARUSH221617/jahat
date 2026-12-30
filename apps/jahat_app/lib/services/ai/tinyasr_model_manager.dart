@@ -484,9 +484,7 @@ class TinyAsrModelManager {
     if (trimmed.isEmpty ||
         trimmed.contains('..') ||
         !_safeSegmentPattern.hasMatch(trimmed)) {
-      throw TinyAsrModelDownloadException(
-        'Invalid $label segment "$value".',
-      );
+      throw TinyAsrModelDownloadException('Invalid $label segment "$value".');
     }
     return trimmed;
   }
@@ -699,7 +697,8 @@ class TinyAsrModelManager {
               'If-None-Match': cachedEtag,
           },
           validateStatus: (status) =>
-              status != null && ((status >= 200 && status < 300) || status == 304),
+              status != null &&
+              ((status >= 200 && status < 300) || status == 304),
         ),
       );
 
@@ -1193,10 +1192,7 @@ class TinyAsrModelManager {
       if (compression == 'gzip') {
         final sink = tmpOutputFile.openWrite();
         try {
-          await partFile
-              .openRead()
-              .transform(gzip.decoder)
-              .pipe(sink);
+          await partFile.openRead().transform(gzip.decoder).pipe(sink);
         } catch (e) {
           await _safeDelete(tmpOutputFile);
           throw TinyAsrModelDownloadException(

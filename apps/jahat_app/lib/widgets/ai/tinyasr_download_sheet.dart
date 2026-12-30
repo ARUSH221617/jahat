@@ -162,8 +162,7 @@ class _TinyAsrDownloadSheetState extends ConsumerState<TinyAsrDownloadSheet> {
       setState(() {
         _isDownloading = false;
         _cancelToken = null;
-        _downloadError =
-            'بررسی صحت فایل ناموفق بود (عدم تطابق امضای امنیتی). لطفاً دوباره تلاش کنید.';
+        _downloadError = 'بررسی صحت فایل ناموفق بود (عدم تطابق امضای امنیتی). لطفاً دوباره تلاش کنید.';
       });
     } on DioException catch (e) {
       if (!mounted) return;
@@ -180,8 +179,7 @@ class _TinyAsrDownloadSheetState extends ConsumerState<TinyAsrDownloadSheet> {
       setState(() {
         _isDownloading = false;
         _cancelToken = null;
-        _downloadError =
-            'خطا در دانلود بسته زبانی. لطفاً دوباره تلاش کنید.';
+        _downloadError = 'خطا در دانلود بسته زبانی. لطفاً دوباره تلاش کنید.';
       });
     }
   }
@@ -210,10 +208,7 @@ class _TinyAsrDownloadSheetState extends ConsumerState<TinyAsrDownloadSheet> {
         decoration: BoxDecoration(
           color: isDark ? JahatColors.cardDark : JahatColors.card,
           borderRadius: BorderRadius.circular(28),
-          border: Border.all(
-            color: ArcadeTokens.cardBorder(isDark),
-            width: 2,
-          ),
+          border: Border.all(color: ArcadeTokens.cardBorder(isDark), width: 2),
           boxShadow: [
             BoxShadow(
               color: ArcadeTokens.cardLip(isDark),

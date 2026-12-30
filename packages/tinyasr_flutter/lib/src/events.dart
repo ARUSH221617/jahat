@@ -24,10 +24,7 @@ final class TinyAsrReplaceEvent extends TinyAsrEvent {
 
 /// Uncommitted speculative words split into `open` and `tail` segments.
 final class TinyAsrPartialEvent extends TinyAsrEvent {
-  const TinyAsrPartialEvent({
-    required this.open,
-    required this.tail,
-  });
+  const TinyAsrPartialEvent({required this.open, required this.tail});
 
   final List<TinyAsrWord> open;
   final List<TinyAsrWord> tail;
@@ -35,10 +32,7 @@ final class TinyAsrPartialEvent extends TinyAsrEvent {
 
 /// End-of-utterance probability signal at timestamp [at] (seconds).
 final class TinyAsrEouEvent extends TinyAsrEvent {
-  const TinyAsrEouEvent({
-    required this.at,
-    required this.probability,
-  });
+  const TinyAsrEouEvent({required this.at, required this.probability});
 
   final double at;
   final double probability;
@@ -204,14 +198,14 @@ class TinyAsrTranscriptAssembler {
 
   /// Builds a snapshot suitable for emitting to UI listeners.
   TinyAsrPartialUpdate toPartialUpdate(String language) => TinyAsrPartialUpdate(
-        language: language,
-        partialText: partialText,
-        committedWords: committedWords,
-        openWords: openWords,
-        tailWords: tailWords,
-        endOfUtteranceAt: _eouAt,
-        endOfUtteranceProbability: _eouProbability,
-      );
+    language: language,
+    partialText: partialText,
+    committedWords: committedWords,
+    openWords: openWords,
+    tailWords: tailWords,
+    endOfUtteranceAt: _eouAt,
+    endOfUtteranceProbability: _eouProbability,
+  );
 
   /// Clears all accumulated words and EOU state.
   void reset() {

@@ -43,7 +43,7 @@ String formatTinyLidCandidates(List<String> candidates) {
 /// Real `dart:ffi` implementation of [TinyLidNativeBackend].
 class FfiTinyLidNativeBackend implements TinyLidNativeBackend {
   FfiTinyLidNativeBackend({String? libraryPath, TinyAsrBindings? bindings})
-      : _bindings = bindings ?? TinyAsrBindings.open(libraryPath: libraryPath);
+    : _bindings = bindings ?? TinyAsrBindings.open(libraryPath: libraryPath);
 
   final TinyAsrBindings _bindings;
   Pointer<TinylidModel> _model = nullptr;
@@ -68,7 +68,9 @@ class FfiTinyLidNativeBackend implements TinyLidNativeBackend {
 
     final modelBytes = File(modelPath).readAsBytesSync();
     if (modelBytes.isEmpty) {
-      throw TinyAsrModelLoadException('TinyLID model file is empty: $modelPath');
+      throw TinyAsrModelLoadException(
+        'TinyLID model file is empty: $modelPath',
+      );
     }
 
     final modelPtr = calloc<Uint8>(modelBytes.length);
@@ -77,9 +79,7 @@ class FfiTinyLidNativeBackend implements TinyLidNativeBackend {
       // tinylid_load copies input bytes internally.
       final loaded = _bindings.lidLoad(modelPtr, modelBytes.length);
       if (loaded == nullptr) {
-        throw TinyAsrModelLoadException(
-          'tinylid_load failed for $modelPath.',
-        );
+        throw TinyAsrModelLoadException('tinylid_load failed for $modelPath.');
       }
       _model = loaded;
     } finally {
@@ -150,10 +150,7 @@ class FfiTinyLidNativeBackend implements TinyLidNativeBackend {
 
       final detected = readCallerBufferUtf8(langOutPtr, _langOutBufferBytes);
       if (detected.isEmpty) return null;
-      return TinyLidResult(
-        language: detected,
-        probability: probOutPtr.value,
-      );
+      return TinyLidResult(language: detected, probability: probOutPtr.value);
     } finally {
       calloc.free(pcmPtr);
       calloc.free(candidatesPtr);
@@ -233,8 +230,8 @@ void _tinyLidIsolateEntry(_LidIsolateInit init) {
         case 'detectLanguage':
           final transferable = message.args['pcm']! as TransferableTypedData;
           final pcm = transferable.materialize().asFloat32List();
-          final candidates =
-              (message.args['candidates']! as List).cast<String>();
+          final candidates = (message.args['candidates']! as List)
+              .cast<String>();
           final detected = requireBackend().detectLanguage(
             pcm,
             candidates: candidates,
@@ -293,8 +290,8 @@ class TinyLidDetector {
     this.libraryPath,
     TinyLidNativeBackend? backend,
     bool useIsolate = true,
-  })  : _directBackend = backend,
-        _useIsolate = backend == null && useIsolate {
+  }) : _directBackend = backend,
+       _useIsolate = backend == null && useIsolate {
     if (!useIsolate && backend == null) {
       throw ArgumentError.value(
         backend,
@@ -409,10 +406,7 @@ class TinyLidDetector {
   }
 
   /// Loads an uncompressed `tinylid.bin` model (and optional Silero VAD file).
-  Future<void> loadModel({
-    required String modelPath,
-    String? vadPath,
-  }) async {
+  Future<void> loadModel({required String modelPath, String? vadPath}) async {
     _ensureNotDisposed();
 
     if (!_useIsolate) {

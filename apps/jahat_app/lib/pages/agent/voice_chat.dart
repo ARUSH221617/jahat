@@ -384,9 +384,7 @@ class VoiceChatPage extends ConsumerWidget {
       (previous, next) {
         if (next != null && next.isNotEmpty) {
           ref.read(voiceChatProvider.notifier).clearPendingModelDownload();
-          unawaited(
-            showTinyAsrDownloadSheet(context, suggestedLanguage: next),
-          );
+          unawaited(showTinyAsrDownloadSheet(context, suggestedLanguage: next));
         }
       },
     );

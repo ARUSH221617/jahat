@@ -56,7 +56,7 @@ abstract class TinyAsrNativeBackend {
 /// C API ABI v10.
 class FfiTinyAsrNativeBackend implements TinyAsrNativeBackend {
   FfiTinyAsrNativeBackend({String? libraryPath, TinyAsrBindings? bindings})
-      : _bindings = bindings ?? TinyAsrBindings.open(libraryPath: libraryPath);
+    : _bindings = bindings ?? TinyAsrBindings.open(libraryPath: libraryPath);
 
   final TinyAsrBindings _bindings;
   Pointer<TinyAsrModels> _models = nullptr;
@@ -389,8 +389,7 @@ void _tinyAsrIsolateEntry(_AsrIsolateInit init) {
             lowCpu: (message.args['lowCpu'] as bool?) ?? false,
           );
         case 'pushAudio':
-          final transferable =
-              message.args['pcm']! as TransferableTypedData;
+          final transferable = message.args['pcm']! as TransferableTypedData;
           final pcm = transferable.materialize().asFloat32List();
           result = requireBackend().pushSessionAudio(pcm);
         case 'finishSession':
@@ -398,8 +397,7 @@ void _tinyAsrIsolateEntry(_AsrIsolateInit init) {
         case 'closeSession':
           backend?.closeSession();
         case 'transcribeFile':
-          final transferable =
-              message.args['pcm']! as TransferableTypedData;
+          final transferable = message.args['pcm']! as TransferableTypedData;
           final pcm = transferable.materialize().asFloat32List();
           result = requireBackend().transcribeFile(
             pcm,
@@ -457,8 +455,8 @@ class TinyAsrEngine {
     this.libraryPath,
     TinyAsrNativeBackend? backend,
     bool useIsolate = true,
-  })  : _directBackend = backend,
-        _useIsolate = backend == null && useIsolate {
+  }) : _directBackend = backend,
+       _useIsolate = backend == null && useIsolate {
     if (!useIsolate && backend == null) {
       throw ArgumentError.value(
         backend,
@@ -590,7 +588,8 @@ class TinyAsrEngine {
   Future<int> getVersion() async {
     _ensureNotDisposed();
     if (!_useIsolate) {
-      return (_directBackend ?? FfiTinyAsrNativeBackend(libraryPath: libraryPath))
+      return (_directBackend ??
+              FfiTinyAsrNativeBackend(libraryPath: libraryPath))
           .version;
     }
     final result = await _callIsolate('version');
@@ -773,10 +772,7 @@ class TinyAsrEngine {
     _assembler.applyJson(rawJson);
     final finalWords = _assembler.committedWords.isNotEmpty
         ? _assembler.committedWords
-        : <TinyAsrWord>[
-            ..._assembler.openWords,
-            ..._assembler.tailWords,
-          ];
+        : <TinyAsrWord>[..._assembler.openWords, ..._assembler.tailWords];
     final finalText = joinTinyAsrWords(finalWords);
     _assembler.reset();
 
@@ -835,8 +831,9 @@ class TinyAsrEngine {
         'language': language,
         'beam': beam,
       });
-      jsonChunks =
-          result is List ? result.map((e) => e.toString()).toList() : const [];
+      jsonChunks = result is List
+          ? result.map((e) => e.toString()).toList()
+          : const [];
     }
 
     final words = <TinyAsrWord>[];

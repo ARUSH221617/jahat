@@ -104,7 +104,10 @@ WavAudio parsePcm16Wav(Uint8List bytes) {
       'Unsupported WAV format: format=$audioFormat, bitsPerSample=$bitsPerSample (expected PCM16).',
     );
   }
-  if (channels == null || channels < 1 || sampleRate == null || sampleRate < 1) {
+  if (channels == null ||
+      channels < 1 ||
+      sampleRate == null ||
+      sampleRate < 1) {
     throw const FormatException('Invalid WAV channel count or sample rate.');
   }
   if (dataOffset == null || dataSize == null) {
@@ -113,15 +116,12 @@ WavAudio parsePcm16Wav(Uint8List bytes) {
 
   final available = bytes.length - dataOffset;
   final effectiveSize = dataSize <= available ? dataSize : available;
-  final rawSamples =
-      pcm16BytesToInt16(Uint8List.sublistView(bytes, dataOffset, dataOffset + effectiveSize));
+  final rawSamples = pcm16BytesToInt16(
+    Uint8List.sublistView(bytes, dataOffset, dataOffset + effectiveSize),
+  );
 
   if (channels == 1) {
-    return WavAudio(
-      sampleRate: sampleRate,
-      channels: 1,
-      samples: rawSamples,
-    );
+    return WavAudio(sampleRate: sampleRate, channels: 1, samples: rawSamples);
   }
 
   final frameCount = rawSamples.length ~/ channels;
@@ -135,9 +135,5 @@ WavAudio parsePcm16Wav(Uint8List bytes) {
     mono[f] = (sum ~/ channels).clamp(-32768, 32767);
   }
 
-  return WavAudio(
-    sampleRate: sampleRate,
-    channels: channels,
-    samples: mono,
-  );
+  return WavAudio(sampleRate: sampleRate, channels: channels, samples: mono);
 }

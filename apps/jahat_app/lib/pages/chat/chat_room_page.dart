@@ -267,7 +267,9 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage>
             return res.text.trim();
           }
         } on TinyAsrModelRequiredException catch (e) {
-          debugPrint('[ChatRoomPage] TinyASR model required: ${e.suggestedLanguage}');
+          debugPrint(
+            '[ChatRoomPage] TinyASR model required: ${e.suggestedLanguage}',
+          );
           if (mounted) {
             unawaited(
               showTinyAsrDownloadSheet(

@@ -645,7 +645,9 @@ class SttService {
           );
         }
         if (vadPath == null) {
-          throw StateError('TinyASR runtime VAD model (silero_vad.onnx) missing.');
+          throw StateError(
+            'TinyASR runtime VAD model (silero_vad.onnx) missing.',
+          );
         }
 
         final paraPath = await _modelManager.getParaModelPath();
@@ -749,7 +751,9 @@ class SttService {
           );
         }
         if (vadPath == null) {
-          throw StateError('TinyASR runtime VAD model (silero_vad.onnx) missing.');
+          throw StateError(
+            'TinyASR runtime VAD model (silero_vad.onnx) missing.',
+          );
         }
         final paraPath = await _modelManager.getParaModelPath();
 
@@ -1044,11 +1048,7 @@ final sttServiceProvider = Provider<SttService>((ref) {
   final aiApi = ref.watch(aiApiProvider);
   final config = ref.watch(aiSpeechConfigProvider);
   final modelManager = ref.watch(tinyAsrModelManagerProvider);
-  final service = SttService(
-    aiApi,
-    config: config,
-    modelManager: modelManager,
-  );
+  final service = SttService(aiApi, config: config, modelManager: modelManager);
   ref.onDispose(() => service.dispose());
   return service;
 });

@@ -64,11 +64,11 @@ class TinyAsrWord {
   final bool join;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'text': text,
-        'start': start,
-        'end': end,
-        if (join) 'join': true,
-      };
+    'text': text,
+    'start': start,
+    'end': end,
+    if (join) 'join': true,
+  };
 
   @override
   bool operator ==(Object other) {
@@ -142,10 +142,7 @@ class TinyAsrTranscription {
 
 /// Result of TinyLID spoken language identification.
 class TinyLidResult {
-  const TinyLidResult({
-    required this.language,
-    required this.probability,
-  });
+  const TinyLidResult({required this.language, required this.probability});
 
   final String language;
   final double probability;

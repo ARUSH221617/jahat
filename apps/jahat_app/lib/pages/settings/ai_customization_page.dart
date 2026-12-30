@@ -52,8 +52,7 @@ class _DownloadProgress {
   final int total;
   final CancelToken cancelToken;
 
-  double? get fraction =>
-      total > 0 ? (received / total).clamp(0.0, 1.0) : null;
+  double? get fraction => total > 0 ? (received / total).clamp(0.0, 1.0) : null;
 }
 
 class _AiCustomizationPageState extends ConsumerState<AiCustomizationPage> {
@@ -375,8 +374,7 @@ class _AiCustomizationPageState extends ConsumerState<AiCustomizationPage> {
       if (!mounted) return;
       setState(() {
         _activeDownloads.remove(key);
-        _downloadErrors[key] =
-            'بررسی صحت فایل ناموفق بود (عدم تطابق امضای SHA-256). لطفاً دوباره تلاش کنید.';
+        _downloadErrors[key] = 'بررسی صحت فایل ناموفق بود (عدم تطابق امضای SHA-256). لطفاً دوباره تلاش کنید.';
       });
     } on DioException catch (e) {
       if (!mounted) return;
@@ -1207,10 +1205,7 @@ class _AiCustomizationPageState extends ConsumerState<AiCustomizationPage> {
                   icon: const Icon(Icons.download_rounded, size: 18),
                   label: const Text(
                     'دانلود',
-                    style: TextStyle(
-                      fontFamily: 'IRANYekan',
-                      fontSize: 12.5,
-                    ),
+                    style: TextStyle(fontFamily: 'IRANYekan', fontSize: 12.5),
                   ),
                 ),
               if (download == null && installed) ...[
@@ -1219,10 +1214,7 @@ class _AiCustomizationPageState extends ConsumerState<AiCustomizationPage> {
                     onPressed: () => _manager.setActiveLanguage(pack.code),
                     child: const Text(
                       'فعال‌سازی',
-                      style: TextStyle(
-                        fontFamily: 'IRANYekan',
-                        fontSize: 12,
-                      ),
+                      style: TextStyle(fontFamily: 'IRANYekan', fontSize: 12),
                     ),
                   ),
                 IconButton(

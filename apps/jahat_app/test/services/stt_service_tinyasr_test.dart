@@ -160,9 +160,7 @@ Future<void> _seedInstalledPersianModel(Directory cacheDir) async {
   final faFile = File(p.join(modelsDir.path, 'fa.bin'));
   await faFile.writeAsBytes(<int>[1, 2, 3, 4], flush: true);
 
-  final vadFile = File(
-    p.join(rootDir.path, TinyAsrModelManager.vadFileName),
-  );
+  final vadFile = File(p.join(rootDir.path, TinyAsrModelManager.vadFileName));
   await vadFile.writeAsBytes(<int>[5, 6, 7, 8], flush: true);
 
   SharedPreferences.setMockInitialValues(<String, Object>{
@@ -271,188 +269,173 @@ void main() {
   }
 
   group('SttService TinyASR integration (P5-2)', () {
-    test(
-      'transcribeFile throws TinyAsrModelRequiredException and makes zero cloud calls when no model is installed',
-      () async {
-        final wavFile = File(p.join(tempDir.path, 'sample.wav'));
-        await wavFile.writeAsBytes(
-          _buildPcm16Wav(Int16List.fromList(<int>[0, 100, -100, 0])),
-        );
+    test('transcribeFile throws TinyAsrModelRequiredException and makes zero cloud calls when no model is installed', () async {
+      final wavFile = File(p.join(tempDir.path, 'sample.wav'));
+      await wavFile.writeAsBytes(
+        _buildPcm16Wav(Int16List.fromList(<int>[0, 100, -100, 0])),
+      );
 
-        final backend = _FakeTinyAsrNativeBackend();
-        final env = createService(backend: backend);
-        addTearDown(() async {
-          await env.stt.dispose();
-          env.manager.dispose();
-        });
+      final backend = _FakeTinyAsrNativeBackend();
+      final env = createService(backend: backend);
+      addTearDown(() async {
+        await env.stt.dispose();
+        env.manager.dispose();
+      });
 
-        await expectLater(
-          env.stt.transcribeFile(
-            wavFile.path,
-            options: const SttOptions(language: 'fa'),
-          ),
-          throwsA(
-            isA<TinyAsrModelRequiredException>().having(
-              (e) => e.suggestedLanguage,
-              'suggestedLanguage',
-              'fa',
-            ),
-          ),
-        );
-
-        expect(env.sttCloudAdapter.requestCount, equals(0));
-        expect(env.aiApiAdapter.requestCount, equals(0));
-        expect(backend.transcribeFileCalls, equals(0));
-      },
-    );
-
-    test(
-      'startListening throws TinyAsrModelRequiredException and makes zero cloud calls when no model is installed',
-      () async {
-        final backend = _FakeTinyAsrNativeBackend();
-        final env = createService(backend: backend);
-        addTearDown(() async {
-          await env.stt.dispose();
-          env.manager.dispose();
-        });
-
-        await expectLater(
-          env.stt.startListening(options: const SttOptions(language: 'en')),
-          throwsA(
-            isA<TinyAsrModelRequiredException>().having(
-              (e) => e.suggestedLanguage,
-              'suggestedLanguage',
-              'en',
-            ),
-          ),
-        );
-
-        expect(env.sttCloudAdapter.requestCount, equals(0));
-        expect(env.aiApiAdapter.requestCount, equals(0));
-        expect(backend.loadModelCalls, equals(0));
-      },
-    );
-
-    test(
-      'valid local PCM16 WAV transcribes locally via TinyAsrEngine with beam=4 and zero cloud calls',
-      () async {
-        await _seedInstalledPersianModel(tempDir);
-
-        final wavFile = File(p.join(tempDir.path, 'speech.wav'));
-        await wavFile.writeAsBytes(
-          _buildPcm16Wav(Int16List.fromList(List<int>.filled(320, 500))),
-        );
-
-        final backend = _FakeTinyAsrNativeBackend();
-        final env = createService(backend: backend);
-        addTearDown(() async {
-          await env.stt.dispose();
-          env.manager.dispose();
-        });
-
-        final result = await env.stt.transcribeFile(
+      await expectLater(
+        env.stt.transcribeFile(
           wavFile.path,
           options: const SttOptions(language: 'fa'),
-        );
+        ),
+        throwsA(
+          isA<TinyAsrModelRequiredException>().having(
+            (e) => e.suggestedLanguage,
+            'suggestedLanguage',
+            'fa',
+          ),
+        ),
+      );
 
-        expect(result.text, equals('سلام جهت'));
-        expect(result.language, equals('fa'));
-        expect(backend.loadModelCalls, equals(1));
-        expect(backend.transcribeFileCalls, equals(1));
-        expect(backend.lastBeam, equals(4));
-        expect(backend.lastLanguage, equals('fa'));
-        expect(env.sttCloudAdapter.requestCount, equals(0));
-        expect(env.aiApiAdapter.requestCount, equals(0));
-      },
-    );
+      expect(env.sttCloudAdapter.requestCount, equals(0));
+      expect(env.aiApiAdapter.requestCount, equals(0));
+      expect(backend.transcribeFileCalls, equals(0));
+    });
 
-    test(
-      'local TinyASR runtime failure falls back to cloud API STT and returns fallback transcript',
-      () async {
-        await _seedInstalledPersianModel(tempDir);
+    test('startListening throws TinyAsrModelRequiredException and makes zero cloud calls when no model is installed', () async {
+      final backend = _FakeTinyAsrNativeBackend();
+      final env = createService(backend: backend);
+      addTearDown(() async {
+        await env.stt.dispose();
+        env.manager.dispose();
+      });
 
-        final wavFile = File(p.join(tempDir.path, 'fail_local.wav'));
-        await wavFile.writeAsBytes(
-          _buildPcm16Wav(Int16List.fromList(List<int>.filled(160, 250))),
-        );
+      await expectLater(
+        env.stt.startListening(options: const SttOptions(language: 'en')),
+        throwsA(
+          isA<TinyAsrModelRequiredException>().having(
+            (e) => e.suggestedLanguage,
+            'suggestedLanguage',
+            'en',
+          ),
+        ),
+      );
 
-        final backend = _FakeTinyAsrNativeBackend(
-          transcribeHandler: (_, _, _) =>
-              throw const TinyAsrException('Simulated native runtime crash'),
-        );
+      expect(env.sttCloudAdapter.requestCount, equals(0));
+      expect(env.aiApiAdapter.requestCount, equals(0));
+      expect(backend.loadModelCalls, equals(0));
+    });
 
-        final env = createService(
-          backend: backend,
-          sttCloudHandler: (options) async {
-            throw DioException.connectionError(
-              requestOptions: options,
-              reason: 'Primary cloud URL unavailable',
-            );
+    test('valid local PCM16 WAV transcribes locally via TinyAsrEngine with beam=4 and zero cloud calls', () async {
+      await _seedInstalledPersianModel(tempDir);
+
+      final wavFile = File(p.join(tempDir.path, 'speech.wav'));
+      await wavFile.writeAsBytes(
+        _buildPcm16Wav(Int16List.fromList(List<int>.filled(320, 500))),
+      );
+
+      final backend = _FakeTinyAsrNativeBackend();
+      final env = createService(backend: backend);
+      addTearDown(() async {
+        await env.stt.dispose();
+        env.manager.dispose();
+      });
+
+      final result = await env.stt.transcribeFile(
+        wavFile.path,
+        options: const SttOptions(language: 'fa'),
+      );
+
+      expect(result.text, equals('سلام جهت'));
+      expect(result.language, equals('fa'));
+      expect(backend.loadModelCalls, equals(1));
+      expect(backend.transcribeFileCalls, equals(1));
+      expect(backend.lastBeam, equals(4));
+      expect(backend.lastLanguage, equals('fa'));
+      expect(env.sttCloudAdapter.requestCount, equals(0));
+      expect(env.aiApiAdapter.requestCount, equals(0));
+    });
+
+    test('local TinyASR runtime failure falls back to cloud API STT and returns fallback transcript', () async {
+      await _seedInstalledPersianModel(tempDir);
+
+      final wavFile = File(p.join(tempDir.path, 'fail_local.wav'));
+      await wavFile.writeAsBytes(
+        _buildPcm16Wav(Int16List.fromList(List<int>.filled(160, 250))),
+      );
+
+      final backend = _FakeTinyAsrNativeBackend(
+        transcribeHandler: (_, _, _) =>
+            throw const TinyAsrException('Simulated native runtime crash'),
+      );
+
+      final env = createService(
+        backend: backend,
+        sttCloudHandler: (options) async {
+          throw DioException.connectionError(
+            requestOptions: options,
+            reason: 'Primary cloud URL unavailable',
+          );
+        },
+        aiApiHandler: (options) async => ResponseBody.fromString(
+          jsonEncode(<String, dynamic>{
+            'text': 'متن بازیابی‌شده از سرور',
+            'language': 'fa',
+          }),
+          200,
+          headers: <String, List<String>>{
+            Headers.contentTypeHeader: <String>['application/json'],
           },
-          aiApiHandler: (options) async => ResponseBody.fromString(
-            jsonEncode(<String, dynamic>{
-              'text': 'متن بازیابی‌شده از سرور',
-              'language': 'fa',
-            }),
-            200,
-            headers: <String, List<String>>{
-              Headers.contentTypeHeader: <String>['application/json'],
-            },
-          ),
-        );
-        addTearDown(() async {
-          await env.stt.dispose();
-          env.manager.dispose();
-        });
+        ),
+      );
+      addTearDown(() async {
+        await env.stt.dispose();
+        env.manager.dispose();
+      });
 
-        final result = await env.stt.transcribeFile(
-          wavFile.path,
-          options: const SttOptions(language: 'fa'),
-        );
+      final result = await env.stt.transcribeFile(
+        wavFile.path,
+        options: const SttOptions(language: 'fa'),
+      );
 
-        expect(backend.transcribeFileCalls, equals(1));
-        expect(env.sttCloudAdapter.requestCount, equals(1));
-        expect(env.aiApiAdapter.requestCount, equals(1));
-        expect(result.text, equals('متن بازیابی‌شده از سرور'));
-      },
-    );
+      expect(backend.transcribeFileCalls, equals(1));
+      expect(env.sttCloudAdapter.requestCount, equals(1));
+      expect(env.aiApiAdapter.requestCount, equals(1));
+      expect(result.text, equals('متن بازیابی‌شده از سرور'));
+    });
 
-    test(
-      'unsupported file format (.m4a without pcmFileDecoder) falls back to cloud API STT when model is installed',
-      () async {
-        await _seedInstalledPersianModel(tempDir);
+    test('unsupported file format (.m4a without pcmFileDecoder) falls back to cloud API STT when model is installed', () async {
+      await _seedInstalledPersianModel(tempDir);
 
-        final m4aFile = File(p.join(tempDir.path, 'voice_note.m4a'));
-        await m4aFile.writeAsBytes(<int>[0, 0, 0, 28, 102, 116, 121, 112]);
+      final m4aFile = File(p.join(tempDir.path, 'voice_note.m4a'));
+      await m4aFile.writeAsBytes(<int>[0, 0, 0, 28, 102, 116, 121, 112]);
 
-        final backend = _FakeTinyAsrNativeBackend();
-        final env = createService(
-          backend: backend,
-          sttCloudHandler: (options) async => ResponseBody.fromString(
-            jsonEncode(<String, dynamic>{
-              'text': 'cloud m4a transcript',
-              'language': 'fa',
-            }),
-            200,
-            headers: <String, List<String>>{
-              Headers.contentTypeHeader: <String>['application/json'],
-            },
-          ),
-        );
-        addTearDown(() async {
-          await env.stt.dispose();
-          env.manager.dispose();
-        });
+      final backend = _FakeTinyAsrNativeBackend();
+      final env = createService(
+        backend: backend,
+        sttCloudHandler: (options) async => ResponseBody.fromString(
+          jsonEncode(<String, dynamic>{
+            'text': 'cloud m4a transcript',
+            'language': 'fa',
+          }),
+          200,
+          headers: <String, List<String>>{
+            Headers.contentTypeHeader: <String>['application/json'],
+          },
+        ),
+      );
+      addTearDown(() async {
+        await env.stt.dispose();
+        env.manager.dispose();
+      });
 
-        final result = await env.stt.transcribeFile(
-          m4aFile.path,
-          options: const SttOptions(language: 'fa'),
-        );
+      final result = await env.stt.transcribeFile(
+        m4aFile.path,
+        options: const SttOptions(language: 'fa'),
+      );
 
-        expect(backend.transcribeFileCalls, equals(0));
-        expect(env.sttCloudAdapter.requestCount, equals(1));
-        expect(result.text, equals('cloud m4a transcript'));
-      },
-    );
+      expect(backend.transcribeFileCalls, equals(0));
+      expect(env.sttCloudAdapter.requestCount, equals(1));
+      expect(result.text, equals('cloud m4a transcript'));
+    });
   });
 }
