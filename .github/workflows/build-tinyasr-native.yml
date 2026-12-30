@@ -80,6 +80,7 @@ jobs:
         working-directory: third_party/tinyasr_cdylib
         env:
           ANDROID_NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
+          CARGO_TARGET_ARMV7_LINUX_ANDROIDEABI_RUSTFLAGS: -C target-feature=+neon
         run: |
           mkdir -p ../../out/android/jniLibs
           cargo ndk \
