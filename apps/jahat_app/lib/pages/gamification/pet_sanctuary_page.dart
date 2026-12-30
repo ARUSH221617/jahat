@@ -102,7 +102,14 @@ class _PetSanctuaryPageState extends ConsumerState<PetSanctuaryPage>
 
   String _deriveSpeech(PetAgentState agent) {
     if (agent.isRecording) {
-      return 'هدهد با دقت به صدای شما گوش می‌دهد...';
+      return agent.partialTranscript.isNotEmpty
+          ? agent.partialTranscript
+          : 'هدهد با دقت به صدای شما گوش می‌دهد...';
+    }
+    if (agent.isFinalizingTranscript) {
+      return agent.partialTranscript.isNotEmpty
+          ? agent.partialTranscript
+          : 'در حال تبدیل گفتار به متن...';
     }
     if (agent.isStreaming) {
       final streamingText = agent.lastAssistantMessage?.text.trim() ?? '';

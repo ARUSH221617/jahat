@@ -331,20 +331,15 @@ class RoadmapPetAgentState extends ConsumerState<RoadmapPetAgent> {
               ),
             ],
           ),
-          child: VoiceRecorderWidget(
-            onRecordingComplete: (path) =>
-                notifier.stopRecordingAndSend(overrideAudioPath: path),
-            onRecordingFinished: (path, sec, waves) =>
-                notifier.stopRecordingAndSend(
-                  overrideAudioPath: path,
-                  durationSeconds: sec,
-                  waveforms: waves,
-                ),
+          child: VoiceRecorderWidget.controlled(
+            onStop: notifier.stopRecordingAndSend,
+            liveDuration: agentState.recordingDuration,
+            liveAmplitudes: agentState.amplitudes,
+            liveTranscript: agentState.partialTranscript,
             onCancel: () {
               notifier.cancelVoiceRecording();
               widget.onDismiss?.call();
             },
-            onFallbackToText: notifier.fallbackToTextConversation,
             onAdd: _handleAttachFile,
             attachedFileName: agentState.attachedFileName,
             onRemoveAttachment: notifier.removeAttachment,
@@ -686,17 +681,12 @@ class RoadmapPetAgentState extends ConsumerState<RoadmapPetAgent> {
 
                 // Bottom Turn Controller: Recording bar or Conversation controls
                 if (agentState.voiceBarState == VoiceBarState.recording)
-                  VoiceRecorderWidget(
-                    onRecordingComplete: (path) =>
-                        notifier.stopRecordingAndSend(overrideAudioPath: path),
-                    onRecordingFinished: (path, sec, waves) =>
-                        notifier.stopRecordingAndSend(
-                          overrideAudioPath: path,
-                          durationSeconds: sec,
-                          waveforms: waves,
-                        ),
+                  VoiceRecorderWidget.controlled(
+                    onStop: notifier.stopRecordingAndSend,
+                    liveDuration: agentState.recordingDuration,
+                    liveAmplitudes: agentState.amplitudes,
+                    liveTranscript: agentState.partialTranscript,
                     onCancel: notifier.cancelVoiceRecording,
-                    onFallbackToText: notifier.fallbackToTextConversation,
                     onAdd: _handleAttachFile,
                     attachedFileName: agentState.attachedFileName,
                     onRemoveAttachment: notifier.removeAttachment,

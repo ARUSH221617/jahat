@@ -129,6 +129,10 @@ class VoiceChatState {
 class VoiceChatNotifier extends AppNotifier<VoiceChatState> {
   Timer? _audioLevelTimer;
   VoidCallback? _ttsListener;
+  StreamSubscription<double>? _micLevelSubscription;
+  SttService? _stt;
+  Future<void>? _startup;
+  int _generation = 0;
 
   /// Creates a [VoiceChatNotifier].
   VoiceChatNotifier();
@@ -137,7 +141,9 @@ class VoiceChatNotifier extends AppNotifier<VoiceChatState> {
   VoiceChatState build() {
     try {
       ref.onDispose(() {
+        _generation++;
         _cleanup();
+        unawaited(_stt?.cancelListening(owner: this));
       });
     } catch (_) {}
     Future.microtask(_initConnection);
@@ -147,6 +153,8 @@ class VoiceChatNotifier extends AppNotifier<VoiceChatState> {
   void _cleanup() {
     _audioLevelTimer?.cancel();
     _audioLevelTimer = null;
+    unawaited(_micLevelSubscription?.cancel());
+    _micLevelSubscription = null;
     _detachTtsListener();
   }
 
@@ -161,7 +169,9 @@ class VoiceChatNotifier extends AppNotifier<VoiceChatState> {
 
   void _initConnection() async {
     await Future.delayed(const Duration(milliseconds: 500));
-    state = state.copyWith(status: VoiceChatStatus.idle, audioLevel: 0.0);
+    if (mounted && state.status == VoiceChatStatus.connecting) {
+      state = state.copyWith(status: VoiceChatStatus.idle, audioLevel: 0.0);
+    }
   }
 
   /// Clears any pending TinyASR model download prompt language code.
@@ -176,40 +186,48 @@ class VoiceChatNotifier extends AppNotifier<VoiceChatState> {
       return;
     }
 
+    final generation = ++_generation;
+    final stt = ref.read(sttServiceProvider);
+    _stt = stt;
+    state = state.copyWith(
+      status: VoiceChatStatus.listening,
+      errorMessage: null,
+      clearPartialText: true,
+      clearPendingModelDownload: true,
+      recognizedText: '',
+      audioLevel: 0.0,
+    );
+
     try {
-      // Pause wake word detection during active voice chat session
-      try {
-        ref
-            .read(wakeWordProvider.notifier)
-            .pauseListening(reason: 'voice_chat');
-      } catch (_) {}
-
-      // Stop any pending speech output
-      try {
-        await ref.read(ttsServiceProvider).stop();
-      } catch (_) {}
-
-      state = state.copyWith(
-        status: VoiceChatStatus.listening,
-        errorMessage: null,
-        clearPartialText: true,
-        clearPendingModelDownload: true,
-        audioLevel: 0.1,
-      );
-
-      _startAudioLevelPulsing();
-
-      final stt = ref.read(sttServiceProvider);
-      await stt.startListening(
-        options: const SttOptions(language: 'fa'),
-        onPartialResult: (partial) {
-          final trimmed = partial.trim();
-          if (trimmed.isNotEmpty && state.status == VoiceChatStatus.listening) {
-            state = state.copyWith(partialText: trimmed);
-          }
-        },
-      );
+      final startup = _startMicrophone(stt, generation);
+      _startup = startup;
+      await startup;
+      if (_generation != generation ||
+          state.status != VoiceChatStatus.listening) {
+        return;
+      }
+      _micLevelSubscription = stt
+          .watchAmplitude(const Duration(milliseconds: 80))
+          .map((amp) => ((amp.current + 60) / 60).clamp(0.0, 1.0))
+          .listen(
+            (level) {
+              if (_generation == generation &&
+                  state.status == VoiceChatStatus.listening) {
+                state = state.copyWith(audioLevel: level);
+              }
+            },
+            onError: (Object error) {
+              debugPrint(
+                '[VoiceChatNotifier] Microphone level unavailable: $error',
+              );
+            },
+          );
     } on TinyAsrModelRequiredException catch (e) {
+      if (_generation != generation ||
+          state.status != VoiceChatStatus.listening) {
+        return;
+      }
+      _resumeWakeWord();
       debugPrint(
         '[VoiceChatNotifier] TinyASR model required: ${e.suggestedLanguage}',
       );
@@ -221,6 +239,11 @@ class VoiceChatNotifier extends AppNotifier<VoiceChatState> {
         audioLevel: 0.0,
       );
     } catch (e) {
+      if (_generation != generation ||
+          state.status != VoiceChatStatus.listening) {
+        return;
+      }
+      _resumeWakeWord();
       debugPrint('[VoiceChatNotifier] startListening error: $e');
       _stopAudioLevelPulsing();
       state = state.copyWith(
@@ -232,28 +255,63 @@ class VoiceChatNotifier extends AppNotifier<VoiceChatState> {
     }
   }
 
+  Future<void> _startMicrophone(SttService stt, int generation) async {
+    try {
+      await ref
+          .read(wakeWordProvider.notifier)
+          .pauseListening(reason: 'voice_chat');
+    } catch (_) {}
+    if (_generation != generation) return;
+    try {
+      await ref.read(ttsServiceProvider).stop();
+    } catch (_) {}
+    if (_generation != generation) return;
+    await stt.startListening(
+      owner: this,
+      onPartialResult: (partial) {
+        if (_generation == generation &&
+            state.status == VoiceChatStatus.listening) {
+          state = state.copyWith(partialText: partial.trim());
+        }
+      },
+    );
+  }
+
+  void _resumeWakeWord() {
+    if (_stt?.hasActiveLiveSession ?? false) return;
+    try {
+      ref.read(wakeWordProvider.notifier).resumeListening();
+    } catch (_) {}
+  }
+
   /// Stops listening, transcribes audio, queries AI, and reads response via TTS.
   Future<void> stopListeningAndProcess() async {
     if (state.status != VoiceChatStatus.listening) return;
 
+    final generation = _generation;
+    unawaited(_micLevelSubscription?.cancel());
+    _micLevelSubscription = null;
     _stopAudioLevelPulsing();
-    state = state.copyWith(
-      status: VoiceChatStatus.thinking,
-      clearPartialText: true,
-      audioLevel: 0.0,
-    );
+    state = state.copyWith(status: VoiceChatStatus.thinking, audioLevel: 0.0);
 
     try {
-      final stt = ref.read(sttServiceProvider);
-      final sttResult = await stt.stopListening();
-      final userText = sttResult.text.trim();
+      await _startup;
+      if (_generation != generation) return;
+      final sttResult = await _stt?.stopListening(owner: this);
+      if (_generation != generation) return;
+      final userText = sttResult?.text.trim() ?? '';
 
       if (userText.isEmpty) {
-        state = state.copyWith(status: VoiceChatStatus.idle, audioLevel: 0.0);
+        state = state.copyWith(
+          status: VoiceChatStatus.idle,
+          clearPartialText: true,
+          audioLevel: 0.0,
+        );
+        _resumeWakeWord();
         return;
       }
 
-      state = state.copyWith(recognizedText: userText);
+      state = state.copyWith(recognizedText: userText, clearPartialText: true);
 
       // Query AI Tutor service
       final aiApi = ref.read(aiApiProvider);
@@ -271,6 +329,7 @@ class VoiceChatNotifier extends AppNotifier<VoiceChatState> {
         onError: (err) => debugPrint('[VoiceChatNotifier] stream error: $err'),
       );
 
+      if (_generation != generation) return;
       final reply = responseBuffer.toString().trim();
       final effectiveReply = reply.isNotEmpty
           ? reply
@@ -291,6 +350,7 @@ class VoiceChatNotifier extends AppNotifier<VoiceChatState> {
           _detachTtsListener();
           _stopAudioLevelPulsing();
           state = state.copyWith(status: VoiceChatStatus.idle, audioLevel: 0.0);
+          _resumeWakeWord();
         }
       }
 
@@ -298,6 +358,8 @@ class VoiceChatNotifier extends AppNotifier<VoiceChatState> {
       tts.state.addListener(onTtsStateChanged);
       await tts.speak(effectiveReply);
     } on TinyAsrModelRequiredException catch (e) {
+      if (_generation != generation) return;
+      _resumeWakeWord();
       debugPrint(
         '[VoiceChatNotifier] TinyASR model required: ${e.suggestedLanguage}',
       );
@@ -310,6 +372,8 @@ class VoiceChatNotifier extends AppNotifier<VoiceChatState> {
         audioLevel: 0.0,
       );
     } catch (e) {
+      if (_generation != generation) return;
+      _resumeWakeWord();
       debugPrint('[VoiceChatNotifier] process error: $e');
       _detachTtsListener();
       _stopAudioLevelPulsing();
@@ -340,17 +404,10 @@ class VoiceChatNotifier extends AppNotifier<VoiceChatState> {
 
   /// Ends the current session and releases audio/mic pipelines.
   Future<void> endSession() async {
+    final generation = ++_generation;
     _cleanup();
-    try {
-      await ref.read(sttServiceProvider).cancelListening();
-    } catch (_) {}
-    try {
-      await ref.read(ttsServiceProvider).stop();
-    } catch (_) {}
-    try {
-      ref.read(wakeWordProvider.notifier).resumeListening();
-    } catch (_) {}
-
+    final tts = ref.read(ttsServiceProvider);
+    final cancel = _stt?.cancelListening(owner: this);
     state = state.copyWith(
       status: VoiceChatStatus.idle,
       audioLevel: 0.0,
@@ -358,6 +415,11 @@ class VoiceChatNotifier extends AppNotifier<VoiceChatState> {
       clearPartialText: true,
       clearPendingModelDownload: true,
     );
+    try {
+      await tts.stop();
+    } catch (_) {}
+    await cancel;
+    if (_generation == generation) _resumeWakeWord();
   }
 }
 
@@ -390,17 +452,23 @@ class VoiceChatPage extends ConsumerWidget {
     );
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final notifier = ref.read(voiceChatProvider.notifier);
 
-    return Directionality(
-      textDirection: TextDirection.rtl,
-      child: Scaffold(
-        backgroundColor: _UITheme.getBackground(isDark),
-        body: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: const [SizedBox(), _AICore(), _ControlPanel()],
+    return PopScope(
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) unawaited(notifier.endSession());
+      },
+      child: Directionality(
+        textDirection: TextDirection.rtl,
+        child: Scaffold(
+          backgroundColor: _UITheme.getBackground(isDark),
+          body: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: const [SizedBox(), _AICore(), _ControlPanel()],
+              ),
             ),
           ),
         ),
@@ -418,8 +486,8 @@ class _AICore extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final status = ref.watch(voiceChatProvider.select((s) => s.status));
     final audioLevel = ref.watch(voiceChatProvider.select((s) => s.audioLevel));
-    final partialText = ref.watch(
-      voiceChatProvider.select((s) => s.partialText),
+    final transcript = ref.watch(
+      voiceChatProvider.select((s) => s.partialText ?? s.recognizedText ?? ''),
     );
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final size = MediaQuery.of(context).size;
@@ -434,9 +502,10 @@ class _AICore extends ConsumerWidget {
         ),
         const SizedBox(height: 32),
         _StatusIndicator(status: status),
-        if (status == VoiceChatStatus.listening &&
-            partialText != null &&
-            partialText.isNotEmpty) ...[
+        if ((status == VoiceChatStatus.listening ||
+                status == VoiceChatStatus.thinking ||
+                status == VoiceChatStatus.speaking) &&
+            transcript.isNotEmpty) ...[
           const SizedBox(height: 16),
           ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 320),
@@ -450,7 +519,7 @@ class _AICore extends ConsumerWidget {
                 border: Border.all(color: _UITheme.getOrbBorder(isDark)),
               ),
               child: Text(
-                partialText,
+                transcript,
                 textAlign: TextAlign.center,
                 maxLines: 3,
                 overflow: TextOverflow.ellipsis,
@@ -686,6 +755,7 @@ class _ControlPanel extends ConsumerWidget {
                 if (context.canPop()) {
                   context.pop();
                 } else {
+                  unawaited(notifier.endSession());
                   context.goNamed('dashboard');
                 }
               },
@@ -695,10 +765,10 @@ class _ControlPanel extends ConsumerWidget {
               iconColor: _UITheme.getAccentRed(isDark),
               onTap: () {
                 HapticFeedback.heavyImpact();
-                notifier.endSession();
                 if (context.canPop()) {
                   context.pop();
                 } else {
+                  unawaited(notifier.endSession());
                   context.go('/roadmap');
                 }
               },
@@ -711,7 +781,8 @@ class _ControlPanel extends ConsumerWidget {
                 HapticFeedback.lightImpact();
                 if (status == VoiceChatStatus.listening) {
                   notifier.stopListeningAndProcess();
-                } else if (status == VoiceChatStatus.idle) {
+                } else if (status == VoiceChatStatus.idle ||
+                    status == VoiceChatStatus.error) {
                   notifier.startListening();
                 }
               },

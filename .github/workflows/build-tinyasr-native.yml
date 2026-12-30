@@ -11,7 +11,6 @@ env:
   TINYASR_REPO: https://github.com/dkaraush/tinyasr
   TINYASR_COMMIT: c2e03f26442ab2e4b9e14c3919a85eede2f86d84
   TINYASR_ABI_VERSION: '10'
-  ANDROID_NDK_VERSION: '27.2.12479018'
 
 jobs:
   build-android:
@@ -27,6 +26,13 @@ jobs:
           repository: dkaraush/tinyasr
           ref: ${{ env.TINYASR_COMMIT }}
           path: third_party/tinyasr
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /Cargo.toml
+            /LICENSE
+            /README.md
+            /include/
+            /src/
 
       - name: Install Rust toolchain (edition 2024 requires >= 1.85)
         uses: dtolnay/rust-toolchain@stable
@@ -40,57 +46,24 @@ jobs:
         uses: nttld/setup-ndk@v1
         id: setup-ndk
         with:
-          ndk-version: r27c
+          ndk-version: r28c
 
       - name: Install cargo-ndk
         run: cargo install cargo-ndk --locked
 
-      # Upstream Cargo.toml only declares crate-type = ["rlib", "staticlib"].
-      # Mirror upstream web/wasm/Cargo.toml with a thin cdylib wrapper crate
-      # enabling the `c-api` feature so libtinyasr.so exports all tinyasr_* and
-      # tinylid_* symbols.
-      - name: Create thin cdylib wrapper crate
-        run: |
-          mkdir -p third_party/tinyasr_cdylib/src
-          cat > third_party/tinyasr_cdylib/Cargo.toml <<'EOF'
-          [package]
-          name = "tinyasr_cdylib"
-          version = "0.1.0"
-          edition = "2024"
-          license = "Apache-2.0"
-
-          [lib]
-          name = "tinyasr"
-          crate-type = ["cdylib"]
-
-          [dependencies]
-          tinyasr = { path = "../tinyasr", features = ["c-api"] }
-
-          [profile.release]
-          opt-level = 3
-          lto = "thin"
-          codegen-units = 1
-          panic = "abort"
-          EOF
-          cat > third_party/tinyasr_cdylib/src/lib.rs <<'EOF'
-          pub use tinyasr::*;
-          EOF
-
       - name: Build Android libtinyasr.so for all ABIs
-        working-directory: third_party/tinyasr_cdylib
+        working-directory: third_party/tinyasr
         env:
           ANDROID_NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
           CARGO_TARGET_ARMV7_LINUX_ANDROIDEABI_RUSTFLAGS: -C target-feature=+neon
-        run: |
-          mkdir -p ../../out/android/jniLibs
-          cargo ndk \
-            -t arm64-v8a \
-            -t armeabi-v7a \
-            -t x86_64 \
-            -o ../../out/android/jniLibs \
-            build \
-            --release
-          ls -laR ../../out/android/jniLibs
+        run: >-
+          cargo ndk
+          -t arm64-v8a
+          -t armeabi-v7a
+          -t x86_64
+          --platform 24
+          -o ../../out/android/jniLibs
+          rustc --release --features c-api --crate-type cdylib
 
       - name: Upload Android artifact
         uses: actions/upload-artifact@v4

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -7,20 +8,26 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jahat/services/ai/tinyasr_model_manager.dart';
 import 'package:jahat/services/api.dart';
 import 'package:path/path.dart' as p;
+import 'package:record/record.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tinyasr_flutter/tinyasr_flutter.dart';
 
 class _FakeTinyAsrNativeBackend implements TinyAsrNativeBackend {
-  _FakeTinyAsrNativeBackend({this.transcribeHandler});
+  _FakeTinyAsrNativeBackend({this.transcribeHandler, this.onLoad});
 
   final List<String> Function(Float32List pcm, String language, int beam)?
   transcribeHandler;
+
+  final void Function(String)? onLoad;
 
   int loadModelCalls = 0;
   int transcribeFileCalls = 0;
   int? lastBeam;
   String? lastLanguage;
   bool disposed = false;
+  String? partialJson;
+  String? finalJson;
+  int finishCalls = 0;
 
   @override
   int get version => 10;
@@ -39,6 +46,7 @@ class _FakeTinyAsrNativeBackend implements TinyAsrNativeBackend {
     int threads = 0,
   }) {
     loadModelCalls++;
+    onLoad?.call(asrPath);
   }
 
   @override
@@ -49,13 +57,19 @@ class _FakeTinyAsrNativeBackend implements TinyAsrNativeBackend {
     required String language,
     int beam = 4,
     bool lowCpu = false,
-  }) {}
+  }) {
+    lastLanguage = language;
+    lastBeam = beam;
+  }
 
   @override
-  String? pushSessionAudio(Float32List pcm) => null;
+  String? pushSessionAudio(Float32List pcm) => partialJson;
 
   @override
-  String? finishSession() => null;
+  String? finishSession() {
+    finishCalls++;
+    return finalJson;
+  }
 
   @override
   void closeSession() {}
@@ -87,6 +101,61 @@ class _FakeTinyAsrNativeBackend implements TinyAsrNativeBackend {
   }
 }
 
+class _StreamingRecorder implements AudioRecorder {
+  final audio = StreamController<Uint8List>.broadcast();
+  RecordConfig? config;
+  int stopCalls = 0;
+
+  @override
+  Future<bool> hasPermission({bool request = true}) async => true;
+
+  @override
+  Future<Stream<Uint8List>> startStream(RecordConfig config) async {
+    this.config = config;
+    return audio.stream;
+  }
+
+  @override
+  Future<String?> stop() async {
+    stopCalls++;
+    return null;
+  }
+
+  @override
+  Future<void> dispose() => audio.close();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FixedLidBackend implements TinyLidNativeBackend {
+  _FixedLidBackend(this.probability);
+
+  final double probability;
+  List<String>? candidates;
+
+  @override
+  List<String> get supportedLanguages => const ['fa', 'en'];
+
+  @override
+  void loadModel({required String modelPath, String? vadPath}) {}
+
+  @override
+  void unloadModel() {}
+
+  @override
+  TinyLidResult detectLanguage(
+    Float32List pcm, {
+    required List<String> candidates,
+  }) {
+    this.candidates = candidates;
+    return TinyLidResult(language: 'en', probability: probability);
+  }
+
+  @override
+  void dispose() {}
+}
+
 class _CountingCloudAdapter implements HttpClientAdapter {
   _CountingCloudAdapter({required this.onRequest});
 
@@ -98,8 +167,9 @@ class _CountingCloudAdapter implements HttpClientAdapter {
     RequestOptions options,
     Stream<Uint8List>? requestStream,
     Future<void>? cancelFuture,
-  ) {
+  ) async {
     requestCount++;
+    await requestStream?.drain<void>();
     return onRequest(options);
   }
 
@@ -179,6 +249,29 @@ Future<void> _seedInstalledPersianModel(Directory cacheDir) async {
   });
 }
 
+Future<void> _enableTinyLid(Directory cacheDir) async {
+  await _seedInstalledPersianModel(cacheDir);
+  final root = p.join(cacheDir.path, TinyAsrModelManager.rootDirName);
+  final models = p.join(root, TinyAsrModelManager.modelsDirName);
+  await File(p.join(models, 'en.bin')).writeAsBytes([1, 2, 3, 4]);
+  await File(p.join(root, TinyAsrModelManager.lidFileName)).writeAsBytes([1]);
+  final prefs = await SharedPreferences.getInstance();
+  final packs = jsonDecode(
+    prefs.getString(TinyAsrModelManager.prefsDownloadedPacksKey)!,
+  ) as Map<String, dynamic>;
+  packs['en'] = {
+    ...(packs['fa'] as Map<String, dynamic>),
+    'packId': 'en',
+    'fileName': 'en.bin',
+    'languages': ['en'],
+  };
+  await prefs.setString(
+    TinyAsrModelManager.prefsDownloadedPacksKey,
+    jsonEncode(packs),
+  );
+  await prefs.setBool(TinyAsrModelManager.prefsAutoDetectEnabledKey, true);
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -203,6 +296,8 @@ void main() {
   })
   createService({
     required TinyAsrNativeBackend backend,
+    AudioRecorder? recorder,
+    TinyLidNativeBackend? lidBackend,
     Future<ResponseBody> Function(RequestOptions options)? sttCloudHandler,
     Future<ResponseBody> Function(RequestOptions options)? aiApiHandler,
   }) {
@@ -256,8 +351,12 @@ void main() {
         sttApiUrl: 'https://cloud.example.test/v1/audio/transcriptions',
       ),
       dio: sttDio,
+      recorder: recorder,
       modelManager: manager,
       tinyAsrEngine: engine,
+      tinyLidDetector: lidBackend == null
+          ? null
+          : TinyLidDetector(backend: lidBackend),
     );
 
     return (
@@ -269,6 +368,118 @@ void main() {
   }
 
   group('SttService TinyASR integration (P5-2)', () {
+    test('live speech yields a partial and the owning caller receives the polished result', () async {
+      await _seedInstalledPersianModel(tempDir);
+      final backend = _FakeTinyAsrNativeBackend()
+        ..partialJson = '[{"type":"partial","open":[{"text":"سلام","start":0.0,"end":0.3}],"tail":[]}]'
+        ..finalJson =
+            '[{"type":"commit","words":[{"text":"سلام","start":0.0,"end":0.3},{"text":"جهت.","start":0.3,"end":0.7}]}]';
+      final recorder = _StreamingRecorder();
+      final env = createService(backend: backend, recorder: recorder);
+      addTearDown(() async {
+        await env.stt.dispose();
+        env.manager.dispose();
+      });
+      final owner = Object();
+      final other = Object();
+      final partial = Completer<String>();
+
+      await env.stt.startListening(
+        owner: owner,
+        onPartialResult: partial.complete,
+      );
+      await expectLater(env.stt.startListening(owner: other), throwsStateError);
+      await env.stt.cancelListening(owner: other);
+      expect((await env.stt.stopListening(owner: other)).text, isEmpty);
+      expect(recorder.stopCalls, 0);
+      expect(recorder.config?.encoder, AudioEncoder.pcm16bits);
+      expect(recorder.config?.sampleRate, 16000);
+      expect(recorder.config?.numChannels, 1);
+
+      recorder.audio.add(Uint8List(3200));
+      expect(await partial.future, 'سلام');
+      final result = await env.stt.stopListening(owner: owner);
+
+      expect(result.text, 'سلام جهت.');
+      expect(backend.lastBeam, 4);
+      expect(backend.finishCalls, 1);
+      expect(backend.transcribeFileCalls, 0);
+      expect(recorder.stopCalls, 1);
+      expect(env.stt.hasActiveLiveSession, isFalse);
+      expect(env.sttCloudAdapter.requestCount, 0);
+      expect(env.aiApiAdapter.requestCount, 0);
+    });
+
+    group('TinyLID live language switch', () {
+      for (final scenario in [
+        'confident',
+        'uncertain',
+        'empty decode',
+        'failed model load',
+      ]) {
+        test(scenario, () async {
+          await _enableTinyLid(tempDir);
+          final backend =
+              _FakeTinyAsrNativeBackend(
+                  onLoad: (path) {
+                    if (scenario == 'failed model load' &&
+                        p.basename(path) == 'en.bin') {
+                      throw const TinyAsrModelLoadException(
+                        'English model could not load',
+                      );
+                    }
+                  },
+                  transcribeHandler: (_, language, beam) {
+                    expect(language, 'en');
+                    expect(beam, 4);
+                    return scenario == 'empty decode'
+                        ? []
+                        : ['[{"text":"Hello.","start":0.0,"end":0.5}]'];
+                  },
+                )
+                ..partialJson = '[{"type":"partial","open":[{"text":"سلام","start":0.0,"end":0.3}]}]'
+                ..finalJson =
+                    '[{"type":"commit","words":[{"text":"سلام.","start":0.0,"end":0.5}]}]';
+          final recorder = _StreamingRecorder();
+          final lidBackend = _FixedLidBackend(
+            scenario == 'uncertain' ? 0.27 : 0.9,
+          );
+          final env = createService(
+            backend: backend,
+            recorder: recorder,
+            lidBackend: lidBackend,
+          );
+          addTearDown(() async {
+            await env.stt.dispose();
+            env.manager.dispose();
+          });
+
+          final partial = Completer<void>();
+          await env.stt.startListening(
+            onPartialResult: (_) => partial.complete(),
+          );
+          recorder.audio.add(Uint8List(3200));
+          await partial.future;
+          final result = await env.stt.stopListening();
+
+          expect(lidBackend.candidates, unorderedEquals(['fa', 'en']));
+          expect(result.text, scenario == 'confident' ? 'Hello.' : 'سلام.');
+          expect(result.language, scenario == 'confident' ? 'en' : 'fa');
+          expect(env.sttCloudAdapter.requestCount, 0);
+          expect(env.aiApiAdapter.requestCount, 0);
+
+          if (scenario == 'uncertain') expect(backend.transcribeFileCalls, 0);
+          if (scenario == 'failed model load') {
+            expect(backend.loadModelCalls, 2);
+            await env.stt.startListening();
+            expect(backend.loadModelCalls, 3);
+            expect(backend.lastLanguage, 'fa');
+            await env.stt.cancelListening();
+          }
+        });
+      }
+    });
+
     test('transcribeFile throws TinyAsrModelRequiredException and makes zero cloud calls when no model is installed', () async {
       final wavFile = File(p.join(tempDir.path, 'sample.wav'));
       await wavFile.writeAsBytes(
@@ -376,16 +587,27 @@ void main() {
             reason: 'Primary cloud URL unavailable',
           );
         },
-        aiApiHandler: (options) async => ResponseBody.fromString(
-          jsonEncode(<String, dynamic>{
-            'text': 'متن بازیابی‌شده از سرور',
-            'language': 'fa',
-          }),
-          200,
-          headers: <String, List<String>>{
-            Headers.contentTypeHeader: <String>['application/json'],
-          },
-        ),
+        aiApiHandler: (options) async {
+          expect(options.path, ApiEndpoints.aiStt);
+          expect(options.contentType, Headers.jsonContentType);
+          final payload = options.data as Map<String, dynamic>;
+          expect(payload['filename'], 'fail_local.wav');
+          expect(payload['language'], 'fa');
+          expect(
+            base64Decode(payload['audioBase64'] as String),
+            await wavFile.readAsBytes(),
+          );
+          return ResponseBody.fromString(
+            jsonEncode(<String, dynamic>{
+              'text': 'متن بازیابی‌شده از سرور',
+              'language': 'fa',
+            }),
+            200,
+            headers: <String, List<String>>{
+              Headers.contentTypeHeader: <String>['application/json'],
+            },
+          );
+        },
       );
       addTearDown(() async {
         await env.stt.dispose();

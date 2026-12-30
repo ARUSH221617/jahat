@@ -13,6 +13,12 @@ android {
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
+    val tinyAsrAndroid = rootProject.file("../../../packages/tinyasr_flutter/android")
+    sourceSets.getByName("main") {
+        jniLibs.srcDir(tinyAsrAndroid.resolve("jniLibs"))
+        assets.srcDir(tinyAsrAndroid.resolve("assets"))
+    }
+
     buildFeatures {
         buildConfig = true
     }

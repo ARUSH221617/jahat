@@ -88,11 +88,15 @@ class SttResult {
   final double? confidence;
   final Duration? duration;
 
+  /// Temporary audio retained by live recognition for local playback.
+  final String? localRecordingPath;
+
   const SttResult({
     required this.text,
     this.language,
     this.confidence,
     this.duration,
+    this.localRecordingPath,
   });
 
   factory SttResult.fromJson(Map<String, dynamic> json) => SttResult(

@@ -177,16 +177,20 @@ class WakeWordNotifier extends AppNotifier<WakeWordState> {
   }
 
   /// Temporarily pauses wake-word listening (e.g. while voice recording is active).
-  void pauseListening({String? reason}) {
+  Future<void> pauseListening({String? reason}) async {
     _isPaused = true;
     _rearmTimer?.cancel();
     _triggerResetTimer?.cancel();
-    unawaited(_stopListening());
-    _flutterWakeWordDetector
+    state = state.copyWith(isPaused: true, isListening: false);
+    await _stopListening();
+    await _flutterWakeWordDetector
         ?.pauseDetection(stopMic: true)
         .catchError((_) => false);
-    _flutterWakeWordDetector?.setTTSActive(true).catchError((_) => false);
-    state = state.copyWith(isPaused: true, isListening: false);
+    if (_isPaused) {
+      await _flutterWakeWordDetector
+          ?.setTTSActive(true)
+          .catchError((_) => false);
+    }
   }
 
   /// Resumes wake-word listening once voice recording / pet interaction ends.

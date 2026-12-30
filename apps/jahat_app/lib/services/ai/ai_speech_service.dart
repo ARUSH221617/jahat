@@ -151,7 +151,13 @@ class TtsService {
       final bytes = Uint8List.fromList(response.data ?? const []);
       if (!_isDisposed) _state.value = TtsPlaybackState.idle;
       return bytes;
-    } catch (_) {
+    } catch (error) {
+      final failure = error is DioException
+          ? error.response?.statusCode ?? error.type
+          : error.runtimeType;
+      debugPrint(
+        '[SttService] Direct cloud STT failed ($failure); trying Jahat AI',
+      );
       // Fallback to central AiApi
       try {
         final fallback = await _aiApi.synthesizeSpeech(
@@ -375,7 +381,9 @@ class SttService {
 
   String? _loadedAsrPath;
   String? _loadedVadPath;
+  String? _loadedParaPath;
   String? _loadedLidPath;
+  String? _loadedLidVadPath;
 
   StreamSubscription<Uint8List>? _audioStreamSub;
   StreamSubscription<TinyAsrPartialUpdate>? _partialSub;
@@ -387,6 +395,24 @@ class SttService {
   String? _activeRecordingPath;
   SttOptions? _activeOptions;
   bool _isDisposed = false;
+
+  Object? _liveOwner;
+  final Object _defaultLiveOwner = Object();
+  Future<void> _liveOperation = Future<void>.value();
+
+  bool get hasActiveLiveSession => _liveOwner != null;
+
+  Future<T> _runLiveOperation<T>(Future<T> Function() operation) {
+    final result = _liveOperation.then((_) => operation());
+    _liveOperation = result.then<void>(
+      (_) {},
+      onError: (Object _, StackTrace _) {},
+    );
+    return result;
+  }
+
+  Stream<Amplitude> watchAmplitude(Duration interval) =>
+      _recorder.onAmplitudeChanged(interval);
 
   SttService(
     this._aiApi, {
@@ -411,10 +437,10 @@ class SttService {
     String preferredLanguage,
   ) async {
     final candidates = <String>[
-      if (preferredLanguage.trim().isNotEmpty) preferredLanguage.trim(),
       if (_modelManager.activeLanguage != null &&
           _modelManager.activeLanguage!.trim().isNotEmpty)
         _modelManager.activeLanguage!.trim(),
+      if (preferredLanguage.trim().isNotEmpty) preferredLanguage.trim(),
       ..._modelManager.downloadedLanguageCodes,
     ];
 
@@ -437,7 +463,8 @@ class SttService {
   }) async {
     if (_engine.isModelLoaded &&
         _loadedAsrPath == asrPath &&
-        _loadedVadPath == vadPath) {
+        _loadedVadPath == vadPath &&
+        _loadedParaPath == paraPath) {
       return;
     }
     await _engine.loadModel(
@@ -447,12 +474,15 @@ class SttService {
     );
     _loadedAsrPath = asrPath;
     _loadedVadPath = vadPath;
+    _loadedParaPath = paraPath;
   }
 
-  /// Optionally runs TinyLID against downloaded language codes only.
-  Future<String?> _detectLanguageIfEnabled(
+  /// Tries a full decode in a confidently detected, installed language.
+  Future<TinyAsrTranscription?> _tryDetectedLanguage(
     Int16List samples, {
     required String currentLanguage,
+    required String vadPath,
+    String? paraPath,
   }) async {
     if (!_modelManager.autoDetectEnabled ||
         !_modelManager.isLidInstalled ||
@@ -462,26 +492,44 @@ class SttService {
     final candidates = _modelManager.downloadedLanguageCodes;
     if (candidates.length < 2) return null;
 
-    final lidPath = await _modelManager.getLidModelPath();
-    if (lidPath == null) return null;
-
     try {
-      if (!_lidDetector.isModelLoaded || _loadedLidPath != lidPath) {
-        final vadPath = await _modelManager.getVadModelPath();
+      final lidPath = await _modelManager.getLidModelPath();
+      if (lidPath == null) return null;
+      if (!_lidDetector.isModelLoaded ||
+          _loadedLidPath != lidPath ||
+          _loadedLidVadPath != vadPath) {
         await _lidDetector.loadModel(modelPath: lidPath, vadPath: vadPath);
         _loadedLidPath = lidPath;
+        _loadedLidVadPath = vadPath;
       }
       final result = await _lidDetector.detectLanguage(
         samples,
         candidates: candidates,
       );
-      if (result != null &&
-          result.language != currentLanguage &&
-          candidates.contains(result.language)) {
-        return result.language;
+      // TinyLID can return the highest ranked candidate even when most of the
+      // probability belongs to speech outside the installed language list.
+      if (result == null ||
+          !result.probability.isFinite ||
+          result.probability <= 0.5 ||
+          result.language == currentLanguage ||
+          !candidates.contains(result.language)) {
+        return null;
       }
-    } catch (e) {
-      debugPrint('[SttService] TinyLID detection warning: $e');
+      final asrPath = await _modelManager.getInstalledPackPath(result.language);
+      if (asrPath == null) return null;
+      await _ensureEngineLoaded(
+        asrPath: asrPath,
+        vadPath: vadPath,
+        paraPath: paraPath,
+      );
+      final transcription = await _engine.transcribePcm16(
+        samples,
+        language: result.language,
+        beam: 4,
+      );
+      if (transcription.text.trim().isNotEmpty) return transcription;
+    } catch (error) {
+      debugPrint('[SttService] TinyLID language switch failed: $error');
     }
     return null;
   }
@@ -514,7 +562,10 @@ class SttService {
       final response = await _dio.post(
         _config.sttApiUrl,
         data: formData,
-        options: Options(headers: headers),
+        options: Options(
+          headers: headers,
+          contentType: Headers.multipartFormDataContentType,
+        ),
       );
 
       final data = response.data is Map<String, dynamic>
@@ -611,15 +662,15 @@ class SttService {
   }) async {
     if (_isDisposed) return const SttResult(text: '');
 
-    await _modelManager.reconcileWithDisk();
-    if (!_modelManager.hasDownloadedModel) {
-      if (!_isDisposed) _state.value = SttRecognitionState.idle;
-      throw TinyAsrModelRequiredException(suggestedLanguage: options.language);
+    if (hasActiveLiveSession ||
+        _state.value == SttRecognitionState.processing) {
+      throw StateError('Speech recognition is already in progress');
     }
 
     _state.value = SttRecognitionState.processing;
 
     try {
+      await _checkInstalledModels(options);
       Int16List? pcmSamples;
       if (_pcmFileDecoder != null) {
         pcmSamples = await _pcmFileDecoder(filePath);
@@ -651,34 +702,27 @@ class SttService {
         }
 
         final paraPath = await _modelManager.getParaModelPath();
-        var targetLang = resolved.language;
-        var targetAsrPath = resolved.asrPath;
-
-        final detectedLang = await _detectLanguageIfEnabled(
+        final detectedTranscription = await _tryDetectedLanguage(
           pcmSamples,
-          currentLanguage: targetLang,
-        );
-        if (detectedLang != null) {
-          final detectedPath = await _modelManager.getInstalledPackPath(
-            detectedLang,
-          );
-          if (detectedPath != null) {
-            targetLang = detectedLang;
-            targetAsrPath = detectedPath;
-          }
-        }
-
-        await _ensureEngineLoaded(
-          asrPath: targetAsrPath,
+          currentLanguage: resolved.language,
           vadPath: vadPath,
           paraPath: paraPath,
         );
-
-        final transcription = await _engine.transcribePcm16(
-          pcmSamples,
-          language: targetLang,
-          beam: 4,
-        );
+        final TinyAsrTranscription transcription;
+        if (detectedTranscription != null) {
+          transcription = detectedTranscription;
+        } else {
+          await _ensureEngineLoaded(
+            asrPath: resolved.asrPath,
+            vadPath: vadPath,
+            paraPath: paraPath,
+          );
+          transcription = await _engine.transcribePcm16(
+            pcmSamples,
+            language: resolved.language,
+            beam: 4,
+          );
+        }
 
         if (!_isDisposed) _state.value = SttRecognitionState.idle;
         return SttResult(
@@ -717,19 +761,36 @@ class SttService {
   Future<void> startListening({
     SttOptions options = const SttOptions(),
     void Function(String partialText)? onPartialResult,
-  }) async {
+    Object? owner,
+  }) => _runLiveOperation(() async {
     if (_isDisposed) return;
-    if (_state.value == SttRecognitionState.listening) {
-      await cancelListening();
+    if (hasActiveLiveSession ||
+        _state.value == SttRecognitionState.processing) {
+      throw StateError('Speech recognition is already in progress');
     }
 
+    _liveOwner = owner ?? _defaultLiveOwner;
+    try {
+      await _startListening(options, onPartialResult);
+    } catch (_) {
+      _liveOwner = null;
+      rethrow;
+    }
+  });
+
+  Future<void> _checkInstalledModels(SttOptions options) async {
     await _modelManager.reconcileWithDisk();
     if (!_modelManager.hasDownloadedModel) {
-      if (!_isDisposed) _state.value = SttRecognitionState.idle;
       throw TinyAsrModelRequiredException(suggestedLanguage: options.language);
     }
+  }
 
+  Future<void> _startListening(
+    SttOptions options,
+    void Function(String)? onPartialResult,
+  ) async {
     try {
+      await _checkInstalledModels(options);
       final hasPermission = await _recorder.hasPermission();
       if (!hasPermission) {
         if (!_isDisposed) _state.value = SttRecognitionState.error;
@@ -844,16 +905,25 @@ class SttService {
 
   /// Stops active listening and runs TinyASR's full-context second pass
   /// (`beam=4`) on stop, with optional TinyLID language switch & re-decode.
-  Future<SttResult> stopListening() async {
-    if (_isDisposed) return const SttResult(text: '');
-    if (_state.value != SttRecognitionState.listening) {
+  Future<SttResult> stopListening({
+    Object? owner,
+    bool keepRecording = false,
+  }) => _runLiveOperation(() async {
+    if (_isDisposed || !identical(_liveOwner, owner ?? _defaultLiveOwner)) {
       return const SttResult(text: '');
     }
+    try {
+      return await _stopListening(keepRecording: keepRecording);
+    } finally {
+      _liveOwner = null;
+    }
+  });
 
+  Future<SttResult> _stopListening({required bool keepRecording}) async {
+    _state.value = SttRecognitionState.processing;
     final options = _activeOptions ?? const SttOptions();
 
     if (_isLocalStreaming) {
-      _state.value = SttRecognitionState.processing;
       final activeLang = _activeLocalLanguage ?? options.language;
       Int16List? recordedSamples;
 
@@ -873,56 +943,59 @@ class SttService {
 
         var transcription = await _engine.finishStream();
 
-        final detectedLang = await _detectLanguageIfEnabled(
-          recordedSamples,
-          currentLanguage: activeLang,
-        );
-        if (detectedLang != null) {
-          final detectedPath = await _modelManager.getInstalledPackPath(
-            detectedLang,
-          );
-          final vadPath = await _modelManager.getVadModelPath();
-          if (detectedPath != null && vadPath != null) {
-            final paraPath = await _modelManager.getParaModelPath();
-            await _ensureEngineLoaded(
-              asrPath: detectedPath,
-              vadPath: vadPath,
-              paraPath: paraPath,
-            );
-            transcription = await _engine.transcribePcm16(
-              recordedSamples,
-              language: detectedLang,
-              beam: 4,
+        final vadPath = _loadedVadPath;
+        if (vadPath != null) {
+          transcription =
+              await _tryDetectedLanguage(
+                recordedSamples,
+                currentLanguage: activeLang,
+                vadPath: vadPath,
+                paraPath: _loadedParaPath,
+              ) ??
+              transcription;
+        }
+
+        String? recordingPath;
+        if (keepRecording && transcription.text.trim().isNotEmpty) {
+          try {
+            recordingPath = (await _writeTempWavFile(recordedSamples)).path;
+          } catch (e) {
+            debugPrint(
+              '[SttService] Could not save recording for playback: $e',
             );
           }
         }
-
-        if (!_isDisposed) _state.value = SttRecognitionState.idle;
         return SttResult(
           text: transcription.text,
           language: transcription.language,
-          duration: transcription.durationSeconds > 0
-              ? Duration(
-                  milliseconds: (transcription.durationSeconds * 1000).round(),
-                )
-              : null,
+          duration: Duration(
+            milliseconds: recordedSamples.length * 1000 ~/ tinyAsrSampleRate,
+          ),
+          localRecordingPath: recordingPath,
         );
       } catch (e) {
         debugPrint(
           '[SttService] TinyASR finishStream failed, falling back to cloud API STT: $e',
         );
-        await _cleanupStreamingState();
-
         final fallbackSamples =
             recordedSamples ?? Int16List.fromList(_recordedPcmSamples);
-        _recordedPcmSamples.clear();
+        await _cleanupStreamingState();
         _activeOptions = null;
 
         if (fallbackSamples.isNotEmpty) {
           File? wavFile;
           try {
             wavFile = await _writeTempWavFile(fallbackSamples);
-            return await _transcribeViaCloudApi(wavFile.path, options: options);
+            final result = await _transcribeViaCloudApi(
+              wavFile.path,
+              options: options,
+            );
+            if (keepRecording && result.text.trim().isNotEmpty) {
+              final retained = _withRecordingPath(result, wavFile.path);
+              wavFile = null;
+              return retained;
+            }
+            return result;
           } finally {
             if (wavFile != null) {
               try {
@@ -951,12 +1024,18 @@ class SttService {
       _activeOptions = null;
 
       if (effectivePath != null && await File(effectivePath).exists()) {
+        var retained = false;
         try {
-          return await _transcribeViaCloudApi(effectivePath, options: options);
+          final result = await _transcribeViaCloudApi(
+            effectivePath,
+            options: options,
+          );
+          retained = keepRecording && result.text.trim().isNotEmpty;
+          return retained ? _withRecordingPath(result, effectivePath) : result;
         } finally {
           try {
             final f = File(effectivePath);
-            if (await f.exists()) {
+            if (!retained && await f.exists()) {
               await f.delete();
             }
           } catch (_) {}
@@ -975,6 +1054,14 @@ class SttService {
     }
   }
 
+  SttResult _withRecordingPath(SttResult result, String path) => SttResult(
+    text: result.text,
+    language: result.language,
+    confidence: result.confidence,
+    duration: result.duration,
+    localRecordingPath: path,
+  );
+
   Future<void> _cleanupStreamingState() async {
     await _audioStreamSub?.cancel();
     _audioStreamSub = null;
@@ -983,6 +1070,7 @@ class SttService {
     _isLocalStreaming = false;
     _activeLocalLanguage = null;
     _recordedPcmSamples.clear();
+    await _pushChain;
     _pushChain = Future<void>.value();
     if (_customEngine != null && _customEngine!.isStreaming) {
       try {
@@ -992,7 +1080,13 @@ class SttService {
   }
 
   /// Cancels active listening session without producing a final result.
-  Future<void> cancelListening() async {
+  Future<void> cancelListening({Object? owner}) => _runLiveOperation(() async {
+    if (!identical(_liveOwner, owner ?? _defaultLiveOwner)) return;
+    await _cancelListening();
+    _liveOwner = null;
+  });
+
+  Future<void> _cancelListening() async {
     try {
       await _cleanupStreamingState();
       if (_customRecorder != null) {
@@ -1015,7 +1109,9 @@ class SttService {
   Future<void> dispose() async {
     if (_isDisposed) return;
     _isDisposed = true;
-    await cancelListening();
+    await _liveOperation;
+    await _cancelListening();
+    _liveOwner = null;
     try {
       await _customRecorder?.dispose();
     } catch (_) {}

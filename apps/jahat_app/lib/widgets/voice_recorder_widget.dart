@@ -6,7 +6,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
 
 class VoiceRecorderWidget extends StatefulWidget {
-  final Function(String path) onRecordingComplete;
+  final Function(String path)? onRecordingComplete;
   final Function(String path, int durationSeconds, List<double> waveforms)?
   onRecordingFinished;
   final VoidCallback onCancel;
@@ -15,6 +15,12 @@ class VoiceRecorderWidget extends StatefulWidget {
   final String? attachedFileName;
   final VoidCallback? onRemoveAttachment;
   final bool enableAutoVad;
+
+  /// When set, the caller owns the microphone and supplies live recording data.
+  final VoidCallback? onStop;
+  final Duration? liveDuration;
+  final List<double>? liveAmplitudes;
+  final String liveTranscript;
 
   const VoiceRecorderWidget({
     super.key,
@@ -26,14 +32,33 @@ class VoiceRecorderWidget extends StatefulWidget {
     this.attachedFileName,
     this.onRemoveAttachment,
     this.enableAutoVad = true,
-  });
+  }) : onStop = null,
+       liveDuration = null,
+       liveAmplitudes = null,
+       liveTranscript = '';
+
+  const VoiceRecorderWidget.controlled({
+    super.key,
+    required this.onStop,
+    required this.onCancel,
+    required this.liveDuration,
+    required this.liveAmplitudes,
+    required this.liveTranscript,
+    this.onAdd,
+    this.attachedFileName,
+    this.onRemoveAttachment,
+  }) : onRecordingComplete = null,
+       onRecordingFinished = null,
+       onFallbackToText = null,
+       enableAutoVad = false;
 
   @override
   State<VoiceRecorderWidget> createState() => _VoiceRecorderWidgetState();
 }
 
 class _VoiceRecorderWidgetState extends State<VoiceRecorderWidget> {
-  final AudioRecorder _audioRecorder = AudioRecorder();
+  AudioRecorder? _recorder;
+  AudioRecorder get _audioRecorder => _recorder ??= AudioRecorder();
   StreamSubscription<Amplitude>? _amplitudeSubscription;
   StreamSubscription<RecordState>? _stateSubscription;
   final List<double> _amplitudes = List.filled(32, 0.1, growable: true);
@@ -50,6 +75,7 @@ class _VoiceRecorderWidgetState extends State<VoiceRecorderWidget> {
   @override
   void initState() {
     super.initState();
+    if (widget.onStop != null) return;
     _stateSubscription = _audioRecorder.onStateChanged().listen((_) {});
     _startRecording();
   }
@@ -171,6 +197,10 @@ class _VoiceRecorderWidgetState extends State<VoiceRecorderWidget> {
   }
 
   Future<void> _stopRecording() async {
+    if (widget.onStop case final stop?) {
+      stop();
+      return;
+    }
     try {
       await _amplitudeSubscription?.cancel();
       _amplitudeSubscription = null;
@@ -191,7 +221,7 @@ class _VoiceRecorderWidgetState extends State<VoiceRecorderWidget> {
             List<double>.from(_amplitudes),
           );
         } else {
-          widget.onRecordingComplete(path);
+          widget.onRecordingComplete?.call(path);
         }
       } else {
         _showSnackBar('صدایی ضبط نشد.');
@@ -205,6 +235,10 @@ class _VoiceRecorderWidgetState extends State<VoiceRecorderWidget> {
   }
 
   Future<void> cancelRecording() async {
+    if (widget.onStop != null) {
+      widget.onCancel();
+      return;
+    }
     await _amplitudeSubscription?.cancel();
     _amplitudeSubscription = null;
     _timer?.cancel();
@@ -228,135 +262,144 @@ class _VoiceRecorderWidgetState extends State<VoiceRecorderWidget> {
     _amplitudeSubscription = null;
     _stateSubscription?.cancel();
     _stateSubscription = null;
-    _audioRecorder.dispose();
+    _recorder?.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final addEnabled = widget.onAdd != null;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: Row(
-        children: [
-          IconButton(
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-            icon: Icon(
-              Icons.add_rounded,
-              color: addEnabled
-                  ? Theme.of(context).colorScheme.onSurfaceVariant
-                  : Theme.of(context).colorScheme.onSurfaceVariant
-                        .withValues(alpha: 0.4),
-            ),
-            onPressed: widget.onAdd,
+    final controls = Row(
+      children: [
+        IconButton(
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+          icon: Icon(
+            Icons.add_rounded,
+            color: addEnabled
+                ? Theme.of(context).colorScheme.onSurfaceVariant
+                : Theme.of(context).colorScheme.onSurfaceVariant
+                      .withValues(alpha: 0.4),
           ),
-          if (widget.attachedFileName != null) ...[
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
+          onPressed: widget.onAdd,
+        ),
+        if (widget.attachedFileName != null) ...[
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.primary
+                  .withValues(alpha: 0.15),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
                 color: Theme.of(context).colorScheme.primary
-                    .withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: Theme.of(context).colorScheme.primary
-                      .withValues(alpha: 0.3),
-                  width: 1,
-                ),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.attach_file_rounded,
-                    size: 13,
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
-                  const SizedBox(width: 4),
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 55),
-                    child: Text(
-                      widget.attachedFileName!,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontFamily: 'IRANYekan',
-                        color: Theme.of(context).colorScheme.primary,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                  if (widget.onRemoveAttachment != null) ...[
-                    const SizedBox(width: 4),
-                    GestureDetector(
-                      onTap: widget.onRemoveAttachment,
-                      child: Icon(
-                        Icons.close_rounded,
-                        size: 12,
-                        color: Theme.of(context).colorScheme.error,
-                      ),
-                    ),
-                  ],
-                ],
+                    .withValues(alpha: 0.3),
+                width: 1,
               ),
             ),
-            const SizedBox(width: 6),
-          ],
-          const SizedBox(width: 8),
-          Text(
-            _formatDuration(duration),
-            style: TextStyle(
-              fontFamily: 'IRANYekan',
-              fontSize: 11.0,
-              fontWeight: FontWeight.w600,
-              letterSpacing: 0.5,
-              color: Theme.of(context).colorScheme.onSurface,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: SizedBox(
-              height: 30,
-              child: CustomPaint(
-                painter: _LiveWaveformPainter(
-                  amplitudes: _amplitudes,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.attach_file_rounded,
+                  size: 13,
                   color: Theme.of(context).colorScheme.primary,
                 ),
-              ),
+                const SizedBox(width: 4),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 55),
+                  child: Text(
+                    widget.attachedFileName!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontFamily: 'IRANYekan',
+                      color: Theme.of(context).colorScheme.primary,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+                if (widget.onRemoveAttachment != null) ...[
+                  const SizedBox(width: 4),
+                  GestureDetector(
+                    onTap: widget.onRemoveAttachment,
+                    child: Icon(
+                      Icons.close_rounded,
+                      size: 12,
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
-          const SizedBox(width: 8),
-          IconButton(
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-            icon: Icon(
-              Icons.stop_rounded,
-              size: 20,
-              color: Theme.of(context).colorScheme.error,
-            ),
-            tooltip: 'انصراف',
-            onPressed: cancelRecording,
+          const SizedBox(width: 6),
+        ],
+        const SizedBox(width: 8),
+        Text(
+          _formatDuration(widget.liveDuration ?? duration),
+          style: TextStyle(
+            fontFamily: 'IRANYekan',
+            fontSize: 11.0,
+            fontWeight: FontWeight.w600,
+            letterSpacing: 0.5,
+            color: Theme.of(context).colorScheme.onSurface,
           ),
-          const SizedBox(width: 4),
-          IconButton(
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-            icon: Container(
-              padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: SizedBox(
+            height: 30,
+            child: CustomPaint(
+              painter: _LiveWaveformPainter(
+                amplitudes: widget.liveAmplitudes ?? _amplitudes,
                 color: Theme.of(context).colorScheme.primary,
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.mic_rounded,
-                size: 18,
-                color: Colors.white,
               ),
             ),
-            tooltip: 'تکمیل ضبط',
-            onPressed: _stopRecording,
           ),
+        ),
+        const SizedBox(width: 8),
+        IconButton(
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+          icon: Icon(
+            Icons.stop_rounded,
+            size: 20,
+            color: Theme.of(context).colorScheme.error,
+          ),
+          tooltip: 'انصراف',
+          onPressed: cancelRecording,
+        ),
+        const SizedBox(width: 4),
+        IconButton(
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+          icon: Container(
+            padding: const EdgeInsets.all(6),
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.primary,
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(Icons.mic_rounded, size: 18, color: Colors.white),
+          ),
+          tooltip: 'تکمیل ضبط',
+          onPressed: _stopRecording,
+        ),
+      ],
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (widget.liveTranscript.isNotEmpty)
+            Text(
+              widget.liveTranscript,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+            ),
+          controls,
         ],
       ),
     );

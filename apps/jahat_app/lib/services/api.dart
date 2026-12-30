@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:jahat/config/providers/auth_state_provider.dart';
+import 'package:jahat/models/ai/ai_speech_model.dart' show SttOptions;
 import 'package:jahat/models/learning_course_progress.dart';
 import 'package:jahat/models/learning_overview.dart';
 import 'package:jahat/models/lesson_action_response.dart';
@@ -1637,19 +1638,21 @@ class ApiService {
     });
 
     try {
-      Response<dynamic> response;
       try {
-        response = await _dio.post(
+        final response = await _dio.post(
           endpoints['aiAudioTranscribe']!,
           data: await makeFormData(),
         );
+        return _handleResponse(response);
       } catch (_) {
-        response = await coreClient.aiDio.post(
-          ApiEndpoints.aiStt,
-          data: await makeFormData(),
+        final result = await aiApi.transcribeAudio(
+          filePath: filePath,
+          options: language == null
+              ? const SttOptions()
+              : SttOptions(language: language),
         );
+        return result.toJson();
       }
-      return _handleResponse(response);
     } on DioException catch (e) {
       throw ApiException.fromDioError(e, 'Failed to transcribe audio');
     }

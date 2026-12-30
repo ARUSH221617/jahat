@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
@@ -132,20 +133,21 @@ class AiApi {
     return Uint8List.fromList(response.data ?? const []);
   }
 
-  /// Transcribes audio file into text using Speech-To-Text (STT).
-  // ponytail: file multipart upload, upgrade to live websocket stream when real-time dictation needed
+  /// Sends recorded audio to the AI service's JSON transcription endpoint.
   Future<SttResult> transcribeAudio({
     required String filePath,
     SttOptions options = const SttOptions(),
   }) async {
-    final formData = FormData.fromMap({
-      'file': await MultipartFile.fromFile(filePath),
-      ...options.toJson(),
-    });
+    final file = File(filePath);
     final response = await _client.post(
       ApiEndpoints.aiStt,
-      data: formData,
+      data: {
+        'audioBase64': base64Encode(await file.readAsBytes()),
+        'filename': file.uri.pathSegments.last,
+        ...options.toJson(),
+      },
       isAiService: true,
+      options: Options(contentType: Headers.jsonContentType),
     );
     final data = response is Map<String, dynamic>
         ? response

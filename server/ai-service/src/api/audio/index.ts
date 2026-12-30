@@ -1,4 +1,5 @@
 import { FastifyInstance, FastifyPluginAsync } from 'fastify';
+import { extname } from 'node:path';
 
 export interface TtsRequestBody {
   text: string;
@@ -11,11 +12,25 @@ export interface TtsRequestBody {
 }
 
 export interface SttRequestBody {
+  audioBase64?: string;
+  file?: string;
+  filename?: string;
   model?: string;
   language?: string;
   prompt?: string;
   temperature?: number;
 }
+
+const sttAudioTypes = new Map([
+  ['.aac', 'audio/aac'],
+  ['.flac', 'audio/flac'],
+  ['.m4a', 'audio/m4a'],
+  ['.mp3', 'audio/mpeg'],
+  ['.mp4', 'audio/mp4'],
+  ['.ogg', 'audio/ogg'],
+  ['.wav', 'audio/wav'],
+  ['.webm', 'audio/webm'],
+]);
 
 export const audioRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) => {
   // Config helpers from environment
@@ -106,56 +121,48 @@ export const audioRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) 
   fastify.post('/stt', async (request, reply) => {
     const sttUrl = getSttUrl();
     const sttKey = getSttKey();
-    const defaultModel = getSttModel();
+    const body = request.body as SttRequestBody | undefined;
+    const encoded = body?.audioBase64 || body?.file;
+    if (typeof encoded !== 'string' || !encoded.trim()) {
+      return reply.status(400).send({ error: 'Missing audio data' });
+    }
+
+    const model = body?.model || getSttModel();
+    const language = body?.language || 'fa';
+    const extension = typeof body?.filename === 'string' ? extname(body.filename).toLowerCase() : '.m4a';
+    const audioType = sttAudioTypes.get(extension);
+    if (!audioType) {
+      return reply.status(415).send({ error: 'Unsupported audio format' });
+    }
+
+    const buffer = Buffer.from(encoded.replace(/^data:audio\/[\w.+-]+;base64,/i, ''), 'base64');
+    if (buffer.length === 0) {
+      return reply.status(400).send({ error: 'Invalid audio data' });
+    }
 
     try {
-      const headers: Record<string, string> = {};
-      if (sttKey) {
-        headers['Authorization'] = `Bearer ${sttKey}`;
-      }
+      const formData = new FormData();
+      formData.append('file', new Blob([buffer], { type: audioType }), `voice${extension}`);
+      formData.append('model', model);
+      formData.append('language', language);
+      formData.append('response_format', 'json');
+      if (body?.prompt) formData.append('prompt', body.prompt);
+      if (body?.temperature != null) formData.append('temperature', String(body.temperature));
 
-      // If already a multipart request or json proxy
-      const body = (request.body as Record<string, any>) || {};
-      const model = body.model || defaultModel;
-
-      if (body.file || body.audioBase64) {
-        try {
-          const rawBase64 = String(body.file || body.audioBase64).replace(/^data:audio\/\w+;base64,/, '');
-          const buffer = Buffer.from(rawBase64, 'base64');
-          const formData = new FormData();
-          formData.append('file', new Blob([buffer], { type: 'audio/m4a' }), 'voice.m4a');
-          formData.append('model', model);
-          formData.append('language', body.language || 'fa');
-          formData.append('response_format', 'json');
-
-          const upstreamRes = await fetch(sttUrl, {
-            method: 'POST',
-            headers: sttKey ? { Authorization: `Bearer ${sttKey}` } : {},
-            body: formData,
-          });
-
-          if (upstreamRes.ok) {
-            const data: any = await upstreamRes.json();
-            return reply.send({
-              text: data.text || data.transcript || '',
-              transcript: data.text || data.transcript || '',
-              model,
-              language: body.language || 'fa',
-            });
-          }
-        } catch (upstreamErr: any) {
-          fastify.log.warn(`[STT] Upstream forward failed: ${upstreamErr.message}`);
-        }
-      }
-
-      // Handle simple JSON request or pass-through
-      return reply.status(200).send({
-        text: '',
-        transcript: '',
-        model,
-        language: body.language || 'fa',
-        confidence: 1.0,
+      const upstreamRes = await fetch(sttUrl, {
+        method: 'POST',
+        headers: sttKey ? { Authorization: `Bearer ${sttKey}` } : {},
+        body: formData,
       });
+
+      if (!upstreamRes.ok) {
+        fastify.log.warn({ status: upstreamRes.status }, '[STT] Upstream transcription failed');
+        return reply.status(upstreamRes.status).send({ error: 'STT transcription upstream failure' });
+      }
+
+      const data = (await upstreamRes.json()) as { text?: string; transcript?: string };
+      const text = data.text || data.transcript || '';
+      return reply.send({ text, transcript: text, model, language });
     } catch (err: any) {
       fastify.log.error(`[STT] Error forwarding request: ${err.message}`);
       return reply.status(502).send({ error: 'STT service unreachable', message: err.message });

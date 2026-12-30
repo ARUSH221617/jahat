@@ -8,10 +8,14 @@ import 'package:jahat/pages/gamification/pet_sanctuary_page.dart';
 import 'package:jahat/provider/connectivity_provider.dart';
 import 'package:jahat/provider/gamification_provider.dart';
 import 'package:jahat/provider/pet_provider.dart';
+import 'package:jahat/provider/pet_agent_provider.dart';
+import 'package:jahat/services/api.dart';
 import 'package:jahat/widgets/gamification/sanctuary_chrome.dart';
 import 'package:jahat/widgets/gamification/sanctuary_widgets.dart';
 import 'package:jahat/widgets/hodhod/hodhod.dart';
 import 'package:jahat/widgets/states/offline_banner.dart';
+
+import '../widgets/support/fake_live_stt.dart';
 
 class _FakePetNotifier extends PetNotifier {
   _FakePetNotifier(this.pet);
@@ -75,6 +79,7 @@ void main() {
 
     return ProviderScope(
       overrides: [
+        sttServiceProvider.overrideWithValue(FakeLiveStt()),
         petProvider.overrideWith(() => _FakePetNotifier(pet)),
         gamificationProvider.overrideWith(_FakeGamificationNotifier.new),
         connectivityProvider.overrideWith(
@@ -115,6 +120,37 @@ void main() {
 
     // Custom name surfaced in the speech-bubble badge.
     expect(find.text('جهت‌یار'), findsOneWidget);
+  });
+
+  testWidgets('shows live TinyASR text in the mascot bubble', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(
+      harness(PetModel(lastInteractedAt: DateTime(2026), isLoaded: true)),
+    );
+    await tester.pump(const Duration(milliseconds: 900));
+
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(PetSanctuaryPage)),
+    );
+    final petAgent = container.read(petAgentProvider.notifier);
+    final startup = petAgent.startRecording();
+    await tester.pump();
+    await startup;
+    await tester.pump();
+
+    expect(
+      tester
+          .widget<SanctuarySpeechBubble>(find.byType(SanctuarySpeechBubble))
+          .text,
+      FakeLiveStt.partial,
+    );
+
+    await petAgent.cancelVoiceRecording();
+    await tester.pump();
+    expect(find.text(FakeLiveStt.partial), findsNothing);
   });
 
   testWidgets('tapping an action tile earns XP and updates the bubble', (

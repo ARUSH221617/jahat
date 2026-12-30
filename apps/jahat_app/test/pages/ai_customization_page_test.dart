@@ -223,12 +223,10 @@ void main() {
           );
           await modelsDir.create(recursive: true);
 
-          await File(
-            p.join(rootDir.path, TinyAsrModelManager.manifestFileName),
-          ).writeAsString(jsonEncode(_sampleManifest()), flush: true);
-          await File(
-            p.join(modelsDir.path, 'fa.bin'),
-          ).writeAsBytes(<int>[1, 2, 3, 4], flush: true);
+          await File(p.join(rootDir.path, TinyAsrModelManager.manifestFileName))
+              .writeAsString(jsonEncode(_sampleManifest()), flush: true);
+          await File(p.join(modelsDir.path, 'fa.bin'))
+              .writeAsBytes(<int>[1, 2, 3, 4], flush: true);
         });
 
         SharedPreferences.setMockInitialValues(<String, Object>{

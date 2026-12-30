@@ -9,6 +9,8 @@ import 'package:jahat/widgets/mascot/mascot_dock.dart';
 import 'package:jahat/widgets/roadmap/roadmap_pet_agent.dart';
 import 'package:jahat/widgets/voice_recorder_widget.dart';
 
+import 'support/fake_live_stt.dart';
+
 class MockApiService extends ApiService {
   int sendStreamCallCount = 0;
   List<dynamic>? lastSentMessages;
@@ -81,6 +83,7 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
+              sttServiceProvider.overrideWithValue(FakeLiveStt()),
               apiServiceProvider.overrideWith((ref) {
                 capturedMockApi = MockApiService(ref);
                 return capturedMockApi;
@@ -120,14 +123,17 @@ void main() {
         // Initial voice recording bar is active
         expect(find.byType(VoiceRecorderWidget), findsOneWidget);
 
+        expect(find.text(FakeLiveStt.partial), findsOneWidget);
+
         // 3. Complete recording turn 1
-        final widgetProp = tester.widget<VoiceRecorderWidget>(
-          find.byType(VoiceRecorderWidget),
-        );
-        widgetProp.onRecordingComplete('dummy_audio_turn1.m4a');
+        await tester.tap(find.byTooltip('تکمیل ضبط'));
 
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
+
+        expect(capturedMockApi.lastSentMessages!.last['content'], [
+          {'type': 'text', 'text': FakeLiveStt.polished},
+        ]);
 
         // By default, the compact Mini Light Pill is shown with snippet and expand button
         expect(find.text('جهت‌یار'), findsOneWidget);
@@ -178,10 +184,7 @@ void main() {
         expect(find.byTooltip('تکمیل ضبط'), findsOneWidget);
 
         // Complete recording turn 2
-        final widgetProp2 = tester.widget<VoiceRecorderWidget>(
-          find.byType(VoiceRecorderWidget),
-        );
-        widgetProp2.onRecordingComplete('dummy_audio_turn2.m4a');
+        await tester.tap(find.byTooltip('تکمیل ضبط'));
 
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));

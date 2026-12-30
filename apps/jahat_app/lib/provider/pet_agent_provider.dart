@@ -7,7 +7,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
 
 import 'package:jahat/config/providers/mascot_provider.dart';
@@ -56,7 +55,8 @@ class PetAgentState {
   final Duration recordingDuration;
   final List<double> amplitudes;
   final bool isAutoSubmitting;
-  final String? currentRecordingPath;
+  final String partialTranscript;
+  final bool isFinalizingTranscript;
 
   // Dynamic context
   final String? courseId;
@@ -83,7 +83,8 @@ class PetAgentState {
     this.recordingDuration = Duration.zero,
     this.amplitudes = const [],
     this.isAutoSubmitting = false,
-    this.currentRecordingPath,
+    this.partialTranscript = '',
+    this.isFinalizingTranscript = false,
     this.courseId,
     this.lessonId,
     this.lessonTitle,
@@ -121,8 +122,8 @@ class PetAgentState {
     Duration? recordingDuration,
     List<double>? amplitudes,
     bool? isAutoSubmitting,
-    String? currentRecordingPath,
-    bool clearRecordingPath = false,
+    String? partialTranscript,
+    bool? isFinalizingTranscript,
     String? courseId,
     bool clearCourseId = false,
     String? lessonId,
@@ -156,9 +157,9 @@ class PetAgentState {
       recordingDuration: recordingDuration ?? this.recordingDuration,
       amplitudes: amplitudes ?? this.amplitudes,
       isAutoSubmitting: isAutoSubmitting ?? this.isAutoSubmitting,
-      currentRecordingPath: clearRecordingPath
-          ? null
-          : (currentRecordingPath ?? this.currentRecordingPath),
+      partialTranscript: partialTranscript ?? this.partialTranscript,
+      isFinalizingTranscript:
+          isFinalizingTranscript ?? this.isFinalizingTranscript,
       courseId: clearCourseId ? null : (courseId ?? this.courseId),
       lessonId: clearLessonId ? null : (lessonId ?? this.lessonId),
       lessonTitle: clearLessonTitle ? null : (lessonTitle ?? this.lessonTitle),
@@ -180,9 +181,10 @@ final petAgentProvider = NotifierProvider<PetAgentNotifier, PetAgentState>(
 
 /// Unified singleton controller managing the persistent conversation and background voice recorder.
 class PetAgentNotifier extends AppNotifier<PetAgentState> {
-  AudioRecorder? _audioRecorder;
+  SttService? _stt;
+  int _recordingGeneration = 0;
+  Future<void>? _recordingStartup;
   StreamSubscription<Amplitude>? _amplitudeSubscription;
-  StreamSubscription<RecordState>? _recorderStateSubscription;
   Timer? _recordingTimer;
   CancelToken? _aiCancelToken;
   bool _isAiStopped = false;
@@ -193,18 +195,12 @@ class PetAgentNotifier extends AppNotifier<PetAgentState> {
 
   @override
   PetAgentState build() {
-    _audioRecorder = AudioRecorder();
-    _recorderStateSubscription = _audioRecorder?.onStateChanged().listen(
-      (_) {},
-    );
-
     ref.onDispose(() {
       _cleanupRecorderResources();
       _aiCancelToken?.cancel('Provider disposed');
       _aiCancelToken = null;
-      _recorderStateSubscription?.cancel();
-      _recorderStateSubscription = null;
-      _audioRecorder?.dispose();
+      _recordingGeneration++;
+      unawaited(_stt?.cancelListening(owner: this));
     });
 
     return PetAgentState(amplitudes: List.filled(32, 0.1, growable: true));
@@ -268,12 +264,11 @@ class PetAgentNotifier extends AppNotifier<PetAgentState> {
       isRecording: false,
       isExpanded: true,
       isMinimized: false,
-      clearRecordingPath: true,
+      partialTranscript: '',
+      isFinalizingTranscript: false,
       voiceFallbackNotice: notice ?? 'دسترسی به میکروفون در این محیط فعال نیست؛ می‌توانید سوال خود را تایپ کنید.',
     );
-    try {
-      ref.read(wakeWordProvider.notifier).resumeListening();
-    } catch (_) {}
+    _resumeWakeWord();
   }
 
   /// Tapping the pet mascot opens the interactive conversation sheet (text + quick chips + mic).
@@ -324,12 +319,10 @@ class PetAgentNotifier extends AppNotifier<PetAgentState> {
 
   /// Starts the persistent background audio recorder.
   Future<void> startRecording() async {
-    try {
-      // Pause wake word listener so mic is exclusive to AudioRecorder
-      ref
-          .read(wakeWordProvider.notifier)
-          .pauseListening(reason: 'pet_recording_started');
-    } catch (_) {}
+    if (state.isRecording || state.isStreaming) return;
+    final generation = ++_recordingGeneration;
+    final stt = ref.read(sttServiceProvider);
+    _stt = stt;
 
     _cleanupRecorderResources();
     _speechTicks = 0;
@@ -344,8 +337,9 @@ class PetAgentNotifier extends AppNotifier<PetAgentState> {
       isAutoSubmitting: false,
       isMinimized: false,
       clearVoiceFallbackNotice: true,
-      clearAttachedFilePath: true,
-      clearAttachedFileName: true,
+      clearPendingModelDownload: true,
+      partialTranscript: '',
+      isFinalizingTranscript: false,
       isTtsPlaying: false,
       clearPlayingMessageId: true,
       amplitudes: List.filled(32, 0.1, growable: true),
@@ -362,37 +356,10 @@ class PetAgentNotifier extends AppNotifier<PetAgentState> {
     } catch (_) {}
 
     try {
-      _audioRecorder ??= AudioRecorder();
-      final hasPermission = await _audioRecorder!.hasPermission();
-      if (!hasPermission) {
-        fallbackToTextConversation(
-          'دسترسی به میکروفون داده نشد؛ می‌توانید سوال خود را بنویسید.',
-        );
-        return;
-      }
-
-      final String path;
-      if (kIsWeb) {
-        path = 'pet_recording_${DateTime.now().millisecondsSinceEpoch}.m4a';
-      } else {
-        final directory = await getTemporaryDirectory();
-        path =
-            '${directory.path}/pet_recording_${DateTime.now().millisecondsSinceEpoch}.m4a';
-      }
-
-      // Brief delay to ensure OS audio endpoint is cleanly detached
-      await Future.delayed(const Duration(milliseconds: 100));
-
-      await _audioRecorder!.start(
-        const RecordConfig(
-          encoder: AudioEncoder.aacLc,
-          bitRate: 128000,
-          sampleRate: 44100,
-        ),
-        path: path,
-      );
-
-      state = state.copyWith(currentRecordingPath: path);
+      final startup = _startMicrophone(stt, generation);
+      _recordingStartup = startup;
+      await startup;
+      if (_recordingGeneration != generation || !state.isRecording) return;
 
       // Start duration timer
       _recordingTimer = Timer.periodic(const Duration(seconds: 1), (_) {
@@ -405,8 +372,8 @@ class PetAgentNotifier extends AppNotifier<PetAgentState> {
       });
 
       // Start amplitude tracking and Hands-free VAD
-      _amplitudeSubscription = _audioRecorder!
-          .onAmplitudeChanged(const Duration(milliseconds: 80))
+      _amplitudeSubscription = stt
+          .watchAmplitude(const Duration(milliseconds: 80))
           .listen(
             (amp) {
               final normalized = ((amp.current + 60) / 60).clamp(0.08, 1.0);
@@ -444,7 +411,11 @@ class PetAgentNotifier extends AppNotifier<PetAgentState> {
             },
             cancelOnError: true,
           );
+    } on TinyAsrModelRequiredException catch (e) {
+      if (_recordingGeneration != generation || !state.isRecording) return;
+      _requestModelDownload(e.suggestedLanguage);
     } catch (e) {
+      if (_recordingGeneration != generation || !state.isRecording) return;
       debugPrint('[PetAgentNotifier] Failed to start background recording: $e');
       fallbackToTextConversation(
         'ضبط صدا در این دستگاه در دسترس نیست؛ می‌توانید پیام خود را تایپ کنید.',
@@ -452,43 +423,38 @@ class PetAgentNotifier extends AppNotifier<PetAgentState> {
     }
   }
 
-  /// Completes recording and sends user audio to the multi-turn AI stream.
-  Future<void> stopRecordingAndSend({
-    String? overrideAudioPath,
-    int? durationSeconds,
-    List<double>? waveforms,
-  }) async {
+  Future<void> _startMicrophone(SttService stt, int generation) async {
+    try {
+      await ref
+          .read(wakeWordProvider.notifier)
+          .pauseListening(reason: 'pet_recording_started');
+    } catch (_) {}
+    if (_recordingGeneration != generation) return;
+    await stt.startListening(
+      owner: this,
+      onPartialResult: (text) {
+        if (_recordingGeneration == generation && state.isRecording) {
+          state = state.copyWith(partialTranscript: text.trim());
+        }
+      },
+    );
+  }
+
+  /// Finalizes speech recognition and sends its transcript to the AI stream.
+  Future<void> stopRecordingAndSend() async {
+    if (!state.isRecording || state.isStreaming) return;
+    final generation = _recordingGeneration;
     _cleanupRecorderResources();
 
-    String? audioPath = overrideAudioPath ?? state.currentRecordingPath;
-    if (overrideAudioPath == null && _audioRecorder != null) {
-      try {
-        if (await _audioRecorder!.isRecording()) {
-          final recordedPath = await _audioRecorder!.stop();
-          if (recordedPath != null && recordedPath.isNotEmpty) {
-            audioPath = recordedPath;
-          }
-        }
-      } catch (e) {
-        debugPrint('[PetAgentNotifier] Error stopping audio recorder: $e');
-      }
-    } else {
-      unawaited(_audioRecorder?.stop().catchError((_) => null));
-    }
-
-    final durationSec =
-        durationSeconds ??
-        (state.recordingDuration.inSeconds > 0
-            ? state.recordingDuration.inSeconds
-            : 3);
-    final waves = waveforms ?? List<double>.from(state.amplitudes);
+    var durationSec = state.recordingDuration.inSeconds;
+    final waves = List<double>.of(state.amplitudes);
 
     state = state.copyWith(
       isRecording: false,
       voiceBarState: VoiceBarState.streaming,
       isTtsPlaying: false,
       clearPlayingMessageId: true,
-      clearRecordingPath: true,
+      isFinalizingTranscript: true,
     );
 
     try {
@@ -497,51 +463,51 @@ class PetAgentNotifier extends AppNotifier<PetAgentState> {
           .react(MascotState.thinking, speechText: 'در حال فکر کردن...');
     } catch (_) {}
 
-    String userTranscribedText = '';
-
-    // Transcribe user speech if audio path is present and exists on disk
-    if (audioPath != null && !kIsWeb) {
-      try {
-        final audioFile = File(audioPath);
-        if (audioFile.existsSync()) {
-          final sttService = ref.read(sttServiceProvider);
-          final sttResult = await sttService.transcribeFile(
-            audioPath,
-            options: const SttOptions(language: 'fa'),
-          );
-          if (sttResult.text.trim().isNotEmpty) {
-            userTranscribedText = sttResult.text.trim();
-          }
+    String? audioPath;
+    String userTranscribedText;
+    try {
+      await _recordingStartup;
+      if (_recordingGeneration != generation) return;
+      final result = await _stt?.stopListening(
+        owner: this,
+        keepRecording: true,
+      );
+      audioPath = result?.localRecordingPath;
+      if (_recordingGeneration != generation) {
+        if (audioPath != null) {
+          try {
+            await File(audioPath).delete();
+          } on FileSystemException catch (_) {}
         }
-      } on TinyAsrModelRequiredException catch (e) {
-        debugPrint(
-          '[PetAgentNotifier] TinyASR model required: ${e.suggestedLanguage}',
-        );
-        state = state.copyWith(
-          voiceBarState: state.messages.isNotEmpty
-              ? VoiceBarState.conversation
-              : VoiceBarState.idle,
-          pendingModelDownloadLang: e.suggestedLanguage,
+        return;
+      }
+      userTranscribedText = result?.text.trim() ?? '';
+      durationSec = result?.duration?.inSeconds ?? durationSec;
+      if (durationSec < 1) durationSec = 1;
+      if (userTranscribedText.isEmpty) {
+        fallbackToTextConversation(
+          'گفتاری تشخیص داده نشد؛ دوباره تلاش کنید یا سوال خود را بنویسید.',
         );
         return;
-      } catch (e) {
-        debugPrint('[PetAgentNotifier] STT transcription notice: $e');
       }
+    } on TinyAsrModelRequiredException catch (e) {
+      if (_recordingGeneration != generation) return;
+      _requestModelDownload(e.suggestedLanguage);
+      return;
+    } catch (e) {
+      if (_recordingGeneration != generation) return;
+      debugPrint('[PetAgentNotifier] STT transcription notice: $e');
+      fallbackToTextConversation(
+        'تبدیل گفتار به متن انجام نشد؛ دوباره تلاش کنید یا سوال خود را بنویسید.',
+      );
+      return;
     }
-
-    final fallbackUserPrompt = state.lessonTitle != null
-        ? 'سوال صوتی من در مورد درس «${state.lessonTitle}»'
-        : 'پیام صوتی من به جهت‌یار';
-
-    final finalUserMessage = userTranscribedText.isNotEmpty
-        ? userTranscribedText
-        : fallbackUserPrompt;
 
     final userMsgId = 'user_${DateTime.now().millisecondsSinceEpoch}';
     final userTurn = PetVoiceMessage(
       id: userMsgId,
       role: 'user',
-      text: finalUserMessage,
+      text: userTranscribedText,
       audioPath: audioPath,
       durationSeconds: durationSec,
       waveforms: waves,
@@ -563,7 +529,11 @@ class PetAgentNotifier extends AppNotifier<PetAgentState> {
       ..add(userTurn)
       ..add(asstTurn);
 
-    state = state.copyWith(messages: updatedMessages);
+    state = state.copyWith(
+      messages: updatedMessages,
+      partialTranscript: '',
+      isFinalizingTranscript: false,
+    );
 
     await _executeAiTurn(
       userTurn: userTurn,
@@ -571,8 +541,26 @@ class PetAgentNotifier extends AppNotifier<PetAgentState> {
       audioPath: audioPath,
       durationSeconds: durationSec,
       waveforms: waves,
-      userTranscribedText: userTranscribedText,
     );
+  }
+
+  void _requestModelDownload(String language) {
+    _cleanupRecorderResources();
+    state = state.copyWith(
+      isRecording: false,
+      voiceBarState: VoiceBarState.conversation,
+      partialTranscript: '',
+      isFinalizingTranscript: false,
+      pendingModelDownloadLang: language,
+    );
+    _resumeWakeWord();
+  }
+
+  void _resumeWakeWord() {
+    if (_stt?.hasActiveLiveSession ?? false) return;
+    try {
+      ref.read(wakeWordProvider.notifier).resumeListening();
+    } catch (_) {}
   }
 
   /// Clears any pending TinyASR model download prompt language code.
@@ -582,6 +570,7 @@ class PetAgentNotifier extends AppNotifier<PetAgentState> {
 
   /// Cancels recording and resumes listening or returns to conversation.
   Future<void> cancelVoiceRecording() async {
+    final generation = ++_recordingGeneration;
     _cleanupRecorderResources();
 
     if (state.messages.isNotEmpty) {
@@ -590,7 +579,8 @@ class PetAgentNotifier extends AppNotifier<PetAgentState> {
         isRecording: false,
         clearAttachedFilePath: true,
         clearAttachedFileName: true,
-        clearRecordingPath: true,
+        partialTranscript: '',
+        isFinalizingTranscript: false,
       );
     } else {
       state = state.copyWith(
@@ -599,28 +589,26 @@ class PetAgentNotifier extends AppNotifier<PetAgentState> {
         isExpanded: false,
         clearAttachedFilePath: true,
         clearAttachedFileName: true,
-        clearRecordingPath: true,
+        partialTranscript: '',
+        isFinalizingTranscript: false,
       );
       try {
         ref.read(mascotControllerProvider.notifier).resetToIdle();
       } catch (_) {}
     }
 
-    try {
-      ref.read(wakeWordProvider.notifier).resumeListening();
-    } catch (_) {}
-
-    try {
-      if (_audioRecorder != null && await _audioRecorder!.isRecording()) {
-        await _audioRecorder!.stop();
-      }
-    } catch (_) {}
+    await _stt?.cancelListening(owner: this);
+    if (_recordingGeneration == generation) _resumeWakeWord();
   }
 
   /// Immediately stops an active AI streaming request.
   void stopAiRequest() {
     if (!state.isStreaming && _aiCancelToken == null) return;
     unawaited(HapticFeedback.lightImpact());
+    _recordingGeneration++;
+    unawaited(
+      _stt?.cancelListening(owner: this).then((_) => _resumeWakeWord()),
+    );
     _isAiStopped = true;
     _aiCancelToken?.cancel('User stopped AI response');
     _aiCancelToken = null;
@@ -640,6 +628,8 @@ class PetAgentNotifier extends AppNotifier<PetAgentState> {
     state = state.copyWith(
       voiceBarState: VoiceBarState.conversation,
       messages: list,
+      partialTranscript: '',
+      isFinalizingTranscript: false,
       isTtsPlaying: false,
       clearPlayingMessageId: true,
     );
@@ -659,7 +649,9 @@ class PetAgentNotifier extends AppNotifier<PetAgentState> {
     unawaited(HapticFeedback.mediumImpact());
     stopTts();
     stopAiRequest();
+    final generation = ++_recordingGeneration;
     _cleanupRecorderResources();
+    final cancellation = _stt?.cancelListening(owner: this);
 
     state = state.copyWith(
       messages: const [],
@@ -667,11 +659,10 @@ class PetAgentNotifier extends AppNotifier<PetAgentState> {
       clearAttachedFilePath: true,
       clearAttachedFileName: true,
       isExpanded: false,
-      voiceBarState: startRecording
-          ? VoiceBarState.recording
-          : VoiceBarState.idle,
-      isRecording: startRecording,
-      clearRecordingPath: true,
+      voiceBarState: VoiceBarState.idle,
+      isRecording: false,
+      partialTranscript: '',
+      isFinalizingTranscript: false,
     );
 
     if (startRecording) {
@@ -684,15 +675,21 @@ class PetAgentNotifier extends AppNotifier<PetAgentState> {
             );
       } catch (_) {}
 
-      this.startRecording();
+      unawaited(this.startRecording());
     } else {
       try {
         ref.read(mascotControllerProvider.notifier).resetToIdle();
       } catch (_) {}
 
-      try {
-        ref.read(wakeWordProvider.notifier).resumeListening();
-      } catch (_) {}
+      if (cancellation == null) {
+        _resumeWakeWord();
+      } else {
+        unawaited(
+          cancellation.then((_) {
+            if (_recordingGeneration == generation) _resumeWakeWord();
+          }),
+        );
+      }
     }
   }
 
@@ -701,8 +698,7 @@ class PetAgentNotifier extends AppNotifier<PetAgentState> {
 
   /// Sends a quick prompt chip (e.g. "یک مثال بزن").
   Future<void> sendQuickPrompt(String promptText) async {
-    if (promptText.trim().isEmpty ||
-        state.voiceBarState == VoiceBarState.streaming) {
+    if (promptText.trim().isEmpty || state.isRecording || state.isStreaming) {
       return;
     }
     unawaited(HapticFeedback.selectionClick());
@@ -743,11 +739,7 @@ class PetAgentNotifier extends AppNotifier<PetAgentState> {
 
     state = state.copyWith(messages: updated);
 
-    await _executeAiTurn(
-      userTurn: userTurn,
-      assistantMsgId: asstMsgId,
-      userTranscribedText: promptText.trim(),
-    );
+    await _executeAiTurn(userTurn: userTurn, assistantMsgId: asstMsgId);
   }
 
   /// Core streaming execution sending multi-turn messages to backend LLM.
@@ -757,7 +749,6 @@ class PetAgentNotifier extends AppNotifier<PetAgentState> {
     String? audioPath,
     int durationSeconds = 3,
     List<double>? waveforms,
-    String? userTranscribedText,
   }) async {
     final lessonContext = state.lessonTitle != null
         ? "The student is currently on lesson '${state.lessonTitle}' (ID: ${state.lessonId ?? ''}). "
@@ -788,17 +779,14 @@ class PetAgentNotifier extends AppNotifier<PetAgentState> {
     try {
       final apiService = ref.read(apiServiceProvider);
 
-      String? audioBase64;
       int? fileSizeBytes;
-      String uploadedAudioUrl = '';
+      Future<String>? audioUpload;
       if (audioPath != null && !kIsWeb) {
         try {
           final audioFile = File(audioPath);
           if (audioFile.existsSync()) {
             fileSizeBytes = audioFile.lengthSync();
-            final bytes = audioFile.readAsBytesSync();
-            audioBase64 = base64Encode(bytes);
-            uploadedAudioUrl = await apiService.uploadVoiceFile(audioPath);
+            audioUpload = apiService.uploadVoiceFile(audioPath);
           }
         } catch (err) {
           debugPrint('[PetAgentNotifier] uploadVoiceFile error: $err');
@@ -831,12 +819,6 @@ class PetAgentNotifier extends AppNotifier<PetAgentState> {
 
       // Prepare current user turn content
       final userParts = <Map<String, dynamic>>[];
-      if (audioBase64 != null) {
-        userParts.add({
-          'type': 'input_audio',
-          'input_audio': {'data': audioBase64, 'format': 'm4a'},
-        });
-      }
       if (attachedImageBase64 != null) {
         userParts.add({
           'type': 'image_url',
@@ -958,20 +940,24 @@ class PetAgentNotifier extends AppNotifier<PetAgentState> {
       }
 
       // Persist turn in chat database
-      if (state.voiceSessionId != null) {
+      if (state.voiceSessionId case final sessionId?) {
         unawaited(
-          apiService
-              .saveAiChatTurn(
-                sessionId: state.voiceSessionId!,
-                userMessage: userTurn.text,
-                assistantMessage: accumulatedText,
-                mode: 'voice',
-                mediaUrl: uploadedAudioUrl.isNotEmpty ? uploadedAudioUrl : null,
-                audioDurationSec: durationSeconds,
-                waveformSamples: waveforms,
-                fileSizeBytes: fileSizeBytes,
-              )
-              .catchError((_) => <String, dynamic>{}),
+          (audioUpload ?? Future.value('')).then(
+            (uploadedAudioUrl) => apiService
+                .saveAiChatTurn(
+                  sessionId: sessionId,
+                  userMessage: userTurn.text,
+                  assistantMessage: accumulatedText,
+                  mode: 'voice',
+                  mediaUrl: uploadedAudioUrl.isNotEmpty
+                      ? uploadedAudioUrl
+                      : null,
+                  audioDurationSec: durationSeconds,
+                  waveformSamples: waveforms,
+                  fileSizeBytes: fileSizeBytes,
+                )
+                .catchError((_) => <String, dynamic>{}),
+          ),
         );
       }
 

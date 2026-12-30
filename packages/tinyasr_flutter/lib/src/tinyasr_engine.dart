@@ -608,12 +608,13 @@ class TinyAsrEngine {
   }) async {
     _ensureNotDisposed();
 
-    // Reset local streaming state before replacing the active model.
-    if (_streaming) {
-      _streaming = false;
-      _activeLanguage = null;
-      _assembler.reset();
-    }
+    // The backend unloads the previous model before attempting a replacement.
+    _streaming = false;
+    _activeLanguage = null;
+    _assembler.reset();
+    _modelLoaded = false;
+    _chunkMs = 0;
+    _supportedLanguages = const <String>[];
 
     if (!_useIsolate) {
       final backend = _directBackend!;

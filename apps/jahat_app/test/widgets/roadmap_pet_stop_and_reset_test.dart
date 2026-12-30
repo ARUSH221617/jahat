@@ -11,6 +11,8 @@ import 'package:jahat/widgets/mascot/mascot_dock.dart';
 import 'package:jahat/widgets/roadmap/roadmap_pet_agent.dart';
 import 'package:jahat/widgets/voice_recorder_widget.dart';
 
+import 'support/fake_live_stt.dart';
+
 class StreamingMockApiService extends ApiService {
   final StreamController<AgentEvent> _streamController =
       StreamController<AgentEvent>.broadcast();
@@ -101,6 +103,7 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
+              sttServiceProvider.overrideWithValue(FakeLiveStt()),
               apiServiceProvider.overrideWith((ref) {
                 mockApi = StreamingMockApiService(ref);
                 return mockApi;
@@ -130,10 +133,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 200));
 
         // Complete recording to trigger AI request
-        final recorder = tester.widget<VoiceRecorderWidget>(
-          find.byType(VoiceRecorderWidget),
-        );
-        recorder.onRecordingComplete('test_audio.m4a');
+        await tester.tap(find.byTooltip('تکمیل ضبط'));
 
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 100));

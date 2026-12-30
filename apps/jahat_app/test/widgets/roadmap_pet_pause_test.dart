@@ -2,9 +2,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:jahat/services/api.dart';
 import 'package:jahat/services/voice/wake_word_service.dart';
 import 'package:jahat/widgets/roadmap/roadmap_pet_agent.dart';
 import 'package:jahat/widgets/voice_recorder_widget.dart';
+
+import 'support/fake_live_stt.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -21,6 +24,7 @@ void main() {
 
         await tester.pumpWidget(
           ProviderScope(
+            overrides: [sttServiceProvider.overrideWithValue(FakeLiveStt())],
             child: MaterialApp(
               home: Scaffold(
                 body: Consumer(

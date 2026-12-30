@@ -13,6 +13,8 @@ import 'package:jahat/widgets/roadmap/global_pet_agent_overlay.dart';
 import 'package:jahat/widgets/roadmap/roadmap_pet_agent.dart';
 import 'package:jahat/widgets/voice_recorder_widget.dart';
 
+import 'support/fake_live_stt.dart';
+
 class MockApiService extends ApiService {
   int sendStreamCallCount = 0;
   List<dynamic>? lastSentMessages;
@@ -109,6 +111,7 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
+              sttServiceProvider.overrideWithValue(FakeLiveStt()),
               apiServiceProvider.overrideWith((ref) {
                 capturedMockApi = MockApiService(ref);
                 return capturedMockApi;
@@ -215,10 +218,7 @@ void main() {
         expect(find.byType(VoiceRecorderWidget), findsOneWidget);
 
         // 5. Complete recording on the newly opened page
-        final recorderProp = tester.widget<VoiceRecorderWidget>(
-          find.byType(VoiceRecorderWidget),
-        );
-        recorderProp.onRecordingComplete('dummy_audio_page1.m4a');
+        await tester.tap(find.byTooltip('تکمیل ضبط'));
 
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
@@ -289,6 +289,7 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
+              sttServiceProvider.overrideWithValue(FakeLiveStt()),
               apiServiceProvider.overrideWith((ref) {
                 capturedMockApi = MockApiService(ref);
                 return capturedMockApi;
@@ -335,10 +336,7 @@ void main() {
         expect(find.byType(VoiceRecorderWidget), findsOneWidget);
 
         // Complete recording turn to show collapsed pill with mic InkWell and IconButtons
-        final widgetProp = tester.widget<VoiceRecorderWidget>(
-          find.byType(VoiceRecorderWidget),
-        );
-        widgetProp.onRecordingComplete('dummy_audio.m4a');
+        await tester.tap(find.byTooltip('تکمیل ضبط'));
 
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 200));
