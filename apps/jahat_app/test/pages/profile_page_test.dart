@@ -101,6 +101,12 @@ void main() {
           path: '/profile',
           builder: (context, state) => const StudentProfilePage(),
         ),
+        GoRoute(
+          path: '/player/:lessonId',
+          name: 'interactive-player',
+          builder: (context, state) =>
+              const Scaffold(body: Center(child: Text('Lesson player'))),
+        ),
       ],
     );
   }
@@ -317,7 +323,7 @@ void main() {
     );
 
     testWidgets(
-      '6. Timeline Section renders real active resume lesson for today',
+      '6. Timeline shows the active lesson and opens it in the player',
       (tester) async {
         tester.view.physicalSize = const Size(1080, 2200);
         tester.view.devicePixelRatio = 1.0;
@@ -332,6 +338,7 @@ void main() {
           courseTitle: 'پایتون مقدماتی',
           chapterTitle: 'فصل اول',
           badgeText: 'درس فعال',
+          currentTime: 90,
           progressPercent: 45.0,
         );
 
@@ -366,6 +373,21 @@ void main() {
         // Verify mock high school items are NOT rendered
         expect(find.text('ریاضیات دهم - الگو و دنباله'), findsNothing);
         expect(find.text('فیزیک - اندازه‌گیری و چگالی'), findsNothing);
+
+        final lessonCard = find.text('پایتون مقدماتی: آشنایی با متغیرها');
+        await tester.ensureVisible(lessonCard);
+        await tester.tap(lessonCard);
+        await tester.pumpAndSettle();
+
+        final player = find.text('Lesson player');
+        expect(player, findsOneWidget);
+        final playerRoute = GoRouterState.of(tester.element(player));
+        expect(playerRoute.uri.path, '/player/lesson_456');
+        expect(playerRoute.extra, {
+          'startSeconds': testResume.currentTime,
+          'courseId': testResume.courseId,
+          'courseTitle': testResume.courseTitle,
+        });
       },
     );
   });

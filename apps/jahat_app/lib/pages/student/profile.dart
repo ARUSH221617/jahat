@@ -1795,8 +1795,14 @@ class _TimelineSectionState extends ConsumerState<_TimelineSection> {
           isUpcoming: true,
           onTap:
               liveLesson.courseId.isNotEmpty && liveLesson.lessonId.isNotEmpty
-              ? () => context.push(
-                  '/courses/${liveLesson.courseId}/lessons/${liveLesson.lessonId}',
+              ? () => context.pushNamed(
+                  'interactive-player',
+                  pathParameters: {'lessonId': liveLesson.lessonId},
+                  extra: {
+                    'startSeconds': liveLesson.currentTime,
+                    'courseId': liveLesson.courseId,
+                    'courseTitle': liveLesson.courseTitle,
+                  },
                 )
               : null,
         ),
